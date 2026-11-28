@@ -86,6 +86,15 @@
       border-color: #34d399;
       box-shadow: 0 0 18px rgba(52, 211, 153, 0.55);
     }
+    .switch-btn.portal-btn {
+      border-color: #a855f7;
+      color: #e9d5ff;
+      background: linear-gradient(135deg, #3b0764 0%, #090d16 100%);
+    }
+    .switch-btn.portal-btn:hover {
+      border-color: #c084fc;
+      box-shadow: 0 0 18px rgba(168, 85, 247, 0.5);
+    }
     .switch-btn.active {
       background: linear-gradient(135deg, #1e3a8a 0%, #0f172a 100%);
       color: #60a5fa;
@@ -285,7 +294,6 @@
       cursor: not-allowed;
     }
 
-    /* TACTICAL BOUNTIES & LIVING CODEX GALLERY */
     .bounty-list {
       display: flex;
       flex-direction: column;
@@ -329,7 +337,6 @@
       background: rgba(54, 42, 5, 0.55);
     }
 
-    /* BOTTOM FLIPPING KOTD / DOSSIER CARDS */
     .kotd-flip-grid {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
@@ -391,7 +398,6 @@
       filter: drop-shadow(0 0 8px rgba(250, 204, 21, 0.75));
     }
 
-    /* TWO-CARD CLASH (VS AI & 2P) */
     .two-card-toolbar {
       display: flex;
       justify-content: space-between;
@@ -460,7 +466,6 @@
       margin-bottom: 3px;
     }
 
-    /* CAMPAIGN STREAK & HIGH-SCORE PRESTIGE BADGES */
     .prestige-shelf {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
@@ -493,7 +498,6 @@
       color: #d4af37;
     }
 
-    /* CARD CLASH & 3D HOLOGRAM STYLES */
     .clash-zone {
       background: #0f172a;
       border: 1px solid #1e293b;
@@ -667,9 +671,10 @@
 </head>
 <body onload="initCommandDeck()">
 
-  <!-- QUANTUM SCI-FI COMMAND BAR -->
+  <!-- QUANTUM SCI-FI COMMAND BAR (FIXED MARROW MATRIX LOOP + DIRECT VANGUARD PORTAL LINK) -->
   <div class="hub-switch-bar">
-    <a class="switch-btn matrix-btn" href="index.html">🌳 Marrow Matrix</a>
+    <a class="switch-btn matrix-btn" id="link-marrow-matrix" href="../index.html" onclick="return goToMarrowMatrix(event)">🌳 Marrow Matrix</a>
+    <a class="switch-btn portal-btn" id="link-vanguard-portal" href="./index.html" onclick="return goToVanguardPortal(event)">⚔️ Vanguard Portal</a>
     <button class="switch-btn globe-btn active" id="btn-switch-globe3d" onclick="switchPortal('globe3d')">🌐 Control Deck</button>
     <button class="switch-btn runner-btn" id="btn-switch-runner" onclick="switchPortal('runner')">🏎️ 1. Detroit</button>
     <button class="switch-btn sub-btn" id="btn-switch-submarine" onclick="switchPortal('submarine')">🌊 2. Wakan Sub</button>
@@ -683,7 +688,7 @@
     <span>⭐ <b>LEGACY SCORE:</b> <strong id="global-score" style="color: #38bdf8;">0</strong> PTS</span>
     <span>🏆 <b>RANK:</b> <strong id="resonance-rank" style="color: #10b981;">Vanguard Initiate</strong></span>
     <span style="display: flex; align-items: center; gap: 5px; flex-wrap: wrap;">
-      <a href="index.html" style="background: #064e3b; color: #6ee7b7; border: 1px solid #34d399; border-radius: 5px; padding: 3px 7px; font-size: 0.6rem; font-weight: bold; text-decoration: none;">🌳 MATRIX (<span id="rflDeckPts">0</span> PTS)</a>
+      <a href="../index.html" onclick="return goToMarrowMatrix(event)" style="background: #064e3b; color: #6ee7b7; border: 1px solid #34d399; border-radius: 5px; padding: 3px 7px; font-size: 0.6rem; font-weight: bold; text-decoration: none;">🌳 MATRIX (<span id="rflDeckPts">0</span> PTS)</a>
       <button onclick="toggleGamePause()" id="pause-toggle-btn" style="background: #78350f; color: #fef08a; border: 1px solid #f59e0b; border-radius: 5px; padding: 3px 8px; font-size: 0.6rem; font-weight: bold; cursor: pointer;">⏸️ PAUSE</button>
       <strong id="save-status" style="color: #fbbf24; font-size: 0.62rem;">💾 SAVED</strong>
       <button onclick="toggleVoiceMode()" id="voice-toggle-btn" style="background: #0f766e; color: #ecfdf5; border: 1px solid #34d399; border-radius: 5px; padding: 3px 7px; font-size: 0.6rem; font-weight: bold; cursor: pointer;">🔊 VOICE: BRIEF</button>
@@ -1101,7 +1106,6 @@
           <span>🌐 3D AR Codex: <strong style="color: #38bdf8;">ACTIVE</strong></span>
         </div>
 
-        <!-- Iron Syndicate Line -->
         <div class="clash-zone clash-zone-syn">
           <div class="clash-zone-head">
             <span style="color: #f87171;">● The Iron Syndicate</span>
@@ -1152,7 +1156,6 @@
           </div>
         </div>
 
-        <!-- Ancestral Vanguard Active Line -->
         <div class="clash-zone clash-zone-van">
           <div class="clash-zone-head">
             <span style="color: #fef08a;">● Ancestral Vanguard</span>
@@ -1289,6 +1292,66 @@
   </div>
 
   <script>
+    // --- TWO-WAY ROUTING BRIDGE: MARROW MATRIX <-> GAMES.HTML <-> VANGUARD COMBAT PORTAL ---
+    function getLegacyBasePaths() {
+      const inRepoSubfolder = window.location.pathname.toLowerCase().indexOf("/rhodesfamilylegacy") !== -1;
+      return {
+        marrowMatrixUrl: inRepoSubfolder ? "../index.html" : "./index.html",
+        vanguardPortalUrl: inRepoSubfolder ? "./index.html" : "./Rhodesfamilylegacy/index.html"
+      };
+    }
+
+    function goToMarrowMatrix(e) {
+      if (e) e.preventDefault();
+      if (typeof persistSaveState === "function") persistSaveState(false);
+      if (window.parent && window.parent !== window) {
+        try {
+          window.parent.postMessage({ source: "rfl-command-deck", type: "NAVIGATE_HUB", route: "hub", view: "marrow_matrix" }, "*");
+          return false;
+        } catch (err) {}
+      }
+      window.location.href = getLegacyBasePaths().marrowMatrixUrl;
+      return false;
+    }
+
+    function goToVanguardPortal(e, sectorParam) {
+      if (e) e.preventDefault();
+      if (typeof persistSaveState === "function") persistSaveState(false);
+      const base = getLegacyBasePaths().vanguardPortalUrl;
+      const targetUrl = sectorParam ? `${base}?sector=${encodeURIComponent(sectorParam)}` : base;
+      if (window.parent && window.parent !== window) {
+        try {
+          window.parent.postMessage({ source: "rfl-command-deck", type: "NAVIGATE_HUB", route: "vanguard_portal", url: targetUrl }, "*");
+          return false;
+        } catch (err) {}
+      }
+      window.location.href = targetUrl;
+      return false;
+    }
+
+    function syncHubNavHrefs() {
+      const paths = getLegacyBasePaths();
+      const matrixLink = document.getElementById("link-marrow-matrix");
+      const portalLink = document.getElementById("link-vanguard-portal");
+      if (matrixLink) matrixLink.href = paths.marrowMatrixUrl;
+      if (portalLink) portalLink.href = paths.vanguardPortalUrl;
+
+      const params = new URLSearchParams(window.location.search);
+      const requestedPortal = (params.get("portal") || "").toLowerCase();
+      if (requestedPortal && ["globe3d", "runner", "submarine", "space", "brawler", "clash"].includes(requestedPortal)) {
+        switchPortal(requestedPortal);
+      }
+    }
+
+    window.addEventListener("message", function (ev) {
+      if (!ev || !ev.data || ev.data.type !== "NAVIGATE_HUB") return;
+      if (ev.data.route === "hub" || ev.data.view === "marrow_matrix") {
+        goToMarrowMatrix();
+      } else if (ev.data.view === "command_deck") {
+        switchPortal("globe3d");
+      }
+    });
+
     // --- CROSS-GAME LEGACY SAVE BRIDGE (rfl_legacy_save_v1 + RFLGameHooks) ---
     (function initCommandDeckLegacyBridge() {
       "use strict";
@@ -1431,7 +1494,6 @@
       trinityConduit: false
     };
 
-    // CAMPAIGN STREAK & HIGH-SCORE PRESTIGE TRACKING
     let prestigeStats = {
       flawlessRuns: 0,
       currentFlawlessStreak: 0,
@@ -1476,7 +1538,6 @@
       persistSaveState(false);
     }
 
-    // DYNAMIC SECTOR MOOD & ERA SHIFTS
     const SECTOR_MOODS = {
       globe3d:   { bg: 'radial-gradient(circle at center, #090d1a 0%, #010306 100%)', freq: 110, wave: 'sine' },
       runner:    { bg: 'radial-gradient(circle at center, #081833 0%, #01040a 100%)', freq: 146.83, wave: 'triangle' },
@@ -1512,7 +1573,6 @@
       } catch (e) {}
     }
 
-    // GOLDEN TREE OF LIFE & DNA DOUBLE-HELIX CREST MOTIF FOR 3D GLOBE
     function drawDoubleHelixTreeReticle(ctx, cx, cy, baseRadius, rotAngle) {
       ctx.save();
       ctx.translate(cx, cy);
@@ -1569,7 +1629,6 @@
       ctx.restore();
     }
 
-    // GLOBAL COMBO MULTIPLIER & BOSS INTRO SPLASH ENGINE
     let comboCount = 0;
     let comboTimer = 0;
     const COMBO_DECAY_FRAMES = 190;
@@ -1670,7 +1729,6 @@
       return { trigger, render };
     })();
 
-    // TACTICAL BOUNTIES & UNLOCKABLE LIVING CODEX ARCHIVE
     let bountyState = {
       cleanTrench: { completed: false, claimed: false },
       combo10: { completed: false, claimed: false },
@@ -1697,7 +1755,6 @@
       { id: 'ironclad', name: 'Ironclad', lineage: 'Syndicate Heavy Siege Juggernaut', bio: 'Armored dreadnought unit suppressing corridors with sustained gatling barrages.' }
     ];
 
-    // --- BOTTOM KOTD 3D FLIPPING CARDS & TWO-CARD CLASH (VS AI & 2P) ---
     const KOTD_SHOWCASE_CARDS = [
       { id: 'kotd-xochitl', name: 'Xochitl', role: 'Obsidian Sun', rarity: 'GOLD RELIC', pwr: 89, def: 78, will: 86, maxHp: 105, img: './xochitl.png', fallback: './packed-marrow-tree.png' },
       { id: 'kotd-wakan', name: 'Wakan (Guacan)', role: 'Caribbean Sentinel', rarity: 'COASTAL TIDES', pwr: 89, def: 94, will: 92, maxHp: 110, img: './wakan.png', fallback: './guacan-sheet.png' },
@@ -2069,7 +2126,6 @@
       return Boolean(img && img.complete && img.naturalWidth > 0 && img.naturalHeight > 0);
     }
 
-    // PACT IN THE MARROW FAMILY TREE & DNA DOUBLE-HELIX 3-2-1 COUNTDOWN ENGINE
     const NexusCountdown = (() => {
       let active = false;
       let timer = 0;
@@ -2276,7 +2332,6 @@
       playSound('shield-up');
     }
 
-    // KEYBOARD & HP CHROMEBOOK CONTROLS ACROSS ALL SECTORS
     window.addEventListener('keydown', (e) => {
       if (e.key === 'p' || e.key === 'P' || e.key === 'Escape') {
         toggleGamePause();
@@ -2607,7 +2662,6 @@
       persistSaveState(false);
     }
 
-    // --- CARD CLASH & 3D AR DOSSIER LOGIC ---
     let clashMarrow = 5;
     let clashSynEnergy = 4;
     let clashActionsLeft = 2;
@@ -2953,6 +3007,7 @@
 
     function initCommandDeck() {
       loadSavedState();
+      syncHubNavHrefs();
       applyInitialMobileDrawerCompactness();
       updateControlDeckOrders();
       renderBountyBoard();
@@ -3064,7 +3119,6 @@
     let globeRotationY = 0, globeRotationX = 0.2;
     function resetGlobeOrbit() { globeRotationY = 0; globeRotationX = 0.2; playSound('transform'); }
 
-    // 3D MARROW GLOBE ENGINE
     function initGlobeEngine() {
       const canvas = document.getElementById('globeCanvas');
       if (!canvas) return;
@@ -3177,7 +3231,6 @@
       globeLoop();
     }
 
-    // CHAPTER 1: DETROIT '313 GRID RUNNER (ENDLESS LAP & AMBUSH RIG LOOP)
     function initRunnerEngine(lapNumber = 1, carryState = null) {
       if (activeRunnerId) cancelAnimationFrame(activeRunnerId);
       const canvas = document.getElementById('runnerCanvas');
@@ -3197,8 +3250,6 @@
       let playerBeams = [], heatSeekers = [], droidProjectiles = [];
       let isTurboActive = false, turboTimer = 0, runnerDead = false, runnerCompleted = false;
       let holdSteerDir = null, holdSteerTick = 0;
-
-      // Lap Ambush Enforcer Rig at 0m
       let ambushRigPhase = false;
       let ambushRig = null;
 
@@ -3785,7 +3836,6 @@
       runnerLoop();
     }
 
-    // CHAPTER 2: WAKAN SUBMARINE (DRILL PUMPS + DEPTH HUD + ENDLESS DIVE LOOP)
     function initSubmarineEngine(diveDepthTier = 1, carryState = null) {
       if (activeSubId) cancelAnimationFrame(activeSubId);
       const canvas = document.getElementById('subCanvas');
@@ -4520,7 +4570,6 @@
       subLoop();
     }
 
-    // CHAPTER 3: VANGUARD FLEET (ORBITAL RELAY STATION SOS DEFENSE + ENDLESS CYCLE LOOP)
     function initSpaceEngine(fleetCycle = 1, carryState = null) {
       if (activeSpaceId) cancelAnimationFrame(activeSpaceId);
       const canvas = document.getElementById('spaceCanvas');
@@ -5245,7 +5294,6 @@
       spaceLoop();
     }
 
-    // CHAPTER 4 (APEX FINALE): 2D SIDE-SCROLLING BRAWLER ARENA
     function initBrawlerEngine() {
       if (activeBrawlerId) cancelAnimationFrame(activeBrawlerId);
       const canvas = document.getElementById('brawlerCanvas');
@@ -6710,7 +6758,7 @@
                 glideY = Math.max(80, glideY - 3.0);
               } else {
                 glideX = Math.max(80, Math.min(canvas.width - 80, glideX - 2.4 * facingDir));
-                glideY = 140 + Math.sin(glideProgress * Math.PI) * 20;
+                glideY = 140 + Math.sin(glideProgress * 0.02 ? glideProgress * Math.PI : 0) * 20;
 
                 if (Math.random() < 0.22 && featheryDaggers.length < 15) {
                   let targetX = bossX, targetY = bossY;
