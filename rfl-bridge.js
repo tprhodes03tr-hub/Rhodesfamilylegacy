@@ -5,11 +5,9 @@
 
   const PORTALS = {
     home: 'index.html',
-    commandDeck: 'command-deck.html',
-    unifiedPortal: 'vanguard.html',
-    marrowMatrix: 'marrow-matrix.html',
-    brawlerAlpha: 'isaac.html',
-    brawlerPrime: 'brawler.html'
+    commandDeck: 'Games.html',
+    unifiedPortal: 'vanguard/index.html',
+    marrowMatrix: 'marrow.html'
   };
 
   window.RFLBridge = {
