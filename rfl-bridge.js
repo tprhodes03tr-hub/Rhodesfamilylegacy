@@ -1,4 +1,4 @@
-/* Rhodes Family Legacy — Universal Portal, Wallet, Power Stacks & Full-Platform Records Bridge (rfl-bridge.js) */
+/* Rhodes Family Legacy — Universal Portal, Wallet, Power Stacks, Records, 3-Tier Vehicles & Brawler Orbs Bridge (rfl-bridge.js) */
 (function () {
   const WALLET_KEY = 'rhodes_legacy_wallet';
   const SAVE_KEY = 'rfl_legacy_save_v1';
@@ -13,7 +13,6 @@
     marrowMatrix: 'marrow.html'
   };
 
-  // Sample rival benchmarks players can aim to outscore across modes
   const RIVAL_BENCHMARKS = {
     tycoonBestCash: 250000,
     vanguardTycoonBestCash: 400000,
@@ -83,15 +82,16 @@
     updatedAt: Date.now()
   };
 
-  function resolveUrl(targetKey, params = {}) {
+  function resolveUrl(targetKey, params = {}, hash = '') {
     const raw = PORTALS[targetKey] || targetKey;
-    const cleanPath = raw.replace(/^\/+/, '');
+    const cleanPath = String(raw).replace(/^\/+/, '');
     const origin = window.location.origin;
     const baseHref = window.location.pathname.includes(REPO_BASE)
       ? origin + REPO_BASE
       : origin + '/';
     const url = new URL(cleanPath, baseHref);
-    Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, v));
+    Object.entries(params || {}).forEach(([k, v]) => url.searchParams.set(k, v));
+    if (hash) url.hash = hash.startsWith('#') ? hash : `#${hash}`;
     return url.toString();
   }
 
@@ -130,6 +130,8 @@
       if (toast && toast.parentNode) toast.remove();
     }, 3200);
   }
+
+  let activeSector = null;
 
   window.RFLBridge = {
     portals: PORTALS,
@@ -177,6 +179,12 @@
 
     getStats() {
       return loadStats();
+    },
+
+    setSector(sectorKey) {
+      activeSector = sectorKey || null;
+      this.saveState({ activeSector });
+      return activeSector;
     },
 
     recordLoneDefeat(count = 1, heroName = null) {
@@ -378,12 +386,603 @@
       return { ok: true, hero: updatedStacks[heroId], remainingPoints: nextPts };
     },
 
-    goTo(targetKey, params = {}) {
-      window.location.href = resolveUrl(targetKey, params);
+    goTo(targetKey, params = {}, hash = '') {
+      window.location.href = resolveUrl(targetKey, params, hash);
     }
   };
 
-  let activeSector = null;
+  // === 1. FIX 404 FOR "3D COMMAND DECK" -> Games.html & AUTO-SCROLL ===
+  function routeToCommandDeck() {
+    const dest = resolveUrl('commandDeck', { commandDeck: '1' }, 'command-deck');
+    window.location.assign(dest);
+  }
+
+  function focusCommandDeckIfRequested() {
+    const isGamesPage = /games\.html$/i.test(window.location.pathname);
+    const wantsDeck =
+      window.location.hash === '#command-deck' ||
+      new URLSearchParams(window.location.search).get('commandDeck') === '1';
+    if (!isGamesPage || !wantsDeck) return;
+
+    setTimeout(() => {
+      const target =
+        document.getElementById('command-deck') ||
+        document.querySelector('[data-command-deck]') ||
+        Array.from(document.querySelectorAll('h1, h2, h3, div, section')).find((el) => {
+          const t = (el.textContent || '').toUpperCase();
+          return t.includes('GLOBAL 3D COMMAND DECK') || t.includes('3D GLOBE COMMAND DECK');
+        });
+      if (target && typeof target.scrollIntoView === 'function') {
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }, 250);
+  }
+
+  // === 2. SECTOR & TIER DETECTION ===
+  function isBrawlerPage() {
+    if (activeSector === 'BRAWLER') return true;
+    const path = window.location.pathname.toLowerCase();
+    if (path.includes('isaac.html')) return true;
+    const bodyText = (document.body ? document.body.innerText : '').toUpperCase();
+    return (
+      bodyText.includes('SIDE BRAWLER') ||
+      bodyText.includes("ISAAC'S SANDBOX") ||
+      bodyText.includes('APEX BRAWLER') ||
+      bodyText.includes('LONE VANGUARD')
+    );
+  }
+
+  function detectSectorFromPage() {
+    if (activeSector) return activeSector;
+    if (isBrawlerPage()) return 'BRAWLER';
+    const bodyText = (document.body ? document.body.innerText : '').toUpperCase();
+    if (bodyText.includes('WOODWARD') || bodyText.includes('313 GRID') || bodyText.includes('DETROIT')) {
+      return '313_GRID';
+    }
+    if (bodyText.includes('WAKAN TRENCH') || bodyText.includes('WAKAN SUB') || bodyText.includes('SUBMARINE')) {
+      return 'WAKAN_SUB';
+    }
+    if (bodyText.includes('STARFLEET') || bodyText.includes('FLEET INTERCEPT') || bodyText.includes('NANOBOT')) {
+      return 'STARFLEET';
+    }
+    return null;
+  }
+
+  function getActiveVisualTier(sectorKey) {
+    const stacks = window.RFLBridge.getPowerStacks();
+    // Also honor on-screen "Tier 1 / Tier 2 / Tier 3" indicator if present in the game HUD
+    const bodyText = (document.body ? document.body.innerText : '');
+    const hudTierMatch = bodyText.match(/Tier:\s*Tier\s*([1-5])/i);
+    const hudTier = hudTierMatch ? Number(hudTierMatch[1]) : 0;
+
+    let stackTier = 1;
+    if (sectorKey === 'WAKAN_SUB') stackTier = stacks.symbiote_prime?.tier || 1;
+    else if (sectorKey === 'STARFLEET') stackTier = stacks.nnamdi_prime?.tier || 1;
+    else stackTier = stacks.marcus_prime?.tier || 1;
+
+    return Math.min(3, Math.max(1, hudTier || stackTier));
+  }
+
+  function isBoostingNow() {
+    const bodyText = (document.body ? document.body.innerText : '').toUpperCase();
+    return bodyText.includes('TURBO ENGAGED') || bodyText.includes('SUPERSONIC TURBO') || bodyText.includes('BOOST');
+  }
+
+  // === 3. MARCUS PRIME 3-TIER CAR, WAKAN 3-TIER SUB & STARFLEET 3-TIER FIGHTER ===
+  function drawVanguardCar(ctx, x, y, w, h, tier, boosting) {
+    ctx.save();
+    const cx = x + w / 2;
+
+    // Thruster / exhaust plumes behind Marcus Prime's car
+    const flameLen = boosting ? h * 0.45 : h * (0.18 + tier * 0.05);
+    const flameGrad = ctx.createLinearGradient(cx, y + h, cx, y + h + flameLen);
+    if (tier >= 3) {
+      flameGrad.addColorStop(0, '#fde047');
+      flameGrad.addColorStop(0.5, '#38bdf8');
+      flameGrad.addColorStop(1, 'rgba(56,189,248,0)');
+    } else if (tier === 2) {
+      flameGrad.addColorStop(0, '#38bdf8');
+      flameGrad.addColorStop(1, 'rgba(56,189,248,0)');
+    } else {
+      flameGrad.addColorStop(0, '#f59e0b');
+      flameGrad.addColorStop(1, 'rgba(245,158,11,0)');
+    }
+
+    ctx.fillStyle = flameGrad;
+    const pipes = tier === 3 ? [-w * 0.28, 0, w * 0.28] : [-w * 0.22, w * 0.22];
+    pipes.forEach((ox) => {
+      ctx.beginPath();
+      ctx.moveTo(cx + ox - w * 0.07, y + h - 2);
+      ctx.lineTo(cx + ox, y + h + flameLen);
+      ctx.lineTo(cx + ox + w * 0.07, y + h - 2);
+      ctx.closePath();
+      ctx.fill();
+    });
+
+    // Tier 2 & Tier 3 Neon Underglow
+    if (tier >= 2) {
+      ctx.shadowColor = tier === 3 ? '#facc15' : '#38bdf8';
+      ctx.shadowBlur = tier === 3 ? 18 : 11;
+    }
+
+    // Main sculpted Vanguard car body
+    const hullGrad = ctx.createLinearGradient(x, y, x + w, y + h);
+    if (tier === 1) {
+      // Tier 1: 313 Street Cruiser (Midnight Navy & Electric Cyan)
+      hullGrad.addColorStop(0, '#1e3a8a');
+      hullGrad.addColorStop(0.5, '#0f172a');
+      hullGrad.addColorStop(1, '#1e40af');
+    } else if (tier === 2) {
+      // Tier 2: Vanguard Volt Interceptor (Cobalt Chrome & Gold)
+      hullGrad.addColorStop(0, '#0284c7');
+      hullGrad.addColorStop(0.5, '#0f172a');
+      hullGrad.addColorStop(1, '#1d4ed8');
+    } else {
+      // Tier 3: Marcus Prime Apex Mobile (Obsidian & Sovereign Gold)
+      hullGrad.addColorStop(0, '#090d16');
+      hullGrad.addColorStop(0.45, '#1e293b');
+      hullGrad.addColorStop(1, '#a16207');
+    }
+
+    ctx.fillStyle = hullGrad;
+    ctx.beginPath();
+    ctx.moveTo(cx, y + 1);
+    ctx.lineTo(x + w * 0.88, y + h * 0.2);
+    ctx.lineTo(x + w, y + h * 0.68);
+    ctx.lineTo(x + w * 0.88, y + h - 2);
+    ctx.lineTo(x + w * 0.12, y + h - 2);
+    ctx.lineTo(x, y + h * 0.68);
+    ctx.lineTo(x + w * 0.12, y + h * 0.2);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.shadowBlur = 0;
+    ctx.lineWidth = tier === 3 ? 2.4 : 1.6;
+    ctx.strokeStyle = tier >= 2 ? '#facc15' : '#38bdf8';
+    ctx.stroke();
+
+    // Tire fenders / side vents
+    ctx.fillStyle = '#020617';
+    ctx.fillRect(x - 1, y + h * 0.22, 3, h * 0.18);
+    ctx.fillRect(x + w - 2, y + h * 0.22, 3, h * 0.18);
+    ctx.fillRect(x - 1, y + h * 0.64, 3, h * 0.2);
+    ctx.fillRect(x + w - 2, y + h * 0.64, 3, h * 0.2);
+
+    // Racing stripes (Tier 1 cyan, Tier 2/3 Sovereign Gold)
+    ctx.fillStyle = tier >= 2 ? '#facc15' : '#38bdf8';
+    ctx.fillRect(cx - w * 0.14, y + h * 0.08, w * 0.08, h * 0.3);
+    ctx.fillRect(cx + w * 0.06, y + h * 0.08, w * 0.08, h * 0.3);
+
+    // Panoramic tinted windshield
+    ctx.fillStyle = tier === 3 ? '#38bdf8' : '#0ea5e9';
+    ctx.beginPath();
+    ctx.moveTo(cx - w * 0.24, y + h * 0.4);
+    ctx.lineTo(cx + w * 0.24, y + h * 0.4);
+    ctx.lineTo(cx + w * 0.31, y + h * 0.68);
+    ctx.lineTo(cx - w * 0.31, y + h * 0.68);
+    ctx.closePath();
+    ctx.fill();
+
+    // Tier 2 & 3 Aero Downforce Spoiler
+    if (tier >= 2) {
+      ctx.fillStyle = tier === 3 ? '#facc15' : '#e2e8f0';
+      ctx.fillRect(x + w * 0.05, y + h - 6, w * 0.9, 4);
+    }
+
+    // Tier 3 Solar Lion Core Emblem on roof
+    if (tier === 3) {
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.arc(cx, y + h * 0.54, Math.min(w, h) * 0.11, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // LED Headlights
+    ctx.fillStyle = '#fef9c3';
+    ctx.fillRect(x + w * 0.15, y + 1, Math.max(3, w * 0.13), 3);
+    ctx.fillRect(x + w * 0.72, y + 1, Math.max(3, w * 0.13), 3);
+
+    ctx.restore();
+  }
+
+  function drawSyndicateVehicle(ctx, x, y, w, h, isWarRig) {
+    ctx.save();
+    const cx = x + w / 2;
+    const grad = ctx.createLinearGradient(x, y, x + w, y + h);
+    grad.addColorStop(0, isWarRig ? '#7f1d1d' : '#991b1b');
+    grad.addColorStop(0.5, '#1f2937');
+    grad.addColorStop(1, '#450a0a');
+
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    if (isWarRig) {
+      ctx.roundRect ? ctx.roundRect(x, y, w, h, 5) : ctx.rect(x, y, w, h);
+    } else {
+      ctx.moveTo(x + w * 0.12, y + 2);
+      ctx.lineTo(x + w * 0.88, y + 2);
+      ctx.lineTo(x + w, y + h * 0.35);
+      ctx.lineTo(x + w * 0.92, y + h - 2);
+      ctx.lineTo(x + w * 0.08, y + h - 2);
+      ctx.lineTo(x, y + h * 0.35);
+      ctx.closePath();
+    }
+    ctx.fill();
+
+    ctx.strokeStyle = '#ef4444';
+    ctx.lineWidth = isWarRig ? 2.4 : 1.5;
+    ctx.stroke();
+
+    ctx.fillStyle = '#f87171';
+    ctx.fillRect(cx - w * 0.25, y + h * 0.2, w * 0.5, 3);
+
+    ctx.fillStyle = '#111827';
+    ctx.fillRect(x + w * 0.18, y + h * 0.42, w * 0.64, h * 0.32);
+
+    ctx.restore();
+  }
+
+  function drawWakanSubmarine(ctx, x, y, w, h, tier) {
+    ctx.save();
+    const cx = x + w / 2;
+    const cy = y + h / 2;
+
+    const coneLen = h * (0.55 + tier * 0.15);
+    const beamGrad = ctx.createLinearGradient(cx, y, cx, y - coneLen);
+    beamGrad.addColorStop(0, tier === 3 ? 'rgba(250,204,21,0.34)' : 'rgba(103,232,249,0.28)');
+    beamGrad.addColorStop(1, 'rgba(103,232,249,0)');
+    ctx.fillStyle = beamGrad;
+    ctx.beginPath();
+    ctx.moveTo(cx - w * 0.18, y);
+    ctx.lineTo(cx - w * (0.45 + tier * 0.1), y - coneLen);
+    ctx.lineTo(cx + w * (0.45 + tier * 0.1), y - coneLen);
+    ctx.lineTo(cx + w * 0.18, y);
+    ctx.closePath();
+    ctx.fill();
+
+    const hullGrad = ctx.createLinearGradient(x, y, x + w, y + h);
+    if (tier === 1) {
+      hullGrad.addColorStop(0, '#eab308');
+      hullGrad.addColorStop(1, '#0f766e');
+    } else if (tier === 2) {
+      hullGrad.addColorStop(0, '#06b6d4');
+      hullGrad.addColorStop(1, '#1e293b');
+    } else {
+      hullGrad.addColorStop(0, '#facc15');
+      hullGrad.addColorStop(0.5, '#1e293b');
+      hullGrad.addColorStop(1, '#78350f');
+    }
+
+    ctx.fillStyle = hullGrad;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, w * 0.46, h * 0.48, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.lineWidth = tier === 3 ? 2.4 : 1.6;
+    ctx.strokeStyle = tier === 3 ? '#fde047' : '#67e8f9';
+    ctx.stroke();
+
+    if (tier >= 2) {
+      ctx.fillStyle = '#f59e0b';
+      ctx.fillRect(x - 2, cy - h * 0.16, 5, h * 0.32);
+      ctx.fillRect(x + w - 3, cy - h * 0.16, 5, h * 0.32);
+    }
+
+    ctx.fillStyle = '#38bdf8';
+    ctx.beginPath();
+    ctx.arc(cx, cy - h * 0.06, Math.min(w, h) * 0.16, 0, Math.PI * 2);
+    ctx.fill();
+
+    const spin = Math.sin(Date.now() * 0.025) * (w * 0.25);
+    ctx.strokeStyle = '#e2e8f0';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(cx - Math.abs(spin), y + h + 3);
+    ctx.lineTo(cx + Math.abs(spin), y + h + 3);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  function drawVanguardStarfighter(ctx, x, y, w, h, tier) {
+    ctx.save();
+    const cx = x + w / 2;
+    const cy = y + h / 2;
+
+    ctx.fillStyle = tier === 3 ? '#fde047' : '#38bdf8';
+    ctx.beginPath();
+    ctx.arc(cx, y + h - 1, Math.max(4, w * (0.12 + tier * 0.03)), 0, Math.PI * 2);
+    ctx.fill();
+
+    const wingGrad = ctx.createLinearGradient(x, y, x + w, y + h);
+    if (tier === 1) {
+      wingGrad.addColorStop(0, '#f8fafc');
+      wingGrad.addColorStop(1, '#eab308');
+    } else if (tier === 2) {
+      wingGrad.addColorStop(0, '#38bdf8');
+      wingGrad.addColorStop(0.5, '#f8fafc');
+      wingGrad.addColorStop(1, '#eab308');
+    } else {
+      wingGrad.addColorStop(0, '#facc15');
+      wingGrad.addColorStop(0.5, '#0f172a');
+      wingGrad.addColorStop(1, '#38bdf8');
+    }
+
+    ctx.fillStyle = wingGrad;
+    ctx.beginPath();
+    ctx.moveTo(cx, y + 1);
+    ctx.lineTo(x + w, y + h * 0.72);
+    ctx.lineTo(x + w * 0.68, y + h * 0.88);
+    ctx.lineTo(cx, y + h * 0.68);
+    ctx.lineTo(x + w * 0.32, y + h * 0.88);
+    ctx.lineTo(x, y + h * 0.72);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.strokeStyle = '#fde047';
+    ctx.lineWidth = tier === 3 ? 2.2 : 1.5;
+    ctx.stroke();
+
+    ctx.fillStyle = '#0284c7';
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, Math.max(3, w * 0.12), Math.max(5, h * 0.2), 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (tier >= 2) {
+      const bots = tier === 3 ? 6 : 3;
+      const radius = Math.max(w, h) * 0.42;
+      const angleBase = Date.now() * 0.004;
+      ctx.fillStyle = '#fde047';
+      for (let i = 0; i < bots; i++) {
+        const a = angleBase + (i * Math.PI * 2) / bots;
+        ctx.beginPath();
+        ctx.arc(cx + Math.cos(a) * radius, cy + Math.sin(a) * radius * 0.65, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    ctx.restore();
+  }
+
+  // === 4. 2D SIDE-BRAWLER FLOOR ORBS & UNIFIED COMBAT FLOW (NO EXTRA VILLAINS) ===
+  const brawlerOrbs = [];
+  const brawlerPopups = [];
+  let brawlerTrinityBeat = 1; // 1 = Surge, 2 = Resonance Wing (1.65x), 3 = Golden Lion Surge (2.25x)
+  let brawlerComboCount = 0;
+  let brawlerLastHitTime = 0;
+  let lastPlayerAnchor = null;
+
+  function spawnFloorOrbs(originX, originY, floorY, count = 4, pointValue = 25) {
+    for (let i = 0; i < count; i++) {
+      brawlerOrbs.push({
+        x: originX + (Math.random() - 0.5) * 34,
+        y: originY - 12 - Math.random() * 20,
+        vx: (Math.random() - 0.5) * 4.4,
+        vy: -3.2 - Math.random() * 2.8,
+        floorY: floorY,
+        radius: i % 3 === 0 ? 7 : 5.5,
+        value: pointValue * (brawlerTrinityBeat === 3 ? 2 : 1),
+        color: i % 3 === 0 ? '#fde047' : '#38bdf8',
+        bornAt: Date.now()
+      });
+    }
+  }
+
+  function addBrawlerPopup(x, y, text, color = '#fde047') {
+    brawlerPopups.push({
+      x,
+      y,
+      text,
+      color,
+      bornAt: Date.now()
+    });
+  }
+
+  function stepAndRenderBrawlerOrbs(ctx, canvas) {
+    if (!canvas) return;
+    const now = Date.now();
+    const floorY = canvas.height * 0.84;
+
+    // Reset Trinity Surge rhythm if idle > 4.5s
+    if (brawlerComboCount > 0 && now - brawlerLastHitTime > 4500) {
+      brawlerComboCount = 0;
+      brawlerTrinityBeat = 1;
+    }
+
+    // Update & render bouncing floor orbs
+    for (let i = brawlerOrbs.length - 1; i >= 0; i--) {
+      const orb = brawlerOrbs[i];
+      if (now - orb.bornAt > 14000) {
+        brawlerOrbs.splice(i, 1);
+        continue;
+      }
+
+      // Gravity + floor bounce
+      orb.vy += 0.34;
+      orb.x += orb.vx;
+      orb.y += orb.vy;
+
+      const targetFloor = orb.floorY || floorY;
+      if (orb.y >= targetFloor) {
+        orb.y = targetFloor;
+        orb.vy = -Math.abs(orb.vy) * 0.48;
+        orb.vx *= 0.82;
+        if (Math.abs(orb.vy) < 0.7) orb.vy = 0;
+      }
+
+      // Magnetic pull toward active brawler fighter
+      if (lastPlayerAnchor) {
+        const dx = lastPlayerAnchor.cx - orb.x;
+        const dy = lastPlayerAnchor.cy - orb.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist < 115 && dist > 1) {
+          orb.x += (dx / dist) * 5.2;
+          orb.y += (dy / dist) * 5.2;
+        }
+        if (dist < 34) {
+          window.RFLBridge.addPoints(orb.value);
+          addBrawlerPopup(orb.x, orb.y - 12, `+${orb.value} MARROW PTS`, orb.color);
+          brawlerOrbs.splice(i, 1);
+          continue;
+        }
+      }
+
+      // Render glowing floor orb + ground shadow
+      ctx.save();
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+      ctx.beginPath();
+      ctx.ellipse(orb.x, targetFloor + 4, orb.radius * 0.9, 2.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.shadowColor = orb.color;
+      ctx.shadowBlur = 10;
+      ctx.fillStyle = orb.color;
+      ctx.beginPath();
+      ctx.arc(orb.x, orb.y, orb.radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(orb.x - 1.8, orb.y - 1.8, orb.radius * 0.35, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Floating point & Trinity beat popups
+    for (let i = brawlerPopups.length - 1; i >= 0; i--) {
+      const p = brawlerPopups[i];
+      const age = now - p.bornAt;
+      if (age > 950) {
+        brawlerPopups.splice(i, 1);
+        continue;
+      }
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, 1 - age / 950);
+      ctx.font = 'bold 12px system-ui, sans-serif';
+      ctx.fillStyle = p.color;
+      ctx.textAlign = 'center';
+      ctx.fillText(p.text, p.x, p.y - age * 0.035);
+      ctx.restore();
+    }
+
+    // Unified Hub 3-Beat Trinity Surge Meter Banner on Brawler Canvas
+    ctx.save();
+    const beatLabels = [
+      '1/3 SURGE',
+      '2/3 RESONANCE WING (1.65x)',
+      '3/3 GOLDEN LION SURGE (2.25x)'
+    ];
+    ctx.fillStyle = 'rgba(9, 13, 22, 0.78)';
+    ctx.fillRect(10, 10, 232, 24);
+    ctx.strokeStyle = brawlerTrinityBeat === 3 ? '#fde047' : '#38bdf8';
+    ctx.lineWidth = 1.2;
+    ctx.strokeRect(10, 10, 232, 24);
+    ctx.font = 'bold 10px system-ui, sans-serif';
+    ctx.fillStyle = brawlerTrinityBeat === 3 ? '#fde047' : '#7dd3fc';
+    ctx.textAlign = 'left';
+    ctx.fillText(`⚡ ${beatLabels[brawlerTrinityBeat - 1]} • ORBS: ${brawlerOrbs.length}`, 16, 26);
+    ctx.restore();
+  }
+
+  // Trigger floor orbs when player attacks or strikes enemies in the 2D brawler
+  function triggerBrawlerStrikeOrbs() {
+    if (!isBrawlerPage()) return;
+    const canvas = document.querySelector('canvas');
+    if (!canvas) return;
+    const now = Date.now();
+    brawlerLastHitTime = now;
+    brawlerComboCount += 1;
+    brawlerTrinityBeat = brawlerComboCount >= 6 ? 3 : brawlerComboCount >= 3 ? 2 : 1;
+
+    const floorY = canvas.height * 0.84;
+    const dropX = lastPlayerAnchor
+      ? Math.min(canvas.width - 30, Math.max(30, lastPlayerAnchor.cx + 55))
+      : canvas.width * 0.58;
+
+    const orbCount = brawlerTrinityBeat === 3 ? 5 : brawlerTrinityBeat === 2 ? 3 : 2;
+    spawnFloorOrbs(dropX, floorY - 45, floorY, orbCount, 25);
+  }
+
+  let canvasSkinsInstalled = false;
+  function installVanguardCanvasSkins() {
+    if (canvasSkinsInstalled || typeof CanvasRenderingContext2D === 'undefined') return;
+    canvasSkinsInstalled = true;
+
+    const origFillRect = CanvasRenderingContext2D.prototype.fillRect;
+    const origClearRect = CanvasRenderingContext2D.prototype.clearRect;
+
+    CanvasRenderingContext2D.prototype.clearRect = function (x, y, w, h) {
+      const res = origClearRect.call(this, x, y, w, h);
+      try {
+        if (isBrawlerPage() && this.canvas && w >= this.canvas.width * 0.8) {
+          stepAndRenderBrawlerOrbs(this, this.canvas);
+        }
+      } catch (e) {}
+      return res;
+    };
+
+    CanvasRenderingContext2D.prototype.fillRect = function (x, y, w, h) {
+      try {
+        const sector = detectSectorFromPage();
+        const tier = getActiveVisualTier(sector);
+        const fillStr = typeof this.fillStyle === 'string' ? this.fillStyle.toLowerCase() : '';
+
+        // Track active player fighter position in 2D brawler for orb magnet pickup
+        if (sector === 'BRAWLER' && w >= 20 && h >= 32 && w <= 120 && h <= 160) {
+          if (
+            fillStr.includes('#00f') ||
+            fillStr.includes('cyan') ||
+            fillStr.includes('#38bdf8') ||
+            fillStr.includes('#2563eb') ||
+            fillStr.includes('#eab308')
+          ) {
+            lastPlayerAnchor = { cx: x + w / 2, cy: y + h / 2, bottom: y + h };
+          }
+        }
+
+        // Upgrade player / enemy / sub / starfighter rectangles while preserving exact (x, y, w, h)
+        if (w >= 18 && h >= 18 && w <= 160 && h <= 160) {
+          const isCyanPlayer =
+            fillStr.includes('#00f') ||
+            fillStr.includes('cyan') ||
+            fillStr.includes('#22d3ee') ||
+            fillStr.includes('#38bdf8') ||
+            fillStr.includes('#06b6d4');
+          const isYellowCraft =
+            fillStr.includes('#ff0') ||
+            fillStr.includes('yellow') ||
+            fillStr.includes('#facc15') ||
+            fillStr.includes('#eab308');
+          const isRedEnemy =
+            fillStr.includes('#f00') ||
+            fillStr.includes('red') ||
+            fillStr.includes('#ef4444') ||
+            fillStr.includes('#dc2626');
+
+          if (sector === 'WAKAN_SUB' && (isCyanPlayer || isYellowCraft)) {
+            drawWakanSubmarine(this, x, y, w, h, tier);
+            return;
+          }
+          if (sector === 'STARFLEET' && (isYellowCraft || isCyanPlayer)) {
+            drawVanguardStarfighter(this, x, y, w, h, tier);
+            return;
+          }
+          if (sector === '313_GRID' && isCyanPlayer) {
+            drawVanguardCar(this, x, y, w, h, tier, isBoostingNow());
+            return;
+          }
+          if ((sector === '313_GRID' || sector === 'WAKAN_SUB' || sector === 'STARFLEET') && isRedEnemy) {
+            const isWarRig = w >= 55 || h >= 55;
+            drawSyndicateVehicle(this, x, y, w, h, isWarRig);
+            return;
+          }
+        }
+      } catch (e) {
+        // Fallback safely to standard fillRect
+      }
+      return origFillRect.call(this, x, y, w, h);
+    };
+  }
+
   setInterval(function () {
     if (activeSector === '313_GRID') {
       const s = loadStats();
@@ -404,22 +1003,45 @@
     if (!el) return;
 
     const text = (el.innerText || el.textContent || '').toUpperCase();
-    const href = (el.getAttribute && el.getAttribute('href')) || '';
+    const href = ((el.getAttribute && el.getAttribute('href')) || '').toLowerCase();
 
-    if (text.includes('3D COMMAND DECK') || href.includes('command-deck') || href.includes('globe-nexus')) {
+    if (
+      text.includes('3D COMMAND DECK') ||
+      text.includes('GLOBE COMMAND DECK') ||
+      href.includes('command-deck') ||
+      href.includes('globe-nexus') ||
+      href.endsWith('/games.html')
+    ) {
       e.preventDefault();
       e.stopPropagation();
       if (e.stopImmediatePropagation) e.stopImmediatePropagation();
-      window.location.assign(resolveUrl('commandDeck'));
+      routeToCommandDeck();
       return;
     }
 
     if (text.includes('1. DETROIT') || text.includes('313 GRID')) {
       activeSector = '313_GRID';
+    } else if (text.includes('2. WAKAN') || text.includes('WAKAN TRENCH')) {
+      activeSector = 'WAKAN_SUB';
     } else if (text.includes('3. FLEET') || text.includes('STARFLEET')) {
       activeSector = 'STARFLEET';
-    } else if (text.includes('2. WAKAN') || text.includes('4. APEX') || text.includes('SIDE BRAWLER')) {
-      activeSector = 'COMBAT';
+    } else if (text.includes('4. APEX') || text.includes('SIDE BRAWLER')) {
+      activeSector = 'BRAWLER';
+    }
+
+    // Spawn floor Marrow Orbs & advance 3-Beat Trinity Surge on brawler attack/finisher buttons
+    if (
+      isBrawlerPage() &&
+      (text.includes('ATTACK') ||
+        text.includes('STRIKE') ||
+        text.includes('PUNCH') ||
+        text.includes('KICK') ||
+        text.includes('SPECIAL') ||
+        text.includes('SURGE') ||
+        text.includes('FINISHER') ||
+        text.includes('BOLT'))
+    ) {
+      triggerBrawlerStrikeOrbs();
     }
 
     if (
@@ -432,8 +1054,18 @@
     }
   }
 
+  // Also support keyboard strikes (Space / J / K / Z / X) inside the 2D Brawler
+  document.addEventListener('keydown', function (e) {
+    if (!isBrawlerPage()) return;
+    if ([' ', 'j', 'k', 'z', 'x', 'Enter'].includes(e.key)) {
+      triggerBrawlerStrikeOrbs();
+    }
+  });
+
   function injectHUD() {
     window.RFLBridge.syncAutoTiers();
+    installVanguardCanvasSkins();
+    focusCommandDeckIfRequested();
     if (document.getElementById('rfl-power-hud-btn')) return;
 
     const pill = document.createElement('button');
@@ -509,6 +1141,7 @@
     document.body.appendChild(pill);
   }
 
+  installVanguardCanvasSkins();
   document.addEventListener('pointerdown', handleNavAndSectorTriggers, true);
   document.addEventListener('click', handleNavAndSectorTriggers, true);
   if (document.readyState === 'loading') {
