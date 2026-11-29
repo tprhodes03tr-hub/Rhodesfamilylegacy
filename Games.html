@@ -678,6 +678,7 @@
     <span>⭐ <b>LEGACY SCORE:</b> <strong id="global-score" style="color: #38bdf8;">0</strong> PTS</span>
     <span>🏆 <b>RANK:</b> <strong id="resonance-rank" style="color: #10b981;">Vanguard Initiate</strong></span>
     <span style="display: flex; align-items: center; gap: 5px; flex-wrap: wrap;">
+      <span id="rfl-patch-badge" style="background: #1e293b; color: #94a3b8; border: 1px solid #475569; border-radius: 5px; padding: 3px 6px; font-size: 0.58rem; font-weight: bold;">🔗 CORE v1</span>
       <a id="pill-marrow-matrix" href="./vanguard-universe.html" onclick="return goToMarrowMatrix(event)" style="background: #064e3b; color: #6ee7b7; border: 1px solid #34d399; border-radius: 5px; padding: 3px 7px; font-size: 0.6rem; font-weight: bold; text-decoration: none;">🌳 MATRIX (<span id="rflDeckPts">0</span> PTS)</a>
       <button onclick="toggleGamePause()" id="pause-toggle-btn" style="background: #78350f; color: #fef08a; border: 1px solid #f59e0b; border-radius: 5px; padding: 3px 8px; font-size: 0.6rem; font-weight: bold; cursor: pointer;">⏸️ PAUSE</button>
       <strong id="save-status" style="color: #fbbf24; font-size: 0.62rem;">💾 SAVED</strong>
@@ -1288,7 +1289,8 @@
       const inNestedSubfolder = pathLower.indexOf("/games/") !== -1 || pathLower.indexOf("/nexus/") !== -1;
       return {
         vanguardUnifiedUrl: inNestedSubfolder ? "../vanguard-universe.html" : "./vanguard-universe.html",
-        mainHubUrl: inNestedSubfolder ? "../index.html" : "./index.html"
+        mainHubUrl: inNestedSubfolder ? "../index.html" : "./index.html",
+        remotePatchUrl: inNestedSubfolder ? "../rfl-nexus-patch.js" : "./rfl-nexus-patch.js"
       };
     }
 
@@ -1321,18 +1323,24 @@
     }
 
     window.addEventListener("message", function (ev) {
-      if (!ev || !ev.data || ev.data.type !== "NAVIGATE_HUB") return;
-      if (ev.data.route === "hub" || ev.data.route === "vanguard_unified" || ev.data.view === "marrow_matrix") {
-        goToMarrowMatrix();
-      } else if (ev.data.view === "command_deck") {
-        switchPortal("globe3d");
+      if (!ev || !ev.data) return;
+      if (ev.data.type === "NAVIGATE_HUB") {
+        if (ev.data.route === "hub" || ev.data.route === "vanguard_unified" || ev.data.view === "marrow_matrix") {
+          goToMarrowMatrix();
+        } else if (ev.data.view === "command_deck") {
+          switchPortal("globe3d");
+        }
+      } else if (ev.data.type === "RFL_REMOTE_UPGRADE" && ev.data.patch && window.RFLGameBridge) {
+        window.RFLGameBridge.applyRemotePatch(ev.data.patch);
       }
     });
 
-    // --- CROSS-GAME LEGACY SAVE BRIDGE (rfl_legacy_save_v1 + RFLGameHooks) ---
+    // --- REMOTE UPGRADE LOADER & UNIFIED WALLET BRIDGE (rfl_legacy_save_v1 + rhodes_legacy_wallet) ---
     (function initCommandDeckLegacyBridge() {
       "use strict";
       var STORAGE_KEY = "rfl_legacy_save_v1";
+      var WALLET_KEY = "rhodes_legacy_wallet";
+      var QUEUE_KEY = "rfl_remote_patch_queue";
 
       function defaultState() {
         return {
@@ -1350,17 +1358,55 @@
         };
       }
 
+      function readWalletPoints() {
+        try {
+          var rawW = window.localStorage.getItem(WALLET_KEY);
+          if (!rawW) return 0;
+          var parsedW = JSON.parse(rawW);
+          if (typeof parsedW === "number") return parsedW;
+          if (parsedW && typeof parsedW.points === "number") return parsedW.points;
+          if (parsedW && typeof parsedW.merit === "number") return parsedW.merit;
+          if (parsedW && typeof parsedW.balance === "number") return parsedW.balance;
+          return 0;
+        } catch (e) {
+          return 0;
+        }
+      }
+
+      function syncWalletPoints(totalPoints) {
+        try {
+          var rawW = window.localStorage.getItem(WALLET_KEY);
+          var walletObj = {};
+          if (rawW) {
+            var parsedW = JSON.parse(rawW);
+            if (parsedW && typeof parsedW === "object") walletObj = parsedW;
+          }
+          var merged = Math.max(totalPoints, readWalletPoints());
+          walletObj.points = merged;
+          walletObj.merit = merged;
+          walletObj.balance = merged;
+          walletObj.updatedAt = new Date().toISOString();
+          window.localStorage.setItem(WALLET_KEY, JSON.stringify(walletObj));
+        } catch (e) {}
+      }
+
       function loadSave() {
         try {
           var raw = window.localStorage.getItem(STORAGE_KEY);
-          if (!raw) return defaultState();
+          var walletPts = readWalletPoints();
+          if (!raw) {
+            var base = defaultState();
+            base.points = walletPts;
+            return base;
+          }
           var parsed = JSON.parse(raw);
+          var pts = Math.max(typeof parsed.points === "number" ? parsed.points : 0, walletPts);
           return {
             version: 1,
             visitedPaths: Array.isArray(parsed.visitedPaths) ? parsed.visitedPaths : [],
             unlockedClues: Array.isArray(parsed.unlockedClues) ? parsed.unlockedClues : [],
             gameScores: Object.assign(defaultState().gameScores, parsed.gameScores || {}),
-            points: typeof parsed.points === "number" ? parsed.points : 0,
+            points: pts,
             lastVisit: new Date().toISOString()
           };
         } catch (e) {
@@ -1372,6 +1418,7 @@
         try {
           state.lastVisit = new Date().toISOString();
           window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          syncWalletPoints(state.points);
         } catch (e) {}
       }
 
@@ -1383,6 +1430,81 @@
             globalScore = state.points;
             if (typeof refreshScoreUI === "function") refreshScoreUI();
           }
+        } catch (e) {}
+      }
+
+      function applyRemotePatch(patch) {
+        if (!patch || typeof patch !== "object") return;
+        try {
+          if (patch.version) {
+            var badge = document.getElementById("rfl-patch-badge");
+            if (badge) {
+              badge.textContent = "🔗 " + String(patch.version);
+              badge.style.color = "#34d399";
+              badge.style.borderColor = "#34d399";
+            }
+          }
+          if (typeof patch.bonusPoints === "number" && patch.bonusPoints > 0) {
+            window.RFLDeckBridge.awardPoints(patch.bonusPoints, globalScore, patch.patchId || "remote_patch");
+          }
+          if (typeof patch.bonusLarimar === "number" && patch.bonusLarimar > 0 && typeof freightYields === "number") {
+            freightYields += patch.bonusLarimar;
+            if (typeof updateArmoryShopUI === "function") updateArmoryShopUI();
+          }
+          if (Array.isArray(patch.unlockCodex) && typeof unlockCodexEntry === "function") {
+            patch.unlockCodex.forEach(function (cid) { unlockCodexEntry(cid); });
+          }
+          if (Array.isArray(patch.extraBosses) && typeof bossPool !== "undefined") {
+            patch.extraBosses.forEach(function (b) {
+              if (b && b.name && !bossPool.some(function (existing) { return existing.name === b.name; })) {
+                bossPool.push(b);
+              }
+            });
+          }
+          if (Array.isArray(patch.extraHeroes) && typeof heroes !== "undefined") {
+            patch.extraHeroes.forEach(function (h) {
+              if (h && h.name && !heroes.some(function (existing) { return existing.name === h.name; })) {
+                heroes.push(h);
+              }
+            });
+          }
+          if (typeof patch.onUpgrade === "function") {
+            patch.onUpgrade({
+              gameId: "command-deck",
+              bridge: window.RFLGameBridge,
+              switchPortal: typeof switchPortal === "function" ? switchPortal : null,
+              addScore: typeof addScore === "function" ? addScore : null
+            });
+          }
+          if (typeof persistSaveState === "function") persistSaveState(false);
+        } catch (e) {}
+      }
+
+      function consumeQueuedPatches() {
+        try {
+          var rawQ = window.localStorage.getItem(QUEUE_KEY);
+          if (!rawQ) return;
+          var list = JSON.parse(rawQ);
+          if (Array.isArray(list)) {
+            list.forEach(function (item) {
+              if (!item.target || item.target === "all" || item.target === "command-deck") {
+                applyRemotePatch(item);
+              }
+            });
+          }
+        } catch (e) {}
+      }
+
+      function loadCentralPatchScript() {
+        try {
+          var script = document.createElement("script");
+          script.src = getLegacyBasePaths().remotePatchUrl + "?v=" + Math.floor(Date.now() / 60000);
+          script.async = true;
+          script.onload = function () {
+            if (window.RFL_CENTRAL_PATCH) applyRemotePatch(window.RFL_CENTRAL_PATCH);
+          };
+          script.onerror = function () {};
+          document.head.appendChild(script);
         } catch (e) {}
       }
 
@@ -1412,16 +1534,38 @@
         }
       };
 
+      window.RFLGameBridge = {
+        gameId: "command-deck",
+        storageKey: STORAGE_KEY,
+        walletKey: WALLET_KEY,
+        getState: loadSave,
+        awardPoints: window.RFLDeckBridge.awardPoints,
+        applyRemotePatch: applyRemotePatch,
+        goToMatrix: goToMarrowMatrix,
+        launchPortal: function (portalKey) {
+          if (typeof switchPortal === "function") switchPortal(portalKey);
+        }
+      };
+
       window.addEventListener("storage", function (ev) {
-        if (ev && ev.key === STORAGE_KEY) {
+        if (!ev) return;
+        if (ev.key === STORAGE_KEY || ev.key === WALLET_KEY) {
           refreshDeckPill(loadSave());
+        } else if (ev.key === QUEUE_KEY) {
+          consumeQueuedPatches();
         }
       });
 
       if (document.readyState === "loading") {
-        document.addEventListener("DOMContentLoaded", function () { refreshDeckPill(loadSave()); });
+        document.addEventListener("DOMContentLoaded", function () {
+          refreshDeckPill(loadSave());
+          consumeQueuedPatches();
+          loadCentralPatchScript();
+        });
       } else {
         refreshDeckPill(loadSave());
+        consumeQueuedPatches();
+        loadCentralPatchScript();
       }
     })();
 
@@ -2535,6 +2679,9 @@
           savedAt: Date.now()
         };
         localStorage.setItem(SAVE_STORAGE_KEY, JSON.stringify(payload));
+        if (window.RFLDeckBridge) {
+          window.RFLDeckBridge.awardPoints(0, globalScore);
+        }
         const statusEl = document.getElementById('save-status');
         if (statusEl) {
           statusEl.innerText = showNotice ? '✅ SAVED' : '💾 SAVED';
