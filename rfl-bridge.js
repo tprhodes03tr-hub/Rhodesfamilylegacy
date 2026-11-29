@@ -2,6 +2,7 @@
 (function () {
   const WALLET_KEY = 'rhodes_legacy_wallet';
   const SAVE_KEY = 'rfl_legacy_save_v1';
+  const REPO_BASE = '/Rhodesfamilylegacy/';
 
   const PORTALS = {
     home: 'index.html',
@@ -9,6 +10,18 @@
     unifiedPortal: 'vanguard/index.html',
     marrowMatrix: 'marrow.html'
   };
+
+  function resolveUrl(targetKey, params = {}) {
+    const raw = PORTALS[targetKey] || targetKey;
+    const cleanPath = raw.replace(/^\/+/, '');
+    const origin = window.location.origin;
+    const baseHref = window.location.pathname.includes(REPO_BASE)
+      ? origin + REPO_BASE
+      : origin + '/';
+    const url = new URL(cleanPath, baseHref);
+    Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, v));
+    return url.toString();
+  }
 
   window.RFLBridge = {
     portals: PORTALS,
@@ -45,10 +58,34 @@
     },
 
     goTo(targetKey, params = {}) {
-      const base = PORTALS[targetKey] || targetKey;
-      const url = new URL(base, window.location.href);
-      Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, v));
-      window.location.href = url.toString();
+      window.location.href = resolveUrl(targetKey, params);
     }
   };
+
+  // Intercept broken 3D Command Deck triggers so they route cleanly without editing big HTML files
+  document.addEventListener(
+    'click',
+    function (e) {
+      const el = e.target.closest('a, button, [role="button"]');
+      if (!el) return;
+
+      const label = (el.textContent || '').trim().toUpperCase();
+      const href = (el.getAttribute('href') || '').toLowerCase();
+      const dataTarget = (el.getAttribute('data-target') || el.getAttribute('data-route') || '').toLowerCase();
+
+      const isCommandDeckTrigger =
+        label.includes('3D COMMAND DECK') ||
+        href.includes('command-deck') ||
+        href.includes('globe-nexus') ||
+        dataTarget.includes('command-deck') ||
+        dataTarget.includes('globe-nexus');
+
+      if (isCommandDeckTrigger) {
+        e.preventDefault();
+        e.stopPropagation();
+        window.RFLBridge.goTo('commandDeck');
+      }
+    },
+    true
+  );
 })();
