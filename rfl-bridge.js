@@ -62,30 +62,21 @@
     }
   };
 
-  // Intercept broken 3D Command Deck triggers so they route cleanly without editing big HTML files
-  document.addEventListener(
-    'click',
-    function (e) {
-      const el = e.target.closest('a, button, [role="button"]');
-      if (!el) return;
+  function handleCommandDeckNav(e) {
+    const el = e.target && e.target.closest ? e.target.closest('a, button, [role="button"], div') : null;
+    if (!el) return;
 
-      const label = (el.textContent || '').trim().toUpperCase();
-      const href = (el.getAttribute('href') || '').toLowerCase();
-      const dataTarget = (el.getAttribute('data-target') || el.getAttribute('data-route') || '').toLowerCase();
+    const text = (el.innerText || el.textContent || '').toUpperCase();
+    const href = (el.getAttribute && el.getAttribute('href')) || '';
 
-      const isCommandDeckTrigger =
-        label.includes('3D COMMAND DECK') ||
-        href.includes('command-deck') ||
-        href.includes('globe-nexus') ||
-        dataTarget.includes('command-deck') ||
-        dataTarget.includes('globe-nexus');
+    if (text.includes('3D COMMAND DECK') || href.includes('command-deck') || href.includes('globe-nexus')) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.stopImmediatePropagation) e.stopImmediatePropagation();
+      window.location.assign(REPO_BASE + 'Games.html');
+    }
+  }
 
-      if (isCommandDeckTrigger) {
-        e.preventDefault();
-        e.stopPropagation();
-        window.RFLBridge.goTo('commandDeck');
-      }
-    },
-    true
-  );
+  document.addEventListener('pointerdown', handleCommandDeckNav, true);
+  document.addEventListener('click', handleCommandDeckNav, true);
 })();
