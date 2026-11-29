@@ -86,15 +86,6 @@
       border-color: #34d399;
       box-shadow: 0 0 18px rgba(52, 211, 153, 0.55);
     }
-    .switch-btn.portal-btn {
-      border-color: #a855f7;
-      color: #e9d5ff;
-      background: linear-gradient(135deg, #3b0764 0%, #090d16 100%);
-    }
-    .switch-btn.portal-btn:hover {
-      border-color: #c084fc;
-      box-shadow: 0 0 18px rgba(168, 85, 247, 0.5);
-    }
     .switch-btn.active {
       background: linear-gradient(135deg, #1e3a8a 0%, #0f172a 100%);
       color: #60a5fa;
@@ -671,10 +662,9 @@
 </head>
 <body onload="initCommandDeck()">
 
-  <!-- QUANTUM SCI-FI COMMAND BAR (FIXED MARROW MATRIX LOOP + DIRECT VANGUARD PORTAL LINK) -->
+  <!-- QUANTUM SCI-FI COMMAND BAR (MARROW MATRIX WIRED DIRECTLY TO VANGUARD UNIFIED HUB) -->
   <div class="hub-switch-bar">
-    <a class="switch-btn matrix-btn" id="link-marrow-matrix" href="../index.html" onclick="return goToMarrowMatrix(event)">🌳 Marrow Matrix</a>
-    <a class="switch-btn portal-btn" id="link-vanguard-portal" href="./index.html" onclick="return goToVanguardPortal(event)">⚔️ Vanguard Portal</a>
+    <a class="switch-btn matrix-btn" id="link-marrow-matrix" href="./vanguard-universe.html" onclick="return goToMarrowMatrix(event)">🌳 Marrow Matrix</a>
     <button class="switch-btn globe-btn active" id="btn-switch-globe3d" onclick="switchPortal('globe3d')">🌐 Control Deck</button>
     <button class="switch-btn runner-btn" id="btn-switch-runner" onclick="switchPortal('runner')">🏎️ 1. Detroit</button>
     <button class="switch-btn sub-btn" id="btn-switch-submarine" onclick="switchPortal('submarine')">🌊 2. Wakan Sub</button>
@@ -688,7 +678,7 @@
     <span>⭐ <b>LEGACY SCORE:</b> <strong id="global-score" style="color: #38bdf8;">0</strong> PTS</span>
     <span>🏆 <b>RANK:</b> <strong id="resonance-rank" style="color: #10b981;">Vanguard Initiate</strong></span>
     <span style="display: flex; align-items: center; gap: 5px; flex-wrap: wrap;">
-      <a href="../index.html" onclick="return goToMarrowMatrix(event)" style="background: #064e3b; color: #6ee7b7; border: 1px solid #34d399; border-radius: 5px; padding: 3px 7px; font-size: 0.6rem; font-weight: bold; text-decoration: none;">🌳 MATRIX (<span id="rflDeckPts">0</span> PTS)</a>
+      <a id="pill-marrow-matrix" href="./vanguard-universe.html" onclick="return goToMarrowMatrix(event)" style="background: #064e3b; color: #6ee7b7; border: 1px solid #34d399; border-radius: 5px; padding: 3px 7px; font-size: 0.6rem; font-weight: bold; text-decoration: none;">🌳 MATRIX (<span id="rflDeckPts">0</span> PTS)</a>
       <button onclick="toggleGamePause()" id="pause-toggle-btn" style="background: #78350f; color: #fef08a; border: 1px solid #f59e0b; border-radius: 5px; padding: 3px 8px; font-size: 0.6rem; font-weight: bold; cursor: pointer;">⏸️ PAUSE</button>
       <strong id="save-status" style="color: #fbbf24; font-size: 0.62rem;">💾 SAVED</strong>
       <button onclick="toggleVoiceMode()" id="voice-toggle-btn" style="background: #0f766e; color: #ecfdf5; border: 1px solid #34d399; border-radius: 5px; padding: 3px 7px; font-size: 0.6rem; font-weight: bold; cursor: pointer;">🔊 VOICE: BRIEF</button>
@@ -1292,36 +1282,23 @@
   </div>
 
   <script>
-    // --- TWO-WAY ROUTING BRIDGE: MARROW MATRIX <-> GAMES.HTML <-> VANGUARD COMBAT PORTAL ---
+    // --- TWO-WAY ROUTING BRIDGE: MARROW MATRIX (VANGUARD UNIFIED HUB) <-> COMMAND DECK ---
     function getLegacyBasePaths() {
-      const inRepoSubfolder = window.location.pathname.toLowerCase().indexOf("/rhodesfamilylegacy") !== -1;
+      const pathLower = window.location.pathname.toLowerCase();
+      const inNestedSubfolder = pathLower.indexOf("/games/") !== -1 || pathLower.indexOf("/nexus/") !== -1;
       return {
-        marrowMatrixUrl: inRepoSubfolder ? "../index.html" : "./index.html",
-        vanguardPortalUrl: inRepoSubfolder ? "./index.html" : "./Rhodesfamilylegacy/index.html"
+        vanguardUnifiedUrl: inNestedSubfolder ? "../vanguard-universe.html" : "./vanguard-universe.html",
+        mainHubUrl: inNestedSubfolder ? "../index.html" : "./index.html"
       };
     }
 
     function goToMarrowMatrix(e) {
       if (e) e.preventDefault();
       if (typeof persistSaveState === "function") persistSaveState(false);
+      const targetUrl = getLegacyBasePaths().vanguardUnifiedUrl;
       if (window.parent && window.parent !== window) {
         try {
-          window.parent.postMessage({ source: "rfl-command-deck", type: "NAVIGATE_HUB", route: "hub", view: "marrow_matrix" }, "*");
-          return false;
-        } catch (err) {}
-      }
-      window.location.href = getLegacyBasePaths().marrowMatrixUrl;
-      return false;
-    }
-
-    function goToVanguardPortal(e, sectorParam) {
-      if (e) e.preventDefault();
-      if (typeof persistSaveState === "function") persistSaveState(false);
-      const base = getLegacyBasePaths().vanguardPortalUrl;
-      const targetUrl = sectorParam ? `${base}?sector=${encodeURIComponent(sectorParam)}` : base;
-      if (window.parent && window.parent !== window) {
-        try {
-          window.parent.postMessage({ source: "rfl-command-deck", type: "NAVIGATE_HUB", route: "vanguard_portal", url: targetUrl }, "*");
+          window.parent.postMessage({ source: "rfl-command-deck", type: "NAVIGATE_HUB", route: "vanguard_unified", view: "marrow_matrix", url: targetUrl }, "*");
           return false;
         } catch (err) {}
       }
@@ -1332,9 +1309,9 @@
     function syncHubNavHrefs() {
       const paths = getLegacyBasePaths();
       const matrixLink = document.getElementById("link-marrow-matrix");
-      const portalLink = document.getElementById("link-vanguard-portal");
-      if (matrixLink) matrixLink.href = paths.marrowMatrixUrl;
-      if (portalLink) portalLink.href = paths.vanguardPortalUrl;
+      const matrixPill = document.getElementById("pill-marrow-matrix");
+      if (matrixLink) matrixLink.href = paths.vanguardUnifiedUrl;
+      if (matrixPill) matrixPill.href = paths.vanguardUnifiedUrl;
 
       const params = new URLSearchParams(window.location.search);
       const requestedPortal = (params.get("portal") || "").toLowerCase();
@@ -1345,7 +1322,7 @@
 
     window.addEventListener("message", function (ev) {
       if (!ev || !ev.data || ev.data.type !== "NAVIGATE_HUB") return;
-      if (ev.data.route === "hub" || ev.data.view === "marrow_matrix") {
+      if (ev.data.route === "hub" || ev.data.route === "vanguard_unified" || ev.data.view === "marrow_matrix") {
         goToMarrowMatrix();
       } else if (ev.data.view === "command_deck") {
         switchPortal("globe3d");
