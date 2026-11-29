@@ -1,8 +1,9 @@
-/* Rhodes Family Legacy — Universal Portal, Wallet & Vanguard Bible Power Stack Bridge (rfl-bridge.js) */
+/* Rhodes Family Legacy — Universal Portal, Wallet, Power Stacks & Lone Streak Bridge (rfl-bridge.js) */
 (function () {
   const WALLET_KEY = 'rhodes_legacy_wallet';
   const SAVE_KEY = 'rfl_legacy_save_v1';
   const POWERS_KEY = 'rfl_vanguard_power_stacks_v1';
+  const LONE_KEY = 'rfl_lone_vanguard_v1';
   const REPO_BASE = '/Rhodesfamilylegacy/';
 
   const PORTALS = {
@@ -58,6 +59,36 @@
     return url.toString();
   }
 
+  function loadLoneState() {
+    try {
+      return Object.assign(
+        {
+          currentStreak: 0,
+          bestStreak: 0,
+          activeHero: null,
+          switchesCount: 0,
+          lastUpdated: Date.now()
+        },
+        JSON.parse(localStorage.getItem(LONE_KEY)) || {}
+      );
+    } catch (e) {
+      return {
+        currentStreak: 0,
+        bestStreak: 0,
+        activeHero: null,
+        switchesCount: 0,
+        lastUpdated: Date.now()
+      };
+    }
+  }
+
+  function saveLoneState(next) {
+    next.lastUpdated = Date.now();
+    localStorage.setItem(LONE_KEY, JSON.stringify(next));
+    window.dispatchEvent(new CustomEvent('rfl:lone-streak-updated', { detail: next }));
+    return next;
+  }
+
   window.RFLBridge = {
     portals: PORTALS,
     powerBible: POWER_BIBLE,
@@ -101,7 +132,46 @@
       return updated;
     },
 
-    // Automatically unlocks earned Merit Tiers AND keeps manual upgrades across all games
+    // Lone Vanguard (No Partner/Fighter Switch) Defeat Tracker
+    getLoneStreak() {
+      return loadLoneState();
+    },
+
+    recordLoneDefeat(count = 1, heroName = null) {
+      const state = loadLoneState();
+      if (heroName) state.activeHero = heroName;
+      state.currentStreak = Number(state.currentStreak || 0) + Number(count || 1);
+      if (state.currentStreak > Number(state.bestStreak || 0)) {
+        state.bestStreak = state.currentStreak;
+      }
+      saveLoneState(state);
+      this.saveState({ loneStreak: state });
+      return state;
+    },
+
+    registerPartnerSwitch(newHeroName = null) {
+      const state = loadLoneState();
+      if (state.activeHero && newHeroName && state.activeHero !== newHeroName) {
+        state.currentStreak = 0;
+        state.switchesCount = Number(state.switchesCount || 0) + 1;
+      } else if (!newHeroName) {
+        state.currentStreak = 0;
+        state.switchesCount = Number(state.switchesCount || 0) + 1;
+      }
+      if (newHeroName) state.activeHero = newHeroName;
+      saveLoneState(state);
+      this.saveState({ loneStreak: state });
+      return state;
+    },
+
+    resetLoneStreak() {
+      const state = loadLoneState();
+      state.currentStreak = 0;
+      saveLoneState(state);
+      this.saveState({ loneStreak: state });
+      return state;
+    },
+
     syncAutoTiers() {
       const pts = this.getPoints();
       let saved = {};
@@ -196,11 +266,44 @@
       if (e.stopImmediatePropagation) e.stopImmediatePropagation();
       window.location.assign(resolveUrl('commandDeck'));
     }
+
+    // Detect partner/fighter switch clicks so Lone No-Switch Defeat streak resets cleanly
+    if (
+      text.includes('SWITCH') ||
+      text.includes('TAG IN') ||
+      text.includes('SWAP PARTNER') ||
+      text.includes('CHANGE FIGHTER')
+    ) {
+      window.RFLBridge.registerPartnerSwitch();
+      updateLoneBadge();
+    }
   }
 
-  function injectPowerForgeHUD() {
+  let loneBadgeEl = null;
+
+  function updateLoneBadge() {
+    if (!loneBadgeEl) return;
+    const s = window.RFLBridge.getLoneStreak();
+    loneBadgeEl.textContent = `⚔️ LONE DEFEATS: ${s.currentStreak} (BEST ${s.bestStreak})`;
+  }
+
+  function injectHUD() {
     window.RFLBridge.syncAutoTiers();
     if (document.getElementById('rfl-power-hud-btn')) return;
+
+    // Lone No-Switch Defeat Counter pill (tap to log +1 defeat in a run without switching partners)
+    loneBadgeEl = document.createElement('button');
+    loneBadgeEl.id = 'rfl-lone-streak-btn';
+    loneBadgeEl.type = 'button';
+    loneBadgeEl.title = 'Tap to log +1 defeat without switching partners';
+    loneBadgeEl.style.cssText =
+      'position:fixed;bottom:58px;right:14px;z-index:99999;padding:8px 12px;border-radius:10px;border:1px solid #38bdf8;background:#0f172a;color:#7dd3fc;font-weight:800;font-size:11px;letter-spacing:0.03em;box-shadow:0 6px 18px rgba(0,0,0,0.55);cursor:pointer;';
+    updateLoneBadge();
+
+    loneBadgeEl.addEventListener('click', function () {
+      window.RFLBridge.recordLoneDefeat(1, 'Marcus Prime');
+      updateLoneBadge();
+    });
 
     const pill = document.createElement('button');
     pill.id = 'rfl-power-hud-btn';
@@ -212,14 +315,18 @@
     const panel = document.createElement('div');
     panel.id = 'rfl-power-hud-panel';
     panel.style.cssText =
-      'display:none;position:fixed;bottom:58px;right:14px;width:300px;max-width:90vw;z-index:99999;padding:14px;border-radius:12px;border:1px solid #eab308;background:#090d16;color:#f8fafc;font-family:system-ui,sans-serif;font-size:12px;box-shadow:0 12px 30px rgba(0,0,0,0.75);';
+      'display:none;position:fixed;bottom:102px;right:14px;width:300px;max-width:90vw;z-index:99999;padding:14px;border-radius:12px;border:1px solid #eab308;background:#090d16;color:#f8fafc;font-family:system-ui,sans-serif;font-size:12px;box-shadow:0 12px 30px rgba(0,0,0,0.75);';
 
     function renderPanel() {
       const pts = window.RFLBridge.getPoints();
       const stacks = window.RFLBridge.getPowerStacks();
-      let html = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+      const lone = window.RFLBridge.getLoneStreak();
+      let html = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
         <strong style="color:#fde047;">VANGUARD POWER STACKS</strong>
         <span style="color:#38bdf8;font-weight:700;">${pts.toLocaleString()} PTS</span>
+      </div>
+      <div style="padding:6px 8px;border-radius:8px;background:#0f172a;border:1px solid #1e293b;color:#bae6fd;font-size:11px;margin-bottom:8px;">
+        No-Switch Defeats: <strong>${lone.currentStreak}</strong> • Best Lone Streak: <strong>${lone.bestStreak}</strong>
       </div>`;
 
       Object.keys(stacks).forEach((id) => {
@@ -251,15 +358,17 @@
       if (!open) renderPanel();
     });
 
+    window.addEventListener('rfl:lone-streak-updated', updateLoneBadge);
     document.body.appendChild(panel);
+    document.body.appendChild(loneBadgeEl);
     document.body.appendChild(pill);
   }
 
   document.addEventListener('pointerdown', handleCommandDeckNav, true);
   document.addEventListener('click', handleCommandDeckNav, true);
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', injectPowerForgeHUD);
+    document.addEventListener('DOMContentLoaded', injectHUD);
   } else {
-    injectPowerForgeHUD();
+    injectHUD();
   }
 })();
