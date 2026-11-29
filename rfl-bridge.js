@@ -1,9 +1,9 @@
-/* Rhodes Family Legacy — Universal Portal, Wallet, Power Stacks & Lone Streak Bridge (rfl-bridge.js) */
+/* Rhodes Family Legacy — Universal Portal, Wallet, Power Stacks & Full-Platform Records Bridge (rfl-bridge.js) */
 (function () {
   const WALLET_KEY = 'rhodes_legacy_wallet';
   const SAVE_KEY = 'rfl_legacy_save_v1';
   const POWERS_KEY = 'rfl_vanguard_power_stacks_v1';
-  const LONE_KEY = 'rfl_lone_vanguard_v1';
+  const STATS_KEY = 'rfl_vanguard_stats_v1';
   const REPO_BASE = '/Rhodesfamilylegacy/';
 
   const PORTALS = {
@@ -13,7 +13,17 @@
     marrowMatrix: 'marrow.html'
   };
 
-  // Vanguard Bible Canonical Power Stacks (Shared Across 313 Grid, Wakan Sub, Starfleet, Unified Hub & Command Deck)
+  // Sample rival benchmarks players can aim to outscore across modes
+  const RIVAL_BENCHMARKS = {
+    tycoonBestCash: 250000,
+    vanguardTycoonBestCash: 400000,
+    chronoTetrisHighScore: 50000,
+    cardClashBestStreak: 7,
+    loneDefeatsBest: 12,
+    grid313BestMiles: 100,
+    starfleetBestDogfights: 15
+  };
+
   const POWER_BIBLE = {
     marcus_prime: {
       name: 'Marcus Prime',
@@ -47,6 +57,32 @@
     }
   };
 
+  const DEFAULT_STATS = {
+    loneDefeatsCurrent: 0,
+    loneDefeatsBest: 0,
+    bossesDefeatedTotal: 0,
+    bossesDefeatedBestRun: 0,
+    activeHero: 'Marcus Prime',
+    grid313MilesTotal: 0,
+    grid313MilesBest: 0,
+    grid313SurvivalSecCurrent: 0,
+    grid313SurvivalSecBest: 0,
+    starfleetDogfightsCompleted: 0,
+    starfleetKillsTotal: 0,
+    wakanMaxDepth: 0,
+    wakanPumpsDestroyed: 0,
+    tycoonBestNetWorth: 0,
+    tycoonPropertiesBest: 0,
+    vanguardTycoonBestNetWorth: 0,
+    chronoTetrisHighScore: 0,
+    chronoTetrisBestLines: 0,
+    cardClashWinsTotal: 0,
+    cardClashStreakCurrent: 0,
+    cardClashStreakBest: 0,
+    marrowCardsUnlocked: 0,
+    updatedAt: Date.now()
+  };
+
   function resolveUrl(targetKey, params = {}) {
     const raw = PORTALS[targetKey] || targetKey;
     const cleanPath = raw.replace(/^\/+/, '');
@@ -59,39 +95,46 @@
     return url.toString();
   }
 
-  function loadLoneState() {
+  function loadStats() {
     try {
-      return Object.assign(
-        {
-          currentStreak: 0,
-          bestStreak: 0,
-          activeHero: null,
-          switchesCount: 0,
-          lastUpdated: Date.now()
-        },
-        JSON.parse(localStorage.getItem(LONE_KEY)) || {}
-      );
+      return Object.assign({}, DEFAULT_STATS, JSON.parse(localStorage.getItem(STATS_KEY)) || {});
     } catch (e) {
-      return {
-        currentStreak: 0,
-        bestStreak: 0,
-        activeHero: null,
-        switchesCount: 0,
-        lastUpdated: Date.now()
-      };
+      return Object.assign({}, DEFAULT_STATS);
     }
   }
 
-  function saveLoneState(next) {
-    next.lastUpdated = Date.now();
-    localStorage.setItem(LONE_KEY, JSON.stringify(next));
-    window.dispatchEvent(new CustomEvent('rfl:lone-streak-updated', { detail: next }));
+  function saveStats(next) {
+    next.updatedAt = Date.now();
+    localStorage.setItem(STATS_KEY, JSON.stringify(next));
+    window.dispatchEvent(new CustomEvent('rfl:stats-updated', { detail: next }));
     return next;
+  }
+
+  function formatDuration(sec) {
+    const s = Math.max(0, Math.floor(Number(sec) || 0));
+    const mins = Math.floor(s / 60);
+    const rem = s % 60;
+    return `${mins}m ${rem < 10 ? '0' : ''}${rem}s`;
+  }
+
+  function showRecordToast(msg) {
+    const existing = document.getElementById('rfl-record-toast');
+    if (existing) existing.remove();
+    const toast = document.createElement('div');
+    toast.id = 'rfl-record-toast';
+    toast.textContent = `🏆 ${msg}`;
+    toast.style.cssText =
+      'position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:100000;padding:10px 16px;border-radius:10px;border:1px solid #fde047;background:#090d16;color:#fde047;font-family:system-ui,sans-serif;font-weight:800;font-size:12px;box-shadow:0 10px 25px rgba(0,0,0,0.75);max-width:92vw;text-align:center;';
+    document.body.appendChild(toast);
+    setTimeout(() => {
+      if (toast && toast.parentNode) toast.remove();
+    }, 3200);
   }
 
   window.RFLBridge = {
     portals: PORTALS,
     powerBible: POWER_BIBLE,
+    rivals: RIVAL_BENCHMARKS,
 
     getWallet() {
       try {
@@ -132,44 +175,131 @@
       return updated;
     },
 
-    // Lone Vanguard (No Partner/Fighter Switch) Defeat Tracker
-    getLoneStreak() {
-      return loadLoneState();
+    getStats() {
+      return loadStats();
     },
 
     recordLoneDefeat(count = 1, heroName = null) {
-      const state = loadLoneState();
-      if (heroName) state.activeHero = heroName;
-      state.currentStreak = Number(state.currentStreak || 0) + Number(count || 1);
-      if (state.currentStreak > Number(state.bestStreak || 0)) {
-        state.bestStreak = state.currentStreak;
+      const s = loadStats();
+      if (heroName) s.activeHero = heroName;
+      s.loneDefeatsCurrent += Number(count || 1);
+      const brokeBest = s.loneDefeatsCurrent > s.loneDefeatsBest;
+      if (brokeBest) {
+        s.loneDefeatsBest = s.loneDefeatsCurrent;
+        showRecordToast(`NEW LONE STREAK RECORD: ${s.loneDefeatsBest} NO-SWITCH DEFEATS!`);
       }
-      saveLoneState(state);
-      this.saveState({ loneStreak: state });
-      return state;
+      saveStats(s);
+      this.saveState({ vanguardStats: s });
+      return s;
     },
 
     registerPartnerSwitch(newHeroName = null) {
-      const state = loadLoneState();
-      if (state.activeHero && newHeroName && state.activeHero !== newHeroName) {
-        state.currentStreak = 0;
-        state.switchesCount = Number(state.switchesCount || 0) + 1;
-      } else if (!newHeroName) {
-        state.currentStreak = 0;
-        state.switchesCount = Number(state.switchesCount || 0) + 1;
-      }
-      if (newHeroName) state.activeHero = newHeroName;
-      saveLoneState(state);
-      this.saveState({ loneStreak: state });
-      return state;
+      const s = loadStats();
+      s.loneDefeatsCurrent = 0;
+      if (newHeroName) s.activeHero = newHeroName;
+      saveStats(s);
+      this.saveState({ vanguardStats: s });
+      return s;
     },
 
-    resetLoneStreak() {
-      const state = loadLoneState();
-      state.currentStreak = 0;
-      saveLoneState(state);
-      this.saveState({ loneStreak: state });
-      return state;
+    recordBossDefeat(count = 1, runBossCount = null) {
+      const s = loadStats();
+      s.bossesDefeatedTotal += Number(count || 1);
+      if (typeof runBossCount === 'number' && runBossCount > s.bossesDefeatedBestRun) {
+        s.bossesDefeatedBestRun = runBossCount;
+      }
+      saveStats(s);
+      this.saveState({ vanguardStats: s });
+      return s;
+    },
+
+    record313GridRun(miles = 0, survivalSec = 0, died = false) {
+      const s = loadStats();
+      const m = Number(miles) || 0;
+      const sec = Number(survivalSec) || 0;
+      s.grid313MilesTotal = Number((s.grid313MilesTotal + m).toFixed(1));
+      if (m > s.grid313MilesBest) s.grid313MilesBest = Number(m.toFixed(1));
+      s.grid313SurvivalSecCurrent = died ? 0 : s.grid313SurvivalSecCurrent + sec;
+      if (sec > s.grid313SurvivalSecBest) s.grid313SurvivalSecBest = sec;
+      if (s.grid313SurvivalSecCurrent > s.grid313SurvivalSecBest) {
+        s.grid313SurvivalSecBest = s.grid313SurvivalSecCurrent;
+      }
+      saveStats(s);
+      this.saveState({ vanguardStats: s });
+      return s;
+    },
+
+    recordStarfleetDogfight(completed = 1, kills = 0) {
+      const s = loadStats();
+      s.starfleetDogfightsCompleted += Number(completed || 1);
+      s.starfleetKillsTotal += Number(kills || 0);
+      saveStats(s);
+      this.saveState({ vanguardStats: s });
+      return s;
+    },
+
+    recordWakanSubOp(depthMeters = 0, pumpsDestroyed = 0) {
+      const s = loadStats();
+      if (Number(depthMeters) > s.wakanMaxDepth) s.wakanMaxDepth = Number(depthMeters);
+      s.wakanPumpsDestroyed += Number(pumpsDestroyed || 0);
+      saveStats(s);
+      this.saveState({ vanguardStats: s });
+      return s;
+    },
+
+    recordTycoonScore(netWorth = 0, propertiesCount = 0, isVanguardTycoon = false) {
+      const s = loadStats();
+      const w = Number(netWorth) || 0;
+      const p = Number(propertiesCount) || 0;
+      if (isVanguardTycoon) {
+        if (w > s.vanguardTycoonBestNetWorth) {
+          s.vanguardTycoonBestNetWorth = w;
+          showRecordToast(`NEW VANGUARD TYCOON BEST: $${w.toLocaleString()}!`);
+        }
+      } else {
+        if (w > s.tycoonBestNetWorth) {
+          s.tycoonBestNetWorth = w;
+          showRecordToast(`NEW LEGACY TYCOON BEST: $${w.toLocaleString()}!`);
+        }
+      }
+      if (p > s.tycoonPropertiesBest) s.tycoonPropertiesBest = p;
+      saveStats(s);
+      this.saveState({ vanguardStats: s });
+      return s;
+    },
+
+    recordChronoTetrisScore(score = 0, lines = 0) {
+      const s = loadStats();
+      const sc = Number(score) || 0;
+      const ln = Number(lines) || 0;
+      if (sc > s.chronoTetrisHighScore) {
+        s.chronoTetrisHighScore = sc;
+        showRecordToast(`NEW CHRONO-LOCK TETRIS BEST: ${sc.toLocaleString()}!`);
+      }
+      if (ln > s.chronoTetrisBestLines) s.chronoTetrisBestLines = ln;
+      saveStats(s);
+      this.saveState({ vanguardStats: s });
+      return s;
+    },
+
+    recordCardClashResult(won = true, marrowCardsCount = null) {
+      const s = loadStats();
+      if (won) {
+        s.cardClashWinsTotal += 1;
+        s.cardClashStreakCurrent += 1;
+        if (s.cardClashStreakCurrent > s.cardClashStreakBest) {
+          s.cardClashStreakBest = s.cardClashStreakCurrent;
+          showRecordToast(`NEW CARD CLASH STREAK: ${s.cardClashStreakBest} WINS!`);
+        }
+      } else {
+        s.cardClashStreakCurrent = 0;
+      }
+      if (typeof marrowCardsCount === 'number' && marrowCardsCount > s.marrowCardsUnlocked) {
+        s.marrowCardsUnlocked = marrowCardsCount;
+      }
+      saveStats(s);
+      this.saveState({ vanguardStats: s });
+      return s;
     },
 
     syncAutoTiers() {
@@ -253,7 +383,23 @@
     }
   };
 
-  function handleCommandDeckNav(e) {
+  let activeSector = null;
+  setInterval(function () {
+    if (activeSector === '313_GRID') {
+      const s = loadStats();
+      s.grid313SurvivalSecCurrent += 5;
+      if (s.grid313SurvivalSecCurrent > s.grid313SurvivalSecBest) {
+        s.grid313SurvivalSecBest = s.grid313SurvivalSecCurrent;
+      }
+      s.grid313MilesTotal = Number((s.grid313MilesTotal + 0.3).toFixed(1));
+      if (s.grid313MilesTotal > s.grid313MilesBest) {
+        s.grid313MilesBest = s.grid313MilesTotal;
+      }
+      saveStats(s);
+    }
+  }, 5000);
+
+  function handleNavAndSectorTriggers(e) {
     const el = e.target && e.target.closest ? e.target.closest('a, button, [role="button"], div') : null;
     if (!el) return;
 
@@ -265,9 +411,17 @@
       e.stopPropagation();
       if (e.stopImmediatePropagation) e.stopImmediatePropagation();
       window.location.assign(resolveUrl('commandDeck'));
+      return;
     }
 
-    // Detect partner/fighter switch clicks so Lone No-Switch Defeat streak resets cleanly
+    if (text.includes('1. DETROIT') || text.includes('313 GRID')) {
+      activeSector = '313_GRID';
+    } else if (text.includes('3. FLEET') || text.includes('STARFLEET')) {
+      activeSector = 'STARFLEET';
+    } else if (text.includes('2. WAKAN') || text.includes('4. APEX') || text.includes('SIDE BRAWLER')) {
+      activeSector = 'COMBAT';
+    }
+
     if (
       text.includes('SWITCH') ||
       text.includes('TAG IN') ||
@@ -275,59 +429,48 @@
       text.includes('CHANGE FIGHTER')
     ) {
       window.RFLBridge.registerPartnerSwitch();
-      updateLoneBadge();
     }
-  }
-
-  let loneBadgeEl = null;
-
-  function updateLoneBadge() {
-    if (!loneBadgeEl) return;
-    const s = window.RFLBridge.getLoneStreak();
-    loneBadgeEl.textContent = `⚔️ LONE DEFEATS: ${s.currentStreak} (BEST ${s.bestStreak})`;
   }
 
   function injectHUD() {
     window.RFLBridge.syncAutoTiers();
     if (document.getElementById('rfl-power-hud-btn')) return;
 
-    // Lone No-Switch Defeat Counter pill (tap to log +1 defeat in a run without switching partners)
-    loneBadgeEl = document.createElement('button');
-    loneBadgeEl.id = 'rfl-lone-streak-btn';
-    loneBadgeEl.type = 'button';
-    loneBadgeEl.title = 'Tap to log +1 defeat without switching partners';
-    loneBadgeEl.style.cssText =
-      'position:fixed;bottom:58px;right:14px;z-index:99999;padding:8px 12px;border-radius:10px;border:1px solid #38bdf8;background:#0f172a;color:#7dd3fc;font-weight:800;font-size:11px;letter-spacing:0.03em;box-shadow:0 6px 18px rgba(0,0,0,0.55);cursor:pointer;';
-    updateLoneBadge();
-
-    loneBadgeEl.addEventListener('click', function () {
-      window.RFLBridge.recordLoneDefeat(1, 'Marcus Prime');
-      updateLoneBadge();
-    });
-
     const pill = document.createElement('button');
     pill.id = 'rfl-power-hud-btn';
     pill.type = 'button';
-    pill.textContent = '⚡ POWER STACKS';
+    pill.textContent = '⚡ POWER & RECORDS';
     pill.style.cssText =
       'position:fixed;bottom:14px;right:14px;z-index:99999;padding:10px 14px;border-radius:10px;border:1px solid #eab308;background:#0f172a;color:#fde047;font-weight:800;font-size:12px;letter-spacing:0.04em;box-shadow:0 6px 18px rgba(0,0,0,0.55);cursor:pointer;';
 
     const panel = document.createElement('div');
     panel.id = 'rfl-power-hud-panel';
     panel.style.cssText =
-      'display:none;position:fixed;bottom:102px;right:14px;width:300px;max-width:90vw;z-index:99999;padding:14px;border-radius:12px;border:1px solid #eab308;background:#090d16;color:#f8fafc;font-family:system-ui,sans-serif;font-size:12px;box-shadow:0 12px 30px rgba(0,0,0,0.75);';
+      'display:none;position:fixed;bottom:58px;right:14px;width:320px;max-width:92vw;max-height:78vh;overflow-y:auto;z-index:99999;padding:14px;border-radius:12px;border:1px solid #eab308;background:#090d16;color:#f8fafc;font-family:system-ui,sans-serif;font-size:12px;box-shadow:0 12px 30px rgba(0,0,0,0.8);';
 
     function renderPanel() {
       const pts = window.RFLBridge.getPoints();
       const stacks = window.RFLBridge.getPowerStacks();
-      const lone = window.RFLBridge.getLoneStreak();
-      let html = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-        <strong style="color:#fde047;">VANGUARD POWER STACKS</strong>
+      const st = window.RFLBridge.getStats();
+
+      let html = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <strong style="color:#fde047;">VANGUARD SERVICE RECORD</strong>
         <span style="color:#38bdf8;font-weight:700;">${pts.toLocaleString()} PTS</span>
       </div>
-      <div style="padding:6px 8px;border-radius:8px;background:#0f172a;border:1px solid #1e293b;color:#bae6fd;font-size:11px;margin-bottom:8px;">
-        No-Switch Defeats: <strong>${lone.currentStreak}</strong> • Best Lone Streak: <strong>${lone.bestStreak}</strong>
-      </div>`;
+
+      <div style="padding:8px;border-radius:8px;background:#0f172a;border:1px solid #1e293b;margin-bottom:10px;line-height:1.45;">
+        <div style="color:#7dd3fc;">⚔️ <strong>Lone Defeats (No Switch):</strong> ${st.loneDefeatsCurrent} (Best: ${st.loneDefeatsBest} • Target: ${RIVAL_BENCHMARKS.loneDefeatsBest})</div>
+        <div style="color:#f87171;">👑 <strong>Bosses Defeated:</strong> ${st.bossesDefeatedTotal} Total (Best Run: ${st.bossesDefeatedBestRun})</div>
+        <div style="color:#fde047;">🏎️ <strong>313 Grid Survival:</strong> ${formatDuration(st.grid313SurvivalSecCurrent)} (Best: ${formatDuration(st.grid313SurvivalSecBest)})</div>
+        <div style="color:#fde047;">🛣️ <strong>313 Grid Miles:</strong> ${st.grid313MilesTotal} mi (Best: ${st.grid313MilesBest} mi)</div>
+        <div style="color:#c4b5fd;">🚀 <strong>Starfleet Dogfights:</strong> ${st.starfleetDogfightsCompleted} Completed</div>
+        <div style="color:#6ee7b7;">🌊 <strong>Wakan Sub Max Depth:</strong> ${st.wakanMaxDepth}m</div>
+        <div style="color:#fbbf24;">🏙️ <strong>Legacy / Vanguard Tycoon Best:</strong> $${st.tycoonBestNetWorth.toLocaleString()} / $${st.vanguardTycoonBestNetWorth.toLocaleString()}</div>
+        <div style="color:#38bdf8;">🧩 <strong>Chrono-Lock Tetris Best:</strong> ${st.chronoTetrisHighScore.toLocaleString()} PTS (${st.chronoTetrisBestLines} lines)</div>
+        <div style="color:#f472b6;">🃏 <strong>Card Clash / Marrow Cards:</strong> ${st.cardClashWinsTotal} Wins (Streak ${st.cardClashStreakCurrent}, Best ${st.cardClashStreakBest}) • ${st.marrowCardsUnlocked} Cards</div>
+      </div>
+
+      <strong style="color:#fde047;display:block;margin-bottom:4px;">POWER STACK TIERS</strong>`;
 
       Object.keys(stacks).forEach((id) => {
         const h = stacks[id];
@@ -335,7 +478,7 @@
           ? `<button data-upgrade="${id}" style="margin-top:6px;padding:5px 9px;border-radius:6px;border:none;background:#eab308;color:#090d16;font-weight:800;cursor:pointer;">Upgrade Tier (${h.nextCost.toLocaleString()} PTS)</button>`
           : `<span style="display:inline-block;margin-top:6px;color:#4ade80;font-weight:700;">★ MAX TIER 5 UNLOCKED</span>`;
 
-        html += `<div style="padding:8px;margin-top:8px;border-radius:8px;background:#111827;border:1px solid #1e293b;">
+        html += `<div style="padding:8px;margin-top:6px;border-radius:8px;background:#111827;border:1px solid #1e293b;">
           <div style="font-weight:700;color:#fff;">${h.name} • <span style="color:#fde047;">Tier ${h.tier}</span> (${h.multiplier}x)</div>
           <div style="color:#94a3b8;font-size:11px;">${h.sector}</div>
           <div style="color:#cbd5e1;font-size:11px;margin-top:2px;">Ultimate: ${h.ultimate}</div>
@@ -358,14 +501,16 @@
       if (!open) renderPanel();
     });
 
-    window.addEventListener('rfl:lone-streak-updated', updateLoneBadge);
+    window.addEventListener('rfl:stats-updated', function () {
+      if (panel.style.display === 'block') renderPanel();
+    });
+
     document.body.appendChild(panel);
-    document.body.appendChild(loneBadgeEl);
     document.body.appendChild(pill);
   }
 
-  document.addEventListener('pointerdown', handleCommandDeckNav, true);
-  document.addEventListener('click', handleCommandDeckNav, true);
+  document.addEventListener('pointerdown', handleNavAndSectorTriggers, true);
+  document.addEventListener('click', handleNavAndSectorTriggers, true);
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', injectHUD);
   } else {
