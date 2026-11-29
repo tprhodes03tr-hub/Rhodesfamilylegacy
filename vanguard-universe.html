@@ -6800,5 +6800,176 @@
     };
   })();
   </script>
+
+  <!-- VANGUARD PORTAL & COMMAND DECK UPGRADE BRIDGE (LIGHTWEIGHT HOOK) -->
+  <script>
+  (function initVanguardPortalUpgradeBridge() {
+    "use strict";
+
+    var HUB_PROGRESS_KEY = "rfl_brawler_progress_v1";
+    var BRIDGE_SOURCE = "rfl-combat-portal";
+
+    function readHubProgress() {
+      try {
+        return JSON.parse(window.localStorage.getItem(HUB_PROGRESS_KEY) || "{}") || {};
+      } catch (e) {
+        return {};
+      }
+    }
+
+    function writeHubProgress(patch) {
+      var cur = readHubProgress();
+      var next = Object.assign({
+        portalId: "vanguard_unified_combat",
+        highestStage: 1,
+        defeatedBosses: [],
+        gauntletClears: 0,
+        clashTiersCleared: 0,
+        lastActiveFighter: "marcus",
+        lastZone: "detroit",
+        updatedAt: Date.now()
+      }, cur, patch || {});
+      next.updatedAt = Date.now();
+      try {
+        window.localStorage.setItem(HUB_PROGRESS_KEY, JSON.stringify(next));
+      } catch (e) {}
+      return next;
+    }
+
+    function emitHubTelemetry(eventType, detail) {
+      var state = writeHubProgress(detail && detail.progressPatch ? detail.progressPatch : null);
+      if (typeof syncUnifiedWallet === "function") {
+        syncUnifiedWallet(0, detail && detail.clueId ? detail.clueId : null, 0);
+      }
+      if (window.parent && window.parent !== window) {
+        try {
+          window.parent.postMessage({
+            source: BRIDGE_SOURCE,
+            type: eventType,
+            detail: detail || {},
+            hubProgress: state,
+            timestamp: Date.now()
+          }, "*");
+        } catch (e) {}
+      }
+      return state;
+    }
+
+    // Hook stage completion so Root Hub & 3D Command Deck record chapter unlocks
+    if (typeof window.saveGameProgress === "function") {
+      var _origSaveGameProgress = window.saveGameProgress;
+      window.saveGameProgress = function (stageCleared, newHero) {
+        var res = _origSaveGameProgress.apply(this, arguments);
+        var cur = readHubProgress();
+        emitHubTelemetry("STAGE_CLEARED", {
+          stage: stageCleared,
+          unlockedHero: newHero || null,
+          clueId: "brawler_stage_" + stageCleared,
+          progressPatch: {
+            highestStage: Math.max(cur.highestStage || 1, Math.min(5, (stageCleared || 1) + 1)),
+            lastActiveFighter: typeof activeLead !== "undefined" ? activeLead : "marcus",
+            lastZone: typeof activeZone !== "undefined" ? activeZone : "detroit"
+          }
+        });
+        return res;
+      };
+    }
+
+    // Hook boss & gauntlet victories for cross-portal roster & dossier sync
+    if (typeof window.onBossDefeated === "function") {
+      var _origOnBossDefeated = window.onBossDefeated;
+      window.onBossDefeated = function () {
+        var defeatedId = (typeof boss !== "undefined" && boss.type) ? boss.type : "unknown";
+        var defeatedName = (typeof boss !== "undefined" && boss.label) ? boss.label : defeatedId;
+        var modeSnap = typeof brawlerMode !== "undefined" ? brawlerMode : "storybook";
+        var isGauntletEnd = modeSnap === "versus" && typeof gauntletMode !== "undefined" && gauntletMode &&
+          typeof gauntletIndex !== "undefined" && typeof getVersusRivalList === "function" &&
+          (gauntletIndex + 1 >= getVersusRivalList().length);
+
+        var res = _origOnBossDefeated.apply(this, arguments);
+        var cur = readHubProgress();
+        var defeatedList = Array.isArray(cur.defeatedBosses) ? cur.defeatedBosses.slice() : [];
+        if (defeatedId && defeatedList.indexOf(defeatedId) === -1) {
+          defeatedList.push(defeatedId);
+        }
+
+        emitHubTelemetry(isGauntletEnd ? "GAUNTLET_CLEARED" : "BOSS_DEFEATED", {
+          bossId: defeatedId,
+          bossLabel: defeatedName,
+          mode: modeSnap,
+          gauntletCleared: isGauntletEnd,
+          clueId: "boss_defeated_" + defeatedId,
+          progressPatch: {
+            defeatedBosses: defeatedList,
+            gauntletClears: (cur.gauntletClears || 0) + (isGauntletEnd ? 1 : 0),
+            lastActiveFighter: typeof activeLead !== "undefined" ? activeLead : "marcus",
+            lastZone: typeof activeZone !== "undefined" ? activeZone : "detroit"
+          }
+        });
+        return res;
+      };
+    }
+
+    // Listen for live commands from 3D Command Deck (Game.html) or Root Hub (index.html)
+    window.addEventListener("message", function (event) {
+      var msg = event && event.data;
+      if (!msg || typeof msg !== "object") return;
+
+      if (msg.type === "RFL_DEPLOY_SECTOR" && msg.sector) {
+        var url = new URL(window.location.href);
+        url.searchParams.set("sector", String(msg.sector));
+        window.history.replaceState({}, "", url.toString());
+        if (typeof applyIncomingSectorParam === "function") {
+          applyIncomingSectorParam();
+        }
+      } else if (msg.type === "RFL_OPEN_TAB" && msg.tab) {
+        var tabBtns = document.querySelectorAll(".tab-btn");
+        var idxMap = { codex: 0, clash: 1, brawler: 2 };
+        var idx = idxMap[String(msg.tab).toLowerCase()];
+        if (typeof idx === "number" && tabBtns[idx] && typeof openTab === "function") {
+          openTab(String(msg.tab).toLowerCase(), tabBtns[idx]);
+        }
+      } else if (msg.type === "RFL_SYNC_WALLET") {
+        if (typeof syncSharedWalletLabel === "function") syncSharedWalletLabel();
+        if (typeof loadDailyScore === "function") loadDailyScore();
+      }
+    });
+
+    // Optional lightweight external patch loader (?patch=custom.js or ./vanguard-brawler-patch.js)
+    function loadExternalBrawlerPatch() {
+      var params = new URLSearchParams(window.location.search);
+      var customPatch = params.get("patch");
+      var patchSrc = customPatch ? customPatch.replace(/[^a-zA-Z0-9_./-]/g, "") : "./vanguard-brawler-patch.js";
+      if (!patchSrc) return;
+      var s = document.createElement("script");
+      s.src = patchSrc;
+      s.async = true;
+      s.onerror = function () { /* Optional external patch not present; clean fallback */ };
+      document.body.appendChild(s);
+    }
+
+    window.VanguardHubBridge = {
+      version: "1.1.0",
+      getProgress: readHubProgress,
+      emit: emitHubTelemetry,
+      deploySector: function (sectorName) {
+        var url = new URL(window.location.href);
+        url.searchParams.set("sector", String(sectorName || "detroit"));
+        window.history.replaceState({}, "", url.toString());
+        if (typeof applyIncomingSectorParam === "function") applyIncomingSectorParam();
+      }
+    };
+
+    document.addEventListener("DOMContentLoaded", function () {
+      loadExternalBrawlerPatch();
+      emitHubTelemetry("PORTAL_READY", {
+        progressPatch: {
+          lastActiveFighter: typeof activeLead !== "undefined" ? activeLead : "marcus",
+          lastZone: typeof activeZone !== "undefined" ? activeZone : "detroit"
+        }
+      });
+    });
+  })();
+  </script>
 </body>
 </html>
