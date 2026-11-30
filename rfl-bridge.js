@@ -749,7 +749,6 @@
       ctx.fill();
     }
 
-    // Legs + Boots clearly visible above ground baseline
     const legH = h * 0.32;
     const legTop = y + h * 0.56;
     ctx.fillStyle = pal.primary;
@@ -760,7 +759,6 @@
     ctx.fillRect(cx + w * 0.05, legTop, w * 0.13, legH);
     ctx.strokeRect(cx + w * 0.05, legTop, w * 0.13, legH);
 
-    // Boots
     ctx.fillStyle = pal.trim;
     ctx.fillRect(cx - w * 0.2, legTop + legH - 5, w * 0.16, 6);
     ctx.fillRect(cx + w * 0.04, legTop + legH - 5, w * 0.16, 6);
@@ -805,18 +803,27 @@
   }
 
   function frameBrawlerCanvasForGroundAndFeet(canvas) {
-    if (!canvas || canvas.dataset.rflGroundFramed === "1") return;
-    canvas.dataset.rflGroundFramed = "1";
-    canvas.style.display = "block";
-    canvas.style.maxWidth = "100%";
-    canvas.style.width = "100%";
-    canvas.style.height = "auto";
-    canvas.style.maxHeight = "62vh";
-    canvas.style.objectFit = "contain";
+    if (!canvas) return;
+    if (!canvas.dataset.rflGroundFramed) {
+      canvas.dataset.rflGroundFramed = "1";
+      canvas.style.display = "block";
+      canvas.style.maxWidth = "100%";
+      canvas.style.width = "100%";
+      canvas.style.height = "auto";
+      canvas.style.maxHeight = "50vh";
+      canvas.style.objectFit = "contain";
 
-    if (canvas.parentElement) {
-      canvas.parentElement.style.overflow = "visible";
-      canvas.parentElement.style.paddingBottom = "10px";
+      if (canvas.parentElement) {
+        canvas.parentElement.style.overflow = "visible";
+        canvas.parentElement.style.paddingBottom = "8px";
+      }
+    }
+
+    // Lift floating NEXUS & FORGE pill slightly on brawler so it never blocks action/surge buttons
+    const fab = document.getElementById("rfl-bridge-fab");
+    if (fab && isBrawlerPageContext()) {
+      fab.style.bottom = "64px";
+      fab.style.right = "12px";
     }
   }
 
@@ -834,7 +841,7 @@
     const bar = document.createElement("div");
     bar.id = "rfl-brawler-fighter-bar";
     bar.style.cssText =
-      "margin:8px auto;max-width:460px;background:#0b1120;border:1px solid #f59e0b;border-radius:10px;padding:8px 10px;color:#f8fafc;font:700 11px/1.3 system-ui,-apple-system,sans-serif;display:flex;align-items:center;justify-content:space-between;gap:8px";
+      "margin:6px auto;max-width:460px;background:#0b1120;border:1px solid #f59e0b;border-radius:10px;padding:7px 10px;color:#f8fafc;font:700 11px/1.25 system-ui,-apple-system,sans-serif;display:flex;align-items:center;justify-content:space-between;gap:8px";
 
     function refreshBar() {
       const up = loadUpgrades();
@@ -1680,6 +1687,13 @@
     syncBridgeWallet(0, 0, 0);
     scanAndEnhanceCanvases();
     injectUpgradeShopUI();
+    if (isBrawlerPageContext()) {
+      const fab = document.getElementById("rfl-bridge-fab");
+      if (fab) {
+        fab.style.bottom = "64px";
+        fab.style.right = "12px";
+      }
+    }
   }
 
   if (document.readyState === "loading") {
@@ -1690,7 +1704,7 @@
 
   window.navigateHubRoute = navigateHubRoute;
   window.RFLBridge = {
-    version: "3.3.0",
+    version: "3.4.0",
     getRootPrefix: getRootPrefix,
     navigate: navigateHubRoute,
     syncWallet: syncBridgeWallet,
