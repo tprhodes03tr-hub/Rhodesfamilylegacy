@@ -810,7 +810,7 @@
       s.textContent = [
         "canvas{display:block;max-width:100%;width:100%;height:auto;max-height:45vh;object-fit:contain;margin-bottom:4px}",
         "button{min-height:36px;overflow:visible}",
-        "#rfl-bridge-fab{bottom:108px !important;right:12px !important;padding:6px 11px !important;font-size:10px !important}"
+        "#rfl-bridge-fab{top:8px !important;right:8px !important;bottom:auto !important;padding:5px 10px !important;font-size:10px !important}"
       ].join("");
       document.head.appendChild(s);
     }
@@ -1706,7 +1706,7 @@
 
   window.navigateHubRoute = navigateHubRoute;
   window.RFLBridge = {
-    version: "3.5.0",
+    version: "3.6.0",
     getRootPrefix: getRootPrefix,
     navigate: navigateHubRoute,
     syncWallet: syncBridgeWallet,
