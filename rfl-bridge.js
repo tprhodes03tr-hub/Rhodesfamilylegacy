@@ -5,6 +5,52 @@
   const LEGACY_WALLET_KEY = "rhodes_legacy_wallet";
   const BRIDGE_UPGRADES_KEY = "rfl_bridge_upgrades_v1";
 
+  const ROSTER_PRESETS = [
+    { id: "marcus_prime", name: "Marcus Prime", faction: "Vanguard", role: "Living Nexus • Bio-Electric Dynamo", accent: "#a855f7", power: "Electric Bolt & Marrow Globe Convergence" },
+    { id: "nenambi_prime", name: "Nénambi Prime", faction: "Vanguard", role: "Frequency Sovereign • Bronze Bell Strategist", accent: "#f59e0b", power: "Solar Sovereign Resonance (Marrow Flash)" },
+    { id: "simeonic_prime", name: "Simeonic Prime", faction: "Vanguard", role: "Sovereign Vanguard • Heavy Tactician", accent: "#38bdf8", power: "Kinetic Vanguard Overdrive" },
+    { id: "wakan", name: "Wakan", faction: "Vanguard", role: "Trench & Orbital Commander", accent: "#2dd4bf", power: "Abyssal Sonar & Interceptor Grid" },
+    { id: "mother_luetta", name: "Mother Luetta", faction: "Vanguard", role: "Ancestral Matriarch • Restoration Conduit", accent: "#fbbf24", power: "Marrow Renewal & Sanctum Ward" },
+    { id: "xochitl", name: "Xochitl", faction: "Vanguard", role: "Solar Flame Operative", accent: "#fb7185", power: "Solar Flare Barrage" },
+    { id: "chrono_lock", name: "Chrono-Lock", faction: "Syndicate", role: "Temporal Citadel Warden", accent: "#eab308", power: "Temporal Stasis & Phase Shift" },
+    { id: "prism_ghost", name: "Prism-Ghost", faction: "Syndicate", role: "Refractive Phantom", accent: "#e2e8f0", power: "Prismatic Mirage & Phase Strike" },
+    { id: "magma_weaver", name: "Magma-Weaver", faction: "Syndicate", role: "Tectonic Pyromancer", accent: "#f97316", power: "Molten Conduit & Magma Surge" },
+    { id: "dread_harmonic", name: "Dread Harmonic", faction: "Syndicate", role: "Sonic Disruptor", accent: "#c084fc", power: "Sub-Bass Shockwave" },
+    { id: "null_byte", name: "Null-Byte", faction: "Syndicate", role: "Signal Saboteur", accent: "#22d3ee", power: "Grid Scramble & Void Pulse" }
+  ];
+
+  const PALETTES = {
+    solar_gold: { label: "Solar Gold", primary: "#451a03", trim: "#f59e0b", glow: "#fde047" },
+    marrow_emerald: { label: "Marrow Emerald", primary: "#064e3b", trim: "#10b981", glow: "#6ee7b7" },
+    electric_violet: { label: "Bio-Electric Violet", primary: "#2e1065", trim: "#a855f7", glow: "#e879f9" },
+    syndicate_crimson: { label: "Syndicate Crimson", primary: "#450a0a", trim: "#ef4444", glow: "#fca5a5" },
+    cyber_cyan: { label: "Cyber Cyan", primary: "#082f49", trim: "#0ea5e9", glow: "#7dd3fc" },
+    obsidian_stealth: { label: "Stealth Obsidian", primary: "#090d16", trim: "#64748b", glow: "#cbd5e1" }
+  };
+
+  const SUIT_STYLES = [
+    { id: "tactical_striker", label: "Tactical Striker Suit", costPts: 0, costOre: 0 },
+    { id: "vanguard_titan", label: "Vanguard Heavy Plate", costPts: 12000, costOre: 400 },
+    { id: "sovereign_mantle", label: "Sovereign Resonance Mantle", costPts: 25000, costOre: 900 },
+    { id: "syndicate_wraith", label: "Syndicate Wraith Armor", costPts: 25000, costOre: 900 }
+  ];
+
+  const AURA_STYLES = [
+    { id: "none", label: "Standard Pulse", costPts: 0, costOre: 0 },
+    { id: "arc_lightning", label: "Bio-Electric Arc", costPts: 10000, costOre: 300 },
+    { id: "solar_lion", label: "Solar Lion Halo", costPts: 22000, costOre: 800 },
+    { id: "void_rift", label: "Rift Distortion Ring", costPts: 22000, costOre: 800 }
+  ];
+
+  const POWER_STACKS = [
+    "Electric Bolt + Marrow Globe Convergence",
+    "Solar Sovereign Resonance + Sonic Bell Pulse",
+    "Temporal Stasis + Phase Strike",
+    "Molten Conduit + Kinetic Shield",
+    "Abyssal Sonar + Twin Rail Burst",
+    "Trinity Surge + Sovereign Adaptation"
+  ];
+
   const DEFAULT_UPGRADES = {
     detroitTier: 1,
     wakanTier: 1,
@@ -12,6 +58,17 @@
     nanobotSlots: 2,
     aegisDuration: 1,
     trinitySpeed: 1,
+    unlockedParts: ["suit:tactical_striker", "aura:none", "palette:solar_gold", "palette:electric_violet"],
+    customSkins: {},
+    customFighter: {
+      enabled: false,
+      name: "Sovereign Custom",
+      faction: "Vanguard",
+      suitId: "tactical_striker",
+      auraId: "none",
+      paletteKey: "solar_gold",
+      powerStack: POWER_STACKS[0]
+    },
     streaks: {
       bestCycleScore: 0,
       bossesDefeated: 0,
@@ -48,9 +105,19 @@
     try {
       const raw = localStorage.getItem(BRIDGE_UPGRADES_KEY);
       const parsed = raw ? JSON.parse(raw) : {};
-      return Object.assign({}, DEFAULT_UPGRADES, parsed, {
+      const merged = Object.assign({}, DEFAULT_UPGRADES, parsed, {
+        unlockedParts: Array.isArray(parsed.unlockedParts)
+          ? parsed.unlockedParts.slice()
+          : DEFAULT_UPGRADES.unlockedParts.slice(),
+        customSkins: Object.assign({}, DEFAULT_UPGRADES.customSkins, parsed.customSkins || {}),
+        customFighter: Object.assign(
+          {},
+          DEFAULT_UPGRADES.customFighter,
+          parsed.customFighter || {}
+        ),
         streaks: Object.assign({}, DEFAULT_UPGRADES.streaks, parsed.streaks || {})
       });
+      return merged;
     } catch (e) {
       return Object.assign({}, DEFAULT_UPGRADES);
     }
@@ -61,7 +128,15 @@
       localStorage.setItem(BRIDGE_UPGRADES_KEY, JSON.stringify(upgrades));
       const state = loadSaveState();
       state.upgrades = upgrades;
+      state.customFighter = upgrades.customFighter;
+      state.customSkins = upgrades.customSkins;
       localStorage.setItem(SHARED_WALLET_KEY, JSON.stringify(state));
+
+      try {
+        window.dispatchEvent(
+          new CustomEvent("rfl:forgeUpdated", { detail: { upgrades: upgrades } })
+        );
+      } catch (evtErr) {}
     } catch (e) {}
   }
 
@@ -159,7 +234,7 @@
   }
 
   // =========================================================================
-  // 1. TIGHTENED HIGH-RES PROCEDURAL SPRITE ATLAS (DETROIT, WAKAN, STARFLEET)
+  // 1. 6-TIER PROCEDURAL SPRITE ATLAS (DETROIT, WAKAN, STARFLEET)
   // =========================================================================
   function createSpriteCanvas(w, h, drawFn) {
     const c = document.createElement("canvas");
@@ -173,36 +248,69 @@
     return c;
   }
 
-  function buildTightenedSpriteAtlas() {
+  function getSixTierPalette(sector, tier) {
+    if (sector === "detroit") {
+      const table = {
+        1: { primary: "#1e293b", trim: "#38bdf8", glow: "#7dd3fc" },
+        2: { primary: "#311042", trim: "#a855f7", glow: "#e879f9" },
+        3: { primary: "#18181b", trim: "#f59e0b", glow: "#fde047" },
+        4: { primary: "#064e3b", trim: "#34d399", glow: "#a7f3d0" },
+        5: { primary: "#450a0a", trim: "#f87171", glow: "#fecaca" },
+        6: { primary: "#1e1b4b", trim: "#fbbf24", glow: "#fef08a" }
+      };
+      return table[tier] || table[1];
+    }
+    if (sector === "wakan") {
+      const table = {
+        1: { hull: "#0f766e", plate: "#2dd4bf", larimar: "#67e8f9" },
+        2: { hull: "#0369a1", plate: "#38bdf8", larimar: "#bae6fd" },
+        3: { hull: "#1e1b4b", plate: "#f59e0b", larimar: "#fde047" },
+        4: { hull: "#134e4a", plate: "#34d399", larimar: "#6ee7b7" },
+        5: { hull: "#311042", plate: "#e879f9", larimar: "#f5d0fe" },
+        6: { hull: "#451a03", plate: "#fbbf24", larimar: "#fef08a" }
+      };
+      return table[tier] || table[1];
+    }
+    const table = {
+      1: { body: "#1e293b", edge: "#38bdf8", core: "#38bdf8" },
+      2: { body: "#172554", edge: "#f59e0b", core: "#67e8f9" },
+      3: { body: "#27143b", edge: "#fbbf24", core: "#fde047" },
+      4: { body: "#064e3b", edge: "#10b981", core: "#a7f3d0" },
+      5: { body: "#450a0a", edge: "#f43f5e", core: "#fda4af" },
+      6: { body: "#2e1065", edge: "#f59e0b", core: "#fef08a" }
+    };
+    return table[tier] || table[1];
+  }
+
+  function buildSixTierSpriteAtlas() {
     const atlas = { detroit: {}, wakan: {}, fleet: {} };
 
-    // --- MARCUS PRIME: DETROIT '313 INTERCEPTOR (TIERS 1-3) ---
-    [1, 2, 3].forEach(function (tier) {
+    // --- MARCUS PRIME: DETROIT '313 INTERCEPTOR (TIERS 1-6) ---
+    for (let t = 1; t <= 6; t++) {
+      const tier = t;
       atlas.detroit[tier] = createSpriteCanvas(64, 96, function (ctx, w, h) {
         const cx = w / 2;
-        const primary = tier === 1 ? "#1e293b" : tier === 2 ? "#311042" : "#18181b";
-        const trim = tier === 1 ? "#38bdf8" : tier === 2 ? "#a855f7" : "#f59e0b";
-        const glow = tier === 1 ? "#7dd3fc" : tier === 2 ? "#e879f9" : "#fde047";
+        const pal = getSixTierPalette("detroit", tier);
+        const overTier = Math.max(0, tier - 3);
 
-        // Underglow aura
-        const grad = ctx.createRadialGradient(cx, h * 0.52, 4, cx, h * 0.52, 34);
-        grad.addColorStop(0, glow + "66");
+        const grad = ctx.createRadialGradient(cx, h * 0.52, 4, cx, h * 0.52, 34 + overTier * 3);
+        grad.addColorStop(0, pal.glow + "77");
         grad.addColorStop(1, "transparent");
         ctx.fillStyle = grad;
         ctx.fillRect(0, 0, w, h);
 
-        // Twin rear afterburners
-        ctx.fillStyle = glow;
+        // Twin or quad afterburners on Tiers 4-6
+        ctx.fillStyle = pal.glow;
+        const plumeLen = Math.min(18, 10 + tier * 1.5);
         ctx.beginPath();
         ctx.moveTo(cx - 11, h - 12);
-        ctx.lineTo(cx - 7, h - 2 - tier * 2);
+        ctx.lineTo(cx - 7, h - 12 + plumeLen);
         ctx.lineTo(cx - 3, h - 12);
         ctx.moveTo(cx + 3, h - 12);
-        ctx.lineTo(cx + 7, h - 2 - tier * 2);
+        ctx.lineTo(cx + 7, h - 12 + plumeLen);
         ctx.lineTo(cx + 11, h - 12);
         ctx.fill();
 
-        // Reinforced tires with rim accents
         ctx.fillStyle = "#090d16";
         [
           [9, 20],
@@ -211,28 +319,26 @@
           [w - 14, h - 32]
         ].forEach(function (pos) {
           ctx.fillRect(pos[0], pos[1], 6, 14);
-          ctx.fillStyle = trim;
+          ctx.fillStyle = pal.trim;
           ctx.fillRect(pos[0] + 2, pos[1] + 3, 2, 8);
           ctx.fillStyle = "#090d16";
         });
 
-        // Aero side-skirts / Tier 2-3 kinetic winglets
         if (tier >= 2) {
-          ctx.fillStyle = trim;
+          ctx.fillStyle = pal.trim;
           ctx.beginPath();
           ctx.moveTo(12, 34);
-          ctx.lineTo(5, 48);
+          ctx.lineTo(4 - overTier, 48);
           ctx.lineTo(12, 62);
           ctx.moveTo(w - 12, 34);
-          ctx.lineTo(w - 5, 48);
+          ctx.lineTo(w - 4 + overTier, 48);
           ctx.lineTo(w - 12, 62);
           ctx.fill();
         }
 
-        // Main muscle-interceptor chassis
-        ctx.fillStyle = primary;
-        ctx.strokeStyle = trim;
-        ctx.lineWidth = 2;
+        ctx.fillStyle = pal.primary;
+        ctx.strokeStyle = pal.trim;
+        ctx.lineWidth = tier >= 4 ? 2.6 : 2;
         ctx.beginPath();
         ctx.moveTo(cx, 8);
         ctx.lineTo(cx + 16, 22);
@@ -243,7 +349,6 @@
         ctx.fill();
         ctx.stroke();
 
-        // Tinted armored windshield & rear louvers
         ctx.fillStyle = "#020617";
         ctx.beginPath();
         ctx.moveTo(cx - 11, 30);
@@ -253,9 +358,8 @@
         ctx.closePath();
         ctx.fill();
 
-        // Marrow bio-electric racing stripes
-        ctx.strokeStyle = glow;
-        ctx.lineWidth = tier === 3 ? 2.5 : 1.8;
+        ctx.strokeStyle = pal.glow;
+        ctx.lineWidth = tier >= 3 ? 2.5 : 1.8;
         ctx.beginPath();
         ctx.moveTo(cx - 4, 12);
         ctx.lineTo(cx - 4, h - 16);
@@ -263,157 +367,158 @@
         ctx.lineTo(cx + 4, h - 16);
         ctx.stroke();
 
-        // Tier 3 Roof Arc-Cannon & Sovereign Spoiler
-        if (tier === 3) {
-          ctx.fillStyle = "#f59e0b";
+        if (tier >= 3) {
+          ctx.fillStyle = pal.trim;
           ctx.fillRect(cx - 19, h - 17, 38, 4);
           ctx.beginPath();
-          ctx.arc(cx, 54, 4.5, 0, Math.PI * 2);
+          ctx.arc(cx, 54, 4.5 + overTier * 0.6, 0, Math.PI * 2);
           ctx.fill();
         }
-      });
-    });
 
-    // --- WAKAN SUB: MK I BATHYSPHERE, MK II HYDRO-CRUISER, MK III LEVIATHAN ---
-    [1, 2, 3].forEach(function (tier) {
+        if (tier >= 4) {
+          ctx.strokeStyle = pal.glow;
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.arc(cx, h * 0.52, 24 + overTier * 2, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      });
+    }
+
+    // --- WAKAN SUB: TIERS 1-6 ---
+    for (let t = 1; t <= 6; t++) {
+      const tier = t;
       atlas.wakan[tier] = createSpriteCanvas(104, 60, function (ctx, w, h) {
         const cy = h / 2;
-        const hull = tier === 1 ? "#0f766e" : tier === 2 ? "#0369a1" : "#1e1b4b";
-        const plate = tier === 1 ? "#2dd4bf" : tier === 2 ? "#38bdf8" : "#f59e0b";
-        const larimar = "#67e8f9";
+        const pal = getSixTierPalette("wakan", tier);
+        const overTier = Math.max(0, tier - 3);
 
-        // Sonar pulse ring
-        ctx.strokeStyle = larimar + "55";
+        ctx.strokeStyle = pal.larimar + "77";
         ctx.lineWidth = 1.5;
         ctx.beginPath();
-        ctx.arc(w - 14, cy, 12 + tier * 3, -0.7, 0.7);
+        ctx.arc(w - 14, cy, 12 + tier * 2.5, -0.75, 0.75);
         ctx.stroke();
 
-        // Rear propulsion & twin rudder fins
-        ctx.fillStyle = plate;
+        ctx.fillStyle = pal.plate;
         ctx.beginPath();
-        ctx.moveTo(18, cy - 10);
-        ctx.lineTo(6, cy - 18);
+        ctx.moveTo(18, cy - 10 - overTier);
+        ctx.lineTo(6, cy - 18 - overTier);
         ctx.lineTo(12, cy);
-        ctx.lineTo(6, cy + 18);
-        ctx.lineTo(18, cy + 10);
+        ctx.lineTo(6, cy + 18 + overTier);
+        ctx.lineTo(18, cy + 10 + overTier);
         ctx.closePath();
         ctx.fill();
 
-        // Cavitation bubble trail
-        ctx.fillStyle = larimar;
+        ctx.fillStyle = pal.larimar;
         ctx.fillRect(2, cy - 3, 7, 6);
 
-        // Conning tower / dorsal periscope sail
-        ctx.fillStyle = hull;
-        ctx.strokeStyle = plate;
+        ctx.fillStyle = pal.hull;
+        ctx.strokeStyle = pal.plate;
         ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.roundRect(38, cy - 22, 24 + tier * 3, 12, 4);
+        ctx.roundRect(38, cy - 22, 24 + Math.min(12, tier * 2), 12, 4);
         ctx.fill();
         ctx.stroke();
 
-        // Main hydrodynamic submarine hull
-        ctx.fillStyle = hull;
+        ctx.fillStyle = pal.hull;
         ctx.beginPath();
-        ctx.ellipse(54, cy, 38 + tier * 2, 13 + tier, 0, 0, Math.PI * 2);
+        ctx.ellipse(54, cy, 38 + Math.min(6, tier), 13 + Math.min(4, tier), 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
 
-        // Larimar-alloy armor rib plates
-        ctx.strokeStyle = larimar;
+        ctx.strokeStyle = pal.larimar;
         ctx.lineWidth = 1.5;
-        for (let i = 0; i < tier + 1; i++) {
-          const rx = 36 + i * 13;
+        for (let i = 0; i < Math.min(5, tier + 1); i++) {
+          const rx = 34 + i * 11;
           ctx.beginPath();
           ctx.moveTo(rx, cy - 10);
           ctx.lineTo(rx, cy + 10);
           ctx.stroke();
         }
 
-        // Illuminated viewport dome
         ctx.fillStyle = "#bae6fd";
         ctx.beginPath();
         ctx.arc(82, cy - 2, 5, 0, Math.PI * 2);
         ctx.fill();
 
-        // Torpedo tubes (MK II twin / MK III triple plasma)
-        ctx.fillStyle = plate;
+        ctx.fillStyle = pal.plate;
         ctx.fillRect(74, cy + 6, 12, 3);
         if (tier >= 2) ctx.fillRect(70, cy - 10, 12, 3);
-        if (tier === 3) ctx.fillRect(78, cy + 11, 12, 3);
+        if (tier >= 3) ctx.fillRect(78, cy + 11, 12, 3);
+        if (tier >= 4) {
+          ctx.strokeStyle = pal.larimar;
+          ctx.beginPath();
+          ctx.ellipse(54, cy, 45, 21, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
       });
-    });
+    }
 
-    // --- VANGUARD STARFLEET: TIER 1 SCOUT, TIER 2 INTERCEPTOR, TIER 3 SOVEREIGN ---
-    [1, 2, 3].forEach(function (tier) {
+    // --- VANGUARD STARFLEET: TIERS 1-6 ---
+    for (let t = 1; t <= 6; t++) {
+      const tier = t;
       atlas.fleet[tier] = createSpriteCanvas(84, 84, function (ctx, w, h) {
         const cx = w / 2;
-        const body = tier === 1 ? "#1e293b" : tier === 2 ? "#172554" : "#27143b";
-        const edge = tier === 1 ? "#38bdf8" : tier === 2 ? "#f59e0b" : "#fbbf24";
-        const core = tier === 1 ? "#38bdf8" : tier === 2 ? "#67e8f9" : "#fde047";
+        const pal = getSixTierPalette("fleet", tier);
+        const overTier = Math.max(0, tier - 3);
+        const wingSpread = 28 + Math.min(12, tier * 2.5);
 
-        // Quantum thruster plumes
-        ctx.fillStyle = core;
+        ctx.fillStyle = pal.core;
         const thrusters = tier === 1 ? [cx] : tier === 2 ? [cx - 12, cx + 12] : [cx - 16, cx, cx + 16];
         thrusters.forEach(function (tx) {
           ctx.beginPath();
           ctx.moveTo(tx - 4, h - 16);
-          ctx.lineTo(tx, h - 2 - tier * 2);
+          ctx.lineTo(tx, h - 16 + Math.min(16, 8 + tier * 1.5));
           ctx.lineTo(tx + 4, h - 16);
           ctx.fill();
         });
 
-        // Outer swept wings (wider & multi-blade on Tiers 2-3)
-        ctx.fillStyle = body;
-        ctx.strokeStyle = edge;
-        ctx.lineWidth = 2;
+        ctx.fillStyle = pal.body;
+        ctx.strokeStyle = pal.edge;
+        ctx.lineWidth = tier >= 4 ? 2.5 : 2;
         ctx.beginPath();
         ctx.moveTo(cx, 10);
         ctx.lineTo(cx + 14, 34);
-        ctx.lineTo(cx + 28 + tier * 4, 54);
+        ctx.lineTo(cx + wingSpread, 54);
         ctx.lineTo(cx + 22, 66);
         ctx.lineTo(cx + 10, 62);
         ctx.lineTo(cx - 10, 62);
         ctx.lineTo(cx - 22, 66);
-        ctx.lineTo(cx - 28 - tier * 4, 54);
+        ctx.lineTo(cx - wingSpread, 54);
         ctx.lineTo(cx - 14, 34);
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
 
-        // Forward canard blades on Tier 2 & 3
         if (tier >= 2) {
-          ctx.fillStyle = edge;
+          ctx.fillStyle = pal.edge;
           ctx.beginPath();
           ctx.moveTo(cx - 9, 26);
-          ctx.lineTo(cx - 22, 34);
+          ctx.lineTo(cx - 22 - overTier, 34);
           ctx.lineTo(cx - 10, 38);
           ctx.moveTo(cx + 9, 26);
-          ctx.lineTo(cx + 22, 34);
+          ctx.lineTo(cx + 22 + overTier, 34);
           ctx.lineTo(cx + 10, 38);
           ctx.fill();
         }
 
-        // Golden Marrow Core & Cockpit Canopy
         ctx.fillStyle = "#020617";
         ctx.beginPath();
         ctx.ellipse(cx, 36, 5, 11, 0, 0, Math.PI * 2);
         ctx.fill();
-        ctx.strokeStyle = core;
+        ctx.strokeStyle = pal.core;
         ctx.stroke();
 
-        // Wingtip laser pods
-        ctx.fillStyle = core;
-        ctx.fillRect(cx - 26 - tier * 3, 44, 3, 12);
-        ctx.fillRect(cx + 23 + tier * 3, 44, 3, 12);
+        ctx.fillStyle = pal.core;
+        ctx.fillRect(cx - wingSpread + 2, 44, 3, 12);
+        ctx.fillRect(cx + wingSpread - 5, 44, 3, 12);
       });
-    });
+    }
 
     return atlas;
   }
 
-  const SPRITE_ATLAS = buildTightenedSpriteAtlas();
+  const SPRITE_ATLAS = buildSixTierSpriteAtlas();
   window.RFLSprites = SPRITE_ATLAS;
 
   function drawCraft(ctx, sector, x, y, width, height, overrideTier) {
@@ -425,7 +530,7 @@
         : sector === "wakan"
         ? upgrades.wakanTier
         : upgrades.fleetTier;
-    const tier = Math.min(3, Math.max(1, overrideTier || tierKey || 1));
+    const tier = Math.min(6, Math.max(1, overrideTier || tierKey || 1));
     const sprite = SPRITE_ATLAS[sector][tier];
     if (!sprite) return false;
     ctx.save();
@@ -433,6 +538,72 @@
     ctx.drawImage(sprite, x, y, width || sprite.width / 2, height || sprite.height / 2);
     ctx.restore();
     return true;
+  }
+
+  function renderFighterPortraitCanvas(config) {
+    const pal = PALETTES[config.paletteKey] || PALETTES.solar_gold;
+    const c = document.createElement("canvas");
+    c.width = 160;
+    c.height = 160;
+    const ctx = c.getContext("2d");
+    ctx.scale(2, 2);
+
+    const cx = 40;
+    const cy = 42;
+
+    if (config.auraId === "solar_lion" || config.auraId === "arc_lightning" || config.auraId === "void_rift") {
+      const rad = ctx.createRadialGradient(cx, cy, 6, cx, cy, 36);
+      rad.addColorStop(0, pal.glow + "88");
+      rad.addColorStop(1, "transparent");
+      ctx.fillStyle = rad;
+      ctx.fillRect(0, 0, 80, 80);
+    }
+
+    if (config.auraId === "void_rift") {
+      ctx.strokeStyle = pal.glow;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, 31, 13, 0.35, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    if (config.suitId === "sovereign_mantle" || config.suitId === "syndicate_wraith") {
+      ctx.fillStyle = pal.primary;
+      ctx.beginPath();
+      ctx.moveTo(cx - 18, cy - 4);
+      ctx.lineTo(cx + 18, cy - 4);
+      ctx.lineTo(cx + 25, cy + 28);
+      ctx.lineTo(cx - 25, cy + 28);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    const shoulderW = config.suitId === "vanguard_titan" ? 20 : 15;
+    ctx.fillStyle = pal.primary;
+    ctx.strokeStyle = pal.trim;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(cx - shoulderW, cy - 6, shoulderW * 2, 26, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = pal.trim;
+    ctx.beginPath();
+    ctx.arc(cx - shoulderW - 2, cy + 2, 6, 0, Math.PI * 2);
+    ctx.arc(cx + shoulderW + 2, cy + 2, 6, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#0f172a";
+    ctx.strokeStyle = pal.glow;
+    ctx.beginPath();
+    ctx.arc(cx, cy - 16, 10, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = pal.glow;
+    ctx.fillRect(cx - 6, cy - 18, 12, 3);
+
+    return c;
   }
 
   // =========================================================================
@@ -504,8 +675,39 @@
   }
 
   // =========================================================================
-  // 3. CONTROL DECK LARIMAR ORE & TIER UPGRADE DRAWER UI
+  // 3. NEXUS TIERS (6-TIER CRAFT) + CUSTOM FORGE (SKINS & CUSTOM FIGHTER)
   // =========================================================================
+  function getCraftTierCost(sector, curTier) {
+    if (sector === "detroit") {
+      const costs = {
+        1: { pts: 10000, ore: 0 },
+        2: { pts: 25000, ore: 1200 },
+        3: { pts: 45000, ore: 2500 },
+        4: { pts: 70000, ore: 4000 },
+        5: { pts: 100000, ore: 6000 }
+      };
+      return costs[curTier] || { pts: 120000, ore: 8000 };
+    }
+    if (sector === "wakan") {
+      const costs = {
+        1: { pts: 20000, ore: 500 },
+        2: { pts: 40000, ore: 2000 },
+        3: { pts: 65000, ore: 3500 },
+        4: { pts: 95000, ore: 5000 },
+        5: { pts: 130000, ore: 7500 }
+      };
+      return costs[curTier] || { pts: 160000, ore: 10000 };
+    }
+    const costs = {
+      1: { pts: 35000, ore: 1000 },
+      2: { pts: 75000, ore: 3000 },
+      3: { pts: 110000, ore: 5000 },
+      4: { pts: 150000, ore: 7500 },
+      5: { pts: 200000, ore: 10000 }
+    };
+    return costs[curTier] || { pts: 250000, ore: 12500 };
+  }
+
   function injectUpgradeShopUI() {
     if (document.getElementById("rfl-bridge-upgrade-root")) return;
 
@@ -513,81 +715,89 @@
     style.textContent = [
       "#rfl-bridge-fab{position:fixed;bottom:14px;right:14px;z-index:9998;background:linear-gradient(135deg,#0f172a,#1e1b4b);color:#fbbf24;border:1.5px solid #f59e0b;border-radius:999px;padding:7px 13px;font:800 11px/1 system-ui,-apple-system,sans-serif;letter-spacing:.6px;box-shadow:0 4px 16px rgba(0,0,0,.65);cursor:pointer;display:flex;align-items:center;gap:6px}",
       "#rfl-bridge-fab:active{transform:scale(.96)}",
-      "#rfl-bridge-modal{position:fixed;inset:0;z-index:9999;background:rgba(2,6,23,.86);display:none;align-items:center;justify-content:center;padding:12px}",
-      "#rfl-bridge-panel{width:100%;max-width:440px;max-height:86vh;overflow-y:auto;background:#0b1120;border:1.5px solid #f59e0b;border-radius:14px;padding:14px;color:#f8fafc;font-family:system-ui,-apple-system,sans-serif}",
+      "#rfl-bridge-modal{position:fixed;inset:0;z-index:9999;background:rgba(2,6,23,.88);display:none;align-items:center;justify-content:center;padding:12px}",
+      "#rfl-bridge-panel{width:100%;max-width:460px;max-height:88vh;overflow-y:auto;background:#0b1120;border:1.5px solid #f59e0b;border-radius:14px;padding:14px;color:#f8fafc;font-family:system-ui,-apple-system,sans-serif}",
       ".rfl-up-head{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #1e293b;padding-bottom:8px;margin-bottom:10px}",
+      ".rfl-tabs{display:flex;gap:6px;margin-bottom:10px}",
+      ".rfl-tab{flex:1;padding:7px 8px;border-radius:8px;border:1px solid #334155;background:#111827;color:#cbd5e1;font:800 10px/1.1 system-ui,sans-serif;cursor:pointer;text-transform:uppercase}",
+      ".rfl-tab.active{background:#f59e0b;color:#090d16;border-color:#fbbf24}",
       ".rfl-up-stats{display:flex;gap:8px;flex-wrap:wrap;font-size:11px;font-weight:700;color:#38bdf8;background:#0f172a;padding:7px 10px;border-radius:8px;margin-bottom:10px}",
       ".rfl-up-card{background:#111827;border:1px solid #334155;border-radius:10px;padding:9px 10px;margin-bottom:8px;display:flex;align-items:center;justify-content:space-between;gap:10px}",
-      ".rfl-up-preview{width:46px;height:46px;background:#020617;border:1px solid #334155;border-radius:8px;display:flex;align-items:center;justify-content:center;flex-shrink:0}",
+      ".rfl-up-preview{width:48px;height:48px;background:#020617;border:1px solid #334155;border-radius:8px;display:flex;align-items:center;justify-content:center;flex-shrink:0;overflow:hidden}",
       ".rfl-up-btn{background:linear-gradient(180deg,#f59e0b,#b45309);color:#000;border:none;border-radius:7px;padding:6px 10px;font:800 10px/1.2 system-ui,sans-serif;cursor:pointer;white-space:nowrap}",
-      ".rfl-up-btn:disabled{background:#1e293b;color:#64748b;cursor:default}"
+      ".rfl-up-btn:disabled{background:#1e293b;color:#64748b;cursor:default}",
+      ".rfl-forge-box{background:#111827;border:1px solid #334155;border-radius:10px;padding:10px;margin-bottom:10px}",
+      ".rfl-field-lbl{display:block;font-size:10px;font-weight:800;color:#94a3b8;text-transform:uppercase;margin:8px 0 4px}",
+      ".rfl-input,.rfl-select{width:100%;background:#020617;color:#f8fafc;border:1px solid #334155;border-radius:7px;padding:7px 9px;font-size:12px}"
     ].join("");
     document.head.appendChild(style);
 
     const root = document.createElement("div");
     root.id = "rfl-bridge-upgrade-root";
     root.innerHTML =
-      '<button id="rfl-bridge-fab" type="button">⚡ NEXUS TIERS</button>' +
+      '<button id="rfl-bridge-fab" type="button">⚡ NEXUS & FORGE</button>' +
       '<div id="rfl-bridge-modal">' +
       '  <div id="rfl-bridge-panel">' +
       '    <div class="rfl-up-head">' +
-      '      <strong style="color:#fbbf24;font-size:13px;letter-spacing:.8px">MARROW NEXUS • CRAFT & SYSTEM TIERS</strong>' +
+      '      <strong style="color:#fbbf24;font-size:13px;letter-spacing:.7px">MARROW NEXUS • TIERS & CUSTOM FORGE</strong>' +
       '      <button id="rfl-bridge-close" type="button" style="background:#1e293b;color:#cbd5e1;border:1px solid #334155;border-radius:6px;padding:4px 9px;font-weight:800;cursor:pointer">✕</button>' +
       "    </div>" +
       '    <div id="rfl-bridge-balances" class="rfl-up-stats"></div>' +
-      '    <div id="rfl-bridge-list"></div>' +
+      '    <div class="rfl-tabs">' +
+      '      <button id="rfl-tab-tiers" class="rfl-tab active" type="button">6-Tier Craft & Systems</button>' +
+      '      <button id="rfl-tab-skins" class="rfl-tab" type="button">Hero/Villain Skins</button>' +
+      '      <button id="rfl-tab-custom" class="rfl-tab" type="button">Create Fighter</button>' +
+      "    </div>" +
+      '    <div id="rfl-bridge-body"></div>' +
       "  </div>" +
       "</div>";
     document.body.appendChild(root);
 
-    function renderShop() {
-      const bal = syncBridgeWallet(0, 0, 0);
-      const up = loadUpgrades();
-      const balEl = document.getElementById("rfl-bridge-balances");
-      const listEl = document.getElementById("rfl-bridge-list");
-      if (!balEl || !listEl) return;
+    let activeTab = "tiers";
+    let selectedRosterId = ROSTER_PRESETS[0].id;
 
-      balEl.innerHTML =
-        "<span>Legacy: " +
-        bal.legacyScore.toLocaleString() +
-        "</span>" +
-        "<span>• Hub PTS: " +
-        bal.hubPoints.toLocaleString() +
-        "</span>" +
-        "<span>• Larimar Ore: " +
-        bal.larimarOre.toLocaleString() +
-        "T</span>";
+    function spendHubAndOre(ptsCost, oreCost) {
+      const latest = syncBridgeWallet(0, 0, 0);
+      if (latest.hubPoints < ptsCost || latest.larimarOre < oreCost) return false;
+      syncBridgeWallet(-ptsCost, -oreCost, 0);
+      return true;
+    }
+
+    function renderTiersTab(bodyEl, bal, up) {
+      const cDetroit = getCraftTierCost("detroit", up.detroitTier);
+      const cWakan = getCraftTierCost("wakan", up.wakanTier);
+      const cFleet = getCraftTierCost("fleet", up.fleetTier);
 
       const items = [
         {
           key: "detroitTier",
           sector: "detroit",
           title: "Marcus Prime '313 Interceptor",
-          sub: "Tightened Aero Chassis & Arc-Cannon (Tier " + up.detroitTier + "/3)",
+          sub: "6-Tier Grid Rig (Tier " + up.detroitTier + "/6)",
           cur: up.detroitTier,
-          max: 3,
-          ptsCost: up.detroitTier === 1 ? 10000 : 25000,
-          oreCost: up.detroitTier === 1 ? 0 : 1200
+          max: 6,
+          ptsCost: cDetroit.pts,
+          oreCost: cDetroit.ore
         },
         {
           key: "wakanTier",
           sector: "wakan",
           title: "Wakan Sub • Trench Rig",
-          sub: "MK I Bathysphere → MK II Cruiser → MK III Leviathan (MK " + up.wakanTier + "/3)",
+          sub: "6-Tier Deep & Overclock Hull (Tier " + up.wakanTier + "/6)",
           cur: up.wakanTier,
-          max: 3,
-          ptsCost: up.wakanTier === 1 ? 20000 : 40000,
-          oreCost: up.wakanTier === 1 ? 500 : 2000
+          max: 6,
+          ptsCost: cWakan.pts,
+          oreCost: cWakan.ore
         },
         {
           key: "fleetTier",
           sector: "fleet",
           title: "Vanguard Starfleet Wing",
-          sub: "Scout → Interceptor → Sovereign Dreadnought (Tier " + up.fleetTier + "/3)",
+          sub: "6-Tier Strike & Sovereign Fleet (Tier " + up.fleetTier + "/6)",
           cur: up.fleetTier,
-          max: 3,
-          ptsCost: up.fleetTier === 1 ? 35000 : 75000,
-          oreCost: up.fleetTier === 1 ? 1000 : 3000
+          max: 6,
+          ptsCost: cFleet.pts,
+          oreCost: cFleet.ore
         },
         {
           key: "nanobotSlots",
@@ -611,7 +821,6 @@
         }
       ];
 
-      listEl.innerHTML = "";
       items.forEach(function (item) {
         const maxed = item.cur >= item.max;
         const canAfford = bal.hubPoints >= item.ptsCost && bal.larimarOre >= item.oreCost;
@@ -623,8 +832,8 @@
         if (item.sector && SPRITE_ATLAS[item.sector][item.cur]) {
           const img = document.createElement("img");
           img.src = SPRITE_ATLAS[item.sector][item.cur].toDataURL();
-          img.style.maxWidth = "40px";
-          img.style.maxHeight = "40px";
+          img.style.maxWidth = "42px";
+          img.style.maxHeight = "42px";
           preview.appendChild(img);
         } else {
           preview.innerHTML = '<span style="font-size:18px">⚡</span>';
@@ -644,18 +853,16 @@
         btn.type = "button";
         btn.className = "rfl-up-btn";
         if (maxed) {
-          btn.textContent = "MAXED";
+          btn.textContent = "MAX 6/6";
           btn.disabled = true;
         } else {
           btn.textContent =
-            (item.ptsCost / 1000).toFixed(0) +
+            Math.round(item.ptsCost / 1000) +
             "K PTS" +
             (item.oreCost > 0 ? " + " + item.oreCost + "T" : "");
           btn.disabled = !canAfford;
           btn.onclick = function () {
-            const latest = syncBridgeWallet(0, 0, 0);
-            if (latest.hubPoints < item.ptsCost || latest.larimarOre < item.oreCost) return;
-            syncBridgeWallet(-item.ptsCost, -item.oreCost, 0);
+            if (!spendHubAndOre(item.ptsCost, item.oreCost)) return;
             const nextUp = loadUpgrades();
             nextUp[item.key] = Math.min(item.max, (nextUp[item.key] || 1) + 1);
             saveUpgrades(nextUp);
@@ -666,9 +873,380 @@
         row.appendChild(preview);
         row.appendChild(info);
         row.appendChild(btn);
-        listEl.appendChild(row);
+        bodyEl.appendChild(row);
       });
     }
+
+    function renderSkinsTab(bodyEl, bal, up) {
+      const preset =
+        ROSTER_PRESETS.find(function (p) { return p.id === selectedRosterId; }) || ROSTER_PRESETS[0];
+      const existingSkin = up.customSkins[preset.id] || {
+        suitId: "tactical_striker",
+        auraId: "none",
+        paletteKey: "electric_violet"
+      };
+
+      const box = document.createElement("div");
+      box.className = "rfl-forge-box";
+
+      const portraitCanvas = renderFighterPortraitCanvas(existingSkin);
+      const topRow = document.createElement("div");
+      topRow.style.display = "flex";
+      topRow.style.gap = "10px";
+      topRow.style.alignItems = "center";
+
+      const pWrap = document.createElement("div");
+      pWrap.className = "rfl-up-preview";
+      pWrap.style.width = "64px";
+      pWrap.style.height = "64px";
+      const pImg = document.createElement("img");
+      pImg.src = portraitCanvas.toDataURL();
+      pImg.style.width = "58px";
+      pImg.style.height = "58px";
+      pWrap.appendChild(pImg);
+
+      const meta = document.createElement("div");
+      meta.style.flex = "1";
+      meta.innerHTML =
+        '<div style="font-size:12px;font-weight:800;color:#fbbf24">' +
+        preset.name +
+        " (" +
+        preset.faction +
+        ")</div>" +
+        '<div style="font-size:10px;color:#cbd5e1">' +
+        preset.role +
+        "</div>" +
+        '<div style="font-size:10px;color:#38bdf8;margin-top:2px">' +
+        preset.power +
+        "</div>";
+
+      topRow.appendChild(pWrap);
+      topRow.appendChild(meta);
+      box.appendChild(topRow);
+
+      const heroSelect = document.createElement("select");
+      heroSelect.className = "rfl-select";
+      heroSelect.style.marginTop = "8px";
+      ROSTER_PRESETS.forEach(function (r) {
+        const opt = document.createElement("option");
+        opt.value = r.id;
+        opt.textContent = r.name + " [" + r.faction + "]";
+        if (r.id === preset.id) opt.selected = true;
+        heroSelect.appendChild(opt);
+      });
+      heroSelect.onchange = function () {
+        selectedRosterId = heroSelect.value;
+        renderShop();
+      };
+      box.appendChild(heroSelect);
+
+      const suitLbl = document.createElement("span");
+      suitLbl.className = "rfl-field-lbl";
+      suitLbl.textContent = "Tactical Suit & Palette";
+      box.appendChild(suitLbl);
+
+      const suitSelect = document.createElement("select");
+      suitSelect.className = "rfl-select";
+      SUIT_STYLES.forEach(function (s) {
+        const unlocked = up.unlockedParts.indexOf("suit:" + s.id) !== -1;
+        const opt = document.createElement("option");
+        opt.value = s.id;
+        opt.textContent =
+          s.label +
+          (unlocked ? " (Unlocked)" : " — " + Math.round(s.costPts / 1000) + "K PTS + " + s.costOre + "T");
+        if (s.id === existingSkin.suitId) opt.selected = true;
+        suitSelect.appendChild(opt);
+      });
+      box.appendChild(suitSelect);
+
+      const palSelect = document.createElement("select");
+      palSelect.className = "rfl-select";
+      palSelect.style.marginTop = "6px";
+      Object.keys(PALETTES).forEach(function (k) {
+        const opt = document.createElement("option");
+        opt.value = k;
+        opt.textContent = "Color Paint: " + PALETTES[k].label;
+        if (k === existingSkin.paletteKey) opt.selected = true;
+        palSelect.appendChild(opt);
+      });
+      box.appendChild(palSelect);
+
+      const auraSelect = document.createElement("select");
+      auraSelect.className = "rfl-select";
+      auraSelect.style.marginTop = "6px";
+      AURA_STYLES.forEach(function (a) {
+        const unlocked = up.unlockedParts.indexOf("aura:" + a.id) !== -1;
+        const opt = document.createElement("option");
+        opt.value = a.id;
+        opt.textContent =
+          "Aura: " +
+          a.label +
+          (unlocked ? " (Unlocked)" : " — " + Math.round(a.costPts / 1000) + "K PTS + " + a.costOre + "T");
+        if (a.id === existingSkin.auraId) opt.selected = true;
+        auraSelect.appendChild(opt);
+      });
+      box.appendChild(auraSelect);
+
+      const saveSkinBtn = document.createElement("button");
+      saveSkinBtn.type = "button";
+      saveSkinBtn.className = "rfl-up-btn";
+      saveSkinBtn.style.marginTop = "10px";
+      saveSkinBtn.style.width = "100%";
+      saveSkinBtn.textContent = "UNLOCK & APPLY SKIN TO " + preset.name.toUpperCase();
+      saveSkinBtn.onclick = function () {
+        const nextUp = loadUpgrades();
+        const chosenSuit = SUIT_STYLES.find(function (s) { return s.id === suitSelect.value; }) || SUIT_STYLES[0];
+        const chosenAura = AURA_STYLES.find(function (a) { return a.id === auraSelect.value; }) || AURA_STYLES[0];
+
+        let neededPts = 0;
+        let neededOre = 0;
+        const suitKey = "suit:" + chosenSuit.id;
+        const auraKey = "aura:" + chosenAura.id;
+
+        if (nextUp.unlockedParts.indexOf(suitKey) === -1) {
+          neededPts += chosenSuit.costPts;
+          neededOre += chosenSuit.costOre;
+        }
+        if (nextUp.unlockedParts.indexOf(auraKey) === -1) {
+          neededPts += chosenAura.costPts;
+          neededOre += chosenAura.costOre;
+        }
+
+        if (neededPts > 0 || neededOre > 0) {
+          if (!spendHubAndOre(neededPts, neededOre)) {
+            saveSkinBtn.textContent = "NEED MORE HUB PTS / ORE";
+            return;
+          }
+          if (nextUp.unlockedParts.indexOf(suitKey) === -1) nextUp.unlockedParts.push(suitKey);
+          if (nextUp.unlockedParts.indexOf(auraKey) === -1) nextUp.unlockedParts.push(auraKey);
+        }
+
+        nextUp.customSkins[preset.id] = {
+          suitId: chosenSuit.id,
+          auraId: chosenAura.id,
+          paletteKey: palSelect.value,
+          updatedAt: Date.now()
+        };
+        saveUpgrades(nextUp);
+        renderShop();
+      };
+
+      box.appendChild(saveSkinBtn);
+      bodyEl.appendChild(box);
+    }
+
+    function renderCustomFighterTab(bodyEl, bal, up) {
+      const cf = up.customFighter || DEFAULT_UPGRADES.customFighter;
+      const box = document.createElement("div");
+      box.className = "rfl-forge-box";
+
+      const pCanvas = renderFighterPortraitCanvas(cf);
+      const header = document.createElement("div");
+      header.style.display = "flex";
+      header.style.gap = "10px";
+      header.style.alignItems = "center";
+
+      const pWrap = document.createElement("div");
+      pWrap.className = "rfl-up-preview";
+      pWrap.style.width = "64px";
+      pWrap.style.height = "64px";
+      const img = document.createElement("img");
+      img.src = pCanvas.toDataURL();
+      img.style.width = "58px";
+      img.style.height = "58px";
+      pWrap.appendChild(img);
+
+      const info = document.createElement("div");
+      info.innerHTML =
+        '<div style="font-size:12px;font-weight:800;color:#fbbf24">' +
+        (cf.name || "Custom Operative") +
+        "</div>" +
+        '<div style="font-size:10px;color:#38bdf8">Alignment: ' +
+        (cf.faction || "Vanguard") +
+        " • " +
+        (cf.enabled ? "Active for 2D Brawler" : "Draft") +
+        "</div>" +
+        '<div style="font-size:10px;color:#cbd5e1;margin-top:2px">' +
+        (cf.powerStack || POWER_STACKS[0]) +
+        "</div>";
+
+      header.appendChild(pWrap);
+      header.appendChild(info);
+      box.appendChild(header);
+
+      const nameLbl = document.createElement("span");
+      nameLbl.className = "rfl-field-lbl";
+      nameLbl.textContent = "Custom Hero / Villain Name";
+      box.appendChild(nameLbl);
+
+      const nameInput = document.createElement("input");
+      nameInput.className = "rfl-input";
+      nameInput.value = cf.name || "";
+      box.appendChild(nameInput);
+
+      const facSelect = document.createElement("select");
+      facSelect.className = "rfl-select";
+      facSelect.style.marginTop = "6px";
+      ["Vanguard", "Syndicate"].forEach(function (fac) {
+        const opt = document.createElement("option");
+        opt.value = fac;
+        opt.textContent = fac + " Operative";
+        if (cf.faction === fac) opt.selected = true;
+        facSelect.appendChild(opt);
+      });
+      box.appendChild(facSelect);
+
+      const powSelect = document.createElement("select");
+      powSelect.className = "rfl-select";
+      powSelect.style.marginTop = "6px";
+      POWER_STACKS.forEach(function (ps) {
+        const opt = document.createElement("option");
+        opt.value = ps;
+        opt.textContent = "Power Stack: " + ps;
+        if (cf.powerStack === ps) opt.selected = true;
+        powSelect.appendChild(opt);
+      });
+      box.appendChild(powSelect);
+
+      const suitSelect = document.createElement("select");
+      suitSelect.className = "rfl-select";
+      suitSelect.style.marginTop = "6px";
+      SUIT_STYLES.forEach(function (s) {
+        const unlocked = up.unlockedParts.indexOf("suit:" + s.id) !== -1;
+        const opt = document.createElement("option");
+        opt.value = s.id;
+        opt.textContent =
+          s.label +
+          (unlocked ? " (Unlocked)" : " — " + Math.round(s.costPts / 1000) + "K PTS + " + s.costOre + "T");
+        if (cf.suitId === s.id) opt.selected = true;
+        suitSelect.appendChild(opt);
+      });
+      box.appendChild(suitSelect);
+
+      const palSelect = document.createElement("select");
+      palSelect.className = "rfl-select";
+      palSelect.style.marginTop = "6px";
+      Object.keys(PALETTES).forEach(function (k) {
+        const opt = document.createElement("option");
+        opt.value = k;
+        opt.textContent = "Suit Paint: " + PALETTES[k].label;
+        if (cf.paletteKey === k) opt.selected = true;
+        palSelect.appendChild(opt);
+      });
+      box.appendChild(palSelect);
+
+      const auraSelect = document.createElement("select");
+      auraSelect.className = "rfl-select";
+      auraSelect.style.marginTop = "6px";
+      AURA_STYLES.forEach(function (a) {
+        const unlocked = up.unlockedParts.indexOf("aura:" + a.id) !== -1;
+        const opt = document.createElement("option");
+        opt.value = a.id;
+        opt.textContent =
+          "Aura: " +
+          a.label +
+          (unlocked ? " (Unlocked)" : " — " + Math.round(a.costPts / 1000) + "K PTS + " + a.costOre + "T");
+        if (cf.auraId === a.id) opt.selected = true;
+        auraSelect.appendChild(opt);
+      });
+      box.appendChild(auraSelect);
+
+      const saveBtn = document.createElement("button");
+      saveBtn.type = "button";
+      saveBtn.className = "rfl-up-btn";
+      saveBtn.style.marginTop = "10px";
+      saveBtn.style.width = "100%";
+      saveBtn.textContent = "UNLOCK & SAVE CUSTOM FIGHTER FOR 2D BRAWLER";
+      saveBtn.onclick = function () {
+        const nextUp = loadUpgrades();
+        const chosenSuit = SUIT_STYLES.find(function (s) { return s.id === suitSelect.value; }) || SUIT_STYLES[0];
+        const chosenAura = AURA_STYLES.find(function (a) { return a.id === auraSelect.value; }) || AURA_STYLES[0];
+
+        let neededPts = 0;
+        let neededOre = 0;
+        const suitKey = "suit:" + chosenSuit.id;
+        const auraKey = "aura:" + chosenAura.id;
+
+        if (nextUp.unlockedParts.indexOf(suitKey) === -1) {
+          neededPts += chosenSuit.costPts;
+          neededOre += chosenSuit.costOre;
+        }
+        if (nextUp.unlockedParts.indexOf(auraKey) === -1) {
+          neededPts += chosenAura.costPts;
+          neededOre += chosenAura.costOre;
+        }
+
+        if (neededPts > 0 || neededOre > 0) {
+          if (!spendHubAndOre(neededPts, neededOre)) {
+            saveBtn.textContent = "NEED MORE HUB PTS / ORE";
+            return;
+          }
+          if (nextUp.unlockedParts.indexOf(suitKey) === -1) nextUp.unlockedParts.push(suitKey);
+          if (nextUp.unlockedParts.indexOf(auraKey) === -1) nextUp.unlockedParts.push(auraKey);
+        }
+
+        nextUp.customFighter = {
+          enabled: true,
+          name: (nameInput.value || "Custom Operative").trim(),
+          faction: facSelect.value,
+          suitId: chosenSuit.id,
+          auraId: chosenAura.id,
+          paletteKey: palSelect.value,
+          powerStack: powSelect.value,
+          updatedAt: Date.now()
+        };
+        saveUpgrades(nextUp);
+        renderShop();
+      };
+
+      box.appendChild(saveBtn);
+      bodyEl.appendChild(box);
+    }
+
+    function renderShop() {
+      const bal = syncBridgeWallet(0, 0, 0);
+      const up = loadUpgrades();
+      const balEl = document.getElementById("rfl-bridge-balances");
+      const bodyEl = document.getElementById("rfl-bridge-body");
+      if (!balEl || !bodyEl) return;
+
+      balEl.innerHTML =
+        "<span>Legacy: " +
+        bal.legacyScore.toLocaleString() +
+        "</span>" +
+        "<span>• Hub PTS: " +
+        bal.hubPoints.toLocaleString() +
+        "</span>" +
+        "<span>• Larimar Ore: " +
+        bal.larimarOre.toLocaleString() +
+        "T</span>";
+
+      document.getElementById("rfl-tab-tiers").classList.toggle("active", activeTab === "tiers");
+      document.getElementById("rfl-tab-skins").classList.toggle("active", activeTab === "skins");
+      document.getElementById("rfl-tab-custom").classList.toggle("active", activeTab === "custom");
+
+      bodyEl.innerHTML = "";
+      if (activeTab === "tiers") {
+        renderTiersTab(bodyEl, bal, up);
+      } else if (activeTab === "skins") {
+        renderSkinsTab(bodyEl, bal, up);
+      } else {
+        renderCustomFighterTab(bodyEl, bal, up);
+      }
+    }
+
+    document.getElementById("rfl-tab-tiers").onclick = function () {
+      activeTab = "tiers";
+      renderShop();
+    };
+    document.getElementById("rfl-tab-skins").onclick = function () {
+      activeTab = "skins";
+      renderShop();
+    };
+    document.getElementById("rfl-tab-custom").onclick = function () {
+      activeTab = "custom";
+      renderShop();
+    };
 
     document.getElementById("rfl-bridge-fab").onclick = function () {
       renderShop();
@@ -693,7 +1271,7 @@
 
   window.navigateHubRoute = navigateHubRoute;
   window.RFLBridge = {
-    version: "2.0.0",
+    version: "3.0.0",
     getRootPrefix: getRootPrefix,
     navigate: navigateHubRoute,
     syncWallet: syncBridgeWallet,
@@ -705,6 +1283,13 @@
       if (sector === "fleet") return up.fleetTier;
       return 1;
     },
+    getCustomFighter: function () {
+      return loadUpgrades().customFighter;
+    },
+    getCustomSkin: function (characterId) {
+      return loadUpgrades().customSkins[characterId] || null;
+    },
+    renderFighterPortrait: renderFighterPortraitCanvas,
     sprites: SPRITE_ATLAS,
     drawCraft: drawCraft
   };
