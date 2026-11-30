@@ -1017,15 +1017,51 @@
       return saved;
     }
 
+    function readSharedWalletPoints() {
+      if (window.RFLBridge && typeof window.RFLBridge.syncWallet === 'function') {
+        const synced = window.RFLBridge.syncWallet(0, 0, 0);
+        return Math.max(synced.hubPoints || 0, synced.legacyScore || 0);
+      }
+      try {
+        const saveObj = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
+        if (saveObj && (typeof saveObj.hubPoints === 'number' || typeof saveObj.points === 'number')) {
+          return Math.max(saveObj.hubPoints || 0, saveObj.points || 0);
+        }
+        const walletRaw = localStorage.getItem(WALLET_KEY);
+        if (walletRaw) {
+          const parsed = JSON.parse(walletRaw);
+          if (parsed && typeof parsed === 'object') {
+            return Math.max(parsed.hubPoints || 0, parsed.legacyScore || 0);
+          }
+          return parseInt(walletRaw, 10) || 0;
+        }
+      } catch (e) {}
+      return 0;
+    }
+
     function awardLegacyPoints(pts, reason, bodyKey) {
       try {
-        const currentWallet = parseInt(localStorage.getItem(WALLET_KEY) || '0', 10) || 0;
-        const newWallet = currentWallet + pts;
-        localStorage.setItem(WALLET_KEY, String(newWallet));
+        if (window.RFLBridge && typeof window.RFLBridge.syncWallet === 'function') {
+          window.RFLBridge.syncWallet(pts, 0, pts);
+        } else {
+          const rawSave = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}');
+          rawSave.hubPoints = (rawSave.hubPoints || 0) + pts;
+          rawSave.points = (rawSave.points || 0) + pts;
+          rawSave.legacyScore = (rawSave.legacyScore || 0) + pts;
+          localStorage.setItem(SAVE_KEY, JSON.stringify(rawSave));
+
+          const walletRaw = localStorage.getItem(WALLET_KEY);
+          let walletObj = {};
+          try {
+            const parsed = JSON.parse(walletRaw || '{}');
+            if (parsed && typeof parsed === 'object') walletObj = parsed;
+          } catch (e) {}
+          walletObj.hubPoints = (walletObj.hubPoints || 0) + pts;
+          walletObj.legacyScore = (walletObj.legacyScore || 0) + pts;
+          localStorage.setItem(WALLET_KEY, JSON.stringify(walletObj));
+        }
 
         const rawSave = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}');
-        rawSave.hubPoints = (rawSave.hubPoints || 0) + pts;
-        rawSave.legacyScore = (rawSave.legacyScore || 0) + pts;
         rawSave.lastStargazerSpot = {
           body: bodyKey || 'sky',
           reason,
@@ -1041,9 +1077,6 @@
           expiresAt: Date.now() + 60 * 60 * 1000
         }));
 
-        if (window.RFLBridge && typeof window.RFLBridge.sync === 'function') {
-          window.RFLBridge.sync();
-        }
         updateWalletBadge();
       } catch (e) {
         console.warn('Wallet sync skipped:', e);
@@ -1053,7 +1086,7 @@
     function updateWalletBadge() {
       const badge = document.getElementById('rflStargazerWalletBadge');
       if (!badge) return;
-      const pts = parseInt(localStorage.getItem(WALLET_KEY) || '0', 10) || 0;
+      const pts = readSharedWalletPoints();
       const buff = JSON.parse(localStorage.getItem(BUFF_KEY) || 'null');
       const buffActive = buff && buff.expiresAt > Date.now();
       badge.innerHTML = `LEGACY WALLET: <strong>${pts.toLocaleString()} PTS</strong> ${
@@ -1320,7 +1353,6 @@
     let lastPointerY = 0;
     let skyHitAreas = [];
 
-    const SPOTTED_STORAGE_KEY = 'rfl_planetarium_spotted_v2';
     let spottedBodies = JSON.parse(localStorage.getItem(SPOTTED_STORAGE_KEY) || '[]');
 
     const skyCanvas = document.getElementById('skyCanvas');
@@ -2243,6 +2275,8 @@
       drawSky();
     });
 
+    window.addEventListener('rfl:forgeUpdated', updateWalletBadge);
+
     setInterval(() => {
       recomputeRealTimeSky();
       drawSky();
@@ -2355,6 +2389,7 @@
       loadLiveNews(false);
     });
   </script>
+  <script src="rfl-bridge.js" defer></script>
 
 </body>
 </html>
