@@ -4,6 +4,16 @@
   const SHARED_WALLET_KEY = "rfl_legacy_save_v1";
   const LEGACY_WALLET_KEY = "rhodes_legacy_wallet";
   const BRIDGE_UPGRADES_KEY = "rfl_bridge_upgrades_v1";
+  const BRAWLER_DEPLOY_COST_PTS = 15000;
+  const BRAWLER_DEPLOY_COST_ORE = 500;
+
+  const POWER_RANK_TITLES = {
+    1: "Initiate",
+    2: "Grid Operative",
+    3: "Sovereign Conduit",
+    4: "Prime Ascendant",
+    5: "Living Nexus"
+  };
 
   const ROSTER_PRESETS = [
     { id: "marcus_prime", name: "Marcus Prime", faction: "Vanguard", role: "Living Nexus • Bio-Electric Dynamo", accent: "#a855f7", power: "Electric Bolt & Marrow Globe Convergence" },
@@ -59,9 +69,13 @@
     aegisDuration: 1,
     trinitySpeed: 1,
     unlockedParts: ["suit:tactical_striker", "aura:none", "palette:solar_gold", "palette:electric_violet"],
+    characterPowerLevels: {},
     customSkins: {},
     customFighter: {
       enabled: false,
+      brawlerUnlocked: false,
+      brawlerActive: false,
+      powerLevel: 1,
       name: "Sovereign Custom",
       faction: "Vanguard",
       suitId: "tactical_striker",
@@ -109,6 +123,11 @@
         unlockedParts: Array.isArray(parsed.unlockedParts)
           ? parsed.unlockedParts.slice()
           : DEFAULT_UPGRADES.unlockedParts.slice(),
+        characterPowerLevels: Object.assign(
+          {},
+          DEFAULT_UPGRADES.characterPowerLevels,
+          parsed.characterPowerLevels || {}
+        ),
         customSkins: Object.assign({}, DEFAULT_UPGRADES.customSkins, parsed.customSkins || {}),
         customFighter: Object.assign(
           {},
@@ -130,6 +149,7 @@
       state.upgrades = upgrades;
       state.customFighter = upgrades.customFighter;
       state.customSkins = upgrades.customSkins;
+      state.characterPowerLevels = upgrades.characterPowerLevels;
       localStorage.setItem(SHARED_WALLET_KEY, JSON.stringify(state));
 
       try {
@@ -193,6 +213,36 @@
     } catch (e) {
       return { legacyScore: 0, hubPoints: 0, larimarOre: 0 };
     }
+  }
+
+  function spendHubAndOre(ptsCost, oreCost) {
+    const latest = syncBridgeWallet(0, 0, 0);
+    if (latest.hubPoints < ptsCost || latest.larimarOre < oreCost) return false;
+    syncBridgeWallet(-ptsCost, -oreCost, 0);
+    return true;
+  }
+
+  function getPowerLevelCost(curLevel) {
+    const costs = {
+      1: { pts: 8000, ore: 200 },
+      2: { pts: 18000, ore: 600 },
+      3: { pts: 35000, ore: 1400 },
+      4: { pts: 60000, ore: 2500 }
+    };
+    return costs[curLevel] || { pts: 60000, ore: 2500 };
+  }
+
+  function getCharacterPowerLevel(characterId) {
+    const up = loadUpgrades();
+    if (characterId === "custom_fighter") {
+      return Math.min(5, Math.max(1, (up.customFighter && up.customFighter.powerLevel) || 1));
+    }
+    return Math.min(5, Math.max(1, (up.characterPowerLevels && up.characterPowerLevels[characterId]) || 1));
+  }
+
+  function getPowerMultiplier(level) {
+    const lv = Math.min(5, Math.max(1, level || 1));
+    return Number((1 + (lv - 1) * 0.2).toFixed(2));
   }
 
   function navigateHubRoute(routeKey) {
@@ -285,7 +335,6 @@
   function buildSixTierSpriteAtlas() {
     const atlas = { detroit: {}, wakan: {}, fleet: {} };
 
-    // --- MARCUS PRIME: DETROIT '313 INTERCEPTOR (TIERS 1-6) ---
     for (let t = 1; t <= 6; t++) {
       const tier = t;
       atlas.detroit[tier] = createSpriteCanvas(64, 96, function (ctx, w, h) {
@@ -299,7 +348,6 @@
         ctx.fillStyle = grad;
         ctx.fillRect(0, 0, w, h);
 
-        // Twin or quad afterburners on Tiers 4-6
         ctx.fillStyle = pal.glow;
         const plumeLen = Math.min(18, 10 + tier * 1.5);
         ctx.beginPath();
@@ -385,7 +433,6 @@
       });
     }
 
-    // --- WAKAN SUB: TIERS 1-6 ---
     for (let t = 1; t <= 6; t++) {
       const tier = t;
       atlas.wakan[tier] = createSpriteCanvas(104, 60, function (ctx, w, h) {
@@ -454,7 +501,6 @@
       });
     }
 
-    // --- VANGUARD STARFLEET: TIERS 1-6 ---
     for (let t = 1; t <= 6; t++) {
       const tier = t;
       atlas.fleet[tier] = createSpriteCanvas(84, 84, function (ctx, w, h) {
@@ -540,8 +586,9 @@
     return true;
   }
 
-  function renderFighterPortraitCanvas(config) {
+  function renderFighterPortraitCanvas(config, powerLv) {
     const pal = PALETTES[config.paletteKey] || PALETTES.solar_gold;
+    const lv = Math.min(5, Math.max(1, powerLv || config.powerLevel || 1));
     const c = document.createElement("canvas");
     c.width = 160;
     c.height = 160;
@@ -551,15 +598,15 @@
     const cx = 40;
     const cy = 42;
 
-    if (config.auraId === "solar_lion" || config.auraId === "arc_lightning" || config.auraId === "void_rift") {
-      const rad = ctx.createRadialGradient(cx, cy, 6, cx, cy, 36);
-      rad.addColorStop(0, pal.glow + "88");
+    if (config.auraId === "solar_lion" || config.auraId === "arc_lightning" || config.auraId === "void_rift" || lv >= 3) {
+      const rad = ctx.createRadialGradient(cx, cy, 6, cx, cy, 32 + lv * 2);
+      rad.addColorStop(0, pal.glow + "99");
       rad.addColorStop(1, "transparent");
       ctx.fillStyle = rad;
       ctx.fillRect(0, 0, 80, 80);
     }
 
-    if (config.auraId === "void_rift") {
+    if (config.auraId === "void_rift" || lv >= 4) {
       ctx.strokeStyle = pal.glow;
       ctx.lineWidth = 1.6;
       ctx.beginPath();
@@ -603,11 +650,211 @@
     ctx.fillStyle = pal.glow;
     ctx.fillRect(cx - 6, cy - 18, 12, 3);
 
+    if (lv >= 5) {
+      ctx.strokeStyle = "#fde047";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(cx, cy - 16, 14, -0.8, 0.8);
+      ctx.stroke();
+    }
+
     return c;
   }
 
   // =========================================================================
-  // 2. DIRECT CANVAS TOUCH / DRAG STEERING ENHANCER
+  // 2. 2D BRAWLER DEPLOYMENT & COMBAT CANVAS HOOK
+  // =========================================================================
+  function isBrawlerUnlockedForFighter(cf) {
+    return Boolean(cf && cf.brawlerUnlocked);
+  }
+
+  function isBrawlerActiveForFighter(cf) {
+    return Boolean(cf && cf.brawlerUnlocked && cf.brawlerActive !== false);
+  }
+
+  function deployCustomFighterToBrawler() {
+    const up = loadUpgrades();
+    const cf = Object.assign({}, DEFAULT_UPGRADES.customFighter, up.customFighter || {});
+    if (cf.brawlerUnlocked) {
+      cf.brawlerActive = !cf.brawlerActive;
+      up.customFighter = cf;
+      saveUpgrades(up);
+      return { ok: true, unlocked: true, active: cf.brawlerActive, fighter: cf };
+    }
+
+    if (!spendHubAndOre(BRAWLER_DEPLOY_COST_PTS, BRAWLER_DEPLOY_COST_ORE)) {
+      return { ok: false, reason: "INSUFFICIENT_FUNDS", fighter: cf };
+    }
+
+    cf.enabled = true;
+    cf.brawlerUnlocked = true;
+    cf.brawlerActive = true;
+    cf.deployedAt = Date.now();
+    up.customFighter = cf;
+    saveUpgrades(up);
+    return { ok: true, unlocked: true, active: true, fighter: cf };
+  }
+
+  function drawBrawlerFighter(ctx, config, x, y, width, height, animTime) {
+    if (!ctx || !config) return false;
+    const pal = PALETTES[config.paletteKey] || PALETTES.solar_gold;
+    const lv = Math.min(5, Math.max(1, config.powerLevel || 1));
+    const pulse = Math.sin((animTime || Date.now() * 0.005) * 2.5) * 2;
+    const w = width || 56;
+    const h = height || 72;
+    const cx = x + w / 2;
+    const baseY = y + h;
+
+    ctx.save();
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+
+    if ((config.auraId && config.auraId !== "none") || lv >= 3) {
+      const auraGrad = ctx.createRadialGradient(cx, y + h * 0.48, 4, cx, y + h * 0.48, w * (0.6 + lv * 0.05));
+      auraGrad.addColorStop(0, pal.glow + "77");
+      auraGrad.addColorStop(1, "transparent");
+      ctx.fillStyle = auraGrad;
+      ctx.fillRect(x - w * 0.25, y - h * 0.15, w * 1.5, h * 1.3);
+    }
+
+    if (config.suitId === "sovereign_mantle" || config.suitId === "syndicate_wraith") {
+      ctx.fillStyle = pal.primary;
+      ctx.beginPath();
+      ctx.moveTo(cx - w * 0.26, y + h * 0.34);
+      ctx.lineTo(cx + w * 0.26, y + h * 0.34);
+      ctx.lineTo(cx + w * 0.38, baseY - 12 + pulse);
+      ctx.lineTo(cx - w * 0.38, baseY - 12 + pulse);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    ctx.fillStyle = pal.primary;
+    ctx.strokeStyle = pal.trim;
+    ctx.lineWidth = 2;
+    ctx.fillRect(cx - w * 0.18, y + h * 0.58, w * 0.14, h * 0.36);
+    ctx.strokeRect(cx - w * 0.18, y + h * 0.58, w * 0.14, h * 0.36);
+    ctx.fillRect(cx + w * 0.04, y + h * 0.58, w * 0.14, h * 0.36);
+    ctx.strokeRect(cx + w * 0.04, y + h * 0.58, w * 0.14, h * 0.36);
+
+    const torsoW = config.suitId === "vanguard_titan" ? w * 0.52 : w * 0.4;
+    ctx.fillStyle = pal.primary;
+    ctx.beginPath();
+    ctx.roundRect(cx - torsoW / 2, y + h * 0.28 + pulse * 0.4, torsoW, h * 0.34, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#0f172a";
+    ctx.strokeStyle = pal.glow;
+    ctx.beginPath();
+    ctx.arc(cx, y + h * 0.16 + pulse * 0.5, w * 0.16, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = pal.glow;
+    ctx.fillRect(cx - w * 0.1, y + h * 0.14 + pulse * 0.5, w * 0.2, 3);
+
+    if (config.name) {
+      ctx.font = "800 10px system-ui, -apple-system, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillStyle = pal.glow;
+      ctx.fillText(config.name + " [Lv." + lv + "]", cx, y + 4);
+    }
+
+    ctx.restore();
+    return true;
+  }
+
+  function isBrawlerPageContext() {
+    const p = window.location.pathname.toLowerCase();
+    const txt = (document.body && document.body.innerText ? document.body.innerText : "").toLowerCase();
+    return (
+      p.indexOf("vanguard") !== -1 ||
+      txt.indexOf("unified combat portal") !== -1 ||
+      txt.indexOf("side brawler") !== -1 ||
+      txt.indexOf("hero vs. villain") !== -1
+    );
+  }
+
+  function mountBrawlerFighterBar() {
+    if (!isBrawlerPageContext()) return;
+    if (document.getElementById("rfl-brawler-fighter-bar")) return;
+
+    const canvas = document.querySelector("canvas");
+    if (!canvas || !canvas.parentElement) return;
+
+    const bar = document.createElement("div");
+    bar.id = "rfl-brawler-fighter-bar";
+    bar.style.cssText =
+      "margin:8px auto;max-width:460px;background:#0b1120;border:1px solid #f59e0b;border-radius:10px;padding:8px 10px;color:#f8fafc;font:700 11px/1.3 system-ui,-apple-system,sans-serif;display:flex;align-items:center;justify-content:space-between;gap:8px";
+
+    function refreshBar() {
+      const up = loadUpgrades();
+      const cf = up.customFighter || DEFAULT_UPGRADES.customFighter;
+      const unlocked = isBrawlerUnlockedForFighter(cf);
+      const active = isBrawlerActiveForFighter(cf);
+      const lv = Math.min(5, Math.max(1, cf.powerLevel || 1));
+      const rankTitle = POWER_RANK_TITLES[lv] || "Initiate";
+
+      bar.innerHTML = "";
+      const left = document.createElement("div");
+      left.style.flex = "1";
+
+      if (!unlocked) {
+        left.innerHTML =
+          '<div style="color:#fbbf24">2D Brawler Custom Slot Locked</div>' +
+          '<div style="color:#94a3b8;font-size:10px">Build & level up in ⚡ NEXUS & FORGE, then unlock for 15K PTS + 500T Ore.</div>';
+      } else {
+        left.innerHTML =
+          '<div style="color:#fbbf24">' +
+          cf.name +
+          " (" +
+          cf.faction +
+          " • Lv." +
+          lv +
+          " " +
+          rankTitle +
+          ") • " +
+          (active ? "DEPLOYED" : "STANDBY") +
+          "</div>" +
+          '<div style="color:#38bdf8;font-size:10px">' +
+          (cf.powerStack || "") +
+          " (" +
+          getPowerMultiplier(lv) +
+          "x PWR)</div>";
+      }
+
+      const rightBtn = document.createElement("button");
+      rightBtn.type = "button";
+      rightBtn.style.cssText =
+        "background:#f59e0b;color:#090d16;border:none;border-radius:7px;padding:6px 9px;font:800 10px/1 system-ui,sans-serif;cursor:pointer;white-space:nowrap";
+
+      if (!unlocked) {
+        rightBtn.textContent = "UNLOCK (15K+500T)";
+        rightBtn.onclick = function () {
+          deployCustomFighterToBrawler();
+          refreshBar();
+        };
+      } else {
+        rightBtn.textContent = active ? "SET STANDBY" : "DEPLOY";
+        rightBtn.onclick = function () {
+          const nextUp = loadUpgrades();
+          nextUp.customFighter.brawlerActive = !active;
+          saveUpgrades(nextUp);
+          refreshBar();
+        };
+      }
+
+      bar.appendChild(left);
+      bar.appendChild(rightBtn);
+    }
+
+    refreshBar();
+    canvas.parentElement.insertBefore(bar, canvas);
+    window.addEventListener("rfl:forgeUpdated", refreshBar);
+  }
+
+  // =========================================================================
+  // 3. DIRECT CANVAS TOUCH / DRAG STEERING ENHANCER
   // =========================================================================
   function attachCanvasTouchSteering(canvas) {
     if (!canvas || canvas.dataset.rflTouchBound === "1") return;
@@ -672,10 +919,11 @@
     canvases.forEach(function (c) {
       attachCanvasTouchSteering(c);
     });
+    mountBrawlerFighterBar();
   }
 
   // =========================================================================
-  // 3. NEXUS TIERS (6-TIER CRAFT) + CUSTOM FORGE (SKINS & CUSTOM FIGHTER)
+  // 4. NEXUS TIERS (6-TIER CRAFT) + CUSTOM FORGE (POWER TIERS, SKINS & FIGHTER)
   // =========================================================================
   function getCraftTierCost(sector, curTier) {
     if (sector === "detroit") {
@@ -725,8 +973,11 @@
       ".rfl-up-card{background:#111827;border:1px solid #334155;border-radius:10px;padding:9px 10px;margin-bottom:8px;display:flex;align-items:center;justify-content:space-between;gap:10px}",
       ".rfl-up-preview{width:48px;height:48px;background:#020617;border:1px solid #334155;border-radius:8px;display:flex;align-items:center;justify-content:center;flex-shrink:0;overflow:hidden}",
       ".rfl-up-btn{background:linear-gradient(180deg,#f59e0b,#b45309);color:#000;border:none;border-radius:7px;padding:6px 10px;font:800 10px/1.2 system-ui,sans-serif;cursor:pointer;white-space:nowrap}",
-      ".rfl-up-btn:disabled{background:#1e293b;color:#64748b;cursor:default}",
+      ".rfl-up-btn.alt{background:#1e293b;color:#fbbf24;border:1px solid #f59e0b}",
+      ".rfl-up-btn.pwr{background:linear-gradient(180deg,#38bdf8,#0284c7);color:#020617}",
+      ".rfl-up-btn:disabled{background:#1e293b;color:#64748b;border-color:#334155;cursor:default}",
       ".rfl-forge-box{background:#111827;border:1px solid #334155;border-radius:10px;padding:10px;margin-bottom:10px}",
+      ".rfl-pwr-banner{background:#0f172a;border:1px solid #0284c7;border-radius:8px;padding:8px 9px;margin:8px 0;display:flex;align-items:center;justify-content:space-between;gap:8px}",
       ".rfl-field-lbl{display:block;font-size:10px;font-weight:800;color:#94a3b8;text-transform:uppercase;margin:8px 0 4px}",
       ".rfl-input,.rfl-select{width:100%;background:#020617;color:#f8fafc;border:1px solid #334155;border-radius:7px;padding:7px 9px;font-size:12px}"
     ].join("");
@@ -745,7 +996,7 @@
       '    <div id="rfl-bridge-balances" class="rfl-up-stats"></div>' +
       '    <div class="rfl-tabs">' +
       '      <button id="rfl-tab-tiers" class="rfl-tab active" type="button">6-Tier Craft & Systems</button>' +
-      '      <button id="rfl-tab-skins" class="rfl-tab" type="button">Hero/Villain Skins</button>' +
+      '      <button id="rfl-tab-skins" class="rfl-tab" type="button">Hero/Villain Powers & Skins</button>' +
       '      <button id="rfl-tab-custom" class="rfl-tab" type="button">Create Fighter</button>' +
       "    </div>" +
       '    <div id="rfl-bridge-body"></div>' +
@@ -755,13 +1006,6 @@
 
     let activeTab = "tiers";
     let selectedRosterId = ROSTER_PRESETS[0].id;
-
-    function spendHubAndOre(ptsCost, oreCost) {
-      const latest = syncBridgeWallet(0, 0, 0);
-      if (latest.hubPoints < ptsCost || latest.larimarOre < oreCost) return false;
-      syncBridgeWallet(-ptsCost, -oreCost, 0);
-      return true;
-    }
 
     function renderTiersTab(bodyEl, bal, up) {
       const cDetroit = getCraftTierCost("detroit", up.detroitTier);
@@ -885,11 +1129,14 @@
         auraId: "none",
         paletteKey: "electric_violet"
       };
+      const curPowerLv = getCharacterPowerLevel(preset.id);
+      const nextPwrCost = getPowerLevelCost(curPowerLv);
+      const rankTitle = POWER_RANK_TITLES[curPowerLv] || "Initiate";
 
       const box = document.createElement("div");
       box.className = "rfl-forge-box";
 
-      const portraitCanvas = renderFighterPortraitCanvas(existingSkin);
+      const portraitCanvas = renderFighterPortraitCanvas(existingSkin, curPowerLv);
       const topRow = document.createElement("div");
       topRow.style.display = "flex";
       topRow.style.gap = "10px";
@@ -916,9 +1163,13 @@
         '<div style="font-size:10px;color:#cbd5e1">' +
         preset.role +
         "</div>" +
-        '<div style="font-size:10px;color:#38bdf8;margin-top:2px">' +
-        preset.power +
-        "</div>";
+        '<div style="font-size:10px;color:#38bdf8;margin-top:2px">Lv.' +
+        curPowerLv +
+        "/5 • " +
+        rankTitle +
+        " (" +
+        getPowerMultiplier(curPowerLv) +
+        "x PWR)</div>";
 
       topRow.appendChild(pWrap);
       topRow.appendChild(meta);
@@ -928,9 +1179,10 @@
       heroSelect.className = "rfl-select";
       heroSelect.style.marginTop = "8px";
       ROSTER_PRESETS.forEach(function (r) {
+        const lv = getCharacterPowerLevel(r.id);
         const opt = document.createElement("option");
         opt.value = r.id;
-        opt.textContent = r.name + " [" + r.faction + "]";
+        opt.textContent = r.name + " [" + r.faction + " • Lv." + lv + "/5]";
         if (r.id === preset.id) opt.selected = true;
         heroSelect.appendChild(opt);
       });
@@ -940,9 +1192,45 @@
       };
       box.appendChild(heroSelect);
 
+      // Character Power Upgrade Banner
+      const pwrBanner = document.createElement("div");
+      pwrBanner.className = "rfl-pwr-banner";
+      const pwrInfo = document.createElement("div");
+      pwrInfo.innerHTML =
+        '<div style="font-size:11px;font-weight:800;color:#7dd3fc">POWER TIER: LV.' +
+        curPowerLv +
+        "/5 (" +
+        rankTitle +
+        ")</div>" +
+        '<div style="font-size:10px;color:#94a3b8">' +
+        preset.power +
+        "</div>";
+
+      const pwrBtn = document.createElement("button");
+      pwrBtn.type = "button";
+      pwrBtn.className = "rfl-up-btn pwr";
+      if (curPowerLv >= 5) {
+        pwrBtn.textContent = "MAX LV.5";
+        pwrBtn.disabled = true;
+      } else {
+        pwrBtn.textContent =
+          "UPGRADE (" + Math.round(nextPwrCost.pts / 1000) + "K+" + nextPwrCost.ore + "T)";
+        pwrBtn.disabled = bal.hubPoints < nextPwrCost.pts || bal.larimarOre < nextPwrCost.ore;
+        pwrBtn.onclick = function () {
+          if (!spendHubAndOre(nextPwrCost.pts, nextPwrCost.ore)) return;
+          const nextUp = loadUpgrades();
+          nextUp.characterPowerLevels[preset.id] = Math.min(5, curPowerLv + 1);
+          saveUpgrades(nextUp);
+          renderShop();
+        };
+      }
+      pwrBanner.appendChild(pwrInfo);
+      pwrBanner.appendChild(pwrBtn);
+      box.appendChild(pwrBanner);
+
       const suitLbl = document.createElement("span");
       suitLbl.className = "rfl-field-lbl";
-      suitLbl.textContent = "Tactical Suit & Palette";
+      suitLbl.textContent = "Tactical Suit, Paint & Aura";
       box.appendChild(suitLbl);
 
       const suitSelect = document.createElement("select");
@@ -1036,11 +1324,19 @@
     }
 
     function renderCustomFighterTab(bodyEl, bal, up) {
-      const cf = up.customFighter || DEFAULT_UPGRADES.customFighter;
+      const cf = Object.assign({}, DEFAULT_UPGRADES.customFighter, up.customFighter || {});
+      const curPowerLv = Math.min(5, Math.max(1, cf.powerLevel || 1));
+      const nextPwrCost = getPowerLevelCost(curPowerLv);
+      const rankTitle = POWER_RANK_TITLES[curPowerLv] || "Initiate";
+      const unlockedForBrawler = isBrawlerUnlockedForFighter(cf);
+      const activeForBrawler = isBrawlerActiveForFighter(cf);
+      const canAffordDeploy =
+        bal.hubPoints >= BRAWLER_DEPLOY_COST_PTS && bal.larimarOre >= BRAWLER_DEPLOY_COST_ORE;
+
       const box = document.createElement("div");
       box.className = "rfl-forge-box";
 
-      const pCanvas = renderFighterPortraitCanvas(cf);
+      const pCanvas = renderFighterPortraitCanvas(cf, curPowerLv);
       const header = document.createElement("div");
       header.style.display = "flex";
       header.style.gap = "10px";
@@ -1056,23 +1352,70 @@
       img.style.height = "58px";
       pWrap.appendChild(img);
 
+      const statusText = !unlockedForBrawler
+        ? "Forge Ready • Deploy Gate Locked"
+        : activeForBrawler
+        ? "2D Brawler Deployed"
+        : "2D Brawler Standby";
+
       const info = document.createElement("div");
       info.innerHTML =
         '<div style="font-size:12px;font-weight:800;color:#fbbf24">' +
         (cf.name || "Custom Operative") +
         "</div>" +
-        '<div style="font-size:10px;color:#38bdf8">Alignment: ' +
+        '<div style="font-size:10px;color:#38bdf8">' +
         (cf.faction || "Vanguard") +
-        " • " +
-        (cf.enabled ? "Active for 2D Brawler" : "Draft") +
-        "</div>" +
+        " • Lv." +
+        curPowerLv +
+        "/5 " +
+        rankTitle +
+        " (" +
+        getPowerMultiplier(curPowerLv) +
+        "x)</div>" +
         '<div style="font-size:10px;color:#cbd5e1;margin-top:2px">' +
-        (cf.powerStack || POWER_STACKS[0]) +
+        statusText +
         "</div>";
 
       header.appendChild(pWrap);
       header.appendChild(info);
       box.appendChild(header);
+
+      // Custom Fighter Power Tier Upgrade Banner
+      const pwrBanner = document.createElement("div");
+      pwrBanner.className = "rfl-pwr-banner";
+      const pwrInfo = document.createElement("div");
+      pwrInfo.innerHTML =
+        '<div style="font-size:11px;font-weight:800;color:#7dd3fc">CUSTOM POWER TIER: LV.' +
+        curPowerLv +
+        "/5</div>" +
+        '<div style="font-size:10px;color:#94a3b8">Rank: ' +
+        rankTitle +
+        " • " +
+        getPowerMultiplier(curPowerLv) +
+        "x Combat Output</div>";
+
+      const pwrBtn = document.createElement("button");
+      pwrBtn.type = "button";
+      pwrBtn.className = "rfl-up-btn pwr";
+      if (curPowerLv >= 5) {
+        pwrBtn.textContent = "MAX LV.5";
+        pwrBtn.disabled = true;
+      } else {
+        pwrBtn.textContent =
+          "UPGRADE (" + Math.round(nextPwrCost.pts / 1000) + "K+" + nextPwrCost.ore + "T)";
+        pwrBtn.disabled = bal.hubPoints < nextPwrCost.pts || bal.larimarOre < nextPwrCost.ore;
+        pwrBtn.onclick = function () {
+          if (!spendHubAndOre(nextPwrCost.pts, nextPwrCost.ore)) return;
+          const nextUp = loadUpgrades();
+          nextUp.customFighter = Object.assign({}, DEFAULT_UPGRADES.customFighter, nextUp.customFighter || {});
+          nextUp.customFighter.powerLevel = Math.min(5, curPowerLv + 1);
+          saveUpgrades(nextUp);
+          renderShop();
+        };
+      }
+      pwrBanner.appendChild(pwrInfo);
+      pwrBanner.appendChild(pwrBtn);
+      box.appendChild(pwrBanner);
 
       const nameLbl = document.createElement("span");
       nameLbl.className = "rfl-field-lbl";
@@ -1156,7 +1499,7 @@
       saveBtn.className = "rfl-up-btn";
       saveBtn.style.marginTop = "10px";
       saveBtn.style.width = "100%";
-      saveBtn.textContent = "UNLOCK & SAVE CUSTOM FIGHTER FOR 2D BRAWLER";
+      saveBtn.textContent = "UNLOCK PARTS & SAVE FORGED FIGHTER";
       saveBtn.onclick = function () {
         const nextUp = loadUpgrades();
         const chosenSuit = SUIT_STYLES.find(function (s) { return s.id === suitSelect.value; }) || SUIT_STYLES[0];
@@ -1185,8 +1528,12 @@
           if (nextUp.unlockedParts.indexOf(auraKey) === -1) nextUp.unlockedParts.push(auraKey);
         }
 
+        const prevFighter = Object.assign({}, DEFAULT_UPGRADES.customFighter, nextUp.customFighter || {});
         nextUp.customFighter = {
           enabled: true,
+          brawlerUnlocked: Boolean(prevFighter.brawlerUnlocked),
+          brawlerActive: Boolean(prevFighter.brawlerActive),
+          powerLevel: Math.min(5, Math.max(1, prevFighter.powerLevel || 1)),
           name: (nameInput.value || "Custom Operative").trim(),
           faction: facSelect.value,
           suitId: chosenSuit.id,
@@ -1198,8 +1545,33 @@
         saveUpgrades(nextUp);
         renderShop();
       };
-
       box.appendChild(saveBtn);
+
+      const deployBtn = document.createElement("button");
+      deployBtn.type = "button";
+      deployBtn.className = unlockedForBrawler ? "rfl-up-btn alt" : "rfl-up-btn";
+      deployBtn.style.marginTop = "7px";
+      deployBtn.style.width = "100%";
+
+      if (!unlockedForBrawler) {
+        deployBtn.textContent = "DEPLOY TO 2D BRAWLER (15K PTS + 500T ORE)";
+        deployBtn.disabled = !canAffordDeploy;
+      } else {
+        deployBtn.textContent = activeForBrawler
+          ? "2D BRAWLER DEPLOYED • TAP FOR STANDBY"
+          : "2D BRAWLER UNLOCKED • TAP TO DEPLOY";
+      }
+
+      deployBtn.onclick = function () {
+        const res = deployCustomFighterToBrawler();
+        if (!res.ok) {
+          deployBtn.textContent = "NEED 15K PTS + 500T ORE TO DEPLOY";
+          return;
+        }
+        renderShop();
+      };
+      box.appendChild(deployBtn);
+
       bodyEl.appendChild(box);
     }
 
@@ -1271,7 +1643,7 @@
 
   window.navigateHubRoute = navigateHubRoute;
   window.RFLBridge = {
-    version: "3.0.0",
+    version: "3.2.0",
     getRootPrefix: getRootPrefix,
     navigate: navigateHubRoute,
     syncWallet: syncBridgeWallet,
@@ -1283,12 +1655,25 @@
       if (sector === "fleet") return up.fleetTier;
       return 1;
     },
+    getPowerLevel: getCharacterPowerLevel,
+    getPowerMultiplier: function (characterId) {
+      return getPowerMultiplier(getCharacterPowerLevel(characterId));
+    },
+    getPowerRankTitle: function (characterId) {
+      return POWER_RANK_TITLES[getCharacterPowerLevel(characterId)] || "Initiate";
+    },
     getCustomFighter: function () {
       return loadUpgrades().customFighter;
     },
     getCustomSkin: function (characterId) {
       return loadUpgrades().customSkins[characterId] || null;
     },
+    isBrawlerUnlocked: function () {
+      return isBrawlerUnlockedForFighter(loadUpgrades().customFighter);
+    },
+    deployToBrawler: deployCustomFighterToBrawler,
+    drawBrawlerFighter: drawBrawlerFighter,
+    mountBrawlerHook: mountBrawlerFighterBar,
     renderFighterPortrait: renderFighterPortraitCanvas,
     sprites: SPRITE_ATLAS,
     drawCraft: drawCraft
