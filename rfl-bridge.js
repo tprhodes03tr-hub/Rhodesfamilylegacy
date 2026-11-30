@@ -662,7 +662,7 @@
   }
 
   // =========================================================================
-  // 2. 2D BRAWLER DEPLOYMENT & COMBAT CANVAS HOOK
+  // 2. 2D BRAWLER DEPLOYMENT, GROUND VISIBILITY & COMBAT CANVAS HOOK
   // =========================================================================
   function isBrawlerUnlockedForFighter(cf) {
     return Boolean(cf && cf.brawlerUnlocked);
@@ -695,13 +695,34 @@
     return { ok: true, unlocked: true, active: true, fighter: cf };
   }
 
+  function liftBrawlerGround(ctx, canvasWidth, canvasHeight, liftPx) {
+    if (!ctx || !canvasWidth || !canvasHeight) return;
+    const pad = typeof liftPx === "number" ? liftPx : 26;
+    const floorY = Math.max(24, canvasHeight - pad);
+
+    ctx.save();
+    const floorGrad = ctx.createLinearGradient(0, floorY - 8, 0, canvasHeight);
+    floorGrad.addColorStop(0, "rgba(15, 23, 42, 0.25)");
+    floorGrad.addColorStop(1, "rgba(2, 6, 23, 0.92)");
+    ctx.fillStyle = floorGrad;
+    ctx.fillRect(0, floorY - 8, canvasWidth, canvasHeight - floorY + 8);
+
+    ctx.strokeStyle = "rgba(56, 189, 248, 0.55)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, floorY);
+    ctx.lineTo(canvasWidth, floorY);
+    ctx.stroke();
+    ctx.restore();
+  }
+
   function drawBrawlerFighter(ctx, config, x, y, width, height, animTime) {
     if (!ctx || !config) return false;
     const pal = PALETTES[config.paletteKey] || PALETTES.solar_gold;
     const lv = Math.min(5, Math.max(1, config.powerLevel || 1));
     const pulse = Math.sin((animTime || Date.now() * 0.005) * 2.5) * 2;
     const w = width || 56;
-    const h = height || 72;
+    const h = height || 68;
     const cx = x + w / 2;
     const baseY = y + h;
 
@@ -722,36 +743,44 @@
       ctx.beginPath();
       ctx.moveTo(cx - w * 0.26, y + h * 0.34);
       ctx.lineTo(cx + w * 0.26, y + h * 0.34);
-      ctx.lineTo(cx + w * 0.38, baseY - 12 + pulse);
-      ctx.lineTo(cx - w * 0.38, baseY - 12 + pulse);
+      ctx.lineTo(cx + w * 0.38, baseY - 10 + pulse);
+      ctx.lineTo(cx - w * 0.38, baseY - 10 + pulse);
       ctx.closePath();
       ctx.fill();
     }
 
+    // Legs + Boots clearly visible above ground baseline
+    const legH = h * 0.32;
+    const legTop = y + h * 0.56;
     ctx.fillStyle = pal.primary;
     ctx.strokeStyle = pal.trim;
     ctx.lineWidth = 2;
-    ctx.fillRect(cx - w * 0.18, y + h * 0.58, w * 0.14, h * 0.36);
-    ctx.strokeRect(cx - w * 0.18, y + h * 0.58, w * 0.14, h * 0.36);
-    ctx.fillRect(cx + w * 0.04, y + h * 0.58, w * 0.14, h * 0.36);
-    ctx.strokeRect(cx + w * 0.04, y + h * 0.58, w * 0.14, h * 0.36);
+    ctx.fillRect(cx - w * 0.18, legTop, w * 0.13, legH);
+    ctx.strokeRect(cx - w * 0.18, legTop, w * 0.13, legH);
+    ctx.fillRect(cx + w * 0.05, legTop, w * 0.13, legH);
+    ctx.strokeRect(cx + w * 0.05, legTop, w * 0.13, legH);
+
+    // Boots
+    ctx.fillStyle = pal.trim;
+    ctx.fillRect(cx - w * 0.2, legTop + legH - 5, w * 0.16, 6);
+    ctx.fillRect(cx + w * 0.04, legTop + legH - 5, w * 0.16, 6);
 
     const torsoW = config.suitId === "vanguard_titan" ? w * 0.52 : w * 0.4;
     ctx.fillStyle = pal.primary;
     ctx.beginPath();
-    ctx.roundRect(cx - torsoW / 2, y + h * 0.28 + pulse * 0.4, torsoW, h * 0.34, 6);
+    ctx.roundRect(cx - torsoW / 2, y + h * 0.26 + pulse * 0.4, torsoW, h * 0.32, 6);
     ctx.fill();
     ctx.stroke();
 
     ctx.fillStyle = "#0f172a";
     ctx.strokeStyle = pal.glow;
     ctx.beginPath();
-    ctx.arc(cx, y + h * 0.16 + pulse * 0.5, w * 0.16, 0, Math.PI * 2);
+    ctx.arc(cx, y + h * 0.15 + pulse * 0.5, w * 0.15, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
     ctx.fillStyle = pal.glow;
-    ctx.fillRect(cx - w * 0.1, y + h * 0.14 + pulse * 0.5, w * 0.2, 3);
+    ctx.fillRect(cx - w * 0.1, y + h * 0.13 + pulse * 0.5, w * 0.2, 3);
 
     if (config.name) {
       ctx.font = "800 10px system-ui, -apple-system, sans-serif";
@@ -775,11 +804,31 @@
     );
   }
 
+  function frameBrawlerCanvasForGroundAndFeet(canvas) {
+    if (!canvas || canvas.dataset.rflGroundFramed === "1") return;
+    canvas.dataset.rflGroundFramed = "1";
+    canvas.style.display = "block";
+    canvas.style.maxWidth = "100%";
+    canvas.style.width = "100%";
+    canvas.style.height = "auto";
+    canvas.style.maxHeight = "62vh";
+    canvas.style.objectFit = "contain";
+
+    if (canvas.parentElement) {
+      canvas.parentElement.style.overflow = "visible";
+      canvas.parentElement.style.paddingBottom = "10px";
+    }
+  }
+
   function mountBrawlerFighterBar() {
     if (!isBrawlerPageContext()) return;
-    if (document.getElementById("rfl-brawler-fighter-bar")) return;
 
     const canvas = document.querySelector("canvas");
+    if (canvas) {
+      frameBrawlerCanvasForGroundAndFeet(canvas);
+    }
+
+    if (document.getElementById("rfl-brawler-fighter-bar")) return;
     if (!canvas || !canvas.parentElement) return;
 
     const bar = document.createElement("div");
@@ -1192,7 +1241,6 @@
       };
       box.appendChild(heroSelect);
 
-      // Character Power Upgrade Banner
       const pwrBanner = document.createElement("div");
       pwrBanner.className = "rfl-pwr-banner";
       const pwrInfo = document.createElement("div");
@@ -1380,7 +1428,6 @@
       header.appendChild(info);
       box.appendChild(header);
 
-      // Custom Fighter Power Tier Upgrade Banner
       const pwrBanner = document.createElement("div");
       pwrBanner.className = "rfl-pwr-banner";
       const pwrInfo = document.createElement("div");
@@ -1643,7 +1690,7 @@
 
   window.navigateHubRoute = navigateHubRoute;
   window.RFLBridge = {
-    version: "3.2.0",
+    version: "3.3.0",
     getRootPrefix: getRootPrefix,
     navigate: navigateHubRoute,
     syncWallet: syncBridgeWallet,
@@ -1672,6 +1719,7 @@
       return isBrawlerUnlockedForFighter(loadUpgrades().customFighter);
     },
     deployToBrawler: deployCustomFighterToBrawler,
+    liftGround: liftBrawlerGround,
     drawBrawlerFighter: drawBrawlerFighter,
     mountBrawlerHook: mountBrawlerFighterBar,
     renderFighterPortrait: renderFighterPortraitCanvas,
