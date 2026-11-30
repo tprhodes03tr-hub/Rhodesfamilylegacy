@@ -802,7 +802,22 @@
     );
   }
 
+  function applyBrawlerLayoutPolish() {
+    if (!isBrawlerPageContext()) return;
+    if (!document.getElementById("rfl-brawler-layout-style")) {
+      const s = document.createElement("style");
+      s.id = "rfl-brawler-layout-style";
+      s.textContent = [
+        "canvas{display:block;max-width:100%;width:100%;height:auto;max-height:45vh;object-fit:contain;margin-bottom:4px}",
+        "button{min-height:36px;overflow:visible}",
+        "#rfl-bridge-fab{bottom:108px !important;right:12px !important;padding:6px 11px !important;font-size:10px !important}"
+      ].join("");
+      document.head.appendChild(s);
+    }
+  }
+
   function frameBrawlerCanvasForGroundAndFeet(canvas) {
+    applyBrawlerLayoutPolish();
     if (!canvas) return;
     if (!canvas.dataset.rflGroundFramed) {
       canvas.dataset.rflGroundFramed = "1";
@@ -810,20 +825,13 @@
       canvas.style.maxWidth = "100%";
       canvas.style.width = "100%";
       canvas.style.height = "auto";
-      canvas.style.maxHeight = "50vh";
+      canvas.style.maxHeight = "45vh";
       canvas.style.objectFit = "contain";
 
       if (canvas.parentElement) {
         canvas.parentElement.style.overflow = "visible";
-        canvas.parentElement.style.paddingBottom = "8px";
+        canvas.parentElement.style.paddingBottom = "6px";
       }
-    }
-
-    // Lift floating NEXUS & FORGE pill slightly on brawler so it never blocks action/surge buttons
-    const fab = document.getElementById("rfl-bridge-fab");
-    if (fab && isBrawlerPageContext()) {
-      fab.style.bottom = "64px";
-      fab.style.right = "12px";
     }
   }
 
@@ -1687,13 +1695,7 @@
     syncBridgeWallet(0, 0, 0);
     scanAndEnhanceCanvases();
     injectUpgradeShopUI();
-    if (isBrawlerPageContext()) {
-      const fab = document.getElementById("rfl-bridge-fab");
-      if (fab) {
-        fab.style.bottom = "64px";
-        fab.style.right = "12px";
-      }
-    }
+    applyBrawlerLayoutPolish();
   }
 
   if (document.readyState === "loading") {
@@ -1704,7 +1706,7 @@
 
   window.navigateHubRoute = navigateHubRoute;
   window.RFLBridge = {
-    version: "3.4.0",
+    version: "3.5.0",
     getRootPrefix: getRootPrefix,
     navigate: navigateHubRoute,
     syncWallet: syncBridgeWallet,
