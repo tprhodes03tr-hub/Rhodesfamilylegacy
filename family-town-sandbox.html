@@ -497,11 +497,24 @@
 
     <!-- Unified 5-Portal Storybook Renderer, Audio & Legacy Engine Script -->
     <script>
-        // --- CROSS-GAME LEGACY SAVE BRIDGE (rfl_legacy_save_v1 + rhodes_legacy_wallet) ---
+        // --- CROSS-GAME LEGACY SAVE BRIDGE (rfl_legacy_save_v1 + rhodes_legacy_wallet + Stargazer Celestial Surge) ---
         (function initNexusLegacyBridge() {
             "use strict";
             var STORAGE_KEY = "rfl_legacy_save_v1";
             var WALLET_KEY = "rhodes_legacy_wallet";
+            var BUFF_KEY = "rfl_celestial_buff_v1";
+
+            function getCelestialMultiplier() {
+                try {
+                    var rawBuff = window.localStorage.getItem(BUFF_KEY);
+                    if (!rawBuff) return 1;
+                    var buff = JSON.parse(rawBuff);
+                    if (buff && buff.active && buff.expiresAt > Date.now()) {
+                        return typeof buff.bonusMultiplier === "number" ? buff.bonusMultiplier : 1.25;
+                    }
+                } catch (e) {}
+                return 1;
+            }
 
             function defaultState() {
                 return {
@@ -521,24 +534,44 @@
                 };
             }
 
+            function parseWalletStorage() {
+                var walletRaw = window.localStorage.getItem(WALLET_KEY);
+                if (!walletRaw) return { wallet: null, numericPts: 0 };
+                var num = Number(walletRaw);
+                if (!isNaN(num) && isFinite(num)) {
+                    return { wallet: null, numericPts: num };
+                }
+                try {
+                    return { wallet: JSON.parse(walletRaw), numericPts: 0 };
+                } catch (e) {
+                    return { wallet: null, numericPts: 0 };
+                }
+            }
+
             function loadSave() {
                 try {
                     var raw = window.localStorage.getItem(STORAGE_KEY);
                     var parsed = raw ? JSON.parse(raw) : {};
-                    var walletRaw = window.localStorage.getItem(WALLET_KEY);
-                    var wallet = walletRaw ? JSON.parse(walletRaw) : null;
+                    var wInfo = parseWalletStorage();
+                    var wallet = wInfo.wallet;
 
                     var mergedLegacy = Math.max(
                         0,
                         typeof parsed.points === "number" ? parsed.points : 0,
+                        wInfo.numericPts,
                         wallet && typeof wallet.legacyScore === "number" ? wallet.legacyScore : 0
                     );
-                    var mergedHub = wallet && typeof wallet.hubPoints === "number"
-                        ? wallet.hubPoints
-                        : (typeof parsed.hubPoints === "number" ? parsed.hubPoints : 0);
-                    var mergedOre = wallet && typeof wallet.larimarOre === "number"
-                        ? wallet.larimarOre
-                        : (typeof parsed.larimarOre === "number" ? parsed.larimarOre : 0);
+                    var mergedHub = Math.max(
+                        0,
+                        wInfo.numericPts,
+                        wallet && typeof wallet.hubPoints === "number" ? wallet.hubPoints : 0,
+                        typeof parsed.hubPoints === "number" ? parsed.hubPoints : 0
+                    );
+                    var mergedOre = Math.max(
+                        0,
+                        wallet && typeof wallet.larimarOre === "number" ? wallet.larimarOre : 0,
+                        typeof parsed.larimarOre === "number" ? parsed.larimarOre : 0
+                    );
 
                     return {
                         version: 1,
@@ -559,8 +592,8 @@
                 try {
                     state.lastVisit = new Date().toISOString();
                     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-                    var walletRaw = window.localStorage.getItem(WALLET_KEY);
-                    var wallet = walletRaw ? JSON.parse(walletRaw) : {
+                    var wInfo = parseWalletStorage();
+                    var wallet = wInfo.wallet || {
                         legacyScore: state.points,
                         hubPoints: state.hubPoints,
                         larimarOre: state.larimarOre,
@@ -590,7 +623,8 @@
                     var ptsEl = document.getElementById("rflNexusPts");
                     var hubEl = document.getElementById("rflNexusMarrowPts");
                     var oreEl = document.getElementById("rflNexusOre");
-                    if (rankEl) rankEl.textContent = computeRank(state);
+                    var surgeActive = getCelestialMultiplier() > 1;
+                    if (rankEl) rankEl.textContent = computeRank(state) + (surgeActive ? " ⚡" : "");
                     if (ptsEl) ptsEl.textContent = state.points.toLocaleString();
                     if (hubEl) hubEl.textContent = state.hubPoints.toLocaleString();
                     if (oreEl) oreEl.textContent = state.larimarOre.toLocaleString() + "T";
@@ -599,11 +633,14 @@
 
             window.RFLNexusBridge = {
                 getState: loadSave,
+                getCelestialMultiplier: getCelestialMultiplier,
                 addPoints: function (ptsEarned, clueId, oreEarned) {
                     try {
                         var state = loadSave();
-                        var add = typeof ptsEarned === "number" && ptsEarned > 0 ? Math.floor(ptsEarned) : 0;
-                        var ore = typeof oreEarned === "number" && oreEarned > 0 ? Math.floor(oreEarned) : 0;
+                        var mult = getCelestialMultiplier();
+                        var baseAdd = typeof ptsEarned === "number" && ptsEarned > 0 ? Math.floor(ptsEarned) : 0;
+                        var add = Math.floor(baseAdd * mult);
+                        var ore = typeof oreEarned === "number" && oreEarned > 0 ? Math.floor(oreEarned * mult) : 0;
                         if (window.LegacyWallet && typeof window.LegacyWallet.addPoints === "function") {
                             var w = window.LegacyWallet.addPoints(add, ore);
                             state.points = w.legacyScore;
@@ -660,7 +697,7 @@
             });
 
             window.addEventListener("storage", function (ev) {
-                if (ev && (ev.key === STORAGE_KEY || ev.key === WALLET_KEY)) {
+                if (ev && (ev.key === STORAGE_KEY || ev.key === WALLET_KEY || ev.key === BUFF_KEY)) {
                     refreshNexusPill(loadSave());
                 }
             });
@@ -1099,7 +1136,6 @@
             savedClues = JSON.parse(localStorage.getItem('rhodes_marrow_clues_v1') || '[]');
         } catch (e) { savedClues = []; }
 
-        // TRUE "LITTLE HOUSE" STARTER DEFAULTS FOR BRAND-NEW VISITORS
         let game = {
             portal: 'MAP',
             coins: parseInt(localStorage.getItem('rhodes_coins') || '150'),
@@ -1194,7 +1230,6 @@
             bankVisitorsInLobby: 1
         };
 
-        // PORTAL 3: LITTLE FANNIE MAY FARMSTEAD RESCUE STATE (ENDLESS CHAPTERS)
         const FANNIE_CHAPTER_THEMES = [
             { title: "Morning Timber & Aaron & James", sky: ["#38bdf8", "#bae6fd"], ground: "#15803d", itemType: 'log', icon: '🪵', bros: ["Aaron", "James"], colors: ["#2563eb", "#059669"] },
             { title: "Sunset Hay & Johnny & William", sky: ["#ea580c", "#fde047"], ground: "#854d0e", itemType: 'hay', icon: '🌾', bros: ["Johnny", "William"], colors: ["#d97706", "#7c3aed"] },
@@ -1254,7 +1289,6 @@
             updateFannieUI();
         }
 
-        // PORTAL 4: SISTERS OF THE GOLDEN CLOCK STATE (ENDLESS TIME-SLIP ERAS)
         const CLOCK_ERA_TEMPLATES = [
             {
                 name: "1880 Pine Bluff Settlement (Morning)",
@@ -2236,7 +2270,6 @@
             }
         }
 
-        // PORTAL 3: LITTLE FANNIE MAY LOGIC (ENDLESS CHAPTERS)
         function updateFannieUI() {
             document.getElementById('fannie-logs').innerText = fannieState.logs;
             document.getElementById('fannie-hay').innerText = fannieState.hay;
@@ -2325,7 +2358,6 @@
             updateFannieUI();
         }
 
-        // PORTAL 4: SISTERS OF THE GOLDEN CLOCK LOGIC (ENDLESS TIME-SLIP ERAS)
         function updateClockUI() {
             document.getElementById('clock-gears').innerText = clockState.gears;
             const era = getClockEraDisplay();
@@ -2409,7 +2441,6 @@
             return "Little House";
         }
 
-        // EDUCATIONAL FARM CHORES: COW MILKING & BARN EGG GATHERING
         function milkDairyCow() {
             const tierMult = game.stationTiers.farm || 1;
             const milkGain = 1 * tierMult;
@@ -2444,7 +2475,6 @@
             updateHUD();
         }
 
-        // FORGE CRAFTING FOR HOMESTEAD & TOWN REPAIRS
         function craftForgePart(recipeKey) {
             if (recipeKey === 'homestead_kit') {
                 if (game.wood < 15 || game.iron < 10) {
@@ -2488,7 +2518,6 @@
             renderRoomJobPanel();
         }
 
-        // PATIENCE JOHNSON BANK: VAULT WITHDRAWAL & COMMUNITY TREASURY FUND
         function withdrawFromBank() {
             if (game.bankBalance < 50) {
                 setDialogue("🏦 Need at least 50 Vault Coins in Patience Johnson's Bank to withdraw!");
@@ -2521,7 +2550,6 @@
             renderRoomJobPanel();
         }
 
-        // ZELMA'S SCHOOLHOUSE: ABCs, 123s, MATH & HISTORY + CHAPEL HILL SANCTUARY TOGGLE
         function setSchoolMode(mode) {
             game.schoolMode = mode;
             game.homeworkIdx = 0;
@@ -3596,7 +3624,6 @@
             ctx.moveTo(395 - rippleShift, 170); ctx.lineTo(435 - rippleShift, 170);
             ctx.stroke();
 
-            // Isle Brevelle & Cane River Landing Pier
             ctx.save();
             ctx.fillStyle = '#5c2c16';
             ctx.fillRect(208, 146, 48, 58);
@@ -3988,7 +4015,6 @@
             } else if (game.portal === 'CLOCK') {
                 drawGoldenClockScene();
             } else {
-                // PORTAL 1: YAZOO CITY HOMESTEAD (TOWN & FARM)
                 let skyGrad = ctx.createLinearGradient(0, 0, 0, canvas.height);
                 skyGrad.addColorStop(0, '#0b1222');
                 skyGrad.addColorStop(0.38, '#1e325c');
@@ -4309,7 +4335,6 @@
                         ctx.fillStyle = "#064e3b"; ctx.fillRect(0, 220, canvas.width, 120);
                         ctx.fillStyle = "#047857"; ctx.fillRect(0, 220, canvas.width, 8);
 
-                        // Dairy Cow & Barn Egg Coop on the right side of Tom's Farmland
                         ctx.save();
                         ctx.font = "22px sans-serif";
                         ctx.textAlign = "center";
@@ -4592,5 +4617,6 @@
     </script>
 
     <script src="legacy-wallet.js" defer></script>
+    <script src="rfl-bridge.js" defer></script>
 </body>
 </html>
