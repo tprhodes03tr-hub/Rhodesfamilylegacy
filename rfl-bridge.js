@@ -792,6 +792,7 @@
   }
 
   function isBrawlerPageContext() {
+    if (document.getElementById("skyCanvas")) return false;
     const p = window.location.pathname.toLowerCase();
     const txt = (document.body && document.body.innerText ? document.body.innerText : "").toLowerCase();
     return (
@@ -920,10 +921,10 @@
   }
 
   // =========================================================================
-  // 3. DIRECT CANVAS TOUCH / DRAG STEERING ENHANCER
+  // 3. DIRECT CANVAS TOUCH / DRAG STEERING ENHANCER (GAME CANVASES ONLY)
   // =========================================================================
   function attachCanvasTouchSteering(canvas) {
-    if (!canvas || canvas.dataset.rflTouchBound === "1") return;
+    if (!canvas || canvas.id === "skyCanvas" || canvas.dataset.rflTouchBound === "1") return;
     canvas.dataset.rflTouchBound = "1";
     canvas.style.touchAction = "none";
 
@@ -981,6 +982,7 @@
   }
 
   function scanAndEnhanceCanvases() {
+    if (!isBrawlerPageContext()) return;
     const canvases = document.querySelectorAll("canvas");
     canvases.forEach(function (c) {
       attachCanvasTouchSteering(c);
@@ -1525,7 +1527,7 @@
         opt.textContent =
           s.label +
           (unlocked ? " (Unlocked)" : " — " + Math.round(s.costPts / 1000) + "K PTS + " + s.costOre + "T");
-        if (cf.suitId === s.id) opt.selected = true;
+        if (s.id === existingSkin.suitId) opt.selected = true;
         suitSelect.appendChild(opt);
       });
       box.appendChild(suitSelect);
@@ -1553,7 +1555,7 @@
           "Aura: " +
           a.label +
           (unlocked ? " (Unlocked)" : " — " + Math.round(a.costPts / 1000) + "K PTS + " + a.costOre + "T");
-        if (cf.auraId === a.id) opt.selected = true;
+        if (a.id === cf.auraId) opt.selected = true;
         auraSelect.appendChild(opt);
       });
       box.appendChild(auraSelect);
