@@ -1555,7 +1555,7 @@
           "Aura: " +
           a.label +
           (unlocked ? " (Unlocked)" : " — " + Math.round(a.costPts / 1000) + "K PTS + " + a.costOre + "T");
-        if (a.id === cf.auraId) opt.selected = true;
+        if (a.id === existingSkin.auraId) opt.selected = true;
         auraSelect.appendChild(opt);
       });
       box.appendChild(auraSelect);
@@ -1708,9 +1708,16 @@
     bootBridgeEnhancements();
   }
 
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", function () {
+      const swPath = getRootPrefix() + "sw.js";
+      navigator.serviceWorker.register(swPath).catch(function () {});
+    });
+  }
+
   window.navigateHubRoute = navigateHubRoute;
   window.RFLBridge = {
-    version: "3.6.1",
+    version: "3.6.2",
     getRootPrefix: getRootPrefix,
     navigate: navigateHubRoute,
     syncWallet: syncBridgeWallet,
