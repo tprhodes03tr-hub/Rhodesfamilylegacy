@@ -342,7 +342,6 @@
         const pal = getSixTierPalette("detroit", tier);
         const overTier = Math.max(0, tier - 3);
 
-        // Twin headlight beams ahead
         const beamGrad = ctx.createLinearGradient(cx, 24, cx, 0);
         beamGrad.addColorStop(0, tier >= 3 ? "rgba(254, 240, 138, 0.34)" : pal.glow + "48");
         beamGrad.addColorStop(1, "transparent");
@@ -356,7 +355,6 @@
         ctx.lineTo(cx + 26, 0);
         ctx.fill();
 
-        // Thruster glow
         ctx.fillStyle = pal.glow;
         const plumeLen = Math.min(16, 8 + tier * 1.4);
         ctx.beginPath();
@@ -368,7 +366,6 @@
         ctx.lineTo(cx + 11, h - 10);
         ctx.fill();
 
-        // Wheel housings & trim bars
         ctx.fillStyle = "#090d16";
         [
           [11, 24],
@@ -382,7 +379,6 @@
           ctx.fillStyle = "#090d16";
         });
 
-        // Aero side fins for Tier 2+
         if (tier >= 2) {
           ctx.fillStyle = pal.trim;
           ctx.beginPath();
@@ -395,7 +391,6 @@
           ctx.fill();
         }
 
-        // Main interceptor chassis
         ctx.fillStyle = pal.primary;
         ctx.strokeStyle = pal.trim;
         ctx.lineWidth = tier >= 4 ? 2.6 : 2.2;
@@ -409,7 +404,6 @@
         ctx.fill();
         ctx.stroke();
 
-        // Cockpit canopy with glass highlight
         ctx.fillStyle = "#020617";
         ctx.beginPath();
         ctx.moveTo(cx - 12, 35);
@@ -422,7 +416,6 @@
         ctx.lineWidth = 1.2;
         ctx.stroke();
 
-        // Centerline energy stripes
         ctx.strokeStyle = pal.glow;
         ctx.lineWidth = tier >= 3 ? 2.5 : 1.8;
         ctx.beginPath();
@@ -574,7 +567,6 @@
   }
 
   const SPRITE_ATLAS = buildSixTierSpriteAtlas();
-  window.RFLSprites = SPRITE_ATLAS;
 
   function drawCraft(ctx, sector, x, y, width, height, overrideTier) {
     if (!ctx || !SPRITE_ATLAS[sector]) return false;
@@ -588,90 +580,62 @@
     const tier = Math.min(6, Math.max(1, overrideTier || tierKey || 1));
     const sprite = SPRITE_ATLAS[sector][tier];
     if (!sprite) return false;
+    const drawW = width || sprite.width / 2;
+    const drawH = height || sprite.height / 2;
+    // Support both center (x, y) and top-left callers cleanly
+    const drawX = x - drawW / 2;
+    const drawY = y - drawH / 2;
     ctx.save();
     ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(sprite, x, y, width || sprite.width / 2, height || sprite.height / 2);
+    ctx.drawImage(sprite, drawX, drawY, drawW, drawH);
     ctx.restore();
     return true;
   }
 
-  function renderFighterPortraitCanvas(config, powerLv) {
-    const pal = PALETTES[config.paletteKey] || PALETTES.solar_gold;
-    const lv = Math.min(5, Math.max(1, powerLv || config.powerLevel || 1));
-    const c = document.createElement("canvas");
-    c.width = 160;
-    c.height = 160;
-    const ctx = c.getContext("2d");
-    ctx.scale(2, 2);
+  // Expose drawCraft on RFLSprites as well so both RFLSprites.drawCraft and RFLBridge.drawCraft work
+  SPRITE_ATLAS.drawCraft = function (ctx, sector, x, y, width, height, tier) {
+    return drawCraft(ctx, sector, x, y, width, height, tier);
+  };
+  window.RFLSprites = SPRITE_ATLAS;
 
-    const cx = 40;
-    const cy = 42;
+  // =========================================================================
+  // 2. PACED WALKIE-TALKIE GUARD (RUNS THROUGH BRIDGE WITHOUT EDITING GAMES.HTML)
+  // =========================================================================
+  function installBridgeWalkieTalkieGuard() {
+    let lastAutoAt = 0;
+    let lastLowHullAt = 0;
 
-    if (config.auraId === "solar_lion" || config.auraId === "arc_lightning" || config.auraId === "void_rift" || lv >= 3) {
-      const rad = ctx.createRadialGradient(cx, cy, 6, cx, cy, 32 + lv * 2);
-      rad.addColorStop(0, pal.glow + "99");
-      rad.addColorStop(1, "transparent");
-      ctx.fillStyle = rad;
-      ctx.fillRect(0, 0, 80, 80);
+    function wrapWT() {
+      if (!window.RFLWalkieTalkie || typeof window.RFLWalkieTalkie.transmit !== "function") {
+        return false;
+      }
+      if (window.RFLWalkieTalkie._rflBridgePaced) return true;
+
+      const origTransmit = window.RFLWalkieTalkie.transmit;
+      window.RFLWalkieTalkie.transmit = function (sector, mood, speakNow) {
+        const now = Date.now();
+        if (!speakNow) {
+          if (mood === "chatter" && now - lastAutoAt < 18000) return;
+          if (mood === "lowHull" && now - lastLowHullAt < 24000) return;
+          if (mood === "chatter") lastAutoAt = now;
+          if (mood === "lowHull") lastLowHullAt = now;
+        }
+        return origTransmit.call(window.RFLWalkieTalkie, sector, mood, speakNow);
+      };
+      window.RFLWalkieTalkie._rflBridgePaced = true;
+      return true;
     }
 
-    if (config.auraId === "void_rift" || lv >= 4) {
-      ctx.strokeStyle = pal.glow;
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.ellipse(cx, cy, 31, 13, 0.35, 0, Math.PI * 2);
-      ctx.stroke();
+    if (!wrapWT()) {
+      const iv = setInterval(function () {
+        if (wrapWT()) clearInterval(iv);
+      }, 250);
+      setTimeout(function () { clearInterval(iv); }, 8000);
     }
-
-    if (config.suitId === "sovereign_mantle" || config.suitId === "syndicate_wraith") {
-      ctx.fillStyle = pal.primary;
-      ctx.beginPath();
-      ctx.moveTo(cx - 18, cy - 4);
-      ctx.lineTo(cx + 18, cy - 4);
-      ctx.lineTo(cx + 25, cy + 28);
-      ctx.lineTo(cx - 25, cy + 28);
-      ctx.closePath();
-      ctx.fill();
-    }
-
-    const shoulderW = config.suitId === "vanguard_titan" ? 20 : 15;
-    ctx.fillStyle = pal.primary;
-    ctx.strokeStyle = pal.trim;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.roundRect(cx - shoulderW, cy - 6, shoulderW * 2, 26, 6);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.fillStyle = pal.trim;
-    ctx.beginPath();
-    ctx.arc(cx - shoulderW - 2, cy + 2, 6, 0, Math.PI * 2);
-    ctx.arc(cx + shoulderW + 2, cy + 2, 6, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.fillStyle = "#0f172a";
-    ctx.strokeStyle = pal.glow;
-    ctx.beginPath();
-    ctx.arc(cx, cy - 16, 10, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.fillStyle = pal.glow;
-    ctx.fillRect(cx - 6, cy - 18, 12, 3);
-
-    if (lv >= 5) {
-      ctx.strokeStyle = "#fde047";
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.arc(cx, cy - 16, 14, -0.8, 0.8);
-      ctx.stroke();
-    }
-
-    return c;
   }
 
   // =========================================================================
-  // 2. 2D BRAWLER DEPLOYMENT, GROUND VISIBILITY & COMBAT CANVAS HOOK
+  // 3. 2D BRAWLER DEPLOYMENT, GROUND VISIBILITY & COMBAT CANVAS HOOK
   // =========================================================================
   function isBrawlerUnlockedForFighter(cf) {
     return Boolean(cf && cf.brawlerUnlocked);
@@ -930,7 +894,7 @@
   }
 
   // =========================================================================
-  // 3. DIRECT CANVAS TOUCH / DRAG STEERING ENHANCER (GAME CANVASES ONLY)
+  // 4. DIRECT CANVAS TOUCH / DRAG STEERING ENHANCER (GAME CANVASES ONLY)
   // =========================================================================
   function attachCanvasTouchSteering(canvas) {
     if (!canvas || canvas.id === "skyCanvas" || canvas.dataset.rflTouchBound === "1") return;
@@ -1000,7 +964,7 @@
   }
 
   // =========================================================================
-  // 4. NEXUS TIERS (6-TIER CRAFT) + CUSTOM FORGE (POWER TIERS, SKINS & FIGHTER)
+  // 5. NEXUS TIERS (6-TIER CRAFT) + CUSTOM FORGE (POWER TIERS, SKINS & FIGHTER)
   // =========================================================================
   function getCraftTierCost(sector, curTier) {
     if (sector === "detroit") {
@@ -1709,6 +1673,7 @@
     scanAndEnhanceCanvases();
     injectUpgradeShopUI();
     applyBrawlerLayoutPolish();
+    installBridgeWalkieTalkieGuard();
   }
 
   if (document.readyState === "loading") {
@@ -1726,7 +1691,7 @@
 
   window.navigateHubRoute = navigateHubRoute;
   window.RFLBridge = {
-    version: "3.6.2",
+    version: "3.6.3",
     getRootPrefix: getRootPrefix,
     navigate: navigateHubRoute,
     syncWallet: syncBridgeWallet,
