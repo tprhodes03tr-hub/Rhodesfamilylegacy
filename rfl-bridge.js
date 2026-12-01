@@ -337,34 +337,44 @@
 
     for (let t = 1; t <= 6; t++) {
       const tier = t;
-      atlas.detroit[tier] = createSpriteCanvas(64, 96, function (ctx, w, h) {
+      atlas.detroit[tier] = createSpriteCanvas(68, 102, function (ctx, w, h) {
         const cx = w / 2;
         const pal = getSixTierPalette("detroit", tier);
         const overTier = Math.max(0, tier - 3);
 
-        const grad = ctx.createRadialGradient(cx, h * 0.52, 4, cx, h * 0.52, 34 + overTier * 3);
-        grad.addColorStop(0, pal.glow + "77");
-        grad.addColorStop(1, "transparent");
-        ctx.fillStyle = grad;
-        ctx.fillRect(0, 0, w, h);
-
-        ctx.fillStyle = pal.glow;
-        const plumeLen = Math.min(18, 10 + tier * 1.5);
+        // Twin headlight beams ahead
+        const beamGrad = ctx.createLinearGradient(cx, 24, cx, 0);
+        beamGrad.addColorStop(0, tier >= 3 ? "rgba(254, 240, 138, 0.34)" : pal.glow + "48");
+        beamGrad.addColorStop(1, "transparent");
+        ctx.fillStyle = beamGrad;
         ctx.beginPath();
-        ctx.moveTo(cx - 11, h - 12);
-        ctx.lineTo(cx - 7, h - 12 + plumeLen);
-        ctx.lineTo(cx - 3, h - 12);
-        ctx.moveTo(cx + 3, h - 12);
-        ctx.lineTo(cx + 7, h - 12 + plumeLen);
-        ctx.lineTo(cx + 11, h - 12);
+        ctx.moveTo(cx - 12, 24);
+        ctx.lineTo(cx - 26, 0);
+        ctx.lineTo(cx - 4, 0);
+        ctx.moveTo(cx + 12, 24);
+        ctx.lineTo(cx + 4, 0);
+        ctx.lineTo(cx + 26, 0);
         ctx.fill();
 
+        // Thruster glow
+        ctx.fillStyle = pal.glow;
+        const plumeLen = Math.min(16, 8 + tier * 1.4);
+        ctx.beginPath();
+        ctx.moveTo(cx - 11, h - 10);
+        ctx.lineTo(cx - 7, h - 10 + plumeLen);
+        ctx.lineTo(cx - 3, h - 10);
+        ctx.moveTo(cx + 3, h - 10);
+        ctx.lineTo(cx + 7, h - 10 + plumeLen);
+        ctx.lineTo(cx + 11, h - 10);
+        ctx.fill();
+
+        // Wheel housings & trim bars
         ctx.fillStyle = "#090d16";
         [
-          [9, 20],
-          [w - 15, 20],
-          [8, h - 32],
-          [w - 14, h - 32]
+          [11, 24],
+          [w - 17, 24],
+          [10, h - 36],
+          [w - 16, h - 36]
         ].forEach(function (pos) {
           ctx.fillRect(pos[0], pos[1], 6, 14);
           ctx.fillStyle = pal.trim;
@@ -372,63 +382,62 @@
           ctx.fillStyle = "#090d16";
         });
 
+        // Aero side fins for Tier 2+
         if (tier >= 2) {
           ctx.fillStyle = pal.trim;
           ctx.beginPath();
-          ctx.moveTo(12, 34);
-          ctx.lineTo(4 - overTier, 48);
-          ctx.lineTo(12, 62);
-          ctx.moveTo(w - 12, 34);
-          ctx.lineTo(w - 4 + overTier, 48);
-          ctx.lineTo(w - 12, 62);
+          ctx.moveTo(15, 36);
+          ctx.lineTo(6 - overTier, 52);
+          ctx.lineTo(15, 68);
+          ctx.moveTo(w - 15, 36);
+          ctx.lineTo(w - 6 + overTier, 52);
+          ctx.lineTo(w - 15, 68);
           ctx.fill();
         }
 
+        // Main interceptor chassis
         ctx.fillStyle = pal.primary;
         ctx.strokeStyle = pal.trim;
-        ctx.lineWidth = tier >= 4 ? 2.6 : 2;
+        ctx.lineWidth = tier >= 4 ? 2.6 : 2.2;
         ctx.beginPath();
-        ctx.moveTo(cx, 8);
-        ctx.lineTo(cx + 16, 22);
-        ctx.lineTo(cx + 18, h - 14);
-        ctx.lineTo(cx - 18, h - 14);
-        ctx.lineTo(cx - 16, 22);
+        ctx.moveTo(cx, 7);
+        ctx.lineTo(cx + 18, 27);
+        ctx.lineTo(cx + 20, h - 13);
+        ctx.lineTo(cx - 20, h - 13);
+        ctx.lineTo(cx - 18, 27);
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
 
+        // Cockpit canopy with glass highlight
         ctx.fillStyle = "#020617";
         ctx.beginPath();
-        ctx.moveTo(cx - 11, 30);
-        ctx.lineTo(cx + 11, 30);
-        ctx.lineTo(cx + 9, 43);
-        ctx.lineTo(cx - 9, 43);
+        ctx.moveTo(cx - 12, 35);
+        ctx.lineTo(cx + 12, 35);
+        ctx.lineTo(cx + 10, 49);
+        ctx.lineTo(cx - 10, 49);
         ctx.closePath();
         ctx.fill();
+        ctx.strokeStyle = pal.glow;
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
 
+        // Centerline energy stripes
         ctx.strokeStyle = pal.glow;
         ctx.lineWidth = tier >= 3 ? 2.5 : 1.8;
         ctx.beginPath();
-        ctx.moveTo(cx - 4, 12);
-        ctx.lineTo(cx - 4, h - 16);
-        ctx.moveTo(cx + 4, 12);
-        ctx.lineTo(cx + 4, h - 16);
+        ctx.moveTo(cx - 4, 13);
+        ctx.lineTo(cx - 4, h - 17);
+        ctx.moveTo(cx + 4, 13);
+        ctx.lineTo(cx + 4, h - 17);
         ctx.stroke();
 
         if (tier >= 3) {
           ctx.fillStyle = pal.trim;
-          ctx.fillRect(cx - 19, h - 17, 38, 4);
+          ctx.fillRect(cx - 22, h - 17, 44, 5);
           ctx.beginPath();
-          ctx.arc(cx, 54, 4.5 + overTier * 0.6, 0, Math.PI * 2);
+          ctx.arc(cx, 61, 4.5 + overTier * 0.6, 0, Math.PI * 2);
           ctx.fill();
-        }
-
-        if (tier >= 4) {
-          ctx.strokeStyle = pal.glow;
-          ctx.lineWidth = 1.4;
-          ctx.beginPath();
-          ctx.arc(cx, h * 0.52, 24 + overTier * 2, 0, Math.PI * 2);
-          ctx.stroke();
         }
       });
     }
@@ -1527,7 +1536,7 @@
         opt.textContent =
           s.label +
           (unlocked ? " (Unlocked)" : " — " + Math.round(s.costPts / 1000) + "K PTS + " + s.costOre + "T");
-        if (s.id === existingSkin.suitId) opt.selected = true;
+        if (s.id === cf.suitId) opt.selected = true;
         suitSelect.appendChild(opt);
       });
       box.appendChild(suitSelect);
@@ -1555,7 +1564,7 @@
           "Aura: " +
           a.label +
           (unlocked ? " (Unlocked)" : " — " + Math.round(a.costPts / 1000) + "K PTS + " + a.costOre + "T");
-        if (a.id === existingSkin.auraId) opt.selected = true;
+        if (a.id === cf.auraId) opt.selected = true;
         auraSelect.appendChild(opt);
       });
       box.appendChild(auraSelect);
