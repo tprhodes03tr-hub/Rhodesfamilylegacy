@@ -164,6 +164,7 @@
     
     .dialogue-banner {
       background: rgba(15, 23, 42, 0.95); border: 1px solid #38bdf8; padding: 7px 10px; border-radius: 8px; margin-bottom: 8px; font-size: 0.68rem; color: #38bdf8; text-align: left; font-style: italic; transition: border-color 0.2s ease, color 0.2s ease;
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
     }
     .dialogue-banner.critical {
       border-color: #ef4444;
@@ -172,6 +173,21 @@
       font-style: normal;
       font-weight: bold;
     }
+    .wt-ping-btn {
+      background: rgba(30, 58, 138, 0.85);
+      color: #fef08a;
+      border: 1px solid #38bdf8;
+      border-radius: 5px;
+      padding: 4px 7px;
+      font-family: 'Courier New', Courier, monospace;
+      font-size: 0.58rem;
+      font-weight: bold;
+      cursor: pointer;
+      white-space: nowrap;
+      font-style: normal;
+      flex-shrink: 0;
+    }
+    .wt-ping-btn:active { transform: scale(0.96); }
 
     .command-hub-grid {
       display: grid;
@@ -678,7 +694,7 @@
     <span>⭐ <b>LEGACY SCORE:</b> <strong id="global-score" style="color: #38bdf8;">0</strong> PTS</span>
     <span>🏆 <b>RANK:</b> <strong id="resonance-rank" style="color: #10b981;">Vanguard Initiate</strong></span>
     <span style="display: flex; align-items: center; gap: 5px; flex-wrap: wrap;">
-      <span id="rfl-patch-badge" style="background: #1e293b; color: #94a3b8; border: 1px solid #475569; border-radius: 5px; padding: 3px 6px; font-size: 0.58rem; font-weight: bold;">🔗 CORE v2</span>
+      <span id="rfl-patch-badge" style="background: #1e293b; color: #94a3b8; border: 1px solid #475569; border-radius: 5px; padding: 3px 6px; font-size: 0.58rem; font-weight: bold;">🔗 CORE v3</span>
       <a id="pill-marrow-matrix" href="./vanguard-universe.html" onclick="return goToMarrowMatrix(event)" style="background: #064e3b; color: #6ee7b7; border: 1px solid #34d399; border-radius: 5px; padding: 3px 7px; font-size: 0.6rem; font-weight: bold; text-decoration: none;">🌳 MATRIX (<span id="rflDeckPts">0</span> PTS)</a>
       <button onclick="toggleGamePause()" id="pause-toggle-btn" style="background: #78350f; color: #fef08a; border: 1px solid #f59e0b; border-radius: 5px; padding: 3px 8px; font-size: 0.6rem; font-weight: bold; cursor: pointer;">⏸️ PAUSE</button>
       <strong id="save-status" style="color: #fbbf24; font-size: 0.62rem;">💾 SAVED</strong>
@@ -928,7 +944,8 @@
         </div>
 
         <div class="dialogue-banner" id="runner-comm-banner" style="border-color: #60a5fa; color: #60a5fa;">
-          📡 <b>Marcus ↔ Wakan Intercom:</b> "Wakan here—Woodward grid telemetry is live. Tap fire on '1' during countdown for Overdrive!"
+          <span id="runner-comm-text">📻 <b>WALKIE-TALKIE [MARCUS ↔ WAKAN]:</b> "Wakan here—Woodward grid telemetry is live. Tap fire on '1' during countdown for Overdrive!"</span>
+          <button class="wt-ping-btn" onclick="RFLWalkieTalkie.transmit('runner', 'chatter', true)">📻 RADIO CHECK</button>
         </div>
 
         <div style="width: 100%; aspect-ratio: 4 / 3; background: #020617; border: 2px solid #60a5fa; border-radius: 12px; position: relative; overflow: hidden; margin-bottom: 8px;">
@@ -970,7 +987,8 @@
         </div>
 
         <div class="dialogue-banner" id="sub-comm-banner" style="border-color: #34d399; color: #34d399;">
-          📡 <b>Marcus ↔ Wakan Intercom:</b> "Albor Syndicate anchored 3 seabed drill pumps poisoning the Wakan Trench! Destroy all 3 pumps before Toxicity hits 100%!"
+          <span id="sub-comm-text">📻 <b>WALKIE-TALKIE [MARCUS ↔ WAKAN]:</b> "Albor Syndicate anchored 3 seabed drill pumps poisoning the Wakan Trench! Destroy all 3 pumps before Toxicity hits 100%!"</span>
+          <button class="wt-ping-btn" style="border-color:#34d399; background:#064e3b;" onclick="RFLWalkieTalkie.transmit('submarine', 'chatter', true)">📻 RADIO CHECK</button>
         </div>
 
         <div style="width: 100%; aspect-ratio: 4 / 3; background: #010c14; border: 2px solid #34d399; border-radius: 12px; position: relative; overflow: hidden; margin-bottom: 8px;">
@@ -1011,7 +1029,7 @@
         </div>
 
         <div class="dialogue-banner" id="space-comm-banner" style="border-color: #f59e0b; color: #f59e0b;">
-          📻 <b>SOS DISTRESS SIGNAL:</b> "MAYDAY! Ancestral Relay Station under heavy Syndicate bombardment—warp in and defend the station!"
+          <span id="space-comm-text">📻 <b>SOS DISTRESS SIGNAL:</b> "MAYDAY! Ancestral Relay Station under heavy Syndicate bombardment—warp in and defend the station!"</span>
         </div>
 
         <div style="width: 100%; aspect-ratio: 4 / 3; background: #000206; border: 2px solid #f59e0b; border-radius: 12px; position: relative; overflow: hidden; margin-bottom: 8px;">
@@ -1335,24 +1353,174 @@
       }
     });
 
-    // --- UPGRADED CRAFT RENDERER FOR ALL 3 GAMES (DETROIT '313, WAKAN SUB, VANGUARD FLEET) ---
+    // --- MARCUS <-> WAKAN WALKIE-TALKIE COMMS ENGINE ---
+    const RFLWalkieTalkie = (() => {
+      const lines = {
+        runner: {
+          start: [
+            "Marcus Prime (313): 'Walkie-talkie live, Wakan. Woodward grid locked—rolling hot.'",
+            "Wakan (Trench): 'Copy Marcus, I've got your 313 telemetry down here in the dark. Watch the cross-lanes.'"
+          ],
+          chatter: [
+            "Wakan (Trench): 'Marcus, 313 grid sensors show Syndicate chase rigs boxing Woodward Avenue! Lock heat seekers on them!'",
+            "Marcus Prime (313): 'Copy Wakan—313 grid is locked in. Light seekers going out on pursuit rigs and recon drones!'",
+            "Wakan (Trench): 'Stay sharp on that turbo boost, Marcus. Clear the Lap Ambush Rig to lock in bonus Larimar Ore!'",
+            "Marcus Prime (313): 'How's the pressure down in Wakan Trench, brother? Keeping the surface relay open for you.'"
+          ],
+          turbo: [
+            "Marcus Prime (313): 'Supersonic turbo open—clearing Woodward!'",
+            "Wakan (Trench): 'Hold that line, Marcus. Your grid surge helps keep my sonar relays clean.'"
+          ],
+          lowHull: [
+            "Wakan (Trench): 'Marcus, hull sensors flashing red on your interceptor—evade and hit seekers!'",
+            "Marcus Prime (313): 'Still rolling, Wakan! Shielding through the heat.'"
+          ],
+          boss: [
+            "Marcus Prime (313): 'Heavy Syndicate blockade ahead on Woodward—light 'em up!'",
+            "Wakan (Trench): 'I'm tracking their power spike from the trench, Marcus. Take 'em down!'"
+          ]
+        },
+        submarine: {
+          start: [
+            "Wakan (Trench): 'Marcus, Wakan sub in position. Abyssal pressure steady—hunting drill pumps.'",
+            "Marcus Prime (313): 'Loud and clear, Wakan. Shut those Syndicate pumps down before toxicity climbs.'"
+          ],
+          chatter: [
+            "Wakan (Trench): 'Marcus, Albor drill pumps are belching sludge onto the Wakan Trench floor! Hit them and watch the enemy subs!'",
+            "Marcus Prime (313): '313 grid relays tracking your sonar, Wakan. Keep those nanobots welding whenever hull drops!'",
+            "Wakan (Trench): 'Deep-trench sonar picking up a massive Syndicate Leviathan ahead—arming homing torpedoes!'",
+            "Marcus Prime (313): 'Surface skies are clear over Detroit, Wakan. Guiding your torpedo lock from above.'"
+          ],
+          turbo: [
+            "Wakan (Trench): 'Hydro-turbo engaged—cutting through the trench current!'",
+            "Marcus Prime (313): 'Watch the seabed rigs, Wakan—keep those torpedoes lined up.'"
+          ],
+          lowHull: [
+            "Marcus Prime (313): 'Wakan, your sub hull is taking heavy hits—trigger nanobots!'",
+            "Wakan (Trench): 'On it, Marcus—welding hull plates now.'"
+          ],
+          boss: [
+            "Wakan (Trench): 'Massive contact rising in the trench—Abyssal Dreadnought on sonar!'",
+            "Marcus Prime (313): 'Hit its core hard, Wakan! 313 grid is backing your lock.'"
+          ]
+        },
+        space: {
+          start: [
+            "Marcus Prime (Orbit): 'Wakan, Orbital Relay SOS locked—engaging Syndicate armada!'",
+            "Wakan (Trench): 'Tracking orbital telemetry from the trench, Marcus—defend that station!'"
+          ],
+          boss: [
+            "Wakan (Trench): 'Massive flagship warp signature overhead, Marcus—watch its plasma volleys!'",
+            "Marcus Prime (Orbit): 'Copy Wakan—Aegis shields primed, taking the flagship head-on!'"
+          ]
+        }
+      };
+
+      let lastIdx = {};
+
+      function pick(sector, mood) {
+        const bucket = lines[sector] && lines[sector][mood];
+        if (!bucket || !bucket.length) return null;
+        const key = `${sector}_${mood}`;
+        let idx = Math.floor(Math.random() * bucket.length);
+        if (bucket.length > 1 && idx === lastIdx[key]) {
+          idx = (idx + 1) % bucket.length;
+        }
+        lastIdx[key] = idx;
+        return bucket[idx];
+      }
+
+      function transmit(sector, mood = 'chatter', speakNow = false) {
+        const msg = pick(sector, mood);
+        if (!msg) return;
+        const textId = sector === 'submarine' ? 'sub-comm-text' : (sector === 'space' ? 'space-comm-text' : 'runner-comm-text');
+        const el = document.getElementById(textId);
+        if (el) {
+          el.innerHTML = `📻 <b>WALKIE-TALKIE [MARCUS ↔ WAKAN]:</b> ${msg}`;
+        }
+        if (speakNow && typeof playSound === 'function') {
+          playSound('shield-up');
+        }
+        if (typeof speakText === 'function') {
+          speakText(msg, `wt-${sector}-${mood}`, speakNow ? 400 : 3200);
+        }
+      }
+
+      return { transmit };
+    })();
+
+    // --- BRIDGE-SYNCED CRAFT & UPGRADE HELPER (READS rfl-bridge.js v3.6.0 + RFLSprites) ---
+    function getBridgeForgeUpgrades() {
+      try {
+        if (window.RFLBridge && typeof window.RFLBridge.getUpgrades === "function") {
+          return window.RFLBridge.getUpgrades() || {};
+        }
+        const raw = window.localStorage.getItem("rfl_bridge_upgrades_v1");
+        return raw ? JSON.parse(raw) : {};
+      } catch (e) {
+        return {};
+      }
+    }
+
+    function getSyncedSectorTier(sector, fallbackTier) {
+      const upg = getBridgeForgeUpgrades();
+      let bridgeTier = 1;
+      if (window.RFLBridge && typeof window.RFLBridge.getTier === "function") {
+        bridgeTier = Number(window.RFLBridge.getTier(sector)) || 1;
+      }
+      if (sector === "detroit") bridgeTier = Math.max(bridgeTier, Number(upg.detroitTier) || 1);
+      if (sector === "wakan")   bridgeTier = Math.max(bridgeTier, Number(upg.wakanTier) || 1);
+      if (sector === "fleet")   bridgeTier = Math.max(bridgeTier, Number(upg.fleetTier) || 1);
+      return Math.min(6, Math.max(1, bridgeTier, fallbackTier || 1));
+    }
+
+    window.addEventListener("rfl:forgeUpdated", function () {
+      const carTierEl = document.getElementById("car-tier");
+      if (carTierEl) {
+        const dt = getSyncedSectorTier("detroit", 1);
+        carTierEl.innerText = dt >= 4
+          ? `Tier ${dt} (Sovereign '313 Nexus)`
+          : (dt === 3 ? "Tier 3 (Apex Woodward Interceptor)" : (dt === 2 ? "Tier 2 (Enforcer Cruiser)" : "Tier 1 (Interceptor)"));
+      }
+      if (typeof persistSaveState === "function") persistSaveState(false);
+    });
+
     function renderTightenedCraftSprite(ctx, sector, x, y, width, height, tier) {
-      const cleanTier = Math.min(3, Math.max(1, tier || 1));
+      const syncedTier = getSyncedSectorTier(sector, tier);
+
+      // 1. Primary path: call rfl-bridge.js RFLSprites.drawCraft (supports Tiers 1–6)
+      if (window.RFLSprites && typeof window.RFLSprites.drawCraft === "function") {
+        try {
+          window.RFLSprites.drawCraft(ctx, sector, x, y, width, height, syncedTier);
+          return;
+        } catch (err) {}
+      }
+
+      // 2. Secondary path: legacy RFLBridge.drawCraft if present
       if (window.RFLBridge && typeof window.RFLBridge.drawCraft === "function") {
-        const drawn = window.RFLBridge.drawCraft(ctx, sector, x - width / 2, y - height / 2, width, height, cleanTier);
+        const drawn = window.RFLBridge.drawCraft(ctx, sector, x - width / 2, y - height / 2, width, height, syncedTier);
         if (drawn) return;
       }
+
+      // 3. Built-in fallback renderer (extended to reflect Tiers 1–6 visually)
+      const cleanTier = Math.min(3, syncedTier);
+      const isApexForge = syncedTier >= 4;
 
       ctx.save();
       ctx.translate(x, y);
       ctx.lineJoin = "round";
       ctx.lineCap = "round";
 
+      if (isApexForge) {
+        ctx.shadowColor = syncedTier >= 6 ? "#fef08a" : "#38bdf8";
+        ctx.shadowBlur = 14 + (syncedTier - 3) * 4;
+      }
+
       if (sector === "detroit") {
         // Chapter 1: Marcus Prime '313 Interceptor
-        const primary = cleanTier === 1 ? "#1e293b" : cleanTier === 2 ? "#311042" : "#18181b";
-        const trim = cleanTier === 1 ? "#38bdf8" : cleanTier === 2 ? "#a855f7" : "#f59e0b";
-        const glow = cleanTier === 1 ? "#7dd3fc" : cleanTier === 2 ? "#e879f9" : "#fde047";
+        const primary = isApexForge ? "#0f172a" : (cleanTier === 1 ? "#1e293b" : cleanTier === 2 ? "#311042" : "#18181b");
+        const trim = isApexForge ? "#fef08a" : (cleanTier === 1 ? "#38bdf8" : cleanTier === 2 ? "#a855f7" : "#f59e0b");
+        const glow = isApexForge ? "#38bdf8" : (cleanTier === 1 ? "#7dd3fc" : cleanTier === 2 ? "#e879f9" : "#fde047");
 
         // Twin headlight beams ahead
         ctx.save();
@@ -1387,7 +1555,7 @@
         // Main interceptor chassis
         ctx.fillStyle = primary;
         ctx.strokeStyle = trim;
-        ctx.lineWidth = 2.2;
+        ctx.lineWidth = isApexForge ? 2.8 : 2.2;
         ctx.beginPath();
         ctx.moveTo(0, -44); ctx.lineTo(18, -24); ctx.lineTo(20, 38); ctx.lineTo(-20, 38); ctx.lineTo(-18, -24);
         ctx.closePath();
@@ -1413,7 +1581,7 @@
         ctx.stroke();
 
         if (cleanTier === 3) {
-          ctx.fillStyle = "#f59e0b";
+          ctx.fillStyle = isApexForge ? "#fef08a" : "#f59e0b";
           ctx.fillRect(-22, 34, 44, 5);
           ctx.beginPath();
           ctx.arc(0, 10, 5, 0, Math.PI * 2);
@@ -1421,8 +1589,8 @@
         }
       } else if (sector === "wakan") {
         // Chapter 2: Wakan Trench Submarine
-        const hull = cleanTier === 1 ? "#0f766e" : cleanTier === 2 ? "#0369a1" : "#1e1b4b";
-        const plate = cleanTier === 1 ? "#2dd4bf" : cleanTier === 2 ? "#38bdf8" : "#f59e0b";
+        const hull = isApexForge ? "#042f2e" : (cleanTier === 1 ? "#0f766e" : cleanTier === 2 ? "#0369a1" : "#1e1b4b");
+        const plate = isApexForge ? "#fef08a" : (cleanTier === 1 ? "#2dd4bf" : cleanTier === 2 ? "#38bdf8" : "#f59e0b");
         const larimar = "#67e8f9";
 
         // Forward sonar/hydro pulse arcs
@@ -1446,7 +1614,7 @@
         // Conning tower & submersible hull
         ctx.fillStyle = hull;
         ctx.strokeStyle = plate;
-        ctx.lineWidth = 2;
+        ctx.lineWidth = isApexForge ? 2.6 : 2;
         drawRoundedRect(ctx, -16, -24, 26 + cleanTier * 3, 13, 4);
         ctx.fill();
         ctx.stroke();
@@ -1469,12 +1637,9 @@
 
         // Glowing bow viewport
         ctx.fillStyle = "#bae6fd";
-        ctx.shadowColor = larimar;
-        ctx.shadowBlur = 8;
         ctx.beginPath();
         ctx.arc(30, -2, 5.5, 0, Math.PI * 2);
         ctx.fill();
-        ctx.shadowBlur = 0;
 
         // Hydro-thruster nozzles
         ctx.fillStyle = plate;
@@ -1483,14 +1648,12 @@
         if (cleanTier === 3) ctx.fillRect(26, 12, 13, 3.5);
       } else if (sector === "fleet") {
         // Chapter 3: Vanguard Starfleet Fighter
-        const body = cleanTier === 1 ? "#1e293b" : cleanTier === 2 ? "#172554" : "#27143b";
-        const edge = cleanTier === 1 ? "#38bdf8" : cleanTier === 2 ? "#f59e0b" : "#fbbf24";
-        const core = cleanTier === 1 ? "#38bdf8" : cleanTier === 2 ? "#67e8f9" : "#fde047";
+        const body = isApexForge ? "#1e1b4b" : (cleanTier === 1 ? "#1e293b" : cleanTier === 2 ? "#172554" : "#27143b");
+        const edge = isApexForge ? "#fef08a" : (cleanTier === 1 ? "#38bdf8" : cleanTier === 2 ? "#f59e0b" : "#fbbf24");
+        const core = isApexForge ? "#67e8f9" : (cleanTier === 1 ? "#38bdf8" : cleanTier === 2 ? "#67e8f9" : "#fde047");
 
         // Ion thruster plumes
         ctx.fillStyle = core;
-        ctx.shadowColor = core;
-        ctx.shadowBlur = 10;
         const thrusters = cleanTier === 1 ? [0] : cleanTier === 2 ? [-13, 13] : [-17, 0, 17];
         thrusters.forEach(function (tx) {
           ctx.beginPath();
@@ -1499,12 +1662,11 @@
           ctx.lineTo(tx + 4, 24);
           ctx.fill();
         });
-        ctx.shadowBlur = 0;
 
         // Delta starfighter hull
         ctx.fillStyle = body;
         ctx.strokeStyle = edge;
-        ctx.lineWidth = 2.2;
+        ctx.lineWidth = isApexForge ? 2.8 : 2.2;
         ctx.beginPath();
         ctx.moveTo(0, -40);
         ctx.lineTo(15, -12);
@@ -3579,7 +3741,7 @@
       let carHull = carryState ? Math.min(100, carryState.carHull + 25) : 100;
       let transitDistance = 2400;
       let seekerCount = carryState ? Math.max(24, carryState.seekerCount) : 24;
-      const bridgeCarTier = window.RFLBridge && typeof window.RFLBridge.getTier === "function" ? window.RFLBridge.getTier("detroit") : 1;
+      const bridgeCarTier = getSyncedSectorTier("detroit", 1);
       let orbsCollected = carryState ? carryState.orbsCollected : (bridgeCarTier >= 3 ? 15 : (bridgeCarTier >= 2 || armoryUpgrades.mk2Starter ? 8 : 0));
       let carTier = Math.max(bridgeCarTier, orbsCollected >= 15 ? 3 : (orbsCollected >= 8 ? 2 : 1));
       let roadSpeed = (carTier === 3 ? 18 : (carTier === 2 ? 14 : 12)) + (lapNumber - 1) * 1.2;
@@ -3592,9 +3754,13 @@
 
       document.getElementById('runner-lap-label').innerText = String(lapNumber);
       document.getElementById('car-hull').innerText = carHull + '%';
-      document.getElementById('car-tier').innerText = carTier === 3 ? 'Tier 3 (Apex Woodward Interceptor)' : (carTier === 2 ? 'Tier 2 (Enforcer Cruiser)' : 'Tier 1 (Interceptor)');
+      document.getElementById('car-tier').innerText = carTier >= 4
+        ? `Tier ${carTier} (Sovereign '313 Nexus)`
+        : (carTier === 3 ? 'Tier 3 (Apex Woodward Interceptor)' : (carTier === 2 ? 'Tier 2 (Enforcer Cruiser)' : 'Tier 1 (Interceptor)'));
       document.getElementById('transit-distance').innerText = '2400';
       document.getElementById('beam-count').innerText = String(seekerCount);
+
+      RFLWalkieTalkie.transmit('runner', 'start');
 
       NexusCountdown.start(1, `CHAPTER 1 • DETROIT '313 GRID • LAP ${lapNumber}`, (res) => {
         if (res.perfectStart) {
@@ -3615,17 +3781,7 @@
       };
 
       const bossPursuitNames = ["CHRONOLOCK ENFORCER", "APEX VOLT CRUISER", "MAGMA WEAVER RIG", "DREAD HARMONIC VAN"];
-      const loreDialogueExchanges = [
-        "Wakan: 'Marcus, 313 grid sensors show Syndicate chase rigs boxing Woodward Avenue! Lock heat seekers on them!'",
-        "Marcus Prime: 'Copy Wakan—'313 grid is locked in. Light seekers going out on pursuit rigs and recon drones!'",
-        "Wakan: 'Stay sharp on that turbo boost, Marcus. Clear the Lap Ambush Rig to lock in bonus Larimar Ore!'"
-      ];
       let quoteTimer = 0;
-
-      function setRunnerBanner(msg) {
-        const el = document.getElementById('runner-comm-banner');
-        if (el) el.innerHTML = `📡 <b>Marcus ↔ Wakan Intercom:</b> ${msg}`;
-      }
 
       function spawnLapAmbushRig() {
         ambushRigPhase = true;
@@ -3643,7 +3799,7 @@
         };
         playSound('acoustic');
         BossIntroBanner.trigger(ambushRig.name, 'WOODWARD BLOCKADE • BLAST WITH SEEKERS & VOLT BEAMS', '#60a5fa');
-        setRunnerBanner(`<strong style="color:#fef08a;">Wakan: "Heavy Syndicate War Rig blocking Woodward ahead! Unload Volt Beams and Heat Seekers!"</strong>`);
+        RFLWalkieTalkie.transmit('runner', 'boss');
       }
 
       function completeDetroitLap() {
@@ -3677,7 +3833,7 @@
         resetCombo();
         recordSectorDamage();
         document.getElementById('car-hull').innerText = '0%';
-        setRunnerBanner(`<span style="color:#fca5a5;">Wakan: "Marcus, interceptor hull lost on the '313 grid! Rebooting run..."</span>`);
+        RFLWalkieTalkie.transmit('runner', 'lowHull');
         persistSaveState(false);
         if (overlay) overlay.classList.remove('hidden');
         speakText("Interceptor destroyed. Restart the pursuit.", "runner-dead", 3000);
@@ -3708,7 +3864,7 @@
           isTurboActive = true;
           turboTimer = 220;
           playSound('transform');
-          setRunnerBanner(`Marcus Prime: "Supersonic turbo engaged on Woodward—clearing the 313 lane!"`);
+          RFLWalkieTalkie.transmit('runner', 'turbo');
         }
       };
 
@@ -3736,7 +3892,7 @@
         droidProjectiles = [];
         registerComboHit();
         addScore(60);
-        setRunnerBanner(`Marcus Prime: "313 grid EMP shockwave discharged! Lane swept clean for Wakan's relay."`);
+        RFLWalkieTalkie.transmit('runner', 'chatter');
       };
 
       function getClosestTarget(sx, sy) {
@@ -3762,11 +3918,13 @@
         const countingDown = !isGamePaused && NexusCountdown.update(1 / 60);
 
         if (!runnerDead && !isGamePaused && !countingDown && !runnerCompleted) {
-          const liveBridgeCarTier = window.RFLBridge && typeof window.RFLBridge.getTier === "function" ? window.RFLBridge.getTier("detroit") : 1;
+          const liveBridgeCarTier = getSyncedSectorTier("detroit", 1);
           if (liveBridgeCarTier > carTier) {
             carTier = liveBridgeCarTier;
-            roadSpeed = (carTier === 3 ? 18 : (carTier === 2 ? 14 : 12)) + (lapNumber - 1) * 1.2;
-            document.getElementById('car-tier').innerText = carTier === 3 ? "Tier 3 (Apex Woodward Interceptor)" : "Tier 2 (Enforcer Cruiser)";
+            roadSpeed = (carTier >= 3 ? 18 : 14) + (lapNumber - 1) * 1.2;
+            document.getElementById('car-tier').innerText = carTier >= 4
+              ? `Tier ${carTier} (Sovereign '313 Nexus)`
+              : (carTier === 3 ? "Tier 3 (Apex Woodward Interceptor)" : "Tier 2 (Enforcer Cruiser)");
           }
 
           if (holdSteerDir) {
@@ -3795,8 +3953,7 @@
             quoteTimer++;
             if (quoteTimer > 380) {
               quoteTimer = 0;
-              let q = loreDialogueExchanges[Math.floor(Math.random() * loreDialogueExchanges.length)];
-              setRunnerBanner(q);
+              RFLWalkieTalkie.transmit('runner', 'chatter');
             }
           }
 
@@ -3869,6 +4026,7 @@
                 spawnDamageNumber(playerX, 290, "-25", "#ef4444");
                 document.getElementById('car-hull').innerText = carHull + '%';
                 if (carHull <= 0) { triggerRunnerDeath(); break; }
+                if (carHull <= 40) RFLWalkieTalkie.transmit('runner', 'lowHull');
               }
               obstacles.splice(idx, 1);
             } else if (obs.y > canvas.height + 50) {
@@ -3901,6 +4059,7 @@
                 spawnDamageNumber(playerX, 290, "-20", "#ef4444");
                 document.getElementById('car-hull').innerText = carHull + '%';
                 if (carHull <= 0) { triggerRunnerDeath(); break; }
+                if (carHull <= 40) RFLWalkieTalkie.transmit('runner', 'lowHull');
               }
               cc.ramCooldown = 90;
               cc.x += (cc.x < playerX ? -45 : 45);
@@ -3985,6 +4144,7 @@
                 spawnDamageNumber(playerX, 290, "-18", "#ef4444");
                 document.getElementById('car-hull').innerText = carHull + '%';
                 if (carHull <= 0) { triggerRunnerDeath(); break; }
+                if (carHull <= 40) RFLWalkieTalkie.transmit('runner', 'lowHull');
               }
               droidProjectiles.splice(i, 1);
             } else if (dp.y > canvas.height) droidProjectiles.splice(i, 1);
@@ -4045,10 +4205,10 @@
               seekerCount = Math.min(40, seekerCount + 4);
               document.getElementById('beam-count').innerText = seekerCount;
               addScore(15);
-              if (orbsCollected >= 15) {
+              if (orbsCollected >= 15 && carTier < 3) {
                 carTier = 3; roadSpeed = 18 + (lapNumber - 1) * 1.2;
                 document.getElementById('car-tier').innerText = "Tier 3 (Apex Woodward Interceptor)";
-              } else if (orbsCollected >= 8) {
+              } else if (orbsCollected >= 8 && carTier < 2) {
                 carTier = 2; roadSpeed = 14 + (lapNumber - 1) * 1.2;
                 document.getElementById('car-tier').innerText = "Tier 2 (Enforcer Cruiser)";
               }
@@ -4061,8 +4221,8 @@
         ctx.fillStyle = '#1e293b';
         ctx.fillRect(240, 100, 120, 200); ctx.fillRect(160, 150, 70, 150); ctx.fillRect(380, 150, 70, 150);
 
-        ctx.strokeStyle = carTier === 3 ? 'rgba(56, 189, 248, 0.8)' : 'rgba(96, 165, 250, 0.4)'; 
-        ctx.lineWidth = carTier === 3 ? 5 : 3;
+        ctx.strokeStyle = carTier >= 3 ? 'rgba(56, 189, 248, 0.8)' : 'rgba(96, 165, 250, 0.4)'; 
+        ctx.lineWidth = carTier >= 3 ? 5 : 3;
         ctx.setLineDash([20, 20]); ctx.lineDashOffset = -roadScrollOffset;
         ctx.beginPath(); ctx.moveTo(220, 0); ctx.lineTo(220, canvas.height); ctx.stroke();
         ctx.beginPath(); ctx.moveTo(380, 0); ctx.lineTo(380, canvas.height); ctx.stroke();
@@ -4174,7 +4334,7 @@
 
       let subX = 110, subY = 210, subTargetX = 110, subTargetY = 210;
       let subDistance = 100 + ((diveDepthTier - 1) * 280);
-      const bridgeSubTier = window.RFLBridge && typeof window.RFLBridge.getTier === "function" ? window.RFLBridge.getTier("wakan") : 1;
+      const bridgeSubTier = getSyncedSectorTier("wakan", 1);
       let subOrbs = carryState ? carryState.subOrbs : (bridgeSubTier >= 3 ? 11 : (bridgeSubTier >= 2 || armoryUpgrades.mk2Starter ? 5 : 0));
       let subTier = Math.max(bridgeSubTier, subOrbs >= 11 ? 3 : (subOrbs >= 5 ? 2 : 1));
       let torpedoes = carryState ? Math.max(50, carryState.torpedoes) : 50;
@@ -4204,6 +4364,8 @@
       document.getElementById('sub-pumps-left').innerText = '3 Active';
       document.getElementById('sub-toxicity-label').innerText = '15%';
 
+      RFLWalkieTalkie.transmit('submarine', 'start');
+
       NexusCountdown.start(2, `CHAPTER 2 • WAKAN TRENCH DEPTH ZONE ${diveDepthTier}`, (res) => {
         if (res.perfectStart) {
           isSubTurboActive = true;
@@ -4223,14 +4385,9 @@
       };
 
       function getSubArmorMultiplier() {
-        if (subTier === 3) return 0.70;
+        if (subTier >= 3) return 0.70;
         if (subTier === 2) return 0.85;
         return 1.0;
-      }
-
-      function setSubBanner(msg) {
-        const el = document.getElementById('sub-comm-banner');
-        if (el) el.innerHTML = `📡 <b>Marcus ↔ Wakan Intercom:</b> ${msg}`;
       }
 
       function triggerSubDeath(reason = 'hull') {
@@ -4247,6 +4404,7 @@
           document.getElementById('sub-gameover-title').innerText = '💀 SUBMARINE HULL COLLAPSED';
           document.getElementById('sub-gameover-desc').innerText = 'Abyssal pressure crushed the hull. Restart the trench dive to try again!';
         }
+        RFLWalkieTalkie.transmit('submarine', 'lowHull');
         persistSaveState(false);
         if (overlay) overlay.classList.remove('hidden');
         speakText("Mission failed. Restart the trench dive.", "sub-dead", 3000);
@@ -4266,11 +4424,6 @@
       for (let i = 0; i < 8; i++) coralReefs.push({ x: i * 85, height: 42 + Math.random() * 48, type: i % 2 === 0 ? 'coral' : 'crystal' });
       for (let i = 0; i < 7; i++) abyssJellies.push({ x: Math.random() * canvas.width, y: 50 + Math.random() * 210, speed: 0.8 + Math.random() * 0.8, pulse: Math.random() * Math.PI });
 
-      const subLoreDialogue = [
-        "Wakan: 'Marcus, Albor drill pumps are belching sludge onto the Wakan Trench floor! Hit them and watch the enemy subs!'",
-        "Marcus Prime: '313 grid relays tracking your sonar, Wakan. Keep those nanobots welding whenever hull drops!'",
-        "Wakan: 'Deep-trench sonar picking up a massive Syndicate Leviathan ahead—arming homing torpedoes!'"
-      ];
       let subQuoteTimer = 0;
 
       function updateNanobotHUD() {
@@ -4295,8 +4448,7 @@
         };
         playSound('acoustic');
         BossIntroBanner.trigger('ABYSSAL DREADNOUGHT', 'DEEP-TRENCH SIEGE LEVIATHAN • TARGET CRIMSON CORE', '#34d399');
-        setSubBanner(`<strong style="color:#fef08a;">Marcus: "MASSIVE CONTACT ON SONAR—${trenchBoss.name} rising from the abyss! Target its crimson core!"</strong>`);
-        speakText("Warning! Syndicate Abyssal Dreadnought rising from the trench.", "sub-boss", 3500);
+        RFLWalkieTalkie.transmit('submarine', 'boss');
       }
 
       function drawTrenchLeviathan(ctx, tb) {
@@ -4355,7 +4507,7 @@
       window.moveSub = (dir) => {
         if (subDead || isGamePaused || NexusCountdown.isActive()) return;
         playSound('beam');
-        const step = subTier === 3 ? 74 : (subTier === 2 ? 70 : 65);
+        const step = subTier >= 3 ? 74 : (subTier === 2 ? 70 : 65);
         if (dir === 'up') subTargetY = Math.max(60, subTargetY - step);
         if (dir === 'down') subTargetY = Math.min(canvas.height - 65, subTargetY + step);
       };
@@ -4366,7 +4518,7 @@
         isSubTurboActive = true;
         subTurboTimer = 200;
         playSound('transform');
-        setSubBanner(`Wakan: "Hydro-turbo engaged—pushing deeper through the Wakan Trench!"`);
+        RFLWalkieTalkie.transmit('submarine', 'turbo');
       };
 
       window.deployNanobots = () => {
@@ -4387,7 +4539,7 @@
             speed: 0.08 + (b % 3) * 0.02
           });
         }
-        setSubBanner(`Wakan: "Repair nanobots deployed around the hull—welding breaches now!"`);
+        RFLWalkieTalkie.transmit('submarine', 'chatter');
       };
 
       window.fireHomingTorpedo = () => {
@@ -4422,7 +4574,7 @@
         const countingDown = !isGamePaused && NexusCountdown.update(1 / 60);
 
         if (!subDead && !isGamePaused && !countingDown && !subCompleted) {
-          const liveBridgeSubTier = window.RFLBridge && typeof window.RFLBridge.getTier === "function" ? window.RFLBridge.getTier("wakan") : 1;
+          const liveBridgeSubTier = getSyncedSectorTier("wakan", 1);
           if (liveBridgeSubTier > subTier) subTier = liveBridgeSubTier;
 
           subX += (subTargetX - subX) * 0.2;
@@ -4489,8 +4641,7 @@
             subQuoteTimer++;
             if (subQuoteTimer > 380) {
               subQuoteTimer = 0;
-              let q = subLoreDialogue[Math.floor(Math.random() * subLoreDialogue.length)];
-              setSubBanner(q);
+              RFLWalkieTalkie.transmit('submarine', 'chatter');
             }
           }
 
@@ -4549,14 +4700,14 @@
             if (Math.hypot(subX - o.x, subY - o.y) < 45) {
               playSound('transform'); subOrbs++;
               addScore(15);
-              const ammoBonus = subTier === 3 ? 8 : (subTier === 2 ? 6 : 5);
+              const ammoBonus = subTier >= 3 ? 8 : (subTier === 2 ? 6 : 5);
               torpedoes = Math.min(60, torpedoes + ammoBonus);
               if (subOrbs % 5 === 0 && nanobotCharges < 5) {
                 nanobotCharges++;
                 updateNanobotHUD();
               }
-              if (subOrbs >= 11) subTier = 3;
-              else if (subOrbs >= 5) subTier = 2;
+              if (subOrbs >= 11 && subTier < 3) subTier = 3;
+              else if (subOrbs >= 5 && subTier < 2) subTier = 2;
               document.getElementById('sub-torpedoes').innerText = torpedoes;
               marineOrbs.splice(idx, 1);
             } else if (o.x < -30) marineOrbs.splice(idx, 1);
@@ -4586,6 +4737,7 @@
                 spawnDamageNumber(subX, subY - 25, `-${ramDmg}`, "#ef4444");
                 document.getElementById('sub-integrity').innerText = subHull + '%';
                 if (subHull <= 0) { triggerSubDeath('hull'); break; }
+                if (subHull <= 40) RFLWalkieTalkie.transmit('submarine', 'lowHull');
               }
               es.x += 55;
             } else if (es.x < -70 || es.x > canvas.width + 120) {
@@ -4608,6 +4760,7 @@
                 spawnDamageNumber(subX, subY - 25, `-${mitigatedHit}`, "#ef4444");
                 document.getElementById('sub-integrity').innerText = subHull + '%';
                 if (subHull <= 0) { triggerSubDeath('hull'); break; }
+                if (subHull <= 40) RFLWalkieTalkie.transmit('submarine', 'lowHull');
               }
               droneTorps.splice(i, 1);
             } else if (dt.x < 0) droneTorps.splice(i, 1);
@@ -4664,7 +4817,7 @@
                   playSound('transform');
                   addScore(150);
                   spawnDamageNumber(rig.x, rig.y - 65, "PUMP DESTROYED!", "#34d399");
-                  setSubBanner(`Wakan: "Albor Drill Pump #${rig.id} shut down! Ocean water clearing!"`);
+                  RFLWalkieTalkie.transmit('submarine', 'chatter');
                 }
                 break;
               }
@@ -4889,7 +5042,7 @@
 
       let shipX = 300, shipY = 335, targetShipX = 300, shipBankAngle = 0;
       let holdSpaceDir = null, holdSpaceTick = 0;
-      const bridgeFleetTier = window.RFLBridge && typeof window.RFLBridge.getTier === "function" ? window.RFLBridge.getTier("fleet") : 1;
+      const bridgeFleetTier = getSyncedSectorTier("fleet", 1);
       let orbs = carryState ? carryState.orbs : (bridgeFleetTier >= 3 ? 9 : (bridgeFleetTier >= 2 || armoryUpgrades.mk2Starter ? 4 : 0));
       let spaceTier = Math.max(bridgeFleetTier, orbs >= 9 ? 3 : (orbs >= 4 ? 2 : 1));
       let shipHull = carryState ? Math.min(100, carryState.shipHull + 25) : 100;
@@ -4913,6 +5066,8 @@
       let flagshipPhase = false;
       let flagship = null;
 
+      RFLWalkieTalkie.transmit('space', 'start');
+
       NexusCountdown.start(3, `CHAPTER 3 • ORBITAL RELAY SOS • CYCLE ${fleetCycle}`, (res) => {
         if (res.perfectStart) {
           spaceShield = 100;
@@ -4934,14 +5089,15 @@
       };
 
       function setFleetBanner(msg, isCritical = false) {
-        const el = document.getElementById('space-comm-banner');
-        if (!el) return;
+        const banner = document.getElementById('space-comm-banner');
+        const textEl = document.getElementById('space-comm-text');
+        if (!banner || !textEl) return;
         if (isCritical) {
-          el.classList.add('critical');
-          el.innerHTML = `⚠ <b>CRITICAL ALERT:</b> "${msg}"`;
+          banner.classList.add('critical');
+          textEl.innerHTML = `⚠ <b>CRITICAL ALERT:</b> "${msg}"`;
         } else {
-          el.classList.remove('critical');
-          el.innerHTML = `📻 <b>SOS Relay & Intercom:</b> ${msg}`;
+          banner.classList.remove('critical');
+          textEl.innerHTML = `📻 <b>SOS Relay & Intercom:</b> ${msg}`;
         }
       }
 
@@ -5133,8 +5289,7 @@
         };
         playSound('acoustic');
         BossIntroBanner.trigger(flagship.name, 'ORBITAL SIEGE COMMANDER • DEFEND THE RELAY STATION', '#f59e0b');
-        setFleetBanner(`<strong style="color:#fef08a;">SOS ALERT: "${flagship.name} warping in to bombard the Relay Station! Intercept its plasma volleys!"</strong>`);
-        speakText(`Warning! ${flagshipCommander.name} flagship entering orbit.`, "flagship-warp", 3500);
+        RFLWalkieTalkie.transmit('space', 'boss');
       }
 
       function drawSyndicateFlagship(ctx, fs) {
@@ -5202,7 +5357,7 @@
         sosPulsePhase += 0.08;
 
         if (!spaceDead && !isGamePaused && !countingDown && !spaceCompleted) {
-          const liveBridgeFleetTier = window.RFLBridge && typeof window.RFLBridge.getTier === "function" ? window.RFLBridge.getTier("fleet") : 1;
+          const liveBridgeFleetTier = getSyncedSectorTier("fleet", 1);
           if (liveBridgeFleetTier > spaceTier) spaceTier = liveBridgeFleetTier;
 
           if (holdSpaceDir) {
@@ -5236,7 +5391,7 @@
 
           if (autoFireEnabled) {
             autoFireTick++;
-            const fireInterval = spaceTier === 3 ? 16 : (spaceTier === 2 ? 20 : 24);
+            const fireInterval = spaceTier >= 3 ? 16 : (spaceTier === 2 ? 20 : 24);
             if (autoFireTick >= fireInterval) {
               autoFireTick = 0;
               window.fireSpaceTorpedoes(true);
@@ -5433,8 +5588,8 @@
                 setFleetBanner(`Wakan: "Shield cell picked up! Aegis Deflector charged to ${Math.round(spaceShield)}%."`);
               } else {
                 orbs = Math.min(12, orbs + 3);
-                if (orbs >= 9) spaceTier = 3;
-                else if (orbs >= 4) spaceTier = 2;
+                if (orbs >= 9 && spaceTier < 3) spaceTier = 3;
+                else if (orbs >= 4 && spaceTier < 2) spaceTier = 2;
                 setFleetBanner(`Marcus Prime: "Weapon pod online—starfighter cannons upgraded!"`);
               }
               updateSpaceHUD();
@@ -5458,8 +5613,8 @@
                 spaceNanobotCharges++;
               }
               addScore(15);
-              if (orbs >= 9) spaceTier = 3;
-              else if (orbs >= 4) spaceTier = 2;
+              if (orbs >= 9 && spaceTier < 3) spaceTier = 3;
+              else if (orbs >= 4 && spaceTier < 2) spaceTier = 2;
               updateSpaceHUD();
               spaceOrbs.splice(idx, 1);
             } else if (o.y > canvas.height) spaceOrbs.splice(idx, 1);
