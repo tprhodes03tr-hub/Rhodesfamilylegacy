@@ -91,11 +91,11 @@
         id: "chrono_lock",
         name: "CHRONO-LOCK",
         title: "Ouroboros Temporal Citadel Warden",
-        threat: "Chrono-Stasis Field & Dreadnought Barrage",
+        threat: "Chrono-Stasis Field & Relay Station Barrage",
         hull: "#1c1917",
         trim: "#eab308",
         core: "#38bdf8",
-        banter: "Marcus Prime (Orbit): 'Chrono-Lock has appeared—shield the relay station!'"
+        banter: "Marcus Prime (Orbit): 'Chrono-Lock has appeared—shield the relay station and knock his shots down!'"
       },
       {
         id: "prism_ghost",
@@ -105,7 +105,7 @@
         hull: "#0f172a",
         trim: "#e2e8f0",
         core: "#38bdf8",
-        banter: "Wakan (Trench): 'Prism-Ghost is refracting off your scanners, cousin—watch the flanks!'"
+        banter: "Wakan (Trench): 'Prism-Ghost is refracting off your scanners, cousin—keep the relay station covered!'"
       }
     ]
   };
@@ -200,16 +200,40 @@
     shockwaveDurationMs: 650,
     turboUntil: 0,
     sonarPulseUntil: 0,
+    aegisUntil: 0,
     lastX: null,
     lastY: null,
     activeBossBySector: {},
     bossIndexBySector: { detroit: 0, wakan: 0, fleet: 0 },
-    lastBossAnnounceAt: { detroit: 0, wakan: 0, fleet: 0 }
+    lastBossAnnounceAt: { detroit: 0, wakan: 0, fleet: 0 },
+    wakanStage: "rigs_1" // rigs_1 -> raider_swarms -> rigs_2 -> boss_ship
   };
 
-  // =========================================================================
-  // OUROBOROS SYNDICATE BOSS CALLOUTS & DISTINCT BOSS SHIP RENDERER
-  // =========================================================================
+  function getWakanEscalationStage() {
+    return marcusShieldState.wakanStage;
+  }
+
+  function advanceWakanEscalationStage() {
+    const order = ["rigs_1", "raider_swarms", "rigs_2", "boss_ship"];
+    const idx = order.indexOf(marcusShieldState.wakanStage);
+    const next = order[(idx + 1) % order.length];
+    marcusShieldState.wakanStage = next;
+
+    if (next === "raider_swarms") {
+      injectSlickBanterIntoWalkieBox(
+        "Wakan (Trench): 'Three rigs down—small Syndicate subs swarming in! Clear 'em before the next rig wave!'"
+      );
+    } else if (next === "rigs_2") {
+      injectSlickBanterIntoWalkieBox(
+        "Marcus Prime (313): 'Three more heavy rigs incoming in the trench, cousin—lock torpedoes!'"
+      );
+    } else if (next === "boss_ship") {
+      announceSyndicateBoss("wakan");
+    }
+
+    return next;
+  }
+
   function getActiveSyndicateBoss(sector) {
     const sec = sector || "detroit";
     const list = OUROBOROS_SYNDICATE_BOSSES[sec] || OUROBOROS_SYNDICATE_BOSSES.detroit;
@@ -226,7 +250,7 @@
       banner = document.createElement("div");
       banner.id = "rfl-syndicate-boss-banner";
       banner.style.cssText =
-        "position:fixed;top:104px;left:50%;transform:translateX(-50%);z-index:9997;width:90%;max-width:410px;background:rgba(9,13,22,0.94);border:1.5px solid #ef4444;border-radius:10px;padding:7px 12px;color:#f8fafc;font-family:system-ui,-apple-system,sans-serif;text-align:center;box-shadow:0 6px 22px rgba(0,0,0,0.75);pointer-events:none;transition:opacity 0.3s ease;opacity:0";
+        "position:fixed;top:138px;left:50%;transform:translateX(-50%);z-index:9997;width:90%;max-width:410px;background:rgba(9,13,22,0.94);border:1.5px solid #ef4444;border-radius:10px;padding:7px 12px;color:#f8fafc;font-family:system-ui,-apple-system,sans-serif;text-align:center;box-shadow:0 6px 22px rgba(0,0,0,0.75);pointer-events:none;transition:opacity 0.3s ease;opacity:0";
       document.body.appendChild(banner);
     }
 
@@ -308,7 +332,6 @@
     ctx.lineJoin = "round";
     ctx.lineCap = "round";
 
-    // Ouroboros Syndicate aura under the boss rig/vessel
     const aura = ctx.createRadialGradient(x, y, 6, x, y, Math.max(w, h) * 0.72);
     aura.addColorStop(0, boss.core + "55");
     aura.addColorStop(0.65, boss.trim + "33");
@@ -318,7 +341,6 @@
     ctx.arc(x, y, Math.max(w, h) * 0.75, 0, Math.PI * 2);
     ctx.fill();
 
-    // Main armored Syndicate hull
     ctx.fillStyle = boss.hull;
     ctx.strokeStyle = boss.trim;
     ctx.lineWidth = 2.4;
@@ -332,15 +354,12 @@
     ctx.fill();
     ctx.stroke();
 
-    // Boss-specific signature hardware
     if (boss.id === "magma_weaver") {
-      // Twin molten vents & glowing magma fissures
       [-1, 1].forEach(function (side) {
         ctx.fillStyle = "#f97316";
         ctx.fillRect(x + side * w * 0.24 - 4, y - h * 0.28, 8, h * 0.48);
       });
     } else if (boss.id === "apex_volt") {
-      // Twin high-voltage Tesla prongs at the nose
       [-1, 1].forEach(function (side) {
         ctx.strokeStyle = "#fde047";
         ctx.lineWidth = 2.2;
@@ -350,21 +369,18 @@
         ctx.stroke();
       });
     } else if (boss.id === "dread_harmonic") {
-      // Pulsing sonic resonance rings
       ctx.strokeStyle = boss.trim;
       ctx.lineWidth = 1.6;
       ctx.beginPath();
       ctx.arc(x, y, Math.min(w, h) * (0.28 + 0.08 * pulse), 0, Math.PI * 2);
       ctx.stroke();
     } else if (boss.id === "null_byte") {
-      // Signal jammer fins
       [-1, 1].forEach(function (side) {
         ctx.fillStyle = "#22d3ee";
         ctx.fillRect(x + side * w * 0.46 - 2, y - h * 0.2, 4, h * 0.4);
       });
     }
 
-    // Center Ouroboros reactor eye + boss nameplate
     ctx.fillStyle = boss.core;
     ctx.beginPath();
     ctx.arc(x, y - h * 0.04, Math.min(w, h) * 0.14 * pulse, 0, Math.PI * 2);
@@ -500,6 +516,9 @@
         if (label.indexOf("shockwave") !== -1 || label.indexOf("shield") !== -1) {
           triggerMarcusShield();
         }
+        if (label.indexOf("aegis") !== -1) {
+          marcusShieldState.aegisUntil = Math.max(marcusShieldState.aegisUntil, Date.now() + 3600);
+        }
         if (label.indexOf("turbo") !== -1 || label.indexOf("boost") !== -1) {
           triggerTurboBoost(1600);
         }
@@ -513,7 +532,11 @@
           setTimeout(function () { announceSyndicateBoss("detroit"); }, 600);
         }
         if (label.indexOf("2. wakan") !== -1) {
+          marcusShieldState.wakanStage = "rigs_1";
           setTimeout(function () { announceSyndicateBoss("wakan"); }, 600);
+        }
+        if (label.indexOf("3. fleet") !== -1) {
+          setTimeout(function () { announceSyndicateBoss("fleet", "chrono_lock"); }, 600);
         }
       },
       true
@@ -904,6 +927,39 @@
       }
     }
 
+    // Star Fleet: Aegis Shield & Thruster Overdrive around the Vanguard Starship
+    if (sector === "fleet") {
+      const aegisActive = Date.now() < marcusShieldState.aegisUntil;
+      if (aegisActive) {
+        const shieldR = Math.max(drawW, drawH) * 0.66;
+        ctx.fillStyle = "rgba(56, 189, 248, 0.14)";
+        ctx.beginPath();
+        ctx.arc(x, y, shieldR, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = "rgba(251, 191, 36, 0.88)";
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(x, y, shieldR, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      if (tier >= 2) {
+        const flameLen = 10 + tier * 2.6 + Math.sin(now * 8) * 2;
+        [-drawW * 0.16, 0, drawW * 0.16].forEach(function (ox) {
+          const grad = ctx.createLinearGradient(x + ox, y + drawH * 0.42, x + ox, y + drawH * 0.42 + flameLen);
+          grad.addColorStop(0, pal.glow);
+          grad.addColorStop(1, "transparent");
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.moveTo(x + ox - 3, y + drawH * 0.42);
+          ctx.lineTo(x + ox, y + drawH * 0.42 + flameLen);
+          ctx.lineTo(x + ox + 3, y + drawH * 0.42);
+          ctx.fill();
+        });
+      }
+    }
+
     ctx.restore();
   }
 
@@ -924,8 +980,7 @@
     const drawW = width || (fallbackSprite ? fallbackSprite.width / 2 : 68);
     const drawH = height || (fallbackSprite ? fallbackSprite.height / 2 : 68);
 
-    // Announce Ouroboros Syndicate boss periodically when entering/battling in Detroit or Wakan
-    if (sector === "detroit" || sector === "wakan") {
+    if (sector === "detroit" || sector === "wakan" || sector === "fleet") {
       const now = Date.now();
       if (now - (marcusShieldState.lastBossAnnounceAt[sector] || 0) > 55000) {
         announceSyndicateBoss(sector);
@@ -966,9 +1021,10 @@
       if (
         el.children.length === 0 &&
         el.textContent &&
-        el.textContent.indexOf("WALKIE-TALKIE") !== -1
+        (el.textContent.indexOf("WALKIE-TALKIE") !== -1 ||
+          el.textContent.indexOf("SOS Relay & Intercom") !== -1)
       ) {
-        el.textContent = "WALKIE-TALKIE • " + lineText;
+        el.textContent = lineText;
         break;
       }
     }
@@ -1216,7 +1272,7 @@
         ".brawler-wrapper,.portal-section{padding-bottom:20px !important}",
         "canvas{display:block;max-width:100%;width:100%;height:auto;max-height:45vh;object-fit:contain;margin-bottom:6px}",
         "button{min-height:36px;overflow:visible}",
-        "#rfl-bridge-fab{top:64px !important;right:10px !important;bottom:auto !important;padding:5px 9px !important;font-size:9px !important}"
+        "#rfl-bridge-fab{top:108px !important;right:10px !important;bottom:auto !important;padding:5px 9px !important;font-size:9px !important}"
       ].join("");
       document.head.appendChild(s);
     }
@@ -1426,7 +1482,7 @@
 
     const style = document.createElement("style");
     style.textContent = [
-      "#rfl-bridge-fab{position:fixed;top:64px;right:10px;bottom:auto;z-index:9998;background:linear-gradient(135deg,#0f172a,#1e1b4b);color:#fbbf24;border:1.5px solid #f59e0b;border-radius:999px;padding:5px 9px;font:800 9px/1 system-ui,-apple-system,sans-serif;letter-spacing:.4px;box-shadow:0 3px 12px rgba(0,0,0,.65);cursor:pointer;display:flex;align-items:center;gap:4px}",
+      "#rfl-bridge-fab{position:fixed;top:108px;right:10px;bottom:auto;z-index:9998;background:linear-gradient(135deg,#0f172a,#1e1b4b);color:#fbbf24;border:1.5px solid #f59e0b;border-radius:999px;padding:5px 9px;font:800 9px/1 system-ui,-apple-system,sans-serif;letter-spacing:.4px;box-shadow:0 3px 12px rgba(0,0,0,.65);cursor:pointer;display:flex;align-items:center;gap:4px}",
       "#rfl-bridge-fab:active{transform:scale(.96)}",
       "#rfl-bridge-modal{position:fixed;inset:0;z-index:9999;background:rgba(2,6,23,.88);display:none;align-items:center;justify-content:center;padding:12px}",
       "#rfl-bridge-panel{width:100%;max-width:460px;max-height:88vh;overflow-y:auto;background:#0b1120;border:1.5px solid #f59e0b;border-radius:14px;padding:14px;color:#f8fafc;font-family:system-ui,-apple-system,sans-serif}",
@@ -1502,7 +1558,7 @@
           key: "fleetTier",
           sector: "fleet",
           title: "Vanguard Starfleet Wing",
-          sub: "Tier " + up.fleetTier + "/6 • " + getSixTierPalette("fleet", up.fleetTier).label,
+          sub: "Tier " + up.fleetTier + "/6 • " + getSixTierPalette("fleet", up.fleetTier).label + " + Station Aegis",
           cur: up.fleetTier,
           max: 6,
           ptsCost: cFleet.pts,
@@ -1944,7 +2000,7 @@
       Object.keys(PALETTES).forEach(function (k) {
         const opt = document.createElement("option");
         opt.value = k;
-        opt.textContent = "Suit Paint: " + PALETTES[k].label;
+        opt.textContent = "Color Paint: " + PALETTES[k].label;
         if (k === cf.paletteKey) opt.selected = true;
         palSelect.appendChild(opt);
       });
@@ -2125,7 +2181,7 @@
 
   window.navigateHubRoute = navigateHubRoute;
   window.RFLBridge = {
-    version: "3.15.0",
+    version: "3.16.0",
     getRootPrefix: getRootPrefix,
     navigate: navigateHubRoute,
     syncWallet: syncBridgeWallet,
@@ -2166,6 +2222,8 @@
     announceBoss: announceSyndicateBoss,
     getActiveBoss: getActiveSyndicateBoss,
     drawSyndicateBoss: drawSyndicateBossCraft,
+    getWakanStage: getWakanEscalationStage,
+    advanceWakanStage: advanceWakanEscalationStage,
     sprites: SPRITE_ATLAS,
     drawCraft: drawCraft
   };
