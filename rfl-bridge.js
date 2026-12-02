@@ -11,9 +11,9 @@
   const GOLDEN_CLOCK_COLS = 3;
   const GOLDEN_CLOCK_ROWS = 3;
   const GOLDEN_CLOCK_SISTERS = [
-    { id: "louetta", label: "Louetta", row: 0 },
-    { id: "inez", label: "Inez", row: 1 },
-    { id: "tweeetMarie", label: "Tweeet Marie", row: 2 }
+    { id: "louetta", label: "Louetta", row: 0, baseRatio: 0.17, phase: 0.0 },
+    { id: "inez", label: "Inez", row: 1, baseRatio: 0.5, phase: 2.1 },
+    { id: "tweeetMarie", label: "Tweeet Marie", row: 2, baseRatio: 0.83, phase: 4.2 }
   ];
 
   const CUSTOM_SPRITE_FILES = {
@@ -218,13 +218,15 @@
     wakanStage: "rigs_1"
   };
 
-  // --- Golden Clock 3x3 Sprite Sheet Loader & Background Cleaner ---
+  // --- Golden Clock 3x3 Sprite Sheet Loader, Cleaner & Live Animator ---
   const goldenClockState = {
     rawImg: null,
     cleanedCanvas: null,
     ready: false,
     activePoseCol: 0, // 0 = idle, 1 = walk, 2 = action (gear / watch / wave)
-    actionTimer: null
+    actionTimer: null,
+    rafId: null,
+    startedAt: Date.now()
   };
 
   function buildTransparentGoldenClockSheet(img) {
@@ -240,7 +242,7 @@
 
       // Knock out near-white background pixels so characters sit cleanly over any scene
       for (let i = 0; i < px.length; i += 4) {
-        if (px[i] > 240 && px[i + 1] > 240 && px[i + 2] > 240) {
+        if (px[i] > 238 && px[i + 1] > 238 && px[i + 2] > 238) {
           px[i + 3] = 0;
         }
       }
@@ -339,21 +341,103 @@
   }
 
   function findGoldenClockSceneContainer() {
-    const candidates = document.querySelectorAll("div,section,canvas");
+    // Prefer the outer scene box that contains the landscape/meadow canvas without gold card borders
+    const canvases = document.querySelectorAll("canvas");
+    for (let i = 0; i < canvases.length; i++) {
+      const c = canvases[i];
+      if (c.id === "rfl-golden-clock-sprite-layer" || c.id === "skyCanvas") continue;
+      const rect = c.getBoundingClientRect ? c.getBoundingClientRect() : null;
+      if (rect && rect.width >= 180 && rect.height >= 110 && rect.height <= 420 && isGoldenClockContextActive()) {
+        return c.parentElement || document.body;
+      }
+    }
+
+    const candidates = document.querySelectorAll("div,section");
     for (let i = 0; i < candidates.length; i++) {
       const el = candidates[i];
       if (el.id === "rfl-golden-clock-sprite-layer") continue;
       const rect = el.getBoundingClientRect ? el.getBoundingClientRect() : null;
-      if (!rect || rect.width < 180 || rect.height < 110 || rect.height > 460) continue;
+      if (!rect || rect.width < 180 || rect.height < 110 || rect.height > 420) continue;
+      const cs = window.getComputedStyle(el);
+      const borderCol = (cs.borderColor || "").toLowerCase();
+      const hasGoldBoxBorder =
+        borderCol.indexOf("245, 158, 11") !== -1 ||
+        borderCol.indexOf("251, 191, 36") !== -1 ||
+        borderCol.indexOf("234, 179, 8") !== -1;
+      if (hasGoldBoxBorder) continue;
+
       const txt = el.innerText || "";
-      if (
-        (txt.indexOf("Louetta") !== -1 && txt.indexOf("Inez") !== -1) ||
-        (el.tagName === "CANVAS" && isGoldenClockContextActive())
-      ) {
-        return el.tagName === "CANVAS" ? el.parentElement : el;
+      if (txt.indexOf("Louetta") !== -1 && txt.indexOf("Inez") !== -1) {
+        return el;
       }
     }
     return null;
+  }
+
+  function suppressDuplicateGoldenClockNodes(host, layer) {
+    if (!host) return;
+    const nodes = host.querySelectorAll("img,svg,span,div");
+    for (let i = 0; i < nodes.length; i++) {
+      const node = nodes[i];
+      if (
+        node === layer ||
+        node.id === "rfl-golden-clock-sprite-layer" ||
+        layer.contains(node) ||
+        node.contains(layer)
+      ) {
+        continue;
+      }
+      const txt = (node.textContent || "").trim();
+      const isNameTag =
+        txt === "Louetta" ||
+        txt === "Inez" ||
+        txt === "Tweeet Marie" ||
+        txt === "Tweeet" ||
+        txt === "Marie";
+      const rect = node.getBoundingClientRect ? node.getBoundingClientRect() : null;
+      const isSmallGraphic =
+        (node.tagName === "IMG" || node.tagName === "SVG") &&
+        rect &&
+        rect.width > 0 &&
+        rect.width <= 84 &&
+        rect.height > 0 &&
+        rect.height <= 96;
+
+      if (isNameTag || isSmallGraphic) {
+        node.style.opacity = "0";
+        node.style.visibility = "hidden";
+      }
+    }
+  }
+
+  function maskOldCanvasCharacterStrip(host, cssW, cssH) {
+    if (!host) return;
+    const gameCanvas = host.querySelector("canvas:not(#rfl-golden-clock-sprite-layer)");
+    if (!gameCanvas) return;
+
+    const gRect = gameCanvas.getBoundingClientRect ? gameCanvas.getBoundingClientRect() : null;
+    if (!gRect || gRect.width < 100 || gRect.height < 80) return;
+
+    // Paint a subtle meadow-blend cover over the old mini-character strip on the lower ground
+    const gctx = gameCanvas.getContext && gameCanvas.getContext("2d");
+    if (!gctx) return;
+
+    try {
+      const scaleX = gameCanvas.width / gRect.width;
+      const scaleY = gameCanvas.height / gRect.height;
+      const stripX = gRect.width * 0.12 * scaleX;
+      const stripY = gRect.height * 0.56 * scaleY;
+      const stripW = gRect.width * 0.76 * scaleX;
+      const stripH = gRect.height * 0.24 * scaleY;
+
+      gctx.save();
+      const grad = gctx.createLinearGradient(0, stripY, 0, stripY + stripH);
+      grad.addColorStop(0, "rgba(67, 133, 24, 0.72)");
+      grad.addColorStop(1, "rgba(38, 86, 12, 0.85)");
+      gctx.fillStyle = grad;
+      gctx.fillRect(stripX, stripY, stripW, stripH);
+      gctx.restore();
+    } catch (e) {}
   }
 
   function renderGoldenClockRosterOverlay() {
@@ -371,82 +455,75 @@
       layer = document.createElement("canvas");
       layer.id = "rfl-golden-clock-sprite-layer";
       layer.style.cssText =
-        "position:absolute;left:50%;bottom:18%;transform:translateX(-50%);width:78%;max-width:290px;height:54px;pointer-events:none;z-index:25";
+        "position:absolute;left:50%;bottom:16%;transform:translateX(-50%);width:82%;max-width:300px;height:52px;pointer-events:none;z-index:25;background:transparent;border:none;box-shadow:none";
       host.appendChild(layer);
     }
 
     if (!layer) return;
-
-    // Hide duplicate underlying miniature sprites/tags inside the same scene host
-    if (host) {
-      const strayNodes = host.querySelectorAll("img,svg,canvas,span,div");
-      for (let i = 0; i < strayNodes.length; i++) {
-        const node = strayNodes[i];
-        if (
-          node === layer ||
-          node.id === "rfl-golden-clock-sprite-layer" ||
-          layer.contains(node) ||
-          node.contains(layer)
-        ) {
-          continue;
-        }
-        const rect = node.getBoundingClientRect ? node.getBoundingClientRect() : null;
-        const txt = (node.textContent || "").trim();
-        const isMiniTag =
-          txt === "Louetta" ||
-          txt === "Inez" ||
-          txt === "Tweeet Marie" ||
-          txt === "Tweeet" ||
-          txt === "Marie";
-        const isSmallSprite =
-          rect && rect.width > 0 && rect.width <= 72 && rect.height > 0 && rect.height <= 90;
-
-        if (isMiniTag || isSmallSprite) {
-          node.style.opacity = "0";
-          node.style.visibility = "hidden";
-        }
-      }
-    }
+    suppressDuplicateGoldenClockNodes(host, layer);
 
     const src = goldenClockState.cleanedCanvas || goldenClockState.rawImg;
     if (!src || !(src.width || src.naturalWidth)) return;
 
     const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const cssW = 290;
-    const cssH = 54;
+    const cssW = 300;
+    const cssH = 52;
     if (layer.width !== cssW * dpr || layer.height !== cssH * dpr) {
       layer.width = cssW * dpr;
       layer.height = cssH * dpr;
     }
 
+    maskOldCanvasCharacterStrip(host, cssW, cssH);
+
     const ctx = layer.getContext("2d");
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, cssW, cssH);
 
-    const slotW = cssW / GOLDEN_CLOCK_SISTERS.length;
-    const spriteW = 34;
-    const spriteH = 36;
-    const groundY = 40;
+    const elapsedSec = (Date.now() - goldenClockState.startedAt) * 0.001;
+    const spriteW = 30;
+    const spriteH = 32;
+    const groundY = 38;
 
-    GOLDEN_CLOCK_SISTERS.forEach(function (sister, idx) {
-      const cx = slotW * idx + slotW / 2;
+    GOLDEN_CLOCK_SISTERS.forEach(function (sister) {
+      const wave = Math.sin(elapsedSec * 2.2 + sister.phase);
+      const stepX = wave * 7;
+      const stepBob = Math.abs(Math.cos(elapsedSec * 4.4 + sister.phase)) * 2.2;
+
+      let poseCol = goldenClockState.activePoseCol;
+      if (poseCol === 0 && Math.abs(wave) > 0.68) {
+        poseCol = 1;
+      }
+
+      const cx = cssW * sister.baseRatio + stepX;
       const sx = cx - spriteW / 2;
-      const sy = groundY - spriteH;
+      const sy = groundY - spriteH - stepBob;
 
-      drawGoldenClockSister(ctx, sister.row, goldenClockState.activePoseCol, sx, sy, spriteW, spriteH);
+      drawGoldenClockSister(ctx, sister.row, poseCol, sx, sy, spriteW, spriteH);
 
       ctx.font = "700 8px system-ui, -apple-system, sans-serif";
       ctx.textAlign = "center";
       ctx.fillStyle = "rgba(9, 13, 22, 0.78)";
-      ctx.fillRect(cx - 26, groundY + 1, 52, 11);
+      ctx.fillRect(cx - 25, groundY + 1, 50, 10);
       ctx.fillStyle = "#fef08a";
       ctx.fillText(sister.label, cx, groundY + 9);
     });
   }
 
+  function startGoldenClockAnimationLoop() {
+    if (goldenClockState.rafId) return;
+    function tick() {
+      if (isGoldenClockContextActive()) {
+        renderGoldenClockRosterOverlay();
+      }
+      goldenClockState.rafId = requestAnimationFrame(tick);
+    }
+    goldenClockState.rafId = requestAnimationFrame(tick);
+  }
+
   function installGoldenClockSpriteHook() {
     initGoldenClockSprites();
     renderGoldenClockRosterOverlay();
+    startGoldenClockAnimationLoop();
 
     document.addEventListener(
       "click",
@@ -456,9 +533,9 @@
         if (!target) return;
         const label = (target.textContent || "").toLowerCase();
         if (label.indexOf("bush") !== -1 || label.indexOf("search") !== -1) {
-          triggerGoldenClockPose(1, 1400);
+          triggerGoldenClockPose(1, 1500);
         } else if (label.indexOf("warp") !== -1 || label.indexOf("era") !== -1) {
-          triggerGoldenClockPose(2, 2200);
+          triggerGoldenClockPose(2, 2400);
         }
         setTimeout(renderGoldenClockRosterOverlay, 120);
       },
@@ -2449,7 +2526,7 @@
 
   window.navigateHubRoute = navigateHubRoute;
   window.RFLBridge = {
-    version: "3.16.2",
+    version: "3.16.3",
     getRootPrefix: getRootPrefix,
     navigate: navigateHubRoute,
     syncWallet: syncBridgeWallet,
