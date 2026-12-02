@@ -21,6 +21,95 @@
     5: "Living Nexus"
   };
 
+  const OUROBOROS_SYNDICATE_BOSSES = {
+    detroit: [
+      {
+        id: "magma_weaver",
+        name: "MAGMA-WEAVER",
+        title: "Ouroboros Tectonic Pyromancer",
+        threat: "Molten Grid Slag & Thermal Wall Surge",
+        hull: "#2b0902",
+        trim: "#f97316",
+        core: "#fde047",
+        banter: "Marcus Prime (313): 'Magma-Weaver just rolled onto Woodward—watch them molten lanes, cousin!'"
+      },
+      {
+        id: "apex_volt",
+        name: "APEX VOLT",
+        title: "Ouroboros High-Voltage Enforcer",
+        threat: "Twin Arc-Lightning Pursuit & Overdrive Ram",
+        hull: "#0f172a",
+        trim: "#eab308",
+        core: "#38bdf8",
+        banter: "Wakan (Trench): 'Haha, Apex Volt thinks he's faster than the '313? Light him up, cousin!'"
+      },
+      {
+        id: "dread_harmonic",
+        name: "DREAD HARMONIC",
+        title: "Ouroboros Sonic Disruptor",
+        threat: "Sub-Bass Shockwave & Lane Scramble",
+        hull: "#1e0936",
+        trim: "#c084fc",
+        core: "#f43f5e",
+        banter: "Marcus Prime (313): 'Dread Harmonic is jamming the grid frequency—hold steady and counter!'"
+      }
+    ],
+    wakan: [
+      {
+        id: "dread_harmonic",
+        name: "DREAD HARMONIC",
+        title: "Ouroboros Abyssal Sonic Dreadnought",
+        threat: "Deep-Trench Sonar Pulse & Hull Resonance",
+        hull: "#1e0936",
+        trim: "#c084fc",
+        core: "#f43f5e",
+        banter: "Wakan (Trench): 'Dread Harmonic just dropped into the trench—ping sonar and lock torpedoes!'"
+      },
+      {
+        id: "null_byte",
+        name: "NULL-BYTE",
+        title: "Ouroboros Signal Saboteur Sub",
+        threat: "Sensor Scramble & Abyssal Drill Overclock",
+        hull: "#041e26",
+        trim: "#22d3ee",
+        core: "#fb7185",
+        banter: "Marcus Prime (313): 'Null-Byte is hijacking your trench relays, cousin—shut his rig down!'"
+      },
+      {
+        id: "magma_weaver",
+        name: "MAGMA-WEAVER",
+        title: "Ouroboros Thermal Vent Leviathan",
+        threat: "Magma Plume Eruption & Toxicity Spike",
+        hull: "#2b0902",
+        trim: "#f97316",
+        core: "#fde047",
+        banter: "Wakan (Trench): 'Magma-Weaver is superheating the trench floor—stay out of the vents!'"
+      }
+    ],
+    fleet: [
+      {
+        id: "chrono_lock",
+        name: "CHRONO-LOCK",
+        title: "Ouroboros Temporal Citadel Warden",
+        threat: "Chrono-Stasis Field & Dreadnought Barrage",
+        hull: "#1c1917",
+        trim: "#eab308",
+        core: "#38bdf8",
+        banter: "Marcus Prime (Orbit): 'Chrono-Lock has appeared—shield the relay station!'"
+      },
+      {
+        id: "prism_ghost",
+        name: "PRISM-GHOST",
+        title: "Ouroboros Refractive Flagship",
+        threat: "Phase Mirage & Split-Beam Volleys",
+        hull: "#0f172a",
+        trim: "#e2e8f0",
+        core: "#38bdf8",
+        banter: "Wakan (Trench): 'Prism-Ghost is refracting off your scanners, cousin—watch the flanks!'"
+      }
+    ]
+  };
+
   const ROSTER_PRESETS = [
     { id: "marcus_prime", name: "Marcus Prime", faction: "Vanguard", role: "Living Nexus • Bio-Electric Dynamo", accent: "#a855f7", power: "Electric Bolt & Marrow Globe Convergence" },
     { id: "nenambi_prime", name: "Nénambi Prime", faction: "Vanguard", role: "Frequency Sovereign • Bronze Bell Strategist", accent: "#f59e0b", power: "Solar Sovereign Resonance (Marrow Flash)" },
@@ -112,8 +201,183 @@
     turboUntil: 0,
     sonarPulseUntil: 0,
     lastX: null,
-    lastY: null
+    lastY: null,
+    activeBossBySector: {},
+    bossIndexBySector: { detroit: 0, wakan: 0, fleet: 0 },
+    lastBossAnnounceAt: { detroit: 0, wakan: 0, fleet: 0 }
   };
+
+  // =========================================================================
+  // OUROBOROS SYNDICATE BOSS CALLOUTS & DISTINCT BOSS SHIP RENDERER
+  // =========================================================================
+  function getActiveSyndicateBoss(sector) {
+    const sec = sector || "detroit";
+    const list = OUROBOROS_SYNDICATE_BOSSES[sec] || OUROBOROS_SYNDICATE_BOSSES.detroit;
+    if (!marcusShieldState.activeBossBySector[sec]) {
+      marcusShieldState.activeBossBySector[sec] = list[0];
+    }
+    return marcusShieldState.activeBossBySector[sec];
+  }
+
+  function showSyndicateBossBanner(sector, bossObj) {
+    if (!bossObj) return;
+    let banner = document.getElementById("rfl-syndicate-boss-banner");
+    if (!banner) {
+      banner = document.createElement("div");
+      banner.id = "rfl-syndicate-boss-banner";
+      banner.style.cssText =
+        "position:fixed;top:104px;left:50%;transform:translateX(-50%);z-index:9997;width:90%;max-width:410px;background:rgba(9,13,22,0.94);border:1.5px solid #ef4444;border-radius:10px;padding:7px 12px;color:#f8fafc;font-family:system-ui,-apple-system,sans-serif;text-align:center;box-shadow:0 6px 22px rgba(0,0,0,0.75);pointer-events:none;transition:opacity 0.3s ease;opacity:0";
+      document.body.appendChild(banner);
+    }
+
+    banner.style.borderColor = bossObj.trim || "#ef4444";
+    banner.innerHTML =
+      '<div style="font-size:9px;font-weight:800;letter-spacing:1.1px;color:#f87171;text-transform:uppercase">⚠ OUROBOROS SYNDICATE INTERCEPT • ' +
+      sector.toUpperCase() +
+      "</div>" +
+      '<div style="font-size:13px;font-weight:900;letter-spacing:0.8px;color:' +
+      (bossObj.core || "#fde047") +
+      ';margin:1px 0">' +
+      bossObj.name +
+      " HAS APPEARED!</div>" +
+      '<div style="font-size:10px;color:#cbd5e1">' +
+      bossObj.title +
+      " • " +
+      bossObj.threat +
+      "</div>";
+
+    banner.style.opacity = "1";
+    clearTimeout(banner._hideTimer);
+    banner._hideTimer = setTimeout(function () {
+      banner.style.opacity = "0";
+    }, 4600);
+  }
+
+  function announceSyndicateBoss(sector, specificBossId) {
+    const sec = sector || "detroit";
+    const list = OUROBOROS_SYNDICATE_BOSSES[sec] || OUROBOROS_SYNDICATE_BOSSES.detroit;
+    let chosen = null;
+
+    if (specificBossId) {
+      chosen = list.find(function (b) { return b.id === specificBossId; }) || null;
+    }
+    if (!chosen) {
+      const idx = marcusShieldState.bossIndexBySector[sec] || 0;
+      chosen = list[idx % list.length];
+      marcusShieldState.bossIndexBySector[sec] = idx + 1;
+    }
+
+    marcusShieldState.activeBossBySector[sec] = chosen;
+    marcusShieldState.lastBossAnnounceAt[sec] = Date.now();
+    showSyndicateBossBanner(sec, chosen);
+
+    if (chosen && chosen.banter) {
+      injectSlickBanterIntoWalkieBox(chosen.banter);
+    }
+
+    try {
+      window.dispatchEvent(
+        new CustomEvent("rfl:syndicateBossAppeared", {
+          detail: { sector: sec, boss: chosen }
+        })
+      );
+    } catch (e) {}
+
+    return chosen;
+  }
+
+  function drawSyndicateBossCraft(ctx, sector, bossIdOrObj, x, y, width, height) {
+    if (!ctx) return false;
+    const sec = sector || "detroit";
+    const list = OUROBOROS_SYNDICATE_BOSSES[sec] || OUROBOROS_SYNDICATE_BOSSES.detroit;
+    let boss = null;
+    if (bossIdOrObj && typeof bossIdOrObj === "object") {
+      boss = bossIdOrObj;
+    } else if (typeof bossIdOrObj === "string") {
+      boss = list.find(function (b) { return b.id === bossIdOrObj; }) || getActiveSyndicateBoss(sec);
+    } else {
+      boss = getActiveSyndicateBoss(sec);
+    }
+
+    const w = width || 86;
+    const h = height || 54;
+    const now = Date.now() * 0.008;
+    const pulse = 0.78 + 0.22 * Math.sin(now * 1.6);
+
+    ctx.save();
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+
+    // Ouroboros Syndicate aura under the boss rig/vessel
+    const aura = ctx.createRadialGradient(x, y, 6, x, y, Math.max(w, h) * 0.72);
+    aura.addColorStop(0, boss.core + "55");
+    aura.addColorStop(0.65, boss.trim + "33");
+    aura.addColorStop(1, "transparent");
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(x, y, Math.max(w, h) * 0.75, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Main armored Syndicate hull
+    ctx.fillStyle = boss.hull;
+    ctx.strokeStyle = boss.trim;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(x, y + h * 0.54);
+    ctx.lineTo(x + w * 0.48, y + h * 0.16);
+    ctx.lineTo(x + w * 0.42, y - h * 0.46);
+    ctx.lineTo(x - w * 0.42, y - h * 0.46);
+    ctx.lineTo(x - w * 0.48, y + h * 0.16);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Boss-specific signature hardware
+    if (boss.id === "magma_weaver") {
+      // Twin molten vents & glowing magma fissures
+      [-1, 1].forEach(function (side) {
+        ctx.fillStyle = "#f97316";
+        ctx.fillRect(x + side * w * 0.24 - 4, y - h * 0.28, 8, h * 0.48);
+      });
+    } else if (boss.id === "apex_volt") {
+      // Twin high-voltage Tesla prongs at the nose
+      [-1, 1].forEach(function (side) {
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(x + side * w * 0.22, y + h * 0.34);
+        ctx.lineTo(x + side * w * 0.3, y + h * 0.62);
+        ctx.stroke();
+      });
+    } else if (boss.id === "dread_harmonic") {
+      // Pulsing sonic resonance rings
+      ctx.strokeStyle = boss.trim;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(x, y, Math.min(w, h) * (0.28 + 0.08 * pulse), 0, Math.PI * 2);
+      ctx.stroke();
+    } else if (boss.id === "null_byte") {
+      // Signal jammer fins
+      [-1, 1].forEach(function (side) {
+        ctx.fillStyle = "#22d3ee";
+        ctx.fillRect(x + side * w * 0.46 - 2, y - h * 0.2, 4, h * 0.4);
+      });
+    }
+
+    // Center Ouroboros reactor eye + boss nameplate
+    ctx.fillStyle = boss.core;
+    ctx.beginPath();
+    ctx.arc(x, y - h * 0.04, Math.min(w, h) * 0.14 * pulse, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.font = "900 9px system-ui, -apple-system, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillStyle = boss.core;
+    ctx.fillText(boss.name, x, y - h * 0.54);
+
+    ctx.restore();
+    return true;
+  }
 
   function triggerTurboBoost(durationMs) {
     const now = Date.now();
@@ -244,6 +508,12 @@
             marcusShieldState.sonarPulseUntil,
             Date.now() + 1800
           );
+        }
+        if (label.indexOf("1. detroit") !== -1) {
+          setTimeout(function () { announceSyndicateBoss("detroit"); }, 600);
+        }
+        if (label.indexOf("2. wakan") !== -1) {
+          setTimeout(function () { announceSyndicateBoss("wakan"); }, 600);
         }
       },
       true
@@ -603,7 +873,6 @@
       }
     }
 
-    // Wakan Trench: Active Abyssal Sonar Ping & Tier Sonar Rings
     if (sector === "wakan") {
       const sonarActive = Date.now() < marcusShieldState.sonarPulseUntil;
       const ringCount = sonarActive ? 3 : Math.min(2, Math.max(1, Math.floor(tier / 2)));
@@ -654,6 +923,14 @@
 
     const drawW = width || (fallbackSprite ? fallbackSprite.width / 2 : 68);
     const drawH = height || (fallbackSprite ? fallbackSprite.height / 2 : 68);
+
+    // Announce Ouroboros Syndicate boss periodically when entering/battling in Detroit or Wakan
+    if (sector === "detroit" || sector === "wakan") {
+      const now = Date.now();
+      if (now - (marcusShieldState.lastBossAnnounceAt[sector] || 0) > 55000) {
+        announceSyndicateBoss(sector);
+      }
+    }
 
     if (sector === "detroit") {
       marcusShieldState.lastX = x;
@@ -1667,7 +1944,7 @@
       Object.keys(PALETTES).forEach(function (k) {
         const opt = document.createElement("option");
         opt.value = k;
-        opt.textContent = "Color Paint: " + PALETTES[k].label;
+        opt.textContent = "Suit Paint: " + PALETTES[k].label;
         if (k === cf.paletteKey) opt.selected = true;
         palSelect.appendChild(opt);
       });
@@ -1848,7 +2125,7 @@
 
   window.navigateHubRoute = navigateHubRoute;
   window.RFLBridge = {
-    version: "3.14.0",
+    version: "3.15.0",
     getRootPrefix: getRootPrefix,
     navigate: navigateHubRoute,
     syncWallet: syncBridgeWallet,
@@ -1886,6 +2163,9 @@
     isShieldActive: isMarcusShieldActive,
     isTurboActive: isTurboActive,
     drawShieldDome: drawMarcusShieldDome,
+    announceBoss: announceSyndicateBoss,
+    getActiveBoss: getActiveSyndicateBoss,
+    drawSyndicateBoss: drawSyndicateBossCraft,
     sprites: SPRITE_ATLAS,
     drawCraft: drawCraft
   };
