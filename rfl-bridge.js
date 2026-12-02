@@ -96,6 +96,171 @@
     }
   };
 
+  // Marcus Prime Protective Shield & Side Shockwave State
+  const marcusShieldState = {
+    activeUntil: 0,
+    shockwaveStartedAt: 0,
+    durationMs: 3600,
+    shockwaveDurationMs: 650,
+    lastX: null,
+    lastY: null
+  };
+
+  function triggerMarcusShield(customDurationMs) {
+    const now = Date.now();
+    const up = loadUpgrades();
+    const tier = Math.min(6, Math.max(1, up.detroitTier || 1));
+    const dur = typeof customDurationMs === "number" ? customDurationMs : 3200 + tier * 350;
+
+    marcusShieldState.activeUntil = Math.max(marcusShieldState.activeUntil, now + dur);
+    marcusShieldState.shockwaveStartedAt = now;
+
+    const detail = {
+      sector: "detroit",
+      tier: tier,
+      activeUntil: marcusShieldState.activeUntil,
+      blastRadius: 110 + tier * 24,
+      sideKnockback: 18 + tier * 6,
+      x: marcusShieldState.lastX,
+      y: marcusShieldState.lastY
+    };
+
+    try {
+      window.dispatchEvent(new CustomEvent("rfl:marcusShieldShockwave", { detail: detail }));
+    } catch (e) {}
+
+    return detail;
+  }
+
+  function isMarcusShieldActive() {
+    return Date.now() < marcusShieldState.activeUntil;
+  }
+
+  function drawMarcusShieldDome(ctx, x, y, drawW, drawH, tier) {
+    const now = Date.now();
+    const active = now < marcusShieldState.activeUntil;
+    const waveElapsed = now - marcusShieldState.shockwaveStartedAt;
+    const waveActive = waveElapsed >= 0 && waveElapsed <= marcusShieldState.shockwaveDurationMs;
+
+    if (!active && !waveActive) return;
+
+    marcusShieldState.lastX = x;
+    marcusShieldState.lastY = y;
+
+    const t = Math.min(6, Math.max(1, tier || 1));
+    const tSec = now * 0.008;
+    const domeRx = Math.max(drawW, drawH) * (0.66 + t * 0.03);
+    const domeRy = Math.max(drawW, drawH) * (0.62 + t * 0.03);
+
+    ctx.save();
+
+    // 1. Expanding outward shockwave & left/right side blast arcs (like the video)
+    if (waveActive) {
+      const progress = waveElapsed / marcusShieldState.shockwaveDurationMs;
+      const easeOut = 1 - Math.pow(1 - progress, 3);
+      const alpha = Math.max(0, 1 - progress);
+      const ringRadius = Math.max(drawW, drawH) * (0.55 + easeOut * (1.25 + t * 0.14));
+
+      const waveGrad = ctx.createRadialGradient(x, y, ringRadius * 0.65, x, y, ringRadius);
+      waveGrad.addColorStop(0, "transparent");
+      waveGrad.addColorStop(0.75, "rgba(56, 189, 248, " + (alpha * 0.28).toFixed(3) + ")");
+      waveGrad.addColorStop(1, "rgba(253, 224, 71, " + (alpha * 0.55).toFixed(3) + ")");
+      ctx.fillStyle = waveGrad;
+      ctx.beginPath();
+      ctx.arc(x, y, ringRadius, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = "rgba(125, 211, 252, " + (alpha * 0.9).toFixed(3) + ")";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(x, y, ringRadius, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Left & right side-blast electric bolts knocking rival cars outward
+      [-1, 1].forEach(function (side) {
+        const startX = x + side * (drawW * 0.42);
+        const endX = x + side * (drawW * (0.85 + easeOut * (1.35 + t * 0.15)));
+        const midX = (startX + endX) * 0.5;
+
+        ctx.strokeStyle = "rgba(254, 240, 138, " + (alpha * 0.95).toFixed(3) + ")";
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.moveTo(startX, y - 6);
+        ctx.lineTo(midX, y - 16 + Math.sin(tSec * 2) * 6);
+        ctx.lineTo(endX, y - 4);
+        ctx.moveTo(startX, y + 6);
+        ctx.lineTo(midX, y + 16 - Math.cos(tSec * 2) * 6);
+        ctx.lineTo(endX, y + 4);
+        ctx.stroke();
+      });
+    }
+
+    // 2. Protective energy dome over Marcus Prime's car
+    if (active) {
+      const remainingMs = marcusShieldState.activeUntil - now;
+      const flicker = remainingMs < 700 ? 0.5 + 0.5 * Math.sin(now * 0.04) : 1;
+
+      const domeGrad = ctx.createRadialGradient(
+        x,
+        y - domeRy * 0.15,
+        domeRx * 0.15,
+        x,
+        y,
+        domeRx
+      );
+      domeGrad.addColorStop(0, "rgba(125, 211, 252, " + (0.06 * flicker).toFixed(3) + ")");
+      domeGrad.addColorStop(0.7, "rgba(56, 189, 248, " + (0.22 * flicker).toFixed(3) + ")");
+      domeGrad.addColorStop(1, "rgba(251, 191, 36, " + (0.42 * flicker).toFixed(3) + ")");
+
+      ctx.fillStyle = domeGrad;
+      ctx.beginPath();
+      ctx.ellipse(x, y, domeRx, domeRy, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = "rgba(125, 211, 252, " + (0.88 * flicker).toFixed(3) + ")";
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.ellipse(x, y, domeRx, domeRy, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Arcing energy filaments along the dome rim
+      ctx.strokeStyle = "rgba(254, 240, 138, " + (0.85 * flicker).toFixed(3) + ")";
+      ctx.lineWidth = 1.6;
+      for (let a = 0; a < 4; a++) {
+        const baseAngle = tSec + (a * Math.PI) / 2;
+        const x1 = x + Math.cos(baseAngle) * (domeRx * 0.85);
+        const y1 = y + Math.sin(baseAngle) * (domeRy * 0.85);
+        const x2 = x + Math.cos(baseAngle + 0.35) * domeRx;
+        const y2 = y + Math.sin(baseAngle + 0.35) * domeRy;
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo((x1 + x2) * 0.5 + Math.sin(tSec * 3 + a) * 4, (y1 + y2) * 0.5);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+      }
+    }
+
+    ctx.restore();
+  }
+
+  function installShieldControlListener() {
+    if (window._rflShieldControlBound) return;
+    window._rflShieldControlBound = true;
+
+    document.addEventListener(
+      "click",
+      function (ev) {
+        const target = ev.target && ev.target.closest ? ev.target.closest("button,[role='button'],.btn") : ev.target;
+        if (!target) return;
+        const label = ((target.textContent || "") + " " + (target.id || "")).toLowerCase();
+        if (label.indexOf("shockwave") !== -1 || label.indexOf("shield") !== -1) {
+          triggerMarcusShield();
+        }
+      },
+      true
+    );
+  }
+
   function getRootPrefix() {
     const pathLower = window.location.pathname.toLowerCase();
     const inSubfolder =
@@ -115,17 +280,6 @@
   }
 
   const CUSTOM_SPRITES = loadCustomSpriteImages();
-
-  function getCraftImageSource(sector, tier) {
-    const customImg = CUSTOM_SPRITES[sector];
-    if (customImg && customImg.complete && customImg.naturalWidth > 0) {
-      return customImg;
-    }
-    if (SPRITE_ATLAS[sector] && SPRITE_ATLAS[sector][tier]) {
-      return SPRITE_ATLAS[sector][tier];
-    }
-    return null;
-  }
 
   function loadSaveState() {
     try {
@@ -314,7 +468,7 @@
   }
 
   // =========================================================================
-  // 1. 6-TIER PROCEDURAL SPRITE ATLAS + CUSTOM HELIX SPRITES
+  // 1. 6-TIER PROCEDURAL SPRITE ATLAS + CUSTOM HELIX SPRITE EVOLUTION
   // =========================================================================
   function createSpriteCanvas(w, h, drawFn) {
     const c = document.createElement("canvas");
@@ -331,33 +485,33 @@
   function getSixTierPalette(sector, tier) {
     if (sector === "detroit") {
       const table = {
-        1: { primary: "#1e293b", trim: "#38bdf8", glow: "#7dd3fc" },
-        2: { primary: "#311042", trim: "#a855f7", glow: "#e879f9" },
-        3: { primary: "#18181b", trim: "#f59e0b", glow: "#fde047" },
-        4: { primary: "#064e3b", trim: "#34d399", glow: "#a7f3d0" },
-        5: { primary: "#450a0a", trim: "#f87171", glow: "#fecaca" },
-        6: { primary: "#1e1b4b", trim: "#fbbf24", glow: "#fef08a" }
+        1: { label: "Cyber Cyan", primary: "#1e293b", trim: "#38bdf8", glow: "#7dd3fc" },
+        2: { label: "Bio-Electric Violet", primary: "#311042", trim: "#a855f7", glow: "#e879f9" },
+        3: { label: "Solar Gold", primary: "#18181b", trim: "#f59e0b", glow: "#fde047" },
+        4: { label: "Marrow Emerald", primary: "#064e3b", trim: "#34d399", glow: "#a7f3d0" },
+        5: { label: "Syndicate Crimson", primary: "#450a0a", trim: "#f87171", glow: "#fecaca" },
+        6: { label: "Sovereign Prime", primary: "#1e1b4b", trim: "#fbbf24", glow: "#fef08a" }
       };
       return table[tier] || table[1];
     }
     if (sector === "wakan") {
       const table = {
-        1: { hull: "#0f766e", plate: "#2dd4bf", larimar: "#67e8f9" },
-        2: { hull: "#0369a1", plate: "#38bdf8", larimar: "#bae6fd" },
-        3: { hull: "#1e1b4b", plate: "#f59e0b", larimar: "#fde047" },
-        4: { hull: "#134e4a", plate: "#34d399", larimar: "#6ee7b7" },
-        5: { hull: "#311042", plate: "#e879f9", larimar: "#f5d0fe" },
-        6: { hull: "#451a03", plate: "#fbbf24", larimar: "#fef08a" }
+        1: { label: "Abyssal Teal", hull: "#0f766e", plate: "#2dd4bf", larimar: "#67e8f9", trim: "#2dd4bf", glow: "#67e8f9" },
+        2: { label: "Trench Cobalt", hull: "#0369a1", plate: "#38bdf8", larimar: "#bae6fd", trim: "#38bdf8", glow: "#bae6fd" },
+        3: { label: "Solar Gold", hull: "#1e1b4b", plate: "#f59e0b", larimar: "#fde047", trim: "#f59e0b", glow: "#fde047" },
+        4: { label: "Marrow Emerald", hull: "#134e4a", plate: "#34d399", larimar: "#6ee7b7", trim: "#34d399", glow: "#6ee7b7" },
+        5: { label: "Nebula Violet", hull: "#311042", plate: "#e879f9", larimar: "#f5d0fe", trim: "#e879f9", glow: "#f5d0fe" },
+        6: { label: "Sovereign Prime", hull: "#451a03", plate: "#fbbf24", larimar: "#fef08a", trim: "#fbbf24", glow: "#fef08a" }
       };
       return table[tier] || table[1];
     }
     const table = {
-      1: { body: "#1e293b", edge: "#38bdf8", core: "#38bdf8" },
-      2: { body: "#172554", edge: "#f59e0b", core: "#67e8f9" },
-      3: { body: "#27143b", edge: "#fbbf24", core: "#fde047" },
-      4: { body: "#064e3b", edge: "#10b981", core: "#a7f3d0" },
-      5: { body: "#450a0a", edge: "#f43f5e", core: "#fda4af" },
-      6: { body: "#2e1065", edge: "#f59e0b", core: "#fef08a" }
+      1: { label: "Starlight Cyan", body: "#1e293b", edge: "#38bdf8", core: "#38bdf8", trim: "#38bdf8", glow: "#7dd3fc" },
+      2: { label: "Solar Amber", body: "#172554", edge: "#f59e0b", core: "#67e8f9", trim: "#f59e0b", glow: "#fde047" },
+      3: { label: "Royal Gold", body: "#27143b", edge: "#fbbf24", core: "#fde047", trim: "#fbbf24", glow: "#fef08a" },
+      4: { label: "Marrow Emerald", body: "#064e3b", edge: "#10b981", core: "#a7f3d0", trim: "#10b981", glow: "#6ee7b7" },
+      5: { label: "Crimson Nova", body: "#450a0a", edge: "#f43f5e", core: "#fda4af", trim: "#f43f5e", glow: "#fecdd3" },
+      6: { label: "Living Nexus", body: "#2e1065", edge: "#f59e0b", core: "#fef08a", trim: "#fbbf24", glow: "#fef08a" }
     };
     return table[tier] || table[1];
   }
@@ -598,6 +752,136 @@
 
   const SPRITE_ATLAS = buildSixTierSpriteAtlas();
 
+  function drawTierAuraAndMods(ctx, sector, tier, x, y, drawW, drawH) {
+    const pal = getSixTierPalette(sector, tier);
+    const now = Date.now() * 0.006;
+    const pulse = 0.88 + Math.sin(now * 1.4) * 0.12;
+    const radius = Math.max(drawW, drawH) * (0.58 + tier * 0.035);
+
+    ctx.save();
+
+    const aura = ctx.createRadialGradient(x, y, radius * 0.18, x, y, radius * pulse);
+    aura.addColorStop(0, pal.glow + "44");
+    aura.addColorStop(0.55, pal.trim + "33");
+    aura.addColorStop(1, "transparent");
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(x, y, radius * 1.15, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (tier >= 2) {
+      ctx.strokeStyle = pal.trim + (tier >= 4 ? "bb" : "77");
+      ctx.lineWidth = tier >= 5 ? 2.4 : 1.5;
+      ctx.setLineDash(tier >= 4 ? [8, 4] : [5, 5]);
+      ctx.lineDashOffset = -now * 8;
+      ctx.beginPath();
+      ctx.ellipse(x, y, drawW * 0.56, drawH * 0.54, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    if (sector === "detroit") {
+      if (tier >= 2) {
+        const podScale = 1 + (tier - 2) * 0.22;
+        const podW = 7 * podScale;
+        const podH = 22 * podScale;
+        const podOffsetX = drawW * 0.37;
+        const podY = y - podH * 0.45;
+
+        [-1, 1].forEach(function (side) {
+          const px = x + side * podOffsetX - (side > 0 ? 0 : podW);
+          ctx.fillStyle = "#090d16";
+          ctx.strokeStyle = pal.trim;
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.roundRect(px, podY, podW, podH, 2.5);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = pal.glow;
+          ctx.fillRect(px + 1.5, podY - 3, podW - 3, 3.5);
+
+          if (tier >= 4) {
+            ctx.strokeStyle = pal.glow;
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(px + podW * 0.5, podY + 3);
+            ctx.lineTo(px + podW * 0.5, podY + podH - 3);
+            ctx.stroke();
+          }
+        });
+      }
+
+      if (tier >= 2) {
+        const sparkCount = 2 + tier;
+        const wheelAnchors = [
+          [x - drawW * 0.31, y - drawH * 0.18],
+          [x + drawW * 0.31, y - drawH * 0.18],
+          [x - drawW * 0.33, y + drawH * 0.22],
+          [x + drawW * 0.33, y + drawH * 0.22]
+        ];
+
+        wheelAnchors.forEach(function (wp, wIdx) {
+          const dirX = wIdx % 2 === 0 ? -1 : 1;
+          for (let s = 0; s < sparkCount; s++) {
+            const phase = (now * 2.4 + wIdx * 1.3 + s * 0.7) % 1;
+            const sx = wp[0] + dirX * (3 + phase * (8 + tier * 2.2));
+            const sy = wp[1] + phase * (10 + tier * 2.5) + Math.sin(now * 5 + s) * 2;
+            const sparkSize = Math.max(1.2, (1 - phase) * (2 + tier * 0.35));
+
+            ctx.fillStyle = s % 2 === 0 ? pal.glow : "#fef08a";
+            ctx.beginPath();
+            ctx.arc(sx, sy, sparkSize, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        });
+      }
+
+      if (tier >= 3) {
+        const flameLen = 10 + tier * 3.5 + Math.sin(now * 9) * 3;
+        [-drawW * 0.13, drawW * 0.13].forEach(function (ox) {
+          const grad = ctx.createLinearGradient(x + ox, y + drawH * 0.42, x + ox, y + drawH * 0.42 + flameLen);
+          grad.addColorStop(0, pal.glow);
+          grad.addColorStop(0.6, pal.trim + "aa");
+          grad.addColorStop(1, "transparent");
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.moveTo(x + ox - 4, y + drawH * 0.42);
+          ctx.lineTo(x + ox, y + drawH * 0.42 + flameLen);
+          ctx.lineTo(x + ox + 4, y + drawH * 0.42);
+          ctx.fill();
+        });
+      }
+    }
+
+    if (sector === "wakan" && tier >= 2) {
+      ctx.strokeStyle = pal.glow + "88";
+      ctx.lineWidth = 1.6;
+      for (let r = 0; r < Math.min(3, tier - 1); r++) {
+        const waveR = drawW * (0.38 + r * 0.1) + ((now * 10) % 10);
+        ctx.beginPath();
+        ctx.arc(x + drawW * 0.28, y, waveR, -0.55, 0.55);
+        ctx.stroke();
+      }
+      if (tier >= 3) {
+        ctx.fillStyle = pal.trim;
+        ctx.fillRect(x - drawW * 0.18, y + drawH * 0.24, drawW * 0.36, 4);
+      }
+    }
+
+    if (sector === "fleet" && tier >= 2) {
+      [-1, 1].forEach(function (side) {
+        const wx = x + side * drawW * 0.42;
+        ctx.fillStyle = pal.glow;
+        ctx.beginPath();
+        ctx.arc(wx, y - drawH * 0.05, 2.5 + tier * 0.45, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    }
+
+    ctx.restore();
+  }
+
   function drawCraft(ctx, sector, x, y, width, height, overrideTier) {
     if (!ctx || !SPRITE_ATLAS[sector]) return false;
     const upgrades = loadUpgrades();
@@ -609,18 +893,40 @@
         : upgrades.fleetTier;
     const tier = Math.min(6, Math.max(1, overrideTier || tierKey || 1));
     const fallbackSprite = SPRITE_ATLAS[sector][tier];
-    const sprite = getCraftImageSource(sector, tier);
-    if (!sprite) return false;
+    const customImg = CUSTOM_SPRITES[sector];
+    const hasCustom = customImg && customImg.complete && customImg.naturalWidth > 0;
 
     const drawW = width || (fallbackSprite ? fallbackSprite.width / 2 : 68);
     const drawH = height || (fallbackSprite ? fallbackSprite.height / 2 : 68);
-    const drawX = x - drawW / 2;
-    const drawY = y - drawH / 2;
 
+    if (sector === "detroit") {
+      marcusShieldState.lastX = x;
+      marcusShieldState.lastY = y;
+    }
+
+    if (hasCustom) {
+      drawTierAuraAndMods(ctx, sector, tier, x, y, drawW, drawH);
+
+      ctx.save();
+      ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(customImg, x - drawW / 2, y - drawH / 2, drawW, drawH);
+      ctx.restore();
+
+      if (sector === "detroit") {
+        drawMarcusShieldDome(ctx, x, y, drawW, drawH, tier);
+      }
+      return true;
+    }
+
+    if (!fallbackSprite) return false;
     ctx.save();
     ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(sprite, drawX, drawY, drawW, drawH);
+    ctx.drawImage(fallbackSprite, x - drawW / 2, y - drawH / 2, drawW, drawH);
     ctx.restore();
+
+    if (sector === "detroit") {
+      drawMarcusShieldDome(ctx, x, y, drawW, drawH, tier);
+    }
     return true;
   }
 
@@ -630,7 +936,7 @@
   window.RFLSprites = SPRITE_ATLAS;
 
   // =========================================================================
-  // 2. PACED WALKIE-TALKIE GUARD (RUNS THROUGH BRIDGE WITHOUT EDITING GAMES.HTML)
+  // 2. PACED WALKIE-TALKIE GUARD
   // =========================================================================
   function installBridgeWalkieTalkieGuard() {
     let lastAutoAt = 0;
@@ -959,7 +1265,7 @@
   }
 
   // =========================================================================
-  // 4. DIRECT CANVAS TOUCH / DRAG STEERING ENHANCER (GAME CANVASES ONLY)
+  // 4. DIRECT CANVAS TOUCH / DRAG STEERING ENHANCER
   // =========================================================================
   function attachCanvasTouchSteering(canvas) {
     if (!canvas || canvas.id === "skyCanvas" || canvas.dataset.rflTouchBound === "1") return;
@@ -1123,7 +1429,7 @@
           key: "detroitTier",
           sector: "detroit",
           title: "Marcus Prime '313 Interceptor",
-          sub: "6-Tier Grid Rig (Tier " + up.detroitTier + "/6)",
+          sub: "Tier " + up.detroitTier + "/6 • " + getSixTierPalette("detroit", up.detroitTier).label + " + Heavy Torpedo Pods",
           cur: up.detroitTier,
           max: 6,
           ptsCost: cDetroit.pts,
@@ -1133,7 +1439,7 @@
           key: "wakanTier",
           sector: "wakan",
           title: "Wakan Sub • Trench Rig",
-          sub: "6-Tier Deep & Overclock Hull (Tier " + up.wakanTier + "/6)",
+          sub: "Tier " + up.wakanTier + "/6 • " + getSixTierPalette("wakan", up.wakanTier).label + " Hull",
           cur: up.wakanTier,
           max: 6,
           ptsCost: cWakan.pts,
@@ -1143,7 +1449,7 @@
           key: "fleetTier",
           sector: "fleet",
           title: "Vanguard Starfleet Wing",
-          sub: "6-Tier Strike & Sovereign Fleet (Tier " + up.fleetTier + "/6)",
+          sub: "Tier " + up.fleetTier + "/6 • " + getSixTierPalette("fleet", up.fleetTier).label + " Wing",
           cur: up.fleetTier,
           max: 6,
           ptsCost: cFleet.pts,
@@ -1180,6 +1486,9 @@
         const preview = document.createElement("div");
         preview.className = "rfl-up-preview";
         if (item.sector) {
+          const pal = getSixTierPalette(item.sector, item.cur);
+          preview.style.borderColor = pal.trim;
+          preview.style.boxShadow = "inset 0 0 10px " + pal.trim + "55";
           const customImg = CUSTOM_SPRITES[item.sector];
           const img = document.createElement("img");
           if (customImg && customImg.complete && customImg.naturalWidth > 0) {
@@ -1747,6 +2056,7 @@
     injectUpgradeShopUI();
     applyBrawlerLayoutPolish();
     installBridgeWalkieTalkieGuard();
+    installShieldControlListener();
   }
 
   if (document.readyState === "loading") {
@@ -1764,7 +2074,7 @@
 
   window.navigateHubRoute = navigateHubRoute;
   window.RFLBridge = {
-    version: "3.6.4",
+    version: "3.8.0",
     getRootPrefix: getRootPrefix,
     navigate: navigateHubRoute,
     syncWallet: syncBridgeWallet,
@@ -1797,6 +2107,9 @@
     drawBrawlerFighter: drawBrawlerFighter,
     mountBrawlerHook: mountBrawlerFighterBar,
     renderFighterPortrait: renderFighterPortraitCanvas,
+    triggerShield: triggerMarcusShield,
+    isShieldActive: isMarcusShieldActive,
+    drawShieldDome: drawMarcusShieldDome,
     sprites: SPRITE_ATLAS,
     drawCraft: drawCraft
   };
