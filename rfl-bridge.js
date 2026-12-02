@@ -7,6 +7,15 @@
   const BRAWLER_DEPLOY_COST_PTS = 15000;
   const BRAWLER_DEPLOY_COST_ORE = 500;
 
+  const GOLDEN_CLOCK_SPRITE_FILE = "1796235190972(9).png";
+  const GOLDEN_CLOCK_COLS = 3;
+  const GOLDEN_CLOCK_ROWS = 3;
+  const GOLDEN_CLOCK_SISTERS = [
+    { id: "louetta", label: "Louetta", row: 0 },
+    { id: "inez", label: "Inez", row: 1 },
+    { id: "tweeetMarie", label: "Tweeet Marie", row: 2 }
+  ];
+
   const CUSTOM_SPRITE_FILES = {
     detroit: "marcus-prime-313-helix.png",
     wakan: "wakan-sub-side-helix.png",
@@ -206,8 +215,231 @@
     activeBossBySector: {},
     bossIndexBySector: { detroit: 0, wakan: 0, fleet: 0 },
     lastBossAnnounceAt: { detroit: 0, wakan: 0, fleet: 0 },
-    wakanStage: "rigs_1" // rigs_1 -> raider_swarms -> rigs_2 -> boss_ship
+    wakanStage: "rigs_1"
   };
+
+  // --- Golden Clock 3x3 Sprite Sheet Loader & Background Cleaner ---
+  const goldenClockState = {
+    rawImg: null,
+    cleanedCanvas: null,
+    ready: false,
+    activePoseCol: 0, // 0 = idle, 1 = walk, 2 = action (gear / watch / wave)
+    actionTimer: null
+  };
+
+  function buildTransparentGoldenClockSheet(img) {
+    try {
+      const off = document.createElement("canvas");
+      off.width = img.naturalWidth;
+      off.height = img.naturalHeight;
+      const octx = off.getContext("2d");
+      octx.drawImage(img, 0, 0);
+
+      const imgData = octx.getImageData(0, 0, off.width, off.height);
+      const px = imgData.data;
+
+      // Knock out near-white background pixels so characters sit cleanly over any scene
+      for (let i = 0; i < px.length; i += 4) {
+        if (px[i] > 240 && px[i + 1] > 240 && px[i + 2] > 240) {
+          px[i + 3] = 0;
+        }
+      }
+
+      octx.putImageData(imgData, 0, 0);
+      return off;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function initGoldenClockSprites() {
+    if (goldenClockState.rawImg) return;
+    const prefix = getRootPrefix();
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.src = prefix + GOLDEN_CLOCK_SPRITE_FILE;
+
+    img.onload = function () {
+      goldenClockState.cleanedCanvas = buildTransparentGoldenClockSheet(img);
+      goldenClockState.ready = true;
+      renderGoldenClockRosterOverlay();
+      try {
+        window.dispatchEvent(
+          new CustomEvent("rfl:goldenClockSpritesReady", {
+            detail: { src: img.src, cols: GOLDEN_CLOCK_COLS, rows: GOLDEN_CLOCK_ROWS }
+          })
+        );
+      } catch (e) {}
+    };
+
+    img.onerror = function () {
+      // Fallback to root-relative path if needed
+      if (img.src.indexOf("/" + GOLDEN_CLOCK_SPRITE_FILE) === -1) {
+        img.src = GOLDEN_CLOCK_SPRITE_FILE;
+      }
+    };
+
+    goldenClockState.rawImg = img;
+  }
+
+  function drawGoldenClockSprite(ctx, row, col, dx, dy, dw, dh) {
+    if (!ctx) return false;
+    initGoldenClockSprites();
+    const src = goldenClockState.cleanedCanvas || goldenClockState.rawImg;
+    if (!src) return false;
+
+    const sw = src.width || src.naturalWidth;
+    const sh = src.height || src.naturalHeight;
+    if (!sw || !sh) return false;
+
+    const r = Math.min(GOLDEN_CLOCK_ROWS - 1, Math.max(0, row || 0));
+    const c = Math.min(GOLDEN_CLOCK_COLS - 1, Math.max(0, col || 0));
+    const cw = sw / GOLDEN_CLOCK_COLS;
+    const ch = sh / GOLDEN_CLOCK_ROWS;
+
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(src, c * cw, r * ch, cw, ch, dx, dy, dw, dh);
+    ctx.restore();
+    return true;
+  }
+
+  function drawGoldenClockSister(ctx, sisterKeyOrRow, poseCol, dx, dy, dw, dh) {
+    let row = 0;
+    if (typeof sisterKeyOrRow === "number") {
+      row = sisterKeyOrRow;
+    } else {
+      const match = GOLDEN_CLOCK_SISTERS.find(function (s) {
+        return s.id === sisterKeyOrRow || s.label.toLowerCase() === String(sisterKeyOrRow || "").toLowerCase();
+      });
+      row = match ? match.row : 0;
+    }
+    return drawGoldenClockSprite(ctx, row, poseCol, dx, dy, dw, dh);
+  }
+
+  function triggerGoldenClockPose(poseCol, durationMs) {
+    goldenClockState.activePoseCol = poseCol;
+    clearTimeout(goldenClockState.actionTimer);
+    renderGoldenClockRosterOverlay();
+    if (poseCol !== 0) {
+      goldenClockState.actionTimer = setTimeout(function () {
+        goldenClockState.activePoseCol = 0;
+        renderGoldenClockRosterOverlay();
+      }, durationMs || 1800);
+    }
+  }
+
+  function isGoldenClockContextActive() {
+    const bodyText = document.body && document.body.innerText ? document.body.innerText : "";
+    return (
+      bodyText.indexOf("The Sisters of the Golden Clock") !== -1 ||
+      bodyText.indexOf("Little Louetta") !== -1 ||
+      bodyText.indexOf("Search Bush / Time-Warp at Tree") !== -1 ||
+      (bodyText.indexOf("Louetta") !== -1 && bodyText.indexOf("Inez") !== -1)
+    );
+  }
+
+  function findGoldenClockSceneContainer() {
+    const candidates = document.querySelectorAll("div,section,canvas");
+    for (let i = 0; i < candidates.length; i++) {
+      const el = candidates[i];
+      if (el.id === "rfl-golden-clock-sprite-layer") continue;
+      const rect = el.getBoundingClientRect ? el.getBoundingClientRect() : null;
+      if (!rect || rect.width < 180 || rect.height < 110 || rect.height > 460) continue;
+      const txt = el.innerText || "";
+      if (
+        (txt.indexOf("Louetta") !== -1 && txt.indexOf("Inez") !== -1) ||
+        (el.tagName === "CANVAS" && isGoldenClockContextActive())
+      ) {
+        return el.tagName === "CANVAS" ? el.parentElement : el;
+      }
+    }
+    return null;
+  }
+
+  function renderGoldenClockRosterOverlay() {
+    if (!isGoldenClockContextActive()) return;
+    initGoldenClockSprites();
+
+    let layer = document.getElementById("rfl-golden-clock-sprite-layer");
+    const host = findGoldenClockSceneContainer();
+
+    if (!layer && host) {
+      const computedPos = window.getComputedStyle(host).position;
+      if (!computedPos || computedPos === "static") {
+        host.style.position = "relative";
+      }
+      layer = document.createElement("canvas");
+      layer.id = "rfl-golden-clock-sprite-layer";
+      layer.style.cssText =
+        "position:absolute;left:50%;top:54%;transform:translate(-50%,-50%);width:86%;max-width:340px;height:84px;pointer-events:none;z-index:25";
+      host.appendChild(layer);
+    }
+
+    if (!layer) return;
+    const src = goldenClockState.cleanedCanvas || goldenClockState.rawImg;
+    if (!src || !(src.width || src.naturalWidth)) return;
+
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const cssW = 320;
+    const cssH = 84;
+    if (layer.width !== cssW * dpr || layer.height !== cssH * dpr) {
+      layer.width = cssW * dpr;
+      layer.height = cssH * dpr;
+    }
+
+    const ctx = layer.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, cssW, cssH);
+
+    const slotW = cssW / GOLDEN_CLOCK_SISTERS.length;
+    const spriteH = 56;
+    const spriteW = 56;
+
+    GOLDEN_CLOCK_SISTERS.forEach(function (sister, idx) {
+      const cx = slotW * idx + slotW / 2;
+      const sy = 6;
+      const sx = cx - spriteW / 2;
+      drawGoldenClockSister(ctx, sister.row, goldenClockState.activePoseCol, sx, sy, spriteW, spriteH);
+
+      ctx.font = "800 10px system-ui, -apple-system, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillStyle = "rgba(9, 13, 22, 0.82)";
+      ctx.fillRect(cx - 32, sy + spriteH + 2, 64, 14);
+      ctx.fillStyle = "#fef08a";
+      ctx.fillText(sister.label, cx, sy + spriteH + 12);
+    });
+  }
+
+  function installGoldenClockSpriteHook() {
+    initGoldenClockSprites();
+    renderGoldenClockRosterOverlay();
+
+    document.addEventListener(
+      "click",
+      function (ev) {
+        const target =
+          ev.target && ev.target.closest ? ev.target.closest("button,[role='button'],.btn") : ev.target;
+        if (!target) return;
+        const label = (target.textContent || "").toLowerCase();
+        if (label.indexOf("bush") !== -1 || label.indexOf("search") !== -1) {
+          triggerGoldenClockPose(1, 1400);
+        } else if (label.indexOf("warp") !== -1 || label.indexOf("era") !== -1) {
+          triggerGoldenClockPose(2, 2200);
+        }
+        setTimeout(renderGoldenClockRosterOverlay, 120);
+      },
+      true
+    );
+
+    const observer = new MutationObserver(function () {
+      renderGoldenClockRosterOverlay();
+    });
+    if (document.body) {
+      observer.observe(document.body, { childList: true, subtree: true });
+    }
+  }
+  // --- End Golden Clock Sprite Integration ---
 
   function getWakanEscalationStage() {
     return marcusShieldState.wakanStage;
@@ -927,7 +1159,6 @@
       }
     }
 
-    // Star Fleet: Aegis Shield & Thruster Overdrive around the Vanguard Starship
     if (sector === "fleet") {
       const aegisActive = Date.now() < marcusShieldState.aegisUntil;
       if (aegisActive) {
@@ -1012,6 +1243,9 @@
   SPRITE_ATLAS.drawCraft = function (ctx, sector, x, y, width, height, tier) {
     return drawCraft(ctx, sector, x, y, width, height, tier);
   };
+  SPRITE_ATLAS.goldenClock = goldenClockState;
+  SPRITE_ATLAS.drawGoldenClockSprite = drawGoldenClockSprite;
+  SPRITE_ATLAS.drawGoldenClockSister = drawGoldenClockSister;
   window.RFLSprites = SPRITE_ATLAS;
 
   function injectSlickBanterIntoWalkieBox(lineText) {
@@ -2159,6 +2393,7 @@
 
   function bootBridgeEnhancements() {
     syncBridgeWallet(0, 0, 0);
+    installGoldenClockSpriteHook();
     scanAndEnhanceCanvases();
     injectUpgradeShopUI();
     applyBrawlerLayoutPolish();
@@ -2181,7 +2416,7 @@
 
   window.navigateHubRoute = navigateHubRoute;
   window.RFLBridge = {
-    version: "3.16.0",
+    version: "3.16.1",
     getRootPrefix: getRootPrefix,
     navigate: navigateHubRoute,
     syncWallet: syncBridgeWallet,
@@ -2224,6 +2459,17 @@
     drawSyndicateBoss: drawSyndicateBossCraft,
     getWakanStage: getWakanEscalationStage,
     advanceWakanStage: advanceWakanEscalationStage,
+    getGoldenClockSpriteSheet: function () {
+      initGoldenClockSprites();
+      return goldenClockState.cleanedCanvas || goldenClockState.rawImg;
+    },
+    isGoldenClockSpriteReady: function () {
+      return goldenClockState.ready;
+    },
+    drawGoldenClockSprite: drawGoldenClockSprite,
+    drawGoldenClockSister: drawGoldenClockSister,
+    triggerGoldenClockPose: triggerGoldenClockPose,
+    refreshGoldenClockSprites: renderGoldenClockRosterOverlay,
     sprites: SPRITE_ATLAS,
     drawCraft: drawCraft
   };
