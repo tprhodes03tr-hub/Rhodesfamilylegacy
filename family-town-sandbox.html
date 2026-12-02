@@ -386,21 +386,36 @@
             </div>
         </div>
 
-        <!-- PORTAL 4: SISTERS OF THE GOLDEN CLOCK PANEL (ENDLESS TIME-SLIP ERAS) -->
+        <!-- PORTAL 4: SISTERS OF THE GOLDEN CLOCK PANEL (LEADER SWITCHER + SINGLE UNIFIED CONTROL) -->
         <div id="panel-CLOCK" class="hidden w-full bg-slate-900/95 border border-indigo-500/50 rounded-xl p-2.5 flex flex-col gap-2 text-xs">
             <div class="flex justify-between items-center flex-wrap gap-1">
                 <span class="font-bold text-indigo-300" id="clock-era-title">🕰️ Era 1: 1880 Pine Bluff Settlement (Morning)</span>
-                <span class="text-sky-300 font-bold">
-                    ⚙️ Gears: <span id="clock-gears">0</span>/3 | 🌳 <span id="clock-tree-status">Search 3 Bushes</span>
+                <span class="text-amber-300 font-bold">
+                    ⚙️ Gears &amp; 🗝️ Keys: <span id="clock-gears">0</span>/3 | 🌳 <span id="clock-tree-status">Search 3 Bushes</span>
                 </span>
             </div>
-            <div id="clock-dialogue-box" class="bg-slate-950 border border-indigo-500/30 rounded-lg p-2 text-[11px] text-slate-200">
-                "Luetta: 'Inez, Tweet Marie, let's search the golden morning bushes for hidden clock pieces, then warp at the Golden Tree for endless time-slip adventures!'"
+
+            <!-- Sister Leader Selector (Pick who leads while the other two follow behind) -->
+            <div class="flex items-center justify-between gap-1.5 bg-slate-950/90 border border-amber-500/35 rounded-lg p-1.5 flex-wrap">
+                <span class="text-[11px] font-bold text-amber-300 px-1">👑 Choose Leader (Sisters Follow):</span>
+                <div class="flex gap-1.5 flex-wrap">
+                    <button onclick="setClockLeader('louetta')" id="leader-btn-louetta" class="bg-amber-600 border border-amber-300 text-slate-950 font-bold px-2.5 py-1 rounded-lg text-[11px] transition-all">
+                        👑 Little Luetta
+                    </button>
+                    <button onclick="setClockLeader('inez')" id="leader-btn-inez" class="bg-slate-800 border border-slate-600 text-slate-200 hover:bg-slate-700 font-bold px-2.5 py-1 rounded-lg text-[11px] transition-all">
+                        Aunt Anais (Inez)
+                    </button>
+                    <button onclick="setClockLeader('marie')" id="leader-btn-marie" class="bg-slate-800 border border-slate-600 text-slate-200 hover:bg-slate-700 font-bold px-2.5 py-1 rounded-lg text-[11px] transition-all">
+                        Aunt Tweet Marie
+                    </button>
+                </div>
             </div>
+
+            <div id="clock-dialogue-box" class="bg-slate-950 border border-indigo-500/30 rounded-lg p-2 text-[11px] text-slate-200">
+                "Luetta: 'Anais, Tweet Marie, follow me! Spot the glowing clock gears and golden keys inside the bushes, then warp at the Golden Tree!'"
+            </div>
+
             <div class="flex flex-wrap gap-2">
-                <button onclick="performClockAction()" class="bg-indigo-600 hover:bg-indigo-500 text-white font-bold px-3.5 py-1.5 rounded-xl text-xs">
-                    🔍 Search Bush / Time-Warp at Tree
-                </button>
                 <button onclick="continueClockEndlessEra()" class="bg-amber-600 hover:bg-amber-500 text-slate-950 font-bold px-3.5 py-1.5 rounded-xl text-xs">
                     ⏳ Next Era Adventure
                 </button>
@@ -416,7 +431,7 @@
             <div id="room-job-buttons" class="flex flex-wrap gap-2"></div>
         </div>
 
-        <!-- On-Screen D-Pad Controls (Portals 1, 2, 3 & 4) -->
+        <!-- Unified On-Screen D-Pad & Single Center Action Control (Portals 1, 2, 3 & 4) -->
         <div id="dpad-controls" class="hidden flex flex-col items-center gap-1 w-full my-0.5">
             <button onpointerdown="keys.up=true; clearManualWalkTargets(); event.preventDefault();" onpointerup="keys.up=false;" onpointerleave="keys.up=false;" onpointercancel="keys.up=false;" id="dpad-up-btn" class="bg-slate-800 border border-amber-500/50 text-amber-400 w-16 h-10 rounded-xl font-bold text-base active:bg-amber-600 active:text-slate-950 shadow-lg">⬆️</button>
             <div class="flex justify-center gap-3 w-full max-w-xs">
@@ -716,12 +731,12 @@
         dnaTreeImg.src = 'packed-marrow-tree.png';
 
         // --- GOLDEN CLOCK 3x3 SPRITE SHEET (25334.png) ---
-        // Row 0: Louetta     (0=Idle, 1=Walk, 2=Special/Gear)
-        // Row 1: Inez        (0=Idle, 1=Walk, 2=Special/Pocket Watch)
-        // Row 2: Tweet Marie (0=Idle, 1=Walk, 2=Special/Joyful)
+        // Row 0: Little Luetta    (0=Idle, 1=Walk, 2=Special/Gear)
+        // Row 1: Aunt Anais/Inez  (0=Idle, 1=Walk, 2=Special/Pocket Watch)
+        // Row 2: Aunt Tweet Marie (0=Idle, 1=Walk, 2=Special/Joyful)
         const GOLDEN_CLOCK_ROSTER = {
             louetta: { row: 0, label: 'Luetta',      poses: { idle: 0, walk: 1, special: 2 } },
-            inez:    { row: 1, label: 'Inez',        poses: { idle: 0, walk: 1, special: 2 } },
+            inez:    { row: 1, label: 'Anais',       poses: { idle: 0, walk: 1, special: 2 } },
             marie:   { row: 2, label: 'Tweet Marie', poses: { idle: 0, walk: 1, special: 2 } }
         };
 
@@ -783,11 +798,20 @@
                 isReady() {
                     return ready && img.naturalWidth > 0 && img.naturalHeight > 0;
                 },
-                drawSisterSprite(targetCtx, charKey, poseKey, centerX, groundAnchorY, isMoving) {
-                    if (!this.isReady()) return false;
+                drawSisterSprite(targetCtx, charKey, poseKey, centerX, groundAnchorY, isMoving, isLeader = false, facingDir = 1) {
                     const spec = GOLDEN_CLOCK_ROSTER[charKey] || GOLDEN_CLOCK_ROSTER.louetta;
-                    let col = spec.poses[poseKey] ?? 0;
+                    const stepBob = isMoving
+                        ? Math.abs(Math.sin(Date.now() * 0.012)) * -4
+                        : Math.sin(Date.now() * 0.003) * 1;
 
+                    // Fallback to stylized vector character if 25334.png has not loaded yet
+                    if (!this.isReady()) {
+                        const fallbackColors = { louetta: '#f59e0b', inez: '#38bdf8', marie: '#ec4899' };
+                        drawAfricanAmericanAvatar(centerX, groundAnchorY - 26, isMoving, (isLeader ? '👑 ' : '') + spec.label, fallbackColors[charKey] || '#f59e0b');
+                        return false;
+                    }
+
+                    let col = spec.poses[poseKey] ?? 0;
                     if (poseKey === 'walk' && isMoving) {
                         col = Math.floor(Date.now() / 210) % 2 === 0 ? 1 : 0;
                     }
@@ -795,25 +819,46 @@
                     const cellCanvas = buildKeyedCell(spec.row, col);
                     if (!cellCanvas) return false;
 
-                    const stepBob = isMoving
-                        ? Math.abs(Math.sin(Date.now() * 0.012)) * -4
-                        : Math.sin(Date.now() * 0.003) * 1;
-
-                    const drawH = 60;
+                    const drawH = isLeader ? 64 : 58;
                     const aspect = cellCanvas.width / cellCanvas.height;
                     const drawW = Math.round(drawH * aspect);
                     const dx = Math.round(centerX - drawW / 2);
                     const dy = Math.round(groundAnchorY - drawH + stepBob);
 
                     targetCtx.save();
-                    targetCtx.drawImage(cellCanvas, dx, dy, drawW, drawH);
 
-                    targetCtx.fillStyle = 'rgba(15, 23, 42, 0.88)';
-                    targetCtx.fillRect(centerX - 28, dy - 13, 56, 11);
-                    targetCtx.fillStyle = '#fef08a';
+                    // Soft ground shadow
+                    targetCtx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+                    targetCtx.beginPath();
+                    targetCtx.ellipse(centerX, groundAnchorY + 1, 14, 3.5, 0, 0, Math.PI * 2);
+                    targetCtx.fill();
+
+                    // Flip horizontally when walking left
+                    if (facingDir < 0) {
+                        targetCtx.translate(centerX, 0);
+                        targetCtx.scale(-1, 1);
+                        targetCtx.drawImage(cellCanvas, -drawW / 2, dy, drawW, drawH);
+                    } else {
+                        targetCtx.drawImage(cellCanvas, dx, dy, drawW, drawH);
+                    }
+
+                    targetCtx.restore();
+
+                    // Nameplate (with Crown badge for active leader)
+                    targetCtx.save();
+                    const tagText = (isLeader ? '👑 ' : '') + spec.label;
                     targetCtx.font = 'bold 8px sans-serif';
+                    const tagW = Math.max(54, targetCtx.measureText(tagText).width + 10);
+                    targetCtx.fillStyle = isLeader ? 'rgba(120, 53, 15, 0.94)' : 'rgba(15, 23, 42, 0.86)';
+                    targetCtx.strokeStyle = isLeader ? '#fbbf24' : 'rgba(148, 163, 184, 0.45)';
+                    targetCtx.lineWidth = isLeader ? 1.3 : 0.8;
+                    targetCtx.beginPath();
+                    targetCtx.roundRect(centerX - tagW / 2, dy - 14, tagW, 12, 4);
+                    targetCtx.fill();
+                    targetCtx.stroke();
+                    targetCtx.fillStyle = isLeader ? '#fef08a' : '#e2e8f0';
                     targetCtx.textAlign = 'center';
-                    targetCtx.fillText(spec.label, centerX, dy - 4);
+                    targetCtx.fillText(tagText, centerX, dy - 5);
                     targetCtx.restore();
                     return true;
                 }
@@ -1436,17 +1481,54 @@
         let clockState = {
             eraIndex: 0,
             gears: 0,
-            x: 110,
+            leader: 'louetta',
+            facing: 1,
+            x: 135,
+            followerPositions: {
+                louetta: 135,
+                inez: 98,
+                marie: 64
+            },
             targetX: null,
             treeReady: false,
             celebrateTimer: 0,
-            dialogue: "Luetta: 'Inez, Tweet Marie, let's search the bushes for hidden clock pieces!'",
+            dialogue: "Luetta: 'Anais, Tweet Marie, follow me! Spot the glowing clock gears and golden keys inside the bushes, then warp at the Golden Tree!'",
             bushes: [
-                { x: 120, searched: false },
-                { x: 305, searched: false },
-                { x: 410, searched: false }
+                { x: 115, searched: false, itemType: 'gear', itemIcon: '⚙️', itemLabel: 'Clock Gear' },
+                { x: 305, searched: false, itemType: 'key',  itemIcon: '🗝️', itemLabel: 'Golden Key' },
+                { x: 415, searched: false, itemType: 'gear', itemIcon: '⚙️', itemLabel: 'Clock Gear' }
             ]
         };
+
+        function setClockLeader(sisterKey) {
+            if (!GOLDEN_CLOCK_ROSTER[sisterKey]) return;
+            clockState.leader = sisterKey;
+            // Sync leader position cleanly so switching leaders feels immediate
+            clockState.x = clockState.followerPositions[sisterKey] ?? clockState.x;
+            clockState.targetX = null;
+
+            const labels = {
+                louetta: 'Little Luetta',
+                inez: 'Aunt Anais (Inez)',
+                marie: 'Aunt Tweet Marie'
+            };
+
+            ['louetta', 'inez', 'marie'].forEach(k => {
+                const btn = document.getElementById('leader-btn-' + k);
+                if (!btn) return;
+                if (k === sisterKey) {
+                    btn.className = 'bg-amber-600 border border-amber-300 text-slate-950 font-bold px-2.5 py-1 rounded-lg text-[11px] transition-all shadow-md';
+                } else {
+                    btn.className = 'bg-slate-800 border border-slate-600 text-slate-200 hover:bg-slate-700 font-bold px-2.5 py-1 rounded-lg text-[11px] transition-all';
+                }
+            });
+
+            playSound('bell');
+            spawnFloatingLabel(clockState.x, 152, `👑 ${labels[sisterKey]} Leads!`, '#fef08a');
+            clockState.dialogue = `👑 ${labels[sisterKey]} is now leading the sisters! The other two follow right behind.`;
+            sayVoice(`${labels[sisterKey]} is now taking the lead!`);
+            updateClockUI();
+        }
 
         function continueClockEndlessEra() {
             if (window.RFLChildBookRewards) {
@@ -1457,13 +1539,24 @@
             clockState.treeReady = false;
             clockState.celebrateTimer = 45;
             clockState.targetX = null;
-            clockState.bushes.forEach(b => b.searched = false);
+            clockState.bushes.forEach((b, idx) => {
+                b.searched = false;
+                if ((clockState.eraIndex + idx) % 2 === 1) {
+                    b.itemType = 'key';
+                    b.itemIcon = '🗝️';
+                    b.itemLabel = 'Golden Key';
+                } else {
+                    b.itemType = 'gear';
+                    b.itemIcon = '⚙️';
+                    b.itemLabel = 'Clock Gear';
+                }
+            });
             game.knowledge += 20;
             if (window.RFLNexusBridge) window.RFLNexusBridge.addPoints(25);
             playSound('warp');
             const nextEra = getClockEraDisplay();
             spawnFloatingLabel(240, 125, `⏳ ${nextEra.title.replace('🕰️ ', '')}`, '#fef08a');
-            clockState.dialogue = `🕰️ ${nextEra.title}! Search the 3 bushes to charge the Golden Tree for another time-warp!`;
+            clockState.dialogue = `🕰️ ${nextEra.title}! Search the 3 bushes for clock gears & golden keys to charge the Golden Tree!`;
             sayVoice(`${nextEra.title}! Search the three bushes to keep time-traveling.`);
             updateHUD();
             updateClockUI();
@@ -1596,6 +1689,16 @@
                     fannieState.targetX = Math.max(40, Math.min(435, tappedItem ? tappedItem.x : tapX));
                 }
             } else if (game.portal === 'CLOCK') {
+                // Tapping a sister on the canvas promotes her to leader!
+                if (tapY > 155 && tapY < 245) {
+                    for (const sKey of ['louetta', 'inez', 'marie']) {
+                        if (sKey !== clockState.leader && Math.abs(tapX - clockState.followerPositions[sKey]) < 22) {
+                            setClockLeader(sKey);
+                            return;
+                        }
+                    }
+                }
+
                 if (clockState.treeReady && Math.abs(tapX - 240) < 70) {
                     if (Math.abs(clockState.x - 240) < 78) {
                         performClockAction();
@@ -1610,7 +1713,7 @@
                         tappedBush = b;
                     }
                 });
-                if (tappedBush && Math.abs(clockState.x - tappedBush.x) < 50) {
+                if (tappedBush && Math.abs(clockState.x - tappedBush.x) < 54) {
                     performClockAction();
                 } else {
                     clockState.targetX = Math.max(45, Math.min(435, tappedBush ? tappedBush.x : tapX));
@@ -2222,10 +2325,10 @@
                 document.getElementById('dpad-controls').classList.remove('hidden');
                 if (upBtn) upBtn.classList.add('hidden');
                 if (downBtn) downBtn.classList.add('hidden');
-                if (centerBtn) centerBtn.innerText = '🔍 Search / Warp';
+                if (centerBtn) centerBtn.innerText = '🔍 Search / Time-Warp';
                 updateClockUI();
-                setDialogue("🕰️ The Sisters of the Golden Clock: Tap bushes or the Golden Tree for endless time-slip adventures!");
-                sayVoice("Welcome to the Sisters of the Golden Clock!");
+                setDialogue("🕰️ The Sisters of the Golden Clock: Pick who leads, search bushes for clock gears & golden keys, and warp at the Golden Tree!");
+                sayVoice("Welcome to the Sisters of the Golden Clock! Pick who leads and search the bushes for clock pieces and golden keys.");
             }
         }
 
@@ -2473,49 +2576,62 @@
                 ? "Tap Golden Tree to Warp!"
                 : "Search 3 Bushes";
             document.getElementById('clock-dialogue-box').innerText = clockState.dialogue;
+            const centerBtn = document.getElementById('center-action-btn');
+            if (centerBtn && game.portal === 'CLOCK') {
+                centerBtn.innerText = clockState.treeReady ? '⏳ Warp at Golden Tree' : '🔍 Search Bush';
+            }
         }
 
         function resetClockAdventure() {
             clockState.eraIndex = 0;
             clockState.gears = 0;
-            clockState.x = 110;
+            clockState.x = 135;
+            clockState.facing = 1;
+            clockState.followerPositions = { louetta: 135, inez: 98, marie: 64 };
             clockState.targetX = null;
             clockState.treeReady = false;
             clockState.celebrateTimer = 0;
-            clockState.bushes.forEach(b => b.searched = false);
-            clockState.dialogue = "Luetta: 'Inez, Tweet Marie, let's search the bushes for hidden clock pieces!'";
+            clockState.bushes = [
+                { x: 115, searched: false, itemType: 'gear', itemIcon: '⚙️', itemLabel: 'Clock Gear' },
+                { x: 305, searched: false, itemType: 'key',  itemIcon: '🗝️', itemLabel: 'Golden Key' },
+                { x: 415, searched: false, itemType: 'gear', itemIcon: '⚙️', itemLabel: 'Clock Gear' }
+            ];
+            clockState.dialogue = "Luetta: 'Anais, Tweet Marie, follow me! Spot the glowing clock gears and golden keys inside the bushes!'";
             playSound('bell');
             updateClockUI();
         }
 
         function performClockAction() {
+            const leaderName = GOLDEN_CLOCK_ROSTER[clockState.leader]?.label || 'Luetta';
+
             if (clockState.gears < 3) {
                 let found = false;
                 clockState.bushes.forEach(bush => {
-                    if (!bush.searched && Math.abs(clockState.x - bush.x) < 50) {
+                    if (!bush.searched && Math.abs(clockState.x - bush.x) < 54) {
                         bush.searched = true;
                         clockState.gears++;
                         found = true;
                         game.knowledge += 15;
+                        if (bush.itemType === 'key') game.coins += 25;
                         if (window.RFLNexusBridge) window.RFLNexusBridge.addPoints(20);
                         playSound('gear');
-                        spawnParticles(bush.x, 215, '#38bdf8', '⚙️');
-                        spawnFloatingLabel(bush.x, 190, `⚙️ Clock Gear ${clockState.gears}/3!`, '#38bdf8');
+                        spawnParticles(bush.x, 215, '#fbbf24', bush.itemIcon);
+                        spawnFloatingLabel(bush.x, 188, `${bush.itemIcon} ${bush.itemLabel} (${clockState.gears}/3)!`, '#fef08a');
 
                         if (clockState.gears === 1) {
-                            clockState.dialogue = "Inez: 'I found a golden clock gear hidden inside this bush! Good teamwork, sisters.'";
+                            clockState.dialogue = `${leaderName}: 'Found a ${bush.itemLabel} tucked inside this bush! Good teamwork, sisters.'`;
                         } else if (clockState.gears === 2) {
-                            clockState.dialogue = "Tweet Marie: 'Found the second clock piece! One more bush to search.'";
+                            clockState.dialogue = `${leaderName}: 'We found the ${bush.itemLabel}! One more bush left to search.'`;
                         } else if (clockState.gears === 3) {
                             clockState.treeReady = true;
                             spawnFloatingLabel(240, 120, '🌳 Golden Tree Ready to Warp!', '#fef08a');
-                            clockState.dialogue = "Luetta: 'We have all 3 pieces! Tap the Golden Tree in the center to warp to the next era!'";
+                            clockState.dialogue = `${leaderName}: 'We have all 3 clock gears & golden keys! Walk to the Golden Tree and press Warp!'`;
                         }
                         sayVoice(clockState.dialogue);
                     }
                 });
                 if (!found) {
-                    clockState.dialogue = "💡 Walk closer to a green bush (or tap it directly), then tap Search Bush / Time-Warp!";
+                    clockState.dialogue = "💡 Walk closer to a bush with a glowing gear or golden key (or tap it directly), then press Search Bush!";
                 }
             } else if (clockState.treeReady && Math.abs(clockState.x - 240) < 78) {
                 if (window.RFLChildBookRewards) {
@@ -2527,7 +2643,18 @@
                 clockState.gears = 0;
                 clockState.treeReady = false;
                 clockState.celebrateTimer = 45;
-                clockState.bushes.forEach(b => b.searched = false);
+                clockState.bushes.forEach((b, idx) => {
+                    b.searched = false;
+                    if ((clockState.eraIndex + idx) % 2 === 1) {
+                        b.itemType = 'key';
+                        b.itemIcon = '🗝️';
+                        b.itemLabel = 'Golden Key';
+                    } else {
+                        b.itemType = 'gear';
+                        b.itemIcon = '⚙️';
+                        b.itemLabel = 'Clock Gear';
+                    }
+                });
                 game.knowledge += 30;
                 game.coins += 75;
                 if (window.RFLNexusBridge) window.RFLNexusBridge.addPoints(50);
@@ -2537,8 +2664,8 @@
                 clockState.dialogue = `🏆 Era Victory! ${completedEra.lesson} Now in ${nextEra.title}—search the 3 bushes to warp again!`;
                 sayVoice(`Era complete! Welcome to ${nextEra.title}.`);
             } else {
-                clockState.dialogue = "🌳 Tap or walk to the Golden Tree in the center of the screen to time-warp!";
-                sayVoice("Tap the Golden Tree in the center to time warp.");
+                clockState.dialogue = "🌳 Walk to the Golden Tree in the center and press Warp at Golden Tree!";
+                sayVoice("Walk to the Golden Tree in the center to time warp.");
             }
             updateHUD();
             updateClockUI();
@@ -2712,8 +2839,8 @@
             }
             if (game.schoolMode === '123S') {
                 return [
-                    { q: "123 Counting: Count the sisters in the Golden Clock—how many?", correct: "3", wrong: "7", tip: "1, 2, 3—Luetta, Inez, and Tweet Marie!" },
-                    { q: "123 Counting: How many bushes hold clock gears in Era 1?", correct: "3", wrong: "9", tip: "Three bushes hold the three golden clock gears!" },
+                    { q: "123 Counting: Count the sisters in the Golden Clock—how many?", correct: "3", wrong: "7", tip: "1, 2, 3—Luetta, Anais, and Tweet Marie!" },
+                    { q: "123 Counting: How many bushes hold clock gears & keys in Era 1?", correct: "3", wrong: "9", tip: "Three bushes hold the three golden clock pieces!" },
                     { q: "123 Counting: If you gather 4 eggs and 2 more eggs, how many?", correct: "6", wrong: "2", tip: "4 plus 2 equals 6 fresh barn eggs!" }
                 ];
             }
@@ -3424,7 +3551,8 @@
             ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
             ctx.fill();
 
-            const isGirl = (label === 'Fannie May' || label === 'Luetta' || label === 'Inez' || label === 'Tweet Marie');
+            const cleanName = label.replace('👑 ', '');
+            const isGirl = (cleanName === 'Fannie May' || cleanName === 'Luetta' || cleanName === 'Anais' || cleanName === 'Inez' || cleanName === 'Tweet Marie');
 
             ctx.strokeStyle = isGirl ? '#7c4a3a' : '#1e293b';
             ctx.lineWidth = 3.6;
@@ -3501,7 +3629,7 @@
             ctx.arc(0, -15.5 + bounce, 7.5, Math.PI, 0);
             ctx.fill();
 
-            if (label === 'Fannie May') {
+            if (cleanName === 'Fannie May') {
                 ctx.fillStyle = '#111827';
                 ctx.beginPath();
                 ctx.arc(-7.5, -15 + bounce, 3.3, 0, Math.PI * 2);
@@ -3512,10 +3640,10 @@
                 ctx.arc(-6, -16 + bounce, 1.8, 0, Math.PI * 2);
                 ctx.arc(6, -16 + bounce, 1.8, 0, Math.PI * 2);
                 ctx.fill();
-            } else if (label === 'Luetta' || label === 'Inez' || label === 'Tweet Marie') {
+            } else if (isGirl) {
                 ctx.fillStyle = '#fde68a';
                 ctx.fillRect(-7.5, -15 + bounce, 15, 2.4);
-            } else if (label !== 'Seeker') {
+            } else if (cleanName !== 'Seeker') {
                 ctx.fillStyle = '#92400e';
                 ctx.beginPath();
                 ctx.ellipse(0, -17.5 + bounce, 8.5, 3.2, 0, Math.PI, 0);
@@ -3534,7 +3662,7 @@
             ctx.strokeStyle = '#f59e0b';
             ctx.lineWidth = 1;
             ctx.beginPath();
-            ctx.roundRect(-27, -37 + bounce, 54, 13, 4);
+            ctx.roundRect(-30, -37 + bounce, 60, 13, 4);
             ctx.fill();
             ctx.stroke();
             ctx.fillStyle = '#fef08a';
@@ -3961,13 +4089,22 @@
 
         function drawGoldenClockScene() {
             let isMoving = false;
-            if (keys.left) { clockState.x = Math.max(45, clockState.x - 3.3); isMoving = true; }
-            if (keys.right) { clockState.x = Math.min(435, clockState.x + 3.3); isMoving = true; }
+            if (keys.left) {
+                clockState.x = Math.max(45, clockState.x - 3.3);
+                clockState.facing = -1;
+                isMoving = true;
+            }
+            if (keys.right) {
+                clockState.x = Math.min(435, clockState.x + 3.3);
+                clockState.facing = 1;
+                isMoving = true;
+            }
 
             if (!isMoving && clockState.targetX !== null) {
                 const diff = clockState.targetX - clockState.x;
                 if (Math.abs(diff) > 3) {
                     clockState.x += Math.sign(diff) * 3.4;
+                    clockState.facing = Math.sign(diff) || clockState.facing;
                     isMoving = true;
                 } else {
                     clockState.x = clockState.targetX;
@@ -4018,7 +4155,14 @@
 
             drawGroundedDNAEmblem(196, groundY, 88, 106);
 
+            // Bushes with visible glowing clock gears & golden keys tucked inside
+            const pulse = Math.sin(Date.now() * 0.008) * 3;
+            let nearBush = null;
+
             clockState.bushes.forEach(bush => {
+                const isNear = !bush.searched && Math.abs(clockState.x - bush.x) < 54;
+                if (isNear) nearBush = bush;
+
                 ctx.save();
                 ctx.fillStyle = bush.searched ? '#064e3b' : '#047857';
                 ctx.beginPath();
@@ -4026,6 +4170,25 @@
                 ctx.arc(bush.x + 11, 224, 14, 0, Math.PI * 2);
                 ctx.arc(bush.x, 215, 17, 0, Math.PI * 2);
                 ctx.fill();
+
+                if (!bush.searched) {
+                    // Golden glint halo inside the bush so gears & golden keys stand out clearly
+                    ctx.strokeStyle = isNear ? '#fef08a' : 'rgba(253, 224, 71, 0.72)';
+                    ctx.lineWidth = isNear ? 2.6 : 1.5;
+                    ctx.beginPath();
+                    ctx.arc(bush.x, 216, 13 + pulse * 0.45, 0, Math.PI * 2);
+                    ctx.stroke();
+
+                    ctx.font = '15px sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText(bush.itemIcon, bush.x, 216 + Math.sin(Date.now() * 0.006 + bush.x) * 1.5);
+                } else {
+                    ctx.font = '11px sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText('✅', bush.x, 218);
+                }
                 ctx.restore();
             });
 
@@ -4033,24 +4196,67 @@
 
             if (clockState.treeReady) {
                 ctx.fillStyle = 'rgba(2, 6, 23, 0.9)';
-                ctx.fillRect(120, 10, 240, 22);
+                ctx.strokeStyle = '#fbbf24';
+                ctx.lineWidth = 1.4;
+                ctx.beginPath();
+                ctx.roundRect(110, 10, 260, 22, 8);
+                ctx.fill();
+                ctx.stroke();
                 ctx.fillStyle = '#fef08a';
                 ctx.font = 'bold 10px sans-serif';
                 ctx.textAlign = 'center';
-                ctx.fillText('⏳ All 3 Gears Found — Tap Golden Tree to Warp!', 240, 24);
+                ctx.fillText('⏳ All 3 Gears & Keys Found — Tap Golden Tree!', 240, 24);
+            } else if (nearBush) {
+                ctx.fillStyle = 'rgba(2, 6, 23, 0.9)';
+                ctx.strokeStyle = '#818cf8';
+                ctx.lineWidth = 1.4;
+                ctx.beginPath();
+                ctx.roundRect(130, 10, 220, 22, 8);
+                ctx.fill();
+                ctx.stroke();
+                ctx.fillStyle = '#e0e7ff';
+                ctx.font = 'bold 10px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText(`${nearBush.itemIcon} Spotted ${nearBush.itemLabel} — Press Search!`, 240, 24);
             }
 
-            const poseKey = clockState.celebrateTimer > 0
-                ? 'special'
-                : (isMoving ? 'walk' : 'idle');
+            // Leader in front; the other two sisters smoothly trail behind!
+            const allSisters = ['louetta', 'inez', 'marie'];
+            const leaderKey = GOLDEN_CLOCK_ROSTER[clockState.leader] ? clockState.leader : 'louetta';
+            const followers = allSisters.filter(k => k !== leaderKey);
+            const dir = clockState.facing || 1;
 
-            const luettaX = Math.max(36, clockState.x - 46);
-            const inezX = clockState.x;
-            const marieX = Math.min(444, clockState.x + 46);
+            clockState.followerPositions[leaderKey] = clockState.x;
 
-            goldenClockSheet.drawSisterSprite(ctx, 'louetta', poseKey, luettaX, 228, isMoving);
-            goldenClockSheet.drawSisterSprite(ctx, 'inez',    poseKey, inezX,    228, isMoving);
-            goldenClockSheet.drawSisterSprite(ctx, 'marie',   poseKey, marieX,   228, isMoving);
+            let anyFollowerMoving = false;
+            followers.forEach((fKey, idx) => {
+                const slotOffset = (idx + 1) * 38 * dir;
+                const desiredX = Math.max(32, Math.min(448, clockState.x - slotOffset));
+                const curX = clockState.followerPositions[fKey] ?? desiredX;
+                const delta = desiredX - curX;
+                if (Math.abs(delta) > 1.2) {
+                    clockState.followerPositions[fKey] = curX + delta * 0.14;
+                    anyFollowerMoving = true;
+                } else {
+                    clockState.followerPositions[fKey] = desiredX;
+                }
+            });
+
+            // Draw back-to-front so the chosen leader always renders cleanly in front
+            const renderOrder = [followers[1], followers[0], leaderKey];
+            renderOrder.forEach(sKey => {
+                const isLead = (sKey === leaderKey);
+                const sMoving = isLead ? isMoving : (isMoving || anyFollowerMoving);
+                const poseKey = clockState.celebrateTimer > 0
+                    ? 'special'
+                    : (sMoving ? 'walk' : 'idle');
+                const sx = clockState.followerPositions[sKey];
+                const sFacing = isLead
+                    ? dir
+                    : (Math.sign(clockState.x - sx) || dir);
+
+                goldenClockSheet.drawSisterSprite(ctx, sKey, poseKey, sx, 228, sMoving, isLead, sFacing);
+            });
         }
 
         function gameLoop() {
