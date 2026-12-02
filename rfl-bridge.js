@@ -273,7 +273,6 @@
     };
 
     img.onerror = function () {
-      // Fallback to root-relative path if needed
       if (img.src.indexOf("/" + GOLDEN_CLOCK_SPRITE_FILE) === -1) {
         img.src = GOLDEN_CLOCK_SPRITE_FILE;
       }
@@ -372,17 +371,49 @@
       layer = document.createElement("canvas");
       layer.id = "rfl-golden-clock-sprite-layer";
       layer.style.cssText =
-        "position:absolute;left:50%;top:54%;transform:translate(-50%,-50%);width:86%;max-width:340px;height:84px;pointer-events:none;z-index:25";
+        "position:absolute;left:50%;bottom:18%;transform:translateX(-50%);width:78%;max-width:290px;height:54px;pointer-events:none;z-index:25";
       host.appendChild(layer);
     }
 
     if (!layer) return;
+
+    // Hide duplicate underlying miniature sprites/tags inside the same scene host
+    if (host) {
+      const strayNodes = host.querySelectorAll("img,svg,canvas,span,div");
+      for (let i = 0; i < strayNodes.length; i++) {
+        const node = strayNodes[i];
+        if (
+          node === layer ||
+          node.id === "rfl-golden-clock-sprite-layer" ||
+          layer.contains(node) ||
+          node.contains(layer)
+        ) {
+          continue;
+        }
+        const rect = node.getBoundingClientRect ? node.getBoundingClientRect() : null;
+        const txt = (node.textContent || "").trim();
+        const isMiniTag =
+          txt === "Louetta" ||
+          txt === "Inez" ||
+          txt === "Tweeet Marie" ||
+          txt === "Tweeet" ||
+          txt === "Marie";
+        const isSmallSprite =
+          rect && rect.width > 0 && rect.width <= 72 && rect.height > 0 && rect.height <= 90;
+
+        if (isMiniTag || isSmallSprite) {
+          node.style.opacity = "0";
+          node.style.visibility = "hidden";
+        }
+      }
+    }
+
     const src = goldenClockState.cleanedCanvas || goldenClockState.rawImg;
     if (!src || !(src.width || src.naturalWidth)) return;
 
     const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const cssW = 320;
-    const cssH = 84;
+    const cssW = 290;
+    const cssH = 54;
     if (layer.width !== cssW * dpr || layer.height !== cssH * dpr) {
       layer.width = cssW * dpr;
       layer.height = cssH * dpr;
@@ -393,21 +424,23 @@
     ctx.clearRect(0, 0, cssW, cssH);
 
     const slotW = cssW / GOLDEN_CLOCK_SISTERS.length;
-    const spriteH = 56;
-    const spriteW = 56;
+    const spriteW = 34;
+    const spriteH = 36;
+    const groundY = 40;
 
     GOLDEN_CLOCK_SISTERS.forEach(function (sister, idx) {
       const cx = slotW * idx + slotW / 2;
-      const sy = 6;
       const sx = cx - spriteW / 2;
+      const sy = groundY - spriteH;
+
       drawGoldenClockSister(ctx, sister.row, goldenClockState.activePoseCol, sx, sy, spriteW, spriteH);
 
-      ctx.font = "800 10px system-ui, -apple-system, sans-serif";
+      ctx.font = "700 8px system-ui, -apple-system, sans-serif";
       ctx.textAlign = "center";
-      ctx.fillStyle = "rgba(9, 13, 22, 0.82)";
-      ctx.fillRect(cx - 32, sy + spriteH + 2, 64, 14);
+      ctx.fillStyle = "rgba(9, 13, 22, 0.78)";
+      ctx.fillRect(cx - 26, groundY + 1, 52, 11);
       ctx.fillStyle = "#fef08a";
-      ctx.fillText(sister.label, cx, sy + spriteH + 12);
+      ctx.fillText(sister.label, cx, groundY + 9);
     });
   }
 
@@ -2416,7 +2449,7 @@
 
   window.navigateHubRoute = navigateHubRoute;
   window.RFLBridge = {
-    version: "3.16.1",
+    version: "3.16.2",
     getRootPrefix: getRootPrefix,
     navigate: navigateHubRoute,
     syncWallet: syncBridgeWallet,
