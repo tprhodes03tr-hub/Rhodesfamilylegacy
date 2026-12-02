@@ -2223,20 +2223,22 @@
       );
     }
 
-    // --- REAL-TIME GLOBAL CLOUD VISITOR & ENGAGEMENT TRACKER ---
-    const RFL_CLOUD_COUNTER_NS = "rhodesfamilylegacy-nexus";
-    const RFL_CLOUD_BASE_URL = "https://api.counterapi.dev/v1/" + RFL_CLOUD_COUNTER_NS;
+    // --- ZERO-SIGNUP REAL-TIME CLOUD VISITOR & ENGAGEMENT TRACKER ---
+    const RFL_COUNTER_PREFIX = "rhodesfamilylegacy-nexus";
+    const RFL_COUNTER_BASE = "https://countapi.mileshilliard.com/api/v1";
 
     async function pingCloudCounter(metricKey, shouldIncrement) {
       try {
-        const action = shouldIncrement ? "/up" : "/";
-        const res = await fetch(`${RFL_CLOUD_BASE_URL}/${metricKey}${action}`, {
+        const endpoint = shouldIncrement ? "hit" : "get";
+        const fullKey = `${RFL_COUNTER_PREFIX}-${metricKey}`;
+        const res = await fetch(`${RFL_COUNTER_BASE}/${endpoint}/${encodeURIComponent(fullKey)}`, {
           method: "GET",
           cache: "no-store"
         });
         if (!res.ok) return null;
         const data = await res.json();
-        return typeof data.count === "number" ? data.count : null;
+        const val = Number(data.value !== undefined ? data.value : data.count);
+        return Number.isFinite(val) ? val : null;
       } catch (e) {
         return null;
       }
@@ -2244,7 +2246,7 @@
 
     function getCounterOffsets() {
       try {
-        return JSON.parse(localStorage.getItem("rhodes_cloud_offsets_v1") || "{}");
+        return JSON.parse(localStorage.getItem("rhodes_cloud_offsets_v2") || "{}");
       } catch (e) {
         return {};
       }
@@ -2960,7 +2962,7 @@
           tycoon: cloudTycoon !== null ? cloudTycoon : parseInt(localStorage.getItem("rhodes_cloud_raw_tycoon") || "0")
         };
 
-        localStorage.setItem("rhodes_cloud_offsets_v1", JSON.stringify(newOffsets));
+        localStorage.setItem("rhodes_cloud_offsets_v2", JSON.stringify(newOffsets));
         localStorage.setItem('rhodes_page_views', '0');
         localStorage.setItem('rhodes_unique_visitors', '0');
         localStorage.setItem('rhodes_isaac_plays', '0');
