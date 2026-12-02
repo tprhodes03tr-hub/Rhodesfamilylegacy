@@ -386,7 +386,7 @@
             </div>
         </div>
 
-        <!-- PORTAL 4: SISTERS OF THE GOLDEN CLOCK PANEL (LEADER SWITCHER + SINGLE UNIFIED CONTROL) -->
+        <!-- PORTAL 4: SISTERS OF THE GOLDEN CLOCK PANEL (INDEPENDENT SISTER CONTROL + GEARS & KEYS) -->
         <div id="panel-CLOCK" class="hidden w-full bg-slate-900/95 border border-indigo-500/50 rounded-xl p-2.5 flex flex-col gap-2 text-xs">
             <div class="flex justify-between items-center flex-wrap gap-1">
                 <span class="font-bold text-indigo-300" id="clock-era-title">🕰️ Era 1: 1880 Pine Bluff Settlement (Morning)</span>
@@ -395,10 +395,10 @@
                 </span>
             </div>
 
-            <!-- Sister Leader Selector (Pick who leads while the other two follow behind) -->
+            <!-- Independent Sister Selector + Solo/Follow Toggle + Pose Trigger -->
             <div class="flex items-center justify-between gap-1.5 bg-slate-950/90 border border-amber-500/35 rounded-lg p-1.5 flex-wrap">
-                <span class="text-[11px] font-bold text-amber-300 px-1">👑 Choose Leader (Sisters Follow):</span>
-                <div class="flex gap-1.5 flex-wrap">
+                <span class="text-[11px] font-bold text-amber-300 px-1">🧍 Select Sister:</span>
+                <div class="flex gap-1.5 flex-wrap items-center">
                     <button onclick="setClockLeader('louetta')" id="leader-btn-louetta" class="bg-amber-600 border border-amber-300 text-slate-950 font-bold px-2.5 py-1 rounded-lg text-[11px] transition-all">
                         👑 Little Luetta
                     </button>
@@ -408,11 +408,17 @@
                     <button onclick="setClockLeader('marie')" id="leader-btn-marie" class="bg-slate-800 border border-slate-600 text-slate-200 hover:bg-slate-700 font-bold px-2.5 py-1 rounded-lg text-[11px] transition-all">
                         Aunt Tweet Marie
                     </button>
+                    <button onclick="toggleClockSoloMode()" id="clock-solo-btn" class="bg-indigo-800 hover:bg-indigo-700 border border-indigo-400/50 text-indigo-100 font-bold px-2.5 py-1 rounded-lg text-[10px] transition-all">
+                        🧍 Control: Independent
+                    </button>
+                    <button onclick="cycleSelectedSisterPose()" class="bg-amber-800 hover:bg-amber-700 border border-amber-400/50 text-amber-100 font-bold px-2.5 py-1 rounded-lg text-[10px] transition-all">
+                        ✨ Pose Sister
+                    </button>
                 </div>
             </div>
 
             <div id="clock-dialogue-box" class="bg-slate-950 border border-indigo-500/30 rounded-lg p-2 text-[11px] text-slate-200">
-                "Luetta: 'Anais, Tweet Marie, follow me! Spot the glowing clock gears and golden keys inside the bushes, then warp at the Golden Tree!'"
+                "Luetta: 'Pick any sister to move independently, search the bushes for clock gears &amp; golden keys, and warp at the Golden Tree!'"
             </div>
 
             <div class="flex flex-wrap gap-2">
@@ -730,7 +736,7 @@
         const dnaTreeImg = new Image();
         dnaTreeImg.src = 'packed-marrow-tree.png';
 
-        // --- GOLDEN CLOCK 3x3 SPRITE SHEET (25334.png) ---
+        // --- GOLDEN CLOCK 3x3 SPRITE SHEET: 1796235190972(9).png (NO FALLBACKS) ---
         // Row 0: Little Luetta    (0=Idle, 1=Walk, 2=Special/Gear)
         // Row 1: Aunt Anais/Inez  (0=Idle, 1=Walk, 2=Special/Pocket Watch)
         // Row 2: Aunt Tweet Marie (0=Idle, 1=Walk, 2=Special/Joyful)
@@ -742,7 +748,7 @@
 
         const goldenClockSheet = (function initGoldenClockSheet() {
             const img = new Image();
-            img.src = '25334.png';
+            img.src = encodeURI('1796235190972(9).png');
             const keyedCache = new Map();
             let ready = false;
 
@@ -755,8 +761,8 @@
 
                 const cellW = img.naturalWidth / 3;
                 const cellH = img.naturalHeight / 3;
-                const padX = Math.min(2, cellW * 0.02);
-                const padY = Math.min(2, cellH * 0.02);
+                const padX = Math.min(3, cellW * 0.02);
+                const padY = Math.min(3, cellH * 0.02);
 
                 const sx = col * cellW + padX;
                 const sy = row * cellH + padY;
@@ -772,19 +778,21 @@
                 const octx = off.getContext('2d');
                 octx.drawImage(img, sx, sy, sw, sh, 0, 0, outW, outH);
 
+                // Key out white/near-white background from 1796235190972(9).png
                 const imgData = octx.getImageData(0, 0, outW, outH);
                 const px = imgData.data;
                 for (let i = 0; i < px.length; i += 4) {
                     const r = px[i];
                     const g = px[i + 1];
                     const b = px[i + 2];
+                    const minCh = Math.min(r, g, b);
                     const maxCh = Math.max(r, g, b);
-                    const sat = maxCh - Math.min(r, g, b);
+                    const sat = maxCh - minCh;
 
-                    if (maxCh <= 14 && sat <= 8) {
+                    if (minCh >= 242 && sat <= 18) {
                         px[i + 3] = 0;
-                    } else if (maxCh < 28 && sat <= 10) {
-                        const t = (maxCh - 14) / 14;
+                    } else if (minCh >= 224 && sat <= 24) {
+                        const t = (242 - minCh) / 18;
                         px[i + 3] = Math.round(px[i + 3] * Math.max(0, Math.min(1, t)));
                     }
                 }
@@ -798,18 +806,13 @@
                 isReady() {
                     return ready && img.naturalWidth > 0 && img.naturalHeight > 0;
                 },
-                drawSisterSprite(targetCtx, charKey, poseKey, centerX, groundAnchorY, isMoving, isLeader = false, facingDir = 1) {
+                drawSisterSprite(targetCtx, charKey, poseKey, centerX, groundAnchorY, isMoving, isActive = false, facingDir = 1) {
                     const spec = GOLDEN_CLOCK_ROSTER[charKey] || GOLDEN_CLOCK_ROSTER.louetta;
+                    if (!this.isReady()) return false;
+
                     const stepBob = isMoving
                         ? Math.abs(Math.sin(Date.now() * 0.012)) * -4
                         : Math.sin(Date.now() * 0.003) * 1;
-
-                    // Fallback to stylized vector character if 25334.png has not loaded yet
-                    if (!this.isReady()) {
-                        const fallbackColors = { louetta: '#f59e0b', inez: '#38bdf8', marie: '#ec4899' };
-                        drawAfricanAmericanAvatar(centerX, groundAnchorY - 26, isMoving, (isLeader ? '👑 ' : '') + spec.label, fallbackColors[charKey] || '#f59e0b');
-                        return false;
-                    }
 
                     let col = spec.poses[poseKey] ?? 0;
                     if (poseKey === 'walk' && isMoving) {
@@ -819,7 +822,7 @@
                     const cellCanvas = buildKeyedCell(spec.row, col);
                     if (!cellCanvas) return false;
 
-                    const drawH = isLeader ? 64 : 58;
+                    const drawH = isActive ? 68 : 62;
                     const aspect = cellCanvas.width / cellCanvas.height;
                     const drawW = Math.round(drawH * aspect);
                     const dx = Math.round(centerX - drawW / 2);
@@ -833,7 +836,7 @@
                     targetCtx.ellipse(centerX, groundAnchorY + 1, 14, 3.5, 0, 0, Math.PI * 2);
                     targetCtx.fill();
 
-                    // Flip horizontally when walking left
+                    // Flip horizontally when facing left
                     if (facingDir < 0) {
                         targetCtx.translate(centerX, 0);
                         targetCtx.scale(-1, 1);
@@ -844,19 +847,19 @@
 
                     targetCtx.restore();
 
-                    // Nameplate (with Crown badge for active leader)
+                    // Nameplate
                     targetCtx.save();
-                    const tagText = (isLeader ? '👑 ' : '') + spec.label;
+                    const tagText = (isActive ? '👑 ' : '') + spec.label;
                     targetCtx.font = 'bold 8px sans-serif';
                     const tagW = Math.max(54, targetCtx.measureText(tagText).width + 10);
-                    targetCtx.fillStyle = isLeader ? 'rgba(120, 53, 15, 0.94)' : 'rgba(15, 23, 42, 0.86)';
-                    targetCtx.strokeStyle = isLeader ? '#fbbf24' : 'rgba(148, 163, 184, 0.45)';
-                    targetCtx.lineWidth = isLeader ? 1.3 : 0.8;
+                    targetCtx.fillStyle = isActive ? 'rgba(120, 53, 15, 0.94)' : 'rgba(15, 23, 42, 0.86)';
+                    targetCtx.strokeStyle = isActive ? '#fbbf24' : 'rgba(148, 163, 184, 0.45)';
+                    targetCtx.lineWidth = isActive ? 1.3 : 0.8;
                     targetCtx.beginPath();
                     targetCtx.roundRect(centerX - tagW / 2, dy - 14, tagW, 12, 4);
                     targetCtx.fill();
                     targetCtx.stroke();
-                    targetCtx.fillStyle = isLeader ? '#fef08a' : '#e2e8f0';
+                    targetCtx.fillStyle = isActive ? '#fef08a' : '#e2e8f0';
                     targetCtx.textAlign = 'center';
                     targetCtx.fillText(tagText, centerX, dy - 5);
                     targetCtx.restore();
@@ -1482,17 +1485,18 @@
             eraIndex: 0,
             gears: 0,
             leader: 'louetta',
+            soloControl: true, // true = move selected sister independently; false = sisters follow leader
             facing: 1,
             x: 135,
-            followerPositions: {
-                louetta: 135,
-                inez: 98,
-                marie: 64
+            sisters: {
+                louetta: { x: 135, facing: 1, pose: 'idle' },
+                inez:    { x: 240, facing: 1, pose: 'idle' },
+                marie:   { x: 345, facing: 1, pose: 'idle' }
             },
             targetX: null,
             treeReady: false,
             celebrateTimer: 0,
-            dialogue: "Luetta: 'Anais, Tweet Marie, follow me! Spot the glowing clock gears and golden keys inside the bushes, then warp at the Golden Tree!'",
+            dialogue: "Luetta: 'Select any sister to move independently, search the bushes for clock gears & golden keys, and warp at the Golden Tree!'",
             bushes: [
                 { x: 115, searched: false, itemType: 'gear', itemIcon: '⚙️', itemLabel: 'Clock Gear' },
                 { x: 305, searched: false, itemType: 'key',  itemIcon: '🗝️', itemLabel: 'Golden Key' },
@@ -1503,8 +1507,9 @@
         function setClockLeader(sisterKey) {
             if (!GOLDEN_CLOCK_ROSTER[sisterKey]) return;
             clockState.leader = sisterKey;
-            // Sync leader position cleanly so switching leaders feels immediate
-            clockState.x = clockState.followerPositions[sisterKey] ?? clockState.x;
+            const sData = clockState.sisters[sisterKey];
+            clockState.x = sData ? sData.x : clockState.x;
+            clockState.facing = sData ? sData.facing : clockState.facing;
             clockState.targetX = null;
 
             const labels = {
@@ -1524,9 +1529,36 @@
             });
 
             playSound('bell');
-            spawnFloatingLabel(clockState.x, 152, `👑 ${labels[sisterKey]} Leads!`, '#fef08a');
-            clockState.dialogue = `👑 ${labels[sisterKey]} is now leading the sisters! The other two follow right behind.`;
-            sayVoice(`${labels[sisterKey]} is now taking the lead!`);
+            spawnFloatingLabel(clockState.x, 152, `🧍 ${labels[sisterKey]} Selected!`, '#fef08a');
+            clockState.dialogue = clockState.soloControl
+                ? `🧍 Controlling ${labels[sisterKey]} independently! Use Left/Right or tap the scene to move her.`
+                : `👑 ${labels[sisterKey]} is leading the group! The other two sisters follow behind.`;
+            sayVoice(`${labels[sisterKey]} selected.`);
+            updateClockUI();
+        }
+
+        function toggleClockSoloMode() {
+            clockState.soloControl = !clockState.soloControl;
+            const btn = document.getElementById('clock-solo-btn');
+            if (btn) {
+                btn.innerText = clockState.soloControl ? '🧍 Control: Independent' : '👯 Control: Group Follow';
+            }
+            playSound('coin');
+            clockState.dialogue = clockState.soloControl
+                ? "🧍 Independent Mode ON: Each sister moves and poses on her own!"
+                : "👯 Group Follow Mode ON: Unselected sisters trail behind the active sister.";
+            updateClockUI();
+        }
+
+        function cycleSelectedSisterPose() {
+            const sKey = GOLDEN_CLOCK_ROSTER[clockState.leader] ? clockState.leader : 'louetta';
+            const sData = clockState.sisters[sKey];
+            if (!sData) return;
+            const order = ['idle', 'walk', 'special'];
+            const nextIdx = (order.indexOf(sData.pose) + 1) % order.length;
+            sData.pose = order[nextIdx];
+            playSound('coin');
+            spawnFloatingLabel(sData.x, 154, `✨ ${GOLDEN_CLOCK_ROSTER[sKey].label}: ${sData.pose.toUpperCase()}`, '#fef08a');
             updateClockUI();
         }
 
@@ -1689,12 +1721,15 @@
                     fannieState.targetX = Math.max(40, Math.min(435, tappedItem ? tappedItem.x : tapX));
                 }
             } else if (game.portal === 'CLOCK') {
-                // Tapping a sister on the canvas promotes her to leader!
-                if (tapY > 155 && tapY < 245) {
+                // Tapping a sister selects her for independent control
+                if (tapY > 150 && tapY < 245) {
                     for (const sKey of ['louetta', 'inez', 'marie']) {
-                        if (sKey !== clockState.leader && Math.abs(tapX - clockState.followerPositions[sKey]) < 22) {
-                            setClockLeader(sKey);
-                            return;
+                        const sx = clockState.sisters[sKey]?.x;
+                        if (typeof sx === 'number' && Math.abs(tapX - sx) < 22) {
+                            if (sKey !== clockState.leader) {
+                                setClockLeader(sKey);
+                                return;
+                            }
                         }
                     }
                 }
@@ -2327,8 +2362,8 @@
                 if (downBtn) downBtn.classList.add('hidden');
                 if (centerBtn) centerBtn.innerText = '🔍 Search / Time-Warp';
                 updateClockUI();
-                setDialogue("🕰️ The Sisters of the Golden Clock: Pick who leads, search bushes for clock gears & golden keys, and warp at the Golden Tree!");
-                sayVoice("Welcome to the Sisters of the Golden Clock! Pick who leads and search the bushes for clock pieces and golden keys.");
+                setDialogue("🕰️ The Sisters of the Golden Clock: Select any sister to move independently, search bushes for clock gears & golden keys, and warp at the Golden Tree!");
+                sayVoice("Welcome to the Sisters of the Golden Clock! Select a sister and search the bushes for clock gears and golden keys.");
             }
         }
 
@@ -2585,9 +2620,15 @@
         function resetClockAdventure() {
             clockState.eraIndex = 0;
             clockState.gears = 0;
+            clockState.leader = 'louetta';
+            clockState.soloControl = true;
             clockState.x = 135;
             clockState.facing = 1;
-            clockState.followerPositions = { louetta: 135, inez: 98, marie: 64 };
+            clockState.sisters = {
+                louetta: { x: 135, facing: 1, pose: 'idle' },
+                inez:    { x: 240, facing: 1, pose: 'idle' },
+                marie:   { x: 345, facing: 1, pose: 'idle' }
+            };
             clockState.targetX = null;
             clockState.treeReady = false;
             clockState.celebrateTimer = 0;
@@ -2596,7 +2637,18 @@
                 { x: 305, searched: false, itemType: 'key',  itemIcon: '🗝️', itemLabel: 'Golden Key' },
                 { x: 415, searched: false, itemType: 'gear', itemIcon: '⚙️', itemLabel: 'Clock Gear' }
             ];
-            clockState.dialogue = "Luetta: 'Anais, Tweet Marie, follow me! Spot the glowing clock gears and golden keys inside the bushes!'";
+            clockState.dialogue = "Luetta: 'Select any sister to move independently, search the bushes for clock gears & golden keys, and warp at the Golden Tree!'";
+            const soloBtn = document.getElementById('clock-solo-btn');
+            if (soloBtn) soloBtn.innerText = '🧍 Control: Independent';
+            ['louetta', 'inez', 'marie'].forEach(k => {
+                const btn = document.getElementById('leader-btn-' + k);
+                if (!btn) return;
+                if (k === 'louetta') {
+                    btn.className = 'bg-amber-600 border border-amber-300 text-slate-950 font-bold px-2.5 py-1 rounded-lg text-[11px] transition-all shadow-md';
+                } else {
+                    btn.className = 'bg-slate-800 border border-slate-600 text-slate-200 hover:bg-slate-700 font-bold px-2.5 py-1 rounded-lg text-[11px] transition-all';
+                }
+            });
             playSound('bell');
             updateClockUI();
         }
@@ -4155,7 +4207,7 @@
 
             drawGroundedDNAEmblem(196, groundY, 88, 106);
 
-            // Bushes with visible glowing clock gears & golden keys tucked inside
+            // Bushes with centered glowing clock gears & golden keys inside
             const pulse = Math.sin(Date.now() * 0.008) * 3;
             let nearBush = null;
 
@@ -4172,7 +4224,6 @@
                 ctx.fill();
 
                 if (!bush.searched) {
-                    // Golden glint halo inside the bush so gears & golden keys stand out clearly
                     ctx.strokeStyle = isNear ? '#fef08a' : 'rgba(253, 224, 71, 0.72)';
                     ctx.lineWidth = isNear ? 2.6 : 1.5;
                     ctx.beginPath();
@@ -4220,42 +4271,36 @@
                 ctx.fillText(`${nearBush.itemIcon} Spotted ${nearBush.itemLabel} — Press Search!`, 240, 24);
             }
 
-            // Leader in front; the other two sisters smoothly trail behind!
+            // Independent sister control: selected sister moves directly; others stay put or follow only if Group Follow is ON
             const allSisters = ['louetta', 'inez', 'marie'];
-            const leaderKey = GOLDEN_CLOCK_ROSTER[clockState.leader] ? clockState.leader : 'louetta';
-            const followers = allSisters.filter(k => k !== leaderKey);
-            const dir = clockState.facing || 1;
+            const activeKey = GOLDEN_CLOCK_ROSTER[clockState.leader] ? clockState.leader : 'louetta';
+            const activeSister = clockState.sisters[activeKey];
 
-            clockState.followerPositions[leaderKey] = clockState.x;
+            activeSister.x = clockState.x;
+            if (isMoving) activeSister.facing = clockState.facing;
 
-            let anyFollowerMoving = false;
-            followers.forEach((fKey, idx) => {
-                const slotOffset = (idx + 1) * 38 * dir;
-                const desiredX = Math.max(32, Math.min(448, clockState.x - slotOffset));
-                const curX = clockState.followerPositions[fKey] ?? desiredX;
-                const delta = desiredX - curX;
-                if (Math.abs(delta) > 1.2) {
-                    clockState.followerPositions[fKey] = curX + delta * 0.14;
-                    anyFollowerMoving = true;
-                } else {
-                    clockState.followerPositions[fKey] = desiredX;
-                }
-            });
+            if (!clockState.soloControl) {
+                const followers = allSisters.filter(k => k !== activeKey);
+                followers.forEach((fKey, idx) => {
+                    const desiredX = Math.max(32, Math.min(448, activeSister.x - (idx + 1) * 42 * activeSister.facing));
+                    const delta = desiredX - clockState.sisters[fKey].x;
+                    if (Math.abs(delta) > 1.2) {
+                        clockState.sisters[fKey].x += delta * 0.14;
+                        clockState.sisters[fKey].facing = Math.sign(delta) || activeSister.facing;
+                    }
+                });
+            }
 
-            // Draw back-to-front so the chosen leader always renders cleanly in front
-            const renderOrder = [followers[1], followers[0], leaderKey];
+            const renderOrder = allSisters.filter(k => k !== activeKey).concat(activeKey);
             renderOrder.forEach(sKey => {
-                const isLead = (sKey === leaderKey);
-                const sMoving = isLead ? isMoving : (isMoving || anyFollowerMoving);
+                const isAct = (sKey === activeKey);
+                const sData = clockState.sisters[sKey];
+                const sMoving = isAct && isMoving;
                 const poseKey = clockState.celebrateTimer > 0
                     ? 'special'
-                    : (sMoving ? 'walk' : 'idle');
-                const sx = clockState.followerPositions[sKey];
-                const sFacing = isLead
-                    ? dir
-                    : (Math.sign(clockState.x - sx) || dir);
+                    : (sMoving ? 'walk' : (sData.pose || 'idle'));
 
-                goldenClockSheet.drawSisterSprite(ctx, sKey, poseKey, sx, 228, sMoving, isLead, sFacing);
+                goldenClockSheet.drawSisterSprite(ctx, sKey, poseKey, sData.x, 228, sMoving, isAct, sData.facing);
             });
         }
 
