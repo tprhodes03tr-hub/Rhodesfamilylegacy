@@ -96,15 +96,36 @@
     }
   };
 
-  // Marcus Prime Protective Shield & Side Shockwave State
+  // Marcus Prime Shield, Turbo Surge & Detroit Pursuit State
   const marcusShieldState = {
     activeUntil: 0,
     shockwaveStartedAt: 0,
-    durationMs: 3600,
     shockwaveDurationMs: 650,
+    turboUntil: 0,
     lastX: null,
-    lastY: null
+    lastY: null,
+    lastFrameTime: 0,
+    barrierY: -120,
+    gapLane: 1,
+    flankPhase: 0
   };
+
+  function triggerTurboBoost(durationMs) {
+    const now = Date.now();
+    const dur = typeof durationMs === "number" ? durationMs : 1400;
+    marcusShieldState.turboUntil = Math.max(marcusShieldState.turboUntil, now + dur);
+    try {
+      window.dispatchEvent(
+        new CustomEvent("rfl:marcusTurboSurge", {
+          detail: { activeUntil: marcusShieldState.turboUntil, speedMultiplier: 1.75 }
+        })
+      );
+    } catch (e) {}
+  }
+
+  function isTurboActive() {
+    return Date.now() < marcusShieldState.turboUntil;
+  }
 
   function triggerMarcusShield(customDurationMs) {
     const now = Date.now();
@@ -139,22 +160,41 @@
   function drawMarcusShieldDome(ctx, x, y, drawW, drawH, tier) {
     const now = Date.now();
     const active = now < marcusShieldState.activeUntil;
+    const turbo = now < marcusShieldState.turboUntil;
     const waveElapsed = now - marcusShieldState.shockwaveStartedAt;
     const waveActive = waveElapsed >= 0 && waveElapsed <= marcusShieldState.shockwaveDurationMs;
-
-    if (!active && !waveActive) return;
 
     marcusShieldState.lastX = x;
     marcusShieldState.lastY = y;
 
     const t = Math.min(6, Math.max(1, tier || 1));
     const tSec = now * 0.008;
-    const domeRx = Math.max(drawW, drawH) * (0.66 + t * 0.03);
-    const domeRy = Math.max(drawW, drawH) * (0.62 + t * 0.03);
 
     ctx.save();
 
-    // 1. Expanding outward shockwave & left/right side blast arcs (like the video)
+    // Extra turbo speed slipstream around the car when Turbo Boost is active
+    if (turbo) {
+      const slipLen = 28 + t * 5;
+      ctx.strokeStyle = "rgba(125, 211, 252, 0.72)";
+      ctx.lineWidth = 2;
+      [-1.15, -0.65, 0.65, 1.15].forEach(function (laneFactor) {
+        const lx = x + laneFactor * drawW * 0.55;
+        ctx.beginPath();
+        ctx.moveTo(lx, y - drawH * 0.45);
+        ctx.lineTo(lx, y + drawH * 0.45 + slipLen);
+        ctx.stroke();
+      });
+    }
+
+    if (!active && !waveActive) {
+      ctx.restore();
+      return;
+    }
+
+    const domeRx = Math.max(drawW, drawH) * (0.66 + t * 0.03);
+    const domeRy = Math.max(drawW, drawH) * (0.62 + t * 0.03);
+
+    // Expanding outward shockwave & left/right side blast arcs
     if (waveActive) {
       const progress = waveElapsed / marcusShieldState.shockwaveDurationMs;
       const easeOut = 1 - Math.pow(1 - progress, 3);
@@ -176,7 +216,6 @@
       ctx.arc(x, y, ringRadius, 0, Math.PI * 2);
       ctx.stroke();
 
-      // Left & right side-blast electric bolts knocking rival cars outward
       [-1, 1].forEach(function (side) {
         const startX = x + side * (drawW * 0.42);
         const endX = x + side * (drawW * (0.85 + easeOut * (1.35 + t * 0.15)));
@@ -195,7 +234,7 @@
       });
     }
 
-    // 2. Protective energy dome over Marcus Prime's car
+    // Protective energy dome over Marcus Prime's car
     if (active) {
       const remainingMs = marcusShieldState.activeUntil - now;
       const flicker = remainingMs < 700 ? 0.5 + 0.5 * Math.sin(now * 0.04) : 1;
@@ -223,7 +262,6 @@
       ctx.ellipse(x, y, domeRx, domeRy, 0, 0, Math.PI * 2);
       ctx.stroke();
 
-      // Arcing energy filaments along the dome rim
       ctx.strokeStyle = "rgba(254, 240, 138, " + (0.85 * flicker).toFixed(3) + ")";
       ctx.lineWidth = 1.6;
       for (let a = 0; a < 4; a++) {
@@ -243,7 +281,180 @@
     ctx.restore();
   }
 
-  function installShieldControlListener() {
+  // =========================================================================
+  // DETROIT GRID POLISH: SYNDICATE WAR RIG ART, TURBO STREET STREAKS & BARRIERS
+  // =========================================================================
+  function drawSyndicateWarRigOverlay(ctx, x, y, w, h) {
+    if (!ctx || w < 24 || h < 20) return;
+    const now = Date.now() * 0.008;
+    const cx = x + w / 2;
+    const cy = y + h / 2;
+
+    ctx.save();
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+
+    // Dark armored hull with crimson/amber Syndicate trim
+    const hullGrad = ctx.createLinearGradient(x, y, x, y + h);
+    hullGrad.addColorStop(0, "#1f090d");
+    hullGrad.addColorStop(0.5, "#3b0d16");
+    hullGrad.addColorStop(1, "#18060a");
+
+    ctx.fillStyle = hullGrad;
+    ctx.strokeStyle = "#ef4444";
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(x + 4, y);
+    ctx.lineTo(x + w - 4, y);
+    ctx.lineTo(x + w, y + h * 0.25);
+    ctx.lineTo(x + w, y + h - 4);
+    ctx.lineTo(x, y + h - 4);
+    ctx.lineTo(x, y + h * 0.25);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Heavy front ram / cowcatcher spikes
+    ctx.fillStyle = "#991b1b";
+    ctx.strokeStyle = "#f87171";
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(x + 2, y + h);
+    ctx.lineTo(x + w * 0.25, y + h - 7);
+    ctx.lineTo(x + w * 0.5, y + h + 3);
+    ctx.lineTo(x + w * 0.75, y + h - 7);
+    ctx.lineTo(x + w - 2, y + h);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Twin side turbine pods
+    [-1, 1].forEach(function (side) {
+      const podW = Math.max(6, w * 0.14);
+      const podH = Math.max(12, h * 0.45);
+      const px = side < 0 ? x - podW * 0.45 : x + w - podW * 0.55;
+      const py = cy - podH / 2;
+      ctx.fillStyle = "#090d16";
+      ctx.strokeStyle = "#f97316";
+      ctx.lineWidth = 1.5;
+      ctx.fillRect(px, py, podW, podH);
+      ctx.strokeRect(px, py, podW, podH);
+    });
+
+    // Pulsing Syndicate reactor core in center
+    const pulse = 0.7 + 0.3 * Math.sin(now * 1.6);
+    ctx.fillStyle = "rgba(239, 68, 68, " + (0.35 * pulse).toFixed(2) + ")";
+    ctx.beginPath();
+    ctx.arc(cx, cy, Math.min(w, h) * 0.24, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = "#fbbf24";
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(x + w * 0.18, y + h * 0.62, w * 0.64, Math.max(5, h * 0.14));
+
+    ctx.restore();
+  }
+
+  function renderDetroitGridEnhancements(canvas) {
+    if (!canvas || canvas.id === "skyCanvas") return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx || !canvas.width || !canvas.height) return;
+
+    const now = Date.now();
+    const dt = marcusShieldState.lastFrameTime ? Math.min(0.05, (now - marcusShieldState.lastFrameTime) / 1000) : 0.016;
+    marcusShieldState.lastFrameTime = now;
+
+    const turbo = now < marcusShieldState.turboUntil;
+    const speedFactor = turbo ? 2.1 : 1.0;
+
+    // 1. Turbo Street Speed-Up: high-speed road streaks along Woodward Avenue
+    if (turbo) {
+      ctx.save();
+      const cw = canvas.width;
+      const ch = canvas.height;
+      ctx.strokeStyle = "rgba(125, 211, 252, 0.32)";
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 14; i++) {
+        const laneX = cw * (0.14 + ((i * 37) % 72) / 100);
+        const streakY = ((now * 0.65 + i * 95) % (ch + 80)) - 40;
+        ctx.beginPath();
+        ctx.moveTo(laneX, streakY);
+        ctx.lineTo(laneX, streakY + 34);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // 2. Red Glowing Barrier Walls with shifting dodge gap
+    marcusShieldState.barrierY += (135 * speedFactor) * dt;
+    if (marcusShieldState.barrierY > canvas.height + 40) {
+      marcusShieldState.barrierY = -36;
+      marcusShieldState.gapLane = (marcusShieldState.gapLane + 1 + (Math.floor(now / 1000) % 2)) % 3;
+    }
+
+    const by = marcusShieldState.barrierY;
+    if (by > -20 && by < canvas.height + 20) {
+      const roadLeft = canvas.width * 0.14;
+      const roadW = canvas.width * 0.72;
+      const laneW = roadW / 3;
+      const gap = marcusShieldState.gapLane;
+
+      ctx.save();
+      ctx.shadowColor = "#ef4444";
+      ctx.shadowBlur = 12;
+      ctx.fillStyle = "rgba(239, 68, 68, 0.85)";
+      ctx.strokeStyle = "#fecaca";
+      ctx.lineWidth = 1.5;
+
+      for (let l = 0; l < 3; l++) {
+        if (l === gap) continue;
+        const segX = roadLeft + l * laneW + 4;
+        const segW = Math.max(12, laneW - 8);
+        ctx.beginPath();
+        ctx.roundRect(segX, by - 4, segW, 8, 3);
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // 3. Upgrade plain red rectangular enemy rigs ahead on the Detroit canvas
+    // Scans canvas pixel blocks matching wide crimson/red Syndicate enemy boxes
+    try {
+      const cw = canvas.width;
+      const ch = canvas.height;
+      const sampleW = Math.min(cw, 480);
+      const sampleH = Math.min(ch, 480);
+      const imgData = ctx.getImageData(0, 0, sampleW, sampleH).data;
+
+      // Look for horizontal red border runs in the upper/mid pursuit zone
+      for (let row = 40; row < sampleH * 0.65; row += 12) {
+        let runStart = -1;
+        let runLen = 0;
+        for (let col = 20; col < sampleW - 20; col += 4) {
+          const idx = (row * sampleW + col) * 4;
+          const r = imgData[idx];
+          const g = imgData[idx + 1];
+          const b = imgData[idx + 2];
+          const isRedRim = r > 165 && g < 90 && b < 90;
+          if (isRedRim) {
+            if (runStart === -1) runStart = col;
+            runLen += 4;
+          } else {
+            if (runLen >= 52 && runLen <= 190) {
+              drawSyndicateWarRigOverlay(ctx, runStart, row - 8, runLen, 44);
+              row += 36;
+              break;
+            }
+            runStart = -1;
+            runLen = 0;
+          }
+        }
+      }
+    } catch (e) {}
+  }
+
+  function installDetroitAndShieldListeners() {
     if (window._rflShieldControlBound) return;
     window._rflShieldControlBound = true;
 
@@ -256,9 +467,18 @@
         if (label.indexOf("shockwave") !== -1 || label.indexOf("shield") !== -1) {
           triggerMarcusShield();
         }
+        if (label.indexOf("turbo") !== -1 || label.indexOf("boost") !== -1) {
+          triggerTurboBoost(1600);
+        }
       },
       true
     );
+
+    window.addEventListener("keydown", function (ev) {
+      if (ev.key === "ArrowUp" || ev.key === "w" || ev.key === "W" || ev.code === "Space") {
+        triggerTurboBoost(1100);
+      }
+    });
   }
 
   function getRootPrefix() {
@@ -837,11 +1057,12 @@
         });
       }
 
-      if (tier >= 3) {
-        const flameLen = 10 + tier * 3.5 + Math.sin(now * 9) * 3;
+      if (tier >= 3 || isTurboActive()) {
+        const turboBoost = isTurboActive() ? 1.55 : 1;
+        const flameLen = (10 + tier * 3.5 + Math.sin(now * 9) * 3) * turboBoost;
         [-drawW * 0.13, drawW * 0.13].forEach(function (ox) {
           const grad = ctx.createLinearGradient(x + ox, y + drawH * 0.42, x + ox, y + drawH * 0.42 + flameLen);
-          grad.addColorStop(0, pal.glow);
+          grad.addColorStop(0, isTurboActive() ? "#7dd3fc" : pal.glow);
           grad.addColorStop(0.6, pal.trim + "aa");
           grad.addColorStop(1, "transparent");
           ctx.fillStyle = grad;
@@ -902,6 +1123,9 @@
     if (sector === "detroit") {
       marcusShieldState.lastX = x;
       marcusShieldState.lastY = y;
+      if (ctx.canvas) {
+        renderDetroitGridEnhancements(ctx.canvas);
+      }
     }
 
     if (hasCustom) {
@@ -1373,7 +1597,7 @@
 
     const style = document.createElement("style");
     style.textContent = [
-      "#rfl-bridge-fab{position:fixed;bottom:14px;right:14px;z-index:9998;background:linear-gradient(135deg,#0f172a,#1e1b4b);color:#fbbf24;border:1.5px solid #f59e0b;border-radius:999px;padding:7px 13px;font:800 11px/1 system-ui,-apple-system,sans-serif;letter-spacing:.6px;box-shadow:0 4px 16px rgba(0,0,0,.65);cursor:pointer;display:flex;align-items:center;gap:6px}",
+      "#rfl-bridge-fab{position:fixed;bottom:78px;right:12px;z-index:9998;background:linear-gradient(135deg,#0f172a,#1e1b4b);color:#fbbf24;border:1.5px solid #f59e0b;border-radius:999px;padding:6px 11px;font:800 10px/1 system-ui,-apple-system,sans-serif;letter-spacing:.5px;box-shadow:0 4px 16px rgba(0,0,0,.65);cursor:pointer;display:flex;align-items:center;gap:5px}",
       "#rfl-bridge-fab:active{transform:scale(.96)}",
       "#rfl-bridge-modal{position:fixed;inset:0;z-index:9999;background:rgba(2,6,23,.88);display:none;align-items:center;justify-content:center;padding:12px}",
       "#rfl-bridge-panel{width:100%;max-width:460px;max-height:88vh;overflow-y:auto;background:#0b1120;border:1.5px solid #f59e0b;border-radius:14px;padding:14px;color:#f8fafc;font-family:system-ui,-apple-system,sans-serif}",
@@ -2056,7 +2280,7 @@
     injectUpgradeShopUI();
     applyBrawlerLayoutPolish();
     installBridgeWalkieTalkieGuard();
-    installShieldControlListener();
+    installDetroitAndShieldListeners();
   }
 
   if (document.readyState === "loading") {
@@ -2074,7 +2298,7 @@
 
   window.navigateHubRoute = navigateHubRoute;
   window.RFLBridge = {
-    version: "3.8.0",
+    version: "3.9.0",
     getRootPrefix: getRootPrefix,
     navigate: navigateHubRoute,
     syncWallet: syncBridgeWallet,
@@ -2108,7 +2332,9 @@
     mountBrawlerHook: mountBrawlerFighterBar,
     renderFighterPortrait: renderFighterPortraitCanvas,
     triggerShield: triggerMarcusShield,
+    triggerTurbo: triggerTurboBoost,
     isShieldActive: isMarcusShieldActive,
+    isTurboActive: isTurboActive,
     drawShieldDome: drawMarcusShieldDome,
     sprites: SPRITE_ATLAS,
     drawCraft: drawCraft
