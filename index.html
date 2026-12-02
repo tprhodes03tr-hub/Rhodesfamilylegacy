@@ -1672,9 +1672,15 @@
       </div>
 
       <div style="background: rgba(3, 7, 18, 0.9); border: 2px solid #38bdf8; border-radius: 12px; padding: 16px; margin-bottom: 20px; text-align: left; font-family: 'Courier New', Courier, monospace;">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-          <div style="color: #38bdf8; font-size: 0.85rem; font-weight: bold; text-transform: uppercase;">📊 Live Visitor &amp; Module Engagement Analytics</div>
-          <button type="button" onclick="resetAnalyticsStats()" style="background: rgba(239, 68, 68, 0.2); border: 1px solid #ef4444; color: #ef4444; font-size: 0.65rem; font-weight: bold; padding: 4px 8px; border-radius: 4px; cursor: pointer;">🔄 Reset Stats</button>
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; flex-wrap: wrap; gap: 8px;">
+          <div>
+            <div style="color: #38bdf8; font-size: 0.85rem; font-weight: bold; text-transform: uppercase;">📊 Live Visitor &amp; Module Engagement Analytics</div>
+            <div id="analyticsSyncStatus" style="color: #4ade80; font-size: 0.65rem; margin-top: 2px;">● GLOBAL REAL-TIME CLOUD SYNC ACTIVE</div>
+          </div>
+          <div style="display: flex; gap: 6px;">
+            <button type="button" onclick="updateAnalyticsDisplay()" style="background: rgba(56, 189, 248, 0.2); border: 1px solid #38bdf8; color: #38bdf8; font-size: 0.65rem; font-weight: bold; padding: 4px 8px; border-radius: 4px; cursor: pointer;">📡 Refresh</button>
+            <button type="button" onclick="resetAnalyticsStats()" style="background: rgba(239, 68, 68, 0.2); border: 1px solid #ef4444; color: #ef4444; font-size: 0.65rem; font-weight: bold; padding: 4px 8px; border-radius: 4px; cursor: pointer;">🔄 Reset Stats</button>
+          </div>
         </div>
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; font-size: 0.75rem; color: #cbd5e1;">
           <div style="background: rgba(15, 23, 42, 0.8); padding: 10px; border-radius: 6px;">
@@ -2217,17 +2223,54 @@
       );
     }
 
-    // --- REAL-TIME FRONT PAGE VISITOR TRACKER ---
+    // --- REAL-TIME GLOBAL CLOUD VISITOR & ENGAGEMENT TRACKER ---
+    const RFL_CLOUD_COUNTER_NS = "rhodesfamilylegacy-nexus";
+    const RFL_CLOUD_BASE_URL = "https://api.counterapi.dev/v1/" + RFL_CLOUD_COUNTER_NS;
+
+    async function pingCloudCounter(metricKey, shouldIncrement) {
+      try {
+        const action = shouldIncrement ? "/up" : "/";
+        const res = await fetch(`${RFL_CLOUD_BASE_URL}/${metricKey}${action}`, {
+          method: "GET",
+          cache: "no-store"
+        });
+        if (!res.ok) return null;
+        const data = await res.json();
+        return typeof data.count === "number" ? data.count : null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function getCounterOffsets() {
+      try {
+        return JSON.parse(localStorage.getItem("rhodes_cloud_offsets_v1") || "{}");
+      } catch (e) {
+        return {};
+      }
+    }
+
     (function recordFrontPageTraffic() {
       try {
         let totalViews = parseInt(localStorage.getItem('rhodes_page_views') || '0') + 1;
         localStorage.setItem('rhodes_page_views', totalViews);
 
+        let isNewSession = false;
         let uniqueVis = parseInt(localStorage.getItem('rhodes_unique_visitors') || '0');
         if (!sessionStorage.getItem('front_page_counted')) {
           sessionStorage.setItem('front_page_counted', 'true');
           uniqueVis += 1;
           localStorage.setItem('rhodes_unique_visitors', uniqueVis);
+          isNewSession = true;
+        }
+
+        pingCloudCounter("front-page-hits", true).then((cloudViews) => {
+          if (cloudViews !== null) localStorage.setItem("rhodes_cloud_raw_views", String(cloudViews));
+        });
+        if (isNewSession) {
+          pingCloudCounter("unique-sessions", true).then((cloudUniques) => {
+            if (cloudUniques !== null) localStorage.setItem("rhodes_cloud_raw_uniques", String(cloudUniques));
+          });
         }
       } catch (e) {
         console.warn("Analytics storage unavailable:", e);
@@ -2838,26 +2881,93 @@
       container.scrollTop = container.scrollHeight;
     }
 
-    function updateAnalyticsDisplay() {
-      let views = parseInt(localStorage.getItem('rhodes_page_views') || '0');
-      document.getElementById('statPageViews').innerText = views.toLocaleString();
+    async function updateAnalyticsDisplay() {
+      const statusEl = document.getElementById('analyticsSyncStatus');
+      const offsets = getCounterOffsets();
 
-      let uniques = parseInt(localStorage.getItem('rhodes_unique_visitors') || '0');
-      document.getElementById('statUniqueVis').innerText = uniques.toLocaleString();
+      const localViews = parseInt(localStorage.getItem('rhodes_page_views') || '0');
+      const localUniques = parseInt(localStorage.getItem('rhodes_unique_visitors') || '0');
+      const localIsaac = parseInt(localStorage.getItem('rhodes_isaac_plays') || '0');
+      const localTycoon = parseInt(localStorage.getItem('rhodes_tycoon_plays') || '0');
 
-      document.getElementById('statIsaacPlays').innerText = (localStorage.getItem('rhodes_isaac_plays') || '0');
-      document.getElementById('statTycoonPlays').innerText = (localStorage.getItem('rhodes_tycoon_plays') || '0');
+      document.getElementById('statPageViews').innerText = localViews.toLocaleString();
+      document.getElementById('statUniqueVis').innerText = localUniques.toLocaleString();
+      document.getElementById('statIsaacPlays').innerText = localIsaac.toLocaleString();
+      document.getElementById('statTycoonPlays').innerText = localTycoon.toLocaleString();
+
+      if (statusEl) {
+        statusEl.innerText = "⏳ SYNCING LIVE GLOBAL TRAFFIC...";
+        statusEl.style.color = "#38bdf8";
+      }
+
+      const [cloudViews, cloudUniques, cloudIsaac, cloudTycoon] = await Promise.all([
+        pingCloudCounter("front-page-hits", false),
+        pingCloudCounter("unique-sessions", false),
+        pingCloudCounter("command-deck-plays", false),
+        pingCloudCounter("tycoon-matches", false)
+      ]);
+
+      let cloudOnline = false;
+      if (cloudViews !== null) {
+        cloudOnline = true;
+        localStorage.setItem("rhodes_cloud_raw_views", String(cloudViews));
+        const netViews = Math.max(0, cloudViews - (offsets.views || 0));
+        document.getElementById('statPageViews').innerText = netViews.toLocaleString();
+      }
+      if (cloudUniques !== null) {
+        cloudOnline = true;
+        localStorage.setItem("rhodes_cloud_raw_uniques", String(cloudUniques));
+        const netUniques = Math.max(0, cloudUniques - (offsets.uniques || 0));
+        document.getElementById('statUniqueVis').innerText = netUniques.toLocaleString();
+      }
+      if (cloudIsaac !== null) {
+        cloudOnline = true;
+        localStorage.setItem("rhodes_cloud_raw_isaac", String(cloudIsaac));
+        const netIsaac = Math.max(0, cloudIsaac - (offsets.isaac || 0));
+        document.getElementById('statIsaacPlays').innerText = netIsaac.toLocaleString();
+      }
+      if (cloudTycoon !== null) {
+        cloudOnline = true;
+        localStorage.setItem("rhodes_cloud_raw_tycoon", String(cloudTycoon));
+        const netTycoon = Math.max(0, cloudTycoon - (offsets.tycoon || 0));
+        document.getElementById('statTycoonPlays').innerText = netTycoon.toLocaleString();
+      }
+
+      if (statusEl) {
+        if (cloudOnline) {
+          statusEl.innerText = "● LIVE GLOBAL CLOUD COUNTER SYNCED";
+          statusEl.style.color = "#4ade80";
+        } else {
+          statusEl.innerText = "● LOCAL DEVICE FALLBACK (OFFLINE)";
+          statusEl.style.color = "#fbbf24";
+        }
+      }
     }
 
-    function resetAnalyticsStats() {
-      if (confirm("Reset analytics counters to 0?")) {
+    async function resetAnalyticsStats() {
+      if (confirm("Reset analytics counters to 0 from this moment forward?")) {
+        const [cloudViews, cloudUniques, cloudIsaac, cloudTycoon] = await Promise.all([
+          pingCloudCounter("front-page-hits", false),
+          pingCloudCounter("unique-sessions", false),
+          pingCloudCounter("command-deck-plays", false),
+          pingCloudCounter("tycoon-matches", false)
+        ]);
+
+        const newOffsets = {
+          views: cloudViews !== null ? cloudViews : parseInt(localStorage.getItem("rhodes_cloud_raw_views") || "0"),
+          uniques: cloudUniques !== null ? cloudUniques : parseInt(localStorage.getItem("rhodes_cloud_raw_uniques") || "0"),
+          isaac: cloudIsaac !== null ? cloudIsaac : parseInt(localStorage.getItem("rhodes_cloud_raw_isaac") || "0"),
+          tycoon: cloudTycoon !== null ? cloudTycoon : parseInt(localStorage.getItem("rhodes_cloud_raw_tycoon") || "0")
+        };
+
+        localStorage.setItem("rhodes_cloud_offsets_v1", JSON.stringify(newOffsets));
         localStorage.setItem('rhodes_page_views', '0');
         localStorage.setItem('rhodes_unique_visitors', '0');
         localStorage.setItem('rhodes_isaac_plays', '0');
         localStorage.setItem('rhodes_tycoon_plays', '0');
         sessionStorage.removeItem('front_page_counted');
-        updateAnalyticsDisplay();
-        alert("Analytics reset.");
+        await updateAnalyticsDisplay();
+        alert("Analytics baseline reset to 0. All new external visitors will tick up live.");
       }
     }
 
@@ -2871,9 +2981,11 @@
       if (key === 'isaac') {
         let p = parseInt(localStorage.getItem('rhodes_isaac_plays') || '0') + 1;
         localStorage.setItem('rhodes_isaac_plays', p);
+        pingCloudCounter("command-deck-plays", true);
       } else if (key === 'tycoon') {
         let p = parseInt(localStorage.getItem('rhodes_tycoon_plays') || '0') + 1;
         localStorage.setItem('rhodes_tycoon_plays', p);
+        pingCloudCounter("tycoon-matches", true);
       }
     }
 
