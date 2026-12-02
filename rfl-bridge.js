@@ -96,6 +96,15 @@
     }
   };
 
+  const SLICK_BANTER_LINES = [
+    "Marcus Prime (313): 'Yeah, cousin, you know how we roll—Detroit versus everybody!'",
+    "Wakan (Trench): 'Haha, man they chasing ghosts down Woodward! Stay out of danger, cousin. We got your back.'",
+    "Marcus Prime (313): 'Let 'em try to box the '313 in—that dome hits different.'",
+    "Wakan (Trench): 'Haha, even down in the deep trench I can hear your tires sparking! Keep pushing, cousin.'",
+    "Marcus Prime (313): 'Woodward grid is wide open when you clear the lane right.'",
+    "Wakan (Trench): 'Don't blink on them red gates, cousin—laughing at 'em is way easier when you miss the wall!'"
+  ];
+
   const marcusShieldState = {
     activeUntil: 0,
     shockwaveStartedAt: 0,
@@ -148,38 +157,20 @@
   function drawMarcusShieldDome(ctx, x, y, drawW, drawH, tier) {
     const now = Date.now();
     const active = now < marcusShieldState.activeUntil;
-    const turbo = now < marcusShieldState.turboUntil;
     const waveElapsed = now - marcusShieldState.shockwaveStartedAt;
     const waveActive = waveElapsed >= 0 && waveElapsed <= marcusShieldState.shockwaveDurationMs;
 
     marcusShieldState.lastX = x;
     marcusShieldState.lastY = y;
 
+    if (!active && !waveActive) return;
+
     const t = Math.min(6, Math.max(1, tier || 1));
     const tSec = now * 0.008;
-
-    ctx.save();
-
-    if (turbo) {
-      const slipLen = 24 + t * 4;
-      ctx.strokeStyle = "rgba(125, 211, 252, 0.65)";
-      ctx.lineWidth = 1.8;
-      [-1.05, -0.6, 0.6, 1.05].forEach(function (laneFactor) {
-        const lx = x + laneFactor * drawW * 0.52;
-        ctx.beginPath();
-        ctx.moveTo(lx, y - drawH * 0.42);
-        ctx.lineTo(lx, y + drawH * 0.42 + slipLen);
-        ctx.stroke();
-      });
-    }
-
-    if (!active && !waveActive) {
-      ctx.restore();
-      return;
-    }
-
     const domeRx = Math.max(drawW, drawH) * (0.64 + t * 0.025);
     const domeRy = Math.max(drawW, drawH) * (0.60 + t * 0.025);
+
+    ctx.save();
 
     if (waveActive) {
       const progress = waveElapsed / marcusShieldState.shockwaveDurationMs;
@@ -587,8 +578,8 @@
       }
 
       if (tier >= 3 || isTurboActive()) {
-        const turboBoost = isTurboActive() ? 1.5 : 1;
-        const flameLen = (10 + tier * 3.2) * turboBoost;
+        const turboBoost = isTurboActive() ? 1.45 : 1;
+        const flameLen = (10 + tier * 3) * turboBoost;
         [-drawW * 0.13, drawW * 0.13].forEach(function (ox) {
           const grad = ctx.createLinearGradient(x + ox, y + drawH * 0.42, x + ox, y + drawH * 0.42 + flameLen);
           grad.addColorStop(0, isTurboActive() ? "#7dd3fc" : pal.glow);
@@ -651,9 +642,35 @@
   };
   window.RFLSprites = SPRITE_ATLAS;
 
+  // =========================================================================
+  // 2. SPACED WALKIE-TALKIE GUARD + SLICK COUSIN BANTER
+  // =========================================================================
+  function injectSlickBanterIntoWalkieBox(lineText) {
+    const nodes = document.querySelectorAll("div,p,span");
+    for (let i = 0; i < nodes.length; i++) {
+      const el = nodes[i];
+      if (
+        el.children.length === 0 &&
+        el.textContent &&
+        el.textContent.indexOf("WALKIE-TALKIE") !== -1
+      ) {
+        el.textContent = "WALKIE-TALKIE • " + lineText;
+        break;
+      }
+    }
+  }
+
   function installBridgeWalkieTalkieGuard() {
     let lastAutoAt = 0;
     let lastLowHullAt = 0;
+    let banterIndex = 0;
+
+    function nextBanterLine() {
+      const line = SLICK_BANTER_LINES[banterIndex % SLICK_BANTER_LINES.length];
+      banterIndex++;
+      injectSlickBanterIntoWalkieBox(line);
+      return line;
+    }
 
     function wrapWT() {
       if (!window.RFLWalkieTalkie || typeof window.RFLWalkieTalkie.transmit !== "function") {
@@ -665,10 +682,20 @@
       window.RFLWalkieTalkie.transmit = function (sector, mood, speakNow) {
         const now = Date.now();
         if (!speakNow) {
-          if (mood === "chatter" && now - lastAutoAt < 18000) return;
-          if (mood === "lowHull" && now - lastLowHullAt < 24000) return;
-          if (mood === "chatter") lastAutoAt = now;
-          if (mood === "lowHull") lastLowHullAt = now;
+          if (mood === "chatter" && now - lastAutoAt < 45000) return;
+          if (mood === "lowHull" && now - lastLowHullAt < 50000) return;
+          if (mood === "chatter") {
+            lastAutoAt = now;
+            nextBanterLine();
+          }
+          if (mood === "lowHull") {
+            lastLowHullAt = now;
+            injectSlickBanterIntoWalkieBox(
+              "Wakan (Trench): 'Haha, hull's taking heat, cousin—stay out of danger! We got your back.'"
+            );
+          }
+        } else {
+          nextBanterLine();
         }
         return origTransmit.call(window.RFLWalkieTalkie, sector, mood, speakNow);
       };
@@ -682,6 +709,14 @@
       }, 250);
       setTimeout(function () { clearInterval(iv); }, 8000);
     }
+
+    setInterval(function () {
+      const now = Date.now();
+      if (now - lastAutoAt >= 45000) {
+        lastAutoAt = now;
+        nextBanterLine();
+      }
+    }, 45000);
   }
 
   function isBrawlerUnlockedForFighter(cf) {
@@ -1077,7 +1112,7 @@
 
     const style = document.createElement("style");
     style.textContent = [
-      "#rfl-bridge-fab{position:fixed;bottom:132px;right:12px;z-index:9998;background:linear-gradient(135deg,#0f172a,#1e1b4b);color:#fbbf24;border:1.5px solid #f59e0b;border-radius:999px;padding:6px 11px;font:800 10px/1 system-ui,-apple-system,sans-serif;letter-spacing:.5px;box-shadow:0 4px 16px rgba(0,0,0,.65);cursor:pointer;display:flex;align-items:center;gap:5px}",
+      "#rfl-bridge-fab{position:fixed;bottom:136px;right:12px;z-index:9998;background:linear-gradient(135deg,#0f172a,#1e1b4b);color:#fbbf24;border:1.5px solid #f59e0b;border-radius:999px;padding:6px 11px;font:800 10px/1 system-ui,-apple-system,sans-serif;letter-spacing:.5px;box-shadow:0 4px 16px rgba(0,0,0,.65);cursor:pointer;display:flex;align-items:center;gap:5px}",
       "#rfl-bridge-fab:active{transform:scale(.96)}",
       "#rfl-bridge-modal{position:fixed;inset:0;z-index:9999;background:rgba(2,6,23,.88);display:none;align-items:center;justify-content:center;padding:12px}",
       "#rfl-bridge-panel{width:100%;max-width:460px;max-height:88vh;overflow-y:auto;background:#0b1120;border:1.5px solid #f59e0b;border-radius:14px;padding:14px;color:#f8fafc;font-family:system-ui,-apple-system,sans-serif}",
@@ -1595,7 +1630,7 @@
       Object.keys(PALETTES).forEach(function (k) {
         const opt = document.createElement("option");
         opt.value = k;
-        opt.textContent = "Color Paint: " + PALETTES[k].label;
+        opt.textContent = "Suit Paint: " + PALETTES[k].label;
         if (k === cf.paletteKey) opt.selected = true;
         palSelect.appendChild(opt);
       });
@@ -1776,7 +1811,7 @@
 
   window.navigateHubRoute = navigateHubRoute;
   window.RFLBridge = {
-    version: "3.11.0",
+    version: "3.13.0",
     getRootPrefix: getRootPrefix,
     navigate: navigateHubRoute,
     syncWallet: syncBridgeWallet,
