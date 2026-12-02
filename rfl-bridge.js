@@ -7,6 +7,12 @@
   const BRAWLER_DEPLOY_COST_PTS = 15000;
   const BRAWLER_DEPLOY_COST_ORE = 500;
 
+  const CUSTOM_SPRITE_FILES = {
+    detroit: "marcus-prime-313-helix.png",
+    wakan: "wakan-sub-side-helix.png",
+    fleet: "vanguard-starship-top-helix.png"
+  };
+
   const POWER_RANK_TITLES = {
     1: "Initiate",
     2: "Grid Operative",
@@ -95,6 +101,30 @@
     const inSubfolder =
       pathLower.indexOf("/vanguard/") !== -1 || pathLower.endsWith("/vanguard");
     return inSubfolder ? "../" : "./";
+  }
+
+  function loadCustomSpriteImages() {
+    const prefix = getRootPrefix();
+    const loaded = {};
+    Object.keys(CUSTOM_SPRITE_FILES).forEach(function (sector) {
+      const img = new Image();
+      img.src = prefix + CUSTOM_SPRITE_FILES[sector];
+      loaded[sector] = img;
+    });
+    return loaded;
+  }
+
+  const CUSTOM_SPRITES = loadCustomSpriteImages();
+
+  function getCraftImageSource(sector, tier) {
+    const customImg = CUSTOM_SPRITES[sector];
+    if (customImg && customImg.complete && customImg.naturalWidth > 0) {
+      return customImg;
+    }
+    if (SPRITE_ATLAS[sector] && SPRITE_ATLAS[sector][tier]) {
+      return SPRITE_ATLAS[sector][tier];
+    }
+    return null;
   }
 
   function loadSaveState() {
@@ -284,7 +314,7 @@
   }
 
   // =========================================================================
-  // 1. 6-TIER PROCEDURAL SPRITE ATLAS (DETROIT, WAKAN, STARFLEET)
+  // 1. 6-TIER PROCEDURAL SPRITE ATLAS + CUSTOM HELIX SPRITES
   // =========================================================================
   function createSpriteCanvas(w, h, drawFn) {
     const c = document.createElement("canvas");
@@ -578,13 +608,15 @@
         ? upgrades.wakanTier
         : upgrades.fleetTier;
     const tier = Math.min(6, Math.max(1, overrideTier || tierKey || 1));
-    const sprite = SPRITE_ATLAS[sector][tier];
+    const fallbackSprite = SPRITE_ATLAS[sector][tier];
+    const sprite = getCraftImageSource(sector, tier);
     if (!sprite) return false;
-    const drawW = width || sprite.width / 2;
-    const drawH = height || sprite.height / 2;
-    // Support both center (x, y) and top-left callers cleanly
+
+    const drawW = width || (fallbackSprite ? fallbackSprite.width / 2 : 68);
+    const drawH = height || (fallbackSprite ? fallbackSprite.height / 2 : 68);
     const drawX = x - drawW / 2;
     const drawY = y - drawH / 2;
+
     ctx.save();
     ctx.imageSmoothingEnabled = true;
     ctx.drawImage(sprite, drawX, drawY, drawW, drawH);
@@ -592,7 +624,6 @@
     return true;
   }
 
-  // Expose drawCraft on RFLSprites as well so both RFLSprites.drawCraft and RFLBridge.drawCraft work
   SPRITE_ATLAS.drawCraft = function (ctx, sector, x, y, width, height, tier) {
     return drawCraft(ctx, sector, x, y, width, height, tier);
   };
@@ -762,6 +793,40 @@
 
     ctx.restore();
     return true;
+  }
+
+  function renderFighterPortraitCanvas(config, powerLevel) {
+    return createSpriteCanvas(64, 64, function (ctx, w, h) {
+      const pal = PALETTES[(config && config.paletteKey) || "solar_gold"] || PALETTES.solar_gold;
+      const lv = Math.min(5, Math.max(1, powerLevel || (config && config.powerLevel) || 1));
+
+      ctx.fillStyle = "#020617";
+      ctx.fillRect(0, 0, w, h);
+
+      const aura = ctx.createRadialGradient(w / 2, h / 2, 4, w / 2, h / 2, 28 + lv * 1.5);
+      aura.addColorStop(0, pal.glow + "66");
+      aura.addColorStop(1, "transparent");
+      ctx.fillStyle = aura;
+      ctx.fillRect(0, 0, w, h);
+
+      ctx.fillStyle = pal.primary;
+      ctx.strokeStyle = pal.trim;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(14, 34, 36, 22, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#0f172a";
+      ctx.strokeStyle = pal.glow;
+      ctx.beginPath();
+      ctx.arc(w / 2, 22, 11, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = pal.glow;
+      ctx.fillRect(23, 20, 18, 4);
+    });
   }
 
   function isBrawlerPageContext() {
@@ -1114,12 +1179,20 @@
 
         const preview = document.createElement("div");
         preview.className = "rfl-up-preview";
-        if (item.sector && SPRITE_ATLAS[item.sector][item.cur]) {
+        if (item.sector) {
+          const customImg = CUSTOM_SPRITES[item.sector];
           const img = document.createElement("img");
-          img.src = SPRITE_ATLAS[item.sector][item.cur].toDataURL();
-          img.style.maxWidth = "42px";
-          img.style.maxHeight = "42px";
-          preview.appendChild(img);
+          if (customImg && customImg.complete && customImg.naturalWidth > 0) {
+            img.src = customImg.src;
+          } else if (SPRITE_ATLAS[item.sector][item.cur]) {
+            img.src = SPRITE_ATLAS[item.sector][item.cur].toDataURL();
+          }
+          if (img.src) {
+            img.style.maxWidth = "42px";
+            img.style.maxHeight = "42px";
+            img.style.objectFit = "contain";
+            preview.appendChild(img);
+          }
         } else {
           preview.innerHTML = '<span style="font-size:18px">⚡</span>';
         }
@@ -1691,7 +1764,7 @@
 
   window.navigateHubRoute = navigateHubRoute;
   window.RFLBridge = {
-    version: "3.6.3",
+    version: "3.6.4",
     getRootPrefix: getRootPrefix,
     navigate: navigateHubRoute,
     syncWallet: syncBridgeWallet,
