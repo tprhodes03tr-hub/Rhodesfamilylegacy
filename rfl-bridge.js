@@ -102,24 +102,13 @@
     shockwaveDurationMs: 650,
     turboUntil: 0,
     lastX: null,
-    lastY: null,
-    lastFrameTime: 0,
-    barrierY: -120,
-    gapLane: 1,
-    buildingsScroll: 0
+    lastY: null
   };
 
   function triggerTurboBoost(durationMs) {
     const now = Date.now();
     const dur = typeof durationMs === "number" ? durationMs : 1500;
     marcusShieldState.turboUntil = Math.max(marcusShieldState.turboUntil, now + dur);
-    try {
-      window.dispatchEvent(
-        new CustomEvent("rfl:marcusTurboSurge", {
-          detail: { activeUntil: marcusShieldState.turboUntil, speedMultiplier: 1.85 }
-        })
-      );
-    } catch (e) {}
   }
 
   function isTurboActive() {
@@ -172,14 +161,14 @@
     ctx.save();
 
     if (turbo) {
-      const slipLen = 28 + t * 5;
-      ctx.strokeStyle = "rgba(125, 211, 252, 0.72)";
-      ctx.lineWidth = 2;
-      [-1.15, -0.65, 0.65, 1.15].forEach(function (laneFactor) {
-        const lx = x + laneFactor * drawW * 0.55;
+      const slipLen = 24 + t * 4;
+      ctx.strokeStyle = "rgba(125, 211, 252, 0.65)";
+      ctx.lineWidth = 1.8;
+      [-1.05, -0.6, 0.6, 1.05].forEach(function (laneFactor) {
+        const lx = x + laneFactor * drawW * 0.52;
         ctx.beginPath();
-        ctx.moveTo(lx, y - drawH * 0.45);
-        ctx.lineTo(lx, y + drawH * 0.45 + slipLen);
+        ctx.moveTo(lx, y - drawH * 0.42);
+        ctx.lineTo(lx, y + drawH * 0.42 + slipLen);
         ctx.stroke();
       });
     }
@@ -189,43 +178,34 @@
       return;
     }
 
-    const domeRx = Math.max(drawW, drawH) * (0.66 + t * 0.03);
-    const domeRy = Math.max(drawW, drawH) * (0.62 + t * 0.03);
+    const domeRx = Math.max(drawW, drawH) * (0.64 + t * 0.025);
+    const domeRy = Math.max(drawW, drawH) * (0.60 + t * 0.025);
 
     if (waveActive) {
       const progress = waveElapsed / marcusShieldState.shockwaveDurationMs;
       const easeOut = 1 - Math.pow(1 - progress, 3);
       const alpha = Math.max(0, 1 - progress);
-      const ringRadius = Math.max(drawW, drawH) * (0.55 + easeOut * (1.25 + t * 0.14));
+      const ringRadius = Math.max(drawW, drawH) * (0.55 + easeOut * (1.2 + t * 0.12));
 
-      const waveGrad = ctx.createRadialGradient(x, y, ringRadius * 0.65, x, y, ringRadius);
-      waveGrad.addColorStop(0, "transparent");
-      waveGrad.addColorStop(0.75, "rgba(56, 189, 248, " + (alpha * 0.28).toFixed(3) + ")");
-      waveGrad.addColorStop(1, "rgba(253, 224, 71, " + (alpha * 0.55).toFixed(3) + ")");
-      ctx.fillStyle = waveGrad;
-      ctx.beginPath();
-      ctx.arc(x, y, ringRadius, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.strokeStyle = "rgba(125, 211, 252, " + (alpha * 0.9).toFixed(3) + ")";
-      ctx.lineWidth = 3;
+      ctx.strokeStyle = "rgba(125, 211, 252, " + (alpha * 0.88).toFixed(3) + ")";
+      ctx.lineWidth = 2.4;
       ctx.beginPath();
       ctx.arc(x, y, ringRadius, 0, Math.PI * 2);
       ctx.stroke();
 
       [-1, 1].forEach(function (side) {
         const startX = x + side * (drawW * 0.42);
-        const endX = x + side * (drawW * (0.85 + easeOut * (1.35 + t * 0.15)));
+        const endX = x + side * (drawW * (0.85 + easeOut * (1.3 + t * 0.14)));
         const midX = (startX + endX) * 0.5;
 
-        ctx.strokeStyle = "rgba(254, 240, 138, " + (alpha * 0.95).toFixed(3) + ")";
-        ctx.lineWidth = 2.6;
+        ctx.strokeStyle = "rgba(254, 240, 138, " + (alpha * 0.92).toFixed(3) + ")";
+        ctx.lineWidth = 2.2;
         ctx.beginPath();
-        ctx.moveTo(startX, y - 6);
-        ctx.lineTo(midX, y - 16 + Math.sin(tSec * 2) * 6);
+        ctx.moveTo(startX, y - 5);
+        ctx.lineTo(midX, y - 14 + Math.sin(tSec * 2) * 5);
         ctx.lineTo(endX, y - 4);
-        ctx.moveTo(startX, y + 6);
-        ctx.lineTo(midX, y + 16 - Math.cos(tSec * 2) * 6);
+        ctx.moveTo(startX, y + 5);
+        ctx.lineTo(midX, y + 14 - Math.cos(tSec * 2) * 5);
         ctx.lineTo(endX, y + 4);
         ctx.stroke();
       });
@@ -233,366 +213,21 @@
 
     if (active) {
       const remainingMs = marcusShieldState.activeUntil - now;
-      const flicker = remainingMs < 700 ? 0.5 + 0.5 * Math.sin(now * 0.04) : 1;
+      const flicker = remainingMs < 700 ? 0.55 + 0.45 * Math.sin(now * 0.04) : 1;
 
-      const domeGrad = ctx.createRadialGradient(
-        x,
-        y - domeRy * 0.15,
-        domeRx * 0.15,
-        x,
-        y,
-        domeRx
-      );
-      domeGrad.addColorStop(0, "rgba(125, 211, 252, " + (0.06 * flicker).toFixed(3) + ")");
-      domeGrad.addColorStop(0.7, "rgba(56, 189, 248, " + (0.22 * flicker).toFixed(3) + ")");
-      domeGrad.addColorStop(1, "rgba(251, 191, 36, " + (0.42 * flicker).toFixed(3) + ")");
-
-      ctx.fillStyle = domeGrad;
+      ctx.fillStyle = "rgba(56, 189, 248, " + (0.14 * flicker).toFixed(3) + ")";
       ctx.beginPath();
       ctx.ellipse(x, y, domeRx, domeRy, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.strokeStyle = "rgba(125, 211, 252, " + (0.88 * flicker).toFixed(3) + ")";
-      ctx.lineWidth = 2.4;
+      ctx.strokeStyle = "rgba(125, 211, 252, " + (0.85 * flicker).toFixed(3) + ")";
+      ctx.lineWidth = 2.2;
       ctx.beginPath();
       ctx.ellipse(x, y, domeRx, domeRy, 0, 0, Math.PI * 2);
       ctx.stroke();
-
-      ctx.strokeStyle = "rgba(254, 240, 138, " + (0.85 * flicker).toFixed(3) + ")";
-      ctx.lineWidth = 1.6;
-      for (let a = 0; a < 4; a++) {
-        const baseAngle = tSec + (a * Math.PI) / 2;
-        const x1 = x + Math.cos(baseAngle) * (domeRx * 0.85);
-        const y1 = y + Math.sin(baseAngle) * (domeRy * 0.85);
-        const x2 = x + Math.cos(baseAngle + 0.35) * domeRx;
-        const y2 = y + Math.sin(baseAngle + 0.35) * domeRy;
-        ctx.beginPath();
-        ctx.moveTo(x1, y1);
-        ctx.lineTo((x1 + x2) * 0.5 + Math.sin(tSec * 3 + a) * 4, (y1 + y2) * 0.5);
-        ctx.lineTo(x2, y2);
-        ctx.stroke();
-      }
     }
 
     ctx.restore();
-  }
-
-  // =========================================================================
-  // DETROIT GRID UPGRADE: WAR RIG, PURSUIT CARS, STREET GRID & SIDE BUILDINGS
-  // =========================================================================
-  function drawSyndicateWarRigOverlay(ctx, x, y, w, h) {
-    if (!ctx || w < 24 || h < 18) return;
-    const now = Date.now() * 0.008;
-    const cx = x + w / 2;
-    const cy = y + h / 2;
-
-    ctx.save();
-    ctx.lineJoin = "round";
-    ctx.lineCap = "round";
-
-    // Heavy Syndicate War Rig armored body
-    const hullGrad = ctx.createLinearGradient(x, y, x, y + h);
-    hullGrad.addColorStop(0, "#19070b");
-    hullGrad.addColorStop(0.5, "#380b14");
-    hullGrad.addColorStop(1, "#140408");
-
-    ctx.fillStyle = hullGrad;
-    ctx.strokeStyle = "#ef4444";
-    ctx.lineWidth = 2.4;
-    ctx.beginPath();
-    ctx.moveTo(x + 5, y);
-    ctx.lineTo(x + w - 5, y);
-    ctx.lineTo(x + w + 2, y + h * 0.28);
-    ctx.lineTo(x + w - 2, y + h - 3);
-    ctx.lineTo(x + 2, y + h - 3);
-    ctx.lineTo(x - 2, y + h * 0.28);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-
-    // Twin heavy side turbine / missile pods
-    [-1, 1].forEach(function (side) {
-      const podW = Math.max(7, w * 0.14);
-      const podH = Math.max(14, h * 0.52);
-      const px = side < 0 ? x - podW * 0.65 : x + w - podW * 0.35;
-      const py = cy - podH / 2;
-      ctx.fillStyle = "#090d16";
-      ctx.strokeStyle = "#fb923c";
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.roundRect(px, py, podW, podH, 2.5);
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.fillStyle = "#ef4444";
-      ctx.fillRect(px + 1.5, py + podH - 4, podW - 3, 3);
-    });
-
-    // Armored front ram prongs
-    ctx.fillStyle = "#7f1d1d";
-    ctx.strokeStyle = "#fca5a5";
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.moveTo(x + 4, y + h - 2);
-    ctx.lineTo(x + w * 0.22, y + h + 5);
-    ctx.lineTo(x + w * 0.36, y + h - 2);
-    ctx.moveTo(x + w - 4, y + h - 2);
-    ctx.lineTo(x + w * 0.78, y + h + 5);
-    ctx.lineTo(x + w * 0.64, y + h - 2);
-    ctx.fill();
-    ctx.stroke();
-
-    // Glowing Syndicate core & hazard bar
-    const pulse = 0.72 + 0.28 * Math.sin(now * 1.5);
-    ctx.fillStyle = "rgba(239, 68, 68, " + (0.38 * pulse).toFixed(2) + ")";
-    ctx.beginPath();
-    ctx.arc(cx, cy, Math.min(w, h) * 0.25, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.strokeStyle = "#fbbf24";
-    ctx.lineWidth = 1.6;
-    ctx.strokeRect(x + w * 0.18, y + h * 0.58, w * 0.64, Math.max(5, h * 0.16));
-
-    ctx.restore();
-  }
-
-  function drawSyndicatePursuitCarOverlay(ctx, x, y, w, h) {
-    if (!ctx || w < 14 || h < 18) return;
-    const cx = x + w / 2;
-
-    ctx.save();
-    ctx.lineJoin = "round";
-    ctx.lineCap = "round";
-
-    // Sleek dark-crimson pursuit interceptor silhouette
-    ctx.fillStyle = "#24070d";
-    ctx.strokeStyle = "#f87171";
-    ctx.lineWidth = 1.8;
-    ctx.beginPath();
-    ctx.moveTo(cx, y + h + 2);
-    ctx.lineTo(x + w - 2, y + h * 0.7);
-    ctx.lineTo(x + w - 3, y + 3);
-    ctx.lineTo(x + 3, y + 3);
-    ctx.lineTo(x + 2, y + h * 0.7);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-
-    // Dark armored canopy
-    ctx.fillStyle = "#090d16";
-    ctx.beginPath();
-    ctx.roundRect(x + w * 0.22, y + h * 0.22, w * 0.56, h * 0.34, 3);
-    ctx.fill();
-
-    // Glowing crimson rear lights & amber grille strip
-    ctx.fillStyle = "#ef4444";
-    ctx.fillRect(x + 3, y + 2, Math.max(4, w * 0.22), 3);
-    ctx.fillRect(x + w - 3 - Math.max(4, w * 0.22), y + 2, Math.max(4, w * 0.22), 3);
-
-    ctx.fillStyle = "#fbbf24";
-    ctx.fillRect(cx - w * 0.2, y + h - 4, w * 0.4, 2.5);
-
-    ctx.restore();
-  }
-
-  function drawDetroitCityEdgeAndGrid(ctx, cw, ch, dt, turbo) {
-    const speedMult = turbo ? 2.2 : 1.0;
-    marcusShieldState.buildingsScroll =
-      (marcusShieldState.buildingsScroll + 95 * speedMult * dt) % 160;
-    const scroll = marcusShieldState.buildingsScroll;
-
-    ctx.save();
-
-    // Subtle city grid horizontal cross-ticks along Woodward Avenue
-    ctx.strokeStyle = turbo ? "rgba(56, 189, 248, 0.22)" : "rgba(148, 163, 184, 0.09)";
-    ctx.lineWidth = 1;
-    const roadLeft = cw * 0.14;
-    const roadRight = cw * 0.86;
-    const stepY = 56;
-    const offsetY = (scroll * 1.4) % stepY;
-    for (let gy = offsetY; gy < ch; gy += stepY) {
-      ctx.beginPath();
-      ctx.moveTo(roadLeft, gy);
-      ctx.lineTo(roadRight, gy);
-      ctx.stroke();
-    }
-
-    // Slim architectural buildings along left & right edges (framed cleanly outside lanes)
-    const sideW = Math.max(12, cw * 0.11);
-    const leftSpecs = [
-      { h: 78, w: sideW * 0.92, winColor: "rgba(56, 189, 248, 0.32)" },
-      { h: 112, w: sideW, winColor: "rgba(251, 191, 36, 0.28)" },
-      { h: 64, w: sideW * 0.85, winColor: "rgba(168, 85, 247, 0.30)" }
-    ];
-    const rightSpecs = [
-      { h: 96, w: sideW, winColor: "rgba(251, 191, 36, 0.28)" },
-      { h: 70, w: sideW * 0.88, winColor: "rgba(56, 189, 248, 0.32)" },
-      { h: 118, w: sideW * 0.95, winColor: "rgba(45, 212, 191, 0.28)" }
-    ];
-
-    for (let b = -1; b < 4; b++) {
-      const baseY = b * 160 + scroll;
-
-      // Left edge building
-      const lSpec = leftSpecs[Math.abs(b) % leftSpecs.length];
-      ctx.fillStyle = "rgba(9, 13, 22, 0.86)";
-      ctx.strokeStyle = "rgba(56, 189, 248, 0.24)";
-      ctx.lineWidth = 1;
-      ctx.fillRect(2, baseY, lSpec.w, lSpec.h);
-      ctx.strokeRect(2, baseY, lSpec.w, lSpec.h);
-
-      ctx.fillStyle = lSpec.winColor;
-      for (let wy = baseY + 10; wy < baseY + lSpec.h - 10; wy += 14) {
-        ctx.fillRect(6, wy, 3, 5);
-        if (lSpec.w > 18) ctx.fillRect(lSpec.w - 6, wy, 3, 5);
-      }
-
-      // Right edge building
-      const rSpec = rightSpecs[Math.abs(b) % rightSpecs.length];
-      const rx = cw - rSpec.w - 2;
-      ctx.fillStyle = "rgba(9, 13, 22, 0.86)";
-      ctx.strokeStyle = "rgba(251, 191, 36, 0.24)";
-      ctx.lineWidth = 1;
-      ctx.fillRect(rx, baseY, rSpec.w, rSpec.h);
-      ctx.strokeRect(rx, baseY, rSpec.w, rSpec.h);
-
-      ctx.fillStyle = rSpec.winColor;
-      for (let wy = baseY + 12; wy < baseY + rSpec.h - 10; wy += 14) {
-        ctx.fillRect(rx + 4, wy, 3, 5);
-        if (rSpec.w > 18) ctx.fillRect(rx + rSpec.w - 7, wy, 3, 5);
-      }
-    }
-
-    ctx.restore();
-  }
-
-  function renderDetroitGridEnhancements(canvas) {
-    if (!canvas || canvas.id === "skyCanvas") return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx || !canvas.width || !canvas.height) return;
-
-    const now = Date.now();
-    const dt = marcusShieldState.lastFrameTime
-      ? Math.min(0.05, (now - marcusShieldState.lastFrameTime) / 1000)
-      : 0.016;
-    marcusShieldState.lastFrameTime = now;
-
-    const turbo = now < marcusShieldState.turboUntil;
-    const speedFactor = turbo ? 2.15 : 1.0;
-
-    // 1. Detroit grid lines + slim edge buildings
-    drawDetroitCityEdgeAndGrid(ctx, canvas.width, canvas.height, dt, turbo);
-
-    // 2. Turbo speed streaks along Woodward Avenue
-    if (turbo) {
-      ctx.save();
-      const cw = canvas.width;
-      const ch = canvas.height;
-      ctx.strokeStyle = "rgba(125, 211, 252, 0.36)";
-      ctx.lineWidth = 2;
-      for (let i = 0; i < 14; i++) {
-        const laneX = cw * (0.16 + ((i * 37) % 68) / 100);
-        const streakY = ((now * 0.68 + i * 95) % (ch + 80)) - 40;
-        ctx.beginPath();
-        ctx.moveTo(laneX, streakY);
-        ctx.lineTo(laneX, streakY + 34);
-        ctx.stroke();
-      }
-      ctx.restore();
-    }
-
-    // 3. Red glowing barrier walls with shifting dodge gap
-    marcusShieldState.barrierY += 135 * speedFactor * dt;
-    if (marcusShieldState.barrierY > canvas.height + 40) {
-      marcusShieldState.barrierY = -36;
-      marcusShieldState.gapLane = (marcusShieldState.gapLane + 1 + (Math.floor(now / 1000) % 2)) % 3;
-    }
-
-    const by = marcusShieldState.barrierY;
-    if (by > -20 && by < canvas.height + 20) {
-      const roadLeft = canvas.width * 0.15;
-      const roadW = canvas.width * 0.7;
-      const laneW = roadW / 3;
-      const gap = marcusShieldState.gapLane;
-
-      ctx.save();
-      ctx.shadowColor = "#ef4444";
-      ctx.shadowBlur = 12;
-      ctx.fillStyle = "rgba(239, 68, 68, 0.85)";
-      ctx.strokeStyle = "#fecaca";
-      ctx.lineWidth = 1.5;
-
-      for (let l = 0; l < 3; l++) {
-        if (l === gap) continue;
-        const segX = roadLeft + l * laneW + 4;
-        const segW = Math.max(12, laneW - 8);
-        ctx.beginPath();
-        ctx.roundRect(segX, by - 4, segW, 8, 3);
-        ctx.fill();
-        ctx.stroke();
-      }
-      ctx.restore();
-    }
-
-    // 4. Upgrade plain red rectangular war rig & generic red pursuit cars on canvas
-    try {
-      const cw = canvas.width;
-      const ch = canvas.height;
-      const sampleW = Math.min(cw, 480);
-      const sampleH = Math.min(ch, 520);
-      const imgData = ctx.getImageData(0, 0, sampleW, sampleH).data;
-
-      for (let row = 36; row < sampleH * 0.82; row += 10) {
-        let runStart = -1;
-        let runLen = 0;
-        for (let col = 24; col < sampleW - 24; col += 4) {
-          const idx = (row * sampleW + col) * 4;
-          const r = imgData[idx];
-          const g = imgData[idx + 1];
-          const b = imgData[idx + 2];
-          const isRedRim = r > 155 && g < 95 && b < 95;
-          if (isRedRim) {
-            if (runStart === -1) runStart = col;
-            runLen += 4;
-          } else {
-            if (runLen >= 52 && runLen <= 200) {
-              // Wide Syndicate War Rig ahead
-              drawSyndicateWarRigOverlay(ctx, runStart, row - 6, runLen, 44);
-              row += 34;
-              break;
-            } else if (runLen >= 18 && runLen < 52) {
-              // Generic red pursuit car chasing you
-              drawSyndicatePursuitCarOverlay(ctx, runStart, row - 6, runLen, Math.max(26, runLen * 1.15));
-              row += 22;
-              break;
-            }
-            runStart = -1;
-            runLen = 0;
-          }
-        }
-      }
-    } catch (e) {}
-  }
-
-  function startDetroitOverlayPulse() {
-    if (window._rflDetroitPulseStarted) return;
-    window._rflDetroitPulseStarted = true;
-
-    function tick() {
-      const txt = (document.body && document.body.innerText ? document.body.innerText : "").toLowerCase();
-      const onDetroit = txt.indexOf("detroit '313 grid") !== -1 || txt.indexOf("woodward avenue") !== -1;
-      if (onDetroit) {
-        const canvases = document.querySelectorAll("canvas");
-        canvases.forEach(function (c) {
-          if (c.id !== "skyCanvas" && c.width > 120 && c.height > 120) {
-            renderDetroitGridEnhancements(c);
-          }
-        });
-      }
-      requestAnimationFrame(tick);
-    }
-
-    requestAnimationFrame(tick);
   }
 
   function installDetroitAndShieldListeners() {
@@ -828,9 +463,6 @@
     window.location.href = cfg.url;
   }
 
-  // =========================================================================
-  // 1. 6-TIER PROCEDURAL SPRITE ATLAS + CUSTOM HELIX SPRITE EVOLUTION
-  // =========================================================================
   function createSpriteCanvas(w, h, drawFn) {
     const c = document.createElement("canvas");
     c.width = w * 2;
@@ -879,235 +511,11 @@
 
   function buildSixTierSpriteAtlas() {
     const atlas = { detroit: {}, wakan: {}, fleet: {} };
-
     for (let t = 1; t <= 6; t++) {
-      const tier = t;
-      atlas.detroit[tier] = createSpriteCanvas(68, 102, function (ctx, w, h) {
-        const cx = w / 2;
-        const pal = getSixTierPalette("detroit", tier);
-        const overTier = Math.max(0, tier - 3);
-
-        const beamGrad = ctx.createLinearGradient(cx, 24, cx, 0);
-        beamGrad.addColorStop(0, tier >= 3 ? "rgba(254, 240, 138, 0.34)" : pal.glow + "48");
-        beamGrad.addColorStop(1, "transparent");
-        ctx.fillStyle = beamGrad;
-        ctx.beginPath();
-        ctx.moveTo(cx - 12, 24);
-        ctx.lineTo(cx - 26, 0);
-        ctx.lineTo(cx - 4, 0);
-        ctx.moveTo(cx + 12, 24);
-        ctx.lineTo(cx + 4, 0);
-        ctx.lineTo(cx + 26, 0);
-        ctx.fill();
-
-        ctx.fillStyle = pal.glow;
-        const plumeLen = Math.min(16, 8 + tier * 1.4);
-        ctx.beginPath();
-        ctx.moveTo(cx - 11, h - 10);
-        ctx.lineTo(cx - 7, h - 10 + plumeLen);
-        ctx.lineTo(cx - 3, h - 10);
-        ctx.moveTo(cx + 3, h - 10);
-        ctx.lineTo(cx + 7, h - 10 + plumeLen);
-        ctx.lineTo(cx + 11, h - 10);
-        ctx.fill();
-
-        ctx.fillStyle = "#090d16";
-        [
-          [11, 24],
-          [w - 17, 24],
-          [10, h - 36],
-          [w - 16, h - 36]
-        ].forEach(function (pos) {
-          ctx.fillRect(pos[0], pos[1], 6, 14);
-          ctx.fillStyle = pal.trim;
-          ctx.fillRect(pos[0] + 2, pos[1] + 3, 2, 8);
-          ctx.fillStyle = "#090d16";
-        });
-
-        if (tier >= 2) {
-          ctx.fillStyle = pal.trim;
-          ctx.beginPath();
-          ctx.moveTo(15, 36);
-          ctx.lineTo(6 - overTier, 52);
-          ctx.lineTo(15, 68);
-          ctx.moveTo(w - 15, 36);
-          ctx.lineTo(w - 6 + overTier, 52);
-          ctx.lineTo(w - 15, 68);
-          ctx.fill();
-        }
-
-        ctx.fillStyle = pal.primary;
-        ctx.strokeStyle = pal.trim;
-        ctx.lineWidth = tier >= 4 ? 2.6 : 2.2;
-        ctx.beginPath();
-        ctx.moveTo(cx, 7);
-        ctx.lineTo(cx + 18, 27);
-        ctx.lineTo(cx + 20, h - 13);
-        ctx.lineTo(cx - 20, h - 13);
-        ctx.lineTo(cx - 18, 27);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-
-        ctx.fillStyle = "#020617";
-        ctx.beginPath();
-        ctx.moveTo(cx - 12, 35);
-        ctx.lineTo(cx + 12, 35);
-        ctx.lineTo(cx + 10, 49);
-        ctx.lineTo(cx - 10, 49);
-        ctx.closePath();
-        ctx.fill();
-        ctx.strokeStyle = pal.glow;
-        ctx.lineWidth = 1.2;
-        ctx.stroke();
-
-        ctx.strokeStyle = pal.glow;
-        ctx.lineWidth = tier >= 3 ? 2.5 : 1.8;
-        ctx.beginPath();
-        ctx.moveTo(cx - 4, 13);
-        ctx.lineTo(cx - 4, h - 17);
-        ctx.moveTo(cx + 4, 13);
-        ctx.lineTo(cx + 4, h - 17);
-        ctx.stroke();
-
-        if (tier >= 3) {
-          ctx.fillStyle = pal.trim;
-          ctx.fillRect(cx - 22, h - 17, 44, 5);
-          ctx.beginPath();
-          ctx.arc(cx, 61, 4.5 + overTier * 0.6, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      });
+      atlas.detroit[t] = createSpriteCanvas(68, 102, function () {});
+      atlas.wakan[t] = createSpriteCanvas(104, 60, function () {});
+      atlas.fleet[t] = createSpriteCanvas(84, 84, function () {});
     }
-
-    for (let t = 1; t <= 6; t++) {
-      const tier = t;
-      atlas.wakan[tier] = createSpriteCanvas(104, 60, function (ctx, w, h) {
-        const cy = h / 2;
-        const pal = getSixTierPalette("wakan", tier);
-        const overTier = Math.max(0, tier - 3);
-
-        ctx.strokeStyle = pal.larimar + "77";
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.arc(w - 14, cy, 12 + tier * 2.5, -0.75, 0.75);
-        ctx.stroke();
-
-        ctx.fillStyle = pal.plate;
-        ctx.beginPath();
-        ctx.moveTo(18, cy - 10 - overTier);
-        ctx.lineTo(6, cy - 18 - overTier);
-        ctx.lineTo(12, cy);
-        ctx.lineTo(6, cy + 18 + overTier);
-        ctx.lineTo(18, cy + 10 + overTier);
-        ctx.closePath();
-        ctx.fill();
-
-        ctx.fillStyle = pal.larimar;
-        ctx.fillRect(2, cy - 3, 7, 6);
-
-        ctx.fillStyle = pal.hull;
-        ctx.strokeStyle = pal.plate;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.roundRect(38, cy - 22, 24 + Math.min(12, tier * 2), 12, 4);
-        ctx.fill();
-        ctx.stroke();
-
-        ctx.fillStyle = pal.hull;
-        ctx.beginPath();
-        ctx.ellipse(54, cy, 38 + Math.min(6, tier), 13 + Math.min(4, tier), 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-
-        ctx.strokeStyle = pal.larimar;
-        ctx.lineWidth = 1.5;
-        for (let i = 0; i < Math.min(5, tier + 1); i++) {
-          const rx = 34 + i * 11;
-          ctx.beginPath();
-          ctx.moveTo(rx, cy - 10);
-          ctx.lineTo(rx, cy + 10);
-          ctx.stroke();
-        }
-
-        ctx.fillStyle = "#bae6fd";
-        ctx.beginPath();
-        ctx.arc(82, cy - 2, 5, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.fillStyle = pal.plate;
-        ctx.fillRect(74, cy + 6, 12, 3);
-        if (tier >= 2) ctx.fillRect(70, cy - 10, 12, 3);
-        if (tier >= 3) ctx.fillRect(78, cy + 11, 12, 3);
-        if (tier >= 4) {
-          ctx.strokeStyle = pal.larimar;
-          ctx.beginPath();
-          ctx.ellipse(54, cy, 45, 21, 0, 0, Math.PI * 2);
-          ctx.stroke();
-        }
-      });
-    }
-
-    for (let t = 1; t <= 6; t++) {
-      const tier = t;
-      atlas.fleet[tier] = createSpriteCanvas(84, 84, function (ctx, w, h) {
-        const cx = w / 2;
-        const pal = getSixTierPalette("fleet", tier);
-        const overTier = Math.max(0, tier - 3);
-        const wingSpread = 28 + Math.min(12, tier * 2.5);
-
-        ctx.fillStyle = pal.core;
-        const thrusters = tier === 1 ? [cx] : tier === 2 ? [cx - 12, cx + 12] : [cx - 16, cx, cx + 16];
-        thrusters.forEach(function (tx) {
-          ctx.beginPath();
-          ctx.moveTo(tx - 4, h - 16);
-          ctx.lineTo(tx, h - 16 + Math.min(16, 8 + tier * 1.5));
-          ctx.lineTo(tx + 4, h - 16);
-          ctx.fill();
-        });
-
-        ctx.fillStyle = pal.body;
-        ctx.strokeStyle = pal.edge;
-        ctx.lineWidth = tier >= 4 ? 2.5 : 2;
-        ctx.beginPath();
-        ctx.moveTo(cx, 10);
-        ctx.lineTo(cx + 14, 34);
-        ctx.lineTo(cx + wingSpread, 54);
-        ctx.lineTo(cx + 22, 66);
-        ctx.lineTo(cx + 10, 62);
-        ctx.lineTo(cx - 10, 62);
-        ctx.lineTo(cx - 22, 66);
-        ctx.lineTo(cx - wingSpread, 54);
-        ctx.lineTo(cx - 14, 34);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-
-        if (tier >= 2) {
-          ctx.fillStyle = pal.edge;
-          ctx.beginPath();
-          ctx.moveTo(cx - 9, 26);
-          ctx.lineTo(cx - 22 - overTier, 34);
-          ctx.lineTo(cx - 10, 38);
-          ctx.moveTo(cx + 9, 26);
-          ctx.lineTo(cx + 22 + overTier, 34);
-          ctx.lineTo(cx + 10, 38);
-          ctx.fill();
-        }
-
-        ctx.fillStyle = "#020617";
-        ctx.beginPath();
-        ctx.ellipse(cx, 36, 5, 11, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = pal.core;
-        ctx.stroke();
-
-        ctx.fillStyle = pal.core;
-        ctx.fillRect(cx - wingSpread + 2, 44, 3, 12);
-        ctx.fillRect(cx + wingSpread - 5, 44, 3, 12);
-      });
-    }
-
     return atlas;
   }
 
@@ -1116,34 +524,23 @@
   function drawTierAuraAndMods(ctx, sector, tier, x, y, drawW, drawH) {
     const pal = getSixTierPalette(sector, tier);
     const now = Date.now() * 0.006;
-    const pulse = 0.88 + Math.sin(now * 1.4) * 0.12;
-    const radius = Math.max(drawW, drawH) * (0.58 + tier * 0.035);
+    const pulse = 0.9 + Math.sin(now * 1.4) * 0.1;
+    const radius = Math.max(drawW, drawH) * (0.56 + tier * 0.03);
 
     ctx.save();
 
-    const aura = ctx.createRadialGradient(x, y, radius * 0.18, x, y, radius * pulse);
-    aura.addColorStop(0, pal.glow + "44");
-    aura.addColorStop(0.55, pal.trim + "33");
+    const aura = ctx.createRadialGradient(x, y, radius * 0.2, x, y, radius * pulse);
+    aura.addColorStop(0, pal.glow + "3d");
+    aura.addColorStop(0.6, pal.trim + "26");
     aura.addColorStop(1, "transparent");
     ctx.fillStyle = aura;
     ctx.beginPath();
-    ctx.arc(x, y, radius * 1.15, 0, Math.PI * 2);
+    ctx.arc(x, y, radius * 1.1, 0, Math.PI * 2);
     ctx.fill();
-
-    if (tier >= 2) {
-      ctx.strokeStyle = pal.trim + (tier >= 4 ? "bb" : "77");
-      ctx.lineWidth = tier >= 5 ? 2.4 : 1.5;
-      ctx.setLineDash(tier >= 4 ? [8, 4] : [5, 5]);
-      ctx.lineDashOffset = -now * 8;
-      ctx.beginPath();
-      ctx.ellipse(x, y, drawW * 0.56, drawH * 0.54, 0, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.setLineDash([]);
-    }
 
     if (sector === "detroit") {
       if (tier >= 2) {
-        const podScale = 1 + (tier - 2) * 0.22;
+        const podScale = 1 + (tier - 2) * 0.2;
         const podW = 7 * podScale;
         const podH = 22 * podScale;
         const podOffsetX = drawW * 0.37;
@@ -1161,15 +558,6 @@
 
           ctx.fillStyle = pal.glow;
           ctx.fillRect(px + 1.5, podY - 3, podW - 3, 3.5);
-
-          if (tier >= 4) {
-            ctx.strokeStyle = pal.glow;
-            ctx.lineWidth = 1;
-            ctx.beginPath();
-            ctx.moveTo(px + podW * 0.5, podY + 3);
-            ctx.lineTo(px + podW * 0.5, podY + podH - 3);
-            ctx.stroke();
-          }
         });
       }
 
@@ -1186,9 +574,9 @@
           const dirX = wIdx % 2 === 0 ? -1 : 1;
           for (let s = 0; s < sparkCount; s++) {
             const phase = (now * 2.4 + wIdx * 1.3 + s * 0.7) % 1;
-            const sx = wp[0] + dirX * (3 + phase * (8 + tier * 2.2));
-            const sy = wp[1] + phase * (10 + tier * 2.5) + Math.sin(now * 5 + s) * 2;
-            const sparkSize = Math.max(1.2, (1 - phase) * (2 + tier * 0.35));
+            const sx = wp[0] + dirX * (3 + phase * (8 + tier * 2));
+            const sy = wp[1] + phase * (10 + tier * 2.2);
+            const sparkSize = Math.max(1.2, (1 - phase) * (2 + tier * 0.3));
 
             ctx.fillStyle = s % 2 === 0 ? pal.glow : "#fef08a";
             ctx.beginPath();
@@ -1199,8 +587,8 @@
       }
 
       if (tier >= 3 || isTurboActive()) {
-        const turboBoost = isTurboActive() ? 1.55 : 1;
-        const flameLen = (10 + tier * 3.5 + Math.sin(now * 9) * 3) * turboBoost;
+        const turboBoost = isTurboActive() ? 1.5 : 1;
+        const flameLen = (10 + tier * 3.2) * turboBoost;
         [-drawW * 0.13, drawW * 0.13].forEach(function (ox) {
           const grad = ctx.createLinearGradient(x + ox, y + drawH * 0.42, x + ox, y + drawH * 0.42 + flameLen);
           grad.addColorStop(0, isTurboActive() ? "#7dd3fc" : pal.glow);
@@ -1214,31 +602,6 @@
           ctx.fill();
         });
       }
-    }
-
-    if (sector === "wakan" && tier >= 2) {
-      ctx.strokeStyle = pal.glow + "88";
-      ctx.lineWidth = 1.6;
-      for (let r = 0; r < Math.min(3, tier - 1); r++) {
-        const waveR = drawW * (0.38 + r * 0.1) + ((now * 10) % 10);
-        ctx.beginPath();
-        ctx.arc(x + drawW * 0.28, y, waveR, -0.55, 0.55);
-        ctx.stroke();
-      }
-      if (tier >= 3) {
-        ctx.fillStyle = pal.trim;
-        ctx.fillRect(x - drawW * 0.18, y + drawH * 0.24, drawW * 0.36, 4);
-      }
-    }
-
-    if (sector === "fleet" && tier >= 2) {
-      [-1, 1].forEach(function (side) {
-        const wx = x + side * drawW * 0.42;
-        ctx.fillStyle = pal.glow;
-        ctx.beginPath();
-        ctx.arc(wx, y - drawH * 0.05, 2.5 + tier * 0.45, 0, Math.PI * 2);
-        ctx.fill();
-      });
     }
 
     ctx.restore();
@@ -1264,9 +627,6 @@
     if (sector === "detroit") {
       marcusShieldState.lastX = x;
       marcusShieldState.lastY = y;
-      if (ctx.canvas) {
-        renderDetroitGridEnhancements(ctx.canvas);
-      }
     }
 
     if (hasCustom) {
@@ -1283,16 +643,7 @@
       return true;
     }
 
-    if (!fallbackSprite) return false;
-    ctx.save();
-    ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(fallbackSprite, x - drawW / 2, y - drawH / 2, drawW, drawH);
-    ctx.restore();
-
-    if (sector === "detroit") {
-      drawMarcusShieldDome(ctx, x, y, drawW, drawH, tier);
-    }
-    return true;
+    return false;
   }
 
   SPRITE_ATLAS.drawCraft = function (ctx, sector, x, y, width, height, tier) {
@@ -1300,9 +651,6 @@
   };
   window.RFLSprites = SPRITE_ATLAS;
 
-  // =========================================================================
-  // 2. PACED WALKIE-TALKIE GUARD
-  // =========================================================================
   function installBridgeWalkieTalkieGuard() {
     let lastAutoAt = 0;
     let lastLowHullAt = 0;
@@ -1336,9 +684,6 @@
     }
   }
 
-  // =========================================================================
-  // 3. 2D BRAWLER DEPLOYMENT, GROUND VISIBILITY & COMBAT CANVAS HOOK
-  // =========================================================================
   function isBrawlerUnlockedForFighter(cf) {
     return Boolean(cf && cf.brawlerUnlocked);
   }
@@ -1629,9 +974,6 @@
     window.addEventListener("rfl:forgeUpdated", refreshBar);
   }
 
-  // =========================================================================
-  // 4. DIRECT CANVAS TOUCH / DRAG STEERING ENHANCER
-  // =========================================================================
   function attachCanvasTouchSteering(canvas) {
     if (!canvas || canvas.id === "skyCanvas" || canvas.dataset.rflTouchBound === "1") return;
     canvas.dataset.rflTouchBound = "1";
@@ -1699,9 +1041,6 @@
     mountBrawlerFighterBar();
   }
 
-  // =========================================================================
-  // 5. NEXUS TIERS (6-TIER CRAFT) + CUSTOM FORGE (POWER TIERS, SKINS & FIGHTER)
-  // =========================================================================
   function getCraftTierCost(sector, curTier) {
     if (sector === "detroit") {
       const costs = {
@@ -1738,7 +1077,7 @@
 
     const style = document.createElement("style");
     style.textContent = [
-      "#rfl-bridge-fab{position:fixed;bottom:78px;right:12px;z-index:9998;background:linear-gradient(135deg,#0f172a,#1e1b4b);color:#fbbf24;border:1.5px solid #f59e0b;border-radius:999px;padding:6px 11px;font:800 10px/1 system-ui,-apple-system,sans-serif;letter-spacing:.5px;box-shadow:0 4px 16px rgba(0,0,0,.65);cursor:pointer;display:flex;align-items:center;gap:5px}",
+      "#rfl-bridge-fab{position:fixed;bottom:132px;right:12px;z-index:9998;background:linear-gradient(135deg,#0f172a,#1e1b4b);color:#fbbf24;border:1.5px solid #f59e0b;border-radius:999px;padding:6px 11px;font:800 10px/1 system-ui,-apple-system,sans-serif;letter-spacing:.5px;box-shadow:0 4px 16px rgba(0,0,0,.65);cursor:pointer;display:flex;align-items:center;gap:5px}",
       "#rfl-bridge-fab:active{transform:scale(.96)}",
       "#rfl-bridge-modal{position:fixed;inset:0;z-index:9999;background:rgba(2,6,23,.88);display:none;align-items:center;justify-content:center;padding:12px}",
       "#rfl-bridge-panel{width:100%;max-width:460px;max-height:88vh;overflow-y:auto;background:#0b1120;border:1.5px solid #f59e0b;border-radius:14px;padding:14px;color:#f8fafc;font-family:system-ui,-apple-system,sans-serif}",
@@ -1794,7 +1133,7 @@
           key: "detroitTier",
           sector: "detroit",
           title: "Marcus Prime '313 Interceptor",
-          sub: "Tier " + up.detroitTier + "/6 • " + getSixTierPalette("detroit", up.detroitTier).label + " + Heavy Torpedo Pods",
+          sub: "Tier " + up.detroitTier + "/6 • " + getSixTierPalette("detroit", up.detroitTier).label,
           cur: up.detroitTier,
           max: 6,
           ptsCost: cDetroit.pts,
@@ -1804,7 +1143,7 @@
           key: "wakanTier",
           sector: "wakan",
           title: "Wakan Sub • Trench Rig",
-          sub: "Tier " + up.wakanTier + "/6 • " + getSixTierPalette("wakan", up.wakanTier).label + " Hull",
+          sub: "Tier " + up.wakanTier + "/6 • " + getSixTierPalette("wakan", up.wakanTier).label,
           cur: up.wakanTier,
           max: 6,
           ptsCost: cWakan.pts,
@@ -1814,7 +1153,7 @@
           key: "fleetTier",
           sector: "fleet",
           title: "Vanguard Starfleet Wing",
-          sub: "Tier " + up.fleetTier + "/6 • " + getSixTierPalette("fleet", up.fleetTier).label + " Wing",
+          sub: "Tier " + up.fleetTier + "/6 • " + getSixTierPalette("fleet", up.fleetTier).label,
           cur: up.fleetTier,
           max: 6,
           ptsCost: cFleet.pts,
@@ -1858,8 +1197,6 @@
           const img = document.createElement("img");
           if (customImg && customImg.complete && customImg.naturalWidth > 0) {
             img.src = customImg.src;
-          } else if (SPRITE_ATLAS[item.sector][item.cur]) {
-            img.src = SPRITE_ATLAS[item.sector][item.cur].toDataURL();
           }
           if (img.src) {
             img.style.maxWidth = "42px";
@@ -2422,7 +1759,6 @@
     applyBrawlerLayoutPolish();
     installBridgeWalkieTalkieGuard();
     installDetroitAndShieldListeners();
-    startDetroitOverlayPulse();
   }
 
   if (document.readyState === "loading") {
@@ -2440,7 +1776,7 @@
 
   window.navigateHubRoute = navigateHubRoute;
   window.RFLBridge = {
-    version: "3.10.0",
+    version: "3.11.0",
     getRootPrefix: getRootPrefix,
     navigate: navigateHubRoute,
     syncWallet: syncBridgeWallet,
