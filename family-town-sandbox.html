@@ -715,6 +715,107 @@
         const dnaTreeImg = new Image();
         dnaTreeImg.src = 'packed-marrow-tree.png';
 
+        // --- GOLDEN CLOCK 3x3 SPRITE SHEET (25334.png) WITH BLACK-BG KEYING ---
+        // Row 0: Louetta (0=Idle, 1=Walk, 2=Special/Gear)
+        // Row 1: Inez (0=Idle, 1=Walk, 2=Special/Pocket Watch)
+        // Row 2: Sweet Marie (0=Idle, 1=Walk, 2=Special/Wave)
+        const GOLDEN_CLOCK_ROSTER = {
+            louetta: { row: 0, label: 'Luetta', poses: { idle: 0, walk: 1, special: 2 } },
+            inez:    { row: 1, label: 'Inez',   poses: { idle: 0, walk: 1, special: 2 } },
+            marie:   { row: 2, label: 'Tweet Marie', poses: { idle: 0, walk: 1, special: 2 } }
+        };
+
+        const goldenClockSheet = (function initGoldenClockSheet() {
+            const img = new Image();
+            img.src = '25334.png';
+            const keyedCache = new Map();
+            let ready = false;
+
+            img.onload = () => { ready = true; };
+
+            function getKeyedCellCanvas(row, col) {
+                const key = `${row}_${col}`;
+                if (keyedCache.has(key)) return keyedCache.get(key);
+                const cellW = Math.floor(img.naturalWidth / 3);
+                const cellH = Math.floor(img.naturalHeight / 3);
+                if (!cellW || !cellH) return null;
+
+                const off = document.createElement('canvas');
+                off.width = cellW;
+                off.height = cellH;
+                const octx = off.getContext('2d');
+                octx.drawImage(img, col * cellW, row * cellH, cellW, cellH, 0, 0, cellW, cellH);
+
+                const imageData = octx.getImageData(0, 0, cellW, cellH);
+                const data = imageData.data;
+                for (let i = 0; i < data.length; i += 4) {
+                    const r = data[i];
+                    const g = data[i + 1];
+                    const b = data[i + 2];
+                    if (r < 24 && g < 24 && b < 24) {
+                        data[i + 3] = 0;
+                    }
+                }
+                octx.putImageData(imageData, 0, 0);
+                keyedCache.set(key, off);
+                return off;
+            }
+
+            return {
+                isReady() {
+                    return ready && img.naturalWidth > 0 && img.naturalHeight > 0;
+                },
+                drawSisterSprite(targetCtx, charKey, poseKey, centerX, groundAnchorY, isMoving, flipX = false) {
+                    if (!this.isReady()) return false;
+                    const spec = GOLDEN_CLOCK_ROSTER[charKey] || GOLDEN_CLOCK_ROSTER.louetta;
+                    const row = spec.row;
+                    let col = spec.poses[poseKey] ?? 0;
+                    if (poseKey === 'walk' && isMoving) {
+                        col = Math.floor(Date.now() / 220) % 2 === 0 ? 1 : 0;
+                    }
+
+                    const cellCanvas = getKeyedCellCanvas(row, col);
+                    if (!cellCanvas) return false;
+
+                    const bounce = isMoving ? Math.abs(Math.sin(Date.now() * 0.012)) * -3.5 : Math.sin(Date.now() * 0.003) * 0.8;
+                    const drawH = 54;
+                    const aspect = cellCanvas.width / cellCanvas.height;
+                    const drawW = Math.round(drawH * aspect);
+                    const dx = Math.round(centerX - drawW / 2);
+                    const dy = Math.round(groundAnchorY + 2 - drawH + bounce);
+
+                    targetCtx.save();
+                    targetCtx.beginPath();
+                    targetCtx.ellipse(centerX, groundAnchorY + 2, 11, 3.5, 0, 0, Math.PI * 2);
+                    targetCtx.fillStyle = 'rgba(0, 0, 0, 0.42)';
+                    targetCtx.fill();
+
+                    if (flipX) {
+                        targetCtx.translate(dx + drawW, dy);
+                        targetCtx.scale(-1, 1);
+                        targetCtx.drawImage(cellCanvas, 0, 0, drawW, drawH);
+                    } else {
+                        targetCtx.drawImage(cellCanvas, dx, dy, drawW, drawH);
+                    }
+
+                    targetCtx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+                    targetCtx.strokeStyle = '#f59e0b';
+                    targetCtx.lineWidth = 1;
+                    targetCtx.beginPath();
+                    targetCtx.roundRect(centerX - 28, dy - 14, 56, 12, 4);
+                    targetCtx.fill();
+                    targetCtx.stroke();
+
+                    targetCtx.fillStyle = '#fef08a';
+                    targetCtx.font = 'bold 8px sans-serif';
+                    targetCtx.textAlign = 'center';
+                    targetCtx.fillText(spec.label, centerX, dy - 5);
+                    targetCtx.restore();
+                    return true;
+                }
+            };
+        })();
+
         let voiceEnabled = true;
         let lastVoiceText = '';
         let lastVoiceTime = 0;
@@ -1334,6 +1435,7 @@
             x: 110,
             targetX: null,
             treeReady: false,
+            celebrateTimer: 0,
             dialogue: "Luetta: 'Inez, Tweet Marie, let's search the bushes for hidden clock pieces!'",
             bushes: [
                 { x: 120, searched: false },
@@ -1349,6 +1451,7 @@
             clockState.eraIndex += 1;
             clockState.gears = 0;
             clockState.treeReady = false;
+            clockState.celebrateTimer = 45;
             clockState.targetX = null;
             clockState.bushes.forEach(b => b.searched = false);
             game.knowledge += 20;
@@ -2374,6 +2477,7 @@
             clockState.x = 110;
             clockState.targetX = null;
             clockState.treeReady = false;
+            clockState.celebrateTimer = 0;
             clockState.bushes.forEach(b => b.searched = false);
             clockState.dialogue = "Luetta: 'Inez, Tweet Marie, let's search the bushes for hidden clock pieces!'";
             playSound('bell');
@@ -2418,6 +2522,7 @@
                 clockState.eraIndex += 1;
                 clockState.gears = 0;
                 clockState.treeReady = false;
+                clockState.celebrateTimer = 45;
                 clockState.bushes.forEach(b => b.searched = false);
                 game.knowledge += 30;
                 game.coins += 75;
@@ -3866,6 +3971,8 @@
                 }
             }
 
+            if (clockState.celebrateTimer > 0) clockState.celebrateTimer--;
+
             const groundY = 192;
             const era = getClockEraDisplay();
             const slot = clockState.eraIndex % CLOCK_ERA_TEMPLATES.length;
@@ -3992,9 +4099,23 @@
                 ctx.fillText('🔍 Tap Search Bush for Gear!', 240, 25);
             }
 
-            drawAfricanAmericanAvatar(Math.max(25, clockState.x - 36), 226, isMoving, 'Luetta', '#0284c7');
-            drawAfricanAmericanAvatar(clockState.x, 226, isMoving, 'Inez', '#d97706');
-            drawAfricanAmericanAvatar(Math.min(455, clockState.x + 36), 226, isMoving, 'Tweet Marie', '#db2777');
+            const poseKey = clockState.celebrateTimer > 0
+                ? 'special'
+                : (isMoving ? 'walk' : 'idle');
+
+            const luettaX = Math.max(32, clockState.x - 42);
+            const inezX = clockState.x;
+            const marieX = Math.min(448, clockState.x + 42);
+
+            if (!goldenClockSheet.drawSisterSprite(ctx, 'louetta', poseKey, luettaX, 226, isMoving, false)) {
+                drawAfricanAmericanAvatar(luettaX, 226, isMoving, 'Luetta', '#0284c7');
+            }
+            if (!goldenClockSheet.drawSisterSprite(ctx, 'inez', poseKey, inezX, 226, isMoving, false)) {
+                drawAfricanAmericanAvatar(inezX, 226, isMoving, 'Inez', '#d97706');
+            }
+            if (!goldenClockSheet.drawSisterSprite(ctx, 'marie', poseKey, marieX, 226, isMoving, false)) {
+                drawAfricanAmericanAvatar(marieX, 226, isMoving, 'Tweet Marie', '#db2777');
+            }
         }
 
         function gameLoop() {
