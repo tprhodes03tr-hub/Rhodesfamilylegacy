@@ -218,7 +218,7 @@
     wakanStage: "rigs_1"
   };
 
-  // --- Golden Clock 3x3 Sprite Sheet Loader, Cleaner & Controllable Renderer ---
+  // --- Golden Clock 3x3 Sprite Sheet Loader, Cleaner & Touch/Button Controller ---
   const goldenClockState = {
     rawImg: null,
     cleanedCanvas: null,
@@ -230,7 +230,7 @@
     activeSisterIdx: 0,
     offsetsPx: [0, 0, 0],
     walkPoseUntil: [0, 0, 0],
-    heldKeys: {}
+    heldDir: 0
   };
 
   function buildTransparentGoldenClockSheet(img) {
@@ -341,10 +341,11 @@
         : goldenClockState.activeSisterIdx;
     goldenClockState.activeSisterIdx = idx;
     goldenClockState.offsetsPx[idx] = Math.max(
-      -55,
-      Math.min(55, (goldenClockState.offsetsPx[idx] || 0) + dirSign * 14)
+      -52,
+      Math.min(52, (goldenClockState.offsetsPx[idx] || 0) + dirSign * 6)
     );
-    goldenClockState.walkPoseUntil[idx] = Date.now() + 450;
+    goldenClockState.walkPoseUntil[idx] = Date.now() + 360;
+    renderGoldenClockRosterOverlay();
   }
 
   function removeGoldenClockOverlay() {
@@ -352,9 +353,12 @@
     if (existing && existing.parentElement) {
       existing.parentElement.removeChild(existing);
     }
+    const pad = document.getElementById("rfl-golden-clock-control-pad");
+    if (pad && pad.parentElement) {
+      pad.parentElement.removeChild(pad);
+    }
   }
 
-  // Strictly match ONLY The Sisters of the Golden Clock sub-game (not Yazoo Town, Cane River, or Fannie May)
   function isGoldenClockContextActive() {
     const bodyText = document.body && document.body.innerText ? document.body.innerText : "";
     const hasGoldenClockSubheader =
@@ -385,39 +389,72 @@
     return null;
   }
 
-  function suppressDuplicateGoldenClockNodes(host, layer) {
-    if (!host) return;
-    const nodes = host.querySelectorAll("img,svg,span,div");
-    for (let i = 0; i < nodes.length; i++) {
-      const node = nodes[i];
-      if (
-        node === layer ||
-        node.id === "rfl-golden-clock-sprite-layer" ||
-        layer.contains(node) ||
-        node.contains(layer)
-      ) {
-        continue;
-      }
-      const txt = (node.textContent || "").trim();
-      const isNameTag =
-        txt === "Louetta" ||
-        txt === "Inez" ||
-        txt === "Tweeet Marie" ||
-        txt === "Tweeet" ||
-        txt === "Marie";
-      const rect = node.getBoundingClientRect ? node.getBoundingClientRect() : null;
-      const isSmallGraphic =
-        (node.tagName === "IMG" || node.tagName === "SVG") &&
-        rect &&
-        rect.width > 0 &&
-        rect.width <= 96 &&
-        rect.height > 0 &&
-        rect.height <= 110;
+  function mountGoldenClockControlPad(host) {
+    if (!host || !host.parentElement) return;
+    if (document.getElementById("rfl-golden-clock-control-pad")) return;
 
-      if (isNameTag || isSmallGraphic) {
-        node.style.opacity = "0";
-        node.style.visibility = "hidden";
-      }
+    const pad = document.createElement("div");
+    pad.id = "rfl-golden-clock-control-pad";
+    pad.style.cssText =
+      "margin:6px auto;max-width:340px;background:#0b1120;border:1px solid #f59e0b;border-radius:9px;padding:6px 8px;display:flex;align-items:center;justify-content:space-between;gap:6px;font-family:system-ui,-apple-system,sans-serif;z-index:26";
+
+    const cycleBtn = document.createElement("button");
+    cycleBtn.type = "button";
+    cycleBtn.style.cssText =
+      "background:#1e293b;color:#fde047;border:1px solid #f59e0b;border-radius:6px;padding:5px 7px;font:800 9px/1 system-ui,sans-serif;cursor:pointer";
+    cycleBtn.textContent = "SISTER: LOUETTA";
+    cycleBtn.onclick = function () {
+      goldenClockState.activeSisterIdx =
+        (goldenClockState.activeSisterIdx + 1) % GOLDEN_CLOCK_SISTERS.length;
+      cycleBtn.textContent =
+        "SISTER: " + GOLDEN_CLOCK_SISTERS[goldenClockState.activeSisterIdx].label.toUpperCase();
+      renderGoldenClockRosterOverlay();
+    };
+
+    const leftBtn = document.createElement("button");
+    leftBtn.type = "button";
+    leftBtn.style.cssText =
+      "background:#334155;color:#f8fafc;border:none;border-radius:6px;padding:6px 10px;font:800 10px/1 system-ui,sans-serif;cursor:pointer";
+    leftBtn.textContent = "← WALK";
+    leftBtn.onpointerdown = function () {
+      goldenClockState.heldDir = -1;
+      nudgeGoldenClockSister(-1, goldenClockState.activeSisterIdx);
+    };
+    leftBtn.onpointerup = leftBtn.onpointerleave = function () {
+      goldenClockState.heldDir = 0;
+    };
+
+    const rightBtn = document.createElement("button");
+    rightBtn.type = "button";
+    rightBtn.style.cssText =
+      "background:#334155;color:#f8fafc;border:none;border-radius:6px;padding:6px 10px;font:800 10px/1 system-ui,sans-serif;cursor:pointer";
+    rightBtn.textContent = "WALK →";
+    rightBtn.onpointerdown = function () {
+      goldenClockState.heldDir = 1;
+      nudgeGoldenClockSister(1, goldenClockState.activeSisterIdx);
+    };
+    rightBtn.onpointerup = rightBtn.onpointerleave = function () {
+      goldenClockState.heldDir = 0;
+    };
+
+    const actBtn = document.createElement("button");
+    actBtn.type = "button";
+    actBtn.style.cssText =
+      "background:#f59e0b;color:#090d16;border:none;border-radius:6px;padding:6px 8px;font:800 9px/1 system-ui,sans-serif;cursor:pointer";
+    actBtn.textContent = "POSE";
+    actBtn.onclick = function () {
+      triggerGoldenClockPose(2, 1800);
+    };
+
+    pad.appendChild(cycleBtn);
+    pad.appendChild(leftBtn);
+    pad.appendChild(rightBtn);
+    pad.appendChild(actBtn);
+
+    if (host.nextSibling) {
+      host.parentElement.insertBefore(pad, host.nextSibling);
+    } else {
+      host.parentElement.appendChild(pad);
     }
   }
 
@@ -443,8 +480,11 @@
       host.appendChild(layer);
     }
 
+    if (host) {
+      mountGoldenClockControlPad(host);
+    }
+
     if (!layer) return;
-    suppressDuplicateGoldenClockNodes(host, layer);
 
     const src = goldenClockState.cleanedCanvas || goldenClockState.rawImg;
     if (!src || !(src.width || src.naturalWidth)) return;
@@ -461,9 +501,9 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, cssW, cssH);
 
-    // Subtle ground shadow strip to ground the new sprites cleanly over the meadow
-    ctx.fillStyle = "rgba(38, 86, 12, 0.55)";
-    ctx.fillRect(18, 48, cssW - 36, 6);
+    // Subtle ground shadow bar under the three sisters
+    ctx.fillStyle = "rgba(28, 64, 10, 0.65)";
+    ctx.fillRect(16, 48, cssW - 32, 6);
 
     const now = Date.now();
     const spriteW = 44;
@@ -474,7 +514,7 @@
       const isSelected = idx === goldenClockState.activeSisterIdx;
       const offsetX = goldenClockState.offsetsPx[idx] || 0;
       const isWalking = now < (goldenClockState.walkPoseUntil[idx] || 0);
-      const bob = isWalking ? Math.abs(Math.sin(now * 0.016)) * 2.5 : 0;
+      const bob = isWalking ? Math.abs(Math.sin(now * 0.018)) * 2.5 : 0;
 
       let poseCol = goldenClockState.activePoseCol;
       if (poseCol === 0 && isWalking) {
@@ -486,10 +526,10 @@
       const sy = groundY - spriteH - bob;
 
       if (isSelected) {
-        ctx.strokeStyle = "rgba(254, 240, 138, 0.75)";
-        ctx.lineWidth = 1.4;
+        ctx.strokeStyle = "rgba(254, 240, 138, 0.85)";
+        ctx.lineWidth = 1.5;
         ctx.beginPath();
-        ctx.ellipse(cx, groundY + 1, 16, 4, 0, 0, Math.PI * 2);
+        ctx.ellipse(cx, groundY + 1, 17, 4, 0, 0, Math.PI * 2);
         ctx.stroke();
       }
 
@@ -497,7 +537,7 @@
 
       ctx.font = "800 8px system-ui, -apple-system, sans-serif";
       ctx.textAlign = "center";
-      ctx.fillStyle = "rgba(9, 13, 22, 0.82)";
+      ctx.fillStyle = "rgba(9, 13, 22, 0.84)";
       ctx.fillRect(cx - 27, groundY + 2, 54, 11);
       ctx.fillStyle = isSelected ? "#fde047" : "#f8fafc";
       ctx.fillText(sister.label, cx, groundY + 10);
@@ -507,16 +547,14 @@
   function startGoldenClockAnimationLoop() {
     if (goldenClockState.rafId) return;
     function tick(ts) {
-      if (!goldenClockState.lastFrameAt || ts - goldenClockState.lastFrameAt >= 45) {
+      if (!goldenClockState.lastFrameAt || ts - goldenClockState.lastFrameAt >= 50) {
         goldenClockState.lastFrameAt = ts;
         if (isGoldenClockContextActive()) {
-          if (goldenClockState.heldKeys["ArrowLeft"] || goldenClockState.heldKeys["KeyA"]) {
-            nudgeGoldenClockSister(-0.25, goldenClockState.activeSisterIdx);
+          if (goldenClockState.heldDir !== 0) {
+            nudgeGoldenClockSister(goldenClockState.heldDir * 0.65, goldenClockState.activeSisterIdx);
+          } else {
+            renderGoldenClockRosterOverlay();
           }
-          if (goldenClockState.heldKeys["ArrowRight"] || goldenClockState.heldKeys["KeyD"]) {
-            nudgeGoldenClockSister(0.25, goldenClockState.activeSisterIdx);
-          }
-          renderGoldenClockRosterOverlay();
         } else {
           removeGoldenClockOverlay();
         }
@@ -531,27 +569,6 @@
     renderGoldenClockRosterOverlay();
     startGoldenClockAnimationLoop();
 
-    window.addEventListener("keydown", function (ev) {
-      if (!isGoldenClockContextActive()) return;
-      if (ev.code === "ArrowLeft" || ev.code === "KeyA") {
-        goldenClockState.heldKeys[ev.code] = true;
-        nudgeGoldenClockSister(-1, goldenClockState.activeSisterIdx);
-      } else if (ev.code === "ArrowRight" || ev.code === "KeyD") {
-        goldenClockState.heldKeys[ev.code] = true;
-        nudgeGoldenClockSister(1, goldenClockState.activeSisterIdx);
-      } else if (ev.key === "1") {
-        goldenClockState.activeSisterIdx = 0;
-      } else if (ev.key === "2") {
-        goldenClockState.activeSisterIdx = 1;
-      } else if (ev.key === "3") {
-        goldenClockState.activeSisterIdx = 2;
-      }
-    });
-
-    window.addEventListener("keyup", function (ev) {
-      delete goldenClockState.heldKeys[ev.code];
-    });
-
     document.addEventListener(
       "click",
       function (ev) {
@@ -562,9 +579,9 @@
 
         if (isGoldenClockContextActive()) {
           if (label.indexOf("←") !== -1 || label.indexOf("left") !== -1 || label.indexOf("prev") !== -1) {
-            nudgeGoldenClockSister(-1, goldenClockState.activeSisterIdx);
+            nudgeGoldenClockSister(-2, goldenClockState.activeSisterIdx);
           } else if (label.indexOf("→") !== -1 || label.indexOf("right") !== -1 || label.indexOf("next") !== -1) {
-            nudgeGoldenClockSister(1, goldenClockState.activeSisterIdx);
+            nudgeGoldenClockSister(2, goldenClockState.activeSisterIdx);
           } else if (label.indexOf("bush") !== -1 || label.indexOf("search") !== -1) {
             nudgeGoldenClockSister(1, goldenClockState.activeSisterIdx);
             triggerGoldenClockPose(1, 1500);
@@ -2562,7 +2579,7 @@
 
   window.navigateHubRoute = navigateHubRoute;
   window.RFLBridge = {
-    version: "3.16.4",
+    version: "3.16.5",
     getRootPrefix: getRootPrefix,
     navigate: navigateHubRoute,
     syncWallet: syncBridgeWallet,
