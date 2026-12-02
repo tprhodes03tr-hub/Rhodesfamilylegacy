@@ -96,7 +96,6 @@
     }
   };
 
-  // Marcus Prime Shield, Turbo Surge & Detroit Pursuit State
   const marcusShieldState = {
     activeUntil: 0,
     shockwaveStartedAt: 0,
@@ -107,17 +106,17 @@
     lastFrameTime: 0,
     barrierY: -120,
     gapLane: 1,
-    flankPhase: 0
+    buildingsScroll: 0
   };
 
   function triggerTurboBoost(durationMs) {
     const now = Date.now();
-    const dur = typeof durationMs === "number" ? durationMs : 1400;
+    const dur = typeof durationMs === "number" ? durationMs : 1500;
     marcusShieldState.turboUntil = Math.max(marcusShieldState.turboUntil, now + dur);
     try {
       window.dispatchEvent(
         new CustomEvent("rfl:marcusTurboSurge", {
-          detail: { activeUntil: marcusShieldState.turboUntil, speedMultiplier: 1.75 }
+          detail: { activeUntil: marcusShieldState.turboUntil, speedMultiplier: 1.85 }
         })
       );
     } catch (e) {}
@@ -172,7 +171,6 @@
 
     ctx.save();
 
-    // Extra turbo speed slipstream around the car when Turbo Boost is active
     if (turbo) {
       const slipLen = 28 + t * 5;
       ctx.strokeStyle = "rgba(125, 211, 252, 0.72)";
@@ -194,7 +192,6 @@
     const domeRx = Math.max(drawW, drawH) * (0.66 + t * 0.03);
     const domeRy = Math.max(drawW, drawH) * (0.62 + t * 0.03);
 
-    // Expanding outward shockwave & left/right side blast arcs
     if (waveActive) {
       const progress = waveElapsed / marcusShieldState.shockwaveDurationMs;
       const easeOut = 1 - Math.pow(1 - progress, 3);
@@ -234,7 +231,6 @@
       });
     }
 
-    // Protective energy dome over Marcus Prime's car
     if (active) {
       const remainingMs = marcusShieldState.activeUntil - now;
       const flicker = remainingMs < 700 ? 0.5 + 0.5 * Math.sin(now * 0.04) : 1;
@@ -282,10 +278,10 @@
   }
 
   // =========================================================================
-  // DETROIT GRID POLISH: SYNDICATE WAR RIG ART, TURBO STREET STREAKS & BARRIERS
+  // DETROIT GRID UPGRADE: WAR RIG, PURSUIT CARS, STREET GRID & SIDE BUILDINGS
   // =========================================================================
   function drawSyndicateWarRigOverlay(ctx, x, y, w, h) {
-    if (!ctx || w < 24 || h < 20) return;
+    if (!ctx || w < 24 || h < 18) return;
     const now = Date.now() * 0.008;
     const cx = x + w / 2;
     const cy = y + h / 2;
@@ -294,63 +290,178 @@
     ctx.lineJoin = "round";
     ctx.lineCap = "round";
 
-    // Dark armored hull with crimson/amber Syndicate trim
+    // Heavy Syndicate War Rig armored body
     const hullGrad = ctx.createLinearGradient(x, y, x, y + h);
-    hullGrad.addColorStop(0, "#1f090d");
-    hullGrad.addColorStop(0.5, "#3b0d16");
-    hullGrad.addColorStop(1, "#18060a");
+    hullGrad.addColorStop(0, "#19070b");
+    hullGrad.addColorStop(0.5, "#380b14");
+    hullGrad.addColorStop(1, "#140408");
 
     ctx.fillStyle = hullGrad;
     ctx.strokeStyle = "#ef4444";
-    ctx.lineWidth = 2.2;
+    ctx.lineWidth = 2.4;
     ctx.beginPath();
-    ctx.moveTo(x + 4, y);
-    ctx.lineTo(x + w - 4, y);
-    ctx.lineTo(x + w, y + h * 0.25);
-    ctx.lineTo(x + w, y + h - 4);
-    ctx.lineTo(x, y + h - 4);
-    ctx.lineTo(x, y + h * 0.25);
+    ctx.moveTo(x + 5, y);
+    ctx.lineTo(x + w - 5, y);
+    ctx.lineTo(x + w + 2, y + h * 0.28);
+    ctx.lineTo(x + w - 2, y + h - 3);
+    ctx.lineTo(x + 2, y + h - 3);
+    ctx.lineTo(x - 2, y + h * 0.28);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
 
-    // Heavy front ram / cowcatcher spikes
-    ctx.fillStyle = "#991b1b";
-    ctx.strokeStyle = "#f87171";
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.moveTo(x + 2, y + h);
-    ctx.lineTo(x + w * 0.25, y + h - 7);
-    ctx.lineTo(x + w * 0.5, y + h + 3);
-    ctx.lineTo(x + w * 0.75, y + h - 7);
-    ctx.lineTo(x + w - 2, y + h);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-
-    // Twin side turbine pods
+    // Twin heavy side turbine / missile pods
     [-1, 1].forEach(function (side) {
-      const podW = Math.max(6, w * 0.14);
-      const podH = Math.max(12, h * 0.45);
-      const px = side < 0 ? x - podW * 0.45 : x + w - podW * 0.55;
+      const podW = Math.max(7, w * 0.14);
+      const podH = Math.max(14, h * 0.52);
+      const px = side < 0 ? x - podW * 0.65 : x + w - podW * 0.35;
       const py = cy - podH / 2;
       ctx.fillStyle = "#090d16";
-      ctx.strokeStyle = "#f97316";
-      ctx.lineWidth = 1.5;
-      ctx.fillRect(px, py, podW, podH);
-      ctx.strokeRect(px, py, podW, podH);
+      ctx.strokeStyle = "#fb923c";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.roundRect(px, py, podW, podH, 2.5);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#ef4444";
+      ctx.fillRect(px + 1.5, py + podH - 4, podW - 3, 3);
     });
 
-    // Pulsing Syndicate reactor core in center
-    const pulse = 0.7 + 0.3 * Math.sin(now * 1.6);
-    ctx.fillStyle = "rgba(239, 68, 68, " + (0.35 * pulse).toFixed(2) + ")";
+    // Armored front ram prongs
+    ctx.fillStyle = "#7f1d1d";
+    ctx.strokeStyle = "#fca5a5";
+    ctx.lineWidth = 1.4;
     ctx.beginPath();
-    ctx.arc(cx, cy, Math.min(w, h) * 0.24, 0, Math.PI * 2);
+    ctx.moveTo(x + 4, y + h - 2);
+    ctx.lineTo(x + w * 0.22, y + h + 5);
+    ctx.lineTo(x + w * 0.36, y + h - 2);
+    ctx.moveTo(x + w - 4, y + h - 2);
+    ctx.lineTo(x + w * 0.78, y + h + 5);
+    ctx.lineTo(x + w * 0.64, y + h - 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Glowing Syndicate core & hazard bar
+    const pulse = 0.72 + 0.28 * Math.sin(now * 1.5);
+    ctx.fillStyle = "rgba(239, 68, 68, " + (0.38 * pulse).toFixed(2) + ")";
+    ctx.beginPath();
+    ctx.arc(cx, cy, Math.min(w, h) * 0.25, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.strokeStyle = "#fbbf24";
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(x + w * 0.18, y + h * 0.62, w * 0.64, Math.max(5, h * 0.14));
+    ctx.lineWidth = 1.6;
+    ctx.strokeRect(x + w * 0.18, y + h * 0.58, w * 0.64, Math.max(5, h * 0.16));
+
+    ctx.restore();
+  }
+
+  function drawSyndicatePursuitCarOverlay(ctx, x, y, w, h) {
+    if (!ctx || w < 14 || h < 18) return;
+    const cx = x + w / 2;
+
+    ctx.save();
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+
+    // Sleek dark-crimson pursuit interceptor silhouette
+    ctx.fillStyle = "#24070d";
+    ctx.strokeStyle = "#f87171";
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(cx, y + h + 2);
+    ctx.lineTo(x + w - 2, y + h * 0.7);
+    ctx.lineTo(x + w - 3, y + 3);
+    ctx.lineTo(x + 3, y + 3);
+    ctx.lineTo(x + 2, y + h * 0.7);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Dark armored canopy
+    ctx.fillStyle = "#090d16";
+    ctx.beginPath();
+    ctx.roundRect(x + w * 0.22, y + h * 0.22, w * 0.56, h * 0.34, 3);
+    ctx.fill();
+
+    // Glowing crimson rear lights & amber grille strip
+    ctx.fillStyle = "#ef4444";
+    ctx.fillRect(x + 3, y + 2, Math.max(4, w * 0.22), 3);
+    ctx.fillRect(x + w - 3 - Math.max(4, w * 0.22), y + 2, Math.max(4, w * 0.22), 3);
+
+    ctx.fillStyle = "#fbbf24";
+    ctx.fillRect(cx - w * 0.2, y + h - 4, w * 0.4, 2.5);
+
+    ctx.restore();
+  }
+
+  function drawDetroitCityEdgeAndGrid(ctx, cw, ch, dt, turbo) {
+    const speedMult = turbo ? 2.2 : 1.0;
+    marcusShieldState.buildingsScroll =
+      (marcusShieldState.buildingsScroll + 95 * speedMult * dt) % 160;
+    const scroll = marcusShieldState.buildingsScroll;
+
+    ctx.save();
+
+    // Subtle city grid horizontal cross-ticks along Woodward Avenue
+    ctx.strokeStyle = turbo ? "rgba(56, 189, 248, 0.22)" : "rgba(148, 163, 184, 0.09)";
+    ctx.lineWidth = 1;
+    const roadLeft = cw * 0.14;
+    const roadRight = cw * 0.86;
+    const stepY = 56;
+    const offsetY = (scroll * 1.4) % stepY;
+    for (let gy = offsetY; gy < ch; gy += stepY) {
+      ctx.beginPath();
+      ctx.moveTo(roadLeft, gy);
+      ctx.lineTo(roadRight, gy);
+      ctx.stroke();
+    }
+
+    // Slim architectural buildings along left & right edges (framed cleanly outside lanes)
+    const sideW = Math.max(12, cw * 0.11);
+    const leftSpecs = [
+      { h: 78, w: sideW * 0.92, winColor: "rgba(56, 189, 248, 0.32)" },
+      { h: 112, w: sideW, winColor: "rgba(251, 191, 36, 0.28)" },
+      { h: 64, w: sideW * 0.85, winColor: "rgba(168, 85, 247, 0.30)" }
+    ];
+    const rightSpecs = [
+      { h: 96, w: sideW, winColor: "rgba(251, 191, 36, 0.28)" },
+      { h: 70, w: sideW * 0.88, winColor: "rgba(56, 189, 248, 0.32)" },
+      { h: 118, w: sideW * 0.95, winColor: "rgba(45, 212, 191, 0.28)" }
+    ];
+
+    for (let b = -1; b < 4; b++) {
+      const baseY = b * 160 + scroll;
+
+      // Left edge building
+      const lSpec = leftSpecs[Math.abs(b) % leftSpecs.length];
+      ctx.fillStyle = "rgba(9, 13, 22, 0.86)";
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.24)";
+      ctx.lineWidth = 1;
+      ctx.fillRect(2, baseY, lSpec.w, lSpec.h);
+      ctx.strokeRect(2, baseY, lSpec.w, lSpec.h);
+
+      ctx.fillStyle = lSpec.winColor;
+      for (let wy = baseY + 10; wy < baseY + lSpec.h - 10; wy += 14) {
+        ctx.fillRect(6, wy, 3, 5);
+        if (lSpec.w > 18) ctx.fillRect(lSpec.w - 6, wy, 3, 5);
+      }
+
+      // Right edge building
+      const rSpec = rightSpecs[Math.abs(b) % rightSpecs.length];
+      const rx = cw - rSpec.w - 2;
+      ctx.fillStyle = "rgba(9, 13, 22, 0.86)";
+      ctx.strokeStyle = "rgba(251, 191, 36, 0.24)";
+      ctx.lineWidth = 1;
+      ctx.fillRect(rx, baseY, rSpec.w, rSpec.h);
+      ctx.strokeRect(rx, baseY, rSpec.w, rSpec.h);
+
+      ctx.fillStyle = rSpec.winColor;
+      for (let wy = baseY + 12; wy < baseY + rSpec.h - 10; wy += 14) {
+        ctx.fillRect(rx + 4, wy, 3, 5);
+        if (rSpec.w > 18) ctx.fillRect(rx + rSpec.w - 7, wy, 3, 5);
+      }
+    }
 
     ctx.restore();
   }
@@ -361,22 +472,27 @@
     if (!ctx || !canvas.width || !canvas.height) return;
 
     const now = Date.now();
-    const dt = marcusShieldState.lastFrameTime ? Math.min(0.05, (now - marcusShieldState.lastFrameTime) / 1000) : 0.016;
+    const dt = marcusShieldState.lastFrameTime
+      ? Math.min(0.05, (now - marcusShieldState.lastFrameTime) / 1000)
+      : 0.016;
     marcusShieldState.lastFrameTime = now;
 
     const turbo = now < marcusShieldState.turboUntil;
-    const speedFactor = turbo ? 2.1 : 1.0;
+    const speedFactor = turbo ? 2.15 : 1.0;
 
-    // 1. Turbo Street Speed-Up: high-speed road streaks along Woodward Avenue
+    // 1. Detroit grid lines + slim edge buildings
+    drawDetroitCityEdgeAndGrid(ctx, canvas.width, canvas.height, dt, turbo);
+
+    // 2. Turbo speed streaks along Woodward Avenue
     if (turbo) {
       ctx.save();
       const cw = canvas.width;
       const ch = canvas.height;
-      ctx.strokeStyle = "rgba(125, 211, 252, 0.32)";
+      ctx.strokeStyle = "rgba(125, 211, 252, 0.36)";
       ctx.lineWidth = 2;
       for (let i = 0; i < 14; i++) {
-        const laneX = cw * (0.14 + ((i * 37) % 72) / 100);
-        const streakY = ((now * 0.65 + i * 95) % (ch + 80)) - 40;
+        const laneX = cw * (0.16 + ((i * 37) % 68) / 100);
+        const streakY = ((now * 0.68 + i * 95) % (ch + 80)) - 40;
         ctx.beginPath();
         ctx.moveTo(laneX, streakY);
         ctx.lineTo(laneX, streakY + 34);
@@ -385,8 +501,8 @@
       ctx.restore();
     }
 
-    // 2. Red Glowing Barrier Walls with shifting dodge gap
-    marcusShieldState.barrierY += (135 * speedFactor) * dt;
+    // 3. Red glowing barrier walls with shifting dodge gap
+    marcusShieldState.barrierY += 135 * speedFactor * dt;
     if (marcusShieldState.barrierY > canvas.height + 40) {
       marcusShieldState.barrierY = -36;
       marcusShieldState.gapLane = (marcusShieldState.gapLane + 1 + (Math.floor(now / 1000) % 2)) % 3;
@@ -394,8 +510,8 @@
 
     const by = marcusShieldState.barrierY;
     if (by > -20 && by < canvas.height + 20) {
-      const roadLeft = canvas.width * 0.14;
-      const roadW = canvas.width * 0.72;
+      const roadLeft = canvas.width * 0.15;
+      const roadW = canvas.width * 0.7;
       const laneW = roadW / 3;
       const gap = marcusShieldState.gapLane;
 
@@ -418,32 +534,36 @@
       ctx.restore();
     }
 
-    // 3. Upgrade plain red rectangular enemy rigs ahead on the Detroit canvas
-    // Scans canvas pixel blocks matching wide crimson/red Syndicate enemy boxes
+    // 4. Upgrade plain red rectangular war rig & generic red pursuit cars on canvas
     try {
       const cw = canvas.width;
       const ch = canvas.height;
       const sampleW = Math.min(cw, 480);
-      const sampleH = Math.min(ch, 480);
+      const sampleH = Math.min(ch, 520);
       const imgData = ctx.getImageData(0, 0, sampleW, sampleH).data;
 
-      // Look for horizontal red border runs in the upper/mid pursuit zone
-      for (let row = 40; row < sampleH * 0.65; row += 12) {
+      for (let row = 36; row < sampleH * 0.82; row += 10) {
         let runStart = -1;
         let runLen = 0;
-        for (let col = 20; col < sampleW - 20; col += 4) {
+        for (let col = 24; col < sampleW - 24; col += 4) {
           const idx = (row * sampleW + col) * 4;
           const r = imgData[idx];
           const g = imgData[idx + 1];
           const b = imgData[idx + 2];
-          const isRedRim = r > 165 && g < 90 && b < 90;
+          const isRedRim = r > 155 && g < 95 && b < 95;
           if (isRedRim) {
             if (runStart === -1) runStart = col;
             runLen += 4;
           } else {
-            if (runLen >= 52 && runLen <= 190) {
-              drawSyndicateWarRigOverlay(ctx, runStart, row - 8, runLen, 44);
-              row += 36;
+            if (runLen >= 52 && runLen <= 200) {
+              // Wide Syndicate War Rig ahead
+              drawSyndicateWarRigOverlay(ctx, runStart, row - 6, runLen, 44);
+              row += 34;
+              break;
+            } else if (runLen >= 18 && runLen < 52) {
+              // Generic red pursuit car chasing you
+              drawSyndicatePursuitCarOverlay(ctx, runStart, row - 6, runLen, Math.max(26, runLen * 1.15));
+              row += 22;
               break;
             }
             runStart = -1;
@@ -452,6 +572,27 @@
         }
       }
     } catch (e) {}
+  }
+
+  function startDetroitOverlayPulse() {
+    if (window._rflDetroitPulseStarted) return;
+    window._rflDetroitPulseStarted = true;
+
+    function tick() {
+      const txt = (document.body && document.body.innerText ? document.body.innerText : "").toLowerCase();
+      const onDetroit = txt.indexOf("detroit '313 grid") !== -1 || txt.indexOf("woodward avenue") !== -1;
+      if (onDetroit) {
+        const canvases = document.querySelectorAll("canvas");
+        canvases.forEach(function (c) {
+          if (c.id !== "skyCanvas" && c.width > 120 && c.height > 120) {
+            renderDetroitGridEnhancements(c);
+          }
+        });
+      }
+      requestAnimationFrame(tick);
+    }
+
+    requestAnimationFrame(tick);
   }
 
   function installDetroitAndShieldListeners() {
@@ -2117,7 +2258,7 @@
       Object.keys(PALETTES).forEach(function (k) {
         const opt = document.createElement("option");
         opt.value = k;
-        opt.textContent = "Suit Paint: " + PALETTES[k].label;
+        opt.textContent = "Color Paint: " + PALETTES[k].label;
         if (k === cf.paletteKey) opt.selected = true;
         palSelect.appendChild(opt);
       });
@@ -2281,6 +2422,7 @@
     applyBrawlerLayoutPolish();
     installBridgeWalkieTalkieGuard();
     installDetroitAndShieldListeners();
+    startDetroitOverlayPulse();
   }
 
   if (document.readyState === "loading") {
@@ -2298,7 +2440,7 @@
 
   window.navigateHubRoute = navigateHubRoute;
   window.RFLBridge = {
-    version: "3.9.0",
+    version: "3.10.0",
     getRootPrefix: getRootPrefix,
     navigate: navigateHubRoute,
     syncWallet: syncBridgeWallet,
