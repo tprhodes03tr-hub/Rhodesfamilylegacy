@@ -110,6 +110,7 @@
     shockwaveStartedAt: 0,
     shockwaveDurationMs: 650,
     turboUntil: 0,
+    sonarPulseUntil: 0,
     lastX: null,
     lastY: null
   };
@@ -118,6 +119,7 @@
     const now = Date.now();
     const dur = typeof durationMs === "number" ? durationMs : 1500;
     marcusShieldState.turboUntil = Math.max(marcusShieldState.turboUntil, now + dur);
+    marcusShieldState.sonarPulseUntil = Math.max(marcusShieldState.sonarPulseUntil, now + dur + 600);
   }
 
   function isTurboActive() {
@@ -236,6 +238,12 @@
         }
         if (label.indexOf("turbo") !== -1 || label.indexOf("boost") !== -1) {
           triggerTurboBoost(1600);
+        }
+        if (label.indexOf("torpedo") !== -1 || label.indexOf("sonar") !== -1) {
+          marcusShieldState.sonarPulseUntil = Math.max(
+            marcusShieldState.sonarPulseUntil,
+            Date.now() + 1800
+          );
         }
       },
       true
@@ -595,6 +603,38 @@
       }
     }
 
+    // Wakan Trench: Active Abyssal Sonar Ping & Tier Sonar Rings
+    if (sector === "wakan") {
+      const sonarActive = Date.now() < marcusShieldState.sonarPulseUntil;
+      const ringCount = sonarActive ? 3 : Math.min(2, Math.max(1, Math.floor(tier / 2)));
+      for (let r = 0; r < ringCount; r++) {
+        const waveProgress = ((now * 0.65 + r * 0.38) % 1);
+        const arcRadius = drawW * (0.45 + waveProgress * (sonarActive ? 1.45 : 0.75 + tier * 0.08));
+        const alpha = Math.max(0, (1 - waveProgress) * (sonarActive ? 0.85 : 0.45));
+        ctx.strokeStyle = sonarActive
+          ? "rgba(103, 232, 249, " + alpha.toFixed(3) + ")"
+          : pal.glow + "66";
+        ctx.lineWidth = sonarActive ? 2.2 : 1.5;
+        ctx.beginPath();
+        ctx.arc(x + drawW * 0.32, y, arcRadius, -0.58, 0.58);
+        ctx.stroke();
+      }
+
+      if (isTurboActive()) {
+        const wakeLen = 14 + tier * 2.5;
+        const wakeGrad = ctx.createLinearGradient(x - drawW * 0.45, y, x - drawW * 0.45 - wakeLen, y);
+        wakeGrad.addColorStop(0, pal.glow);
+        wakeGrad.addColorStop(1, "transparent");
+        ctx.fillStyle = wakeGrad;
+        ctx.beginPath();
+        ctx.moveTo(x - drawW * 0.45, y - 5);
+        ctx.lineTo(x - drawW * 0.45 - wakeLen, y);
+        ctx.lineTo(x - drawW * 0.45, y + 5);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+
     ctx.restore();
   }
 
@@ -642,9 +682,6 @@
   };
   window.RFLSprites = SPRITE_ATLAS;
 
-  // =========================================================================
-  // 2. SPACED WALKIE-TALKIE GUARD + SLICK COUSIN BANTER
-  // =========================================================================
   function injectSlickBanterIntoWalkieBox(lineText) {
     const nodes = document.querySelectorAll("div,p,span");
     for (let i = 0; i < nodes.length; i++) {
@@ -902,7 +939,7 @@
         ".brawler-wrapper,.portal-section{padding-bottom:20px !important}",
         "canvas{display:block;max-width:100%;width:100%;height:auto;max-height:45vh;object-fit:contain;margin-bottom:6px}",
         "button{min-height:36px;overflow:visible}",
-        "#rfl-bridge-fab{top:68px !important;right:10px !important;bottom:auto !important;padding:5px 10px !important;font-size:10px !important}"
+        "#rfl-bridge-fab{top:64px !important;right:10px !important;bottom:auto !important;padding:5px 9px !important;font-size:9px !important}"
       ].join("");
       document.head.appendChild(s);
     }
@@ -1112,7 +1149,7 @@
 
     const style = document.createElement("style");
     style.textContent = [
-      "#rfl-bridge-fab{position:fixed;bottom:136px;right:12px;z-index:9998;background:linear-gradient(135deg,#0f172a,#1e1b4b);color:#fbbf24;border:1.5px solid #f59e0b;border-radius:999px;padding:6px 11px;font:800 10px/1 system-ui,-apple-system,sans-serif;letter-spacing:.5px;box-shadow:0 4px 16px rgba(0,0,0,.65);cursor:pointer;display:flex;align-items:center;gap:5px}",
+      "#rfl-bridge-fab{position:fixed;top:64px;right:10px;bottom:auto;z-index:9998;background:linear-gradient(135deg,#0f172a,#1e1b4b);color:#fbbf24;border:1.5px solid #f59e0b;border-radius:999px;padding:5px 9px;font:800 9px/1 system-ui,-apple-system,sans-serif;letter-spacing:.4px;box-shadow:0 3px 12px rgba(0,0,0,.65);cursor:pointer;display:flex;align-items:center;gap:4px}",
       "#rfl-bridge-fab:active{transform:scale(.96)}",
       "#rfl-bridge-modal{position:fixed;inset:0;z-index:9999;background:rgba(2,6,23,.88);display:none;align-items:center;justify-content:center;padding:12px}",
       "#rfl-bridge-panel{width:100%;max-width:460px;max-height:88vh;overflow-y:auto;background:#0b1120;border:1.5px solid #f59e0b;border-radius:14px;padding:14px;color:#f8fafc;font-family:system-ui,-apple-system,sans-serif}",
@@ -1178,7 +1215,7 @@
           key: "wakanTier",
           sector: "wakan",
           title: "Wakan Sub • Trench Rig",
-          sub: "Tier " + up.wakanTier + "/6 • " + getSixTierPalette("wakan", up.wakanTier).label,
+          sub: "Tier " + up.wakanTier + "/6 • " + getSixTierPalette("wakan", up.wakanTier).label + " + Sonar Sweep",
           cur: up.wakanTier,
           max: 6,
           ptsCost: cWakan.pts,
@@ -1630,7 +1667,7 @@
       Object.keys(PALETTES).forEach(function (k) {
         const opt = document.createElement("option");
         opt.value = k;
-        opt.textContent = "Suit Paint: " + PALETTES[k].label;
+        opt.textContent = "Color Paint: " + PALETTES[k].label;
         if (k === cf.paletteKey) opt.selected = true;
         palSelect.appendChild(opt);
       });
@@ -1811,7 +1848,7 @@
 
   window.navigateHubRoute = navigateHubRoute;
   window.RFLBridge = {
-    version: "3.13.0",
+    version: "3.14.0",
     getRootPrefix: getRootPrefix,
     navigate: navigateHubRoute,
     syncWallet: syncBridgeWallet,
