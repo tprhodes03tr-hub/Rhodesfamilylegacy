@@ -64,7 +64,7 @@
 
   const fannieBridgeState = {
     leaderName: "Fannie May",
-    soloControl: false,
+    soloControl: true,
     canvasHooked: false
   };
 
@@ -616,6 +616,8 @@
       if (typeof window.drawAfricanAmericanAvatar !== "function") return false;
 
       const origDraw = window.drawAfricanAmericanAvatar;
+      let companionIndex = 0;
+
       window.drawAfricanAmericanAvatar = function (x, y, isMoving, label, outfitColor, facingDir) {
         if (
           typeof window.game === "object" &&
@@ -627,38 +629,53 @@
           const chosen = fannieBridgeState.leaderName || "Fannie May";
           const cleanLabel = String(label || "").replace("👑 ", "");
 
-          if (chosen !== "Fannie May") {
-            const chosenEntry = getFannieRosterEntry(chosen);
-            if (cleanLabel === "Fannie May") {
-              return origDraw.call(
-                this,
-                x,
-                y,
-                isMoving,
-                "👑 " + chosenEntry.name,
-                chosenEntry.outfit,
-                facingDir
-              );
-            }
-            if (cleanLabel === chosenEntry.name) {
-              return origDraw.call(
-                this,
-                x,
-                y,
-                fannieBridgeState.soloControl ? false : isMoving,
-                "Fannie May",
-                "#db2777",
-                facingDir
-              );
-            }
-            if (fannieBridgeState.soloControl) {
-              return origDraw.call(this, x, y, false, label, outfitColor, facingDir);
-            }
-          } else if (cleanLabel === "Fannie May") {
-            return origDraw.call(this, x, y, isMoving, "👑 Fannie May", outfitColor, facingDir);
-          } else if (fannieBridgeState.soloControl) {
-            return origDraw.call(this, x, y, false, label, outfitColor, facingDir);
+          // Keep T.P. Mitchell strictly in Yazoo Town & Farmland; never render him in Fannie May's scene
+          if (cleanLabel === "T.P. Mitchell") {
+            return origDraw.call(this, x, y, false, "James", "#059669", facingDir);
           }
+
+          const leadX = typeof window.fannieState.x === "number" ? window.fannieState.x : 110;
+          const isLeadCall = Math.abs(x - leadX) < 2 && cleanLabel === "Fannie May";
+
+          if (isLeadCall) {
+            companionIndex = 0;
+            const leadEntry = getFannieRosterEntry(chosen);
+            return origDraw.call(
+              this,
+              x,
+              y,
+              isMoving,
+              "👑 " + leadEntry.name,
+              leadEntry.outfit,
+              facingDir
+            );
+          }
+
+          // Spread Fannie May, Uncle Aaron, Uncle James, and brothers across distinct pasture spots
+          const slots = [65, 175, 285, 395];
+          let displayName = cleanLabel;
+          let displayOutfit = outfitColor;
+
+          if (chosen !== "Fannie May" && cleanLabel === chosen) {
+            displayName = "Fannie May";
+            displayOutfit = "#db2777";
+          }
+
+          let slotX = slots[companionIndex % slots.length];
+          if (Math.abs(slotX - leadX) < 52) {
+            slotX = leadX < 240 ? Math.min(410, leadX + 78) : Math.max(60, leadX - 78);
+          }
+          companionIndex++;
+
+          return origDraw.call(
+            this,
+            slotX,
+            y,
+            fannieBridgeState.soloControl ? false : isMoving,
+            displayName,
+            displayOutfit,
+            facingDir
+          );
         }
         return origDraw.call(this, x, y, isMoving, label, outfitColor, facingDir);
       };
@@ -2665,7 +2682,7 @@
 
   window.navigateHubRoute = navigateHubRoute;
   window.RFLBridge = {
-    version: "3.17.1",
+    version: "3.17.2",
     getRootPrefix: getRootPrefix,
     navigate: navigateHubRoute,
     syncWallet: syncBridgeWallet,
