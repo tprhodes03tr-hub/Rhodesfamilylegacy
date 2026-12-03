@@ -738,14 +738,13 @@
 
         // --- TRUE FAMILY SPRITE REGISTRY (YAZOO HUB / FARMLAND + FANNIE MAY ADVENTURES) ---
         // Dual Sheet (1796254253193.jpg):
-        //   Row 0: T.P. Mitchell (Tommy Philip Mitchell) -> Yazoo City Nexus Hub & Tom Mitchell Farmland
-        //   Row 1: Uncle James Wright -> Little Fannie May & Her Brothers
+        //   Row 0: T.P. Mitchell (Tommy Philip Mitchell) -> STRICTLY Yazoo City Nexus Hub & Tom Mitchell Farmland
+        //   Row 1: Uncle James Wright -> Little Fannie May & Her Brothers (+ Yazoo Family Reunion)
         // Individual Sheets:
-        //   1796253778518.jpg -> Little Fannie May (sprite_little_fanny_may)
-        //   1796253806427.jpg -> Uncle Aaron (Aviator - sprite_uncle_aaron)
-        //   1796253824199.jpg -> Uncle Johnny (Sailor - sprite_uncle_johnny)
-        //   1796253840432.jpg -> Little Bit (sprite_little_bit)
-        // Note: Brothers without reference photos (William, Bear) automatically use the existing fallback renderer.
+        //   1796253778518.jpg -> Little Fannie May
+        //   1796253806427.jpg -> Uncle Aaron (Aviator)
+        //   1796253824199.jpg -> Uncle Johnny (Sailor)
+        //   1796253840432.jpg -> Little Bit
         const FAMILY_TRUE_SPRITES = (function initFamilyTrueSprites() {
             const loadedSheets = new Map();
             const keyedCells = new Map();
@@ -759,8 +758,9 @@
                     idleCol: 0,
                     walkCols: [1, 2],
                     specialCol: 3,
-                    padXRatio: 0.06,
-                    drawH: 58
+                    padXRatio: 0.14,
+                    padYRatio: 0.05,
+                    drawH: 76
                 },
                 'Fannie May': {
                     src: '1796253778518.jpg',
@@ -770,7 +770,9 @@
                     idleCol: 0,
                     walkCols: [1, 2],
                     specialCol: 1,
-                    drawH: 56
+                    padXRatio: 0.05,
+                    padYRatio: 0.03,
+                    drawH: 74
                 },
                 'Aaron': {
                     src: '1796253806427.jpg',
@@ -780,7 +782,9 @@
                     idleCol: 0,
                     walkCols: [1, 2],
                     specialCol: 1,
-                    drawH: 56
+                    padXRatio: 0.05,
+                    padYRatio: 0.03,
+                    drawH: 74
                 },
                 'James': {
                     src: '1796254253193.jpg',
@@ -790,8 +794,9 @@
                     idleCol: 0,
                     walkCols: [1, 2],
                     specialCol: 3,
-                    padXRatio: 0.06,
-                    drawH: 58
+                    padXRatio: 0.14,
+                    padYRatio: 0.05,
+                    drawH: 76
                 },
                 'Johnny': {
                     src: '1796253824199.jpg',
@@ -801,7 +806,9 @@
                     idleCol: 0,
                     walkCols: [1, 2],
                     specialCol: 2,
-                    drawH: 56
+                    padXRatio: 0.05,
+                    padYRatio: 0.03,
+                    drawH: 74
                 },
                 'Little Bit': {
                     src: '1796253840432.jpg',
@@ -811,7 +818,9 @@
                     idleCol: 0,
                     walkCols: [1, 2],
                     specialCol: 1,
-                    drawH: 56
+                    padXRatio: 0.05,
+                    padYRatio: 0.03,
+                    drawH: 74
                 }
             };
 
@@ -829,7 +838,7 @@
             Object.values(ROSTER).forEach(spec => getSheetEntry(spec.src));
 
             function getKeyedFrame(spec, col) {
-                const key = `${spec.src}_${spec.rows}x${spec.cols}_r${spec.row}_c${col}`;
+                const key = `${spec.src}_${spec.rows}x${spec.cols}_r${spec.row}_c${col}_px${spec.padXRatio || 0.02}_py${spec.padYRatio || 0.02}`;
                 if (keyedCells.has(key)) return keyedCells.get(key);
 
                 const entry = getSheetEntry(spec.src);
@@ -837,8 +846,8 @@
 
                 const cellW = entry.img.naturalWidth / spec.cols;
                 const cellH = entry.img.naturalHeight / spec.rows;
-                const padX = Math.max(3, cellW * (spec.padXRatio || 0.02));
-                const padY = Math.min(3, cellH * 0.02);
+                const padX = Math.max(4, cellW * (spec.padXRatio || 0.04));
+                const padY = Math.max(3, cellH * (spec.padYRatio || 0.03));
 
                 const sx = col * cellW + padX;
                 const sy = spec.row * cellH + padY;
@@ -883,6 +892,22 @@
                     return !!ROSTER[cleanName];
                 },
                 draw(targetCtx, cleanName, displayLabel, centerX, anchorY, isMoving, facingDir = 1) {
+                    // Enforce strict separation:
+                    // 1) T.P. Mitchell never appears in Portal 3 (Fannie May)
+                    if (typeof game === 'object' && game && game.portal === 'FANNIE' && cleanName === 'T.P. Mitchell') {
+                        return true;
+                    }
+                    // 2) Uncle James Wright stays in Fannie May (and Yazoo Family Reunion), never attached to T.P. Mitchell's solo Yazoo Homestead
+                    if (
+                        typeof game === 'object' &&
+                        game &&
+                        game.portal === 'HOMESTEAD' &&
+                        cleanName === 'James' &&
+                        !(window.RFLBridge && typeof window.RFLBridge.getYazooLeader === 'function' && window.RFLBridge.getYazooLeader() === 'James')
+                    ) {
+                        return true;
+                    }
+
                     const spec = ROSTER[cleanName];
                     if (!spec) return false;
 
@@ -898,7 +923,7 @@
                         ? Math.abs(Math.sin(Date.now() * 0.012)) * -3.5
                         : Math.sin(Date.now() * 0.003) * 0.8;
 
-                    const drawH = spec.drawH || 56;
+                    const drawH = spec.drawH || 74;
                     const aspect = frame.width / frame.height;
                     const drawW = Math.round(drawH * aspect);
                     const dy = Math.round(groundY - drawH + bounce);
@@ -908,7 +933,7 @@
                     // Ground shadow
                     targetCtx.fillStyle = 'rgba(0, 0, 0, 0.42)';
                     targetCtx.beginPath();
-                    targetCtx.ellipse(centerX, groundY, 11, 3.5, 0, 0, Math.PI * 2);
+                    targetCtx.ellipse(centerX, groundY, 13, 4, 0, 0, Math.PI * 2);
                     targetCtx.fill();
 
                     // Sprite frame with horizontal facing support
@@ -923,18 +948,18 @@
                     // Nameplate matching hub style
                     targetCtx.restore();
                     targetCtx.save();
-                    targetCtx.font = 'bold 8px sans-serif';
-                    const tagW = Math.max(56, targetCtx.measureText(displayLabel).width + 10);
+                    targetCtx.font = 'bold 8.5px sans-serif';
+                    const tagW = Math.max(58, targetCtx.measureText(displayLabel).width + 10);
                     targetCtx.fillStyle = 'rgba(15, 23, 42, 0.9)';
                     targetCtx.strokeStyle = '#f59e0b';
                     targetCtx.lineWidth = 1;
                     targetCtx.beginPath();
-                    targetCtx.roundRect(centerX - tagW / 2, dy - 14, tagW, 13, 4);
+                    targetCtx.roundRect(centerX - tagW / 2, dy - 15, tagW, 13, 4);
                     targetCtx.fill();
                     targetCtx.stroke();
                     targetCtx.fillStyle = '#fef08a';
                     targetCtx.textAlign = 'center';
-                    targetCtx.fillText(displayLabel, centerX, dy - 5);
+                    targetCtx.fillText(displayLabel, centerX, dy - 5.5);
                     targetCtx.restore();
 
                     return true;
@@ -1028,7 +1053,7 @@
                     const cellCanvas = buildKeyedCell(spec.row, col);
                     if (!cellCanvas) return false;
 
-                    const drawH = isActive ? 68 : 62;
+                    const drawH = isActive ? 76 : 70;
                     const aspect = cellCanvas.width / cellCanvas.height;
                     const drawW = Math.round(drawH * aspect);
                     const dx = Math.round(centerX - drawW / 2);
@@ -3809,15 +3834,22 @@
         function drawAfricanAmericanAvatar(x, y, isMoving, label = 'T.P. Mitchell', outfitColor = '#1e3a8a', facingDir = 1) {
             const cleanName = label.replace('👑 ', '');
 
+            // Enforce strict separation: T.P. Mitchell never spawns inside Portal 3 (Fannie May)
+            if (game.portal === 'FANNIE' && cleanName === 'T.P. Mitchell') {
+                return;
+            }
+
             // Use true sprite sheet when available (T.P. Mitchell, Fannie May, Aaron, James, Johnny, Little Bit)
             if (FAMILY_TRUE_SPRITES.hasCharacter(cleanName)) {
                 const drewTrueSprite = FAMILY_TRUE_SPRITES.draw(ctx, cleanName, label, x, y, isMoving, facingDir);
                 if (drewTrueSprite) return;
             }
 
-            // Procedural fallback renderer for brothers without reference photos (William, Bear) and Seeker
+            // Procedural fallback renderer (~1.28x scaled up) for brothers without reference photos (William, Bear) and Seeker
             ctx.save();
-            ctx.translate(x, y);
+            ctx.translate(x, y + 26);
+            ctx.scale(1.28, 1.28);
+            ctx.translate(0, -26);
             const t = Date.now() * 0.012;
             const bounce = isMoving ? Math.abs(Math.sin(t)) * -3.5 : Math.sin(Date.now() * 0.003) * 0.8;
             const stride = isMoving ? Math.sin(t) * 5.5 : 0;
@@ -4365,11 +4397,12 @@
                 ctx.fillText('✨ Tap Gather / Rescue!', 240, 25);
             }
 
-            // Render Fannie May (true sprite) and her brothers (true sprites for Aaron, James, Johnny, Little Bit; fallback for William, Bear)
+            // Render Fannie May and her brothers (Aaron, Uncle James Wright, Johnny, Little Bit, William, Bear — strictly NO T.P. Mitchell)
+            const validBrothers = (fannieState.activeBrothers || []).filter(b => b && b !== 'T.P. Mitchell');
             drawAfricanAmericanAvatar(fannieState.x, 226, isMoving, 'Fannie May', '#db2777', fannieState.facing);
-            const spacing = fannieState.activeBrothers.length > 2 ? 32 : 46;
-            fannieState.activeBrothers.forEach((bro, idx) => {
-                const bx = Math.min(455, fannieState.x + spacing * (idx + 1));
+            const spacing = validBrothers.length > 2 ? 42 : 56;
+            validBrothers.forEach((bro, idx) => {
+                const bx = Math.min(450, fannieState.x + spacing * (idx + 1));
                 drawAfricanAmericanAvatar(bx, 226, isMoving, bro, fannieState.brotherOutfits[idx % fannieState.brotherOutfits.length], fannieState.facing);
             });
         }
@@ -4702,7 +4735,7 @@
                     }
 
                     drawAmbientMotes('rgba(254, 240, 138, 0.46)');
-                    // T.P. Mitchell true sprite avatar on the Yazoo City Nexus Hub
+                    // T.P. Mitchell true sprite avatar on the Yazoo City Nexus Hub (Row 0 only)
                     drawAfricanAmericanAvatar(game.x, game.y, isMoving, 'T.P. Mitchell', '#1e3a8a', game.facing);
 
                 } else {
