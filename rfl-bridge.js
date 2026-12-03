@@ -62,10 +62,132 @@
     }
   ];
 
+  // --- FULL YAZOO CITY FAMILY REUNION CAST (PATERNAL + MATERNAL LINES UNITED) ---
+  const YAZOO_REUNION_ROSTER = [
+    {
+      name: "T.P. Mitchell",
+      type: "family",
+      outfit: "#1e3a8a",
+      story: "T.P. Mitchell: 'Welcome home to Yazoo City! Whether you came from Arkansas, Michigan, Ohio, or California, this soil holds our whole family record.'"
+    },
+    {
+      name: "Fannie May",
+      type: "family",
+      outfit: "#db2777",
+      story: "Fannie May: 'My silver Magic Button and Luetta's Golden Clock brought our cousins right back to Tom Mitchell's land!'"
+    },
+    {
+      name: "Luetta",
+      type: "clock",
+      sisterKey: "louetta",
+      outfit: "#f59e0b",
+      story: "Little Luetta: 'From Minnie Johnson to Patience Johnson—our Mississippi and Arkansas branches are one unbroken circle!'"
+    },
+    {
+      name: "Anais",
+      type: "clock",
+      sisterKey: "inez",
+      outfit: "#6366f1",
+      story: "Aunt Anais (Inez): 'Let's pitch in at Lucius Timberland and Fred Hatton's Forge so the homestead shines across every era!'"
+    },
+    {
+      name: "Tweet Marie",
+      type: "clock",
+      sisterKey: "marie",
+      outfit: "#ec4899",
+      story: "Aunt Tweet Marie: 'When cousins gather at Chapel Hill and Aunt Zelma's table, every generation learns where they come from!'"
+    },
+    {
+      name: "Aaron",
+      type: "family",
+      outfit: "#2563eb",
+      story: "Uncle Aaron: 'From the Wright & Johnson survey lines to Detroit and California—we never lose our bearings!'"
+    },
+    {
+      name: "James",
+      type: "family",
+      outfit: "#059669",
+      story: "Uncle James: 'Ready to haul timber, work the farmland, and help every cousin build up Yazoo City!'"
+    },
+    {
+      name: "Johnny",
+      type: "family",
+      outfit: "#d97706",
+      story: "Uncle Johnny: 'Scouting the bayous and trails—keeping our brothers and cousins linked strong!'"
+    },
+    {
+      name: "Little Bit",
+      type: "family",
+      outfit: "#db2777",
+      story: "Little Bit: 'Sharp eyes on every clue from Cane River to Yazoo City!'"
+    },
+    {
+      name: "William",
+      type: "family",
+      outfit: "#7c3aed",
+      story: "Uncle William: 'Standing steady with our brothers and sisters across every chapter!'"
+    },
+    {
+      name: "Bear",
+      type: "family",
+      outfit: "#0284c7",
+      story: "Uncle Bear: 'Heavy lifting for the homestead and barns—family holds each other steady!'"
+    }
+  ];
+
+  // --- ENDLESS SEVEN RIVERS & CROSSOVER CHALKBOARD LESSONS ---
+  const SEVEN_RIVERS_CHALKBOARD_LESSONS = [
+    {
+      q: "Seven Rivers Loop: Marie Thérèse Coincoin & Dupré connect into which two family lines?",
+      correct: "Mitchell & Johnson",
+      wrong: "Only Europe",
+      tip: "Yes! Through close-knit Southern endogamy, Coincoin & Dupré loop into both the Mitchells and the Johnsons!"
+    },
+    {
+      q: "Cousin Kinship: Patience Johnson (Fannie May's line) is whose aunt in Little Luetta's line?",
+      correct: "Minnie Johnson",
+      wrong: "Queen Victoria",
+      tip: "Spot on! Patience Johnson is Minnie Johnson's aunt—linking Fannie May and Little Luetta as Mississippi cousins!"
+    },
+    {
+      q: "Seven Rivers Braid: Which sovereign lines braid together with Mack, Mitchell & Johnson?",
+      correct: "Colbert & McIntosh",
+      wrong: "Romanov",
+      tip: "That's right! The Colbert and McIntosh lines braid directly into the Mack, Mitchell, and Johnson streams!"
+    },
+    {
+      q: "Crossover Lore: What heirloom did Little Luetta & her sisters teach Fannie May to use?",
+      correct: "Magic Button",
+      wrong: "Laser Sword",
+      tip: "Yes! Luetta carries the Golden Clock and taught Fannie May how to activate her hand-beaten Silver Magic Button!"
+    },
+    {
+      q: "Migration Trail: Which state did Little Luetta's Thomas branch move to from Mississippi?",
+      correct: "Arkansas",
+      wrong: "Alaska",
+      tip: "Correct! Both branches started in Mississippi, with the Thomas line moving up into Pine Bluff, Arkansas!"
+    },
+    {
+      q: "Great Migration: Where did Yazoo City cousins carry the Mitchell, Wright & Line names?",
+      correct: "MI, OH & CA",
+      wrong: "Mars",
+      tip: "True history! Cousins carried the family legacy from Yazoo City into Michigan, Ohio, and California!"
+    }
+  ];
+
   const fannieBridgeState = {
     leaderName: "Fannie May",
     soloControl: true,
     canvasHooked: false
+  };
+
+  const yazooReunionState = {
+    active: false,
+    modernEra: false,
+    leadName: "T.P. Mitchell",
+    reunionRounds: 0,
+    homeworkHooked: false,
+    stationHooked: false
   };
 
   const CUSTOM_SPRITE_FILES = {
@@ -305,12 +427,12 @@
     wakanStage: "rigs_1"
   };
 
-  // --- Golden Clock 3x3 Sprite Sheet Loader & Cleaner (Overlay Disabled to Prevent Duplicate Sisters) ---
+  // --- Golden Clock 3x3 Sprite Sheet Loader & Cleaner ---
   const goldenClockState = {
     rawImg: null,
     cleanedCanvas: null,
     ready: false,
-    activePoseCol: 0, // 0 = idle, 1 = walk, 2 = action (gear / watch / wave)
+    activePoseCol: 0,
     actionTimer: null,
     rafId: null,
     lastFrameAt: 0,
@@ -489,6 +611,371 @@
   }
   // --- End Golden Clock Sprite Integration ---
 
+  // --- GOLDEN TREE TIME-WARP & YAZOO CITY FAMILY REUNION SYSTEM ---
+  function getReunionMember(name) {
+    return (
+      YAZOO_REUNION_ROSTER.find(function (m) {
+        return m.name.toLowerCase() === String(name || "").toLowerCase();
+      }) || YAZOO_REUNION_ROSTER[0]
+    );
+  }
+
+  function warpToYazooFamilyReunion(sourcePortal) {
+    yazooReunionState.active = true;
+    yazooReunionState.reunionRounds += 1;
+
+    const fromClock = sourcePortal === "CLOCK";
+    yazooReunionState.leadName = fromClock ? "Luetta" : "Fannie May";
+
+    if (typeof window.game === "object" && window.game) {
+      window.game.wood = (window.game.wood || 0) + 30;
+      window.game.crops = (window.game.crops || 0) + 30;
+      window.game.coins = (window.game.coins || 0) + 75;
+      window.game.knowledge = (window.game.knowledge || 0) + 25;
+      window.game.moralPoints = (window.game.moralPoints || 0) + 30;
+    }
+
+    syncBridgeWallet(45, 25, 45);
+    if (typeof window.playSound === "function") {
+      try { window.playSound("warp"); } catch (e) {}
+    }
+
+    if (typeof window.switchPortal === "function") {
+      window.switchPortal("HOMESTEAD");
+    }
+
+    setTimeout(function () {
+      renderYazooReunionBar();
+      const member = getReunionMember(yazooReunionState.leadName);
+      if (typeof window.setDialogue === "function") {
+        window.setDialogue(
+          "🌳✨ Golden Tree Time-Warp Complete! " +
+            member.story +
+            " (+30 🪵, +30 🌾, +75 🪙, +25 📚)"
+        );
+      }
+      if (typeof window.sayVoice === "function") {
+        try {
+          window.sayVoice(
+            "Time warp complete! Welcome to the Yazoo City Family Reunion!"
+          );
+        } catch (e) {}
+      }
+      if (typeof window.updateHUD === "function") {
+        try { window.updateHUD(); } catch (e) {}
+      }
+    }, 100);
+  }
+
+  function setYazooReunionLead(name) {
+    const member = getReunionMember(name);
+    yazooReunionState.leadName = member.name;
+    yazooReunionState.active = true;
+
+    if (typeof window.playSound === "function") {
+      try { window.playSound("bell"); } catch (e) {}
+    }
+    if (typeof window.setDialogue === "function") {
+      window.setDialogue("👑 " + member.story);
+    }
+    if (typeof window.sayVoice === "function") {
+      try { window.sayVoice(member.name + " is leading in Yazoo City!"); } catch (e) {}
+    }
+    renderYazooReunionBar();
+  }
+
+  function toggleYazooReunionActive() {
+    yazooReunionState.active = !yazooReunionState.active;
+    if (!yazooReunionState.active) {
+      yazooReunionState.leadName = "T.P. Mitchell";
+    }
+    if (typeof window.playSound === "function") {
+      try { window.playSound("coin"); } catch (e) {}
+    }
+    if (typeof window.setDialogue === "function") {
+      window.setDialogue(
+        yazooReunionState.active
+          ? "🎉 Yazoo City Family Reunion ON! Fannie May, Little Luetta, Aunt Anais, Aunt Tweet Marie & all brothers are gathered at the Homestead!"
+          : "🌳 Solo Homestead Mode: T.P. Mitchell is managing Yazoo City."
+      );
+    }
+    renderYazooReunionBar();
+  }
+
+  function toggleYazooModernEra() {
+    yazooReunionState.modernEra = !yazooReunionState.modernEra;
+    if (typeof window.playSound === "function") {
+      try { window.playSound("warp"); } catch (e) {}
+    }
+    if (typeof window.setDialogue === "function") {
+      window.setDialogue(
+        yazooReunionState.modernEra
+          ? "🏙️✨ Golden Clock Era Shift: Modern-Day Yazoo City & Command Plaza activated!"
+          : "🌳🕰️ Golden Clock Era Shift: 1936 Yazoo City Heritage Homestead restored!"
+      );
+    }
+    if (typeof window.sayVoice === "function") {
+      try {
+        window.sayVoice(
+          yazooReunionState.modernEra
+            ? "Shifted to Modern-Day Yazoo City!"
+            : "Shifted back to 1936 Yazoo City!"
+        );
+      } catch (e) {}
+    }
+    renderYazooReunionBar();
+  }
+
+  function injectGoldenTreeWarpButtons() {
+    // 1. Add Golden Tree Warp button in Portal 3 (Fannie May)
+    const fanniePanel = document.getElementById("panel-FANNIE");
+    if (fanniePanel && !document.getElementById("rfl-fannie-warp-yazoo-btn")) {
+      const btnRow = fanniePanel.querySelector(".flex.flex-wrap.gap-2");
+      if (btnRow) {
+        const warpBtn = document.createElement("button");
+        warpBtn.id = "rfl-fannie-warp-yazoo-btn";
+        warpBtn.type = "button";
+        warpBtn.className =
+          "bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-3.5 py-1.5 rounded-xl text-xs";
+        warpBtn.textContent = "🌳 Magic Button Warp → Yazoo Reunion";
+        warpBtn.onclick = function () {
+          warpToYazooFamilyReunion("FANNIE");
+        };
+        btnRow.appendChild(warpBtn);
+      }
+    }
+
+    // 2. Add Golden Tree Warp button in Portal 4 (Golden Clock)
+    const clockPanel = document.getElementById("panel-CLOCK");
+    if (clockPanel && !document.getElementById("rfl-clock-warp-yazoo-btn")) {
+      const btnRow = clockPanel.querySelector(".flex.flex-wrap.gap-2");
+      if (btnRow) {
+        const warpBtn = document.createElement("button");
+        warpBtn.id = "rfl-clock-warp-yazoo-btn";
+        warpBtn.type = "button";
+        warpBtn.className =
+          "bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-3.5 py-1.5 rounded-xl text-xs";
+        warpBtn.textContent = "🌳 Golden Clock Warp → Yazoo Reunion";
+        warpBtn.onclick = function () {
+          warpToYazooFamilyReunion("CLOCK");
+        };
+        btnRow.appendChild(warpBtn);
+      }
+    }
+  }
+
+  function renderYazooReunionBar() {
+    const builderPanel = document.getElementById("panel-HOMESTEAD_BUILDER");
+    if (!builderPanel) return;
+
+    let bar = document.getElementById("rfl-yazoo-reunion-bar");
+    if (!bar) {
+      bar = document.createElement("div");
+      bar.id = "rfl-yazoo-reunion-bar";
+      bar.className =
+        "bg-slate-950/90 border border-pink-500/40 rounded-xl p-2 flex flex-col gap-1.5";
+      builderPanel.insertBefore(bar, builderPanel.firstChild);
+    }
+
+    const chips = YAZOO_REUNION_ROSTER.map(function (m) {
+      const active = yazooReunionState.leadName === m.name;
+      const cls = active
+        ? "bg-amber-500 border border-amber-200 text-slate-950 font-bold px-2 py-0.5 rounded-md text-[10px]"
+        : "bg-slate-800 border border-slate-600 text-slate-200 hover:bg-slate-700 font-bold px-2 py-0.5 rounded-md text-[10px]";
+      const safeName = m.name.replace(/'/g, "\\'");
+      return (
+        '<button type="button" onclick="window.RFLBridge.setYazooLead(\'' +
+        safeName +
+        '\')" class="' +
+        cls +
+        '">' +
+        (active ? "👑 " : "") +
+        m.name +
+        "</button>"
+      );
+    }).join("");
+
+    bar.innerHTML =
+      '<div class="flex flex-wrap justify-between items-center gap-1.5">' +
+      '<span class="font-bold text-pink-300 text-[11px]">🎉 YAZOO CITY FAMILY REUNION &amp; ERA PORTAL</span>' +
+      '<div class="flex gap-1.5 flex-wrap">' +
+      '<button type="button" id="rfl-toggle-reunion-btn" class="' +
+      (yazooReunionState.active
+        ? "bg-pink-600 text-white border border-pink-300"
+        : "bg-slate-800 text-pink-200 border border-pink-500/40") +
+      ' font-bold px-2.5 py-1 rounded-lg text-[10px]">' +
+      (yazooReunionState.active ? "🎉 Family Reunion: ON" : "🎉 Start Family Reunion") +
+      "</button>" +
+      '<button type="button" id="rfl-toggle-modern-btn" class="' +
+      (yazooReunionState.modernEra
+        ? "bg-sky-600 text-white border border-sky-300"
+        : "bg-slate-800 text-sky-200 border border-sky-500/40") +
+      ' font-bold px-2.5 py-1 rounded-lg text-[10px]">' +
+      (yazooReunionState.modernEra ? "🏙️ Era: Modern Yazoo" : "🕰️ Era: 1936 Heritage") +
+      "</button>" +
+      "</div>" +
+      "</div>" +
+      '<div class="flex flex-wrap items-center gap-1">' +
+      '<span class="text-[10px] font-bold text-amber-300 mr-1">🧍 Lead in Town:</span>' +
+      chips +
+      "</div>";
+
+    const rBtn = document.getElementById("rfl-toggle-reunion-btn");
+    if (rBtn) rBtn.onclick = toggleYazooReunionActive;
+    const mBtn = document.getElementById("rfl-toggle-modern-btn");
+    if (mBtn) mBtn.onclick = toggleYazooModernEra;
+  }
+
+  function installYazooReunionAndEndlessLessons() {
+    injectGoldenTreeWarpButtons();
+    renderYazooReunionBar();
+
+    // 1. Expand Aunt Zelma's Schoolhouse with endless Seven Rivers & Crossover lessons
+    function wrapHomeworkList() {
+      if (yazooReunionState.homeworkHooked) return true;
+      if (typeof window.getHomeworkList !== "function") return false;
+
+      const origHomework = window.getHomeworkList;
+      window.getHomeworkList = function () {
+        const base = origHomework.apply(this, arguments) || [];
+        return base.concat(SEVEN_RIVERS_CHALKBOARD_LESSONS);
+      };
+      yazooReunionState.homeworkHooked = true;
+      return true;
+    }
+
+    // 2. Render Family Reunion gathering & Modern-Day Yazoo City overlay inside canvas loop
+    function wrapStationActions() {
+      if (yazooReunionState.stationHooked) return true;
+      if (typeof window.updateAndDrawFloatingLabels !== "function") return false;
+
+      const origFloating = window.updateAndDrawFloatingLabels;
+      window.updateAndDrawFloatingLabels = function () {
+        if (
+          typeof window.game === "object" &&
+          window.game &&
+          window.game.portal === "HOMESTEAD" &&
+          typeof window.ctx === "object" &&
+          window.ctx
+        ) {
+          const c = window.ctx;
+
+          // Modern-Day Yazoo City visual upgrade layer
+          if (yazooReunionState.modernEra && window.game.state === "OVERWORLD") {
+            c.save();
+            // Modern twilight skyline silhouette along the horizon
+            c.fillStyle = "rgba(15, 23, 42, 0.72)";
+            [
+              [95, 22], [118, 34], [142, 26], [330, 30], [356, 20], [380, 28]
+            ].forEach(function (b) {
+              c.fillRect(b[0], 132 - b[1], 18, b[1]);
+              c.fillStyle = "#38bdf8";
+              c.fillRect(b[0] + 4, 132 - b[1] + 5, 3, 3);
+              c.fillRect(b[0] + 11, 132 - b[1] + 5, 3, 3);
+              c.fillStyle = "rgba(15, 23, 42, 0.72)";
+            });
+
+            // Glowing Golden Tree Command Plaza ring around Central Homestead
+            c.strokeStyle = "rgba(56, 189, 248, 0.78)";
+            c.lineWidth = 2.5;
+            c.beginPath();
+            c.arc(240, 170, 52, 0, Math.PI * 2);
+            c.stroke();
+
+            c.fillStyle = "rgba(2, 6, 23, 0.85)";
+            c.beginPath();
+            c.roundRect(150, 8, 180, 18, 6);
+            c.fill();
+            c.fillStyle = "#7dd3fc";
+            c.font = "bold 9px sans-serif";
+            c.textAlign = "center";
+            c.fillText("🏙️ MODERN-DAY YAZOO CITY NEXUS", 240, 20);
+            c.restore();
+          }
+
+          // Family Reunion gathering on Yazoo Town Overworld or Tom Mitchell Farmland
+          if (
+            yazooReunionState.active &&
+            (window.game.state === "OVERWORLD" || window.game.state === "FARM")
+          ) {
+            const leadName = yazooReunionState.leadName || "T.P. Mitchell";
+            const gatheringSpots =
+              window.game.state === "FARM"
+                ? [
+                    { name: "Fannie May", x: 165, y: 235 },
+                    { name: "Luetta", x: 205, y: 235 },
+                    { name: "Anais", x: 245, y: 235 },
+                    { name: "Tweet Marie", x: 285, y: 235 },
+                    { name: "Aaron", x: 320, y: 235 },
+                    { name: "James", x: 375, y: 235 }
+                  ]
+                : [
+                    { name: "Fannie May", x: 185, y: 155 },
+                    { name: "Luetta", x: 295, y: 155 },
+                    { name: "Anais", x: 185, y: 195 },
+                    { name: "Tweet Marie", x: 295, y: 195 },
+                    { name: "Aaron", x: 215, y: 212 },
+                    { name: "James", x: 265, y: 212 }
+                  ];
+
+            gatheringSpots.forEach(function (spot) {
+              if (spot.name === leadName) return;
+              const entry = getReunionMember(spot.name);
+              if (entry.type === "clock" && typeof window.goldenClockSheet === "object" && window.goldenClockSheet) {
+                window.goldenClockSheet.drawSisterSprite(
+                  c,
+                  entry.sisterKey,
+                  "idle",
+                  spot.x,
+                  spot.y + 26,
+                  false,
+                  false,
+                  1
+                );
+              } else if (typeof window.drawAfricanAmericanAvatar === "function") {
+                window.drawAfricanAmericanAvatar(
+                  spot.x,
+                  spot.y,
+                  false,
+                  spot.name,
+                  entry.outfit,
+                  1
+                );
+              }
+            });
+          }
+        }
+        return origFloating.apply(this, arguments);
+      };
+
+      yazooReunionState.stationHooked = true;
+      return true;
+    }
+
+    if (!wrapHomeworkList() || !wrapStationActions()) {
+      const iv = setInterval(function () {
+        const hOk = wrapHomeworkList();
+        const sOk = wrapStationActions();
+        if (hOk && sOk) clearInterval(iv);
+      }, 250);
+      setTimeout(function () {
+        clearInterval(iv);
+      }, 8000);
+    }
+
+    const observer = new MutationObserver(function () {
+      injectGoldenTreeWarpButtons();
+      const bPanel = document.getElementById("panel-HOMESTEAD_BUILDER");
+      if (bPanel && !bPanel.classList.contains("hidden") && !document.getElementById("rfl-yazoo-reunion-bar")) {
+        renderYazooReunionBar();
+      }
+    });
+    if (document.body) {
+      observer.observe(document.body, { childList: true, subtree: true, attributes: true });
+    }
+  }
+  // --- End Golden Tree Time-Warp & Yazoo City Family Reunion System ---
+
   // --- Fannie May & Her Brothers Selectable Lead Avatar Bridge ---
   function getFannieRosterEntry(charName) {
     return (
@@ -619,63 +1106,92 @@
       let companionIndex = 0;
 
       window.drawAfricanAmericanAvatar = function (x, y, isMoving, label, outfitColor, facingDir) {
-        if (
-          typeof window.game === "object" &&
-          window.game &&
-          window.game.portal === "FANNIE" &&
-          typeof window.fannieState === "object" &&
-          window.fannieState
-        ) {
-          const chosen = fannieBridgeState.leaderName || "Fannie May";
+        if (typeof window.game === "object" && window.game) {
           const cleanLabel = String(label || "").replace("👑 ", "");
 
-          // Keep T.P. Mitchell strictly in Yazoo Town & Farmland; never render him in Fannie May's scene
-          if (cleanLabel === "T.P. Mitchell") {
-            return origDraw.call(this, x, y, false, "James", "#059669", facingDir);
-          }
-
-          const leadX = typeof window.fannieState.x === "number" ? window.fannieState.x : 110;
-          const isLeadCall = Math.abs(x - leadX) < 2 && cleanLabel === "Fannie May";
-
-          if (isLeadCall) {
-            companionIndex = 0;
-            const leadEntry = getFannieRosterEntry(chosen);
+          // Allow selectable lead avatars in Yazoo Town & Stations during Family Reunion Mode
+          if (window.game.portal === "HOMESTEAD" && yazooReunionState.active && cleanLabel === "T.P. Mitchell") {
+            const chosenYazoo = yazooReunionState.leadName || "T.P. Mitchell";
+            const member = getReunionMember(chosenYazoo);
+            if (member.type === "clock" && typeof window.goldenClockSheet === "object" && window.goldenClockSheet && window.ctx) {
+              const pose = isMoving ? "walk" : "idle";
+              const drew = window.goldenClockSheet.drawSisterSprite(
+                window.ctx,
+                member.sisterKey,
+                pose,
+                x,
+                y + 26,
+                isMoving,
+                true,
+                facingDir
+              );
+              if (drew) return;
+            }
             return origDraw.call(
               this,
               x,
               y,
               isMoving,
-              "👑 " + leadEntry.name,
-              leadEntry.outfit,
+              "👑 " + member.name,
+              member.outfit,
               facingDir
             );
           }
 
-          // Spread Fannie May, Uncle Aaron, Uncle James, and brothers across distinct pasture spots
-          const slots = [65, 175, 285, 395];
-          let displayName = cleanLabel;
-          let displayOutfit = outfitColor;
+          // Portal 3: Fannie May & Her Brothers Selectable Lead + Wide Pasture Spacing
+          if (
+            window.game.portal === "FANNIE" &&
+            typeof window.fannieState === "object" &&
+            window.fannieState
+          ) {
+            const chosen = fannieBridgeState.leaderName || "Fannie May";
 
-          if (chosen !== "Fannie May" && cleanLabel === chosen) {
-            displayName = "Fannie May";
-            displayOutfit = "#db2777";
+            if (cleanLabel === "T.P. Mitchell") {
+              return origDraw.call(this, x, y, false, "James", "#059669", facingDir);
+            }
+
+            const leadX = typeof window.fannieState.x === "number" ? window.fannieState.x : 110;
+            const isLeadCall = Math.abs(x - leadX) < 2 && cleanLabel === "Fannie May";
+
+            if (isLeadCall) {
+              companionIndex = 0;
+              const leadEntry = getFannieRosterEntry(chosen);
+              return origDraw.call(
+                this,
+                x,
+                y,
+                isMoving,
+                "👑 " + leadEntry.name,
+                leadEntry.outfit,
+                facingDir
+              );
+            }
+
+            const slots = [65, 175, 285, 395];
+            let displayName = cleanLabel;
+            let displayOutfit = outfitColor;
+
+            if (chosen !== "Fannie May" && cleanLabel === chosen) {
+              displayName = "Fannie May";
+              displayOutfit = "#db2777";
+            }
+
+            let slotX = slots[companionIndex % slots.length];
+            if (Math.abs(slotX - leadX) < 52) {
+              slotX = leadX < 240 ? Math.min(410, leadX + 78) : Math.max(60, leadX - 78);
+            }
+            companionIndex++;
+
+            return origDraw.call(
+              this,
+              slotX,
+              y,
+              fannieBridgeState.soloControl ? false : isMoving,
+              displayName,
+              displayOutfit,
+              facingDir
+            );
           }
-
-          let slotX = slots[companionIndex % slots.length];
-          if (Math.abs(slotX - leadX) < 52) {
-            slotX = leadX < 240 ? Math.min(410, leadX + 78) : Math.max(60, leadX - 78);
-          }
-          companionIndex++;
-
-          return origDraw.call(
-            this,
-            slotX,
-            y,
-            fannieBridgeState.soloControl ? false : isMoving,
-            displayName,
-            displayOutfit,
-            facingDir
-          );
         }
         return origDraw.call(this, x, y, isMoving, label, outfitColor, facingDir);
       };
@@ -1035,7 +1551,16 @@
           setTimeout(function () { announceSyndicateBoss("fleet", "chrono_lock"); }, 600);
         }
         if (label.indexOf("fannie may") !== -1) {
-          setTimeout(renderFannieLeadBar, 80);
+          setTimeout(function () {
+            renderFannieLeadBar();
+            injectGoldenTreeWarpButtons();
+          }, 80);
+        }
+        if (label.indexOf("golden clock") !== -1) {
+          setTimeout(injectGoldenTreeWarpButtons, 80);
+        }
+        if (label.indexOf("yazoo town") !== -1) {
+          setTimeout(renderYazooReunionBar, 80);
         }
       },
       true
@@ -2660,6 +3185,7 @@
     syncBridgeWallet(0, 0, 0);
     installGoldenClockSpriteHook();
     installFannieLeadAvatarBridge();
+    installYazooReunionAndEndlessLessons();
     scanAndEnhanceCanvases();
     injectUpgradeShopUI();
     applyBrawlerLayoutPolish();
@@ -2682,7 +3208,7 @@
 
   window.navigateHubRoute = navigateHubRoute;
   window.RFLBridge = {
-    version: "3.17.2",
+    version: "3.18.0",
     getRootPrefix: getRootPrefix,
     navigate: navigateHubRoute,
     syncWallet: syncBridgeWallet,
@@ -2731,6 +3257,10 @@
       return fannieBridgeState.leaderName;
     },
     refreshFannieLeaderBar: renderFannieLeadBar,
+    warpToYazooReunion: warpToYazooFamilyReunion,
+    setYazooLead: setYazooReunionLead,
+    toggleYazooReunion: toggleYazooReunionActive,
+    toggleYazooModernEra: toggleYazooModernEra,
     getGoldenClockSpriteSheet: function () {
       initGoldenClockSprites();
       return goldenClockState.cleanedCanvas || goldenClockState.rawImg;
