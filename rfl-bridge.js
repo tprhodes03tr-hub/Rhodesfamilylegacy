@@ -17,6 +17,77 @@
     { id: "tweeetMarie", label: "Tweeet Marie", row: 2, baseRatio: 0.78 }
   ];
 
+  // --- DUAL-CHARACTER SPRITE SHEET LOCK (1796254253193.jpg: Row 0 = T.P. Mitchell, Row 1 = Uncle James Wright) ---
+  const TP_JAMES_SHEET_FILE = "1796254253193.jpg";
+  const FAMILY_SHEET_OVERRIDES = {
+    "T.P. Mitchell": {
+      file: TP_JAMES_SHEET_FILE,
+      rows: 2,
+      cols: 4,
+      row: 0,
+      idleCol: 0,
+      walkCols: [1, 2],
+      specialCol: 3,
+      padXRatio: 0.085,
+      padYRatio: 0.03
+    },
+    "James": {
+      file: TP_JAMES_SHEET_FILE,
+      rows: 2,
+      cols: 4,
+      row: 1,
+      idleCol: 0,
+      walkCols: [1, 2],
+      specialCol: 3,
+      padXRatio: 0.085,
+      padYRatio: 0.03
+    },
+    "Fannie May": {
+      file: "1796253778518.jpg",
+      rows: 3,
+      cols: 3,
+      row: 0,
+      idleCol: 0,
+      walkCols: [1, 2],
+      specialCol: 1,
+      padXRatio: 0.06,
+      padYRatio: 0.02
+    },
+    "Aaron": {
+      file: "1796253806427.jpg",
+      rows: 3,
+      cols: 3,
+      row: 0,
+      idleCol: 0,
+      walkCols: [1, 2],
+      specialCol: 1,
+      padXRatio: 0.06,
+      padYRatio: 0.02
+    },
+    "Johnny": {
+      file: "1796253824199.jpg",
+      rows: 3,
+      cols: 4,
+      row: 0,
+      idleCol: 0,
+      walkCols: [1, 2],
+      specialCol: 2,
+      padXRatio: 0.06,
+      padYRatio: 0.02
+    },
+    "Little Bit": {
+      file: "1796253840432.jpg",
+      rows: 3,
+      cols: 3,
+      row: 0,
+      idleCol: 0,
+      walkCols: [1, 2],
+      specialCol: 1,
+      padXRatio: 0.06,
+      padYRatio: 0.02
+    }
+  };
+
   // --- FANNIE MAY & HER BROTHERS LEAD ROSTER (STRICTLY NO T.P. MITCHELL IN PORTAL 3) ---
   const FANNIE_FULL_ROSTER = [
     {
@@ -179,7 +250,8 @@
   const fannieBridgeState = {
     leaderName: "Fannie May",
     soloControl: true,
-    canvasHooked: false
+    canvasHooked: false,
+    avatarGuardHooked: false
   };
 
   const yazooReunionState = {
@@ -595,18 +667,76 @@
   }
   // --- End Golden Clock Sprite Integration ---
 
-  // --- STRICT ROLE SEPARATION & SCALED AVATAR HELPERS ---
+  // --- STRICT ROLE SEPARATION, DUAL-SHEET CROP LOCK & SINGLE-DRAW GUARD ---
+  function syncFamilyTrueSpritesConfig() {
+    if (typeof window.FAMILY_TRUE_SPRITES !== "object" || !window.FAMILY_TRUE_SPRITES) return;
+    Object.keys(FAMILY_SHEET_OVERRIDES).forEach(function (charKey) {
+      const spec = FAMILY_SHEET_OVERRIDES[charKey];
+      const existing = window.FAMILY_TRUE_SPRITES[charKey] || {};
+      window.FAMILY_TRUE_SPRITES[charKey] = Object.assign({}, existing, spec);
+    });
+  }
+
+  function normalizeLabelName(rawLabel) {
+    return String(rawLabel || "")
+      .replace(/^👑\s*/, "")
+      .trim();
+  }
+
+  function isTPMitchellLabel(cleanName) {
+    const lower = cleanName.toLowerCase();
+    return (
+      lower === "t.p. mitchell" ||
+      lower === "tp mitchell" ||
+      lower === "tommy phillip mitchell" ||
+      lower === "grandfather t.p. mitchell"
+    );
+  }
+
+  function isUncleJamesLabel(cleanName) {
+    const lower = cleanName.toLowerCase();
+    return (
+      lower === "james" ||
+      lower === "uncle james" ||
+      lower === "james wright" ||
+      lower === "uncle james wright"
+    );
+  }
+
+  function isCharacterAllowedInCurrentPortal(cleanName) {
+    const portal = typeof window.game === "object" && window.game ? window.game.portal : "";
+
+    // Portal 3 (Fannie May): T.P. Mitchell NEVER appears here; Uncle James DOES belong here
+    if (portal === "FANNIE") {
+      if (isTPMitchellLabel(cleanName)) return false;
+      return true;
+    }
+
+    // Portal 1 (Yazoo Town / Tom's Farmland / Yazoo Hub):
+    // T.P. Mitchell belongs here; Uncle James only appears during Family Reunion mode
+    if (portal === "HOMESTEAD") {
+      if (isUncleJamesLabel(cleanName) && !yazooReunionState.active) {
+        return false;
+      }
+      return true;
+    }
+
+    return true;
+  }
+
   function enforceStrictSpriteSeparation() {
+    syncFamilyTrueSpritesConfig();
+
     if (typeof window.fannieState === "object" && window.fannieState) {
-      if (window.fannieState.leaderName === "T.P. Mitchell") {
+      if (isTPMitchellLabel(normalizeLabelName(window.fannieState.leaderName))) {
         window.fannieState.leaderName =
-          fannieBridgeState.leaderName && fannieBridgeState.leaderName !== "T.P. Mitchell"
+          fannieBridgeState.leaderName && !isTPMitchellLabel(fannieBridgeState.leaderName)
             ? fannieBridgeState.leaderName
             : "Fannie May";
       }
       if (Array.isArray(window.fannieState.activeBrothers)) {
         window.fannieState.activeBrothers = window.fannieState.activeBrothers.filter(function (name) {
-          return name && name !== "T.P. Mitchell";
+          return name && !isTPMitchellLabel(normalizeLabelName(name));
         });
       }
     }
@@ -616,21 +746,73 @@
       window.game &&
       window.game.portal === "HOMESTEAD" &&
       !yazooReunionState.active &&
-      yazooReunionState.leadName === "James"
+      isUncleJamesLabel(normalizeLabelName(yazooReunionState.leadName))
     ) {
       yazooReunionState.leadName = "T.P. Mitchell";
     }
   }
 
+  function installAvatarDrawInterceptor() {
+    if (fannieBridgeState.avatarGuardHooked) return true;
+    if (typeof window.drawAfricanAmericanAvatar !== "function") return false;
+    if (window.drawAfricanAmericanAvatar._rflGuarded) {
+      fannieBridgeState.avatarGuardHooked = true;
+      return true;
+    }
+
+    const origDrawAvatar = window.drawAfricanAmericanAvatar;
+    const frameDedupe = { frameId: 0, seenKeys: {} };
+
+    function bumpFrameIfNeeded() {
+      const nowBucket = Math.floor(performance.now() / 12);
+      if (frameDedupe.frameId !== nowBucket) {
+        frameDedupe.frameId = nowBucket;
+        frameDedupe.seenKeys = {};
+      }
+    }
+
+    window.drawAfricanAmericanAvatar = function (x, y, walking, label, outfit, facing) {
+      syncFamilyTrueSpritesConfig();
+      const cleanName = normalizeLabelName(label);
+
+      // 1. Enforce strict portal separation (T.P. Mitchell vs Uncle James Wright)
+      if (!isCharacterAllowedInCurrentPortal(cleanName)) {
+        return;
+      }
+
+      // 2. Prevent double-drawing the same character in the same animation frame
+      bumpFrameIfNeeded();
+      const dedupeKey = cleanName.toLowerCase();
+      if (dedupeKey && frameDedupe.seenKeys[dedupeKey]) {
+        return;
+      }
+      if (dedupeKey) {
+        frameDedupe.seenKeys[dedupeKey] = true;
+      }
+
+      // 3. Apply clean scale boost once without duplicating the sprite
+      const c = typeof window.ctx === "object" && window.ctx ? window.ctx : null;
+      if (c && SPRITE_SCALE_BOOST !== 1) {
+        c.save();
+        c.translate(x, y);
+        c.scale(SPRITE_SCALE_BOOST, SPRITE_SCALE_BOOST);
+        c.translate(-x, -y);
+        const out = origDrawAvatar.call(this, x, y, walking, label, outfit, facing);
+        c.restore();
+        return out;
+      }
+
+      return origDrawAvatar.call(this, x, y, walking, label, outfit, facing);
+    };
+
+    window.drawAfricanAmericanAvatar._rflGuarded = true;
+    fannieBridgeState.avatarGuardHooked = true;
+    return true;
+  }
+
   function drawScaledAvatar(ctx, x, y, walking, label, outfit, facing, scaleMult) {
     if (!ctx || typeof window.drawAfricanAmericanAvatar !== "function") return;
-    const mult = typeof scaleMult === "number" ? scaleMult : SPRITE_SCALE_BOOST;
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.scale(mult, mult);
-    ctx.translate(-x, -y);
     window.drawAfricanAmericanAvatar(x, y, walking, label, outfit, facing);
-    ctx.restore();
   }
 
   // --- GOLDEN TREE TIME-WARP & YAZOO CITY FAMILY REUNION SYSTEM ---
@@ -857,6 +1039,7 @@
   function installUnifiedPortalCanvasGuard() {
     injectGoldenTreeWarpButtons();
     renderYazooReunionBar();
+    installAvatarDrawInterceptor();
 
     function wrapHomeworkList() {
       if (yazooReunionState.homeworkHooked) return true;
@@ -878,6 +1061,7 @@
       const origFloating = window.updateAndDrawFloatingLabels;
       window.updateAndDrawFloatingLabels = function () {
         enforceStrictSpriteSeparation();
+        installAvatarDrawInterceptor();
         const res = origFloating.apply(this, arguments);
 
         try {
@@ -891,56 +1075,9 @@
           }
           const c = window.ctx;
 
-          if (
-            window.game.portal === "FANNIE" &&
-            typeof window.fannieState === "object" &&
-            window.fannieState
-          ) {
-            const fs = window.fannieState;
-            const leadEntry = getFannieRosterEntry(
-              fannieBridgeState.leaderName || fs.leaderName || "Fannie May"
-            );
-            const leadX = typeof fs.x === "number" ? fs.x : 120;
-            const facing = fs.facing || 1;
-            const isMoving = Boolean(
-              (window.keys && (window.keys.left || window.keys.right)) || fs.targetX !== null
-            );
-
-            const companions = (Array.isArray(fs.activeBrothers) ? fs.activeBrothers : ["Aaron", "James"])
-              .filter(function (name) {
-                return name && name !== "T.P. Mitchell" && name !== leadEntry.name;
-              });
-
-            const pastureSlots = [62, 178, 296, 408];
-            companions.forEach(function (personName, idx) {
-              const pEntry = getFannieRosterEntry(personName);
-              let cx = pastureSlots[idx % pastureSlots.length];
-              if (Math.abs(cx - leadX) < 74) {
-                cx = leadX < 240 ? Math.min(420, leadX + 92) : Math.max(56, leadX - 92);
-              }
-              drawScaledAvatar(
-                c,
-                cx,
-                222,
-                !fannieBridgeState.soloControl && isMoving,
-                pEntry.name,
-                pEntry.outfit,
-                facing,
-                SPRITE_SCALE_BOOST
-              );
-            });
-
-            drawScaledAvatar(
-              c,
-              leadX,
-              222,
-              isMoving,
-              "👑 " + leadEntry.name,
-              leadEntry.outfit,
-              facing,
-              SPRITE_SCALE_BOOST
-            );
-          }
+          // NOTE: Base render loop already draws Fannie May, Aaron & James in FANNIE
+          // and T.P. Mitchell in HOMESTEAD (and our drawAfricanAmericanAvatar interceptor
+          // scales them once and deduplicates per frame so zero double-sprites appear).
 
           if (window.game.portal === "HOMESTEAD") {
             if (yazooReunionState.modernEra && window.game.state === "OVERWORLD") {
@@ -1039,15 +1176,16 @@
       return true;
     }
 
-    if (!wrapHomeworkList() || !wrapFloatingAndCanvas()) {
+    if (!wrapHomeworkList() || !wrapFloatingAndCanvas() || !installAvatarDrawInterceptor()) {
       const iv = setInterval(function () {
         const hOk = wrapHomeworkList();
         const fOk = wrapFloatingAndCanvas();
-        if (hOk && fOk) clearInterval(iv);
-      }, 250);
+        const aOk = installAvatarDrawInterceptor();
+        if (hOk && fOk && aOk) clearInterval(iv);
+      }, 200);
       setTimeout(function () {
         clearInterval(iv);
-      }, 6000);
+      }, 8000);
     }
   }
   // --- End Golden Tree Time-Warp & Yazoo City Family Reunion System ---
@@ -1055,7 +1193,7 @@
   // --- Fannie May & Her Brothers Selectable Lead Avatar Bridge ---
   function getFannieRosterEntry(charName) {
     const cleanName = String(charName || "").trim();
-    if (!cleanName || cleanName === "T.P. Mitchell") {
+    if (!cleanName || isTPMitchellLabel(cleanName)) {
       return FANNIE_FULL_ROSTER[0];
     }
     return (
@@ -1067,12 +1205,12 @@
 
   function sanitizeFannieState() {
     if (typeof window.fannieState !== "object" || window.fannieState === null) return;
-    if (window.fannieState.leaderName === "T.P. Mitchell") {
+    if (isTPMitchellLabel(normalizeLabelName(window.fannieState.leaderName))) {
       window.fannieState.leaderName = "Fannie May";
     }
     if (Array.isArray(window.fannieState.activeBrothers)) {
       window.fannieState.activeBrothers = window.fannieState.activeBrothers.filter(function (n) {
-        return n && n !== "T.P. Mitchell";
+        return n && !isTPMitchellLabel(normalizeLabelName(n));
       });
       if (window.fannieState.activeBrothers.length === 0) {
         window.fannieState.activeBrothers = ["Aaron", "James"];
@@ -1157,7 +1295,7 @@
       }
 
       const activeName =
-        fannieBridgeState.leaderName && fannieBridgeState.leaderName !== "T.P. Mitchell"
+        fannieBridgeState.leaderName && !isTPMitchellLabel(fannieBridgeState.leaderName)
           ? fannieBridgeState.leaderName
           : "Fannie May";
       fannieBridgeState.leaderName = activeName;
@@ -1538,6 +1676,7 @@
         }
         if (label.indexOf("fannie may") !== -1) {
           setTimeout(function () {
+            syncFamilyTrueSpritesConfig();
             sanitizeFannieState();
             renderFannieLeadBar();
             injectGoldenTreeWarpButtons();
@@ -1550,7 +1689,10 @@
           }, 60);
         }
         if (label.indexOf("yazoo town") !== -1) {
-          setTimeout(renderYazooReunionBar, 60);
+          setTimeout(function () {
+            syncFamilyTrueSpritesConfig();
+            renderYazooReunionBar();
+          }, 60);
         }
       },
       true
@@ -3173,6 +3315,8 @@
 
   function bootBridgeEnhancements() {
     syncBridgeWallet(0, 0, 0);
+    syncFamilyTrueSpritesConfig();
+    installAvatarDrawInterceptor();
     installGoldenClockSpriteHook();
     installFannieLeadAvatarBridge();
     installUnifiedPortalCanvasGuard();
@@ -3198,7 +3342,7 @@
 
   window.navigateHubRoute = navigateHubRoute;
   window.RFLBridge = {
-    version: "3.18.5",
+    version: "3.19.0",
     getRootPrefix: getRootPrefix,
     navigate: navigateHubRoute,
     syncWallet: syncBridgeWallet,
