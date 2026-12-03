@@ -540,7 +540,6 @@
     const w = canvas.width || 400;
     const h = canvas.height || 260;
 
-    // Standalone Juracán Vortex buildup pulse
     if (!trinityVortexState.active && now < trinityVortexState.vortexOnlyUntil) {
       const rem = (trinityVortexState.vortexOnlyUntil - now) / 1500;
       const vx = w * trinityVortexState.originXRatio;
@@ -567,7 +566,7 @@
       return;
     }
 
-    const t = elapsed / trinityVortexState.durationMs; // 0 -> 1
+    const t = elapsed / trinityVortexState.durationMs;
     const ox = w * trinityVortexState.originXRatio;
     const oy = h * trinityVortexState.originYRatio;
 
@@ -575,16 +574,14 @@
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
 
-    // PHASE 1 (0.00 -> 0.36): Inward Vortex Energy Buildup
+    // PHASE 1: Inward Vortex Energy Buildup
     if (t < 0.42) {
       const p1 = Math.min(1, t / 0.36);
       const vortexR = 76 * (1 - p1 * 0.55) + 16;
 
-      // Ambient dark energy dim
       ctx.fillStyle = "rgba(9, 13, 22, " + (0.28 * p1).toFixed(3) + ")";
       ctx.fillRect(0, 0, w, h);
 
-      // Swirling spiral arcs pulling inward
       for (let i = 0; i < 6; i++) {
         const spin = now * 0.015 * (i % 2 === 0 ? 1 : -1.2) + i * 1.05;
         const ringR = vortexR * (0.35 + (i / 6) * 0.85);
@@ -600,7 +597,6 @@
         ctx.stroke();
       }
 
-      // Inward rushing particles
       for (let k = 0; k < 14; k++) {
         const ang = (k / 14) * Math.PI * 2 + now * 0.008;
         const dist = (1 - ((now * 0.0022 + k * 0.13) % 1)) * 95;
@@ -612,7 +608,6 @@
         ctx.fill();
       }
 
-      // Charging core sphere
       const coreR = 8 + p1 * 20;
       const coreGrad = ctx.createRadialGradient(ox, oy, 2, ox, oy, coreR * 1.8);
       coreGrad.addColorStop(0, "#ffffff");
@@ -625,7 +620,7 @@
       ctx.fill();
     }
 
-    // PHASE 2 (0.34 -> 1.00): Full-Width Convergence Beam Discharge
+    // PHASE 2: Full-Width Convergence Beam Discharge
     if (t >= 0.34) {
       const p2 = (t - 0.34) / 0.66;
       const beamAlpha = p2 > 0.82 ? Math.max(0, 1 - (p2 - 0.82) / 0.18) : 1;
@@ -640,11 +635,9 @@
       ctx.fillStyle = beamGrad;
       ctx.fillRect(ox, oy - beamH / 2, w - ox, beamH);
 
-      // Hot inner white-gold core
       ctx.fillStyle = "rgba(255, 255, 255, " + (0.9 * beamAlpha).toFixed(3) + ")";
       ctx.fillRect(ox, oy - beamH * 0.22, w - ox, beamH * 0.44);
 
-      // Expanding shockwave rings traveling down the beam
       for (let s = 0; s < 3; s++) {
         const waveT = (p2 * 2.2 + s * 0.33) % 1;
         const rx = ox + waveT * (w - ox);
@@ -656,7 +649,7 @@
       }
     }
 
-    // PHASE 3 (0.42 -> 1.00): Surging Radiant Golden / Solar Lion Crest
+    // PHASE 3: Surging Radiant Golden / Solar Lion Crest
     if (t >= 0.42) {
       const p3 = (t - 0.42) / 0.58;
       const lionX = ox + 38 + p3 * (w * 0.56);
@@ -667,7 +660,6 @@
       ctx.translate(lionX, lionY);
       ctx.globalAlpha = lionAlpha;
 
-      // Solar Lion Halo Aura
       const halo = ctx.createRadialGradient(0, 0, 6, 0, 0, 52);
       halo.addColorStop(0, "rgba(255, 255, 255, 0.95)");
       halo.addColorStop(0.42, "rgba(253, 224, 71, 0.88)");
@@ -678,7 +670,6 @@
       ctx.arc(0, 0, 52, 0, Math.PI * 2);
       ctx.fill();
 
-      // Radiant Solar Mane Spikes
       ctx.fillStyle = "#f59e0b";
       ctx.strokeStyle = "#fef08a";
       ctx.lineWidth = 2;
@@ -696,13 +687,11 @@
       ctx.fill();
       ctx.stroke();
 
-      // Golden Lion Head & Forward Charge Brow
       ctx.fillStyle = "#fde047";
       ctx.beginPath();
       ctx.arc(4, 0, 18, 0, Math.PI * 2);
       ctx.fill();
 
-      // Fierce glowing eyes & roar muzzle
       ctx.fillStyle = "#ffffff";
       ctx.beginPath();
       ctx.ellipse(11, -5, 4.5, 2.5, -0.2, 0, Math.PI * 2);
@@ -722,31 +711,174 @@
     ctx.restore();
   }
 
-  // --- DETROIT '313 HOLOGRAM CITY STREET BUILDINGS (PURELY VISUAL EDGE LAYER) ---
-  function isDetroit313Canvas(canvas) {
-    if (!canvas) return false;
-    const text = (document.body && document.body.innerText ? document.body.innerText : "").toUpperCase();
-    return (
-      text.indexOf("WOODWARD AVENUE") !== -1 ||
-      text.indexOf("DETROIT '313") !== -1 ||
-      text.indexOf("313 GRID") !== -1
-    );
+  // --- STRICT DETROIT '313 PURSUIT CANVAS DETECTION & REALISTIC CITY SKYLINE ---
+  function isGlobeOrNonStreetCanvas(canvas) {
+    if (!canvas) return true;
+    const cid = (canvas.id || "").toLowerCase();
+    const cls = (canvas.className || "").toLowerCase();
+    if (
+      cid.indexOf("globe") !== -1 ||
+      cid.indexOf("sky") !== -1 ||
+      cid.indexOf("nexus") !== -1 ||
+      cid.indexOf("brawler") !== -1 ||
+      cls.indexOf("globe") !== -1 ||
+      cls.indexOf("brawler") !== -1
+    ) {
+      return true;
+    }
+
+    let parent = canvas.parentElement;
+    for (let depth = 0; depth < 3 && parent; depth++) {
+      const pTxt = (parent.innerText || "").toUpperCase();
+      if (
+        pTxt.indexOf("MARROW GLOBE NEXUS") !== -1 ||
+        pTxt.indexOf("GLOBAL COMMAND DECK") !== -1 ||
+        pTxt.indexOf("GLOBAL DNA LINEAGE") !== -1 ||
+        pTxt.indexOf("UNIFIED COMBAT PORTAL") !== -1 ||
+        pTxt.indexOf("SIDE BRAWLER") !== -1 ||
+        pTxt.indexOf("HERO VS. VILLAIN") !== -1 ||
+        pTxt.indexOf("APEX FINALE") !== -1
+      ) {
+        return true;
+      }
+      parent = parent.parentElement;
+    }
+    return false;
+  }
+
+  function isDetroit313PursuitCanvas(canvas) {
+    if (!canvas || isGlobeOrNonStreetCanvas(canvas)) return false;
+
+    const cid = (canvas.id || "").toLowerCase();
+    if (cid.indexOf("detroit") !== -1 || cid.indexOf("313") !== -1 || cid.indexOf("race") !== -1) {
+      return true;
+    }
+
+    let parent = canvas.parentElement;
+    for (let depth = 0; depth < 4 && parent; depth++) {
+      const localTxt = (parent.innerText || "").toUpperCase();
+      if (
+        localTxt.indexOf("WOODWARD AVENUE") !== -1 ||
+        localTxt.indexOf("SUPERSONIC PURSUIT") !== -1 ||
+        localTxt.indexOf("313 GRID • MARCUS") !== -1
+      ) {
+        return true;
+      }
+      parent = parent.parentElement;
+    }
+    return false;
+  }
+
+  function drawCityTowerBlock(ctx, x, y, w, h, styleIdx, side, signText) {
+    ctx.save();
+
+    // Base architectural glass-and-steel tower
+    const grad = ctx.createLinearGradient(x, y, x + w, y + h);
+    if (styleIdx % 3 === 0) {
+      grad.addColorStop(0, "rgba(15, 23, 42, 0.88)");
+      grad.addColorStop(1, "rgba(8, 47, 73, 0.85)");
+    } else if (styleIdx % 3 === 1) {
+      grad.addColorStop(0, "rgba(17, 24, 39, 0.90)");
+      grad.addColorStop(1, "rgba(49, 16, 66, 0.82)");
+    } else {
+      grad.addColorStop(0, "rgba(9, 13, 22, 0.92)");
+      grad.addColorStop(1, "rgba(30, 41, 59, 0.86)");
+    }
+
+    const edgeColor =
+      styleIdx % 3 === 0
+        ? "rgba(56, 189, 248, 0.72)"
+        : styleIdx % 3 === 1
+        ? "rgba(192, 132, 252, 0.72)"
+        : "rgba(251, 191, 36, 0.68)";
+
+    // Main tower body
+    ctx.fillStyle = grad;
+    ctx.strokeStyle = edgeColor;
+    ctx.lineWidth = 1.2;
+    ctx.fillRect(x, y + 10, w, h - 10);
+    ctx.strokeRect(x, y + 10, w, h - 10);
+
+    // Stepped skyscraper crown / penthouse tier
+    const crownW = Math.max(12, w * 0.62);
+    const crownX = side < 0 ? x + 3 : x + w - crownW - 3;
+    ctx.fillStyle = "rgba(15, 23, 42, 0.94)";
+    ctx.fillRect(crownX, y + 3, crownW, 8);
+    ctx.strokeRect(crownX, y + 3, crownW, 8);
+
+    // Rooftop antenna / beacon spire on every other building
+    if (styleIdx % 2 === 0) {
+      const spireX = crownX + crownW * 0.5;
+      ctx.strokeStyle = "#7dd3fc";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(spireX, y + 3);
+      ctx.lineTo(spireX, y - 5);
+      ctx.stroke();
+
+      ctx.fillStyle = styleIdx % 4 === 0 ? "#fde047" : "#f43f5e";
+      ctx.beginPath();
+      ctx.arc(spireX, y - 5, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Realistic grid of small lit office/apartment windows (not solid lines)
+    const cols = Math.max(2, Math.floor((w - 10) / 8));
+    const colGap = (w - 10) / cols;
+    let rowIdx = 0;
+    for (let wy = y + 16; wy < y + h - 10; wy += 9) {
+      for (let c = 0; c < cols; c++) {
+        // Stagger lit vs unlit windows realistically
+        const litSeed = (styleIdx * 7 + rowIdx * 3 + c * 5) % 5;
+        if (litSeed === 0) continue;
+        ctx.fillStyle =
+          litSeed === 1
+            ? "rgba(253, 224, 71, 0.78)"
+            : litSeed === 2
+            ? "rgba(125, 211, 252, 0.78)"
+            : "rgba(226, 232, 240, 0.42)";
+        ctx.fillRect(x + 5 + c * colGap, wy, Math.max(3, colGap - 3), 4);
+      }
+      rowIdx++;
+    }
+
+    // Street-level awning / neon marquee sign
+    if (signText) {
+      const signY = y + h - 22;
+      ctx.fillStyle = "rgba(2, 6, 23, 0.92)";
+      ctx.fillRect(x + 3, signY, w - 6, 12);
+      ctx.strokeStyle = edgeColor;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x + 3, signY, w - 6, 12);
+
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "800 6.5px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(signText, x + w * 0.5, signY + 8.5);
+    }
+
+    ctx.restore();
   }
 
   function renderDetroitHologramStreets(ctx, canvas) {
-    if (!ctx || !canvas || !isDetroit313Canvas(canvas)) return;
+    if (!ctx || !canvas || !isDetroit313PursuitCanvas(canvas)) return;
     const w = canvas.width || 400;
     const h = canvas.height || 300;
-    const sideW = Math.max(46, Math.floor(w * 0.17));
-    const speed = isTurboActive() ? 0.34 : 0.15;
-    const scroll = (Date.now() * speed) % 120;
+    const sidewalkW = Math.max(46, Math.floor(w * 0.165));
+    const speed = isTurboActive() ? 0.36 : 0.16;
+    const blockCycle = 136;
+    const scroll = (Date.now() * speed) % blockCycle;
 
     ctx.save();
 
-    // Subtle neon curb lines framing the avenue
+    // Sidewalk pavement & glowing street curb
+    ctx.fillStyle = "rgba(9, 13, 22, 0.55)";
+    ctx.fillRect(0, 0, sidewalkW, h);
+    ctx.fillRect(w - sidewalkW, 0, sidewalkW, h);
+
     [-1, 1].forEach(function (side) {
-      const curbX = side < 0 ? sideW : w - sideW;
-      ctx.strokeStyle = side < 0 ? "rgba(56, 189, 248, 0.72)" : "rgba(192, 132, 252, 0.72)";
+      const curbX = side < 0 ? sidewalkW : w - sidewalkW;
+      ctx.strokeStyle = side < 0 ? "rgba(56, 189, 248, 0.85)" : "rgba(251, 191, 36, 0.85)";
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.moveTo(curbX, 0);
@@ -754,74 +886,42 @@
       ctx.stroke();
     });
 
-    // Scrolling translucent hologram towers along left and right avenue edges
-    const stepH = 120;
-    const count = Math.ceil(h / stepH) + 2;
+    const leftSigns = ["WOODWARD", "313 GRID", "DETROIT", "NEXUS"];
+    const rightSigns = ["RENCEN", "FISHER", "313 AVE", "VANGUARD"];
+    const count = Math.ceil(h / blockCycle) + 2;
 
     for (let i = -1; i < count; i++) {
-      const yTop = i * stepH + scroll - stepH;
+      const yBase = i * blockCycle + scroll - blockCycle;
+      const idx = Math.abs(i + 12);
 
-      // Left Avenue Hologram Tower
-      const lH = 92;
-      const lW = sideW - 8;
-      const lX = 4;
-      const lGrad = ctx.createLinearGradient(lX, yTop, lX + lW, yTop + lH);
-      lGrad.addColorStop(0, "rgba(14, 165, 233, 0.22)");
-      lGrad.addColorStop(1, "rgba(30, 27, 75, 0.35)");
-      ctx.fillStyle = lGrad;
-      ctx.strokeStyle = "rgba(56, 189, 248, 0.75)";
-      ctx.lineWidth = 1.4;
-      ctx.fillRect(lX, yTop + 10, lW, lH);
-      ctx.strokeRect(lX, yTop + 10, lW, lH);
+      // Left street block skyscraper
+      const lWidth = sidewalkW - (idx % 2 === 0 ? 7 : 11);
+      const lHeight = idx % 2 === 0 ? 116 : 102;
+      drawCityTowerBlock(
+        ctx,
+        3,
+        yBase + (blockCycle - lHeight),
+        lWidth,
+        lHeight,
+        idx,
+        -1,
+        idx % 2 === 0 ? leftSigns[idx % leftSigns.length] : null
+      );
 
-      // Hologram window strips & scanlines
-      ctx.fillStyle = "rgba(125, 211, 252, 0.65)";
-      for (let wy = yTop + 18; wy < yTop + lH - 6; wy += 14) {
-        ctx.fillRect(lX + 6, wy, lW - 12, 3);
-      }
-
-      // Hologram street sign on alternating blocks
-      if (Math.abs(i) % 2 === 0) {
-        ctx.fillStyle = "rgba(2, 6, 23, 0.85)";
-        ctx.fillRect(lX + 4, yTop + 44, lW - 8, 14);
-        ctx.strokeStyle = "#fde047";
-        ctx.lineWidth = 1;
-        ctx.strokeRect(lX + 4, yTop + 44, lW - 8, 14);
-        ctx.fillStyle = "#fde047";
-        ctx.font = "800 7px system-ui, sans-serif";
-        ctx.textAlign = "center";
-        ctx.fillText("313 GRID", lX + lW / 2, yTop + 53);
-      }
-
-      // Right Avenue Hologram Tower
-      const rH = 98;
-      const rW = sideW - 8;
-      const rX = w - sideW + 4;
-      const rGrad = ctx.createLinearGradient(rX, yTop, rX + rW, yTop + rH);
-      rGrad.addColorStop(0, "rgba(168, 85, 247, 0.24)");
-      rGrad.addColorStop(1, "rgba(15, 23, 42, 0.36)");
-      ctx.fillStyle = rGrad;
-      ctx.strokeStyle = "rgba(192, 132, 252, 0.78)";
-      ctx.lineWidth = 1.4;
-      ctx.fillRect(rX, yTop + 6, rW, rH);
-      ctx.strokeRect(rX, yTop + 6, rW, rH);
-
-      ctx.fillStyle = "rgba(232, 121, 249, 0.65)";
-      for (let wy2 = yTop + 16; wy2 < yTop + rH - 6; wy2 += 14) {
-        ctx.fillRect(rX + 6, wy2, rW - 12, 3);
-      }
-
-      if (Math.abs(i) % 2 === 1) {
-        ctx.fillStyle = "rgba(2, 6, 23, 0.85)";
-        ctx.fillRect(rX + 4, yTop + 48, rW - 8, 14);
-        ctx.strokeStyle = "#38bdf8";
-        ctx.lineWidth = 1;
-        ctx.strokeRect(rX + 4, yTop + 48, rW - 8, 14);
-        ctx.fillStyle = "#7dd3fc";
-        ctx.font = "800 7px system-ui, sans-serif";
-        ctx.textAlign = "center";
-        ctx.fillText("WOODWARD", rX + rW / 2, yTop + 57);
-      }
+      // Right street block skyscraper
+      const rWidth = sidewalkW - (idx % 2 === 1 ? 7 : 11);
+      const rHeight = idx % 2 === 1 ? 118 : 104;
+      const rX = w - sidewalkW + (sidewalkW - rWidth - 3);
+      drawCityTowerBlock(
+        ctx,
+        rX,
+        yBase + (blockCycle - rHeight),
+        rWidth,
+        rHeight,
+        idx + 1,
+        1,
+        idx % 2 === 1 ? rightSigns[idx % rightSigns.length] : null
+      );
     }
 
     ctx.restore();
@@ -845,10 +945,9 @@
             const ctx = c.getContext("2d");
             if (!ctx) continue;
 
-            if (isDetroit313Canvas(c)) {
+            if (isDetroit313PursuitCanvas(c)) {
               renderDetroitHologramStreets(ctx, c);
-            }
-            if (isBrawlerPageContext()) {
+            } else if (isBrawlerPageContext() && !isGlobeOrNonStreetCanvas(c)) {
               renderTrinityVortexSequence(ctx, c);
             }
           }
@@ -2010,7 +2109,6 @@
         if (!target) return;
         const label = ((target.textContent || "") + " " + (target.id || "")).toLowerCase();
 
-        // Trigger Command-Deck Vortex -> Beam -> Golden Lion Trinity Surge
         if (
           label.indexOf("trinity surge") !== -1 ||
           label.indexOf("lion war") !== -1 ||
@@ -2218,7 +2316,6 @@
     }
   }
 
-  // --- CLEAR, PLAIN-ENGLISH POINTS CLARITY BAR ---
   function refreshPlainPointsHud(legacyScore, hubPoints, larimarOre) {
     try {
       const strip = document.getElementById("rfl-points-clarity-strip");
@@ -2848,13 +2945,19 @@
       const s = document.createElement("style");
       s.id = "rfl-brawler-layout-style";
       s.textContent = [
-        "body{padding-bottom:calc(88px + env(safe-area-inset-bottom, 16px)) !important;overflow-y:auto !important}",
-        ".brawler-wrapper,.portal-section{padding-bottom:28px !important}",
-        "canvas{display:block;max-width:100%;width:100%;height:auto;max-height:42vh;object-fit:contain;margin-bottom:6px}",
-        "button{min-height:36px;overflow:visible}"
+        "html,body{height:auto !important;min-height:100% !important;overflow-y:auto !important;padding-bottom:calc(96px + env(safe-area-inset-bottom, 20px)) !important}",
+        ".brawler-wrapper,.portal-section,main,.container{padding-bottom:34px !important;overflow:visible !important}",
+        "canvas{display:block;max-width:100%;width:100%;height:auto;max-height:39vh !important;object-fit:contain;margin-bottom:8px !important}",
+        ".grid,[class*='grid-cols'],.controls,.btn-row,.action-grid{gap:8px !important;row-gap:8px !important;margin-bottom:8px !important;overflow:visible !important}",
+        "button,[role='button'],.btn{min-height:38px !important;padding-top:7px !important;padding-bottom:7px !important;line-height:1.15 !important;overflow:visible !important}"
       ].join("");
       document.head.appendChild(s);
     }
+
+    // Remove any duplicate touch-circle overlays if present
+    document.querySelectorAll("[id*='touch-circle'],[class*='virtual-dpad']").forEach(function (el) {
+      if (el && el.parentElement) el.parentElement.removeChild(el);
+    });
   }
 
   function frameBrawlerCanvasForGroundAndFeet(canvas) {
@@ -2866,12 +2969,12 @@
       canvas.style.maxWidth = "100%";
       canvas.style.width = "100%";
       canvas.style.height = "auto";
-      canvas.style.maxHeight = "42vh";
+      canvas.style.maxHeight = "39vh";
       canvas.style.objectFit = "contain";
 
       if (canvas.parentElement) {
         canvas.parentElement.style.overflow = "visible";
-        canvas.parentElement.style.paddingBottom = "12px";
+        canvas.parentElement.style.paddingBottom = "16px";
       }
     }
   }
@@ -3767,7 +3870,7 @@
 
   window.navigateHubRoute = navigateHubRoute;
   window.RFLBridge = {
-    version: "3.20.0",
+    version: "3.21.0",
     getRootPrefix: getRootPrefix,
     navigate: navigateHubRoute,
     syncWallet: syncBridgeWallet,
