@@ -736,6 +736,210 @@
         const dnaTreeImg = new Image();
         dnaTreeImg.src = 'packed-marrow-tree.png';
 
+        // --- TRUE FAMILY SPRITE REGISTRY (YAZOO HUB / FARMLAND + FANNIE MAY ADVENTURES) ---
+        // Dual Sheet (tp_mitchell_james_wright_sheet.png):
+        //   Row 0: T.P. Mitchell (Tommy Philip Mitchell) -> Yazoo City Nexus Hub & Tom Mitchell Farmland
+        //   Row 1: Uncle James Wright -> Little Fannie May & Her Brothers
+        // Individual 3x3 Sheets:
+        //   1796253778518.jpg -> Little Fannie May (sprite_little_fanny_may)
+        //   1796253806427.jpg -> Uncle Aaron (Aviator - sprite_uncle_aaron)
+        //   1796253824199.jpg -> Uncle Johnny (Sailor - sprite_uncle_johnny)
+        //   1796253840432.jpg -> Little Bit (sprite_little_bit)
+        // Note: Brothers without reference photos (William, Bear) automatically use the existing fallback renderer.
+        const FAMILY_TRUE_SPRITES = (function initFamilyTrueSprites() {
+            const loadedSheets = new Map();
+            const keyedCells = new Map();
+
+            const ROSTER = {
+                'T.P. Mitchell': {
+                    src: 'tp_mitchell_james_wright_sheet.png',
+                    rows: 2,
+                    cols: 5,
+                    row: 0,
+                    idleCol: 0,
+                    walkCols: [1, 2],
+                    specialCol: 3,
+                    drawH: 56
+                },
+                'Fannie May': {
+                    src: '1796253778518.jpg',
+                    rows: 3,
+                    cols: 3,
+                    row: 0,
+                    idleCol: 0,
+                    walkCols: [1, 2],
+                    specialCol: 1,
+                    drawH: 56
+                },
+                'Aaron': {
+                    src: '1796253806427.jpg',
+                    rows: 3,
+                    cols: 3,
+                    row: 0,
+                    idleCol: 0,
+                    walkCols: [1, 2],
+                    specialCol: 1,
+                    drawH: 56
+                },
+                'James': {
+                    src: 'tp_mitchell_james_wright_sheet.png',
+                    rows: 2,
+                    cols: 5,
+                    row: 1,
+                    idleCol: 0,
+                    walkCols: [1, 2],
+                    specialCol: 3,
+                    drawH: 56
+                },
+                'Johnny': {
+                    src: '1796253824199.jpg',
+                    rows: 3,
+                    cols: 4,
+                    row: 0,
+                    idleCol: 0,
+                    walkCols: [1, 2],
+                    specialCol: 2,
+                    drawH: 56
+                },
+                'Little Bit': {
+                    src: '1796253840432.jpg',
+                    rows: 3,
+                    cols: 3,
+                    row: 0,
+                    idleCol: 0,
+                    walkCols: [1, 2],
+                    specialCol: 1,
+                    drawH: 56
+                }
+            };
+
+            function getSheetEntry(src) {
+                if (loadedSheets.has(src)) return loadedSheets.get(src);
+                const img = new Image();
+                const entry = { img, ready: false };
+                img.onload = () => { entry.ready = true; };
+                img.src = encodeURI(src);
+                loadedSheets.set(src, entry);
+                return entry;
+            }
+
+            // Preload all uploaded family sprite sheets immediately
+            Object.values(ROSTER).forEach(spec => getSheetEntry(spec.src));
+
+            function getKeyedFrame(spec, col) {
+                const key = `${spec.src}_${spec.rows}x${spec.cols}_r${spec.row}_c${col}`;
+                if (keyedCells.has(key)) return keyedCells.get(key);
+
+                const entry = getSheetEntry(spec.src);
+                if (!entry.ready || !entry.img.naturalWidth || !entry.img.naturalHeight) return null;
+
+                const cellW = entry.img.naturalWidth / spec.cols;
+                const cellH = entry.img.naturalHeight / spec.rows;
+                const padX = Math.min(3, cellW * 0.02);
+                const padY = Math.min(3, cellH * 0.02);
+
+                const sx = col * cellW + padX;
+                const sy = spec.row * cellH + padY;
+                const sw = Math.max(1, cellW - padX * 2);
+                const sh = Math.max(1, cellH - padY * 2);
+
+                const outW = Math.max(1, Math.round(sw));
+                const outH = Math.max(1, Math.round(sh));
+
+                const off = document.createElement('canvas');
+                off.width = outW;
+                off.height = outH;
+                const octx = off.getContext('2d');
+                octx.drawImage(entry.img, sx, sy, sw, sh, 0, 0, outW, outH);
+
+                // Key out white/near-white background cleanly
+                const imgData = octx.getImageData(0, 0, outW, outH);
+                const px = imgData.data;
+                for (let i = 0; i < px.length; i += 4) {
+                    const r = px[i];
+                    const g = px[i + 1];
+                    const b = px[i + 2];
+                    const minCh = Math.min(r, g, b);
+                    const maxCh = Math.max(r, g, b);
+                    const sat = maxCh - minCh;
+
+                    if (minCh >= 242 && sat <= 18) {
+                        px[i + 3] = 0;
+                    } else if (minCh >= 224 && sat <= 24) {
+                        const t = (242 - minCh) / 18;
+                        px[i + 3] = Math.round(px[i + 3] * Math.max(0, Math.min(1, t)));
+                    }
+                }
+                octx.putImageData(imgData, 0, 0);
+
+                keyedCells.set(key, off);
+                return off;
+            }
+
+            return {
+                hasCharacter(cleanName) {
+                    return !!ROSTER[cleanName];
+                },
+                draw(targetCtx, cleanName, displayLabel, centerX, anchorY, isMoving, facingDir = 1) {
+                    const spec = ROSTER[cleanName];
+                    if (!spec) return false;
+
+                    const col = isMoving
+                        ? spec.walkCols[Math.floor(Date.now() / 200) % spec.walkCols.length]
+                        : spec.idleCol;
+
+                    const frame = getKeyedFrame(spec, col);
+                    if (!frame) return false;
+
+                    const groundY = anchorY + 26;
+                    const bounce = isMoving
+                        ? Math.abs(Math.sin(Date.now() * 0.012)) * -3.5
+                        : Math.sin(Date.now() * 0.003) * 0.8;
+
+                    const drawH = spec.drawH || 56;
+                    const aspect = frame.width / frame.height;
+                    const drawW = Math.round(drawH * aspect);
+                    const dy = Math.round(groundY - drawH + bounce);
+
+                    targetCtx.save();
+
+                    // Ground shadow
+                    targetCtx.fillStyle = 'rgba(0, 0, 0, 0.42)';
+                    targetCtx.beginPath();
+                    targetCtx.ellipse(centerX, groundY, 11, 3.5, 0, 0, Math.PI * 2);
+                    targetCtx.fill();
+
+                    // Sprite frame with horizontal facing support
+                    if (facingDir < 0) {
+                        targetCtx.translate(centerX, 0);
+                        targetCtx.scale(-1, 1);
+                        targetCtx.drawImage(frame, -drawW / 2, dy, drawW, drawH);
+                    } else {
+                        targetCtx.drawImage(frame, Math.round(centerX - drawW / 2), dy, drawW, drawH);
+                    }
+
+                    // Nameplate matching hub style
+                    targetCtx.restore();
+                    targetCtx.save();
+                    targetCtx.font = 'bold 8px sans-serif';
+                    const tagW = Math.max(56, targetCtx.measureText(displayLabel).width + 10);
+                    targetCtx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+                    targetCtx.strokeStyle = '#f59e0b';
+                    targetCtx.lineWidth = 1;
+                    targetCtx.beginPath();
+                    targetCtx.roundRect(centerX - tagW / 2, dy - 14, tagW, 13, 4);
+                    targetCtx.fill();
+                    targetCtx.stroke();
+                    targetCtx.fillStyle = '#fef08a';
+                    targetCtx.textAlign = 'center';
+                    targetCtx.fillText(displayLabel, centerX, dy - 5);
+                    targetCtx.restore();
+
+                    return true;
+                }
+            };
+        })();
+
         // --- GOLDEN CLOCK 3x3 SPRITE SHEET: 1796235190972(9).png (NO FALLBACKS) ---
         // Row 0: Little Luetta    (0=Idle, 1=Walk, 2=Special/Gear)
         // Row 1: Aunt Anais/Inez  (0=Idle, 1=Walk, 2=Special/Pocket Watch)
@@ -1316,6 +1520,7 @@
 
             x: 240,
             y: 170,
+            facing: 1,
             targetX: null,
             targetY: null,
             pendingEnterStation: false,
@@ -1326,6 +1531,7 @@
             state: 'OVERWORLD',
             avatarX: 80,
             avatarY: 240,
+            avatarFacing: 1,
             screenShake: 0,
             tractorX: 120,
             isBoarded: false,
@@ -1338,6 +1544,7 @@
 
             mysteryX: 90,
             mysteryY: 245,
+            mysteryFacing: 1,
             nearbyClue: null,
 
             packedBaskets: 0,
@@ -1402,6 +1609,7 @@
             hay: 0,
             water: 0,
             x: 110,
+            facing: 1,
             targetX: null,
             activeBrothers: ["Aaron", "James"],
             brotherOutfits: ["#2563eb", "#059669"],
@@ -1682,7 +1890,11 @@
                         game.pendingEnterStation = false;
                     }
                 } else {
-                    game.avatarX = Math.max(30, Math.min(450, tapX));
+                    const nextX = Math.max(30, Math.min(450, tapX));
+                    if (Math.abs(nextX - game.avatarX) > 2) {
+                        game.avatarFacing = nextX >= game.avatarX ? 1 : -1;
+                    }
+                    game.avatarX = nextX;
                 }
             } else if (game.portal === 'MYSTERY') {
                 let hitRelic = null;
@@ -2333,7 +2545,7 @@
                     updateStationUpgradeButton();
                     renderRoomJobPanel();
                 } else {
-                    setDialogue("🌳 Yazoo City Homestead: Start from your Little House, gather timber & crops, forge parts, and grow the town!");
+                    setDialogue("🌳 Yazoo City Homestead: Explore as T.P. Mitchell, gather timber & crops, forge parts, and grow the town!");
                 }
                 sayVoice("Welcome to the Yazoo City Homestead! Tap any building to walk there and enter.");
             } else if (targetPortal === 'MYSTERY') {
@@ -2530,6 +2742,7 @@
             fannieState.hay = 0;
             fannieState.water = 0;
             fannieState.x = 110;
+            fannieState.facing = 1;
             fannieState.targetX = null;
             fannieState.barnBuilt = false;
             fannieState.finaleDone = false;
@@ -3337,7 +3550,7 @@
                 document.getElementById('minigame-controls').classList.remove('hidden');
                 updateStationUpgradeButton();
                 actionBtn.innerText = "🚜 Board Tractor & Plow Crop Fields";
-                setDialogue(`🚜 Tom Mitchell Farmland (${getStationTierRoman('farm')}): Drive tractor, milk the cow & gather barn eggs!`);
+                setDialogue(`🚜 Tom Mitchell Farmland (${getStationTierRoman('farm')}): T.P. Mitchell on duty—drive tractor, milk the cow & gather barn eggs!`);
                 sayVoice("Welcome to Tom Mitchell's farmland! Hop on the tractor, milk the cow, or gather eggs from the barn.");
             } else if (game.state === 'STORE') {
                 document.getElementById('minigame-controls').classList.remove('hidden');
@@ -3591,7 +3804,16 @@
             ctx.restore();
         }
 
-        function drawAfricanAmericanAvatar(x, y, isMoving, label = 'Tommy', outfitColor = '#1e3a8a') {
+        function drawAfricanAmericanAvatar(x, y, isMoving, label = 'T.P. Mitchell', outfitColor = '#1e3a8a', facingDir = 1) {
+            const cleanName = label.replace('👑 ', '');
+
+            // Use true sprite sheet when available (T.P. Mitchell, Fannie May, Aaron, James, Johnny, Little Bit)
+            if (FAMILY_TRUE_SPRITES.hasCharacter(cleanName)) {
+                const drewTrueSprite = FAMILY_TRUE_SPRITES.draw(ctx, cleanName, label, x, y, isMoving, facingDir);
+                if (drewTrueSprite) return;
+            }
+
+            // Procedural fallback renderer for brothers without reference photos (William, Bear) and Seeker
             ctx.save();
             ctx.translate(x, y);
             const t = Date.now() * 0.012;
@@ -3603,7 +3825,6 @@
             ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
             ctx.fill();
 
-            const cleanName = label.replace('👑 ', '');
             const isGirl = (cleanName === 'Fannie May' || cleanName === 'Luetta' || cleanName === 'Anais' || cleanName === 'Inez' || cleanName === 'Tweet Marie');
 
             ctx.strokeStyle = isGirl ? '#7c4a3a' : '#1e293b';
@@ -3714,7 +3935,8 @@
             ctx.strokeStyle = '#f59e0b';
             ctx.lineWidth = 1;
             ctx.beginPath();
-            ctx.roundRect(-30, -37 + bounce, 60, 13, 4);
+            const tagW = Math.max(60, ctx.measureText(label).width + 10);
+            ctx.roundRect(-tagW / 2, -37 + bounce, tagW, 13, 4);
             ctx.fill();
             ctx.stroke();
             ctx.fillStyle = '#fef08a';
@@ -3827,8 +4049,8 @@
             let dx = 0, dy = 0, isMoving = false;
             if (keys.up) { dy -= 3.2; isMoving = true; }
             if (keys.down) { dy += 3.2; isMoving = true; }
-            if (keys.left) { dx -= 3.2; isMoving = true; }
-            if (keys.right) { dx += 3.2; isMoving = true; }
+            if (keys.left) { dx -= 3.2; game.mysteryFacing = -1; isMoving = true; }
+            if (keys.right) { dx += 3.2; game.mysteryFacing = 1; isMoving = true; }
 
             if (!isMoving && game.mysteryTargetX !== null && game.mysteryTargetY !== null) {
                 const vx = game.mysteryTargetX - game.mysteryX;
@@ -3837,6 +4059,7 @@
                 if (dist > 4) {
                     dx = (vx / dist) * 3.3;
                     dy = (vy / dist) * 3.3;
+                    if (Math.abs(dx) > 0.1) game.mysteryFacing = dx >= 0 ? 1 : -1;
                     isMoving = true;
                 } else {
                     game.mysteryX = game.mysteryTargetX;
@@ -3971,7 +4194,7 @@
             ctx.fillStyle = lanternGrad;
             ctx.beginPath(); ctx.arc(game.mysteryX, game.mysteryY, 88, 0, Math.PI * 2); ctx.fill();
 
-            drawAfricanAmericanAvatar(game.mysteryX, game.mysteryY, isMoving, 'Seeker', '#0f766e');
+            drawAfricanAmericanAvatar(game.mysteryX, game.mysteryY, isMoving, 'Seeker', '#0f766e', game.mysteryFacing);
 
             if (game.nearbyClue) {
                 ctx.fillStyle = 'rgba(2, 6, 23, 0.9)';
@@ -3990,13 +4213,22 @@
 
         function drawFannieRescueScene() {
             let isMoving = false;
-            if (keys.left) { fannieState.x = Math.max(40, fannieState.x - 3.3); isMoving = true; }
-            if (keys.right) { fannieState.x = Math.min(435, fannieState.x + 3.3); isMoving = true; }
+            if (keys.left) {
+                fannieState.x = Math.max(40, fannieState.x - 3.3);
+                fannieState.facing = -1;
+                isMoving = true;
+            }
+            if (keys.right) {
+                fannieState.x = Math.min(435, fannieState.x + 3.3);
+                fannieState.facing = 1;
+                isMoving = true;
+            }
 
             if (!isMoving && fannieState.targetX !== null) {
                 const diff = fannieState.targetX - fannieState.x;
                 if (Math.abs(diff) > 3) {
                     fannieState.x += Math.sign(diff) * 3.4;
+                    fannieState.facing = Math.sign(diff) || fannieState.facing;
                     isMoving = true;
                 } else {
                     fannieState.x = fannieState.targetX;
@@ -4131,11 +4363,12 @@
                 ctx.fillText('✨ Tap Gather / Rescue!', 240, 25);
             }
 
-            drawAfricanAmericanAvatar(fannieState.x, 226, isMoving, 'Fannie May', '#db2777');
+            // Render Fannie May (true sprite) and her brothers (true sprites for Aaron, James, Johnny, Little Bit; fallback for William, Bear)
+            drawAfricanAmericanAvatar(fannieState.x, 226, isMoving, 'Fannie May', '#db2777', fannieState.facing);
             const spacing = fannieState.activeBrothers.length > 2 ? 32 : 46;
             fannieState.activeBrothers.forEach((bro, idx) => {
                 const bx = Math.min(455, fannieState.x + spacing * (idx + 1));
-                drawAfricanAmericanAvatar(bx, 226, isMoving, bro, fannieState.brotherOutfits[idx % fannieState.brotherOutfits.length]);
+                drawAfricanAmericanAvatar(bx, 226, isMoving, bro, fannieState.brotherOutfits[idx % fannieState.brotherOutfits.length], fannieState.facing);
             });
         }
 
@@ -4344,8 +4577,8 @@
                     let isMoving = false;
                     if (keys.up) { dy -= game.speed; isMoving = true; }
                     if (keys.down) { dy += game.speed; isMoving = true; }
-                    if (keys.left) { dx -= game.speed; isMoving = true; }
-                    if (keys.right) { dx += game.speed; isMoving = true; }
+                    if (keys.left) { dx -= game.speed; game.facing = -1; isMoving = true; }
+                    if (keys.right) { dx += game.speed; game.facing = 1; isMoving = true; }
 
                     if (!isMoving && game.targetX !== null && game.targetY !== null) {
                         const vx = game.targetX - game.x;
@@ -4354,6 +4587,7 @@
                         if (dist > 4) {
                             dx = (vx / dist) * game.speed;
                             dy = (vy / dist) * game.speed;
+                            if (Math.abs(dx) > 0.1) game.facing = dx >= 0 ? 1 : -1;
                             isMoving = true;
                         } else {
                             game.x = game.targetX;
@@ -4466,12 +4700,21 @@
                     }
 
                     drawAmbientMotes('rgba(254, 240, 138, 0.46)');
-                    drawAfricanAmericanAvatar(game.x, game.y, isMoving, 'Tommy');
+                    // T.P. Mitchell true sprite avatar on the Yazoo City Nexus Hub
+                    drawAfricanAmericanAvatar(game.x, game.y, isMoving, 'T.P. Mitchell', '#1e3a8a', game.facing);
 
                 } else {
                     let sideMoving = false;
-                    if (keys.left) { game.avatarX = Math.max(30, game.avatarX - 3.6); sideMoving = true; }
-                    if (keys.right) { game.avatarX = Math.min(450, game.avatarX + 3.6); sideMoving = true; }
+                    if (keys.left) {
+                        game.avatarX = Math.max(30, game.avatarX - 3.6);
+                        game.avatarFacing = -1;
+                        sideMoving = true;
+                    }
+                    if (keys.right) {
+                        game.avatarX = Math.min(450, game.avatarX + 3.6);
+                        game.avatarFacing = 1;
+                        sideMoving = true;
+                    }
 
                     if (game.state === 'HOME') {
                         ctx.fillStyle = "#064e3b"; ctx.fillRect(0, 220, canvas.width, 120);
@@ -4489,7 +4732,7 @@
                         ctx.fillStyle = "#b45309"; ctx.fillRect(224, 160, 32, 50);
                         ctx.font = "bold 11px sans-serif"; ctx.fillStyle = "#fef08a"; ctx.textAlign = "center";
                         ctx.fillText(`🏡 Rhodes ${getMansionLabel()} • ${game.landAcres} Acres • ${game.forgedParts} 🛠️ Parts`, 240, 24);
-                        drawAfricanAmericanAvatar(game.avatarX, 235, sideMoving, 'Tommy');
+                        drawAfricanAmericanAvatar(game.avatarX, 235, sideMoving, 'T.P. Mitchell', '#1e3a8a', game.avatarFacing);
 
                     } else if (game.state === 'STORE') {
                         const shopper = game.shoppers[game.shopperIdx % game.shoppers.length];
@@ -4523,7 +4766,7 @@
 
                         ctx.fillStyle = "#064e3b"; ctx.fillRect(0, 220, canvas.width, 120);
                         ctx.fillStyle = "#047857"; ctx.fillRect(0, 220, canvas.width, 8);
-                        drawAfricanAmericanAvatar(game.avatarX, 235, sideMoving, 'Tommy');
+                        drawAfricanAmericanAvatar(game.avatarX, 235, sideMoving, 'T.P. Mitchell', '#1e3a8a', game.avatarFacing);
 
                     } else if (game.state === 'BANK') {
                         const stTier = game.stationTiers.bank || 1;
@@ -4544,7 +4787,7 @@
 
                         ctx.fillStyle = "#064e3b"; ctx.fillRect(0, 220, canvas.width, 120);
                         ctx.fillStyle = "#047857"; ctx.fillRect(0, 220, canvas.width, 8);
-                        drawAfricanAmericanAvatar(game.avatarX, 235, sideMoving, 'Tommy');
+                        drawAfricanAmericanAvatar(game.avatarX, 235, sideMoving, 'T.P. Mitchell', '#1e3a8a', game.avatarFacing);
 
                     } else if (game.state === 'TIMBER') {
                         ctx.fillStyle = "#064e3b"; ctx.fillRect(0, 220, canvas.width, 120);
@@ -4574,7 +4817,7 @@
 
                         ctx.font = "12px sans-serif"; ctx.fillStyle = "#fef08a"; ctx.textAlign = "center";
                         ctx.fillText(`🪓 Lucius Timberland (${getStationTierRoman('timber')}) • Wood feeds Forge & Town Builds!`, 240, 45);
-                        drawAfricanAmericanAvatar(game.avatarX, 235, sideMoving, 'Tommy');
+                        drawAfricanAmericanAvatar(game.avatarX, 235, sideMoving, 'T.P. Mitchell', '#1e3a8a', game.avatarFacing);
 
                     } else if (game.state === 'SCHOOL') {
                         ctx.fillStyle = "#090d16"; ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -4636,7 +4879,7 @@
 
                         ctx.fillStyle = "#064e3b"; ctx.fillRect(0, 220, canvas.width, 120);
                         ctx.fillStyle = "#047857"; ctx.fillRect(0, 220, canvas.width, 8);
-                        drawAfricanAmericanAvatar(game.avatarX, 235, sideMoving, 'Tommy');
+                        drawAfricanAmericanAvatar(game.avatarX, 235, sideMoving, 'T.P. Mitchell', '#1e3a8a', game.avatarFacing);
 
                     } else if (game.state === 'FARM') {
                         ctx.fillStyle = "#064e3b"; ctx.fillRect(0, 220, canvas.width, 120);
@@ -4665,11 +4908,12 @@
                         ctx.fillStyle = "#0f172a"; ctx.beginPath(); ctx.arc(-22, 12, 14, 0, Math.PI * 2); ctx.arc(22, 12, 18, 0, Math.PI * 2); ctx.fill();
                         ctx.restore();
 
+                        // T.P. Mitchell true sprite on Tom Mitchell Farmland (driving tractor or walking fields)
                         if (game.isBoarded) {
                             game.tractorX = game.avatarX;
-                            drawAfricanAmericanAvatar(game.tractorX, 195, sideMoving, 'Tommy');
+                            drawAfricanAmericanAvatar(game.tractorX, 195, sideMoving, 'T.P. Mitchell', '#1e3a8a', game.avatarFacing);
                         } else {
-                            drawAfricanAmericanAvatar(game.avatarX, 235, sideMoving, 'Tommy');
+                            drawAfricanAmericanAvatar(game.avatarX, 235, sideMoving, 'T.P. Mitchell', '#1e3a8a', game.avatarFacing);
                         }
 
                         for (let c of game.cropsList) {
@@ -4721,7 +4965,7 @@
                         ctx.fillText(`Meals Ready: ${game.hotelMealsReady} | Warm Southern Hospitality for Travelers`, 240, 178);
                         ctx.fillStyle = "#064e3b"; ctx.fillRect(0, 220, canvas.width, 120);
                         ctx.fillStyle = "#047857"; ctx.fillRect(0, 220, canvas.width, 8);
-                        drawAfricanAmericanAvatar(game.avatarX, 235, sideMoving, 'Tommy');
+                        drawAfricanAmericanAvatar(game.avatarX, 235, sideMoving, 'T.P. Mitchell', '#1e3a8a', game.avatarFacing);
 
                     } else if (game.state === 'FORGE') {
                         const stTier = game.stationTiers.forge || 1;
@@ -4769,7 +5013,7 @@
 
                         ctx.fillStyle = "#334155"; ctx.fillRect(0, 220, canvas.width, 120);
                         ctx.fillStyle = "#1e293b"; ctx.fillRect(0, 220, canvas.width, 8);
-                        drawAfricanAmericanAvatar(game.avatarX, 235, sideMoving, 'Tommy');
+                        drawAfricanAmericanAvatar(game.avatarX, 235, sideMoving, 'T.P. Mitchell', '#1e3a8a', game.avatarFacing);
                     }
 
                     if (game.insideBuilding) {
