@@ -6,6 +6,7 @@
   const BRIDGE_UPGRADES_KEY = "rfl_bridge_upgrades_v1";
   const BRAWLER_DEPLOY_COST_PTS = 15000;
   const BRAWLER_DEPLOY_COST_ORE = 500;
+  const SPRITE_SCALE_BOOST = 1.3;
 
   const GOLDEN_CLOCK_SPRITE_FILE = "1796235190972(9).png";
   const GOLDEN_CLOCK_COLS = 3;
@@ -186,8 +187,7 @@
     modernEra: false,
     leadName: "T.P. Mitchell",
     reunionRounds: 0,
-    homeworkHooked: false,
-    stationHooked: false
+    homeworkHooked: false
   };
 
   const CUSTOM_SPRITE_FILES = {
@@ -595,6 +595,44 @@
   }
   // --- End Golden Clock Sprite Integration ---
 
+  // --- STRICT ROLE SEPARATION & SCALED AVATAR HELPERS ---
+  function enforceStrictSpriteSeparation() {
+    if (typeof window.fannieState === "object" && window.fannieState) {
+      if (window.fannieState.leaderName === "T.P. Mitchell") {
+        window.fannieState.leaderName =
+          fannieBridgeState.leaderName && fannieBridgeState.leaderName !== "T.P. Mitchell"
+            ? fannieBridgeState.leaderName
+            : "Fannie May";
+      }
+      if (Array.isArray(window.fannieState.activeBrothers)) {
+        window.fannieState.activeBrothers = window.fannieState.activeBrothers.filter(function (name) {
+          return name && name !== "T.P. Mitchell";
+        });
+      }
+    }
+
+    if (
+      typeof window.game === "object" &&
+      window.game &&
+      window.game.portal === "HOMESTEAD" &&
+      !yazooReunionState.active &&
+      yazooReunionState.leadName === "James"
+    ) {
+      yazooReunionState.leadName = "T.P. Mitchell";
+    }
+  }
+
+  function drawScaledAvatar(ctx, x, y, walking, label, outfit, facing, scaleMult) {
+    if (!ctx || typeof window.drawAfricanAmericanAvatar !== "function") return;
+    const mult = typeof scaleMult === "number" ? scaleMult : SPRITE_SCALE_BOOST;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(mult, mult);
+    ctx.translate(-x, -y);
+    window.drawAfricanAmericanAvatar(x, y, walking, label, outfit, facing);
+    ctx.restore();
+  }
+
   // --- GOLDEN TREE TIME-WARP & YAZOO CITY FAMILY REUNION SYSTEM ---
   function getReunionMember(name) {
     return (
@@ -816,7 +854,7 @@
     } catch (e) {}
   }
 
-  function installYazooReunionAndEndlessLessons() {
+  function installUnifiedPortalCanvasGuard() {
     injectGoldenTreeWarpButtons();
     renderYazooReunionBar();
 
@@ -833,24 +871,78 @@
       return true;
     }
 
-    function wrapStationActions() {
-      if (yazooReunionState.stationHooked) return true;
+    function wrapFloatingAndCanvas() {
+      if (fannieBridgeState.canvasHooked) return true;
       if (typeof window.updateAndDrawFloatingLabels !== "function") return false;
 
       const origFloating = window.updateAndDrawFloatingLabels;
       window.updateAndDrawFloatingLabels = function () {
+        enforceStrictSpriteSeparation();
         const res = origFloating.apply(this, arguments);
 
         try {
           if (
-            typeof window.game === "object" &&
-            window.game &&
-            window.game.portal === "HOMESTEAD" &&
-            typeof window.ctx === "object" &&
-            window.ctx
+            typeof window.game !== "object" ||
+            !window.game ||
+            typeof window.ctx !== "object" ||
+            !window.ctx
           ) {
-            const c = window.ctx;
+            return res;
+          }
+          const c = window.ctx;
 
+          if (
+            window.game.portal === "FANNIE" &&
+            typeof window.fannieState === "object" &&
+            window.fannieState
+          ) {
+            const fs = window.fannieState;
+            const leadEntry = getFannieRosterEntry(
+              fannieBridgeState.leaderName || fs.leaderName || "Fannie May"
+            );
+            const leadX = typeof fs.x === "number" ? fs.x : 120;
+            const facing = fs.facing || 1;
+            const isMoving = Boolean(
+              (window.keys && (window.keys.left || window.keys.right)) || fs.targetX !== null
+            );
+
+            const companions = (Array.isArray(fs.activeBrothers) ? fs.activeBrothers : ["Aaron", "James"])
+              .filter(function (name) {
+                return name && name !== "T.P. Mitchell" && name !== leadEntry.name;
+              });
+
+            const pastureSlots = [62, 178, 296, 408];
+            companions.forEach(function (personName, idx) {
+              const pEntry = getFannieRosterEntry(personName);
+              let cx = pastureSlots[idx % pastureSlots.length];
+              if (Math.abs(cx - leadX) < 74) {
+                cx = leadX < 240 ? Math.min(420, leadX + 92) : Math.max(56, leadX - 92);
+              }
+              drawScaledAvatar(
+                c,
+                cx,
+                222,
+                !fannieBridgeState.soloControl && isMoving,
+                pEntry.name,
+                pEntry.outfit,
+                facing,
+                SPRITE_SCALE_BOOST
+              );
+            });
+
+            drawScaledAvatar(
+              c,
+              leadX,
+              222,
+              isMoving,
+              "👑 " + leadEntry.name,
+              leadEntry.outfit,
+              facing,
+              SPRITE_SCALE_BOOST
+            );
+          }
+
+          if (window.game.portal === "HOMESTEAD") {
             if (yazooReunionState.modernEra && window.game.state === "OVERWORLD") {
               c.save();
               c.fillStyle = "rgba(15, 23, 42, 0.72)";
@@ -889,26 +981,30 @@
               const gatheringSpots =
                 window.game.state === "FARM"
                   ? [
-                      { name: "Fannie May", x: 165, y: 235 },
-                      { name: "Luetta", x: 205, y: 235 },
-                      { name: "Anais", x: 245, y: 235 },
-                      { name: "Tweet Marie", x: 285, y: 235 },
-                      { name: "Aaron", x: 320, y: 235 },
-                      { name: "James", x: 375, y: 235 }
+                      { name: "Fannie May", x: 155, y: 230 },
+                      { name: "Luetta", x: 205, y: 230 },
+                      { name: "Anais", x: 255, y: 230 },
+                      { name: "Tweet Marie", x: 305, y: 230 },
+                      { name: "Aaron", x: 350, y: 230 },
+                      { name: "James", x: 405, y: 230 }
                     ]
                   : [
-                      { name: "Fannie May", x: 185, y: 155 },
-                      { name: "Luetta", x: 295, y: 155 },
-                      { name: "Anais", x: 185, y: 195 },
-                      { name: "Tweet Marie", x: 295, y: 195 },
-                      { name: "Aaron", x: 215, y: 212 },
-                      { name: "James", x: 265, y: 212 }
+                      { name: "Fannie May", x: 175, y: 155 },
+                      { name: "Luetta", x: 305, y: 155 },
+                      { name: "Anais", x: 175, y: 198 },
+                      { name: "Tweet Marie", x: 305, y: 198 },
+                      { name: "Aaron", x: 205, y: 214 },
+                      { name: "James", x: 275, y: 214 }
                     ];
 
               gatheringSpots.forEach(function (spot) {
                 if (spot.name === leadName) return;
                 const entry = getReunionMember(spot.name);
-                if (entry.type === "clock" && typeof window.goldenClockSheet === "object" && window.goldenClockSheet) {
+                if (
+                  entry.type === "clock" &&
+                  typeof window.goldenClockSheet === "object" &&
+                  window.goldenClockSheet
+                ) {
                   window.goldenClockSheet.drawSisterSprite(
                     c,
                     entry.sisterKey,
@@ -917,16 +1013,18 @@
                     spot.y + 26,
                     false,
                     false,
-                    1
+                    SPRITE_SCALE_BOOST
                   );
-                } else if (typeof window.drawAfricanAmericanAvatar === "function") {
-                  window.drawAfricanAmericanAvatar(
+                } else {
+                  drawScaledAvatar(
+                    c,
                     spot.x,
                     spot.y,
                     false,
                     spot.name,
                     entry.outfit,
-                    1
+                    1,
+                    SPRITE_SCALE_BOOST
                   );
                 }
               });
@@ -937,15 +1035,15 @@
         return res;
       };
 
-      yazooReunionState.stationHooked = true;
+      fannieBridgeState.canvasHooked = true;
       return true;
     }
 
-    if (!wrapHomeworkList() || !wrapStationActions()) {
+    if (!wrapHomeworkList() || !wrapFloatingAndCanvas()) {
       const iv = setInterval(function () {
         const hOk = wrapHomeworkList();
-        const sOk = wrapStationActions();
-        if (hOk && sOk) clearInterval(iv);
+        const fOk = wrapFloatingAndCanvas();
+        if (hOk && fOk) clearInterval(iv);
       }, 250);
       setTimeout(function () {
         clearInterval(iv);
@@ -954,7 +1052,7 @@
   }
   // --- End Golden Tree Time-Warp & Yazoo City Family Reunion System ---
 
-  // --- Fannie May & Her Brothers Selectable Lead Avatar Bridge (Non-Blocking & True-Sprite Safe) ---
+  // --- Fannie May & Her Brothers Selectable Lead Avatar Bridge ---
   function getFannieRosterEntry(charName) {
     const cleanName = String(charName || "").trim();
     if (!cleanName || cleanName === "T.P. Mitchell") {
@@ -1058,7 +1156,12 @@
         panel.insertBefore(bar, dlg || panel.firstChild || null);
       }
 
-      const activeName = fannieBridgeState.leaderName || "Fannie May";
+      const activeName =
+        fannieBridgeState.leaderName && fannieBridgeState.leaderName !== "T.P. Mitchell"
+          ? fannieBridgeState.leaderName
+          : "Fannie May";
+      fannieBridgeState.leaderName = activeName;
+
       const buttonsHtml = FANNIE_FULL_ROSTER.map(function (member) {
         const isSelected = member.name === activeName;
         const cls = isSelected
@@ -3072,7 +3175,7 @@
     syncBridgeWallet(0, 0, 0);
     installGoldenClockSpriteHook();
     installFannieLeadAvatarBridge();
-    installYazooReunionAndEndlessLessons();
+    installUnifiedPortalCanvasGuard();
     scanAndEnhanceCanvases();
     injectUpgradeShopUI();
     applyBrawlerLayoutPolish();
@@ -3095,7 +3198,7 @@
 
   window.navigateHubRoute = navigateHubRoute;
   window.RFLBridge = {
-    version: "3.18.3",
+    version: "3.18.5",
     getRootPrefix: getRootPrefix,
     navigate: navigateHubRoute,
     syncWallet: syncBridgeWallet,
