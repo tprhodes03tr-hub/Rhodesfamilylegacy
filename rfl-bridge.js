@@ -28,8 +28,8 @@
       idleCol: 0,
       walkCols: [1, 2],
       specialCol: 3,
-      padXRatio: 0.085,
-      padYRatio: 0.03
+      padXRatio: 0.095,
+      padYRatio: 0.035
     },
     "James": {
       file: TP_JAMES_SHEET_FILE,
@@ -39,8 +39,8 @@
       idleCol: 0,
       walkCols: [1, 2],
       specialCol: 3,
-      padXRatio: 0.085,
-      padYRatio: 0.03
+      padXRatio: 0.095,
+      padYRatio: 0.035
     },
     "Fannie May": {
       file: "1796253778518.jpg",
@@ -667,7 +667,7 @@
   }
   // --- End Golden Clock Sprite Integration ---
 
-  // --- STRICT ROLE SEPARATION, DUAL-SHEET CROP LOCK & SINGLE-DRAW GUARD ---
+  // --- STRICT ROLE SEPARATION, DUAL-SHEET CROP LOCK & TIGHT CANVAS CLIP GUARD ---
   function syncFamilyTrueSpritesConfig() {
     if (typeof window.FAMILY_TRUE_SPRITES !== "object" || !window.FAMILY_TRUE_SPRITES) return;
     Object.keys(FAMILY_SHEET_OVERRIDES).forEach(function (charKey) {
@@ -790,13 +790,24 @@
         frameDedupe.seenKeys[dedupeKey] = true;
       }
 
-      // 3. Apply clean scale boost once without duplicating the sprite
+      // 3. Apply tight horizontal clip around (x, y) so neighbor slivers from 2x4 sheets never bleed
       const c = typeof window.ctx === "object" && window.ctx ? window.ctx : null;
-      if (c && SPRITE_SCALE_BOOST !== 1) {
+      if (c) {
+        const clipHalfW = isUncleJamesLabel(cleanName) || isTPMitchellLabel(cleanName) ? 22 : 34;
+        const clipTop = y - 62;
+        const clipHeight = 96;
+
         c.save();
-        c.translate(x, y);
-        c.scale(SPRITE_SCALE_BOOST, SPRITE_SCALE_BOOST);
-        c.translate(-x, -y);
+        c.beginPath();
+        c.rect(x - clipHalfW, clipTop, clipHalfW * 2, clipHeight);
+        c.clip();
+
+        if (SPRITE_SCALE_BOOST !== 1) {
+          c.translate(x, y);
+          c.scale(SPRITE_SCALE_BOOST, SPRITE_SCALE_BOOST);
+          c.translate(-x, -y);
+        }
+
         const out = origDrawAvatar.call(this, x, y, walking, label, outfit, facing);
         c.restore();
         return out;
@@ -1074,10 +1085,6 @@
             return res;
           }
           const c = window.ctx;
-
-          // NOTE: Base render loop already draws Fannie May, Aaron & James in FANNIE
-          // and T.P. Mitchell in HOMESTEAD (and our drawAfricanAmericanAvatar interceptor
-          // scales them once and deduplicates per frame so zero double-sprites appear).
 
           if (window.game.portal === "HOMESTEAD") {
             if (yazooReunionState.modernEra && window.game.state === "OVERWORLD") {
@@ -3342,7 +3349,7 @@
 
   window.navigateHubRoute = navigateHubRoute;
   window.RFLBridge = {
-    version: "3.19.0",
+    version: "3.19.1",
     getRootPrefix: getRootPrefix,
     navigate: navigateHubRoute,
     syncWallet: syncBridgeWallet,
