@@ -499,6 +499,365 @@
     wakanStage: "rigs_1"
   };
 
+  // --- VORTEX -> BEAM -> GOLDEN LION TRINITY SURGE STATE ---
+  const trinityVortexState = {
+    active: false,
+    startedAt: 0,
+    durationMs: 3600,
+    originXRatio: 0.24,
+    originYRatio: 0.62,
+    vortexOnlyUntil: 0,
+    rafInstalled: false
+  };
+
+  function triggerTrinityVortexSurge(options) {
+    const now = Date.now();
+    const opts = options || {};
+    trinityVortexState.active = true;
+    trinityVortexState.startedAt = now;
+    trinityVortexState.durationMs = typeof opts.durationMs === "number" ? opts.durationMs : 3600;
+    if (typeof opts.originXRatio === "number") trinityVortexState.originXRatio = opts.originXRatio;
+    if (typeof opts.originYRatio === "number") trinityVortexState.originYRatio = opts.originYRatio;
+
+    try {
+      window.dispatchEvent(
+        new CustomEvent("rfl:trinityVortexTriggered", {
+          detail: { startedAt: now, durationMs: trinityVortexState.durationMs }
+        })
+      );
+    } catch (e) {}
+  }
+
+  function triggerJuracanVortexBuildup(durationMs) {
+    const now = Date.now();
+    const dur = typeof durationMs === "number" ? durationMs : 1500;
+    trinityVortexState.vortexOnlyUntil = Math.max(trinityVortexState.vortexOnlyUntil, now + dur);
+  }
+
+  function renderTrinityVortexSequence(ctx, canvas) {
+    if (!ctx || !canvas) return;
+    const now = Date.now();
+    const w = canvas.width || 400;
+    const h = canvas.height || 260;
+
+    // Standalone Juracán Vortex buildup pulse
+    if (!trinityVortexState.active && now < trinityVortexState.vortexOnlyUntil) {
+      const rem = (trinityVortexState.vortexOnlyUntil - now) / 1500;
+      const vx = w * trinityVortexState.originXRatio;
+      const vy = h * trinityVortexState.originYRatio;
+      ctx.save();
+      for (let r = 0; r < 4; r++) {
+        const radius = 14 + r * 14 * (0.4 + 0.6 * rem);
+        const angleOffset = now * 0.012 + r * 1.1;
+        ctx.strokeStyle = r % 2 === 0 ? "rgba(56,189,248,0.85)" : "rgba(168,85,247,0.85)";
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.arc(vx, vy, radius, angleOffset, angleOffset + Math.PI * 1.45);
+        ctx.stroke();
+      }
+      ctx.restore();
+      return;
+    }
+
+    if (!trinityVortexState.active) return;
+
+    const elapsed = now - trinityVortexState.startedAt;
+    if (elapsed > trinityVortexState.durationMs) {
+      trinityVortexState.active = false;
+      return;
+    }
+
+    const t = elapsed / trinityVortexState.durationMs; // 0 -> 1
+    const ox = w * trinityVortexState.originXRatio;
+    const oy = h * trinityVortexState.originYRatio;
+
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+
+    // PHASE 1 (0.00 -> 0.36): Inward Vortex Energy Buildup
+    if (t < 0.42) {
+      const p1 = Math.min(1, t / 0.36);
+      const vortexR = 76 * (1 - p1 * 0.55) + 16;
+
+      // Ambient dark energy dim
+      ctx.fillStyle = "rgba(9, 13, 22, " + (0.28 * p1).toFixed(3) + ")";
+      ctx.fillRect(0, 0, w, h);
+
+      // Swirling spiral arcs pulling inward
+      for (let i = 0; i < 6; i++) {
+        const spin = now * 0.015 * (i % 2 === 0 ? 1 : -1.2) + i * 1.05;
+        const ringR = vortexR * (0.35 + (i / 6) * 0.85);
+        ctx.strokeStyle =
+          i % 3 === 0
+            ? "rgba(250, 204, 21, 0.92)"
+            : i % 3 === 1
+            ? "rgba(56, 189, 248, 0.88)"
+            : "rgba(192, 132, 252, 0.88)";
+        ctx.lineWidth = 2.8 - i * 0.25;
+        ctx.beginPath();
+        ctx.arc(ox, oy, ringR, spin, spin + Math.PI * 1.35);
+        ctx.stroke();
+      }
+
+      // Inward rushing particles
+      for (let k = 0; k < 14; k++) {
+        const ang = (k / 14) * Math.PI * 2 + now * 0.008;
+        const dist = (1 - ((now * 0.0022 + k * 0.13) % 1)) * 95;
+        const px = ox + Math.cos(ang) * dist;
+        const py = oy + Math.sin(ang) * dist;
+        ctx.fillStyle = k % 2 === 0 ? "#fef08a" : "#7dd3fc";
+        ctx.beginPath();
+        ctx.arc(px, py, 2.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Charging core sphere
+      const coreR = 8 + p1 * 20;
+      const coreGrad = ctx.createRadialGradient(ox, oy, 2, ox, oy, coreR * 1.8);
+      coreGrad.addColorStop(0, "#ffffff");
+      coreGrad.addColorStop(0.45, "#fde047");
+      coreGrad.addColorStop(0.8, "rgba(168, 85, 247, 0.65)");
+      coreGrad.addColorStop(1, "transparent");
+      ctx.fillStyle = coreGrad;
+      ctx.beginPath();
+      ctx.arc(ox, oy, coreR * 1.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // PHASE 2 (0.34 -> 1.00): Full-Width Convergence Beam Discharge
+    if (t >= 0.34) {
+      const p2 = (t - 0.34) / 0.66;
+      const beamAlpha = p2 > 0.82 ? Math.max(0, 1 - (p2 - 0.82) / 0.18) : 1;
+      const beamH = (28 + Math.sin(now * 0.04) * 5) * (1 - p2 * 0.25);
+
+      const beamGrad = ctx.createLinearGradient(ox, oy, w, oy);
+      beamGrad.addColorStop(0, "rgba(255, 255, 255, " + (0.95 * beamAlpha).toFixed(3) + ")");
+      beamGrad.addColorStop(0.25, "rgba(253, 224, 71, " + (0.92 * beamAlpha).toFixed(3) + ")");
+      beamGrad.addColorStop(0.65, "rgba(56, 189, 248, " + (0.85 * beamAlpha).toFixed(3) + ")");
+      beamGrad.addColorStop(1, "rgba(245, 158, 11, " + (0.75 * beamAlpha).toFixed(3) + ")");
+
+      ctx.fillStyle = beamGrad;
+      ctx.fillRect(ox, oy - beamH / 2, w - ox, beamH);
+
+      // Hot inner white-gold core
+      ctx.fillStyle = "rgba(255, 255, 255, " + (0.9 * beamAlpha).toFixed(3) + ")";
+      ctx.fillRect(ox, oy - beamH * 0.22, w - ox, beamH * 0.44);
+
+      // Expanding shockwave rings traveling down the beam
+      for (let s = 0; s < 3; s++) {
+        const waveT = (p2 * 2.2 + s * 0.33) % 1;
+        const rx = ox + waveT * (w - ox);
+        ctx.strokeStyle = "rgba(254, 240, 138, " + ((1 - waveT) * 0.9 * beamAlpha).toFixed(3) + ")";
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.ellipse(rx, oy, 11, beamH * 0.95, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+
+    // PHASE 3 (0.42 -> 1.00): Surging Radiant Golden / Solar Lion Crest
+    if (t >= 0.42) {
+      const p3 = (t - 0.42) / 0.58;
+      const lionX = ox + 38 + p3 * (w * 0.56);
+      const lionY = oy - Math.sin(p3 * Math.PI) * 14;
+      const lionAlpha = p3 > 0.85 ? Math.max(0, 1 - (p3 - 0.85) / 0.15) : 0.96;
+
+      ctx.save();
+      ctx.translate(lionX, lionY);
+      ctx.globalAlpha = lionAlpha;
+
+      // Solar Lion Halo Aura
+      const halo = ctx.createRadialGradient(0, 0, 6, 0, 0, 52);
+      halo.addColorStop(0, "rgba(255, 255, 255, 0.95)");
+      halo.addColorStop(0.42, "rgba(253, 224, 71, 0.88)");
+      halo.addColorStop(0.78, "rgba(245, 158, 11, 0.42)");
+      halo.addColorStop(1, "transparent");
+      ctx.fillStyle = halo;
+      ctx.beginPath();
+      ctx.arc(0, 0, 52, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Radiant Solar Mane Spikes
+      ctx.fillStyle = "#f59e0b";
+      ctx.strokeStyle = "#fef08a";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      const spikes = 12;
+      for (let sp = 0; sp < spikes * 2; sp++) {
+        const rad = sp % 2 === 0 ? 34 : 21;
+        const a = (sp * Math.PI) / spikes + now * 0.004;
+        const sx = Math.cos(a) * rad;
+        const sy = Math.sin(a) * rad;
+        if (sp === 0) ctx.moveTo(sx, sy);
+        else ctx.lineTo(sx, sy);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Golden Lion Head & Forward Charge Brow
+      ctx.fillStyle = "#fde047";
+      ctx.beginPath();
+      ctx.arc(4, 0, 18, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Fierce glowing eyes & roar muzzle
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.ellipse(11, -5, 4.5, 2.5, -0.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#b45309";
+      ctx.beginPath();
+      ctx.moveTo(12, 3);
+      ctx.lineTo(24, 7);
+      ctx.lineTo(10, 11);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+
+  // --- DETROIT '313 HOLOGRAM CITY STREET BUILDINGS (PURELY VISUAL EDGE LAYER) ---
+  function isDetroit313Canvas(canvas) {
+    if (!canvas) return false;
+    const text = (document.body && document.body.innerText ? document.body.innerText : "").toUpperCase();
+    return (
+      text.indexOf("WOODWARD AVENUE") !== -1 ||
+      text.indexOf("DETROIT '313") !== -1 ||
+      text.indexOf("313 GRID") !== -1
+    );
+  }
+
+  function renderDetroitHologramStreets(ctx, canvas) {
+    if (!ctx || !canvas || !isDetroit313Canvas(canvas)) return;
+    const w = canvas.width || 400;
+    const h = canvas.height || 300;
+    const sideW = Math.max(46, Math.floor(w * 0.17));
+    const speed = isTurboActive() ? 0.34 : 0.15;
+    const scroll = (Date.now() * speed) % 120;
+
+    ctx.save();
+
+    // Subtle neon curb lines framing the avenue
+    [-1, 1].forEach(function (side) {
+      const curbX = side < 0 ? sideW : w - sideW;
+      ctx.strokeStyle = side < 0 ? "rgba(56, 189, 248, 0.72)" : "rgba(192, 132, 252, 0.72)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(curbX, 0);
+      ctx.lineTo(curbX, h);
+      ctx.stroke();
+    });
+
+    // Scrolling translucent hologram towers along left and right avenue edges
+    const stepH = 120;
+    const count = Math.ceil(h / stepH) + 2;
+
+    for (let i = -1; i < count; i++) {
+      const yTop = i * stepH + scroll - stepH;
+
+      // Left Avenue Hologram Tower
+      const lH = 92;
+      const lW = sideW - 8;
+      const lX = 4;
+      const lGrad = ctx.createLinearGradient(lX, yTop, lX + lW, yTop + lH);
+      lGrad.addColorStop(0, "rgba(14, 165, 233, 0.22)");
+      lGrad.addColorStop(1, "rgba(30, 27, 75, 0.35)");
+      ctx.fillStyle = lGrad;
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.75)";
+      ctx.lineWidth = 1.4;
+      ctx.fillRect(lX, yTop + 10, lW, lH);
+      ctx.strokeRect(lX, yTop + 10, lW, lH);
+
+      // Hologram window strips & scanlines
+      ctx.fillStyle = "rgba(125, 211, 252, 0.65)";
+      for (let wy = yTop + 18; wy < yTop + lH - 6; wy += 14) {
+        ctx.fillRect(lX + 6, wy, lW - 12, 3);
+      }
+
+      // Hologram street sign on alternating blocks
+      if (Math.abs(i) % 2 === 0) {
+        ctx.fillStyle = "rgba(2, 6, 23, 0.85)";
+        ctx.fillRect(lX + 4, yTop + 44, lW - 8, 14);
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(lX + 4, yTop + 44, lW - 8, 14);
+        ctx.fillStyle = "#fde047";
+        ctx.font = "800 7px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("313 GRID", lX + lW / 2, yTop + 53);
+      }
+
+      // Right Avenue Hologram Tower
+      const rH = 98;
+      const rW = sideW - 8;
+      const rX = w - sideW + 4;
+      const rGrad = ctx.createLinearGradient(rX, yTop, rX + rW, yTop + rH);
+      rGrad.addColorStop(0, "rgba(168, 85, 247, 0.24)");
+      rGrad.addColorStop(1, "rgba(15, 23, 42, 0.36)");
+      ctx.fillStyle = rGrad;
+      ctx.strokeStyle = "rgba(192, 132, 252, 0.78)";
+      ctx.lineWidth = 1.4;
+      ctx.fillRect(rX, yTop + 6, rW, rH);
+      ctx.strokeRect(rX, yTop + 6, rW, rH);
+
+      ctx.fillStyle = "rgba(232, 121, 249, 0.65)";
+      for (let wy2 = yTop + 16; wy2 < yTop + rH - 6; wy2 += 14) {
+        ctx.fillRect(rX + 6, wy2, rW - 12, 3);
+      }
+
+      if (Math.abs(i) % 2 === 1) {
+        ctx.fillStyle = "rgba(2, 6, 23, 0.85)";
+        ctx.fillRect(rX + 4, yTop + 48, rW - 8, 14);
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(rX + 4, yTop + 48, rW - 8, 14);
+        ctx.fillStyle = "#7dd3fc";
+        ctx.font = "800 7px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("WOODWARD", rX + rW / 2, yTop + 57);
+      }
+    }
+
+    ctx.restore();
+  }
+
+  function installUnifiedCanvasPostRenderer() {
+    if (trinityVortexState.rafInstalled) return;
+    trinityVortexState.rafInstalled = true;
+
+    const origRAF = window.requestAnimationFrame;
+    if (typeof origRAF !== "function") return;
+
+    window.requestAnimationFrame = function (cb) {
+      return origRAF.call(window, function (ts) {
+        const res = cb(ts);
+        try {
+          const canvases = document.querySelectorAll("canvas");
+          for (let i = 0; i < canvases.length; i++) {
+            const c = canvases[i];
+            if (!c || c.id === "skyCanvas" || c.offsetParent === null) continue;
+            const ctx = c.getContext("2d");
+            if (!ctx) continue;
+
+            if (isDetroit313Canvas(c)) {
+              renderDetroitHologramStreets(ctx, c);
+            }
+            if (isBrawlerPageContext()) {
+              renderTrinityVortexSequence(ctx, c);
+            }
+          }
+        } catch (e) {}
+        return res;
+      });
+    };
+  }
+
   // --- Golden Clock 3x3 Sprite Sheet Loader & Cleaner ---
   const goldenClockState = {
     rawImg: null,
@@ -706,14 +1065,11 @@
   function isCharacterAllowedInCurrentPortal(cleanName) {
     const portal = typeof window.game === "object" && window.game ? window.game.portal : "";
 
-    // Portal 3 (Fannie May): T.P. Mitchell NEVER appears here; Uncle James DOES belong here
     if (portal === "FANNIE") {
       if (isTPMitchellLabel(cleanName)) return false;
       return true;
     }
 
-    // Portal 1 (Yazoo Town / Tom's Farmland / Yazoo Hub):
-    // T.P. Mitchell belongs here; Uncle James only appears during Family Reunion mode
     if (portal === "HOMESTEAD") {
       if (isUncleJamesLabel(cleanName) && !yazooReunionState.active) {
         return false;
@@ -775,12 +1131,10 @@
       syncFamilyTrueSpritesConfig();
       const cleanName = normalizeLabelName(label);
 
-      // 1. Enforce strict portal separation (T.P. Mitchell vs Uncle James Wright)
       if (!isCharacterAllowedInCurrentPortal(cleanName)) {
         return;
       }
 
-      // 2. Prevent double-drawing the same character in the same animation frame
       bumpFrameIfNeeded();
       const dedupeKey = cleanName.toLowerCase();
       if (dedupeKey && frameDedupe.seenKeys[dedupeKey]) {
@@ -790,7 +1144,6 @@
         frameDedupe.seenKeys[dedupeKey] = true;
       }
 
-      // 3. Apply tight horizontal clip around (x, y) so neighbor slivers from 2x4 sheets never bleed
       const c = typeof window.ctx === "object" && window.ctx ? window.ctx : null;
       if (c) {
         const clipHalfW = isUncleJamesLabel(cleanName) || isTPMitchellLabel(cleanName) ? 22 : 34;
@@ -1656,6 +2009,19 @@
         const target = ev.target && ev.target.closest ? ev.target.closest("button,[role='button'],.btn") : ev.target;
         if (!target) return;
         const label = ((target.textContent || "") + " " + (target.id || "")).toLowerCase();
+
+        // Trigger Command-Deck Vortex -> Beam -> Golden Lion Trinity Surge
+        if (
+          label.indexOf("trinity surge") !== -1 ||
+          label.indexOf("lion war") !== -1 ||
+          label.indexOf("intensify") !== -1
+        ) {
+          triggerTrinityVortexSurge();
+        }
+        if (label.indexOf("juracán vortex") !== -1 || label.indexOf("juracan vortex") !== -1) {
+          triggerJuracanVortexBuildup(1600);
+        }
+
         if (label.indexOf("shockwave") !== -1 || label.indexOf("shield") !== -1) {
           triggerMarcusShield();
         }
@@ -1844,10 +2210,52 @@
       localStorage.setItem(SHARED_WALLET_KEY, JSON.stringify(state));
       localStorage.setItem(LEGACY_WALLET_KEY, JSON.stringify(wallet));
 
+      refreshPlainPointsHud(legacyScore, hubPoints, larimarOre);
+
       return { legacyScore: legacyScore, hubPoints: hubPoints, larimarOre: larimarOre };
     } catch (e) {
       return { legacyScore: 0, hubPoints: 0, larimarOre: 0 };
     }
+  }
+
+  // --- CLEAR, PLAIN-ENGLISH POINTS CLARITY BAR ---
+  function refreshPlainPointsHud(legacyScore, hubPoints, larimarOre) {
+    try {
+      const strip = document.getElementById("rfl-points-clarity-strip");
+      if (!strip) return;
+      strip.innerHTML =
+        '<div style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px;align-items:center">' +
+        '<span title="Spendable currency for Nexus & Forge upgrades">💎 <strong>Spendable Marrow PTS:</strong> ' +
+        Number(hubPoints || 0).toLocaleString() +
+        "</span>" +
+        '<span style="color:#475569">|</span>' +
+        '<span title="Crafting resource for tiers and custom suits">🪨 <strong>Larimar Ore:</strong> ' +
+        Number(larimarOre || 0).toLocaleString() +
+        "T</span>" +
+        '<span style="color:#475569">|</span>' +
+        '<span title="Total accumulated career rank score">🏆 <strong>Career Legacy:</strong> ' +
+        Number(legacyScore || 0).toLocaleString() +
+        "</span>" +
+        "</div>";
+    } catch (e) {}
+  }
+
+  function injectPointsClarityBar() {
+    if (document.getElementById("rfl-points-clarity-strip")) return;
+    const targetAnchor =
+      document.querySelector(".rfl-up-stats") ||
+      document.querySelector("header") ||
+      document.body.firstElementChild;
+    if (!targetAnchor || !targetAnchor.parentElement) return;
+
+    const strip = document.createElement("div");
+    strip.id = "rfl-points-clarity-strip";
+    strip.style.cssText =
+      "margin:4px auto 6px;max-width:520px;background:rgba(9,13,22,0.92);border:1px solid rgba(56,189,248,0.42);border-radius:9px;padding:5px 9px;color:#e2e8f0;font:600 10px/1.3 system-ui,-apple-system,sans-serif;text-align:center";
+
+    targetAnchor.parentElement.insertBefore(strip, targetAnchor.nextSibling);
+    const bal = syncBridgeWallet(0, 0, 0);
+    refreshPlainPointsHud(bal.legacyScore, bal.hubPoints, bal.larimarOre);
   }
 
   function spendHubAndOre(ptsCost, oreCost) {
@@ -2426,16 +2834,24 @@
   }
 
   function applyBrawlerLayoutPolish() {
+    if (!document.getElementById("rfl-global-fab-safe-style")) {
+      const globalStyle = document.createElement("style");
+      globalStyle.id = "rfl-global-fab-safe-style";
+      globalStyle.textContent = [
+        "#rfl-bridge-fab{top:6px !important;right:8px !important;bottom:auto !important;padding:4px 8px !important;font-size:8.5px !important;opacity:0.94}"
+      ].join("");
+      document.head.appendChild(globalStyle);
+    }
+
     if (!isBrawlerPageContext()) return;
     if (!document.getElementById("rfl-brawler-layout-style")) {
       const s = document.createElement("style");
       s.id = "rfl-brawler-layout-style";
       s.textContent = [
-        "body{padding-bottom:28px !important}",
-        ".brawler-wrapper,.portal-section{padding-bottom:20px !important}",
-        "canvas{display:block;max-width:100%;width:100%;height:auto;max-height:45vh;object-fit:contain;margin-bottom:6px}",
-        "button{min-height:36px;overflow:visible}",
-        "#rfl-bridge-fab{top:108px !important;right:10px !important;bottom:auto !important;padding:5px 9px !important;font-size:9px !important}"
+        "body{padding-bottom:calc(88px + env(safe-area-inset-bottom, 16px)) !important;overflow-y:auto !important}",
+        ".brawler-wrapper,.portal-section{padding-bottom:28px !important}",
+        "canvas{display:block;max-width:100%;width:100%;height:auto;max-height:42vh;object-fit:contain;margin-bottom:6px}",
+        "button{min-height:36px;overflow:visible}"
       ].join("");
       document.head.appendChild(s);
     }
@@ -2450,12 +2866,12 @@
       canvas.style.maxWidth = "100%";
       canvas.style.width = "100%";
       canvas.style.height = "auto";
-      canvas.style.maxHeight = "45vh";
+      canvas.style.maxHeight = "42vh";
       canvas.style.objectFit = "contain";
 
       if (canvas.parentElement) {
         canvas.parentElement.style.overflow = "visible";
-        canvas.parentElement.style.paddingBottom = "8px";
+        canvas.parentElement.style.paddingBottom = "12px";
       }
     }
   }
@@ -2645,7 +3061,7 @@
 
     const style = document.createElement("style");
     style.textContent = [
-      "#rfl-bridge-fab{position:fixed;top:108px;right:10px;bottom:auto;z-index:9998;background:linear-gradient(135deg,#0f172a,#1e1b4b);color:#fbbf24;border:1.5px solid #f59e0b;border-radius:999px;padding:5px 9px;font:800 9px/1 system-ui,-apple-system,sans-serif;letter-spacing:.4px;box-shadow:0 3px 12px rgba(0,0,0,.65);cursor:pointer;display:flex;align-items:center;gap:4px}",
+      "#rfl-bridge-fab{position:fixed;top:6px;right:8px;bottom:auto;z-index:9998;background:linear-gradient(135deg,#0f172a,#1e1b4b);color:#fbbf24;border:1.5px solid #f59e0b;border-radius:999px;padding:4px 8px;font:800 8.5px/1 system-ui,-apple-system,sans-serif;letter-spacing:.4px;box-shadow:0 3px 12px rgba(0,0,0,.65);cursor:pointer;display:flex;align-items:center;gap:4px}",
       "#rfl-bridge-fab:active{transform:scale(.96)}",
       "#rfl-bridge-modal{position:fixed;inset:0;z-index:9999;background:rgba(2,6,23,.88);display:none;align-items:center;justify-content:center;padding:12px}",
       "#rfl-bridge-panel{width:100%;max-width:460px;max-height:88vh;overflow-y:auto;background:#0b1120;border:1.5px solid #f59e0b;border-radius:14px;padding:14px;color:#f8fafc;font-family:system-ui,-apple-system,sans-serif}",
@@ -3274,15 +3690,15 @@
       if (!balEl || !bodyEl) return;
 
       balEl.innerHTML =
-        "<span>Legacy: " +
-        bal.legacyScore.toLocaleString() +
-        "</span>" +
-        "<span>• Hub PTS: " +
+        "<span>💎 Spendable Marrow PTS: <strong>" +
         bal.hubPoints.toLocaleString() +
-        "</span>" +
-        "<span>• Larimar Ore: " +
+        "</strong></span>" +
+        "<span>• 🪨 Larimar Ore: <strong>" +
         bal.larimarOre.toLocaleString() +
-        "T</span>";
+        "T</strong></span>" +
+        "<span>• 🏆 Career Legacy: <strong>" +
+        bal.legacyScore.toLocaleString() +
+        "</strong></span>";
 
       document.getElementById("rfl-tab-tiers").classList.toggle("active", activeTab === "tiers");
       document.getElementById("rfl-tab-skins").classList.toggle("active", activeTab === "skins");
@@ -3329,9 +3745,11 @@
     installUnifiedPortalCanvasGuard();
     scanAndEnhanceCanvases();
     injectUpgradeShopUI();
+    injectPointsClarityBar();
     applyBrawlerLayoutPolish();
     installBridgeWalkieTalkieGuard();
     installDetroitAndShieldListeners();
+    installUnifiedCanvasPostRenderer();
   }
 
   if (document.readyState === "loading") {
@@ -3349,7 +3767,7 @@
 
   window.navigateHubRoute = navigateHubRoute;
   window.RFLBridge = {
-    version: "3.19.1",
+    version: "3.20.0",
     getRootPrefix: getRootPrefix,
     navigate: navigateHubRoute,
     syncWallet: syncBridgeWallet,
@@ -3384,6 +3802,8 @@
     renderFighterPortrait: renderFighterPortraitCanvas,
     triggerShield: triggerMarcusShield,
     triggerTurbo: triggerTurboBoost,
+    triggerTrinityVortex: triggerTrinityVortexSurge,
+    triggerJuracanVortex: triggerJuracanVortexBuildup,
     isShieldActive: isMarcusShieldActive,
     isTurboActive: isTurboActive,
     drawShieldDome: drawMarcusShieldDome,
