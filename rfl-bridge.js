@@ -16,7 +16,7 @@
     { id: "tweeetMarie", label: "Tweeet Marie", row: 2, baseRatio: 0.78 }
   ];
 
-  // --- FANNIE MAY & HER BROTHERS LEAD ROSTER & FAMILY LORE PROMPTS ---
+  // --- FANNIE MAY & HER BROTHERS LEAD ROSTER (STRICTLY NO T.P. MITCHELL IN PORTAL 3) ---
   const FANNIE_FULL_ROSTER = [
     {
       name: "Fannie May",
@@ -575,20 +575,11 @@
   }
 
   function isGoldenClockContextActive() {
-    const bodyText = document.body && document.body.innerText ? document.body.innerText : "";
-    const hasGoldenClockSubheader =
-      bodyText.indexOf("The Sisters of the Golden Clock: Select any sister") !== -1 ||
-      bodyText.indexOf("The Sisters of the Golden Clock: Tap bushes or the Golden Tree") !== -1 ||
-      bodyText.indexOf("Era 1: 1880 Pine Bluff Settlement") !== -1 ||
-      bodyText.indexOf("Era 2: 1926 Yazoo River Levee") !== -1 ||
-      bodyText.indexOf("Search Bush / Time-Warp at Tree") !== -1;
-
-    const isOtherMarrowTab =
-      bodyText.indexOf("Yazoo City Homestead: Start from your Little House") !== -1 ||
-      bodyText.indexOf("Cane River, Coincoin & Delta Trail: Tap Isle Brevelle") !== -1 ||
-      bodyText.indexOf("The Adventures of Little Fannie May: Tap items") !== -1;
-
-    return Boolean(hasGoldenClockSubheader && !isOtherMarrowTab);
+    if (typeof window.game === "object" && window.game && window.game.portal) {
+      return window.game.portal === "CLOCK";
+    }
+    const panelClock = document.getElementById("panel-CLOCK");
+    return Boolean(panelClock && !panelClock.classList.contains("hidden"));
   }
 
   function renderGoldenClockRosterOverlay() {
@@ -601,13 +592,6 @@
   function installGoldenClockSpriteHook() {
     initGoldenClockSprites();
     removeGoldenClockOverlay();
-
-    const observer = new MutationObserver(function () {
-      removeGoldenClockOverlay();
-    });
-    if (document.body) {
-      observer.observe(document.body, { childList: true, subtree: true });
-    }
   }
   // --- End Golden Clock Sprite Integration ---
 
@@ -965,29 +949,37 @@
       }, 250);
       setTimeout(function () {
         clearInterval(iv);
-      }, 8000);
-    }
-
-    const observer = new MutationObserver(function () {
-      injectGoldenTreeWarpButtons();
-      const bPanel = document.getElementById("panel-HOMESTEAD_BUILDER");
-      if (bPanel && !bPanel.classList.contains("hidden") && !document.getElementById("rfl-yazoo-reunion-bar")) {
-        renderYazooReunionBar();
-      }
-    });
-    if (document.body) {
-      observer.observe(document.body, { childList: true, subtree: true, attributes: true });
+      }, 6000);
     }
   }
   // --- End Golden Tree Time-Warp & Yazoo City Family Reunion System ---
 
-  // --- Fannie May & Her Brothers Selectable Lead Avatar Bridge (Post-Frame Safe Overlay) ---
+  // --- Fannie May & Her Brothers Selectable Lead Avatar Bridge (Non-Blocking & True-Sprite Safe) ---
   function getFannieRosterEntry(charName) {
+    const cleanName = String(charName || "").trim();
+    if (!cleanName || cleanName === "T.P. Mitchell") {
+      return FANNIE_FULL_ROSTER[0];
+    }
     return (
       FANNIE_FULL_ROSTER.find(function (c) {
-        return c.name.toLowerCase() === String(charName || "").toLowerCase();
+        return c.name.toLowerCase() === cleanName.toLowerCase();
       }) || FANNIE_FULL_ROSTER[0]
     );
+  }
+
+  function sanitizeFannieState() {
+    if (typeof window.fannieState !== "object" || window.fannieState === null) return;
+    if (window.fannieState.leaderName === "T.P. Mitchell") {
+      window.fannieState.leaderName = "Fannie May";
+    }
+    if (Array.isArray(window.fannieState.activeBrothers)) {
+      window.fannieState.activeBrothers = window.fannieState.activeBrothers.filter(function (n) {
+        return n && n !== "T.P. Mitchell";
+      });
+      if (window.fannieState.activeBrothers.length === 0) {
+        window.fannieState.activeBrothers = ["Aaron", "James"];
+      }
+    }
   }
 
   function setFannieLeadAvatar(charName, speakChoice) {
@@ -995,6 +987,7 @@
     fannieBridgeState.leaderName = entry.name;
 
     if (typeof window.fannieState === "object" && window.fannieState !== null) {
+      sanitizeFannieState();
       window.fannieState.leaderName = entry.name;
       window.fannieState.soloControl = fannieBridgeState.soloControl;
       window.fannieState.targetX = null;
@@ -1053,6 +1046,8 @@
       const panel = document.getElementById("panel-FANNIE");
       if (!panel) return;
 
+      sanitizeFannieState();
+
       let bar = document.getElementById("rfl-fannie-leader-bar");
       if (!bar) {
         bar = document.createElement("div");
@@ -1103,124 +1098,9 @@
   }
 
   function installFannieLeadAvatarBridge() {
+    sanitizeFannieState();
     renderFannieLeadBar();
-
-    function hookAfterFrameDraw() {
-      if (fannieBridgeState.canvasHooked) return true;
-      if (typeof window.updateAndDrawFloatingLabels !== "function") return false;
-
-      const origDrawLabels = window.updateAndDrawFloatingLabels;
-      window.updateAndDrawFloatingLabels = function () {
-        const res = origDrawLabels.apply(this, arguments);
-
-        try {
-          if (
-            typeof window.game === "object" &&
-            window.game &&
-            window.game.portal === "FANNIE" &&
-            typeof window.fannieState === "object" &&
-            window.fannieState &&
-            typeof window.ctx === "object" &&
-            window.ctx &&
-            typeof window.drawAfricanAmericanAvatar === "function"
-          ) {
-            const c = window.ctx;
-            const fs = window.fannieState;
-            const chosen = fannieBridgeState.leaderName || "Fannie May";
-            const leadEntry = getFannieRosterEntry(chosen);
-            const leadX = typeof fs.x === "number" ? fs.x : 110;
-            const facing = fs.facing || 1;
-            const isMoving = Boolean(
-              (window.keys && (window.keys.left || window.keys.right)) || fs.targetX !== null
-            );
-
-            // Cleanly clear the character pasture strip before drawing separated cast
-            c.save();
-            c.fillStyle = "rgba(20, 83, 45, 0.92)";
-            c.fillRect(0, 214, 480, 44);
-            c.fillStyle = "rgba(146, 64, 14, 0.35)";
-            c.fillRect(0, 232, 480, 26);
-            c.restore();
-
-            const rawCast = ["Fannie May"].concat(
-              Array.isArray(fs.activeBrothers) ? fs.activeBrothers : ["Aaron", "James"]
-            );
-            const uniqueCast = [];
-            rawCast.forEach(function (name) {
-              if (name && name !== "T.P. Mitchell" && uniqueCast.indexOf(name) === -1) {
-                uniqueCast.push(name);
-              }
-            });
-            if (uniqueCast.indexOf(leadEntry.name) === -1) {
-              uniqueCast.push(leadEntry.name);
-            }
-
-            const companions = uniqueCast.filter(function (n) {
-              return n !== leadEntry.name;
-            });
-
-            const pastureSpots = [72, 185, 295, 385, 435];
-            let spotIdx = 0;
-
-            companions.forEach(function (personName) {
-              const pEntry = getFannieRosterEntry(personName);
-              let cx = pastureSpots[spotIdx % pastureSpots.length];
-              spotIdx++;
-
-              if (Math.abs(cx - leadX) < 64) {
-                cx =
-                  leadX < 240
-                    ? Math.min(430, leadX + 88 + spotIdx * 36)
-                    : Math.max(50, leadX - 88 - spotIdx * 36);
-              }
-
-              window.drawAfricanAmericanAvatar(
-                cx,
-                226,
-                !fannieBridgeState.soloControl && isMoving,
-                pEntry.name,
-                pEntry.outfit,
-                facing
-              );
-            });
-
-            window.drawAfricanAmericanAvatar(
-              leadX,
-              226,
-              isMoving,
-              "👑 " + leadEntry.name,
-              leadEntry.outfit,
-              facing
-            );
-          }
-        } catch (err) {}
-
-        return res;
-      };
-
-      fannieBridgeState.canvasHooked = true;
-      return true;
-    }
-
-    if (!hookAfterFrameDraw()) {
-      const iv = setInterval(function () {
-        if (hookAfterFrameDraw()) clearInterval(iv);
-      }, 250);
-      setTimeout(function () {
-        clearInterval(iv);
-      }, 8000);
-    }
-
-    const observer = new MutationObserver(function () {
-      const panel = document.getElementById("panel-FANNIE");
-      if (panel && !panel.classList.contains("hidden")) {
-        renderFannieLeadBar();
-        injectGoldenTreeWarpButtons();
-      }
-    });
-    if (document.body) {
-      observer.observe(document.body, { childList: true, subtree: true, attributes: true });
-    }
+    injectGoldenTreeWarpButtons();
   }
   // --- End Fannie May & Her Brothers Selectable Lead Avatar Bridge ---
 
@@ -1555,15 +1435,19 @@
         }
         if (label.indexOf("fannie may") !== -1) {
           setTimeout(function () {
+            sanitizeFannieState();
             renderFannieLeadBar();
             injectGoldenTreeWarpButtons();
-          }, 80);
+          }, 60);
         }
         if (label.indexOf("golden clock") !== -1) {
-          setTimeout(injectGoldenTreeWarpButtons, 80);
+          setTimeout(function () {
+            initGoldenClockSprites();
+            injectGoldenTreeWarpButtons();
+          }, 60);
         }
         if (label.indexOf("yazoo town") !== -1) {
-          setTimeout(renderYazooReunionBar, 80);
+          setTimeout(renderYazooReunionBar, 60);
         }
       },
       true
@@ -2104,7 +1988,7 @@
       const iv = setInterval(function () {
         if (wrapWT()) clearInterval(iv);
       }, 250);
-      setTimeout(function () { clearInterval(iv); }, 8000);
+      setTimeout(function () { clearInterval(iv); }, 6000);
     }
 
     setInterval(function () {
@@ -3211,7 +3095,7 @@
 
   window.navigateHubRoute = navigateHubRoute;
   window.RFLBridge = {
-    version: "3.18.2",
+    version: "3.18.3",
     getRootPrefix: getRootPrefix,
     navigate: navigateHubRoute,
     syncWallet: syncBridgeWallet,
