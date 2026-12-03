@@ -790,14 +790,12 @@
         ? "rgba(192, 132, 252, 0.78)"
         : "rgba(251, 191, 36, 0.75)";
 
-    // 1. Dark Rooftop Deck (top-down plane)
     ctx.fillStyle = "rgba(9, 13, 22, 0.94)";
     ctx.strokeStyle = edgeColor;
     ctx.lineWidth = 1.1;
     ctx.fillRect(roofX, y + 6, roofW, h - 6);
     ctx.strokeRect(roofX, y + 6, roofW, h - 6);
 
-    // Rooftop HVAC / Helipad / Penthouse detail
     ctx.fillStyle = "rgba(30, 41, 59, 0.9)";
     ctx.fillRect(roofX + 4, y + 14, Math.max(8, roofW - 8), Math.min(18, (h - 20) * 0.28));
 
@@ -809,7 +807,6 @@
       ctx.fill();
     }
 
-    // 2. Angled 2.5D Street-Facing Wall (rising up toward the curb)
     const wallGrad = ctx.createLinearGradient(wallX, y, wallX + depthW, y + h);
     if (styleIdx % 3 === 0) {
       wallGrad.addColorStop(0, "rgba(14, 165, 233, 0.42)");
@@ -839,7 +836,6 @@
     ctx.fill();
     ctx.stroke();
 
-    // Lit window panes along the 2.5D street-facing facade
     let rowIdx = 0;
     for (let wy = y + 16; wy < y + h - 8; wy += 8) {
       const lit = (styleIdx * 5 + rowIdx * 3) % 4 !== 0;
@@ -853,7 +849,6 @@
       rowIdx++;
     }
 
-    // 3. Street-Level Neon Marquee Sign
     if (signText) {
       const signY = y + h - 20;
       ctx.fillStyle = "rgba(2, 6, 23, 0.94)";
@@ -882,7 +877,6 @@
 
     ctx.save();
 
-    // Sidewalk concrete & glowing street curb + streetlights
     ctx.fillStyle = "rgba(9, 13, 22, 0.58)";
     ctx.fillRect(0, 0, sidewalkW, h);
     ctx.fillRect(w - sidewalkW, 0, sidewalkW, h);
@@ -905,7 +899,6 @@
       const yBase = i * blockCycle + scroll - blockCycle;
       const idx = Math.abs(i + 12);
 
-      // Left 2.5D Skyscraper
       const lWidth = sidewalkW - (idx % 2 === 0 ? 5 : 9);
       const lHeight = idx % 2 === 0 ? 118 : 102;
       draw25DCityTower(
@@ -919,7 +912,6 @@
         idx % 2 === 0 ? leftSigns[idx % leftSigns.length] : null
       );
 
-      // Right 2.5D Skyscraper
       const rWidth = sidewalkW - (idx % 2 === 1 ? 5 : 9);
       const rHeight = idx % 2 === 1 ? 120 : 104;
       const rX = w - sidewalkW + (sidewalkW - rWidth - 2);
@@ -934,7 +926,6 @@
         idx % 2 === 1 ? rightSigns[idx % rightSigns.length] : null
       );
 
-      // Curbside Hologram Streetlight Glow
       const lampY = yBase + blockCycle - 4;
       ctx.fillStyle = "rgba(254, 240, 138, 0.9)";
       ctx.beginPath();
@@ -944,6 +935,53 @@
     }
 
     ctx.restore();
+  }
+
+  // --- DETROIT '313 RED ENEMY BOX -> SYNDICATE ENFORCER SHIP REPLACER ---
+  function installDetroitEnemyBoxReplacer() {
+    if (window._rflEnemyBoxHooked) return;
+    window._rflEnemyBoxHooked = true;
+
+    const origStrokeRect = CanvasRenderingContext2D.prototype.strokeRect;
+    const origFillRect = CanvasRenderingContext2D.prototype.fillRect;
+
+    function isWarRigRedBox(ctx, x, y, w, h) {
+      if (!ctx || !ctx.canvas || !isDetroit313PursuitCanvas(ctx.canvas)) return false;
+      if (w < 54 || w > 175 || h < 34 || h > 115) return false;
+      const stroke = String(ctx.strokeStyle || "").toLowerCase();
+      const fill = String(ctx.fillStyle || "").toLowerCase();
+      const isRedStroke =
+        stroke.indexOf("ef4444") !== -1 ||
+        stroke.indexOf("dc2626") !== -1 ||
+        stroke.indexOf("b91c1c") !== -1 ||
+        stroke.indexOf("ff0000") !== -1 ||
+        stroke.indexOf("239, 68, 68") !== -1 ||
+        stroke.indexOf("220, 38, 38") !== -1;
+      const isDarkRedFill =
+        fill.indexOf("450a0a") !== -1 ||
+        fill.indexOf("7f1d1d") !== -1 ||
+        fill.indexOf("2b0902") !== -1 ||
+        fill.indexOf("69, 10, 10") !== -1;
+      return isRedStroke || isDarkRedFill;
+    }
+
+    CanvasRenderingContext2D.prototype.fillRect = function (x, y, w, h) {
+      if (isWarRigRedBox(this, x, y, w, h)) {
+        return;
+      }
+      return origFillRect.call(this, x, y, w, h);
+    };
+
+    CanvasRenderingContext2D.prototype.strokeRect = function (x, y, w, h) {
+      if (isWarRigRedBox(this, x, y, w, h)) {
+        const cx = x + w * 0.5;
+        const cy = y + h * 0.5;
+        const boss = getActiveSyndicateBoss("detroit");
+        drawSyndicateBossCraft(this, "detroit", boss, cx, cy, w * 1.12, h * 1.18);
+        return;
+      }
+      return origStrokeRect.call(this, x, y, w, h);
+    };
   }
 
   function installUnifiedCanvasPostRenderer() {
@@ -1864,10 +1902,11 @@
       banner = document.createElement("div");
       banner.id = "rfl-syndicate-boss-banner";
       banner.style.cssText =
-        "position:fixed;top:138px;left:50%;transform:translateX(-50%);z-index:9997;width:90%;max-width:410px;background:rgba(9,13,22,0.94);border:1.5px solid #ef4444;border-radius:10px;padding:7px 12px;color:#f8fafc;font-family:system-ui,-apple-system,sans-serif;text-align:center;box-shadow:0 6px 22px rgba(0,0,0,0.75);pointer-events:none;transition:opacity 0.3s ease;opacity:0";
+        "position:fixed;top:248px;left:50%;transform:translateX(-50%);z-index:9997;width:90%;max-width:410px;background:rgba(9,13,22,0.94);border:1.5px solid #ef4444;border-radius:10px;padding:7px 12px;color:#f8fafc;font-family:system-ui,-apple-system,sans-serif;text-align:center;box-shadow:0 6px 22px rgba(0,0,0,0.75);pointer-events:none;transition:opacity 0.3s ease;opacity:0";
       document.body.appendChild(banner);
     }
 
+    banner.style.top = "248px";
     banner.style.borderColor = bossObj.trim || "#ef4444";
     banner.innerHTML =
       '<div style="font-size:9px;font-weight:800;letter-spacing:1.1px;color:#f87171;text-transform:uppercase">⚠ OUROBOROS SYNDICATE INTERCEPT • ' +
@@ -1898,9 +1937,10 @@
       banner = document.createElement("div");
       banner.id = "rfl-syndicate-boss-banner";
       banner.style.cssText =
-        "position:fixed;top:138px;left:50%;transform:translateX(-50%);z-index:9997;width:90%;max-width:410px;background:rgba(9,13,22,0.95);border:1.5px solid #fbbf24;border-radius:10px;padding:8px 12px;color:#f8fafc;font-family:system-ui,-apple-system,sans-serif;text-align:center;box-shadow:0 6px 22px rgba(0,0,0,0.78);pointer-events:none;transition:opacity 0.3s ease;opacity:0";
+        "position:fixed;top:248px;left:50%;transform:translateX(-50%);z-index:9997;width:90%;max-width:410px;background:rgba(9,13,22,0.95);border:1.5px solid #fbbf24;border-radius:10px;padding:8px 12px;color:#f8fafc;font-family:system-ui,-apple-system,sans-serif;text-align:center;box-shadow:0 6px 22px rgba(0,0,0,0.78);pointer-events:none;transition:opacity 0.3s ease;opacity:0";
       document.body.appendChild(banner);
     }
+    banner.style.top = "248px";
     banner.style.borderColor = "#fbbf24";
     banner.innerHTML =
       '<div style="font-size:9px;font-weight:800;letter-spacing:1.1px;color:#38bdf8;text-transform:uppercase">✨ TRUE HELIX SPRITE UNLOCKED • TIER ' +
@@ -1982,23 +2022,49 @@
     ctx.arc(x, y, Math.max(w, h) * 0.75, 0, Math.PI * 2);
     ctx.fill();
 
+    // Twin side wing pods
+    [-1, 1].forEach(function (side) {
+      const podX = x + side * w * 0.44 - (side > 0 ? 4 : 6);
+      ctx.fillStyle = "#090d16";
+      ctx.strokeStyle = boss.trim;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.roundRect(podX, y - h * 0.24, 10, h * 0.48, 3);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = boss.core;
+      ctx.fillRect(podX + 2, y + h * 0.24, 6, 4);
+    });
+
+    // Armored angular hull
     ctx.fillStyle = boss.hull;
     ctx.strokeStyle = boss.trim;
     ctx.lineWidth = 2.4;
     ctx.beginPath();
-    ctx.moveTo(x, y + h * 0.54);
-    ctx.lineTo(x + w * 0.48, y + h * 0.16);
-    ctx.lineTo(x + w * 0.42, y - h * 0.46);
-    ctx.lineTo(x - w * 0.42, y - h * 0.46);
-    ctx.lineTo(x - w * 0.48, y + h * 0.16);
+    ctx.moveTo(x, y + h * 0.56);
+    ctx.lineTo(x + w * 0.46, y + h * 0.14);
+    ctx.lineTo(x + w * 0.36, y - h * 0.46);
+    ctx.lineTo(x, y - h * 0.34);
+    ctx.lineTo(x - w * 0.36, y - h * 0.46);
+    ctx.lineTo(x - w * 0.46, y + h * 0.14);
     ctx.closePath();
     ctx.fill();
+    ctx.stroke();
+
+    // Inner armor trim lines
+    ctx.strokeStyle = boss.core + "88";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(x - w * 0.22, y - h * 0.22);
+    ctx.lineTo(x, y + h * 0.34);
+    ctx.lineTo(x + w * 0.22, y - h * 0.22);
     ctx.stroke();
 
     if (boss.id === "magma_weaver") {
       [-1, 1].forEach(function (side) {
         ctx.fillStyle = "#f97316";
-        ctx.fillRect(x + side * w * 0.24 - 4, y - h * 0.28, 8, h * 0.48);
+        ctx.fillRect(x + side * w * 0.22 - 3, y - h * 0.26, 6, h * 0.44);
       });
     } else if (boss.id === "apex_volt") {
       [-1, 1].forEach(function (side) {
@@ -2022,15 +2088,16 @@
       });
     }
 
+    // Glowing reactor core
     ctx.fillStyle = boss.core;
     ctx.beginPath();
-    ctx.arc(x, y - h * 0.04, Math.min(w, h) * 0.14 * pulse, 0, Math.PI * 2);
+    ctx.arc(x, y - h * 0.04, Math.min(w, h) * 0.15 * pulse, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.font = "900 9px system-ui, -apple-system, sans-serif";
+    ctx.font = "900 8.5px system-ui, -apple-system, sans-serif";
     ctx.textAlign = "center";
     ctx.fillStyle = boss.core;
-    ctx.fillText(boss.name, x, y - h * 0.54);
+    ctx.fillText(boss.name, x, y - h * 0.56);
 
     ctx.restore();
     return true;
@@ -2709,7 +2776,6 @@
       marcusShieldState.lastY = y;
     }
 
-    // Tier 1 keeps the clean starter craft; upgrading to Tier 2+ unlocks the True Helix Sprite!
     if (tier < 2) {
       if (sector === "detroit" && isMarcusShieldActive()) {
         drawMarcusShieldDome(ctx, x, y, width || 68, height || 102, 1);
@@ -3933,6 +3999,7 @@
     applyBrawlerLayoutPolish();
     installBridgeWalkieTalkieGuard();
     installDetroitAndShieldListeners();
+    installDetroitEnemyBoxReplacer();
     installUnifiedCanvasPostRenderer();
   }
 
@@ -3951,7 +4018,7 @@
 
   window.navigateHubRoute = navigateHubRoute;
   window.RFLBridge = {
-    version: "3.23.0",
+    version: "3.24.0",
     getRootPrefix: getRootPrefix,
     navigate: navigateHubRoute,
     syncWallet: syncBridgeWallet,
