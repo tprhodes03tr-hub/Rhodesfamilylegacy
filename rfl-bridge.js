@@ -727,101 +727,109 @@
   }
 
   function injectGoldenTreeWarpButtons() {
-    const fanniePanel = document.getElementById("panel-FANNIE");
-    if (fanniePanel && !document.getElementById("rfl-fannie-warp-yazoo-btn")) {
-      const btnRow = fanniePanel.querySelector(".flex.flex-wrap.gap-2");
-      if (btnRow) {
-        const warpBtn = document.createElement("button");
-        warpBtn.id = "rfl-fannie-warp-yazoo-btn";
-        warpBtn.type = "button";
-        warpBtn.className =
-          "bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-3.5 py-1.5 rounded-xl text-xs";
-        warpBtn.textContent = "🌳 Magic Button Warp → Yazoo Reunion";
-        warpBtn.onclick = function () {
-          warpToYazooFamilyReunion("FANNIE");
-        };
-        btnRow.appendChild(warpBtn);
+    try {
+      const fanniePanel = document.getElementById("panel-FANNIE");
+      if (fanniePanel && !document.getElementById("rfl-fannie-warp-yazoo-btn")) {
+        const btnRow =
+          fanniePanel.querySelector(".flex.flex-wrap.gap-2") ||
+          fanniePanel.querySelector("[class*='flex'][class*='gap']");
+        if (btnRow) {
+          const warpBtn = document.createElement("button");
+          warpBtn.id = "rfl-fannie-warp-yazoo-btn";
+          warpBtn.type = "button";
+          warpBtn.className =
+            "bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-3.5 py-1.5 rounded-xl text-xs";
+          warpBtn.textContent = "🌳 Magic Button Warp → Yazoo Reunion";
+          warpBtn.onclick = function () {
+            warpToYazooFamilyReunion("FANNIE");
+          };
+          btnRow.appendChild(warpBtn);
+        }
       }
-    }
 
-    const clockPanel = document.getElementById("panel-CLOCK");
-    if (clockPanel && !document.getElementById("rfl-clock-warp-yazoo-btn")) {
-      const btnRow = clockPanel.querySelector(".flex.flex-wrap.gap-2");
-      if (btnRow) {
-        const warpBtn = document.createElement("button");
-        warpBtn.id = "rfl-clock-warp-yazoo-btn";
-        warpBtn.type = "button";
-        warpBtn.className =
-          "bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-3.5 py-1.5 rounded-xl text-xs";
-        warpBtn.textContent = "🌳 Golden Clock Warp → Yazoo Reunion";
-        warpBtn.onclick = function () {
-          warpToYazooFamilyReunion("CLOCK");
-        };
-        btnRow.appendChild(warpBtn);
+      const clockPanel = document.getElementById("panel-CLOCK");
+      if (clockPanel && !document.getElementById("rfl-clock-warp-yazoo-btn")) {
+        const btnRow =
+          clockPanel.querySelector(".flex.flex-wrap.gap-2") ||
+          clockPanel.querySelector("[class*='flex'][class*='gap']");
+        if (btnRow) {
+          const warpBtn = document.createElement("button");
+          warpBtn.id = "rfl-clock-warp-yazoo-btn";
+          warpBtn.type = "button";
+          warpBtn.className =
+            "bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-3.5 py-1.5 rounded-xl text-xs";
+          warpBtn.textContent = "🌳 Golden Clock Warp → Yazoo Reunion";
+          warpBtn.onclick = function () {
+            warpToYazooFamilyReunion("CLOCK");
+          };
+          btnRow.appendChild(warpBtn);
+        }
       }
-    }
+    } catch (e) {}
   }
 
   function renderYazooReunionBar() {
-    const builderPanel = document.getElementById("panel-HOMESTEAD_BUILDER");
-    if (!builderPanel) return;
+    try {
+      const builderPanel = document.getElementById("panel-HOMESTEAD_BUILDER");
+      if (!builderPanel) return;
 
-    let bar = document.getElementById("rfl-yazoo-reunion-bar");
-    if (!bar) {
-      bar = document.createElement("div");
-      bar.id = "rfl-yazoo-reunion-bar";
-      bar.className =
-        "bg-slate-950/90 border border-pink-500/40 rounded-xl p-2 flex flex-col gap-1.5";
-      builderPanel.insertBefore(bar, builderPanel.firstChild);
-    }
+      let bar = document.getElementById("rfl-yazoo-reunion-bar");
+      if (!bar) {
+        bar = document.createElement("div");
+        bar.id = "rfl-yazoo-reunion-bar";
+        bar.className =
+          "bg-slate-950/90 border border-pink-500/40 rounded-xl p-2 flex flex-col gap-1.5";
+        builderPanel.insertBefore(bar, builderPanel.firstChild);
+      }
 
-    const chips = YAZOO_REUNION_ROSTER.map(function (m) {
-      const active = yazooReunionState.leadName === m.name;
-      const cls = active
-        ? "bg-amber-500 border border-amber-200 text-slate-950 font-bold px-2 py-0.5 rounded-md text-[10px]"
-        : "bg-slate-800 border border-slate-600 text-slate-200 hover:bg-slate-700 font-bold px-2 py-0.5 rounded-md text-[10px]";
-      const safeName = m.name.replace(/'/g, "\\'");
-      return (
-        '<button type="button" onclick="window.RFLBridge.setYazooLead(\'' +
-        safeName +
-        '\')" class="' +
-        cls +
-        '">' +
-        (active ? "👑 " : "") +
-        m.name +
-        "</button>"
-      );
-    }).join("");
+      const chips = YAZOO_REUNION_ROSTER.map(function (m) {
+        const active = yazooReunionState.leadName === m.name;
+        const cls = active
+          ? "bg-amber-500 border border-amber-200 text-slate-950 font-bold px-2 py-0.5 rounded-md text-[10px]"
+          : "bg-slate-800 border border-slate-600 text-slate-200 hover:bg-slate-700 font-bold px-2 py-0.5 rounded-md text-[10px]";
+        const safeName = m.name.replace(/'/g, "\\'");
+        return (
+          '<button type="button" onclick="window.RFLBridge.setYazooLead(\'' +
+          safeName +
+          '\')" class="' +
+          cls +
+          '">' +
+          (active ? "👑 " : "") +
+          m.name +
+          "</button>"
+        );
+      }).join("");
 
-    bar.innerHTML =
-      '<div class="flex flex-wrap justify-between items-center gap-1.5">' +
-      '<span class="font-bold text-pink-300 text-[11px]">🎉 YAZOO CITY FAMILY REUNION &amp; ERA PORTAL</span>' +
-      '<div class="flex gap-1.5 flex-wrap">' +
-      '<button type="button" id="rfl-toggle-reunion-btn" class="' +
-      (yazooReunionState.active
-        ? "bg-pink-600 text-white border border-pink-300"
-        : "bg-slate-800 text-pink-200 border border-pink-500/40") +
-      ' font-bold px-2.5 py-1 rounded-lg text-[10px]">' +
-      (yazooReunionState.active ? "🎉 Family Reunion: ON" : "🎉 Start Family Reunion") +
-      "</button>" +
-      '<button type="button" id="rfl-toggle-modern-btn" class="' +
-      (yazooReunionState.modernEra
-        ? "bg-sky-600 text-white border border-sky-300"
-        : "bg-slate-800 text-sky-200 border border-sky-500/40") +
-      ' font-bold px-2.5 py-1 rounded-lg text-[10px]">' +
-      (yazooReunionState.modernEra ? "🏙️ Era: Modern Yazoo" : "🕰️ Era: 1936 Heritage") +
-      "</button>" +
-      "</div>" +
-      "</div>" +
-      '<div class="flex flex-wrap items-center gap-1">' +
-      '<span class="text-[10px] font-bold text-amber-300 mr-1">🧍 Lead in Town:</span>' +
-      chips +
-      "</div>";
+      bar.innerHTML =
+        '<div class="flex flex-wrap justify-between items-center gap-1.5">' +
+        '<span class="font-bold text-pink-300 text-[11px]">🎉 YAZOO CITY FAMILY REUNION &amp; ERA PORTAL</span>' +
+        '<div class="flex gap-1.5 flex-wrap">' +
+        '<button type="button" id="rfl-toggle-reunion-btn" class="' +
+        (yazooReunionState.active
+          ? "bg-pink-600 text-white border border-pink-300"
+          : "bg-slate-800 text-pink-200 border border-pink-500/40") +
+        ' font-bold px-2.5 py-1 rounded-lg text-[10px]">' +
+        (yazooReunionState.active ? "🎉 Family Reunion: ON" : "🎉 Start Family Reunion") +
+        "</button>" +
+        '<button type="button" id="rfl-toggle-modern-btn" class="' +
+        (yazooReunionState.modernEra
+          ? "bg-sky-600 text-white border border-sky-300"
+          : "bg-slate-800 text-sky-200 border border-sky-500/40") +
+        ' font-bold px-2.5 py-1 rounded-lg text-[10px]">' +
+        (yazooReunionState.modernEra ? "🏙️ Era: Modern Yazoo" : "🕰️ Era: 1936 Heritage") +
+        "</button>" +
+        "</div>" +
+        "</div>" +
+        '<div class="flex flex-wrap items-center gap-1">' +
+        '<span class="text-[10px] font-bold text-amber-300 mr-1">🧍 Lead in Town:</span>' +
+        chips +
+        "</div>";
 
-    const rBtn = document.getElementById("rfl-toggle-reunion-btn");
-    if (rBtn) rBtn.onclick = toggleYazooReunionActive;
-    const mBtn = document.getElementById("rfl-toggle-modern-btn");
-    if (mBtn) mBtn.onclick = toggleYazooModernEra;
+      const rBtn = document.getElementById("rfl-toggle-reunion-btn");
+      if (rBtn) rBtn.onclick = toggleYazooReunionActive;
+      const mBtn = document.getElementById("rfl-toggle-modern-btn");
+      if (mBtn) mBtn.onclick = toggleYazooModernEra;
+    } catch (e) {}
   }
 
   function installYazooReunionAndEndlessLessons() {
@@ -847,97 +855,102 @@
 
       const origFloating = window.updateAndDrawFloatingLabels;
       window.updateAndDrawFloatingLabels = function () {
-        if (
-          typeof window.game === "object" &&
-          window.game &&
-          window.game.portal === "HOMESTEAD" &&
-          typeof window.ctx === "object" &&
-          window.ctx
-        ) {
-          const c = window.ctx;
+        const res = origFloating.apply(this, arguments);
 
-          if (yazooReunionState.modernEra && window.game.state === "OVERWORLD") {
-            c.save();
-            c.fillStyle = "rgba(15, 23, 42, 0.72)";
-            [
-              [95, 22], [118, 34], [142, 26], [330, 30], [356, 20], [380, 28]
-            ].forEach(function (b) {
-              c.fillRect(b[0], 132 - b[1], 18, b[1]);
-              c.fillStyle = "#38bdf8";
-              c.fillRect(b[0] + 4, 132 - b[1] + 5, 3, 3);
-              c.fillRect(b[0] + 11, 132 - b[1] + 5, 3, 3);
-              c.fillStyle = "rgba(15, 23, 42, 0.72)";
-            });
-
-            c.strokeStyle = "rgba(56, 189, 248, 0.78)";
-            c.lineWidth = 2.5;
-            c.beginPath();
-            c.arc(240, 170, 52, 0, Math.PI * 2);
-            c.stroke();
-
-            c.fillStyle = "rgba(2, 6, 23, 0.85)";
-            c.beginPath();
-            c.roundRect(150, 8, 180, 18, 6);
-            c.fill();
-            c.fillStyle = "#7dd3fc";
-            c.font = "bold 9px sans-serif";
-            c.textAlign = "center";
-            c.fillText("🏙️ MODERN-DAY YAZOO CITY NEXUS", 240, 20);
-            c.restore();
-          }
-
+        try {
           if (
-            yazooReunionState.active &&
-            (window.game.state === "OVERWORLD" || window.game.state === "FARM")
+            typeof window.game === "object" &&
+            window.game &&
+            window.game.portal === "HOMESTEAD" &&
+            typeof window.ctx === "object" &&
+            window.ctx
           ) {
-            const leadName = yazooReunionState.leadName || "T.P. Mitchell";
-            const gatheringSpots =
-              window.game.state === "FARM"
-                ? [
-                    { name: "Fannie May", x: 165, y: 235 },
-                    { name: "Luetta", x: 205, y: 235 },
-                    { name: "Anais", x: 245, y: 235 },
-                    { name: "Tweet Marie", x: 285, y: 235 },
-                    { name: "Aaron", x: 320, y: 235 },
-                    { name: "James", x: 375, y: 235 }
-                  ]
-                : [
-                    { name: "Fannie May", x: 185, y: 155 },
-                    { name: "Luetta", x: 295, y: 155 },
-                    { name: "Anais", x: 185, y: 195 },
-                    { name: "Tweet Marie", x: 295, y: 195 },
-                    { name: "Aaron", x: 215, y: 212 },
-                    { name: "James", x: 265, y: 212 }
-                  ];
+            const c = window.ctx;
 
-            gatheringSpots.forEach(function (spot) {
-              if (spot.name === leadName) return;
-              const entry = getReunionMember(spot.name);
-              if (entry.type === "clock" && typeof window.goldenClockSheet === "object" && window.goldenClockSheet) {
-                window.goldenClockSheet.drawSisterSprite(
-                  c,
-                  entry.sisterKey,
-                  "idle",
-                  spot.x,
-                  spot.y + 26,
-                  false,
-                  false,
-                  1
-                );
-              } else if (typeof window.drawAfricanAmericanAvatar === "function") {
-                window.drawAfricanAmericanAvatar(
-                  spot.x,
-                  spot.y,
-                  false,
-                  spot.name,
-                  entry.outfit,
-                  1
-                );
-              }
-            });
+            if (yazooReunionState.modernEra && window.game.state === "OVERWORLD") {
+              c.save();
+              c.fillStyle = "rgba(15, 23, 42, 0.72)";
+              [
+                [95, 22], [118, 34], [142, 26], [330, 30], [356, 20], [380, 28]
+              ].forEach(function (b) {
+                c.fillRect(b[0], 132 - b[1], 18, b[1]);
+                c.fillStyle = "#38bdf8";
+                c.fillRect(b[0] + 4, 132 - b[1] + 5, 3, 3);
+                c.fillRect(b[0] + 11, 132 - b[1] + 5, 3, 3);
+                c.fillStyle = "rgba(15, 23, 42, 0.72)";
+              });
+
+              c.strokeStyle = "rgba(56, 189, 248, 0.78)";
+              c.lineWidth = 2.5;
+              c.beginPath();
+              c.arc(240, 170, 52, 0, Math.PI * 2);
+              c.stroke();
+
+              c.fillStyle = "rgba(2, 6, 23, 0.85)";
+              c.beginPath();
+              c.roundRect(150, 8, 180, 18, 6);
+              c.fill();
+              c.fillStyle = "#7dd3fc";
+              c.font = "bold 9px sans-serif";
+              c.textAlign = "center";
+              c.fillText("🏙️ MODERN-DAY YAZOO CITY NEXUS", 240, 20);
+              c.restore();
+            }
+
+            if (
+              yazooReunionState.active &&
+              (window.game.state === "OVERWORLD" || window.game.state === "FARM")
+            ) {
+              const leadName = yazooReunionState.leadName || "T.P. Mitchell";
+              const gatheringSpots =
+                window.game.state === "FARM"
+                  ? [
+                      { name: "Fannie May", x: 165, y: 235 },
+                      { name: "Luetta", x: 205, y: 235 },
+                      { name: "Anais", x: 245, y: 235 },
+                      { name: "Tweet Marie", x: 285, y: 235 },
+                      { name: "Aaron", x: 320, y: 235 },
+                      { name: "James", x: 375, y: 235 }
+                    ]
+                  : [
+                      { name: "Fannie May", x: 185, y: 155 },
+                      { name: "Luetta", x: 295, y: 155 },
+                      { name: "Anais", x: 185, y: 195 },
+                      { name: "Tweet Marie", x: 295, y: 195 },
+                      { name: "Aaron", x: 215, y: 212 },
+                      { name: "James", x: 265, y: 212 }
+                    ];
+
+              gatheringSpots.forEach(function (spot) {
+                if (spot.name === leadName) return;
+                const entry = getReunionMember(spot.name);
+                if (entry.type === "clock" && typeof window.goldenClockSheet === "object" && window.goldenClockSheet) {
+                  window.goldenClockSheet.drawSisterSprite(
+                    c,
+                    entry.sisterKey,
+                    "idle",
+                    spot.x,
+                    spot.y + 26,
+                    false,
+                    false,
+                    1
+                  );
+                } else if (typeof window.drawAfricanAmericanAvatar === "function") {
+                  window.drawAfricanAmericanAvatar(
+                    spot.x,
+                    spot.y,
+                    false,
+                    spot.name,
+                    entry.outfit,
+                    1
+                  );
+                }
+              });
+            }
           }
-        }
-        return origFloating.apply(this, arguments);
+        } catch (e) {}
+
+        return res;
       };
 
       yazooReunionState.stationHooked = true;
@@ -968,7 +981,7 @@
   }
   // --- End Golden Tree Time-Warp & Yazoo City Family Reunion System ---
 
-  // --- Fannie May & Her Brothers Selectable Lead Avatar Bridge (Direct Scene Override) ---
+  // --- Fannie May & Her Brothers Selectable Lead Avatar Bridge (Post-Frame Safe Overlay) ---
   function getFannieRosterEntry(charName) {
     return (
       FANNIE_FULL_ROSTER.find(function (c) {
@@ -1036,325 +1049,162 @@
   }
 
   function renderFannieLeadBar() {
-    const panel = document.getElementById("panel-FANNIE");
-    if (!panel) return;
+    try {
+      const panel = document.getElementById("panel-FANNIE");
+      if (!panel) return;
 
-    let bar = document.getElementById("rfl-fannie-leader-bar");
-    if (!bar) {
-      bar = document.createElement("div");
-      bar.id = "rfl-fannie-leader-bar";
-      bar.className =
-        "flex items-center justify-between gap-1.5 bg-slate-950/90 border border-pink-500/35 rounded-lg p-1.5 flex-wrap";
-      const dlg = document.getElementById("fannie-dialogue-box");
-      panel.insertBefore(bar, dlg || null);
-    }
+      let bar = document.getElementById("rfl-fannie-leader-bar");
+      if (!bar) {
+        bar = document.createElement("div");
+        bar.id = "rfl-fannie-leader-bar";
+        bar.className =
+          "flex items-center justify-between gap-1.5 bg-slate-950/90 border border-pink-500/35 rounded-lg p-1.5 flex-wrap";
+        const dlg = document.getElementById("fannie-dialogue-box");
+        panel.insertBefore(bar, dlg || panel.firstChild || null);
+      }
 
-    const activeName = fannieBridgeState.leaderName || "Fannie May";
-    const buttonsHtml = FANNIE_FULL_ROSTER.map(function (member) {
-      const isSelected = member.name === activeName;
-      const cls = isSelected
-        ? "bg-pink-600 border border-pink-200 text-white font-bold px-2 py-1 rounded-lg text-[10px] transition-all shadow-md"
-        : "bg-slate-800 border border-slate-600 text-slate-200 hover:bg-slate-700 font-bold px-2 py-1 rounded-lg text-[10px] transition-all";
-      const safeArg = member.name.replace(/'/g, "\\'");
-      return (
-        '<button type="button" onclick="window.RFLBridge.setFannieLeader(\'' +
-        safeArg +
-        '\')" class="' +
-        cls +
-        '">' +
-        (isSelected ? "👑 " : "") +
-        member.name +
-        "</button>"
-      );
-    }).join("");
+      const activeName = fannieBridgeState.leaderName || "Fannie May";
+      const buttonsHtml = FANNIE_FULL_ROSTER.map(function (member) {
+        const isSelected = member.name === activeName;
+        const cls = isSelected
+          ? "bg-pink-600 border border-pink-200 text-white font-bold px-2 py-1 rounded-lg text-[10px] transition-all shadow-md"
+          : "bg-slate-800 border border-slate-600 text-slate-200 hover:bg-slate-700 font-bold px-2 py-1 rounded-lg text-[10px] transition-all";
+        const safeArg = member.name.replace(/'/g, "\\'");
+        return (
+          '<button type="button" onclick="window.RFLBridge.setFannieLeader(\'' +
+          safeArg +
+          '\')" class="' +
+          cls +
+          '">' +
+          (isSelected ? "👑 " : "") +
+          member.name +
+          "</button>"
+        );
+      }).join("");
 
-    const modeText = fannieBridgeState.soloControl
-      ? "🧍 Control: Independent"
-      : "👯 Control: Group Follow";
+      const modeText = fannieBridgeState.soloControl
+        ? "🧍 Control: Independent"
+        : "👯 Control: Group Follow";
 
-    bar.innerHTML =
-      '<span class="text-[10px] font-bold text-pink-300 px-1">🧍 Lead Avatar:</span>' +
-      '<div class="flex gap-1 flex-wrap items-center">' +
-      buttonsHtml +
-      '<button type="button" id="rfl-fannie-solo-btn" class="bg-purple-900 hover:bg-purple-800 border border-purple-400/50 text-purple-100 font-bold px-2 py-1 rounded-lg text-[10px] transition-all">' +
-      modeText +
-      "</button>" +
-      "</div>";
+      bar.innerHTML =
+        '<span class="text-[10px] font-bold text-pink-300 px-1">🧍 Lead Avatar:</span>' +
+        '<div class="flex gap-1 flex-wrap items-center">' +
+        buttonsHtml +
+        '<button type="button" id="rfl-fannie-solo-btn" class="bg-purple-900 hover:bg-purple-800 border border-purple-400/50 text-purple-100 font-bold px-2 py-1 rounded-lg text-[10px] transition-all">' +
+        modeText +
+        "</button>" +
+        "</div>";
 
-    const soloBtn = document.getElementById("rfl-fannie-solo-btn");
-    if (soloBtn) {
-      soloBtn.onclick = toggleFannieLeadMode;
-    }
+      const soloBtn = document.getElementById("rfl-fannie-solo-btn");
+      if (soloBtn) {
+        soloBtn.onclick = toggleFannieLeadMode;
+      }
+    } catch (e) {}
   }
 
   function installFannieLeadAvatarBridge() {
     renderFannieLeadBar();
 
-    function wrapFannieScene() {
+    function hookAfterFrameDraw() {
       if (fannieBridgeState.canvasHooked) return true;
-      if (typeof window.drawFannieRescueScene !== "function") return false;
+      if (typeof window.updateAndDrawFloatingLabels !== "function") return false;
 
-      window.drawFannieRescueScene = function () {
-        if (
-          typeof window.fannieState !== "object" ||
-          !window.fannieState ||
-          typeof window.ctx !== "object" ||
-          !window.ctx ||
-          typeof window.canvas !== "object" ||
-          !window.canvas
-        ) {
-          return;
-        }
+      const origDrawLabels = window.updateAndDrawFloatingLabels;
+      window.updateAndDrawFloatingLabels = function () {
+        const res = origDrawLabels.apply(this, arguments);
 
-        const c = window.ctx;
-        const cvs = window.canvas;
-        const fs = window.fannieState;
-        const k = window.keys || {};
-
-        let isMoving = false;
-        if (k.left) {
-          fs.x = Math.max(40, fs.x - 3.3);
-          fs.facing = -1;
-          isMoving = true;
-        }
-        if (k.right) {
-          fs.x = Math.min(435, fs.x + 3.3);
-          fs.facing = 1;
-          isMoving = true;
-        }
-
-        if (!isMoving && fs.targetX !== null) {
-          const diff = fs.targetX - fs.x;
-          if (Math.abs(diff) > 3) {
-            fs.x += Math.sign(diff) * 3.4;
-            fs.facing = Math.sign(diff) || fs.facing;
-            isMoving = true;
-          } else {
-            fs.x = fs.targetX;
-            fs.targetX = null;
-          }
-        }
-
-        const groundY = 192;
-        const era =
-          typeof window.getFannieChapterDisplay === "function"
-            ? window.getFannieChapterDisplay()
-            : {
-                sky: ["#38bdf8", "#bae6fd"],
-                ground: "#15803d",
-                itemType: "log"
-              };
-
-        const skyGrad = c.createLinearGradient(0, 0, 0, groundY);
-        skyGrad.addColorStop(0, era.sky[0]);
-        skyGrad.addColorStop(1, era.sky[1]);
-        c.fillStyle = skyGrad;
-        c.fillRect(0, 0, cvs.width, cvs.height);
-
-        const isNight = era.sky[0] === "#090d16";
-
-        c.fillStyle = isNight ? "rgba(15, 23, 42, 0.55)" : "rgba(20, 83, 45, 0.25)";
-        c.beginPath();
-        c.moveTo(0, groundY);
-        c.quadraticCurveTo(120, 125, 250, 165);
-        c.quadraticCurveTo(375, 120, 480, 155);
-        c.lineTo(480, groundY);
-        c.closePath();
-        c.fill();
-
-        c.fillStyle = isNight ? "rgba(15, 23, 42, 0.72)" : "rgba(6, 78, 59, 0.45)";
-        for (let px = 14; px < 470; px += 44) {
-          c.beginPath();
-          c.moveTo(px - 18, groundY);
-          c.lineTo(px, 114);
-          c.lineTo(px + 18, groundY);
-          c.closePath();
-          c.fill();
-        }
-
-        if (isNight) {
-          c.fillStyle = "#fef08a";
-          for (let s = 0; s < 16; s++) {
-            const sx = 30 + s * 29;
-            const sy = 22 + (s % 3) * 17;
-            c.beginPath();
-            c.arc(sx, sy, 1.8, 0, Math.PI * 2);
-            c.fill();
-          }
-        } else {
-          c.save();
-          c.fillStyle = "#fef9c3";
-          c.shadowColor = "#fde047";
-          c.shadowBlur = 24;
-          c.beginPath();
-          c.arc(415, 42, 18, 0, Math.PI * 2);
-          c.fill();
-          c.restore();
-          if (typeof window.drawSunbeams === "function") {
-            window.drawSunbeams(415, 42, "rgba(254, 249, 195, 0.14)");
-          }
-        }
-
-        if ((fs.barnBuilt || fs.logs > 0) && typeof window.drawWoodTexture === "function") {
-          window.drawWoodTexture(c, 342, 108, 104, groundY - 108);
-          c.fillStyle = "#7c2d12";
-          c.beginPath();
-          c.moveTo(330, 108);
-          c.lineTo(394, 64);
-          c.lineTo(458, 108);
-          c.closePath();
-          c.fill();
-          c.strokeStyle = "#fef08a";
-          c.lineWidth = 1.5;
-          c.strokeRect(378, 140, 32, groundY - 140);
-          c.beginPath();
-          c.moveTo(378, 140);
-          c.lineTo(410, groundY);
-          c.moveTo(410, 140);
-          c.lineTo(378, groundY);
-          c.stroke();
-        }
-
-        const groundGrad = c.createLinearGradient(0, groundY, 0, cvs.height);
-        groundGrad.addColorStop(0, era.ground);
-        groundGrad.addColorStop(1, "#022c22");
-        c.fillStyle = groundGrad;
-        c.fillRect(0, groundY, cvs.width, cvs.height - groundY);
-
-        c.fillStyle = "rgba(146, 64, 14, 0.35)";
-        c.fillRect(0, 232, cvs.width, 26);
-
-        if (typeof window.drawGroundedDNAEmblem === "function") {
-          window.drawGroundedDNAEmblem(204, groundY, 72, 90);
-        }
-
-        c.font = "24px sans-serif";
-        c.textAlign = "center";
-        c.fillText("🐎", 62, groundY - 4);
-        c.fillText("🐄", 108, groundY - 4);
-
-        const activeType = era.itemType;
-        const pulse = Math.sin(Date.now() * 0.008) * 3;
-        let nearItemPrompt = null;
-
-        (fs.items || []).forEach(function (item) {
-          if (item.collected || item.type !== activeType) return;
-          const isNear = Math.abs(fs.x - item.x) < 52;
-          if (isNear) nearItemPrompt = item;
-
-          c.save();
-          c.strokeStyle = isNear ? "#fef08a" : "rgba(254, 240, 138, 0.65)";
-          c.lineWidth = isNear ? 3 : 1.8;
-          c.beginPath();
-          c.arc(item.x, 218, 22 + (isNear ? pulse : 0), 0, Math.PI * 2);
-          c.stroke();
-          c.restore();
-
-          if (item.type === "log") {
-            c.fillStyle = "#92400e";
-            c.strokeStyle = "#fef08a";
-            c.lineWidth = 1.5;
-            c.beginPath();
-            c.roundRect(item.x - 15, 211, 30, 14, 4);
-            c.fill();
-            c.stroke();
-          } else if (item.type === "hay") {
-            c.fillStyle = "#facc15";
-            c.strokeStyle = "#a16207";
-            c.beginPath();
-            c.roundRect(item.x - 14, 210, 28, 16, 4);
-            c.fill();
-            c.stroke();
-          } else if (item.type === "water") {
-            c.fillStyle = "#38bdf8";
-            c.strokeStyle = "#e0f2fe";
-            c.beginPath();
-            c.arc(item.x, 218, 11, 0, Math.PI * 2);
-            c.fill();
-            c.stroke();
-          }
-        });
-
-        if (typeof window.drawAmbientMotes === "function") {
-          window.drawAmbientMotes("rgba(254, 240, 138, 0.45)");
-        }
-
-        if (nearItemPrompt) {
-          c.fillStyle = "rgba(2, 6, 23, 0.9)";
-          c.strokeStyle = "#f472b6";
-          c.lineWidth = 1.5;
-          c.beginPath();
-          c.roundRect(145, 10, 190, 24, 8);
-          c.fill();
-          c.stroke();
-          c.fillStyle = "#fbcfe8";
-          c.font = "bold 10px sans-serif";
-          c.textAlign = "center";
-          c.fillText("✨ Tap Gather / Rescue!", 240, 25);
-        }
-
-        if (typeof window.drawAfricanAmericanAvatar === "function") {
-          const chosen = fannieBridgeState.leaderName || "Fannie May";
-          const leadEntry = getFannieRosterEntry(chosen);
-
-          const rawCast = ["Fannie May"].concat(
-            Array.isArray(fs.activeBrothers) ? fs.activeBrothers : ["Aaron", "James"]
-          );
-          const uniqueCast = [];
-          rawCast.forEach(function (name) {
-            if (name && name !== "T.P. Mitchell" && uniqueCast.indexOf(name) === -1) {
-              uniqueCast.push(name);
-            }
-          });
-          if (uniqueCast.indexOf(leadEntry.name) === -1) {
-            uniqueCast.push(leadEntry.name);
-          }
-
-          const companions = uniqueCast.filter(function (n) {
-            return n !== leadEntry.name;
-          });
-
-          const pastureSpots = [72, 185, 295, 385, 435];
-          let spotIdx = 0;
-
-          companions.forEach(function (personName) {
-            const pEntry = getFannieRosterEntry(personName);
-            let cx = pastureSpots[spotIdx % pastureSpots.length];
-            spotIdx++;
-
-            if (Math.abs(cx - fs.x) < 64) {
-              cx = fs.x < 240 ? Math.min(430, fs.x + 88 + spotIdx * 36) : Math.max(50, fs.x - 88 - spotIdx * 36);
-            }
-
-            const compMoving = !fannieBridgeState.soloControl && isMoving;
-            window.drawAfricanAmericanAvatar(
-              cx,
-              226,
-              compMoving,
-              pEntry.name,
-              pEntry.outfit,
-              fs.facing
+        try {
+          if (
+            typeof window.game === "object" &&
+            window.game &&
+            window.game.portal === "FANNIE" &&
+            typeof window.fannieState === "object" &&
+            window.fannieState &&
+            typeof window.ctx === "object" &&
+            window.ctx &&
+            typeof window.drawAfricanAmericanAvatar === "function"
+          ) {
+            const c = window.ctx;
+            const fs = window.fannieState;
+            const chosen = fannieBridgeState.leaderName || "Fannie May";
+            const leadEntry = getFannieRosterEntry(chosen);
+            const leadX = typeof fs.x === "number" ? fs.x : 110;
+            const facing = fs.facing || 1;
+            const isMoving = Boolean(
+              (window.keys && (window.keys.left || window.keys.right)) || fs.targetX !== null
             );
-          });
 
-          window.drawAfricanAmericanAvatar(
-            fs.x,
-            226,
-            isMoving,
-            "👑 " + leadEntry.name,
-            leadEntry.outfit,
-            fs.facing
-          );
-        }
+            // Cleanly clear the character pasture strip before drawing separated cast
+            c.save();
+            c.fillStyle = "rgba(20, 83, 45, 0.92)";
+            c.fillRect(0, 214, 480, 44);
+            c.fillStyle = "rgba(146, 64, 14, 0.35)";
+            c.fillRect(0, 232, 480, 26);
+            c.restore();
+
+            const rawCast = ["Fannie May"].concat(
+              Array.isArray(fs.activeBrothers) ? fs.activeBrothers : ["Aaron", "James"]
+            );
+            const uniqueCast = [];
+            rawCast.forEach(function (name) {
+              if (name && name !== "T.P. Mitchell" && uniqueCast.indexOf(name) === -1) {
+                uniqueCast.push(name);
+              }
+            });
+            if (uniqueCast.indexOf(leadEntry.name) === -1) {
+              uniqueCast.push(leadEntry.name);
+            }
+
+            const companions = uniqueCast.filter(function (n) {
+              return n !== leadEntry.name;
+            });
+
+            const pastureSpots = [72, 185, 295, 385, 435];
+            let spotIdx = 0;
+
+            companions.forEach(function (personName) {
+              const pEntry = getFannieRosterEntry(personName);
+              let cx = pastureSpots[spotIdx % pastureSpots.length];
+              spotIdx++;
+
+              if (Math.abs(cx - leadX) < 64) {
+                cx =
+                  leadX < 240
+                    ? Math.min(430, leadX + 88 + spotIdx * 36)
+                    : Math.max(50, leadX - 88 - spotIdx * 36);
+              }
+
+              window.drawAfricanAmericanAvatar(
+                cx,
+                226,
+                !fannieBridgeState.soloControl && isMoving,
+                pEntry.name,
+                pEntry.outfit,
+                facing
+              );
+            });
+
+            window.drawAfricanAmericanAvatar(
+              leadX,
+              226,
+              isMoving,
+              "👑 " + leadEntry.name,
+              leadEntry.outfit,
+              facing
+            );
+          }
+        } catch (err) {}
+
+        return res;
       };
 
       fannieBridgeState.canvasHooked = true;
       return true;
     }
 
-    if (!wrapFannieScene()) {
+    if (!hookAfterFrameDraw()) {
       const iv = setInterval(function () {
-        if (wrapFannieScene()) clearInterval(iv);
+        if (hookAfterFrameDraw()) clearInterval(iv);
       }, 250);
       setTimeout(function () {
         clearInterval(iv);
@@ -1363,8 +1213,9 @@
 
     const observer = new MutationObserver(function () {
       const panel = document.getElementById("panel-FANNIE");
-      if (panel && !panel.classList.contains("hidden") && !document.getElementById("rfl-fannie-leader-bar")) {
+      if (panel && !panel.classList.contains("hidden")) {
         renderFannieLeadBar();
+        injectGoldenTreeWarpButtons();
       }
     });
     if (document.body) {
@@ -3360,7 +3211,7 @@
 
   window.navigateHubRoute = navigateHubRoute;
   window.RFLBridge = {
-    version: "3.18.1",
+    version: "3.18.2",
     getRootPrefix: getRootPrefix,
     navigate: navigateHubRoute,
     syncWallet: syncBridgeWallet,
