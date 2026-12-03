@@ -16,6 +16,58 @@
     { id: "tweeetMarie", label: "Tweeet Marie", row: 2, baseRatio: 0.78 }
   ];
 
+  // --- FANNIE MAY & HER BROTHERS LEAD ROSTER & FAMILY LORE PROMPTS ---
+  const FANNIE_FULL_ROSTER = [
+    {
+      name: "Fannie May",
+      outfit: "#db2777",
+      role: "Lead Explorer",
+      line: "Fannie May: 'Stay sharp, brothers—together we keep the Mitchell & Wright trail strong!'"
+    },
+    {
+      name: "Aaron",
+      outfit: "#2563eb",
+      role: "Keeper of Maps",
+      line: "Uncle Aaron: 'I've got the landmarks mapped out, sister—let's gather these supplies steady and true!'"
+    },
+    {
+      name: "James",
+      outfit: "#059669",
+      role: "Big Brother & Builder",
+      line: "Uncle James: 'I'll take the lead on the trail and help you carry the heavy timber, Fannie May!'"
+    },
+    {
+      name: "Johnny",
+      outfit: "#d97706",
+      role: "Swift Scout",
+      line: "Uncle Johnny: 'I'll scout ahead along the creek and gather every bundle for the homestead!'"
+    },
+    {
+      name: "William",
+      outfit: "#7c3aed",
+      role: "Steady Trail Brother",
+      line: "Uncle William: 'Right behind you, sister—when family works together, no chore is too big!'"
+    },
+    {
+      name: "Little Bit",
+      outfit: "#db2777",
+      role: "Sharp-Eyed Scout",
+      line: "Little Bit: 'Nothing gets past my eyes—I'll help spot every supply along the path!'"
+    },
+    {
+      name: "Bear",
+      outfit: "#0284c7",
+      role: "Trail Protector",
+      line: "Uncle Bear: 'I've got the heavy lifting covered—lead the way and we'll get the barn stocked!'"
+    }
+  ];
+
+  const fannieBridgeState = {
+    leaderName: "Fannie May",
+    soloControl: false,
+    canvasHooked: false
+  };
+
   const CUSTOM_SPRITE_FILES = {
     detroit: "marcus-prime-313-helix.png",
     wakan: "wakan-sub-side-helix.png",
@@ -194,14 +246,49 @@
     }
   };
 
-  const SLICK_BANTER_LINES = [
-    "Marcus Prime (313): 'Yeah, cousin, you know how we roll—Detroit versus everybody!'",
-    "Wakan (Trench): 'Haha, man they chasing ghosts down Woodward! Stay out of danger, cousin. We got your back.'",
-    "Marcus Prime (313): 'Let 'em try to box the '313 in—that dome hits different.'",
-    "Wakan (Trench): 'Haha, even down in the deep trench I can hear your tires sparking! Keep pushing, cousin.'",
-    "Marcus Prime (313): 'Woodward grid is wide open when you clear the lane right.'",
-    "Wakan (Trench): 'Don't blink on them red gates, cousin—laughing at 'em is way easier when you miss the wall!'"
+  // --- BACK-AND-FORTH COUSIN JOKES & BANTER (MARCUS PRIME <-> WAKAN) ---
+  const COUSIN_JOKE_EXCHANGES = [
+    [
+      "Wakan (Trench): 'Checking in on you, cousin.'",
+      "Marcus Prime (313): 'Yeah, cousin, you know it's Detroit versus everybody—and we still got time to crack jokes while we do it!'"
+    ],
+    [
+      "Marcus Prime (313): 'Aye Wakan, why don't the Syndicate bots ever win a race down Woodward?'",
+      "Wakan (Trench): 'Haha, I don't know, cousin—why?'",
+      "Marcus Prime (313): 'Because they keep trying to drift on square tires!'"
+    ],
+    [
+      "Wakan (Trench): 'Checking in on you, cousin! How's the heat up on the grid?'",
+      "Marcus Prime (313): 'Hotter than Aunt Zelma's Sunday skillet—don't drop no cornbread on my hood!'"
+    ],
+    [
+      "Marcus Prime (313): 'Yo Wakan, what did the submarine say to the deep ocean trench?'",
+      "Wakan (Trench): 'Man, here we go... what did it say, cousin?'",
+      "Marcus Prime (313): 'Nothing, it just gave it a wave!'"
+    ],
+    [
+      "Wakan (Trench): 'Checking in on you, cousin! Man they chasing ghosts down Woodward—stay out of danger, we got your back.'",
+      "Marcus Prime (313): 'Always, cousin—let 'em try to box the '313 in, that dome hits different!'"
+    ],
+    [
+      "Marcus Prime (313): 'Hey Wakan, why did Chrono-Lock bring a ladder to the Citadel?'",
+      "Wakan (Trench): 'Haha, why, cousin?'",
+      "Marcus Prime (313): 'Because he heard the Marrow points were going through the roof!'"
+    ]
   ];
+
+  const SLICK_BANTER_LINES = COUSIN_JOKE_EXCHANGES.reduce(function (acc, pair) {
+    return acc.concat(pair);
+  }, []);
+
+  let cousinBanterStep = 0;
+
+  function getNextCousinJokeLine() {
+    const line = SLICK_BANTER_LINES[cousinBanterStep % SLICK_BANTER_LINES.length];
+    cousinBanterStep++;
+    injectSlickBanterIntoWalkieBox(line);
+    return line;
+  }
 
   const marcusShieldState = {
     activeUntil: 0,
@@ -383,7 +470,6 @@
   }
 
   function renderGoldenClockRosterOverlay() {
-    // Always remove the secondary overlay canvas & pad so the main game canvas renders only 1 set of sisters
     removeGoldenClockOverlay();
     if (isGoldenClockContextActive()) {
       initGoldenClockSprites();
@@ -402,6 +488,205 @@
     }
   }
   // --- End Golden Clock Sprite Integration ---
+
+  // --- Fannie May & Her Brothers Selectable Lead Avatar Bridge ---
+  function getFannieRosterEntry(charName) {
+    return (
+      FANNIE_FULL_ROSTER.find(function (c) {
+        return c.name.toLowerCase() === String(charName || "").toLowerCase();
+      }) || FANNIE_FULL_ROSTER[0]
+    );
+  }
+
+  function setFannieLeadAvatar(charName, speakChoice) {
+    const entry = getFannieRosterEntry(charName);
+    fannieBridgeState.leaderName = entry.name;
+
+    if (typeof window.fannieState === "object" && window.fannieState !== null) {
+      window.fannieState.leaderName = entry.name;
+      window.fannieState.soloControl = fannieBridgeState.soloControl;
+      window.fannieState.targetX = null;
+
+      if (
+        entry.name !== "Fannie May" &&
+        Array.isArray(window.fannieState.activeBrothers) &&
+        window.fannieState.activeBrothers.indexOf(entry.name) === -1
+      ) {
+        window.fannieState.activeBrothers = [entry.name].concat(
+          window.fannieState.activeBrothers.slice(0, 2)
+        );
+        window.fannieState.brotherOutfits = [entry.outfit].concat(
+          window.fannieState.brotherOutfits || ["#2563eb", "#059669"]
+        );
+      }
+
+      window.fannieState.dialogue = entry.line;
+      const dlgBox = document.getElementById("fannie-dialogue-box");
+      if (dlgBox) dlgBox.innerText = entry.line;
+    }
+
+    if (speakChoice !== false && typeof window.sayVoice === "function") {
+      try {
+        window.sayVoice(entry.name + " selected to lead!");
+      } catch (e) {}
+    }
+
+    renderFannieLeadBar();
+
+    try {
+      window.dispatchEvent(
+        new CustomEvent("rflFannieLeaderChanged", {
+          detail: {
+            leader: entry.name,
+            role: entry.role,
+            soloControl: fannieBridgeState.soloControl
+          }
+        })
+      );
+    } catch (e) {}
+
+    return entry;
+  }
+
+  function toggleFannieLeadMode() {
+    fannieBridgeState.soloControl = !fannieBridgeState.soloControl;
+    if (typeof window.fannieState === "object" && window.fannieState !== null) {
+      window.fannieState.soloControl = fannieBridgeState.soloControl;
+    }
+    renderFannieLeadBar();
+  }
+
+  function renderFannieLeadBar() {
+    const panel = document.getElementById("panel-FANNIE");
+    if (!panel) return;
+
+    let bar = document.getElementById("rfl-fannie-leader-bar");
+    if (!bar) {
+      bar = document.createElement("div");
+      bar.id = "rfl-fannie-leader-bar";
+      bar.className =
+        "flex items-center justify-between gap-1.5 bg-slate-950/90 border border-pink-500/35 rounded-lg p-1.5 flex-wrap";
+      const dlg = document.getElementById("fannie-dialogue-box");
+      panel.insertBefore(bar, dlg || null);
+    }
+
+    const activeName = fannieBridgeState.leaderName || "Fannie May";
+    const buttonsHtml = FANNIE_FULL_ROSTER.map(function (member) {
+      const isSelected = member.name === activeName;
+      const cls = isSelected
+        ? "bg-pink-600 border border-pink-200 text-white font-bold px-2 py-1 rounded-lg text-[10px] transition-all shadow-md"
+        : "bg-slate-800 border border-slate-600 text-slate-200 hover:bg-slate-700 font-bold px-2 py-1 rounded-lg text-[10px] transition-all";
+      const safeArg = member.name.replace(/'/g, "\\'");
+      return (
+        '<button type="button" onclick="window.RFLBridge.setFannieLeader(\'' +
+        safeArg +
+        '\')" class="' +
+        cls +
+        '">' +
+        (isSelected ? "👑 " : "") +
+        member.name +
+        "</button>"
+      );
+    }).join("");
+
+    const modeText = fannieBridgeState.soloControl
+      ? "🧍 Control: Independent"
+      : "👯 Control: Group Follow";
+
+    bar.innerHTML =
+      '<span class="text-[10px] font-bold text-pink-300 px-1">🧍 Lead Avatar:</span>' +
+      '<div class="flex gap-1 flex-wrap items-center">' +
+      buttonsHtml +
+      '<button type="button" id="rfl-fannie-solo-btn" class="bg-purple-900 hover:bg-purple-800 border border-purple-400/50 text-purple-100 font-bold px-2 py-1 rounded-lg text-[10px] transition-all">' +
+      modeText +
+      "</button>" +
+      "</div>";
+
+    const soloBtn = document.getElementById("rfl-fannie-solo-btn");
+    if (soloBtn) {
+      soloBtn.onclick = toggleFannieLeadMode;
+    }
+  }
+
+  function installFannieLeadAvatarBridge() {
+    renderFannieLeadBar();
+
+    function wrapAvatarRenderer() {
+      if (fannieBridgeState.canvasHooked) return true;
+      if (typeof window.drawAfricanAmericanAvatar !== "function") return false;
+
+      const origDraw = window.drawAfricanAmericanAvatar;
+      window.drawAfricanAmericanAvatar = function (x, y, isMoving, label, outfitColor, facingDir) {
+        if (
+          typeof window.game === "object" &&
+          window.game &&
+          window.game.portal === "FANNIE" &&
+          typeof window.fannieState === "object" &&
+          window.fannieState
+        ) {
+          const chosen = fannieBridgeState.leaderName || "Fannie May";
+          const cleanLabel = String(label || "").replace("👑 ", "");
+
+          if (chosen !== "Fannie May") {
+            const chosenEntry = getFannieRosterEntry(chosen);
+            if (cleanLabel === "Fannie May") {
+              return origDraw.call(
+                this,
+                x,
+                y,
+                isMoving,
+                "👑 " + chosenEntry.name,
+                chosenEntry.outfit,
+                facingDir
+              );
+            }
+            if (cleanLabel === chosenEntry.name) {
+              return origDraw.call(
+                this,
+                x,
+                y,
+                fannieBridgeState.soloControl ? false : isMoving,
+                "Fannie May",
+                "#db2777",
+                facingDir
+              );
+            }
+            if (fannieBridgeState.soloControl) {
+              return origDraw.call(this, x, y, false, label, outfitColor, facingDir);
+            }
+          } else if (cleanLabel === "Fannie May") {
+            return origDraw.call(this, x, y, isMoving, "👑 Fannie May", outfitColor, facingDir);
+          } else if (fannieBridgeState.soloControl) {
+            return origDraw.call(this, x, y, false, label, outfitColor, facingDir);
+          }
+        }
+        return origDraw.call(this, x, y, isMoving, label, outfitColor, facingDir);
+      };
+
+      fannieBridgeState.canvasHooked = true;
+      return true;
+    }
+
+    if (!wrapAvatarRenderer()) {
+      const iv = setInterval(function () {
+        if (wrapAvatarRenderer()) clearInterval(iv);
+      }, 250);
+      setTimeout(function () {
+        clearInterval(iv);
+      }, 8000);
+    }
+
+    const observer = new MutationObserver(function () {
+      const panel = document.getElementById("panel-FANNIE");
+      if (panel && !panel.classList.contains("hidden") && !document.getElementById("rfl-fannie-leader-bar")) {
+        renderFannieLeadBar();
+      }
+    });
+    if (document.body) {
+      observer.observe(document.body, { childList: true, subtree: true, attributes: true });
+    }
+  }
+  // --- End Fannie May & Her Brothers Selectable Lead Avatar Bridge ---
 
   function getWakanEscalationStage() {
     return marcusShieldState.wakanStage;
@@ -731,6 +1016,9 @@
         }
         if (label.indexOf("3. fleet") !== -1) {
           setTimeout(function () { announceSyndicateBoss("fleet", "chrono_lock"); }, 600);
+        }
+        if (label.indexOf("fannie may") !== -1) {
+          setTimeout(renderFannieLeadBar, 80);
         }
       },
       true
@@ -1218,7 +1506,9 @@
         el.children.length === 0 &&
         el.textContent &&
         (el.textContent.indexOf("WALKIE-TALKIE") !== -1 ||
-          el.textContent.indexOf("SOS Relay & Intercom") !== -1)
+          el.textContent.indexOf("SOS Relay & Intercom") !== -1 ||
+          el.textContent.indexOf("Marcus Prime (313):") !== -1 ||
+          el.textContent.indexOf("Wakan (Trench):") !== -1)
       ) {
         el.textContent = lineText;
         break;
@@ -1229,13 +1519,9 @@
   function installBridgeWalkieTalkieGuard() {
     let lastAutoAt = 0;
     let lastLowHullAt = 0;
-    let banterIndex = 0;
 
     function nextBanterLine() {
-      const line = SLICK_BANTER_LINES[banterIndex % SLICK_BANTER_LINES.length];
-      banterIndex++;
-      injectSlickBanterIntoWalkieBox(line);
-      return line;
+      return getNextCousinJokeLine();
     }
 
     function wrapWT() {
@@ -2356,6 +2642,7 @@
   function bootBridgeEnhancements() {
     syncBridgeWallet(0, 0, 0);
     installGoldenClockSpriteHook();
+    installFannieLeadAvatarBridge();
     scanAndEnhanceCanvases();
     injectUpgradeShopUI();
     applyBrawlerLayoutPolish();
@@ -2378,7 +2665,7 @@
 
   window.navigateHubRoute = navigateHubRoute;
   window.RFLBridge = {
-    version: "3.16.6",
+    version: "3.17.1",
     getRootPrefix: getRootPrefix,
     navigate: navigateHubRoute,
     syncWallet: syncBridgeWallet,
@@ -2421,6 +2708,12 @@
     drawSyndicateBoss: drawSyndicateBossCraft,
     getWakanStage: getWakanEscalationStage,
     advanceWakanStage: advanceWakanEscalationStage,
+    nextCousinJoke: getNextCousinJokeLine,
+    setFannieLeader: setFannieLeadAvatar,
+    getFannieLeader: function () {
+      return fannieBridgeState.leaderName;
+    },
+    refreshFannieLeaderBar: renderFannieLeadBar,
     getGoldenClockSpriteSheet: function () {
       initGoldenClockSprites();
       return goldenClockState.cleanedCanvas || goldenClockState.rawImg;
