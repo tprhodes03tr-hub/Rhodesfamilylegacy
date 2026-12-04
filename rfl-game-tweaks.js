@@ -1,7 +1,7 @@
 (function initRFLGameTweaks() {
   "use strict";
 
-  const TWEAKS_VERSION = "1.6.0";
+  const TWEAKS_VERSION = "1.7.1";
   const CYCLE_SPRITE_FILE = "marcus-prime-313-cycle-helix.png";
   const XOCHITL_SPRITE_FILE = "xochitl-solar-striker-helix.png";
 
@@ -11,14 +11,14 @@
       label: "Xochitl (Solar Strike)",
       accent: "#fb7185",
       glow: "#fde047",
-      radio: "Xochitl: 'Solar Flame online—clearing Syndicate heat across Woodward, Marcus!'"
+      radio: "Xochitl: 'Solar Flame riding shotgun beside the 313—let's clear Woodward together!'"
     },
     {
       id: "nenambi",
       label: "Nénambi Prime (Bell Pulse)",
       accent: "#f59e0b",
       glow: "#fef08a",
-      radio: "Nénambi Prime: 'Resonance bell ringing—Syndicate relays disrupted across the 313 grid!'"
+      radio: "Nénambi Prime: 'Resonance bell live alongside you, Marcus—disrupting Syndicate relays!'"
     }
   ];
 
@@ -32,12 +32,13 @@
     boltStartedAt: 0,
     boltDurationMs: 190,
     shockwaveUntil: 0,
-    laneShiftRatio: 0.14,
+    laneShiftRatio: 0.1,
     skidMarks: [],
     lastSkidAt: 0,
     distanceMeters: 0,
     lastTickAt: 0,
-    rideMode: "auto",
+    cycleEscortActive: false,
+    wingmanEscortActive: false,
     wingmanIdx: 0,
     morphFlashUntil: 0,
     cycleImg: null,
@@ -67,37 +68,7 @@
     if (!state.xochitlImg) state.xochitlImg = loadSpriteWithFallback(XOCHITL_SPRITE_FILE);
   }
 
-  function getCurrentStage(now) {
-    if (state.rideMode === "interceptor") return "interceptor";
-    if (state.rideMode === "cycle") return "cycle";
-    if (state.rideMode === "wingman") return "wingman";
-
-    if (now < state.boostUntil && state.distanceMeters >= 2000) return "wingman";
-    if (state.distanceMeters >= 2000) return "wingman";
-    if (state.distanceMeters >= 1000) return "cycle";
-    return "interceptor";
-  }
-
-  function setRideMode(mode) {
-    state.rideMode = mode;
-    state.morphFlashUntil = Date.now() + 650;
-    ensureSpritesLoaded();
-    if (mode === "cycle") {
-      state.distanceMeters = Math.max(state.distanceMeters, 1000);
-    } else if (mode === "wingman") {
-      state.distanceMeters = Math.max(state.distanceMeters, 2000);
-    } else if (mode === "interceptor") {
-      state.distanceMeters = 0;
-    }
-    syncRideHudBar();
-  }
-
-  function cycleWingmanAlly() {
-    state.wingmanIdx = (state.wingmanIdx + 1) % WINGMAN_ROSTER.length;
-    state.rideMode = "wingman";
-    state.morphFlashUntil = Date.now() + 650;
-    ensureSpritesLoaded();
-    const ally = WINGMAN_ROSTER[state.wingmanIdx];
+  function injectWalkieLine(text) {
     const nodes = document.querySelectorAll("div,p,span");
     for (let i = 0; i < nodes.length; i++) {
       const el = nodes[i];
@@ -109,16 +80,41 @@
           el.textContent.indexOf("Xochitl:") !== -1 ||
           el.textContent.indexOf("Nénambi Prime:") !== -1)
       ) {
-        el.textContent = ally.radio;
+        el.textContent = text;
         break;
       }
     }
+  }
+
+  function summonCycleAlongsideCar() {
+    ensureSpritesLoaded();
+    state.cycleEscortActive = true;
+    state.morphFlashUntil = Date.now() + 650;
+    injectWalkieLine("Marcus Prime (313): '313 Volt Cycle rolling out alongside the car—double-team lane pressure!'");
+    syncRideHudBar();
+  }
+
+  function summonWingmanAlongsideSquad() {
+    ensureSpritesLoaded();
+    state.wingmanEscortActive = true;
+    state.morphFlashUntil = Date.now() + 650;
+    const ally = WINGMAN_ROSTER[state.wingmanIdx % WINGMAN_ROSTER.length];
+    injectWalkieLine(ally.radio);
+    syncRideHudBar();
+  }
+
+  function cycleWingmanAlly() {
+    ensureSpritesLoaded();
+    state.wingmanEscortActive = true;
+    state.wingmanIdx = (state.wingmanIdx + 1) % WINGMAN_ROSTER.length;
+    state.morphFlashUntil = Date.now() + 650;
+    const ally = WINGMAN_ROSTER[state.wingmanIdx];
+    injectWalkieLine(ally.radio);
     syncRideHudBar();
   }
 
   function steerCar(dirSign) {
-    const step = getCurrentStage(Date.now()) === "cycle" ? 0.1 : 0.09;
-    state.laneShiftRatio = Math.max(-0.24, Math.min(0.24, state.laneShiftRatio + dirSign * step));
+    state.laneShiftRatio = Math.max(-0.2, Math.min(0.2, state.laneShiftRatio + dirSign * 0.08));
   }
 
   function triggerLaunchFishtail(fullLaunch) {
@@ -126,6 +122,8 @@
     if (fullLaunch) {
       state.launchStartedAt = now;
       state.distanceMeters = 0;
+      state.cycleEscortActive = false;
+      state.wingmanEscortActive = false;
     }
     state.boostUntil = Math.max(state.boostUntil, now + 1300);
   }
@@ -211,52 +209,66 @@
     ctx.stroke();
   }
 
-  function drawWingmanCraft(ctx, ally, x, y, w, h) {
+  function drawTwinThrusters(ctx, x, y, angle, now, isBoosting, scale) {
+    const s = scale || 1;
+    const plumeLen = ((isBoosting ? 28 : 16) + Math.sin(now * 0.04) * 4) * s;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+
+    [-7 * s, 7 * s].forEach(function (ox) {
+      const grad = ctx.createLinearGradient(ox, 16 * s, ox, 16 * s + plumeLen);
+      grad.addColorStop(0, "rgba(255, 255, 255, 0.95)");
+      grad.addColorStop(0.35, "rgba(56, 189, 248, 0.88)");
+      grad.addColorStop(1, "transparent");
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(ox - 4 * s, 16 * s);
+      ctx.quadraticCurveTo(ox, 16 * s + plumeLen * 1.15, ox + 4 * s, 16 * s);
+      ctx.closePath();
+      ctx.fill();
+    });
+
+    ctx.restore();
+  }
+
+  function drawWingmanEscort(ctx, ally, x, y, w, h) {
     if (ally.id === "xochitl" && state.xochitlImg && state.xochitlImg.complete && state.xochitlImg.naturalWidth > 0) {
       ctx.save();
-      const aura = ctx.createRadialGradient(x, y, 4, x, y, w * 0.78);
-      aura.addColorStop(0, "rgba(251, 146, 60, 0.45)");
+      const aura = ctx.createRadialGradient(x, y, 4, x, y, w * 0.72);
+      aura.addColorStop(0, "rgba(251, 146, 60, 0.42)");
       aura.addColorStop(1, "transparent");
       ctx.fillStyle = aura;
       ctx.beginPath();
-      ctx.arc(x, y, w * 0.78, 0, Math.PI * 2);
+      ctx.arc(x, y, w * 0.72, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.drawImage(state.xochitlImg, x - w * 0.52, y - h * 0.56, w * 1.04, h * 1.12);
+      ctx.drawImage(state.xochitlImg, x - w * 0.46, y - h * 0.5, w * 0.92, h);
       ctx.restore();
       return;
     }
 
     ctx.save();
-    ctx.lineJoin = "round";
-    ctx.lineCap = "round";
-
-    const aura = ctx.createRadialGradient(x, y, 4, x, y, w * 0.85);
+    const aura = ctx.createRadialGradient(x, y, 4, x, y, w * 0.75);
     aura.addColorStop(0, ally.glow + "55");
     aura.addColorStop(1, "transparent");
     ctx.fillStyle = aura;
     ctx.beginPath();
-    ctx.arc(x, y, w * 0.85, 0, Math.PI * 2);
+    ctx.arc(x, y, w * 0.75, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.fillStyle = "#0f172a";
     ctx.strokeStyle = ally.accent;
-    ctx.lineWidth = 2.2;
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(x, y - h * 0.52);
-    ctx.lineTo(x + w * 0.44, y + h * 0.16);
-    ctx.lineTo(x + w * 0.3, y + h * 0.48);
-    ctx.lineTo(x - w * 0.3, y + h * 0.48);
-    ctx.lineTo(x - w * 0.44, y + h * 0.16);
+    ctx.moveTo(x, y - h * 0.48);
+    ctx.lineTo(x + w * 0.4, y + h * 0.14);
+    ctx.lineTo(x + w * 0.28, y + h * 0.44);
+    ctx.lineTo(x - w * 0.28, y + h * 0.44);
+    ctx.lineTo(x - w * 0.4, y + h * 0.14);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
-
-    ctx.fillStyle = ally.glow;
-    ctx.beginPath();
-    ctx.arc(x, y - h * 0.05, w * 0.16, 0, Math.PI * 2);
-    ctx.fill();
-
     ctx.restore();
   }
 
@@ -275,12 +287,13 @@
         window.RFLBridge.isTurboActive &&
         window.RFLBridge.isTurboActive());
 
-    const prevStage = getCurrentStage(now);
+    const prevDist = state.distanceMeters;
     state.distanceMeters += dtSec * (isBoosting ? 185 : 95);
-    const stage = getCurrentStage(now);
-    if (stage !== prevStage) {
-      state.morphFlashUntil = now + 650;
-      syncRideHudBar();
+    if (prevDist < 1000 && state.distanceMeters >= 1000 && !state.cycleEscortActive) {
+      summonCycleAlongsideCar();
+    }
+    if (prevDist < 2000 && state.distanceMeters >= 2000 && !state.wingmanEscortActive) {
+      summonWingmanAlongsideSquad();
     }
 
     const w = canvas.width || 360;
@@ -295,6 +308,12 @@
 
     const carX = w * (0.5 + state.laneShiftRatio);
     const carY = h * 0.72;
+    const cycleW = 52;
+    const cycleH = 82;
+    const cycleX = Math.max(w * 0.22, carX - 54);
+    const cycleY = carY + 8;
+    const wingmanX = Math.min(w * 0.78, carX + 54);
+    const wingmanY = carY - 12;
 
     const launchT = isLaunching ? launchElapsed / state.launchDurationMs : 1;
     const fishtailAngle = isLaunching
@@ -304,17 +323,17 @@
       ? Math.sin(launchT * Math.PI * 3) * (1 - launchT) * 10
       : 0;
 
-    if ((isLaunching || isBoosting) && now - state.lastSkidAt > 40) {
+    if ((isLaunching || isBoosting || state.cycleEscortActive) && now - state.lastSkidAt > 42) {
       state.lastSkidAt = now;
-      const spread = stage === "cycle" ? 5 : 10;
       state.skidMarks.push({
         x: carX + fishtailOffsetX,
         y: carY + 22,
+        cycleX: cycleX,
+        cycleY: cycleY + cycleH * 0.34,
         alpha: 0.45,
-        spread: spread,
-        cycleWake: stage === "cycle"
+        hasCycle: state.cycleEscortActive
       });
-      if (state.skidMarks.length > 24) {
+      if (state.skidMarks.length > 22) {
         state.skidMarks.shift();
       }
     }
@@ -323,74 +342,85 @@
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
 
+    // 1. Tire Marks & Scaled Co-Op Volt Cycle Wake
     const scrollSpeed = isBoosting ? 7.5 : 3.6;
     for (let i = state.skidMarks.length - 1; i >= 0; i--) {
       const m = state.skidMarks[i];
       m.y += scrollSpeed;
-      m.alpha -= 0.02;
+      m.cycleY += scrollSpeed;
+      m.alpha -= 0.022;
       if (m.alpha <= 0 || m.y > h) {
         state.skidMarks.splice(i, 1);
         continue;
       }
-      ctx.fillStyle = m.cycleWake
-        ? "rgba(168, 85, 247, " + (m.alpha * 0.75).toFixed(3) + ")"
-        : "rgba(9, 13, 22, " + m.alpha.toFixed(3) + ")";
-      ctx.fillRect(m.x - m.spread, m.y, 4, 8);
-      if (!m.cycleWake) {
-        ctx.fillRect(m.x + m.spread - 2, m.y, 4, 8);
+      ctx.fillStyle = "rgba(9, 13, 22, " + m.alpha.toFixed(3) + ")";
+      ctx.fillRect(m.x - 11, m.y, 4, 8);
+      ctx.fillRect(m.x + 7, m.y, 4, 8);
+
+      if (m.hasCycle) {
+        ctx.fillStyle = "rgba(168, 85, 247, " + (m.alpha * 0.85).toFixed(3) + ")";
+        ctx.fillRect(m.cycleX - 3, m.cycleY, 6, 11);
       }
     }
 
-    const activeX = carX + fishtailOffsetX;
-    if (stage === "cycle") {
+    // 2. Scaled-Up Motorcycle Riding Alongside the Car (52x82)
+    if (state.cycleEscortActive) {
+      const weave = Math.sin(now * 0.007) * 5;
       if (state.cycleImg && state.cycleImg.complete && state.cycleImg.naturalWidth > 0) {
         ctx.save();
-        ctx.translate(activeX, carY);
-        ctx.rotate(fishtailAngle);
-        ctx.drawImage(state.cycleImg, -22, -34, 44, 68);
+        ctx.translate(cycleX + weave, cycleY);
+        ctx.rotate(fishtailAngle * 0.7);
+        ctx.drawImage(state.cycleImg, -cycleW * 0.5, -cycleH * 0.5, cycleW, cycleH);
         ctx.restore();
       }
-    } else if (stage === "wingman") {
+      drawTwinThrusters(ctx, cycleX + weave, cycleY + 12, fishtailAngle * 0.7, now, isBoosting, 1.25);
+    }
+
+    // 3. Vanguard Wingman Escort Riding Alongside
+    if (state.wingmanEscortActive) {
       const ally = WINGMAN_ROSTER[state.wingmanIdx % WINGMAN_ROSTER.length];
-      drawWingmanCraft(ctx, ally, activeX, carY, 46, 62);
+      drawWingmanEscort(ctx, ally, wingmanX, wingmanY, 42, 58);
     }
 
-    if (isBoosting || isLaunching || stage === "cycle") {
-      const plumeLen = (isBoosting ? 30 : 18) + Math.sin(now * 0.04) * 5;
-      ctx.save();
-      ctx.translate(activeX, carY);
-      ctx.rotate(fishtailAngle);
-
-      [-9, 9].forEach(function (ox) {
-        const grad = ctx.createLinearGradient(ox, 16, ox, 16 + plumeLen);
-        grad.addColorStop(0, "rgba(255, 255, 255, 0.95)");
-        grad.addColorStop(0.35, "rgba(56, 189, 248, 0.88)");
-        grad.addColorStop(1, "transparent");
-        ctx.fillStyle = grad;
-        ctx.beginPath();
-        ctx.moveTo(ox - 4.5, 16);
-        ctx.quadraticCurveTo(ox, 16 + plumeLen * 1.15, ox + 4.5, 16);
-        ctx.closePath();
-        ctx.fill();
-      });
-
-      ctx.restore();
+    // 4. Car Thrusters
+    if (isBoosting || isLaunching) {
+      drawTwinThrusters(ctx, carX + fishtailOffsetX, carY, fishtailAngle, now, isBoosting, 1);
     }
 
+    // 5. Crisp Forward Lightning Strike on Current Lane
     if (isBolting) {
       const p = boltElapsed / state.boltDurationMs;
       const alpha = Math.max(0, 1 - p);
-      const bx = activeX;
+      const bx = carX + fishtailOffsetX;
       const startY = carY - 26;
       const hitY = Math.max(52, carY - 92);
-      const boltCol =
-        stage === "wingman" && WINGMAN_ROSTER[state.wingmanIdx].id === "xochitl"
-          ? "rgba(251, 113, 133, " + (0.92 * alpha).toFixed(3) + ")"
-          : "rgba(56, 189, 248, " + (0.9 * alpha).toFixed(3) + ")";
 
-      drawCrispBolt(ctx, bx, startY, bx, hitY, 5, 8, boltCol);
+      drawCrispBolt(
+        ctx,
+        bx,
+        startY,
+        bx,
+        hitY,
+        5,
+        8,
+        "rgba(56, 189, 248, " + (0.9 * alpha).toFixed(3) + ")"
+      );
+
+      if (state.cycleEscortActive) {
+        drawCrispBolt(
+          ctx,
+          cycleX,
+          cycleY - cycleH * 0.42,
+          cycleX,
+          Math.max(58, cycleY - 96),
+          4,
+          7,
+          "rgba(192, 132, 252, " + (0.85 * alpha).toFixed(3) + ")"
+        );
+      }
     }
 
+    // 6. Shockwave / Morph Ring Around Car
     if (isShocking || now < state.morphFlashUntil) {
       const wavePulse = 0.8 + 0.2 * Math.sin(now * 0.025);
       const rx = 50 * wavePulse;
@@ -401,7 +431,7 @@
           : "rgba(125, 211, 252, 0.85)";
       ctx.lineWidth = 2.2;
       ctx.beginPath();
-      ctx.ellipse(activeX, carY, rx, ry, fishtailAngle, 0, Math.PI * 2);
+      ctx.ellipse(carX + fishtailOffsetX, carY, rx, ry, fishtailAngle, 0, Math.PI * 2);
       ctx.stroke();
     }
 
@@ -429,33 +459,46 @@
         targetCanvas.parentElement.insertBefore(bar, targetCanvas.nextSibling);
       }
 
-      const stage = getCurrentStage(Date.now());
       const ally = WINGMAN_ROSTER[state.wingmanIdx % WINGMAN_ROSTER.length];
-      const badge =
-        stage === "cycle"
-          ? "🏍️ '313 VOLT CYCLE"
-          : stage === "wingman"
-          ? "⚡ TAG-IN: " + ally.label
+      const squadLabel =
+        state.cycleEscortActive && state.wingmanEscortActive
+          ? "🚗+🏍️+⚡ CAR + CYCLE + " + ally.label
+          : state.cycleEscortActive
+          ? "🚗+🏍️ CAR + '313 VOLT CYCLE"
           : "🚗 '313 INTERCEPTOR";
 
       bar.innerHTML =
         '<span style="color:#fde047">' +
-        badge +
+        squadLabel +
         " • " +
         Math.floor(state.distanceMeters) +
         "m</span>" +
         '<div style="display:flex;gap:4px;flex-wrap:wrap">' +
-        '<button type="button" data-ride="interceptor" style="background:#1e293b;color:#e2e8f0;border:1px solid #475569;border-radius:6px;padding:4px 7px;font-weight:800;cursor:pointer">Car</button>' +
-        '<button type="button" data-ride="cycle" style="background:#311042;color:#e879f9;border:1px solid #a855f7;border-radius:6px;padding:4px 7px;font-weight:800;cursor:pointer">Volt Cycle</button>' +
-        '<button type="button" data-ride="wingman" style="background:#451a03;color:#fde047;border:1px solid #f59e0b;border-radius:6px;padding:4px 7px;font-weight:800;cursor:pointer">Tag-In</button>' +
-        '<button type="button" data-ride="ally" style="background:#082f49;color:#7dd3fc;border:1px solid #38bdf8;border-radius:6px;padding:4px 7px;font-weight:800;cursor:pointer">Next Ally</button>' +
+        '<button type="button" data-squad="cycle" style="background:#311042;color:#e879f9;border:1px solid #a855f7;border-radius:6px;padding:4px 7px;font-weight:800;cursor:pointer">+ Volt Cycle</button>' +
+        '<button type="button" data-squad="wingman" style="background:#451a03;color:#fde047;border:1px solid #f59e0b;border-radius:6px;padding:4px 7px;font-weight:800;cursor:pointer">+ Tag-In</button>' +
+        '<button type="button" data-squad="ally" style="background:#082f49;color:#7dd3fc;border:1px solid #38bdf8;border-radius:6px;padding:4px 7px;font-weight:800;cursor:pointer">Next Ally</button>' +
+        '<button type="button" data-squad="reset" style="background:#1e293b;color:#cbd5e1;border:1px solid #475569;border-radius:6px;padding:4px 7px;font-weight:800;cursor:pointer">Car Only</button>' +
         "</div>";
 
-      bar.querySelectorAll("button[data-ride]").forEach(function (btn) {
+      bar.querySelectorAll("button[data-squad]").forEach(function (btn) {
         btn.onclick = function () {
-          const act = btn.getAttribute("data-ride");
-          if (act === "ally") cycleWingmanAlly();
-          else setRideMode(act);
+          const act = btn.getAttribute("data-squad");
+          if (act === "cycle") {
+            state.cycleEscortActive = !state.cycleEscortActive;
+            if (state.cycleEscortActive) summonCycleAlongsideCar();
+            else syncRideHudBar();
+          } else if (act === "wingman") {
+            state.wingmanEscortActive = !state.wingmanEscortActive;
+            if (state.wingmanEscortActive) summonWingmanAlongsideSquad();
+            else syncRideHudBar();
+          } else if (act === "ally") {
+            cycleWingmanAlly();
+          } else if (act === "reset") {
+            state.cycleEscortActive = false;
+            state.wingmanEscortActive = false;
+            state.distanceMeters = 0;
+            syncRideHudBar();
+          }
         };
       });
     } catch (e) {}
@@ -695,7 +738,8 @@
 
     window.RFLGameTweaks = {
       version: TWEAKS_VERSION,
-      setRideMode: setRideMode,
+      summonCycleAlongsideCar: summonCycleAlongsideCar,
+      summonWingmanAlongsideSquad: summonWingmanAlongsideSquad,
       cycleWingmanAlly: cycleWingmanAlly,
       triggerLaunchFishtail: triggerLaunchFishtail,
       triggerVoltStrike: triggerVoltStrike,
