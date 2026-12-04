@@ -1,9 +1,16 @@
 (function initRFLGameTweaks() {
   "use strict";
 
-  const TWEAKS_VERSION = "2.1.0";
-  const CYCLE_SPRITE_FILE = "marcus-prime-313-cycle-helix.png";
-  const XOCHITL_SPRITE_FILE = "xochitl-solar-striker-helix.png";
+  const TWEAKS_VERSION = "2.2.0";
+
+  const SPRITE_FILES = {
+    cycle: ["marcus-prime-313-cycle-helix.png"],
+    xochitl: ["xochitl-solar-striker-helix.png", "xochitl.png"],
+    zokitoStar: ["zokito-star-interceptor-helix.png"],
+    aminaFlagship: ["1796360523044.png", "amina-zazzau-star-flagship-helix.png", "amina-zazzau.png"],
+    symbioteRig: ["symbiote-trench-rig-helix.png", "sundidata-prime.png", "sundiate.jpg"],
+    nenambiCruiser: ["nenambi-resonance-cruiser-helix.png", "nenambi.png"]
+  };
 
   const SECTOR_CONFIGS = {
     detroit: {
@@ -16,6 +23,7 @@
         primary: {
           id: "primary",
           short: "313 Car",
+          spriteKey: null,
           accent: "#38bdf8",
           glow: "#7dd3fc",
           boltOuter: "rgba(56, 189, 248, 0.9)",
@@ -26,6 +34,7 @@
         fast: {
           id: "fast",
           short: "Volt Cycle",
+          spriteKey: "cycle",
           accent: "#a855f7",
           glow: "#e879f9",
           boltOuter: "rgba(192, 132, 252, 0.92)",
@@ -36,6 +45,7 @@
         heavy1: {
           id: "heavy1",
           short: "Xochitl",
+          spriteKey: "xochitl",
           accent: "#fb7185",
           glow: "#fde047",
           boltOuter: "rgba(251, 146, 60, 0.94)",
@@ -46,6 +56,7 @@
         heavy2: {
           id: "heavy2",
           short: "Zokito",
+          spriteKey: "zokitoStar",
           accent: "#38bdf8",
           glow: "#bae6fd",
           boltOuter: "rgba(14, 165, 233, 0.94)",
@@ -72,6 +83,7 @@
         primary: {
           id: "primary",
           short: "Wakan Sub",
+          spriteKey: null,
           accent: "#2dd4bf",
           glow: "#67e8f9",
           boltOuter: "rgba(45, 212, 191, 0.9)",
@@ -81,30 +93,33 @@
         },
         fast: {
           id: "fast",
-          short: "Hydro Skiff",
-          accent: "#a855f7",
-          glow: "#e879f9",
-          boltOuter: "rgba(192, 132, 252, 0.92)",
-          boltCore: "rgba(240, 171, 252, 0.98)",
+          short: "Nénambi",
+          spriteKey: "nenambiCruiser",
+          accent: "#38bdf8",
+          glow: "#bae6fd",
+          boltOuter: "rgba(56, 189, 248, 0.92)",
+          boltCore: "rgba(255, 255, 255, 0.98)",
           steerStep: 0.095,
-          radio: "Symbiote Prime: 'Fast Hydro-Skiff deployed—threading trench vents at Mach speed!'"
+          radio: "Nénambi Prime: 'Resonance Cruiser cutting through the trench—acoustic sonar waves active!'"
         },
         heavy1: {
           id: "heavy1",
           short: "Symbiote",
+          spriteKey: "symbioteRig",
           accent: "#f59e0b",
           glow: "#fde047",
           boltOuter: "rgba(251, 191, 36, 0.94)",
           boltCore: "rgba(255, 255, 255, 0.98)",
           steerStep: 0.072,
-          radio: "Symbiote Prime (Sundiata): 'Relic Dreadnought taking point—solar-sonic depth charges hot!'"
+          radio: "Symbiote Prime (Sundiata): 'Relic Trench Tow-Rig taking point—solar-sonic depth charges hot!'"
         },
         heavy2: {
           id: "heavy2",
-          short: "Nénambi",
-          accent: "#38bdf8",
-          glow: "#bae6fd",
-          boltOuter: "rgba(56, 189, 248, 0.94)",
+          short: "Nénambi Wing",
+          spriteKey: "nenambiCruiser",
+          accent: "#a855f7",
+          glow: "#e879f9",
+          boltOuter: "rgba(192, 132, 252, 0.94)",
           boltCore: "rgba(255, 255, 255, 0.98)",
           steerStep: 0.074,
           radio: "Nénambi Prime: 'Resonance Cruiser on point—bronze-bell sonar waves shattering Syndicate drills!'"
@@ -128,6 +143,7 @@
         primary: {
           id: "primary",
           short: "Flagship",
+          spriteKey: null,
           accent: "#38bdf8",
           glow: "#fde047",
           boltOuter: "rgba(56, 189, 248, 0.9)",
@@ -138,38 +154,41 @@
         fast: {
           id: "fast",
           short: "Zokito Dart",
-          accent: "#a855f7",
-          glow: "#e879f9",
-          boltOuter: "rgba(192, 132, 252, 0.92)",
-          boltCore: "rgba(240, 171, 252, 0.98)",
+          spriteKey: "zokitoStar",
+          accent: "#38bdf8",
+          glow: "#7dd3fc",
+          boltOuter: "rgba(56, 189, 248, 0.92)",
+          boltCore: "rgba(255, 255, 255, 0.98)",
           steerStep: 0.095,
           radio: "Zokito: 'Interceptor Dart live—cutting through Syndicate fighter screens at hyper-burn!'"
         },
         heavy1: {
           id: "heavy1",
+          short: "Amina Zazzau",
+          spriteKey: "aminaFlagship",
+          accent: "#fbbf24",
+          glow: "#fef08a",
+          boltOuter: "rgba(251, 191, 36, 0.94)",
+          boltCore: "rgba(255, 255, 255, 0.98)",
+          steerStep: 0.072,
+          radio: "Amina Zazzau: 'Celestial Star-Chaser Flagship taking command of the starlanes!'"
+        },
+        heavy2: {
+          id: "heavy2",
           short: "Xochitl",
+          spriteKey: "xochitl",
           accent: "#fb7185",
           glow: "#fde047",
           boltOuter: "rgba(251, 146, 60, 0.94)",
           boltCore: "rgba(254, 240, 138, 0.98)",
-          steerStep: 0.072,
-          radio: "Xochitl: 'Orbital Solar Gunship on point—twin plasma lances sweeping the relay perimeter!'"
-        },
-        heavy2: {
-          id: "heavy2",
-          short: "Zokito Wing",
-          accent: "#38bdf8",
-          glow: "#bae6fd",
-          boltOuter: "rgba(14, 165, 233, 0.94)",
-          boltCore: "rgba(255, 255, 255, 0.98)",
           steerStep: 0.074,
-          radio: "Zokito: 'Heavy Vanguard Cruiser on point—orbital rail-cannon locked on Chrono-Lock!'"
+          radio: "Xochitl: 'Solar Striker on point—twin solar-flame plasma lances sweeping the relay perimeter!'"
         }
       },
       bosses: [
         { id: "chrono_lock", pts: 2500, ore: 120, highThreat: false, intro: "Marcus Prime (Orbit): 'Boss 1 in orbit—Chrono-Lock is deploying temporal stasis fields!'" },
         { id: "prism_ghost", pts: 4500, ore: 220, highThreat: false, intro: "Zokito: 'Boss 2 inbound—Prism-Ghost is refracting split-beams across the relay station!'" },
-        { id: "dread_harmonic", pts: 7500, ore: 450, highThreat: true, intro: "Marcus Prime (Orbit): 'HIGH-THREAT CITADEL SIEGE! Dread Harmonic flagship inbound—full fleet formation!'" }
+        { id: "dread_harmonic", pts: 7500, ore: 450, highThreat: true, intro: "Amina Zazzau: 'HIGH-THREAT CITADEL SIEGE! Dread Harmonic flagship inbound—starlanes locked!'" }
       ],
       rescueCall: "Zokito: 'I'm coming to get you, cousin! Tractor-beaming you off the burning flagship—sending it straight into the Syndicate!'",
       rescueDone: "Zokito: 'You're safe aboard, cousin! Flagship impact took out their vanguard—holding the orbital line now!'"
@@ -217,8 +236,7 @@
       wakan: createSectorState(),
       fleet: createSectorState()
     },
-    cycleImg: null,
-    xochitlImg: null
+    sprites: {}
   };
 
   function getRootPrefix() {
@@ -226,22 +244,41 @@
     return p.indexOf("/vanguard/") !== -1 || p.endsWith("/vanguard") ? "../" : "./";
   }
 
-  function loadSpriteWithFallback(filename) {
-    const img = new Image();
+  function loadSpriteChain(filenames) {
     const prefix = getRootPrefix();
-    const candidates = [prefix + filename, "./" + filename, "../" + filename];
+    const list = Array.isArray(filenames) ? filenames : [filenames];
+    const candidates = [];
+    list.forEach(function (fn) {
+      candidates.push(prefix + fn);
+      if (prefix !== "./") candidates.push("./" + fn);
+      if (prefix !== "../") candidates.push("../" + fn);
+    });
+
+    const img = new Image();
     let idx = 0;
     img.onerror = function () {
       idx++;
-      if (idx < candidates.length) img.src = candidates[idx];
+      if (idx < candidates.length) {
+        img.src = candidates[idx];
+      }
     };
-    img.src = candidates[0];
+    if (candidates.length > 0) {
+      img.src = candidates[0];
+    }
     return img;
   }
 
   function ensureSpritesLoaded() {
-    if (!state.cycleImg) state.cycleImg = loadSpriteWithFallback(CYCLE_SPRITE_FILE);
-    if (!state.xochitlImg) state.xochitlImg = loadSpriteWithFallback(XOCHITL_SPRITE_FILE);
+    Object.keys(SPRITE_FILES).forEach(function (key) {
+      if (!state.sprites[key]) {
+        state.sprites[key] = loadSpriteChain(SPRITE_FILES[key]);
+      }
+    });
+  }
+
+  function isSpriteReady(key) {
+    const img = key ? state.sprites[key] : null;
+    return Boolean(img && img.complete && img.naturalWidth > 0 && img.naturalHeight > 0);
   }
 
   function injectWalkieLine(text) {
@@ -256,6 +293,7 @@
           el.textContent.indexOf("Wakan") !== -1 ||
           el.textContent.indexOf("Xochitl") !== -1 ||
           el.textContent.indexOf("Zokito") !== -1 ||
+          el.textContent.indexOf("Amina Zazzau") !== -1 ||
           el.textContent.indexOf("Symbiote Prime") !== -1 ||
           el.textContent.indexOf("Nénambi Prime") !== -1 ||
           el.textContent.indexOf("RADAR:") !== -1)
@@ -558,30 +596,32 @@
     ctx.restore();
   }
 
-  function drawWingmanCraftSprite(ctx, pilotCfg, useXochitlImg, x, y, w, h, angle) {
-    if (useXochitlImg && state.xochitlImg && state.xochitlImg.complete && state.xochitlImg.naturalWidth > 0) {
+  function drawCraftSpriteOrFallback(ctx, pilotCfg, x, y, w, h, angle, autoRotateHorizontal) {
+    const spriteKey = pilotCfg && pilotCfg.spriteKey;
+    if (spriteKey && isSpriteReady(spriteKey)) {
+      const img = state.sprites[spriteKey];
       ctx.save();
       const aura = ctx.createRadialGradient(x, y, 4, x, y, Math.max(w, h) * 0.65);
-      aura.addColorStop(0, "rgba(251, 146, 60, 0.42)");
+      aura.addColorStop(0, (pilotCfg.glow || "#fde047") + "42");
       aura.addColorStop(1, "transparent");
       ctx.fillStyle = aura;
       ctx.beginPath();
       ctx.arc(x, y, Math.max(w, h) * 0.65, 0, Math.PI * 2);
       ctx.fill();
 
-      const isWide = state.xochitlImg.naturalWidth > state.xochitlImg.naturalHeight * 1.15;
       ctx.translate(x, y);
       if (angle) ctx.rotate(angle);
-      if (isWide) {
+      if (autoRotateHorizontal && img.naturalWidth > img.naturalHeight * 1.15) {
         ctx.rotate(-Math.PI / 2);
-        ctx.drawImage(state.xochitlImg, -h * 0.5, -w * 0.5, h, w);
+        ctx.drawImage(img, -h * 0.5, -w * 0.5, h, w);
       } else {
-        ctx.drawImage(state.xochitlImg, -w * 0.5, -h * 0.5, w, h);
+        ctx.drawImage(img, -w * 0.5, -h * 0.5, w, h);
       }
       ctx.restore();
       return;
     }
 
+    // Clean vector silhouette fallback only while an image is still loading or absent
     ctx.save();
     ctx.translate(x, y);
     if (angle) ctx.rotate(angle);
@@ -589,7 +629,7 @@
     ctx.lineCap = "round";
 
     const aura = ctx.createRadialGradient(0, 0, 4, 0, 0, Math.max(w, h) * 0.68);
-    aura.addColorStop(0, pilotCfg.glow + "48");
+    aura.addColorStop(0, (pilotCfg.glow || "#7dd3fc") + "48");
     aura.addColorStop(1, "transparent");
     ctx.fillStyle = aura;
     ctx.beginPath();
@@ -597,7 +637,7 @@
     ctx.fill();
 
     ctx.fillStyle = "#0f172a";
-    ctx.strokeStyle = pilotCfg.accent;
+    ctx.strokeStyle = pilotCfg.accent || "#38bdf8";
     ctx.lineWidth = 2.2;
     ctx.beginPath();
     ctx.moveTo(0, -h * 0.5);
@@ -609,7 +649,7 @@
     ctx.fill();
     ctx.stroke();
 
-    ctx.fillStyle = pilotCfg.glow;
+    ctx.fillStyle = pilotCfg.glow || "#7dd3fc";
     ctx.beginPath();
     ctx.arc(0, -h * 0.04, w * 0.15, 0, Math.PI * 2);
     ctx.fill();
@@ -682,7 +722,6 @@
 
     const interceptT = now < st.fastInterceptUntil ? 1 - (st.fastInterceptUntil - now) / 2200 : 0;
 
-    // Position fast & heavy assists cleanly so they never crowd the active lane
     const fastX = isHorizontalSideScroll
       ? interceptT > 0 ? leadX + Math.sin(interceptT * Math.PI) * 165 : leadX - 24
       : Math.max(w * 0.24, leadX - 54);
@@ -744,58 +783,64 @@
 
     const activeLeadX = leadX + fishtailOffsetX;
 
-    // 2. Render Switched Lead Pilot (if not default primary)
+    // 2. Render Switched Lead Pilot
     if (st.leadPilot === "fast") {
-      if (sec === "detroit" && state.cycleImg && state.cycleImg.complete && state.cycleImg.naturalWidth > 0) {
-        ctx.save();
-        ctx.translate(activeLeadX, leadY);
-        ctx.rotate(fishtailAngle);
-        ctx.drawImage(state.cycleImg, -29, -46, 58, 92);
-        ctx.restore();
-      } else {
-        drawWingmanCraftSprite(ctx, cfg.pilots.fast, false, activeLeadX, leadY, 50, 74, isHorizontalSideScroll ? Math.PI / 2 : 0);
-      }
-    } else if (st.leadPilot === "heavy1" || st.leadPilot === "heavy2") {
-      const useXochitl = st.leadPilot === "heavy1" && (sec === "detroit" || sec === "fleet");
-      drawWingmanCraftSprite(
+      drawCraftSpriteOrFallback(
         ctx,
-        cfg.pilots[st.leadPilot],
-        useXochitl,
+        cfg.pilots.fast,
         activeLeadX,
         leadY,
-        66,
-        88,
-        isHorizontalSideScroll ? Math.PI / 2 : fishtailAngle
+        isHorizontalSideScroll ? 68 : 58,
+        isHorizontalSideScroll ? 44 : 92,
+        isHorizontalSideScroll ? 0 : fishtailAngle,
+        sec === "detroit"
+      );
+      if (sec === "detroit") {
+        drawTwinThrusters(ctx, activeLeadX, leadY + 14, fishtailAngle, now, isBoosting, 1.25);
+      }
+    } else if (st.leadPilot === "heavy1" || st.leadPilot === "heavy2") {
+      const isAmina = sec === "fleet" && st.leadPilot === "heavy1";
+      drawCraftSpriteOrFallback(
+        ctx,
+        cfg.pilots[st.leadPilot],
+        activeLeadX,
+        leadY,
+        isHorizontalSideScroll ? 76 : isAmina ? 72 : 66,
+        isHorizontalSideScroll ? 48 : isAmina ? 96 : 88,
+        isHorizontalSideScroll ? 0 : fishtailAngle,
+        sec === "detroit" || sec === "fleet"
       );
     } else if (sec === "detroit" && (isBoosting || isLaunching)) {
       drawTwinThrusters(ctx, activeLeadX, leadY, fishtailAngle, now, isBoosting, 1);
     }
 
-    // 3. Render Fast AI Assist (Volt Cycle / Hydro Skiff / Zokito Dart)
+    // 3. Render Fast AI Assist (Volt Cycle / Nénambi Cruiser / Zokito Star Interceptor)
     if (showFastAssist) {
       const weave = Math.sin(now * 0.007) * 3.5;
-      if (sec === "detroit" && state.cycleImg && state.cycleImg.complete && state.cycleImg.naturalWidth > 0) {
-        ctx.save();
-        ctx.translate(fastX + weave, fastY);
-        ctx.drawImage(state.cycleImg, -29, -46, 58, 92);
-        ctx.restore();
-      } else {
-        drawWingmanCraftSprite(ctx, cfg.pilots.fast, false, fastX, fastY + weave, 46, 68, isHorizontalSideScroll ? Math.PI / 2 : 0);
-      }
+      drawCraftSpriteOrFallback(
+        ctx,
+        cfg.pilots.fast,
+        isHorizontalSideScroll ? fastX : fastX + weave,
+        isHorizontalSideScroll ? fastY + weave : fastY,
+        isHorizontalSideScroll ? 64 : 58,
+        isHorizontalSideScroll ? 40 : 92,
+        0,
+        sec === "detroit"
+      );
     }
 
-    // 4. Render Heavy AI Assist (Xochitl / Symbiote Prime / Zokito)
+    // 4. Render Heavy AI Assist (Xochitl / Symbiote Tow-Rig / Amina Star-Chaser Flagship)
     if (showHeavyAssist) {
-      const useXochitl = sec === "detroit" || sec === "fleet";
-      drawWingmanCraftSprite(
+      const isAmina = sec === "fleet";
+      drawCraftSpriteOrFallback(
         ctx,
         cfg.pilots.heavy1,
-        useXochitl,
         heavyX,
         heavyY,
-        66,
-        88,
-        isHorizontalSideScroll ? Math.PI / 2 : 0
+        isHorizontalSideScroll ? 74 : isAmina ? 72 : 66,
+        isHorizontalSideScroll ? 46 : isAmina ? 96 : 88,
+        0,
+        sec === "detroit" || sec === "fleet"
       );
     }
 
@@ -805,7 +850,16 @@
       const zX = isHorizontalSideScroll ? st.rescueX + 38 : st.rescueX + (1 - Math.min(1, rT * 2)) * 90;
       const zY = isHorizontalSideScroll ? st.rescueY - (1 - Math.min(1, rT * 2)) * 75 : st.rescueY - 38;
 
-      drawWingmanCraftSprite(ctx, cfg.pilots.heavy2, false, zX, zY, 68, 90, isHorizontalSideScroll ? Math.PI / 2 : 0);
+      drawCraftSpriteOrFallback(
+        ctx,
+        cfg.pilots.heavy2,
+        zX,
+        zY,
+        isHorizontalSideScroll ? 76 : 68,
+        isHorizontalSideScroll ? 48 : 90,
+        0,
+        sec === "detroit" || sec === "fleet"
+      );
 
       if (rT < 0.52) {
         ctx.strokeStyle = "rgba(253, 224, 71, 0.92)";
