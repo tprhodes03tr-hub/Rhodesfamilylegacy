@@ -1,8 +1,8 @@
 (function initRFLGameTweaks() {
   "use strict";
 
-  const TWEAKS_VERSION = "2.4.0";
-  const SPRITE_RETRY_TAG = "?v=20261204d";
+  const TWEAKS_VERSION = "2.5.0";
+  const SPRITE_RETRY_TAG = "?v=20261204e";
 
   const SPRITE_FILES = {
     cycle: ["marcus-prime-313-cycle-helix.png"],
@@ -203,6 +203,7 @@
       boltStartedAt: 0,
       shockwaveUntil: 0,
       posRatio: 0.0,
+      hasLiveLeadCoords: false,
       skidMarks: [],
       lastSkidAt: 0,
       distanceMeters: 0,
@@ -476,6 +477,24 @@
     } catch (e) {}
   }
 
+  function getDefaultLeadCoords(sec) {
+    const found = findActiveSectorCanvas();
+    const c = found.canvas;
+    const st = state.sectors[sec];
+    const w = (c && c.width) || 360;
+    const h = (c && c.height) || 420;
+    if (sec === "wakan") {
+      return {
+        x: w * 0.24,
+        y: h * (0.5 + (st ? st.posRatio : 0))
+      };
+    }
+    return {
+      x: w * (0.5 + (st ? st.posRatio : 0)),
+      y: h * 0.66
+    };
+  }
+
   function triggerCousinEmergencyRescue(sectorId, curX, curY) {
     const sec = sectorId || state.activeSector || "detroit";
     const cfg = SECTOR_CONFIGS[sec];
@@ -483,11 +502,15 @@
     if (!cfg || !st || st.rescuePhase !== "idle") return;
 
     ensureSpritesLoaded();
+    const fallback = getDefaultLeadCoords(sec);
+    const useX = typeof curX === "number" ? curX : st.hasLiveLeadCoords ? st.rescueX : fallback.x;
+    const useY = typeof curY === "number" ? curY : st.hasLiveLeadCoords ? st.rescueY : fallback.y;
+
     const now = Date.now();
     st.rescuePhase = "tractor";
     st.rescueStartedAt = now;
-    st.rescueX = curX || 180;
-    st.rescueY = curY || 250;
+    st.rescueX = useX;
+    st.rescueY = useY;
     st.detonatedThisRun = true;
     st.nanobotHull = 25;
     st.fastAssistUntil = Math.max(st.fastAssistUntil, now + 14000);
@@ -537,9 +560,15 @@
     return 100;
   }
 
-  function isBossScreenActive() {
+  // Only match actual boss banners/headers, not persistent HUD labels like "BOSS WAVE"
+  function isBossEncounterActive() {
     const txt = (document.body ? document.body.innerText || "" : "").toUpperCase();
-    return txt.indexOf("(BOSS)") !== -1 || txt.indexOf("DREADNOUGHT") !== -1 || txt.indexOf("FLAGSHIP") !== -1;
+    return (
+      txt.indexOf("CYCLE: 1 (BOSS)") !== -1 ||
+      txt.indexOf("DREADNOUGHT ON SONAR") !== -1 ||
+      txt.indexOf("HAS APPEARED!") !== -1 ||
+      txt.indexOf("BOSS INBOUND") !== -1
+    );
   }
 
   function steerActiveSector(dirSign) {
@@ -566,8 +595,8 @@
       st.radarThreatAhead = false;
       st.detonatedThisRun = false;
       st.rescuePhase = "idle";
+      st.hasLiveLeadCoords = false;
       st.leadPilot = "primary";
-      // Bring out fast scout right away on launch so wingman action is immediately visible
       st.fastAssistUntil = now + 10000;
       st.heavyAssistUntil = 0;
       st.highThreatUntil = 0;
@@ -750,7 +779,7 @@
       syncSectorHudBar(sec);
     }
 
-    if (st.distanceMeters >= st.nextBossAt || (isBossScreenActive() && st.bossStageIdx === 0)) {
+    if (st.distanceMeters >= st.nextBossAt || (isBossEncounterActive() && st.bossStageIdx === 0)) {
       advanceSectorBossWave(sec, now);
       syncSectorHudBar(sec);
     }
@@ -759,7 +788,7 @@
       st.lastHullCheckAt = now;
       const curHull = readVisibleHullPercent();
       if (curHull > 0 && curHull <= 18 && st.rescuePhase === "idle" && !st.detonatedThisRun && st.leadPilot === "primary") {
-        triggerCousinEmergencyRescue(sec, st.rescueX, st.rescueY);
+        triggerCousinEmergencyRescue(sec);
       }
     }
 
@@ -813,8 +842,11 @@
 
     const leadX = isHorizontalSideScroll ? w * 0.24 : w * (0.5 + st.posRatio);
     const leadY = isHorizontalSideScroll ? h * (0.5 + st.posRatio) : h * 0.66;
-    st.rescueX = leadX;
-    st.rescueY = leadY;
+    if (st.rescuePhase === "idle") {
+      st.rescueX = leadX;
+      st.rescueY = leadY;
+      st.hasLiveLeadCoords = true;
+    }
 
     const boltElapsed = now - st.boltStartedAt;
     const isBolting = boltElapsed >= 0 && boltElapsed <= 130;
@@ -824,7 +856,7 @@
         window.RFLBridge.isShieldActive &&
         window.RFLBridge.isShieldActive());
 
-    const highThreat = now < st.highThreatUntil || isBossScreenActive();
+    const highThreat = now < st.highThreatUntil || isBossEncounterActive();
     const showFastAssist = (highThreat || now < st.fastAssistUntil) && st.leadPilot !== "fast";
     const showHeavyAssist = (highThreat || now < st.heavyAssistUntil) && st.leadPilot !== "heavy1" && st.leadPilot !== "heavy2";
 
@@ -1144,7 +1176,9 @@
         "m • BOSS WAVE " +
         bossWaveNum +
         "/3</span>" +
-        '<span style="color:#38bdf8">Cleared: ' +
+        '<span style="color:#38bdf8">TWEAKS v' +
+        TWEAKS_VERSION +
+        " • Cleared: " +
         st.bossesCleared +
         "</span>" +
         "</div>" +
@@ -1172,7 +1206,7 @@
           } else if (act === "showdown") {
             triggerHighThreatShowdown(sec);
           } else if (act === "rescue") {
-            triggerCousinEmergencyRescue(sec, 180, 260);
+            triggerCousinEmergencyRescue(sec);
           }
         };
       });
@@ -1260,7 +1294,6 @@
     installTweaksHook();
     setTimeout(function () { syncSectorHudBar(); }, 300);
 
-    // Standalone heartbeat so hull rescue, boss waves & HUD bar always tick even if RAF hook is bypassed
     setInterval(function () {
       const found = findActiveSectorCanvas();
       const sec = found.sec || detectSectorFromPageText();
