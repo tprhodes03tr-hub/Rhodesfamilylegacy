@@ -937,7 +937,7 @@
     ctx.restore();
   }
 
-  // --- DETROIT '313 RED ENEMY BOX -> SYNDICATE ENFORCER SHIP REPLACER ---
+  // --- DETROIT '313 RED ENEMY BOX -> SYNDICATE RIVAL PURSUIT CAR REPLACER ---
   function installDetroitEnemyBoxReplacer() {
     if (window._rflEnemyBoxHooked) return;
     window._rflEnemyBoxHooked = true;
@@ -2105,96 +2105,56 @@
       boss = getActiveSyndicateBoss(sec);
     }
 
-    const w = width || 86;
-    const h = height || 54;
-    const now = Date.now() * 0.008;
-    const pulse = 0.78 + 0.22 * Math.sin(now * 1.6);
+    const w = Math.min(54, Math.max(34, width || 42));
+    const h = Math.min(72, Math.max(52, height || 62));
 
     ctx.save();
     ctx.lineJoin = "round";
     ctx.lineCap = "round";
 
-    const aura = ctx.createRadialGradient(x, y, 6, x, y, Math.max(w, h) * 0.72);
-    aura.addColorStop(0, boss.core + "55");
-    aura.addColorStop(0.65, boss.trim + "33");
-    aura.addColorStop(1, "transparent");
-    ctx.fillStyle = aura;
+    // Top-down rival pursuit car body (sleek hood, fenders, cabin, and rear deck)
+    ctx.fillStyle = boss.hull || "#1e1b4b";
+    ctx.strokeStyle = boss.trim || "#f87171";
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.arc(x, y, Math.max(w, h) * 0.75, 0, Math.PI * 2);
-    ctx.fill();
-
-    [-1, 1].forEach(function (side) {
-      const podX = x + side * w * 0.44 - (side > 0 ? 4 : 6);
-      ctx.fillStyle = "#090d16";
-      ctx.strokeStyle = boss.trim;
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.roundRect(podX, y - h * 0.24, 10, h * 0.48, 3);
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.fillStyle = boss.core;
-      ctx.fillRect(podX + 2, y + h * 0.24, 6, 4);
-    });
-
-    ctx.fillStyle = boss.hull;
-    ctx.strokeStyle = boss.trim;
-    ctx.lineWidth = 2.4;
-    ctx.beginPath();
-    ctx.moveTo(x, y + h * 0.56);
-    ctx.lineTo(x + w * 0.46, y + h * 0.14);
-    ctx.lineTo(x + w * 0.36, y - h * 0.46);
-    ctx.lineTo(x, y - h * 0.34);
-    ctx.lineTo(x - w * 0.36, y - h * 0.46);
-    ctx.lineTo(x - w * 0.46, y + h * 0.14);
+    ctx.moveTo(x - w * 0.34, y - h * 0.46);
+    ctx.lineTo(x + w * 0.34, y - h * 0.46);
+    ctx.lineTo(x + w * 0.46, y - h * 0.24);
+    ctx.lineTo(x + w * 0.46, y + h * 0.36);
+    ctx.lineTo(x + w * 0.36, y + h * 0.48);
+    ctx.lineTo(x - w * 0.36, y + h * 0.48);
+    ctx.lineTo(x - w * 0.46, y + h * 0.36);
+    ctx.lineTo(x - w * 0.46, y - h * 0.24);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
 
-    ctx.strokeStyle = boss.core + "88";
-    ctx.lineWidth = 1.2;
+    // Dark tinted cockpit / windshield
+    ctx.fillStyle = "#090d16";
     ctx.beginPath();
-    ctx.moveTo(x - w * 0.22, y - h * 0.22);
-    ctx.lineTo(x, y + h * 0.34);
-    ctx.lineTo(x + w * 0.22, y - h * 0.22);
-    ctx.stroke();
-
-    if (boss.id === "magma_weaver") {
-      [-1, 1].forEach(function (side) {
-        ctx.fillStyle = "#f97316";
-        ctx.fillRect(x + side * w * 0.22 - 3, y - h * 0.26, 6, h * 0.44);
-      });
-    } else if (boss.id === "apex_volt") {
-      [-1, 1].forEach(function (side) {
-        ctx.strokeStyle = "#fde047";
-        ctx.lineWidth = 2.2;
-        ctx.beginPath();
-        ctx.moveTo(x + side * w * 0.22, y + h * 0.34);
-        ctx.lineTo(x + side * w * 0.3, y + h * 0.62);
-        ctx.stroke();
-      });
-    } else if (boss.id === "dread_harmonic") {
-      ctx.strokeStyle = boss.trim;
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.arc(x, y, Math.min(w, h) * (0.28 + 0.08 * pulse), 0, Math.PI * 2);
-      ctx.stroke();
-    } else if (boss.id === "null_byte") {
-      [-1, 1].forEach(function (side) {
-        ctx.fillStyle = "#22d3ee";
-        ctx.fillRect(x + side * w * 0.46 - 2, y - h * 0.2, 4, h * 0.4);
-      });
-    }
-
-    ctx.fillStyle = boss.core;
-    ctx.beginPath();
-    ctx.arc(x, y - h * 0.04, Math.min(w, h) * 0.15 * pulse, 0, Math.PI * 2);
+    ctx.moveTo(x - w * 0.28, y - h * 0.14);
+    ctx.lineTo(x + w * 0.28, y - h * 0.14);
+    ctx.lineTo(x + w * 0.23, y + h * 0.22);
+    ctx.lineTo(x - w * 0.23, y + h * 0.22);
+    ctx.closePath();
     ctx.fill();
 
-    ctx.font = "900 8.5px system-ui, -apple-system, sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillStyle = boss.core;
-    ctx.fillText(boss.name, x, y - h * 0.56);
+    // Twin front headlights & rear taillights
+    ctx.fillStyle = "#fef08a";
+    ctx.fillRect(x - w * 0.3, y - h * 0.47, w * 0.18, 3);
+    ctx.fillRect(x + w * 0.12, y - h * 0.47, w * 0.18, 3);
+
+    ctx.fillStyle = "#ef4444";
+    ctx.fillRect(x - w * 0.32, y + h * 0.45, w * 0.22, 3);
+    ctx.fillRect(x + w * 0.1, y + h * 0.45, w * 0.22, 3);
+
+    // Rear spoiler bar
+    ctx.strokeStyle = boss.core || "#fde047";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x - w * 0.4, y + h * 0.38);
+    ctx.lineTo(x + w * 0.4, y + h * 0.38);
+    ctx.stroke();
 
     ctx.restore();
     return true;
@@ -4114,7 +4074,7 @@
 
   window.navigateHubRoute = navigateHubRoute;
   window.RFLBridge = {
-    version: "3.25.0",
+    version: "3.26.0",
     getRootPrefix: getRootPrefix,
     navigate: navigateHubRoute,
     syncWallet: syncBridgeWallet,
@@ -4190,11 +4150,11 @@
     if (document.getElementById("rfl-game-tweaks-script")) return;
     const s = document.createElement("script");
     s.id = "rfl-game-tweaks-script";
-    s.src = getRootPrefix() + "rfl-game-tweaks.js?v=1.0.0";
+    s.src = getRootPrefix() + "rfl-game-tweaks.js?v=1.4.0";
     s.defer = true;
     s.onerror = function () {
       if (s.src.indexOf("../") !== -1) {
-        s.src = "./rfl-game-tweaks.js?v=1.0.0";
+        s.src = "./rfl-game-tweaks.js?v=1.4.0";
       }
     };
     (document.head || document.body || document.documentElement).appendChild(s);
