@@ -1,24 +1,37 @@
 (function initRFLGameTweaks() {
   "use strict";
 
-  const TWEAKS_VERSION = "1.7.1";
+  const TWEAKS_VERSION = "1.8.1";
   const CYCLE_SPRITE_FILE = "marcus-prime-313-cycle-helix.png";
   const XOCHITL_SPRITE_FILE = "xochitl-solar-striker-helix.png";
 
   const WINGMAN_ROSTER = [
     {
       id: "xochitl",
-      label: "Xochitl (Solar Strike)",
+      label: "Xochitl (Solar Striker)",
       accent: "#fb7185",
       glow: "#fde047",
-      radio: "Xochitl: 'Solar Flame riding shotgun beside the 313—let's clear Woodward together!'"
+      boltOuter: "rgba(251, 146, 60, 0.92)",
+      boltCore: "rgba(254, 240, 138, 0.98)",
+      radio: "Xochitl: 'Solar Striker flanking on your wing—launching solar lances ahead!'"
+    },
+    {
+      id: "zokito",
+      label: "Zokito (Vanguard Wing)",
+      accent: "#38bdf8",
+      glow: "#bae6fd",
+      boltOuter: "rgba(56, 189, 248, 0.92)",
+      boltCore: "rgba(255, 255, 255, 0.98)",
+      radio: "Zokito: 'Vanguard craft locked in on your flank—covering your lane push!'"
     },
     {
       id: "nenambi",
-      label: "Nénambi Prime (Bell Pulse)",
+      label: "Nénambi Prime (Resonance Wing)",
       accent: "#f59e0b",
       glow: "#fef08a",
-      radio: "Nénambi Prime: 'Resonance bell live alongside you, Marcus—disrupting Syndicate relays!'"
+      boltOuter: "rgba(250, 204, 21, 0.9)",
+      boltCore: "rgba(255, 255, 255, 0.96)",
+      radio: "Nénambi Prime: 'Resonance escort live alongside you, Marcus—disrupting Syndicate relays!'"
     }
   ];
 
@@ -30,9 +43,9 @@
     launchDurationMs: 550,
     boostUntil: 0,
     boltStartedAt: 0,
-    boltDurationMs: 190,
+    boltDurationMs: 130,
     shockwaveUntil: 0,
-    laneShiftRatio: 0.1,
+    laneShiftRatio: 0.05,
     skidMarks: [],
     lastSkidAt: 0,
     distanceMeters: 0,
@@ -78,6 +91,7 @@
         (el.textContent.indexOf("Marcus Prime (313):") !== -1 ||
           el.textContent.indexOf("Wakan (Trench):") !== -1 ||
           el.textContent.indexOf("Xochitl:") !== -1 ||
+          el.textContent.indexOf("Zokito:") !== -1 ||
           el.textContent.indexOf("Nénambi Prime:") !== -1)
       ) {
         el.textContent = text;
@@ -90,7 +104,7 @@
     ensureSpritesLoaded();
     state.cycleEscortActive = true;
     state.morphFlashUntil = Date.now() + 650;
-    injectWalkieLine("Marcus Prime (313): '313 Volt Cycle rolling out alongside the car—double-team lane pressure!'");
+    injectWalkieLine("Marcus Prime (313): '313 Volt Cycle flanking left—arc-bolts and twin thrusters hot!'");
     syncRideHudBar();
   }
 
@@ -114,7 +128,7 @@
   }
 
   function steerCar(dirSign) {
-    state.laneShiftRatio = Math.max(-0.2, Math.min(0.2, state.laneShiftRatio + dirSign * 0.08));
+    state.laneShiftRatio = Math.max(-0.18, Math.min(0.18, state.laneShiftRatio + dirSign * 0.075));
   }
 
   function triggerLaunchFishtail(fullLaunch) {
@@ -190,9 +204,9 @@
     return false;
   }
 
-  function drawCrispBolt(ctx, x1, y1, x2, y2, steps, spread, strokeHex) {
-    ctx.strokeStyle = strokeHex || "rgba(56, 189, 248, 0.9)";
-    ctx.lineWidth = 3.5;
+  function drawCrispBolt(ctx, x1, y1, x2, y2, steps, spread, outerCol, coreCol) {
+    ctx.strokeStyle = outerCol || "rgba(56, 189, 248, 0.9)";
+    ctx.lineWidth = 3.2;
     ctx.beginPath();
     ctx.moveTo(x1, y1);
     for (let i = 1; i < steps; i++) {
@@ -204,8 +218,8 @@
     ctx.lineTo(x2, y2);
     ctx.stroke();
 
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.96)";
-    ctx.lineWidth = 1.4;
+    ctx.strokeStyle = coreCol || "rgba(255, 255, 255, 0.96)";
+    ctx.lineWidth = 1.3;
     ctx.stroke();
   }
 
@@ -235,40 +249,57 @@
   function drawWingmanEscort(ctx, ally, x, y, w, h) {
     if (ally.id === "xochitl" && state.xochitlImg && state.xochitlImg.complete && state.xochitlImg.naturalWidth > 0) {
       ctx.save();
-      const aura = ctx.createRadialGradient(x, y, 4, x, y, w * 0.72);
+      const aura = ctx.createRadialGradient(x, y, 4, x, y, Math.max(w, h) * 0.65);
       aura.addColorStop(0, "rgba(251, 146, 60, 0.42)");
       aura.addColorStop(1, "transparent");
       ctx.fillStyle = aura;
       ctx.beginPath();
-      ctx.arc(x, y, w * 0.72, 0, Math.PI * 2);
+      ctx.arc(x, y, Math.max(w, h) * 0.65, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.drawImage(state.xochitlImg, x - w * 0.46, y - h * 0.5, w * 0.92, h);
+      const isWide = state.xochitlImg.naturalWidth > state.xochitlImg.naturalHeight * 1.15;
+      ctx.translate(x, y);
+      if (isWide) {
+        ctx.rotate(-Math.PI / 2);
+        ctx.drawImage(state.xochitlImg, -h * 0.5, -w * 0.5, h, w);
+      } else {
+        ctx.drawImage(state.xochitlImg, -w * 0.5, -h * 0.5, w, h);
+      }
       ctx.restore();
       return;
     }
 
+    // Upright wingman craft for Zokito / Nénambi Prime (bigger than motorcycle, slightly larger than car)
     ctx.save();
-    const aura = ctx.createRadialGradient(x, y, 4, x, y, w * 0.75);
-    aura.addColorStop(0, ally.glow + "55");
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+
+    const aura = ctx.createRadialGradient(x, y, 4, x, y, Math.max(w, h) * 0.68);
+    aura.addColorStop(0, ally.glow + "48");
     aura.addColorStop(1, "transparent");
     ctx.fillStyle = aura;
     ctx.beginPath();
-    ctx.arc(x, y, w * 0.75, 0, Math.PI * 2);
+    ctx.arc(x, y, Math.max(w, h) * 0.68, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.fillStyle = "#0f172a";
     ctx.strokeStyle = ally.accent;
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 2.2;
     ctx.beginPath();
-    ctx.moveTo(x, y - h * 0.48);
-    ctx.lineTo(x + w * 0.4, y + h * 0.14);
-    ctx.lineTo(x + w * 0.28, y + h * 0.44);
-    ctx.lineTo(x - w * 0.28, y + h * 0.44);
-    ctx.lineTo(x - w * 0.4, y + h * 0.14);
+    ctx.moveTo(x, y - h * 0.5);
+    ctx.lineTo(x + w * 0.44, y + h * 0.14);
+    ctx.lineTo(x + w * 0.32, y + h * 0.46);
+    ctx.lineTo(x - w * 0.32, y + h * 0.46);
+    ctx.lineTo(x - w * 0.44, y + h * 0.14);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
+
+    ctx.fillStyle = ally.glow;
+    ctx.beginPath();
+    ctx.arc(x, y - h * 0.04, w * 0.15, 0, Math.PI * 2);
+    ctx.fill();
+
     ctx.restore();
   }
 
@@ -306,14 +337,19 @@
         window.RFLBridge.isShieldActive &&
         window.RFLBridge.isShieldActive());
 
+    // Keep all three craft cleanly inside the road bounds so none clip out of mode
     const carX = w * (0.5 + state.laneShiftRatio);
-    const carY = h * 0.72;
-    const cycleW = 52;
-    const cycleH = 82;
-    const cycleX = Math.max(w * 0.22, carX - 54);
-    const cycleY = carY + 8;
-    const wingmanX = Math.min(w * 0.78, carX + 54);
-    const wingmanY = carY - 12;
+    const carY = h * 0.66;
+
+    const cycleW = 58;
+    const cycleH = 92;
+    const cycleX = Math.max(w * 0.24, carX - 56);
+    const cycleY = carY + 28;
+
+    const wingmanW = 66;
+    const wingmanH = 88;
+    const wingmanX = Math.min(w * 0.76, carX + 60);
+    const wingmanY = carY + 24;
 
     const launchT = isLaunching ? launchElapsed / state.launchDurationMs : 1;
     const fishtailAngle = isLaunching
@@ -342,7 +378,7 @@
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
 
-    // 1. Tire Marks & Scaled Co-Op Volt Cycle Wake
+    // 1. Tire Marks & Co-Op Volt Cycle Wake
     const scrollSpeed = isBoosting ? 7.5 : 3.6;
     for (let i = state.skidMarks.length - 1; i >= 0; i--) {
       const m = state.skidMarks[i];
@@ -363,9 +399,9 @@
       }
     }
 
-    // 2. Scaled-Up Motorcycle Riding Alongside the Car (52x82)
+    // 2. Trailing Left Flank: Scaled-Up '313 Volt Cycle (58x92)
     if (state.cycleEscortActive) {
-      const weave = Math.sin(now * 0.007) * 5;
+      const weave = Math.sin(now * 0.007) * 3.5;
       if (state.cycleImg && state.cycleImg.complete && state.cycleImg.naturalWidth > 0) {
         ctx.save();
         ctx.translate(cycleX + weave, cycleY);
@@ -373,13 +409,13 @@
         ctx.drawImage(state.cycleImg, -cycleW * 0.5, -cycleH * 0.5, cycleW, cycleH);
         ctx.restore();
       }
-      drawTwinThrusters(ctx, cycleX + weave, cycleY + 12, fishtailAngle * 0.7, now, isBoosting, 1.25);
+      drawTwinThrusters(ctx, cycleX + weave, cycleY + 14, fishtailAngle * 0.7, now, isBoosting, 1.25);
     }
 
-    // 3. Vanguard Wingman Escort Riding Alongside
+    // 3. Trailing Right Flank: Scaled-Up Wingman Craft (66x88, larger than cycle & slightly bigger than car)
     if (state.wingmanEscortActive) {
       const ally = WINGMAN_ROSTER[state.wingmanIdx % WINGMAN_ROSTER.length];
-      drawWingmanEscort(ctx, ally, wingmanX, wingmanY, 42, 58);
+      drawWingmanEscort(ctx, ally, wingmanX, wingmanY, wingmanW, wingmanH);
     }
 
     // 4. Car Thrusters
@@ -387,23 +423,22 @@
       drawTwinThrusters(ctx, carX + fishtailOffsetX, carY, fishtailAngle, now, isBoosting, 1);
     }
 
-    // 5. Crisp Forward Lightning Strike on Current Lane
+    // 5. Crisp Brief Strikes (No Lingering Beam)
     if (isBolting) {
       const p = boltElapsed / state.boltDurationMs;
       const alpha = Math.max(0, 1 - p);
       const bx = carX + fishtailOffsetX;
-      const startY = carY - 26;
-      const hitY = Math.max(52, carY - 92);
 
       drawCrispBolt(
         ctx,
         bx,
-        startY,
+        carY - 26,
         bx,
-        hitY,
-        5,
-        8,
-        "rgba(56, 189, 248, " + (0.9 * alpha).toFixed(3) + ")"
+        Math.max(54, carY - 82),
+        4,
+        7,
+        "rgba(56, 189, 248, " + (0.85 * alpha).toFixed(3) + ")",
+        "rgba(255, 255, 255, " + (0.95 * alpha).toFixed(3) + ")"
       );
 
       if (state.cycleEscortActive) {
@@ -412,10 +447,26 @@
           cycleX,
           cycleY - cycleH * 0.42,
           cycleX,
-          Math.max(58, cycleY - 96),
+          Math.max(64, cycleY - 82),
           4,
-          7,
-          "rgba(192, 132, 252, " + (0.85 * alpha).toFixed(3) + ")"
+          6,
+          "rgba(192, 132, 252, " + (0.85 * alpha).toFixed(3) + ")",
+          "rgba(232, 121, 249, " + (0.95 * alpha).toFixed(3) + ")"
+        );
+      }
+
+      if (state.wingmanEscortActive) {
+        const ally = WINGMAN_ROSTER[state.wingmanIdx % WINGMAN_ROSTER.length];
+        drawCrispBolt(
+          ctx,
+          wingmanX,
+          wingmanY - wingmanH * 0.44,
+          wingmanX,
+          Math.max(60, wingmanY - 86),
+          4,
+          5,
+          ally.boltOuter,
+          ally.boltCore
         );
       }
     }
@@ -462,7 +513,7 @@
       const ally = WINGMAN_ROSTER[state.wingmanIdx % WINGMAN_ROSTER.length];
       const squadLabel =
         state.cycleEscortActive && state.wingmanEscortActive
-          ? "🚗+🏍️+⚡ CAR + CYCLE + " + ally.label
+          ? "🚗+🏍️+🚀 SQUAD + " + ally.label
           : state.cycleEscortActive
           ? "🚗+🏍️ CAR + '313 VOLT CYCLE"
           : "🚗 '313 INTERCEPTOR";
@@ -475,7 +526,7 @@
         "m</span>" +
         '<div style="display:flex;gap:4px;flex-wrap:wrap">' +
         '<button type="button" data-squad="cycle" style="background:#311042;color:#e879f9;border:1px solid #a855f7;border-radius:6px;padding:4px 7px;font-weight:800;cursor:pointer">+ Volt Cycle</button>' +
-        '<button type="button" data-squad="wingman" style="background:#451a03;color:#fde047;border:1px solid #f59e0b;border-radius:6px;padding:4px 7px;font-weight:800;cursor:pointer">+ Tag-In</button>' +
+        '<button type="button" data-squad="wingman" style="background:#451a03;color:#fde047;border:1px solid #f59e0b;border-radius:6px;padding:4px 7px;font-weight:800;cursor:pointer">+ Wingman</button>' +
         '<button type="button" data-squad="ally" style="background:#082f49;color:#7dd3fc;border:1px solid #38bdf8;border-radius:6px;padding:4px 7px;font-weight:800;cursor:pointer">Next Ally</button>' +
         '<button type="button" data-squad="reset" style="background:#1e293b;color:#cbd5e1;border:1px solid #475569;border-radius:6px;padding:4px 7px;font-weight:800;cursor:pointer">Car Only</button>' +
         "</div>";
