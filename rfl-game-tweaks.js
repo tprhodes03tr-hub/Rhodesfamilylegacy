@@ -1,8 +1,8 @@
 (function initRFLGameTweaks() {
   "use strict";
 
-  const TWEAKS_VERSION = "4.1.0";
-  const SPRITE_RETRY_TAG = "?v=20261204n";
+  const TWEAKS_VERSION = "4.2.0";
+  const SPRITE_RETRY_TAG = "?v=20261204o";
   const GAUNTLET_STORAGE_KEY = "rfl_weekend_gauntlet_v1";
 
   const SPRITE_FILES = {
@@ -21,6 +21,12 @@
       radarLabel: "⚠ DROID BUILDUP AHEAD • VOLT CYCLE SCOUTING & CLEARING",
       interceptBtn: "Cycle Scout",
       rescueBtn: "Zokito Rescue",
+      formationOffsets: {
+        primary: { dx: 0, dy: 0 },
+        fast: { dx: 48, dy: -28 },
+        heavy1: { dx: -26, dy: 34 },
+        heavy2: { dx: -26, dy: -34 }
+      },
       pilots: {
         primary: {
           id: "primary",
@@ -46,7 +52,7 @@
         heavy2: {
           id: "heavy2",
           short: "Zokito Escort",
-          spriteKey: "zokitoStar",
+          spriteKey: "xochitl",
           steerStep: 0.074,
           radio: "Zokito: 'Got you extracted—your 313 is dropping into the droids while nanobots rebuild it for the next chapter!'"
         }
@@ -66,6 +72,12 @@
       radarLabel: "⚠ RIGS 10 FATHOMS AHEAD • NÉNAMBI CLEARING",
       interceptBtn: "Skiff Torp",
       rescueBtn: "Prime Rescue",
+      formationOffsets: {
+        primary: { dx: 0, dy: 0 },
+        fast: { dx: 54, dy: -36 },
+        heavy1: { dx: -24, dy: 42 },
+        heavy2: { dx: -34, dy: -42 }
+      },
       pilots: {
         primary: {
           id: "primary",
@@ -79,21 +91,21 @@
           short: "Nénambi",
           spriteKey: "nenambiCruiser",
           steerStep: 0.095,
-          radio: "Nénambi Prime: 'Sweeping ahead in the trench—firing on targets and falling back!'"
+          radio: "Nénambi Prime: 'Sweeping ahead in the upper trench—firing on targets and falling back!'"
         },
         heavy1: {
           id: "heavy1",
           short: "Symbiote Rig",
           spriteKey: "symbioteRig",
           steerStep: 0.072,
-          radio: "Symbiote Prime (Sundiata): 'Relic Rig flanking clear of your lane—depth charges hitting rigs!'"
+          radio: "Symbiote Prime (Sundiata): 'Relic Rig flanking clear in the lower lane—depth charges hitting rigs!'"
         },
         heavy2: {
           id: "heavy2",
-          short: "Nénambi Wing",
-          spriteKey: "nenambiCruiser",
+          short: "Xochitl Wing",
+          spriteKey: "xochitl",
           steerStep: 0.074,
-          radio: "Nénambi Prime: 'Holding upper trench lane while Symbiote Rig flanks below!'"
+          radio: "Xochitl: 'Holding high trench cover while Symbiote Rig flanks below!'"
         }
       },
       bosses: [
@@ -110,6 +122,12 @@
       radarLabel: "⚠ FLEET 10 CLICKS AHEAD • DART CLEARING LANE",
       interceptBtn: "Dart Intercept",
       rescueBtn: "Amina Rescue",
+      formationOffsets: {
+        primary: { dx: 0, dy: 0 },
+        fast: { dx: 52, dy: -32 },
+        heavy1: { dx: -28, dy: 40 },
+        heavy2: { dx: -28, dy: -40 }
+      },
       pilots: {
         primary: {
           id: "primary",
@@ -284,6 +302,17 @@
       return "detroit";
     }
     return null;
+  }
+
+  function getFormationOffsets(sectorId) {
+    const sec = sectorId || state.activeSector || "detroit";
+    const cfg = SECTOR_CONFIGS[sec] || SECTOR_CONFIGS.detroit;
+    return cfg.formationOffsets;
+  }
+
+  function getSectorState(sectorId) {
+    const sec = sectorId || state.activeSector || "detroit";
+    return state.sectors[sec] || state.sectors.detroit;
   }
 
   function setLeadPilot(sectorId, pilotKey) {
@@ -473,7 +502,7 @@
         '<button type="button" data-act="lead:fast" style="' + chipStyle("fast") + '">' + cfg.pilots.fast.short + "</button>" +
         '<button type="button" data-act="lead:heavy1" style="' + chipStyle("heavy1") + '">' + cfg.pilots.heavy1.short + "</button>" +
         '<button type="button" data-act="intercept" style="background:#311042;color:#fef08a;border:1px solid #a855f7;border-radius:6px;padding:4px 7px;font-weight:800;cursor:pointer">' + cfg.interceptBtn + "</button>" +
-        '<button type="button" data-act="showdown" style="background:#451a03;color:#fde047;border:1px solid #f59e0b;border-radius:6px;padding:4px 7px;font-weight:800;cursor:pointer">Boss Wave</button>' +
+        '<button type="button" data-act="showdown" style="background:#451a03;color:#fde047;border:1px solid #f59e0b;border-radius:6px;padding:4px 7px;font-weight:800;cursor:pointer">Boss Wave</button>" +
         '<button type="button" data-act="rescue" style="background:#082f49;color:#7dd3fc;border:1px solid #38bdf8;border-radius:6px;padding:4px 7px;font-weight:800;cursor:pointer">' + cfg.rescueBtn + "</button>" +
         '<button type="button" data-act="gauntlet" style="background:' +
         (gOn ? "#991b1b" : "#1e293b") +
@@ -514,6 +543,8 @@
     window.RFLGameTweaks = {
       version: TWEAKS_VERSION,
       sprites: state.sprites,
+      getSectorState: getSectorState,
+      getFormationOffsets: getFormationOffsets,
       setLeadPilot: setLeadPilot,
       triggerRadarIntercept: triggerRadarIntercept,
       triggerHighThreatShowdown: triggerHighThreatShowdown,
