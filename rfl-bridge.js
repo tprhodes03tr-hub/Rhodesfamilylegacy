@@ -1374,20 +1374,17 @@
         const isLead =
           cleanName.toLowerCase() === (fannieBridgeState.leaderName || "Fannie May").toLowerCase();
 
-        // Ground shadow & subtle idle breathing / walk bounce for storybook life
         const bobOffset = walking
           ? -Math.abs(Math.sin(now * 2.4 + namePhase)) * 3.2
           : Math.sin(now * 0.9 + namePhase) * 1.1;
 
         c.save();
 
-        // Soft storybook ground shadow under feet
         c.fillStyle = "rgba(2, 6, 23, 0.34)";
         c.beginPath();
         c.ellipse(x, y + 29, isLead ? 18 : 15, 5, 0, 0, Math.PI * 2);
         c.fill();
 
-        // Warm golden rim aura on active lead avatar
         if (isLead) {
           const leadGlow = c.createRadialGradient(x, y - 6, 4, x, y - 6, 32);
           leadGlow.addColorStop(0, "rgba(253, 224, 71, 0.26)");
@@ -2126,7 +2123,6 @@
     ctx.arc(x, y, Math.max(w, h) * 0.75, 0, Math.PI * 2);
     ctx.fill();
 
-    // Twin side wing pods
     [-1, 1].forEach(function (side) {
       const podX = x + side * w * 0.44 - (side > 0 ? 4 : 6);
       ctx.fillStyle = "#090d16";
@@ -2141,7 +2137,6 @@
       ctx.fillRect(podX + 2, y + h * 0.24, 6, 4);
     });
 
-    // Armored angular hull
     ctx.fillStyle = boss.hull;
     ctx.strokeStyle = boss.trim;
     ctx.lineWidth = 2.4;
@@ -2156,7 +2151,6 @@
     ctx.fill();
     ctx.stroke();
 
-    // Inner armor trim lines
     ctx.strokeStyle = boss.core + "88";
     ctx.lineWidth = 1.2;
     ctx.beginPath();
@@ -2192,7 +2186,6 @@
       });
     }
 
-    // Glowing reactor core
     ctx.fillStyle = boss.core;
     ctx.beginPath();
     ctx.arc(x, y - h * 0.04, Math.min(w, h) * 0.15 * pulse, 0, Math.PI * 2);
@@ -2856,7 +2849,6 @@
     ctx.restore();
   }
 
-  // --- TIER-GATED TRUE HELIX SPRITE UNLOCK (TIER 1 = STARTER CRAFT, TIER 2+ = TRUE HELIX PNG) ---
   function drawCraft(ctx, sector, x, y, width, height, overrideTier) {
     if (!ctx || !SPRITE_ATLAS[sector]) return false;
     const upgrades = loadUpgrades();
@@ -4192,4 +4184,19 @@
     sprites: SPRITE_ATLAS,
     drawCraft: drawCraft
   };
+
+  // --- LOADER SNIPPET FOR SECOND BRIDGE (rfl-game-tweaks.js) ---
+  (function loadRFLGameTweaks() {
+    if (document.getElementById("rfl-game-tweaks-script")) return;
+    const s = document.createElement("script");
+    s.id = "rfl-game-tweaks-script";
+    s.src = getRootPrefix() + "rfl-game-tweaks.js?v=1.0.0";
+    s.defer = true;
+    s.onerror = function () {
+      if (s.src.indexOf("../") !== -1) {
+        s.src = "./rfl-game-tweaks.js?v=1.0.0";
+      }
+    };
+    (document.head || document.body || document.documentElement).appendChild(s);
+  })();
 })();
