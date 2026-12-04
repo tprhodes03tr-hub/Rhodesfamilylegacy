@@ -1,7 +1,7 @@
 (function initRFLGameTweaks() {
   "use strict";
 
-  const TWEAKS_VERSION = "4.3.0";
+  const TWEAKS_VERSION = "4.5.0";
   const SPRITE_RETRY_TAG = "?v=20261204p";
   const GAUNTLET_STORAGE_KEY = "rfl_weekend_gauntlet_v1";
 
@@ -190,7 +190,7 @@
           short: "Amina Zazzau",
           spriteKey: "aminaFlagship",
           steerStep: 0.072,
-          radio: "Amina Zazzau: 'Pulling side-by-side on your wing—ready for a 3-ship Companion Surge!'"
+          radio: "Amina Zazzau: 'Pulling side-by-side on your wing—ready for a 3-ship Prime Trinity Solar Surge!'"
         },
         heavy2: {
           id: "heavy2",
@@ -218,9 +218,11 @@
       distanceMeters: 0,
       lastTickAt: 0,
       leadPilot: "primary",
-      formationMode: "lead", // "lead" | "side_by_side" | "surge"
+      formationMode: "lead",
       companionSurgeUntil: 0,
+      trinitySolarUntil: 0,
       missileBarrageActive: false,
+      solarWipeoutActive: false,
       vehicleRebuiltForNextWave: true,
       tractorBeamActive: false,
       tractorBeamUntil: 0,
@@ -228,7 +230,7 @@
       fastInterceptUntil: 0,
       radarThreatAhead: false,
       lapNumber: 1,
-      waveStage: secId === "wakan" ? "rigs_3" : "patrol", // wakan: "rigs_3" -> "droid_boss_1" -> "rigs_5" -> "droid_boss_2" (loops endlessly)
+      waveStage: secId === "wakan" ? "rigs_3" : "patrol",
       rigsRequired: secId === "wakan" ? 3 : 0,
       rigsDestroyed: 0,
       bossStageIdx: 0,
@@ -267,7 +269,8 @@
       wakan: createSectorState("wakan"),
       fleet: createSectorState("fleet")
     },
-    sprites: {}
+    sprites: {},
+    solarOverlayWired: false
   };
 
   function getRootPrefix() {
@@ -328,7 +331,8 @@
           el.textContent.indexOf("CHRONO-LOCK") !== -1 ||
           el.textContent.indexOf("Orbital Relay") !== -1 ||
           el.textContent.indexOf("GAUNTLET") !== -1 ||
-          el.textContent.indexOf("COMPANION SURGE") !== -1)
+          el.textContent.indexOf("COMPANION SURGE") !== -1 ||
+          el.textContent.indexOf("PRIME TRINITY") !== -1)
       ) {
         el.textContent = text;
         break;
@@ -372,6 +376,7 @@
     const now = Date.now();
     st.tractorBeamActive = st.tractorBeamUntil > now;
     st.missileBarrageActive = st.companionSurgeUntil > now;
+    st.solarWipeoutActive = st.trinitySolarUntil > now;
     if (!st.missileBarrageActive && st.formationMode === "surge") {
       st.formationMode = "side_by_side";
     }
@@ -406,18 +411,168 @@
     const now = Date.now();
     st.formationMode = "surge";
     st.companionSurgeUntil = now + 4200;
+    st.trinitySolarUntil = now + 4200;
     st.missileBarrageActive = true;
+    st.solarWipeoutActive = true;
 
     if (sec === "fleet") {
-      injectWalkieLine("🔥 3-SHIP COMPANION SURGE! Flagship, Amina Zazzau & Xochitl unleashing synchronized missile barrage and raid attack!");
+      injectWalkieLine("☀️ PRIME TRINITY SOLAR SURGE! Flagship, Amina Zazzau & Zokito locking side-by-side to fire a golden solar wipeout beam!");
     } else if (sec === "wakan") {
-      injectWalkieLine("🌊 3-SUB TRENCH SURGE! Wakan Sub, Nénambi & Symbiote Rig firing coordinated torpedo salvo!");
+      injectWalkieLine("🌊 3-SUB TRENCH SURGE! Wakan Sub, Nénambi & Symbiote Rig firing coordinated solar-torpedo salvo!");
     } else {
-      injectWalkieLine("⚡ 313 SQUAD SURGE! Marcus Prime, Volt Cycle & Zokito unleashing full grid barrage!");
+      injectWalkieLine("⚡ 313 SQUAD SURGE! Marcus Prime, Volt Cycle & Zokito unleashing full solar grid barrage!");
     }
 
     awardMarrowBonus(400, 20, 400);
     syncSectorHudBar(sec);
+  }
+
+  function drawFleetPrimeTrinitySolar(ctx, fleetShips, targetPos, now) {
+    if (!ctx) return;
+    const ts = now || Date.now();
+    const st = getSectorState("fleet");
+    if (!st || !st.solarWipeoutActive) return;
+
+    const remaining = Math.max(0, st.trinitySolarUntil - ts);
+    const progress = 1 - Math.min(1, remaining / 4200);
+    const pulse = 0.85 + 0.25 * Math.sin(ts * 0.025);
+
+    const canvasW = (ctx.canvas && ctx.canvas.width) || 360;
+    const canvasH = (ctx.canvas && ctx.canvas.height) || 260;
+
+    const ships =
+      Array.isArray(fleetShips) && fleetShips.length > 0
+        ? fleetShips
+        : [
+            { x: canvasW * 0.34, y: canvasH * 0.78 },
+            { x: canvasW * 0.50, y: canvasH * 0.78 },
+            { x: canvasW * 0.66, y: canvasH * 0.78 }
+          ];
+
+    const avgX =
+      ships.reduce(function (sum, s) {
+        return sum + (typeof s.x === "number" ? s.x : canvasW * 0.5);
+      }, 0) / ships.length;
+
+    const minY = Math.min.apply(
+      null,
+      ships.map(function (s) {
+        return typeof s.y === "number" ? s.y : canvasH * 0.78;
+      })
+    );
+
+    const coreX = avgX;
+    const coreY = Math.max(44, minY - 36);
+    const goalX = targetPos && typeof targetPos.x === "number" ? targetPos.x : coreX;
+    const goalY = targetPos && typeof targetPos.y === "number" ? targetPos.y : 48;
+
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+
+    ships.forEach(function (ship) {
+      const sx = typeof ship.x === "number" ? ship.x : coreX;
+      const sy = (typeof ship.y === "number" ? ship.y : minY) - 10;
+      const tetherGrad = ctx.createLinearGradient(sx, sy, coreX, coreY);
+      tetherGrad.addColorStop(0, "rgba(251, 191, 36, 0.25)");
+      tetherGrad.addColorStop(1, "rgba(254, 240, 138, 0.95)");
+      ctx.strokeStyle = tetherGrad;
+      ctx.lineWidth = 4 * pulse;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(coreX, coreY);
+      ctx.stroke();
+    });
+
+    const orbRadius = (16 + progress * 14) * pulse;
+    const orbGrad = ctx.createRadialGradient(coreX, coreY, 2, coreX, coreY, orbRadius * 1.9);
+    orbGrad.addColorStop(0, "rgba(255, 255, 255, 1)");
+    orbGrad.addColorStop(0.35, "rgba(253, 224, 71, 0.95)");
+    orbGrad.addColorStop(0.75, "rgba(245, 158, 11, 0.55)");
+    orbGrad.addColorStop(1, "rgba(245, 158, 11, 0)");
+    ctx.fillStyle = orbGrad;
+    ctx.beginPath();
+    ctx.arc(coreX, coreY, orbRadius * 1.9, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (progress > 0.12) {
+      const beamWidth = (22 + Math.sin(ts * 0.04) * 6) * pulse;
+      const beamGrad = ctx.createLinearGradient(coreX, coreY, goalX, goalY);
+      beamGrad.addColorStop(0, "rgba(254, 240, 138, 0.95)");
+      beamGrad.addColorStop(0.5, "rgba(251, 191, 36, 0.85)");
+      beamGrad.addColorStop(1, "rgba(255, 255, 255, 0.95)");
+
+      ctx.strokeStyle = beamGrad;
+      ctx.lineWidth = beamWidth;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(coreX, coreY);
+      ctx.lineTo(goalX, goalY);
+      ctx.stroke();
+
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.92)";
+      ctx.lineWidth = beamWidth * 0.38;
+      ctx.beginPath();
+      ctx.moveTo(coreX, coreY);
+      ctx.lineTo(goalX, goalY);
+      ctx.stroke();
+    }
+
+    if (progress > 0.42) {
+      const waveProgress = (progress - 0.42) / 0.58;
+      const ringRadius = 18 + waveProgress * 95;
+      const alpha = Math.max(0, 1 - waveProgress);
+      ctx.strokeStyle = "rgba(253, 224, 71, " + alpha + ")";
+      ctx.lineWidth = 6 * (1 - waveProgress * 0.6);
+      ctx.beginPath();
+      ctx.arc(goalX, goalY, ringRadius, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  function startAutoSolarCanvasHook() {
+    if (state.solarOverlayWired) return;
+    state.solarOverlayWired = true;
+
+    function renderLoop() {
+      try {
+        if (state.activeSector === "fleet") {
+          const st = getSectorState("fleet");
+          if (st && st.solarWipeoutActive) {
+            const canvases = document.querySelectorAll("canvas");
+            for (let i = 0; i < canvases.length; i++) {
+              const c = canvases[i];
+              if (c.width >= 200 && c.height >= 150) {
+                const ctx = c.getContext("2d");
+                if (ctx) {
+                  drawFleetPrimeTrinitySolar(ctx, null, null, Date.now());
+                  break;
+                }
+              }
+            }
+          }
+        }
+      } catch (e) {}
+      window.requestAnimationFrame(renderLoop);
+    }
+
+    window.requestAnimationFrame(renderLoop);
+  }
+
+  function bindExistingSurgeButtons() {
+    try {
+      const buttons = document.querySelectorAll("button");
+      for (let i = 0; i < buttons.length; i++) {
+        const btn = buttons[i];
+        if (!btn.dataset.rflSolarBound && btn.textContent && btn.textContent.toUpperCase().indexOf("3-SHIP SURGE") !== -1) {
+          btn.dataset.rflSolarBound = "1";
+          btn.addEventListener("click", function () {
+            triggerCompanionSurge("fleet");
+          });
+        }
+      }
+    } catch (e) {}
   }
 
   function recordWakanRigDestroyed(count) {
@@ -436,7 +591,7 @@
       injectWalkieLine(boss1.intro);
     } else if (st.waveStage === "rigs_5" && st.rigsDestroyed >= st.rigsRequired) {
       st.waveStage = "droid_boss_2";
-      const boss2 = cfg.bosses[(st.lapNumber) % cfg.bosses.length];
+      const boss2 = cfg.bosses[st.lapNumber % cfg.bosses.length];
       if (window.RFLBridge && typeof window.RFLBridge.announceBoss === "function" && boss2) {
         window.RFLBridge.announceBoss("wakan", boss2.id);
       }
@@ -565,7 +720,6 @@
     st.bossStageIdx += 1;
     st.bossesCleared += 1;
 
-    // Nanobots finish rebuilding the primary car/sub/flagship on wave completion
     st.vehicleRebuiltForNextWave = true;
     st.detonatedThisRun = false;
     st.rescuePhase = "idle";
@@ -614,6 +768,8 @@
       st.tractorBeamUntil = 0;
       st.formationMode = "lead";
       st.companionSurgeUntil = 0;
+      st.trinitySolarUntil = 0;
+      st.solarWipeoutActive = false;
       st.leadPilot = "primary";
       st.gauntletFailed = false;
       if (sec === "wakan") {
@@ -676,7 +832,9 @@
         '<button type="button" data-act="formation" style="background:#172554;color:#93c5fd;border:1px solid #3b82f6;border-radius:6px;padding:4px 7px;font-weight:800;cursor:pointer">' +
         (st.formationMode === "side_by_side" ? "⇄ Side-by-Side" : "➤ Lead Flank") +
         "</button>" +
-        '<button type="button" data-act="surge" style="background:#7c2d12;color:#fed7aa;border:1px solid #f97316;border-radius:6px;padding:4px 7px;font-weight:900;cursor:pointer">🔥 3-Ship Surge</button>' +
+        '<button type="button" data-act="surge" style="background:#7c2d12;color:#fed7aa;border:1px solid #f97316;border-radius:6px;padding:4px 7px;font-weight:900;cursor:pointer">' +
+        (sec === "fleet" ? "☀️ Trinity Solar Surge" : "🔥 3-Ship Surge") +
+        "</button>" +
         '<button type="button" data-act="intercept" style="background:#311042;color:#fef08a;border:1px solid #a855f7;border-radius:6px;padding:4px 7px;font-weight:800;cursor:pointer">' + cfg.interceptBtn + "</button>" +
         '<button type="button" data-act="showdown" style="background:#451a03;color:#fde047;border:1px solid #f59e0b;border-radius:6px;padding:4px 7px;font-weight:800;cursor:pointer">Boss Wave</button>" +
         '<button type="button" data-act="rescue" style="background:#082f49;color:#7dd3fc;border:1px solid #38bdf8;border-radius:6px;padding:4px 7px;font-weight:800;cursor:pointer">' + cfg.rescueBtn + "</button>" +
@@ -714,9 +872,11 @@
 
   function bootTweaks() {
     ensureSpritesLoaded(false);
+    startAutoSolarCanvasHook();
     setInterval(function () {
       const sec = detectSectorFromPageText();
       if (sec) state.activeSector = sec;
+      bindExistingSurgeButtons();
       syncSectorHudBar(sec);
     }, 500);
 
@@ -727,6 +887,8 @@
       getFormationOffsets: getFormationOffsets,
       toggleDogfightFormation: toggleDogfightFormation,
       triggerCompanionSurge: triggerCompanionSurge,
+      drawFleetPrimeTrinitySolar: drawFleetPrimeTrinitySolar,
+      drawTrinitySolarWipeout: drawFleetPrimeTrinitySolar,
       recordWakanRigDestroyed: recordWakanRigDestroyed,
       setLeadPilot: setLeadPilot,
       triggerRadarIntercept: triggerRadarIntercept,
