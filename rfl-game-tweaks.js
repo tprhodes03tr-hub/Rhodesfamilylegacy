@@ -1,8 +1,8 @@
 (function initRFLGameTweaks() {
   "use strict";
 
-  const TWEAKS_VERSION = "2.7.0";
-  const SPRITE_RETRY_TAG = "?v=20261204g";
+  const TWEAKS_VERSION = "2.8.0";
+  const SPRITE_RETRY_TAG = "?v=20261204h";
   const GAUNTLET_STORAGE_KEY = "rfl_weekend_gauntlet_v1";
 
   const SPRITE_FILES = {
@@ -198,7 +198,6 @@
   };
 
   function createSectorState() {
-    const now = Date.now();
     return {
       launchStartedAt: 0,
       boostUntil: 0,
@@ -211,9 +210,7 @@
       distanceMeters: 0,
       lastTickAt: 0,
       leadPilot: "primary",
-      fastAssistUntil: now + 999999999,
       fastInterceptUntil: 0,
-      heavyAssistUntil: now + 999999999,
       highThreatUntil: 0,
       radarThreatAhead: false,
       nextRadarAt: 260,
@@ -496,7 +493,7 @@
     if (cid.indexOf("fleet") !== -1 || cid.indexOf("space") !== -1 || cid.indexOf("star") !== -1) return "fleet";
 
     let parent = canvas.parentElement;
-    for (let i = 0; i < 7 && parent; i++) {
+    for (let i = 0; i < 8 && parent; i++) {
       const txt = (parent.innerText || "").toUpperCase();
       if (txt.indexOf("WOODWARD AVENUE") !== -1 || txt.indexOf("313 GRID") !== -1 || txt.indexOf("VOLT BEAMS") !== -1) {
         return "detroit";
@@ -528,7 +525,7 @@
       if (sec) {
         const rect = c.getBoundingClientRect ? c.getBoundingClientRect() : { width: c.width || 0, height: c.height || 0 };
         const area = (rect.width || c.width || 0) * (rect.height || c.height || 0);
-        if (area >= 4000) {
+        if (area >= 2000) {
           best = c;
           bestSec = sec;
           break;
@@ -565,7 +562,6 @@
     ensureSpritesLoaded();
     const now = Date.now();
     st.radarThreatAhead = false;
-    st.fastAssistUntil = Math.max(st.fastAssistUntil, now + 999999999);
     st.fastInterceptUntil = now + 2800;
     st.boltStartedAt = now;
     applyRealTargetDamage(st, st.rescueX, st.rescueY, 35, 220, true);
@@ -583,10 +579,6 @@
     ensureSpritesLoaded();
     const now = Date.now();
     st.highThreatUntil = Math.max(st.highThreatUntil, now + 18000);
-    if (!state.gauntlet.enabled) {
-      st.fastAssistUntil = Math.max(st.fastAssistUntil, now + 999999999);
-      st.heavyAssistUntil = Math.max(st.heavyAssistUntil, now + 999999999);
-    }
     st.morphFlashUntil = now + 850;
 
     const topBoss = cfg.bosses[cfg.bosses.length - 1];
@@ -605,8 +597,6 @@
     if (state.gauntlet.enabled) {
       state.gauntlet.currentStreak = 0;
       if (st) {
-        st.fastAssistUntil = 0;
-        st.heavyAssistUntil = 0;
         st.gauntletFailed = false;
         triggerSectorBoost(sec, true);
       }
@@ -614,8 +604,6 @@
     } else {
       if (st) {
         st.gauntletFailed = false;
-        st.fastAssistUntil = Date.now() + 999999999;
-        st.heavyAssistUntil = Date.now() + 999999999;
       }
       injectWalkieLine("🛡 Standard Mode Restored: Vanguard AI assists and nanobot extraction active.");
     }
@@ -625,7 +613,7 @@
   }
 
   function writeHullValue(val) {
-    const clamped = Math.max(0, Math.min(100, Math.round(val)));
+    const clamped = Math.max(1, Math.min(100, Math.round(val)));
     try {
       if (typeof window.hull === "number") window.hull = clamped;
       if (window.game && typeof window.game.hull === "number") window.game.hull = clamped;
@@ -661,7 +649,6 @@
       st.gauntletFailed = true;
       state.gauntlet.currentStreak = 0;
       saveGauntletState(state.gauntlet);
-      writeHullValue(0);
       injectWalkieLine("💀 GAUNTLET RUN ENDED: No AI rescue or nanobot rebuild in Weekend Gauntlet mode!");
       syncSectorHudBar(sec);
       return;
@@ -679,8 +666,6 @@
     st.rescueY = useY;
     st.detonatedThisRun = true;
     st.nanobotHull = 25;
-    st.fastAssistUntil = Math.max(st.fastAssistUntil, now + 999999999);
-    st.heavyAssistUntil = Math.max(st.heavyAssistUntil, now + 999999999);
     writeHullValue(25);
 
     injectWalkieLine(cfg.rescueCall);
@@ -710,13 +695,7 @@
     }
 
     injectWalkieLine(boss.intro);
-
     st.highThreatUntil = Math.max(st.highThreatUntil, now + 18000);
-    if (!state.gauntlet.enabled) {
-      st.fastAssistUntil = Math.max(st.fastAssistUntil, now + 999999999);
-      st.heavyAssistUntil = Math.max(st.heavyAssistUntil, now + 999999999);
-    }
-
     awardMarrowBonus(boss.pts, boss.ore, boss.pts);
   }
 
@@ -724,6 +703,8 @@
     try {
       if (typeof window.hull === "number") return window.hull;
       if (window.game && typeof window.game.hull === "number") return window.game.hull;
+      const bodyTxt = (document.body ? document.body.innerText || "" : "").toUpperCase();
+      if (bodyTxt.indexOf("INTERCEPTOR DESTROYED") !== -1) return 0;
       const nodes = document.querySelectorAll("span,div");
       for (let i = 0; i < nodes.length; i++) {
         const t = nodes[i].textContent || "";
@@ -772,8 +753,6 @@
       st.rescuePhase = "idle";
       st.hasLiveLeadCoords = false;
       st.leadPilot = "primary";
-      st.fastAssistUntil = state.gauntlet.enabled ? 0 : now + 999999999;
-      st.heavyAssistUntil = state.gauntlet.enabled ? 0 : now + 999999999;
       st.highThreatUntil = 0;
       st.gauntletFailed = false;
     }
@@ -951,7 +930,6 @@
       if (!st.radarThreatAhead && st.distanceMeters >= st.nextRadarAt) {
         st.radarThreatAhead = true;
         st.nextRadarAt += 550;
-        st.fastAssistUntil = Math.max(st.fastAssistUntil, now + 999999999);
         st.fastInterceptUntil = now + 2800;
         applyRealTargetDamage(st, st.rescueX, st.rescueY, 20, 190, true);
         injectWalkieLine(cfg.pilots.fast.radio);
@@ -969,7 +947,7 @@
     if (now - st.lastHullCheckAt > 350) {
       st.lastHullCheckAt = now;
       const curHull = readVisibleHullPercent();
-      if (curHull > 0 && curHull <= 18 && st.rescuePhase === "idle" && !st.detonatedThisRun && st.leadPilot === "primary") {
+      if (curHull <= 18 && st.rescuePhase === "idle" && !st.detonatedThisRun && st.leadPilot === "primary") {
         triggerCousinEmergencyRescue(sec);
       }
     }
