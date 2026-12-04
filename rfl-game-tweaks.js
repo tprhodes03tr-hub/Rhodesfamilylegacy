@@ -1,16 +1,17 @@
 (function initRFLGameTweaks() {
   "use strict";
 
-  const TWEAKS_VERSION = "2.5.0";
-  const SPRITE_RETRY_TAG = "?v=20261204e";
+  const TWEAKS_VERSION = "2.6.0";
+  const SPRITE_RETRY_TAG = "?v=20261204f";
+  const GAUNTLET_STORAGE_KEY = "rfl_weekend_gauntlet_v1";
 
   const SPRITE_FILES = {
-    cycle: ["marcus-prime-313-cycle-helix.png"],
-    xochitl: ["xochitl-solar-striker-helix.png", "xochitl.png"],
-    zokitoStar: ["zokito-star-interceptor-helix.png"],
-    aminaFlagship: ["1796360523044.png", "amina-zazzau-star-flagship-helix.png", "amina-zazzau.png"],
-    symbioteRig: ["symbiote-trench-rig-helix.png", "sundidata-prime.png", "sundiate.jpg"],
-    nenambiCruiser: ["nenambi-resonance-cruiser-helix.png", "nenambi.png"]
+    cycle: ["marcus-prime-313-cycle-helix.png", "25749.png"],
+    xochitl: ["xochitl-solar-striker-helix.png", "xochitl.png", "25777.png"],
+    zokitoStar: ["zokito-star-interceptor-helix.png", "25776.jpg", "25777.png"],
+    aminaFlagship: ["1796360523044.png", "amina-zazzau-star-flagship-helix.png", "amina-zazzau.png", "25773.png"],
+    symbioteRig: ["symbiote-trench-rig-helix.png", "sundidata-prime.png", "sundiate.jpg", "25771.png"],
+    nenambiCruiser: ["nenambi-resonance-cruiser-helix.png", "nenambi.png", "25769.png"]
   };
 
   const SECTOR_CONFIGS = {
@@ -41,7 +42,7 @@
           boltOuter: "rgba(192, 132, 252, 0.94)",
           boltCore: "rgba(240, 171, 252, 0.98)",
           steerStep: 0.095,
-          radio: "Volt Cycle Scout: 'Danger ahead on Woodward—shooting forward to clear the lane!'"
+          radio: "Volt Cycle Scout: 'Sweeping right 10 miles out—clearing threats ahead and falling back!'"
         },
         heavy1: {
           id: "heavy1",
@@ -52,7 +53,7 @@
           boltOuter: "rgba(251, 146, 60, 0.94)",
           boltCore: "rgba(254, 240, 138, 0.98)",
           steerStep: 0.072,
-          radio: "Xochitl: 'Solar Striker holding rear-right perimeter—twin plasma lances firing!'"
+          radio: "Xochitl: 'Solar Striker holding right flank—twin plasma lances locked on targets!'"
         },
         heavy2: {
           id: "heavy2",
@@ -63,7 +64,7 @@
           boltOuter: "rgba(14, 165, 233, 0.94)",
           boltCore: "rgba(255, 255, 255, 0.98)",
           steerStep: 0.074,
-          radio: "Zokito: 'Vanguard Wing covering your flank—rail-cannon locked on Syndicate rigs!'"
+          radio: "Zokito: 'Flanking clear of your lane—rail-cannon hitting Syndicate droids!'"
         }
       },
       bosses: [
@@ -71,8 +72,8 @@
         { id: "apex_volt", pts: 3000, ore: 150, highThreat: true, intro: "Wakan (Trench): 'Boss 2 incoming—Apex Volt is boxing the grid! Full 3-craft squad engaged!'" },
         { id: "dread_harmonic", pts: 5000, ore: 300, highThreat: true, intro: "Marcus Prime (313): 'HIGH-THREAT SHOWDOWN! Dread Harmonic on the 313—full squad roll out!'" }
       ],
-      rescueCall: "Zokito: 'Don't worry, cousin, I got you! Locking tractor beam—dropping your damaged 313 back onto the Syndicate!'",
-      rescueDone: "Zokito: 'Damaged 313 blew up their droids! Nanobots are rebuilding your ship for the next round—I got point!'"
+      rescueCall: "Zokito: 'Don't worry, cousin, I got you! Extracting you to my ship—dropping your 313 into enemy droids!'",
+      rescueDone: "Zokito: '313 detonation wiped out nearby droids! Nanobots are rebuilding your car for the next round!'"
     },
     wakan: {
       id: "wakan",
@@ -101,7 +102,7 @@
           boltOuter: "rgba(56, 189, 248, 0.94)",
           boltCore: "rgba(255, 255, 255, 0.98)",
           steerStep: 0.095,
-          radio: "Nénambi Prime: 'Sonar threat ahead—shooting forward to shatter the trench blockade!'"
+          radio: "Nénambi Prime: 'Sweeping ahead in the trench—firing on targets and falling back!'"
         },
         heavy1: {
           id: "heavy1",
@@ -112,7 +113,7 @@
           boltOuter: "rgba(251, 191, 36, 0.94)",
           boltCore: "rgba(255, 255, 255, 0.98)",
           steerStep: 0.072,
-          radio: "Symbiote Prime (Sundiata): 'Relic Rig holding rear support—depth charges firing!'"
+          radio: "Symbiote Prime (Sundiata): 'Relic Rig flanking clear of your lane—depth charges hitting rigs!'"
         },
         heavy2: {
           id: "heavy2",
@@ -123,7 +124,7 @@
           boltOuter: "rgba(192, 132, 252, 0.94)",
           boltCore: "rgba(255, 255, 255, 0.98)",
           steerStep: 0.074,
-          radio: "Nénambi Prime & Symbiote Prime: 'Flanking your sub—acoustic waves clearing the trench!'"
+          radio: "Nénambi Prime & Symbiote Prime: 'Flanking your sub without blocking your lane—acoustic waves firing!'"
         }
       },
       bosses: [
@@ -131,8 +132,8 @@
         { id: "null_byte", pts: 3500, ore: 180, highThreat: true, intro: "Marcus Prime (313): 'Boss 2 alert—Null-Byte in the trench! All three rigs engage!'" },
         { id: "magma_weaver", pts: 6000, ore: 350, highThreat: true, intro: "Wakan (Trench): 'HIGH-THREAT ABYSSAL SURGE! Magma-Weaver Leviathan—full 3-sub squad attack!'" }
       ],
-      rescueCall: "Nénambi Prime & Symbiote Prime: 'Don't worry, cousin, we got you! Tractor-towing you clear—sending the damaged sub into their droids!'",
-      rescueDone: "Symbiote Prime: 'Hull detonation cleared the trench droids! Nanobots are repairing Wakan Sub for the next round!'"
+      rescueCall: "Nénambi Prime & Symbiote Prime: 'Don't worry, cousin, we got you! Pulling you clear—sending the damaged sub into enemy droids!'",
+      rescueDone: "Symbiote Prime: 'Hull detonation cleared nearby droids! Nanobots are rebuilding Wakan Sub for the next round!'"
     },
     fleet: {
       id: "fleet",
@@ -161,7 +162,7 @@
           boltOuter: "rgba(56, 189, 248, 0.94)",
           boltCore: "rgba(255, 255, 255, 0.98)",
           steerStep: 0.095,
-          radio: "Zokito: 'Enemy swarm ahead—shooting forward to clear the starlane!'"
+          radio: "Zokito: 'Sweeping ahead on the starlane—clearing targets and falling back!'"
         },
         heavy1: {
           id: "heavy1",
@@ -172,7 +173,7 @@
           boltOuter: "rgba(251, 191, 36, 0.94)",
           boltCore: "rgba(255, 255, 255, 0.98)",
           steerStep: 0.072,
-          radio: "Amina Zazzau: 'Star-Chaser Flagship holding rear support—solar beams firing!'"
+          radio: "Amina Zazzau: 'Star-Chaser Flagship flanking clear of your lane—solar beams hitting targets!'"
         },
         heavy2: {
           id: "heavy2",
@@ -183,7 +184,7 @@
           boltOuter: "rgba(251, 146, 60, 0.94)",
           boltCore: "rgba(254, 240, 138, 0.98)",
           steerStep: 0.074,
-          radio: "Xochitl: 'Solar Striker on your wing—twin plasma lances sweeping the relay!'"
+          radio: "Xochitl: 'Solar Striker holding wing formation—twin plasma lances firing!'"
         }
       },
       bosses: [
@@ -191,8 +192,8 @@
         { id: "prism_ghost", pts: 4500, ore: 220, highThreat: true, intro: "Zokito: 'Boss 2 inbound—Prism-Ghost! Amina Zazzau and Xochitl locking formation!'" },
         { id: "dread_harmonic", pts: 7500, ore: 450, highThreat: true, intro: "Amina Zazzau: 'HIGH-THREAT CITADEL SIEGE! Dread Harmonic flagship—all ships fire at will!'" }
       ],
-      rescueCall: "Amina Zazzau: 'Don't worry, cousin, I got you! Locking tractor beam—dropping your damaged flagship into the Syndicate!'",
-      rescueDone: "Amina Zazzau: 'Flagship detonation wiped out their droids! Nanobots are rebuilding your ship for the next round!'"
+      rescueCall: "Amina Zazzau: 'Don't worry, cousin, I got you! Extracting you to my flagship—sending your damaged ship into enemy droids!'",
+      rescueDone: "Amina Zazzau: 'Flagship detonation wiped out nearby droids! Nanobots are rebuilding your ship for the next round!'"
     }
   };
 
@@ -227,8 +228,31 @@
       lastHullCheckAt: 0,
       morphFlashUntil: 0,
       lastWingmanCalloutAt: 0,
-      wingmanCalloutIdx: 0
+      wingmanCalloutIdx: 0,
+      lastAiHitAt: 0,
+      hitMarkers: [],
+      gauntletFailed: false
     };
+  }
+
+  function loadGauntletState() {
+    try {
+      const raw = localStorage.getItem(GAUNTLET_STORAGE_KEY);
+      const parsed = raw ? JSON.parse(raw) : {};
+      return {
+        enabled: Boolean(parsed.enabled),
+        bestStreak: Number(parsed.bestStreak || 0),
+        currentStreak: Number(parsed.currentStreak || 0)
+      };
+    } catch (e) {
+      return { enabled: false, bestStreak: 0, currentStreak: 0 };
+    }
+  }
+
+  function saveGauntletState(gState) {
+    try {
+      localStorage.setItem(GAUNTLET_STORAGE_KEY, JSON.stringify(gState));
+    } catch (e) {}
   }
 
   const state = {
@@ -236,6 +260,7 @@
     rafHooked: false,
     atmosphereIntensity: 1.15,
     activeSector: "detroit",
+    gauntlet: loadGauntletState(),
     sectors: {
       detroit: createSectorState(),
       wakan: createSectorState(),
@@ -306,7 +331,8 @@
           el.textContent.indexOf("Symbiote Prime") !== -1 ||
           el.textContent.indexOf("Nénambi Prime") !== -1 ||
           el.textContent.indexOf("Orbital Relay") !== -1 ||
-          el.textContent.indexOf("RADAR:") !== -1)
+          el.textContent.indexOf("RADAR:") !== -1 ||
+          el.textContent.indexOf("GAUNTLET") !== -1)
       ) {
         el.textContent = text;
         break;
@@ -315,9 +341,104 @@
   }
 
   function awardMarrowBonus(pts, ore, legacyPts) {
+    const mult = state.gauntlet.enabled ? 2 : 1;
     if (window.RFLBridge && typeof window.RFLBridge.syncWallet === "function") {
-      window.RFLBridge.syncWallet(pts || 0, ore || 0, legacyPts || pts || 0);
+      window.RFLBridge.syncWallet((pts || 0) * mult, (ore || 0) * mult, (legacyPts || pts || 0) * mult);
     }
+  }
+
+  // --- REAL TARGET ACQUISITION & DAMAGE ACROSS GAME ARRAYS / STATE ---
+  function collectActiveEnemyEntities() {
+    const found = [];
+    const candidateArrays = [];
+    const scope = window.game && typeof window.game === "object" ? window.game : window;
+    const keys = [
+      "enemies", "droids", "seekers", "hazards", "obstacles", "raiders",
+      "targets", "bosses", "threats", "mines", "pumps", "ships"
+    ];
+
+    keys.forEach(function (k) {
+      if (Array.isArray(window[k])) candidateArrays.push(window[k]);
+      if (scope && Array.isArray(scope[k])) candidateArrays.push(scope[k]);
+    });
+
+    for (let a = 0; a < candidateArrays.length; a++) {
+      const arr = candidateArrays[a];
+      for (let i = 0; i < arr.length; i++) {
+        const ent = arr[i];
+        if (!ent || typeof ent !== "object") continue;
+        if (ent.dead === true || ent.destroyed === true || ent.removed === true) continue;
+        if (typeof ent.hp === "number" && ent.hp <= 0) continue;
+        if (typeof ent.health === "number" && ent.health <= 0) continue;
+        const ex = typeof ent.x === "number" ? ent.x : typeof ent.px === "number" ? ent.px : null;
+        const ey = typeof ent.y === "number" ? ent.y : typeof ent.py === "number" ? ent.py : null;
+        if (typeof ex === "number" && typeof ey === "number") {
+          found.push({ ent: ent, arr: arr, idx: i, x: ex, y: ey });
+        }
+      }
+    }
+    return found;
+  }
+
+  function applyRealTargetDamage(st, fromX, fromY, damageAmount, blastRadius, clearAllInRadius) {
+    const now = Date.now();
+    if (!clearAllInRadius && now - st.lastAiHitAt < 260) return null;
+    st.lastAiHitAt = now;
+
+    const entities = collectActiveEnemyEntities();
+    let hitCount = 0;
+    let bestTarget = null;
+    let bestDist = Infinity;
+
+    for (let i = 0; i < entities.length; i++) {
+      const item = entities[i];
+      const d = Math.hypot(item.x - fromX, item.y - fromY);
+      if (d < bestDist) {
+        bestDist = d;
+        bestTarget = item;
+      }
+
+      if (clearAllInRadius && typeof blastRadius === "number" && d <= blastRadius) {
+        hitCount++;
+        if (typeof item.hp === "number") {
+          item.hp = Math.max(0, item.hp - damageAmount);
+          if (item.hp <= 0) item.dead = true;
+        } else if (typeof item.health === "number") {
+          item.health = Math.max(0, item.health - damageAmount);
+          if (item.health <= 0) item.dead = true;
+        } else {
+          item.dead = true;
+        }
+        st.hitMarkers.push({ x: item.x, y: item.y, until: now + 380, label: "DROID CLEARED!" });
+      }
+    }
+
+    if (!clearAllInRadius && bestTarget && bestDist <= (blastRadius || 240)) {
+      hitCount++;
+      const t = bestTarget.ent;
+      if (typeof t.hp === "number") {
+        t.hp -= damageAmount;
+        if (t.hp <= 0) {
+          t.hp = 0;
+          t.dead = true;
+        }
+      } else if (typeof t.health === "number") {
+        t.health -= damageAmount;
+        if (t.health <= 0) {
+          t.health = 0;
+          t.dead = true;
+        }
+      } else if (bestDist < 42) {
+        t.dead = true;
+      }
+      st.hitMarkers.push({ x: bestTarget.x, y: bestTarget.y, until: now + 260, label: "-" + damageAmount });
+    }
+
+    if (hitCount > 0) {
+      awardMarrowBonus(hitCount * 35, hitCount * 2, hitCount * 35);
+    }
+
+    return bestTarget ? { x: bestTarget.x, y: bestTarget.y, hitCount: hitCount } : { x: null, y: null, hitCount: hitCount };
   }
 
   function isGlobeOrDeckCanvas(canvas) {
@@ -436,12 +557,18 @@
     const st = state.sectors[sec];
     if (!cfg || !st) return;
 
+    if (state.gauntlet.enabled) {
+      injectWalkieLine("⚔ WEEKEND GAUNTLET ACTIVE: AI assists are disabled—clear the lane solo!");
+      return;
+    }
+
     ensureSpritesLoaded();
     const now = Date.now();
     st.radarThreatAhead = false;
     st.fastAssistUntil = Math.max(st.fastAssistUntil, now + 12000);
     st.fastInterceptUntil = now + 2800;
     st.boltStartedAt = now;
+    applyRealTargetDamage(st, st.rescueX, st.rescueY, 35, 220, true);
     injectWalkieLine(cfg.pilots.fast.radio);
     awardMarrowBonus(250, 10, 250);
     syncSectorHudBar(sec);
@@ -456,20 +583,47 @@
     ensureSpritesLoaded();
     const now = Date.now();
     st.highThreatUntil = Math.max(st.highThreatUntil, now + 18000);
-    st.fastAssistUntil = Math.max(st.fastAssistUntil, now + 18000);
-    st.heavyAssistUntil = Math.max(st.heavyAssistUntil, now + 18000);
+    if (!state.gauntlet.enabled) {
+      st.fastAssistUntil = Math.max(st.fastAssistUntil, now + 18000);
+      st.heavyAssistUntil = Math.max(st.heavyAssistUntil, now + 18000);
+    }
     st.morphFlashUntil = now + 850;
 
     const topBoss = cfg.bosses[cfg.bosses.length - 1];
     if (window.RFLBridge && typeof window.RFLBridge.announceBoss === "function" && topBoss) {
       window.RFLBridge.announceBoss(sec, topBoss.id);
     }
-    injectWalkieLine(topBoss ? topBoss.intro : "HIGH-THREAT SHOWDOWN! Full 3-craft Vanguard squad engaging!");
+    injectWalkieLine(topBoss ? topBoss.intro : "HIGH-THREAT SHOWDOWN! Boss wave incoming!");
+    syncSectorHudBar(sec);
+  }
+
+  function toggleWeekendGauntlet(forceSec) {
+    state.gauntlet.enabled = !state.gauntlet.enabled;
+    const sec = forceSec || state.activeSector || "detroit";
+    const st = state.sectors[sec];
+
+    if (state.gauntlet.enabled) {
+      state.gauntlet.currentStreak = 0;
+      if (st) {
+        st.fastAssistUntil = 0;
+        st.heavyAssistUntil = 0;
+        st.gauntletFailed = false;
+        triggerSectorBoost(sec, true);
+      }
+      injectWalkieLine("⚔ WEEKEND GAUNTLET ENABLED: No AI assist & no-death run—survive the wave for 2x Marrow rewards!");
+    } else {
+      if (st) {
+        st.gauntletFailed = false;
+      }
+      injectWalkieLine("🛡 Standard Mode Restored: Vanguard AI assists and nanobot extraction active.");
+    }
+
+    saveGauntletState(state.gauntlet);
     syncSectorHudBar(sec);
   }
 
   function writeHullValue(val) {
-    const clamped = Math.max(1, Math.min(100, Math.round(val)));
+    const clamped = Math.max(0, Math.min(100, Math.round(val)));
     try {
       if (typeof window.hull === "number") window.hull = clamped;
       if (window.game && typeof window.game.hull === "number") window.game.hull = clamped;
@@ -501,6 +655,16 @@
     const st = state.sectors[sec];
     if (!cfg || !st || st.rescuePhase !== "idle") return;
 
+    if (state.gauntlet.enabled) {
+      st.gauntletFailed = true;
+      state.gauntlet.currentStreak = 0;
+      saveGauntletState(state.gauntlet);
+      writeHullValue(0);
+      injectWalkieLine("💀 GAUNTLET RUN ENDED: No AI rescue or nanobot rebuild in Weekend Gauntlet mode!");
+      syncSectorHudBar(sec);
+      return;
+    }
+
     ensureSpritesLoaded();
     const fallback = getDefaultLeadCoords(sec);
     const useX = typeof curX === "number" ? curX : st.hasLiveLeadCoords ? st.rescueX : fallback.x;
@@ -531,6 +695,14 @@
     st.bossesCleared += 1;
     st.nextBossAt += 750;
 
+    if (state.gauntlet.enabled && !st.gauntletFailed) {
+      state.gauntlet.currentStreak += 1;
+      if (state.gauntlet.currentStreak > state.gauntlet.bestStreak) {
+        state.gauntlet.bestStreak = state.gauntlet.currentStreak;
+      }
+      saveGauntletState(state.gauntlet);
+    }
+
     if (window.RFLBridge && typeof window.RFLBridge.announceBoss === "function") {
       window.RFLBridge.announceBoss(sec, boss.id);
     }
@@ -538,8 +710,10 @@
     injectWalkieLine(boss.intro);
 
     st.highThreatUntil = Math.max(st.highThreatUntil, now + 18000);
-    st.fastAssistUntil = Math.max(st.fastAssistUntil, now + 18000);
-    st.heavyAssistUntil = Math.max(st.heavyAssistUntil, now + 18000);
+    if (!state.gauntlet.enabled) {
+      st.fastAssistUntil = Math.max(st.fastAssistUntil, now + 18000);
+      st.heavyAssistUntil = Math.max(st.heavyAssistUntil, now + 18000);
+    }
 
     awardMarrowBonus(boss.pts, boss.ore, boss.pts);
   }
@@ -560,7 +734,6 @@
     return 100;
   }
 
-  // Only match actual boss banners/headers, not persistent HUD labels like "BOSS WAVE"
   function isBossEncounterActive() {
     const txt = (document.body ? document.body.innerText || "" : "").toUpperCase();
     return (
@@ -597,9 +770,10 @@
       st.rescuePhase = "idle";
       st.hasLiveLeadCoords = false;
       st.leadPilot = "primary";
-      st.fastAssistUntil = now + 10000;
+      st.fastAssistUntil = state.gauntlet.enabled ? 0 : now + 10000;
       st.heavyAssistUntil = 0;
       st.highThreatUntil = 0;
+      st.gauntletFailed = false;
     }
     st.boostUntil = Math.max(st.boostUntil, now + 1300);
   }
@@ -607,13 +781,19 @@
   function triggerSectorStrike(sectorId) {
     const sec = sectorId || state.activeSector || "detroit";
     const st = state.sectors[sec];
-    if (st) st.boltStartedAt = Date.now();
+    if (st) {
+      st.boltStartedAt = Date.now();
+      applyRealTargetDamage(st, st.rescueX, st.rescueY, 25, 160, false);
+    }
   }
 
   function triggerSectorShockwave(sectorId) {
     const sec = sectorId || state.activeSector || "detroit";
     const st = state.sectors[sec];
-    if (st) st.shockwaveUntil = Math.max(st.shockwaveUntil, Date.now() + 650);
+    if (st) {
+      st.shockwaveUntil = Math.max(st.shockwaveUntil, Date.now() + 650);
+      applyRealTargetDamage(st, st.rescueX, st.rescueY, 45, 175, true);
+    }
   }
 
   function drawCrispBolt(ctx, x1, y1, x2, y2, steps, spread, outerCol, coreCol) {
@@ -765,18 +945,21 @@
 
     st.distanceMeters += dtSec * (isBoosting ? 185 : 95);
 
-    if (!st.radarThreatAhead && st.distanceMeters >= st.nextRadarAt) {
-      st.radarThreatAhead = true;
-      st.nextRadarAt += 550;
-      st.fastAssistUntil = Math.max(st.fastAssistUntil, now + 12000);
-      st.fastInterceptUntil = now + 2800;
-      injectWalkieLine(cfg.pilots.fast.radio);
-      syncSectorHudBar(sec);
-    }
+    if (!state.gauntlet.enabled) {
+      if (!st.radarThreatAhead && st.distanceMeters >= st.nextRadarAt) {
+        st.radarThreatAhead = true;
+        st.nextRadarAt += 550;
+        st.fastAssistUntil = Math.max(st.fastAssistUntil, now + 12000);
+        st.fastInterceptUntil = now + 2800;
+        applyRealTargetDamage(st, st.rescueX, st.rescueY, 20, 190, true);
+        injectWalkieLine(cfg.pilots.fast.radio);
+        syncSectorHudBar(sec);
+      }
 
-    if (st.radarThreatAhead && now > st.fastInterceptUntil) {
-      st.radarThreatAhead = false;
-      syncSectorHudBar(sec);
+      if (st.radarThreatAhead && now > st.fastInterceptUntil) {
+        st.radarThreatAhead = false;
+        syncSectorHudBar(sec);
+      }
     }
 
     if (st.distanceMeters >= st.nextBossAt || (isBossEncounterActive() && st.bossStageIdx === 0)) {
@@ -798,6 +981,7 @@
         st.rescuePhase = "detonate";
         st.rescueStartedAt = now;
         st.shockwaveUntil = now + 950;
+        applyRealTargetDamage(st, st.rescueX, st.rescueY, 999, 240, true);
         awardMarrowBonus(500, 25, 500);
         injectWalkieLine(cfg.rescueDone);
       } else if (st.rescuePhase === "detonate" && elapsed >= 900) {
@@ -839,6 +1023,7 @@
     const w = canvas.width || 360;
     const h = canvas.height || 420;
     const isHorizontalSideScroll = sec === "wakan";
+    const assistsAllowed = !state.gauntlet.enabled;
 
     const leadX = isHorizontalSideScroll ? w * 0.24 : w * (0.5 + st.posRatio);
     const leadY = isHorizontalSideScroll ? h * (0.5 + st.posRatio) : h * 0.66;
@@ -857,23 +1042,24 @@
         window.RFLBridge.isShieldActive());
 
     const highThreat = now < st.highThreatUntil || isBossEncounterActive();
-    const showFastAssist = (highThreat || now < st.fastAssistUntil) && st.leadPilot !== "fast";
-    const showHeavyAssist = (highThreat || now < st.heavyAssistUntil) && st.leadPilot !== "heavy1" && st.leadPilot !== "heavy2";
+    const showFastAssist = assistsAllowed && (highThreat || now < st.fastAssistUntil) && st.leadPilot !== "fast";
+    const showHeavyAssist = assistsAllowed && (highThreat || now < st.heavyAssistUntil) && st.leadPilot !== "heavy1" && st.leadPilot !== "heavy2";
 
-    const interceptT = now < st.fastInterceptUntil ? 1 - (st.fastInterceptUntil - now) / 2800 : 0;
+    const interceptT = assistsAllowed && now < st.fastInterceptUntil ? 1 - (st.fastInterceptUntil - now) / 2800 : 0;
 
+    // Scout sweeps ahead/right to clear threats and falls back cleanly
     const rawFastX = isHorizontalSideScroll
       ? interceptT > 0
         ? leadX + Math.sin(interceptT * Math.PI) * 165
         : leadX + 18
       : interceptT > 0
-        ? leadX + Math.sin(interceptT * Math.PI * 2) * 32
+        ? Math.min(w * 0.84, leadX + Math.sin(interceptT * Math.PI) * 72)
         : Math.max(w * 0.16, leadX - 66);
 
     const rawFastY = isHorizontalSideScroll
       ? Math.max(h * 0.16, leadY - 64)
       : interceptT > 0
-        ? leadY - Math.sin(interceptT * Math.PI) * 150
+        ? Math.max(h * 0.16, leadY - Math.sin(interceptT * Math.PI) * 155)
         : leadY + 14;
 
     const rawHeavyX = isHorizontalSideScroll
@@ -889,6 +1075,10 @@
 
     const fastAutoFiring = showFastAssist && (now % 900 < 170 || interceptT > 0);
     const heavyAutoFiring = showHeavyAssist && ((now + 450) % 1050 < 170);
+
+    if (fastAutoFiring || heavyAutoFiring) {
+      applyRealTargetDamage(st, leadX, leadY, 15, 220, false);
+    }
 
     if ((showFastAssist || showHeavyAssist) && now - st.lastWingmanCalloutAt > 9500) {
       st.lastWingmanCalloutAt = now;
@@ -1117,7 +1307,19 @@
       ctx.stroke();
     }
 
-    if (st.radarThreatAhead) {
+    for (let mIdx = st.hitMarkers.length - 1; mIdx >= 0; mIdx--) {
+      const hm = st.hitMarkers[mIdx];
+      if (now > hm.until) {
+        st.hitMarkers.splice(mIdx, 1);
+        continue;
+      }
+      ctx.fillStyle = "#fde047";
+      ctx.font = "800 8px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(hm.label, hm.x, hm.y - 10);
+    }
+
+    if (st.radarThreatAhead && assistsAllowed) {
       ctx.fillStyle = "rgba(127, 29, 29, 0.9)";
       ctx.strokeStyle = "#f87171";
       ctx.lineWidth = 1.5;
@@ -1160,6 +1362,7 @@
 
       const activePilot = cfg.pilots[st.leadPilot] || cfg.pilots.primary;
       const bossWaveNum = Math.min(3, (st.bossStageIdx % 3) + 1);
+      const gOn = state.gauntlet.enabled;
 
       function chipStyle(key) {
         return st.leadPilot === key
@@ -1178,8 +1381,7 @@
         "/3</span>" +
         '<span style="color:#38bdf8">TWEAKS v' +
         TWEAKS_VERSION +
-        " • Cleared: " +
-        st.bossesCleared +
+        (gOn ? " • GAUNTLET x2 (Streak " + state.gauntlet.currentStreak + ")" : " • Cleared: " + st.bossesCleared) +
         "</span>" +
         "</div>" +
         '<div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center">' +
@@ -1188,12 +1390,19 @@
         '<button type="button" data-act="lead:heavy1" style="' + chipStyle("heavy1") + '">' + cfg.pilots.heavy1.short + "</button>" +
         '<button type="button" data-act="lead:heavy2" style="' + chipStyle("heavy2") + '">' + cfg.pilots.heavy2.short + "</button>" +
         '<button type="button" data-act="intercept" style="background:' +
-        (st.radarThreatAhead ? "#dc2626" : "#311042") +
+        (st.radarThreatAhead && !gOn ? "#dc2626" : "#311042") +
         ';color:#fef08a;border:1px solid #a855f7;border-radius:6px;padding:4px 7px;font-weight:800;cursor:pointer">' +
-        (st.radarThreatAhead ? "⚠ INTERCEPT!" : cfg.interceptBtn) +
+        (st.radarThreatAhead && !gOn ? "⚠ INTERCEPT!" : cfg.interceptBtn) +
         "</button>" +
         '<button type="button" data-act="showdown" style="background:#451a03;color:#fde047;border:1px solid #f59e0b;border-radius:6px;padding:4px 7px;font-weight:800;cursor:pointer">3-Squad</button>" +
         '<button type="button" data-act="rescue" style="background:#082f49;color:#7dd3fc;border:1px solid #38bdf8;border-radius:6px;padding:4px 7px;font-weight:800;cursor:pointer">' + cfg.rescueBtn + "</button>" +
+        '<button type="button" data-act="gauntlet" style="background:' +
+        (gOn ? "#991b1b" : "#1e293b") +
+        ";color:" +
+        (gOn ? "#fef08a" : "#cbd5e1") +
+        ';border:1px solid #f59e0b;border-radius:6px;padding:4px 7px;font-weight:800;cursor:pointer">' +
+        (gOn ? "⚔ Gauntlet: ON" : "⚔ Gauntlet") +
+        "</button>" +
         "</div>";
 
       bar.querySelectorAll("button[data-act]").forEach(function (btn) {
@@ -1207,6 +1416,8 @@
             triggerHighThreatShowdown(sec);
           } else if (act === "rescue") {
             triggerCousinEmergencyRescue(sec);
+          } else if (act === "gauntlet") {
+            toggleWeekendGauntlet(sec);
           }
         };
       });
@@ -1313,6 +1524,10 @@
       triggerSectorBoost: triggerSectorBoost,
       triggerSectorStrike: triggerSectorStrike,
       triggerSectorShockwave: triggerSectorShockwave,
+      toggleWeekendGauntlet: toggleWeekendGauntlet,
+      isGauntletActive: function () {
+        return state.gauntlet.enabled;
+      },
       reloadSprites: function () {
         state.sprites = {};
         ensureSpritesLoaded(true);
