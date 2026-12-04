@@ -1,8 +1,8 @@
 (function initRFLGameTweaks() {
   "use strict";
 
-  const TWEAKS_VERSION = "2.3.0";
-  const SPRITE_RETRY_TAG = "?v=20261204c";
+  const TWEAKS_VERSION = "2.4.0";
+  const SPRITE_RETRY_TAG = "?v=20261204d";
 
   const SPRITE_FILES = {
     cycle: ["marcus-prime-313-cycle-helix.png"],
@@ -213,12 +213,11 @@
       heavyAssistUntil: 0,
       highThreatUntil: 0,
       radarThreatAhead: false,
-      nextRadarAt: 360,
+      nextRadarAt: 260,
       bossStageIdx: 0,
       bossesCleared: 0,
-      nextBossAt: 780,
-      // Rescue + Detonation + Nanobot Rebuild state machine
-      rescuePhase: "idle", // "idle" | "tractor" | "detonate" | "nanobots"
+      nextBossAt: 620,
+      rescuePhase: "idle",
       rescueStartedAt: 0,
       rescueX: 180,
       rescueY: 260,
@@ -226,9 +225,6 @@
       detonatedThisRun: false,
       lastHullCheckAt: 0,
       morphFlashUntil: 0,
-      // Autonomous AI wingman firing & radio callout timers
-      lastFastFireAt: 0,
-      lastHeavyFireAt: 0,
       lastWingmanCalloutAt: 0,
       wingmanCalloutIdx: 0
     };
@@ -354,8 +350,22 @@
     return false;
   }
 
+  function detectSectorFromPageText() {
+    const bodyText = (document.body ? document.body.innerText || "" : "").toUpperCase();
+    if (bodyText.indexOf("ORBITAL RELAY STATION") !== -1 || bodyText.indexOf("CRIMSON STAR CLUSTER") !== -1 || bodyText.indexOf("BANK LEFT") !== -1) {
+      return "fleet";
+    }
+    if (bodyText.indexOf("WAKAN TRENCH") !== -1 || bodyText.indexOf("ABYSSAL DRILL") !== -1 || bodyText.indexOf("DIVE UP") !== -1) {
+      return "wakan";
+    }
+    if (bodyText.indexOf("WOODWARD AVENUE") !== -1 || bodyText.indexOf("313 GRID") !== -1 || bodyText.indexOf("STEER LEFT") !== -1) {
+      return "detroit";
+    }
+    return null;
+  }
+
   function detectSectorForCanvas(canvas) {
-    if (!canvas || canvas.offsetParent === null || isGlobeOrDeckCanvas(canvas)) {
+    if (!canvas || isGlobeOrDeckCanvas(canvas)) {
       return null;
     }
     const cid = (canvas.id || "").toLowerCase();
@@ -364,7 +374,7 @@
     if (cid.indexOf("fleet") !== -1 || cid.indexOf("space") !== -1 || cid.indexOf("star") !== -1) return "fleet";
 
     let parent = canvas.parentElement;
-    for (let i = 0; i < 5 && parent; i++) {
+    for (let i = 0; i < 7 && parent; i++) {
       const txt = (parent.innerText || "").toUpperCase();
       if (txt.indexOf("WOODWARD AVENUE") !== -1 || txt.indexOf("313 GRID") !== -1 || txt.indexOf("VOLT BEAMS") !== -1) {
         return "detroit";
@@ -383,7 +393,27 @@
       }
       parent = parent.parentElement;
     }
-    return null;
+    return detectSectorFromPageText();
+  }
+
+  function findActiveSectorCanvas() {
+    const canvases = document.querySelectorAll("canvas");
+    let best = null;
+    let bestSec = null;
+    for (let i = 0; i < canvases.length; i++) {
+      const c = canvases[i];
+      const sec = detectSectorForCanvas(c);
+      if (sec) {
+        const rect = c.getBoundingClientRect ? c.getBoundingClientRect() : { width: c.width || 0, height: c.height || 0 };
+        const area = (rect.width || c.width || 0) * (rect.height || c.height || 0);
+        if (area >= 4000) {
+          best = c;
+          bestSec = sec;
+          break;
+        }
+      }
+    }
+    return { canvas: best, sec: bestSec || detectSectorFromPageText() };
   }
 
   function setLeadPilot(sectorId, pilotKey) {
@@ -394,7 +424,7 @@
 
     ensureSpritesLoaded();
     st.leadPilot = pilotKey;
-    st.morphFlashUntil = Date.now() + 650;
+    st.morphFlashUntil = Date.now() + 750;
     injectWalkieLine(cfg.pilots[pilotKey].radio);
     syncSectorHudBar(sec);
   }
@@ -408,9 +438,8 @@
     ensureSpritesLoaded();
     const now = Date.now();
     st.radarThreatAhead = false;
-    // Fast scout (313 Volt Cycle / Nénambi / Zokito Dart) shoots ahead to clear the lane, then returns to flank
-    st.fastAssistUntil = Math.max(st.fastAssistUntil, now + 9500);
-    st.fastInterceptUntil = now + 2600;
+    st.fastAssistUntil = Math.max(st.fastAssistUntil, now + 12000);
+    st.fastInterceptUntil = now + 2800;
     st.boltStartedAt = now;
     injectWalkieLine(cfg.pilots.fast.radio);
     awardMarrowBonus(250, 10, 250);
@@ -425,11 +454,10 @@
 
     ensureSpritesLoaded();
     const now = Date.now();
-    // All 3 units come out together ONLY for boss / major threat waves
-    st.highThreatUntil = Math.max(st.highThreatUntil, now + 15000);
-    st.fastAssistUntil = Math.max(st.fastAssistUntil, now + 15000);
-    st.heavyAssistUntil = Math.max(st.heavyAssistUntil, now + 15000);
-    st.morphFlashUntil = now + 750;
+    st.highThreatUntil = Math.max(st.highThreatUntil, now + 18000);
+    st.fastAssistUntil = Math.max(st.fastAssistUntil, now + 18000);
+    st.heavyAssistUntil = Math.max(st.heavyAssistUntil, now + 18000);
+    st.morphFlashUntil = now + 850;
 
     const topBoss = cfg.bosses[cfg.bosses.length - 1];
     if (window.RFLBridge && typeof window.RFLBridge.announceBoss === "function" && topBoss) {
@@ -462,6 +490,8 @@
     st.rescueY = curY || 250;
     st.detonatedThisRun = true;
     st.nanobotHull = 25;
+    st.fastAssistUntil = Math.max(st.fastAssistUntil, now + 14000);
+    st.heavyAssistUntil = Math.max(st.heavyAssistUntil, now + 14000);
     writeHullValue(25);
 
     injectWalkieLine(cfg.rescueCall);
@@ -476,7 +506,7 @@
     const boss = cfg.bosses[st.bossStageIdx % cfg.bosses.length];
     st.bossStageIdx += 1;
     st.bossesCleared += 1;
-    st.nextBossAt += 850;
+    st.nextBossAt += 750;
 
     if (window.RFLBridge && typeof window.RFLBridge.announceBoss === "function") {
       window.RFLBridge.announceBoss(sec, boss.id);
@@ -484,10 +514,9 @@
 
     injectWalkieLine(boss.intro);
 
-    // Full 3-unit squad comes out together for boss encounters
-    st.highThreatUntil = Math.max(st.highThreatUntil, now + 15000);
-    st.fastAssistUntil = Math.max(st.fastAssistUntil, now + 15000);
-    st.heavyAssistUntil = Math.max(st.heavyAssistUntil, now + 15000);
+    st.highThreatUntil = Math.max(st.highThreatUntil, now + 18000);
+    st.fastAssistUntil = Math.max(st.fastAssistUntil, now + 18000);
+    st.heavyAssistUntil = Math.max(st.heavyAssistUntil, now + 18000);
 
     awardMarrowBonus(boss.pts, boss.ore, boss.pts);
   }
@@ -506,6 +535,11 @@
       }
     } catch (e) {}
     return 100;
+  }
+
+  function isBossScreenActive() {
+    const txt = (document.body ? document.body.innerText || "" : "").toUpperCase();
+    return txt.indexOf("(BOSS)") !== -1 || txt.indexOf("DREADNOUGHT") !== -1 || txt.indexOf("FLAGSHIP") !== -1;
   }
 
   function steerActiveSector(dirSign) {
@@ -527,13 +561,14 @@
       st.distanceMeters = 0;
       st.bossStageIdx = 0;
       st.bossesCleared = 0;
-      st.nextBossAt = 780;
-      st.nextRadarAt = 360;
+      st.nextBossAt = 620;
+      st.nextRadarAt = 260;
       st.radarThreatAhead = false;
       st.detonatedThisRun = false;
       st.rescuePhase = "idle";
       st.leadPilot = "primary";
-      st.fastAssistUntil = 0;
+      // Bring out fast scout right away on launch so wingman action is immediately visible
+      st.fastAssistUntil = now + 10000;
       st.heavyAssistUntil = 0;
       st.highThreatUntil = 0;
     }
@@ -668,7 +703,6 @@
     ctx.restore();
   }
 
-  // Enforce minimum separation buffer so player & wingmen never clip/ghost through each other
   function applySeparationBuffer(leadX, leadY, allyX, allyY, minDist) {
     const dx = allyX - leadX;
     const dy = allyY - leadY;
@@ -685,19 +719,15 @@
     return { x: allyX, y: allyY };
   }
 
-  function renderSectorSquadLayer(ctx, canvas, sec) {
+  function stepSectorLogic(sec, now) {
     const cfg = SECTOR_CONFIGS[sec];
     const st = state.sectors[sec];
-    if (!ctx || !canvas || !cfg || !st) return;
+    if (!cfg || !st) return;
 
-    state.activeSector = sec;
-    const now = Date.now();
     if (!st.lastTickAt) st.lastTickAt = now;
-    const dtSec = Math.min(0.2, (now - st.lastTickAt) * 0.001);
+    const dtSec = Math.min(0.25, (now - st.lastTickAt) * 0.001);
     st.lastTickAt = now;
 
-    const launchElapsed = now - st.launchStartedAt;
-    const isLaunching = launchElapsed >= 0 && launchElapsed <= 550;
     const isBoosting =
       now < st.boostUntil ||
       (window.RFLBridge &&
@@ -706,12 +736,11 @@
 
     st.distanceMeters += dtSec * (isBoosting ? 185 : 95);
 
-    // 1. Auto-deploy fast scout (313 Volt Cycle / Nénambi / Zokito Dart) ahead when danger approaches
     if (!st.radarThreatAhead && st.distanceMeters >= st.nextRadarAt) {
       st.radarThreatAhead = true;
-      st.nextRadarAt += 620;
-      st.fastAssistUntil = Math.max(st.fastAssistUntil, now + 9000);
-      st.fastInterceptUntil = now + 2600;
+      st.nextRadarAt += 550;
+      st.fastAssistUntil = Math.max(st.fastAssistUntil, now + 12000);
+      st.fastInterceptUntil = now + 2800;
       injectWalkieLine(cfg.pilots.fast.radio);
       syncSectorHudBar(sec);
     }
@@ -721,11 +750,62 @@
       syncSectorHudBar(sec);
     }
 
-    // 2. Boss escalation -> brings out all 3 units together
-    if (st.distanceMeters >= st.nextBossAt) {
+    if (st.distanceMeters >= st.nextBossAt || (isBossScreenActive() && st.bossStageIdx === 0)) {
       advanceSectorBossWave(sec, now);
       syncSectorHudBar(sec);
     }
+
+    if (now - st.lastHullCheckAt > 350) {
+      st.lastHullCheckAt = now;
+      const curHull = readVisibleHullPercent();
+      if (curHull > 0 && curHull <= 18 && st.rescuePhase === "idle" && !st.detonatedThisRun && st.leadPilot === "primary") {
+        triggerCousinEmergencyRescue(sec, st.rescueX, st.rescueY);
+      }
+    }
+
+    if (st.rescuePhase !== "idle") {
+      const elapsed = now - st.rescueStartedAt;
+      if (st.rescuePhase === "tractor" && elapsed >= 1100) {
+        st.rescuePhase = "detonate";
+        st.rescueStartedAt = now;
+        st.shockwaveUntil = now + 950;
+        awardMarrowBonus(500, 25, 500);
+        injectWalkieLine(cfg.rescueDone);
+      } else if (st.rescuePhase === "detonate" && elapsed >= 900) {
+        st.rescuePhase = "nanobots";
+        st.rescueStartedAt = now;
+        st.leadPilot = sec === "fleet" ? "heavy1" : "heavy2";
+        syncSectorHudBar(sec);
+      } else if (st.rescuePhase === "nanobots") {
+        st.nanobotHull = Math.min(100, st.nanobotHull + dtSec * 34);
+        writeHullValue(st.nanobotHull);
+        if (st.nanobotHull >= 100) {
+          st.rescuePhase = "idle";
+          st.leadPilot = "primary";
+          st.morphFlashUntil = now + 750;
+          injectWalkieLine(cfg.pilots.primary.radio);
+          syncSectorHudBar(sec);
+        }
+      }
+    }
+  }
+
+  function renderSectorSquadLayer(ctx, canvas, sec) {
+    const cfg = SECTOR_CONFIGS[sec];
+    const st = state.sectors[sec];
+    if (!ctx || !canvas || !cfg || !st) return;
+
+    state.activeSector = sec;
+    const now = Date.now();
+    stepSectorLogic(sec, now);
+
+    const launchElapsed = now - st.launchStartedAt;
+    const isLaunching = launchElapsed >= 0 && launchElapsed <= 550;
+    const isBoosting =
+      now < st.boostUntil ||
+      (window.RFLBridge &&
+        window.RFLBridge.isTurboActive &&
+        window.RFLBridge.isTurboActive());
 
     const w = canvas.width || 360;
     const h = canvas.height || 420;
@@ -733,15 +813,8 @@
 
     const leadX = isHorizontalSideScroll ? w * 0.24 : w * (0.5 + st.posRatio);
     const leadY = isHorizontalSideScroll ? h * (0.5 + st.posRatio) : h * 0.66;
-
-    // 3. Automatic critical-hull rescue check (<= 18% hull) across Detroit, Wakan & Fleet
-    if (now - st.lastHullCheckAt > 450) {
-      st.lastHullCheckAt = now;
-      const curHull = readVisibleHullPercent();
-      if (curHull > 0 && curHull <= 18 && st.rescuePhase === "idle" && !st.detonatedThisRun && st.leadPilot === "primary") {
-        triggerCousinEmergencyRescue(sec, leadX, leadY);
-      }
-    }
+    st.rescueX = leadX;
+    st.rescueY = leadY;
 
     const boltElapsed = now - st.boltStartedAt;
     const isBolting = boltElapsed >= 0 && boltElapsed <= 130;
@@ -751,15 +824,13 @@
         window.RFLBridge.isShieldActive &&
         window.RFLBridge.isShieldActive());
 
-    const highThreat = now < st.highThreatUntil;
-    // Fast scout deploys on radar threat OR high-threat boss wave; heavy support deploys behind or during boss wave
+    const highThreat = now < st.highThreatUntil || isBossScreenActive();
     const showFastAssist = (highThreat || now < st.fastAssistUntil) && st.leadPilot !== "fast";
     const showHeavyAssist = (highThreat || now < st.heavyAssistUntil) && st.leadPilot !== "heavy1" && st.leadPilot !== "heavy2";
 
-    const interceptT = now < st.fastInterceptUntil ? 1 - (st.fastInterceptUntil - now) / 2600 : 0;
+    const interceptT = now < st.fastInterceptUntil ? 1 - (st.fastInterceptUntil - now) / 2800 : 0;
 
-    // Fast scout shoots ahead during intercept, then settles cleanly onto left/upper flank
-    let rawFastX = isHorizontalSideScroll
+    const rawFastX = isHorizontalSideScroll
       ? interceptT > 0
         ? leadX + Math.sin(interceptT * Math.PI) * 165
         : leadX + 18
@@ -767,25 +838,23 @@
         ? leadX + Math.sin(interceptT * Math.PI * 2) * 32
         : Math.max(w * 0.16, leadX - 66);
 
-    let rawFastY = isHorizontalSideScroll
+    const rawFastY = isHorizontalSideScroll
       ? Math.max(h * 0.16, leadY - 64)
       : interceptT > 0
         ? leadY - Math.sin(interceptT * Math.PI) * 150
         : leadY + 14;
 
-    // Heavy/support craft stays slightly behind to aid and assess without overlapping
-    let rawHeavyX = isHorizontalSideScroll
+    const rawHeavyX = isHorizontalSideScroll
       ? Math.max(w * 0.12, leadX - 42)
       : Math.min(w * 0.84, leadX + 68);
 
-    let rawHeavyY = isHorizontalSideScroll
+    const rawHeavyY = isHorizontalSideScroll
       ? Math.min(h * 0.84, leadY + 64)
       : Math.min(h * 0.88, leadY + 42);
 
     const fastPos = applySeparationBuffer(leadX, leadY, rawFastX, rawFastY, 64);
     const heavyPos = applySeparationBuffer(leadX, leadY, rawHeavyX, rawHeavyY, 68);
 
-    // 4. Autonomous AI wingmen firing + periodic radio callouts
     const fastAutoFiring = showFastAssist && (now % 900 < 170 || interceptT > 0);
     const heavyAutoFiring = showHeavyAssist && ((now + 450) % 1050 < 170);
 
@@ -848,7 +917,6 @@
 
     const activeLeadX = leadX + fishtailOffsetX;
 
-    // Render alternate lead craft ONLY when player switched off primary (prevents duplicate ghost ship over native craft)
     if (st.leadPilot === "fast") {
       drawCraftSpriteOrFallback(
         ctx,
@@ -879,7 +947,6 @@
       drawTwinThrusters(ctx, activeLeadX, leadY, fishtailAngle, now, isBoosting, 1);
     }
 
-    // Render Fast Scout + Autonomous Weapons Fire
     if (showFastAssist) {
       const weave = Math.sin(now * 0.007) * 3;
       const fx = isHorizontalSideScroll ? fastPos.x : fastPos.x + weave;
@@ -904,7 +971,6 @@
       }
     }
 
-    // Render Heavy/Rear Support + Autonomous Weapons Fire
     if (showHeavyAssist) {
       const isAmina = sec === "fleet";
       const hx = heavyPos.x;
@@ -931,12 +997,10 @@
       }
     }
 
-    // 5. Rescue Sequence: Tractor Beam -> Damaged Craft Falls Back & Blows Up Droids -> Nanobots Rebuild Ship
     if (st.rescuePhase !== "idle") {
       const elapsed = now - st.rescueStartedAt;
 
       if (st.rescuePhase === "tractor") {
-        // Rescuer pulls up alongside player and locks tractor beam
         const rescuerX = isHorizontalSideScroll ? st.rescueX + 12 : Math.max(46, st.rescueX - 62);
         const rescuerY = isHorizontalSideScroll ? Math.max(44, st.rescueY - 56) : st.rescueY - 12;
         const rescuerPilot = sec === "fleet" ? cfg.pilots.heavy1 : cfg.pilots.heavy2;
@@ -952,7 +1016,6 @@
           sec === "detroit" || sec === "fleet"
         );
 
-        // Glowing extraction tractor beam
         ctx.strokeStyle = "rgba(56, 189, 248, 0.95)";
         ctx.lineWidth = 3.5;
         ctx.beginPath();
@@ -963,16 +1026,7 @@
         ctx.strokeStyle = "rgba(253, 224, 71, 0.9)";
         ctx.lineWidth = 1.4;
         ctx.stroke();
-
-        if (elapsed >= 1100) {
-          st.rescuePhase = "detonate";
-          st.rescueStartedAt = now;
-          st.shockwaveUntil = now + 950;
-          awardMarrowBonus(500, 25, 500);
-          injectWalkieLine(cfg.rescueDone);
-        }
       } else if (st.rescuePhase === "detonate") {
-        // Damaged ship falls back into enemy droids and detonates
         const boomT = Math.min(1, elapsed / 900);
         const boomX = isHorizontalSideScroll ? st.rescueX + boomT * 120 : st.rescueX;
         const boomY = isHorizontalSideScroll ? st.rescueY : st.rescueY + boomT * 65;
@@ -988,18 +1042,7 @@
         ctx.beginPath();
         ctx.arc(boomX, boomY, boomR, 0, Math.PI * 2);
         ctx.fill();
-
-        if (elapsed >= 900) {
-          st.rescuePhase = "nanobots";
-          st.rescueStartedAt = now;
-          st.leadPilot = sec === "fleet" ? "heavy1" : "heavy2";
-          syncSectorHudBar(sec);
-        }
       } else if (st.rescuePhase === "nanobots") {
-        // Repair nanobots swarm and rebuild Marcus Prime's / Wakan's craft to 100% for the next round
-        st.nanobotHull = Math.min(100, st.nanobotHull + dtSec * 34);
-        writeHullValue(st.nanobotHull);
-
         for (let b = 0; b < 10; b++) {
           const ang = now * 0.008 + (b * Math.PI * 2) / 10;
           const bx = activeLeadX + Math.cos(ang) * 34;
@@ -1014,14 +1057,6 @@
         ctx.font = "800 9px system-ui, sans-serif";
         ctx.textAlign = "center";
         ctx.fillText("NANOBOTS REBUILDING SHIP: " + Math.round(st.nanobotHull) + "%", activeLeadX, leadY + 44);
-
-        if (st.nanobotHull >= 100) {
-          st.rescuePhase = "idle";
-          st.leadPilot = "primary";
-          st.morphFlashUntil = now + 750;
-          injectWalkieLine(cfg.pilots.primary.radio);
-          syncSectorHudBar(sec);
-        }
       }
     }
 
@@ -1070,18 +1105,10 @@
 
   function syncSectorHudBar(forceSec) {
     try {
-      const canvases = document.querySelectorAll("canvas");
-      let targetCanvas = null;
-      let sec = forceSec || null;
-      for (let i = 0; i < canvases.length; i++) {
-        const detected = detectSectorForCanvas(canvases[i]);
-        if (detected) {
-          targetCanvas = canvases[i];
-          sec = detected;
-          break;
-        }
-      }
-      if (!targetCanvas || !targetCanvas.parentElement || !sec) return;
+      const found = findActiveSectorCanvas();
+      const targetCanvas = found.canvas;
+      const sec = forceSec || found.sec || detectSectorFromPageText();
+      if (!sec) return;
       state.activeSector = sec;
 
       const cfg = SECTOR_CONFIGS[sec];
@@ -1092,7 +1119,11 @@
         bar.id = "rfl-sector-squad-bar";
         bar.style.cssText =
           "margin:6px auto;max-width:440px;background:#0b1120;border:1px solid #38bdf8;border-radius:9px;padding:6px 8px;color:#f8fafc;font:700 10px/1.2 system-ui,-apple-system,sans-serif;display:flex;flex-direction:column;gap:5px";
-        targetCanvas.parentElement.insertBefore(bar, targetCanvas.nextSibling);
+        if (targetCanvas && targetCanvas.parentElement) {
+          targetCanvas.parentElement.insertBefore(bar, targetCanvas.nextSibling);
+        } else if (document.body) {
+          document.body.appendChild(bar);
+        }
       }
 
       const activePilot = cfg.pilots[st.leadPilot] || cfg.pilots.primary;
@@ -1148,144 +1179,7 @@
     } catch (e) {}
   }
 
-  function renderUnifiedStorybookAtmosphere(c, portal, subState, isModernYazoo) {
-    if (!c || !c.canvas) return;
-    const w = c.canvas.width || 480;
-    const h = c.canvas.height || 280;
-    const now = Date.now() * 0.001;
-    const k = state.atmosphereIntensity;
-
-    c.save();
-
-    if (portal === "HOMESTEAD") {
-      if (isModernYazoo) {
-        const modSky = c.createLinearGradient(0, 0, 0, h * 0.62);
-        modSky.addColorStop(0, "rgba(30, 27, 75, " + Math.min(0.45, 0.25 * k).toFixed(3) + ")");
-        modSky.addColorStop(0.6, "rgba(14, 165, 233, " + Math.min(0.35, 0.15 * k).toFixed(3) + ")");
-        modSky.addColorStop(1, "rgba(251, 191, 36, " + Math.min(0.35, 0.17 * k).toFixed(3) + ")");
-        c.fillStyle = modSky;
-        c.fillRect(0, 0, w, h * 0.62);
-      } else {
-        const isTimber = subState === "TIMBER";
-        const isFarm = subState === "FARM";
-
-        const yazooSky = c.createLinearGradient(0, 0, 0, h * 0.64);
-        if (isTimber) {
-          yazooSky.addColorStop(0, "rgba(217, 119, 6, " + Math.min(0.42, 0.24 * k).toFixed(3) + ")");
-          yazooSky.addColorStop(0.55, "rgba(16, 185, 129, " + Math.min(0.26, 0.12 * k).toFixed(3) + ")");
-          yazooSky.addColorStop(1, "rgba(253, 224, 71, " + Math.min(0.36, 0.18 * k).toFixed(3) + ")");
-        } else {
-          yazooSky.addColorStop(0, "rgba(245, 158, 11, " + Math.min(0.44, 0.25 * k).toFixed(3) + ")");
-          yazooSky.addColorStop(0.5, "rgba(251, 113, 133, " + Math.min(0.28, 0.12 * k).toFixed(3) + ")");
-          yazooSky.addColorStop(1, "rgba(253, 224, 71, " + Math.min(0.4, 0.21 * k).toFixed(3) + ")");
-        }
-        c.fillStyle = yazooSky;
-        c.fillRect(0, 0, w, h * 0.64);
-
-        const sunX = isFarm ? w * 0.84 : isTimber ? w * 0.85 : w * 0.82;
-        const sunY = h * 0.16;
-        const halo = c.createRadialGradient(sunX, sunY, 8, sunX, sunY, w * 0.54);
-        halo.addColorStop(0, "rgba(254, 240, 138, " + Math.min(0.52, 0.36 * k).toFixed(3) + ")");
-        halo.addColorStop(0.55, "rgba(245, 158, 11, " + Math.min(0.28, 0.14 * k).toFixed(3) + ")");
-        halo.addColorStop(1, "transparent");
-        c.fillStyle = halo;
-        c.beginPath();
-        c.arc(sunX, sunY, w * 0.54, 0, Math.PI * 2);
-        c.fill();
-      }
-
-      const groundY = h * 0.56;
-      const groundGrad = c.createLinearGradient(0, groundY, 0, h);
-      groundGrad.addColorStop(0, "rgba(253, 224, 71, 0.12)");
-      groundGrad.addColorStop(1, "rgba(6, 78, 59, 0.24)");
-      c.fillStyle = groundGrad;
-      c.fillRect(0, groundY, w, h - groundY);
-    } else if (portal === "FANNIE" || portal === "CLOCK") {
-      const skyGrad = c.createLinearGradient(0, 0, 0, h * 0.66);
-      skyGrad.addColorStop(0, "rgba(245, 158, 11, " + Math.min(0.45, 0.24 * k).toFixed(3) + ")");
-      skyGrad.addColorStop(0.52, "rgba(244, 114, 182, " + Math.min(0.28, 0.12 * k).toFixed(3) + ")");
-      skyGrad.addColorStop(1, "rgba(253, 224, 71, " + Math.min(0.4, 0.2 * k).toFixed(3) + ")");
-      c.fillStyle = skyGrad;
-      c.fillRect(0, 0, w, h * 0.66);
-
-      const treeGlow = c.createRadialGradient(w * 0.5, h * 0.48, 8, w * 0.5, h * 0.48, w * 0.34);
-      treeGlow.addColorStop(0, "rgba(254, 240, 138, " + Math.min(0.42, 0.26 * k).toFixed(3) + ")");
-      treeGlow.addColorStop(1, "transparent");
-      c.fillStyle = treeGlow;
-      c.beginPath();
-      c.arc(w * 0.5, h * 0.48, w * 0.34, 0, Math.PI * 2);
-      c.fill();
-    }
-
-    const moteCount = portal === "HOMESTEAD" ? 18 : 14;
-    for (let i = 0; i < moteCount; i++) {
-      const fx = w * (0.06 + ((i * 0.19) % 0.88)) + Math.sin(now * 0.85 + i * 1.6) * 14;
-      const fy = h * (0.24 + ((i * 0.14) % 0.66)) + Math.cos(now * 1.15 + i * 2.0) * 8;
-      const pulse = 0.45 + 0.55 * Math.sin(now * 2.5 + i * 1.8);
-      const r = 1.7 + (i % 3) * 0.65;
-
-      const glow = c.createRadialGradient(fx, fy, 0.4, fx, fy, r * 3.8);
-      glow.addColorStop(
-        0,
-        (isModernYazoo && i % 2 === 0 ? "rgba(125, 211, 252, " : "rgba(254, 240, 138, ") +
-          (0.88 * pulse).toFixed(3) +
-          ")"
-      );
-      glow.addColorStop(1, "transparent");
-      c.fillStyle = glow;
-      c.beginPath();
-      c.arc(fx, fy, r * 3.8, 0, Math.PI * 2);
-      c.fill();
-    }
-
-    const vig = c.createRadialGradient(w * 0.5, h * 0.5, w * 0.34, w * 0.5, h * 0.5, w * 0.68);
-    vig.addColorStop(0, "transparent");
-    vig.addColorStop(1, "rgba(9, 13, 22, 0.22)");
-    c.fillStyle = vig;
-    c.fillRect(0, 0, w, h);
-
-    c.restore();
-  }
-
   function installTweaksHook() {
-    if (
-      !state.hooked &&
-      typeof window.updateAndDrawFloatingLabels === "function" &&
-      !window.updateAndDrawFloatingLabels._rflTweaksHooked
-    ) {
-      const prevFn = window.updateAndDrawFloatingLabels;
-      window.updateAndDrawFloatingLabels = function () {
-        const res = prevFn.apply(this, arguments);
-        try {
-          if (
-            typeof window.game === "object" &&
-            window.game &&
-            typeof window.ctx === "object" &&
-            window.ctx
-          ) {
-            const portal = window.game.portal;
-            if (portal === "HOMESTEAD" || portal === "FANNIE" || portal === "CLOCK") {
-              const modernBtn = document.getElementById("rfl-toggle-modern-btn");
-              const isModern = Boolean(
-                modernBtn &&
-                  modernBtn.textContent &&
-                  modernBtn.textContent.indexOf("Modern") !== -1
-              );
-              renderUnifiedStorybookAtmosphere(
-                window.ctx,
-                portal,
-                window.game.state,
-                isModern
-              );
-            }
-          }
-        } catch (e) {}
-        return res;
-      };
-      window.updateAndDrawFloatingLabels._rflTweaksHooked = true;
-      state.hooked = true;
-    }
-
     if (!state.rafHooked && typeof window.requestAnimationFrame === "function") {
       state.rafHooked = true;
       const origRAF = window.requestAnimationFrame;
@@ -1358,36 +1252,24 @@
       },
       true
     );
-
-    window.addEventListener("keydown", function (ev) {
-      if (ev.key === "ArrowLeft" || ev.key === "a" || ev.key === "A") {
-        steerActiveSector(-1);
-      } else if (ev.key === "ArrowRight" || ev.key === "d" || ev.key === "D") {
-        steerActiveSector(1);
-      } else if (ev.key === "ArrowUp" || ev.key === "w" || ev.key === "W") {
-        triggerSectorBoost(state.activeSector, false);
-      } else if (ev.key === "f" || ev.key === "F" || ev.code === "Space") {
-        triggerSectorStrike(state.activeSector);
-      } else if (ev.key === "e" || ev.key === "E" || ev.key === "Shift") {
-        triggerSectorShockwave(state.activeSector);
-      }
-    });
   }
 
   function bootTweaks() {
     ensureSpritesLoaded();
     bindSectorActionTriggers();
     installTweaksHook();
-    setTimeout(function () { syncSectorHudBar(); }, 400);
+    setTimeout(function () { syncSectorHudBar(); }, 300);
 
-    const iv = setInterval(function () {
-      installTweaksHook();
-      syncSectorHudBar();
-      if (state.hooked && state.rafHooked) clearInterval(iv);
+    // Standalone heartbeat so hull rescue, boss waves & HUD bar always tick even if RAF hook is bypassed
+    setInterval(function () {
+      const found = findActiveSectorCanvas();
+      const sec = found.sec || detectSectorFromPageText();
+      if (sec) {
+        state.activeSector = sec;
+        stepSectorLogic(sec, Date.now());
+      }
+      syncSectorHudBar(sec);
     }, 300);
-    setTimeout(function () {
-      clearInterval(iv);
-    }, 8000);
 
     window.RFLGameTweaks = {
       version: TWEAKS_VERSION,
@@ -1401,16 +1283,6 @@
       reloadSprites: function () {
         state.sprites = {};
         ensureSpritesLoaded(true);
-      },
-      setIntensity: function (val) {
-        const num = Number(val);
-        if (!isNaN(num) && num >= 0 && num <= 2) {
-          state.atmosphereIntensity = num;
-        }
-        return state.atmosphereIntensity;
-      },
-      getIntensity: function () {
-        return state.atmosphereIntensity;
       }
     };
 
