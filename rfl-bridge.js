@@ -367,6 +367,16 @@
         trim: "#e2e8f0",
         core: "#38bdf8",
         banter: "Wakan (Trench): 'Prism-Ghost is refracting off your scanners, cousin—keep the relay station covered!'"
+      },
+      {
+        id: "dread_harmonic",
+        name: "DREAD HARMONIC",
+        title: "Ouroboros Orbital Siege Flagship",
+        threat: "Full-Fleet Harmonic Barrage & Drone Swarm",
+        hull: "#1e0936",
+        trim: "#c084fc",
+        core: "#f43f5e",
+        banter: "Zokito (Orbit): 'Dread Harmonic brought the full siege fleet—all Vanguard wings engage!'"
       }
     ]
   };
@@ -376,6 +386,7 @@
     { id: "nenambi_prime", name: "Nénambi Prime", faction: "Vanguard", role: "Frequency Sovereign • Bronze Bell Strategist", accent: "#f59e0b", power: "Solar Sovereign Resonance (Marrow Flash)" },
     { id: "simeonic_prime", name: "Simeonic Prime", faction: "Vanguard", role: "Sovereign Vanguard • Heavy Tactician", accent: "#38bdf8", power: "Kinetic Vanguard Overdrive" },
     { id: "wakan", name: "Wakan", faction: "Vanguard", role: "Trench & Orbital Commander", accent: "#2dd4bf", power: "Abyssal Sonar & Interceptor Grid" },
+    { id: "zokito", name: "Zokito", faction: "Vanguard", role: "Orbital Interceptor & Extraction Ace", accent: "#38bdf8", power: "Orbital Rail-Cannon & Extraction Tether" },
     { id: "mother_luetta", name: "Mother Luetta", faction: "Vanguard", role: "Ancestral Matriarch • Restoration Conduit", accent: "#fbbf24", power: "Marrow Renewal & Sanctum Ward" },
     { id: "xochitl", name: "Xochitl", faction: "Vanguard", role: "Solar Flame Operative", accent: "#fb7185", power: "Solar Flare Barrage" },
     { id: "chrono_lock", name: "Chrono-Lock", faction: "Syndicate", role: "Temporal Citadel Warden", accent: "#eab308", power: "Temporal Stasis & Phase Shift" },
@@ -1191,7 +1202,6 @@
 
     c.save();
 
-    // 1. Warm Golden-Hour Sky & Sunbeam Glow over the Golden Tree
     const skyWash = c.createLinearGradient(0, 0, 0, h * 0.68);
     skyWash.addColorStop(0, "rgba(251, 191, 36, 0.16)");
     skyWash.addColorStop(0.55, "rgba(244, 114, 182, 0.08)");
@@ -1199,7 +1209,6 @@
     c.fillStyle = skyWash;
     c.fillRect(0, 0, w, h * 0.68);
 
-    // Soft sunbeam rays descending from the upper right sun
     const sunX = w * 0.84;
     const sunY = h * 0.18;
     const sunHalo = c.createRadialGradient(sunX, sunY, 6, sunX, sunY, w * 0.45);
@@ -1211,7 +1220,6 @@
     c.arc(sunX, sunY, w * 0.45, 0, Math.PI * 2);
     c.fill();
 
-    // 2. Winding Storybook Meadow Trail & Warm Meadow Glow
     const groundTop = h * 0.62;
     const meadowGrad = c.createLinearGradient(0, groundTop, 0, h);
     meadowGrad.addColorStop(0, "rgba(253, 224, 71, 0.10)");
@@ -1227,7 +1235,6 @@
     c.quadraticCurveTo(w * 0.48, h * 0.72, w * 0.95, h * 0.85);
     c.stroke();
 
-    // 3. Soft Drifting Golden Fireflies & Storybook Light Motes
     for (let i = 0; i < 16; i++) {
       const fx = ((w * (0.08 + ((i * 0.17) % 0.86))) + Math.sin(now * 0.9 + i * 1.7) * 14);
       const fy = h * (0.28 + ((i * 0.13) % 0.62)) + Math.cos(now * 1.2 + i * 2.1) * 8;
@@ -2112,7 +2119,6 @@
     ctx.lineJoin = "round";
     ctx.lineCap = "round";
 
-    // Top-down rival pursuit car body (sleek hood, fenders, cabin, and rear deck)
     ctx.fillStyle = boss.hull || "#1e1b4b";
     ctx.strokeStyle = boss.trim || "#f87171";
     ctx.lineWidth = 2;
@@ -2129,7 +2135,6 @@
     ctx.fill();
     ctx.stroke();
 
-    // Dark tinted cockpit / windshield
     ctx.fillStyle = "#090d16";
     ctx.beginPath();
     ctx.moveTo(x - w * 0.28, y - h * 0.14);
@@ -2139,7 +2144,6 @@
     ctx.closePath();
     ctx.fill();
 
-    // Twin front headlights & rear taillights
     ctx.fillStyle = "#fef08a";
     ctx.fillRect(x - w * 0.3, y - h * 0.47, w * 0.18, 3);
     ctx.fillRect(x + w * 0.12, y - h * 0.47, w * 0.18, 3);
@@ -2148,7 +2152,6 @@
     ctx.fillRect(x - w * 0.32, y + h * 0.45, w * 0.22, 3);
     ctx.fillRect(x + w * 0.1, y + h * 0.45, w * 0.22, 3);
 
-    // Rear spoiler bar
     ctx.strokeStyle = boss.core || "#fde047";
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -4074,7 +4077,7 @@
 
   window.navigateHubRoute = navigateHubRoute;
   window.RFLBridge = {
-    version: "3.26.0",
+    version: "3.28.0",
     getRootPrefix: getRootPrefix,
     navigate: navigateHubRoute,
     syncWallet: syncBridgeWallet,
@@ -4150,11 +4153,11 @@
     if (document.getElementById("rfl-game-tweaks-script")) return;
     const s = document.createElement("script");
     s.id = "rfl-game-tweaks-script";
-    s.src = getRootPrefix() + "rfl-game-tweaks.js?v=1.4.0";
+    s.src = getRootPrefix() + "rfl-game-tweaks.js?v=2.1.0";
     s.defer = true;
     s.onerror = function () {
       if (s.src.indexOf("../") !== -1) {
-        s.src = "./rfl-game-tweaks.js?v=1.4.0";
+        s.src = "./rfl-game-tweaks.js?v=2.1.0";
       }
     };
     (document.head || document.body || document.documentElement).appendChild(s);
