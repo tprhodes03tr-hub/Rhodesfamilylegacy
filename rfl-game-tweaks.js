@@ -1,13 +1,12 @@
 (function initRFLGameTweaks() {
   "use strict";
 
-  const TWEAKS_VERSION = "3.0.0";
-  const SPRITE_RETRY_TAG = "?v=20261204j";
+  const TWEAKS_VERSION = "3.1.0";
+  const SPRITE_RETRY_TAG = "?v=20261204k";
   const GAUNTLET_STORAGE_KEY = "rfl_weekend_gauntlet_v1";
 
   const SPRITE_FILES = {
     cycle: ["marcus-prime-313-cycle-helix.png", "25749.png"],
-    streetFlanker: ["marcus-prime-313-cycle-helix.png", "25749.png"],
     xochitl: ["xochitl-solar-striker-helix.png", "xochitl.png", "25777.png"],
     zokitoStar: ["zokito-star-interceptor-helix.png", "25776.jpg", "25777.png"],
     aminaFlagship: ["1796360523044.png", "amina-zazzau-star-flagship-helix.png", "amina-zazzau.png", "25773.png"],
@@ -19,9 +18,9 @@
     detroit: {
       id: "detroit",
       radarUnit: "10 MI",
-      radarLabel: "⚠ THREAT AHEAD • VOLT CYCLE SCOUTING LANE",
+      radarLabel: "⚠ DROID BUILDUP AHEAD • VOLT CYCLE SCOUTING & CLEARING",
       interceptBtn: "Cycle Scout",
-      rescueBtn: "Flank Rescue",
+      rescueBtn: "Zokito Rescue",
       pilots: {
         primary: {
           id: "primary",
@@ -32,7 +31,7 @@
           boltOuter: "rgba(56, 189, 248, 0.92)",
           boltCore: "rgba(255, 255, 255, 0.98)",
           steerStep: 0.075,
-          radio: "Marcus Prime (313): 'Back behind the wheel of the 313 Interceptor—grid shockwave hot!'"
+          radio: "Marcus Prime (313): 'Running solo on Woodward—keeping the grid clear while droids ramp up.'"
         },
         fast: {
           id: "fast",
@@ -43,39 +42,39 @@
           boltOuter: "rgba(192, 132, 252, 0.94)",
           boltCore: "rgba(240, 171, 252, 0.98)",
           steerStep: 0.095,
-          radio: "Volt Cycle: 'Surging ahead to scout incoming droids and falling back into formation!'"
+          radio: "Volt Cycle: 'Droid buildup spotted ahead! Shooting up to clear the path and report threats!'"
         },
         heavy1: {
           id: "heavy1",
-          short: "313 Vanguard",
-          spriteKey: "streetFlanker",
+          short: "Zokito",
+          spriteKey: "zokitoStar",
+          accent: "#38bdf8",
+          glow: "#bae6fd",
+          boltOuter: "rgba(14, 165, 233, 0.94)",
+          boltCore: "rgba(255, 255, 255, 0.98)",
+          steerStep: 0.074,
+          radio: "Zokito: 'Coming up on your flank—helping take down these droids!'"
+        },
+        heavy2: {
+          id: "heavy2",
+          short: "Zokito Escort",
+          spriteKey: "zokitoStar",
           accent: "#fbbf24",
           glow: "#fef08a",
           boltOuter: "rgba(251, 191, 36, 0.94)",
           boltCore: "rgba(255, 255, 255, 0.98)",
           steerStep: 0.074,
-          radio: "313 Vanguard: 'Holding right street flank—clearing Syndicate droids ahead of Chrono-Lock!'"
-        },
-        heavy2: {
-          id: "heavy2",
-          short: "313 Escort",
-          spriteKey: "streetFlanker",
-          accent: "#38bdf8",
-          glow: "#bae6fd",
-          boltOuter: "rgba(56, 189, 248, 0.94)",
-          boltCore: "rgba(255, 255, 255, 0.98)",
-          steerStep: 0.074,
-          radio: "313 Escort: 'Covering the 313 lane while Volt Cycle scouts threats ahead!'"
+          radio: "Zokito: 'Got you extracted—your 313 is dropping into the droids while nanobots rebuild it for the next chapter!'"
         }
       },
       bosses: [
-        { id: "chrono_lock", name: "CHRONO-LOCK", pts: 1800, ore: 90, highThreat: true, intro: "Marcus Prime (313): 'Droid wave cleared—CHRONO-LOCK has entered the grid!'" },
+        { id: "chrono_lock", name: "CHRONO-LOCK", pts: 1800, ore: 90, highThreat: true, intro: "Marcus Prime (313): 'Droid buildup cleared—CHRONO-LOCK has entered the grid!'" },
         { id: "magma_weaver", name: "MAGMA-WEAVER", pts: 3200, ore: 160, highThreat: true, intro: "Marcus Prime (313): 'Next wave down—MAGMA-WEAVER ahead on Woodward!'" },
-        { id: "apex_volt", name: "APEX VOLT", pts: 4800, ore: 240, highThreat: true, intro: "Marcus Prime (313): 'APEX VOLT boxing the street grid—full squad engaged!'" },
+        { id: "apex_volt", name: "APEX VOLT", pts: 4800, ore: 240, highThreat: true, intro: "Zokito: 'APEX VOLT boxing the street grid—flanking in to help!'" },
         { id: "dread_harmonic", name: "DREAD HARMONIC", pts: 6500, ore: 350, highThreat: true, intro: "Marcus Prime (313): 'HIGH-THREAT SHOWDOWN! DREAD HARMONIC on the 313!'" }
       ],
-      rescueCall: "313 Vanguard: 'Extracting you clear—dropping your 313 into enemy droids!'",
-      rescueDone: "313 Vanguard: 'Detonation cleared nearby droids! Nanobots rebuilding your 313 for the next wave!'"
+      rescueCall: "Zokito: 'Hull taking heavy hits! Teleporting you to my ship—sending your 313 into the droids while nanobots rebuild it until next chapter!'",
+      rescueDone: "Zokito: 'Your 313 detonated into nearby droids! You're riding with me while nanobots rebuild your car for the next chapter!'"
     },
     wakan: {
       id: "wakan",
@@ -93,7 +92,7 @@
           boltOuter: "rgba(45, 212, 191, 0.92)",
           boltCore: "rgba(255, 255, 255, 0.98)",
           steerStep: 0.075,
-          radio: "Wakan (Trench): 'Helm back on the rebuilt Abyssal Sub—deep-sonar and torpedoes locked!'"
+          radio: "Wakan (Trench): 'Helm back on the Abyssal Sub—deep-sonar and torpedoes locked!'"
         },
         fast: {
           id: "fast",
@@ -213,8 +212,14 @@
       lastTickAt: 0,
       lastFrameTs: 0,
       leadPilot: "primary",
+      // Detroit solo opening & cue states
+      soloWindowMeters: 240,
+      cycleScoutUntil: 0,
+      cycleScoutCooldownUntil: 0,
+      nextCycleBuildupAt: 240,
+      zokitoFlankUntil: 0,
+      carRebuiltForNextChapter: true,
       fastInterceptUntil: 0,
-      nextScoutRunAt: 150,
       activeBossName: "",
       activeBossUntil: 0,
       highThreatUntil: 0,
@@ -222,7 +227,7 @@
       nextRadarAt: 280,
       bossStageIdx: 0,
       bossesCleared: 0,
-      nextBossAt: 450,
+      nextBossAt: 480,
       rescuePhase: "idle",
       rescueStartedAt: 0,
       rescueX: 180,
@@ -549,6 +554,12 @@
     const st = state.sectors[sec];
     if (!cfg || !st || !cfg.pilots[pilotKey]) return;
 
+    // In Detroit, once the 313 is extracted/rebuilding, keep it out until the next chapter unless reset
+    if (sec === "detroit" && pilotKey === "primary" && !st.carRebuiltForNextChapter) {
+      injectWalkieLine("Zokito: 'Your 313 is still being rebuilt by nanobots—it returns in the next chapter!'");
+      return;
+    }
+
     ensureSpritesLoaded();
     st.leadPilot = pilotKey;
     st.morphFlashUntil = Date.now() + 750;
@@ -571,6 +582,10 @@
     const now = Date.now();
     st.radarThreatAhead = false;
     st.fastInterceptUntil = now + 2600;
+    if (sec === "detroit") {
+      st.cycleScoutUntil = now + 2600;
+      st.cycleScoutCooldownUntil = now + 12000;
+    }
     st.boltStartedAt = now;
     applyRealTargetDamage(st, st.rescueX, st.rescueY, 35, 220, true);
     injectWalkieLine(cfg.pilots.fast.radio);
@@ -591,6 +606,9 @@
     st.activeBossUntil = now + 18000;
     st.highThreatUntil = Math.max(st.highThreatUntil, now + 18000);
     st.morphFlashUntil = now + 850;
+    if (sec === "detroit") {
+      st.zokitoFlankUntil = now + 14000;
+    }
 
     if (window.RFLBridge && typeof window.RFLBridge.announceBoss === "function" && topBoss) {
       window.RFLBridge.announceBoss(sec, topBoss.id);
@@ -675,6 +693,7 @@
     st.rescueX = useX;
     st.rescueY = useY;
     st.detonatedThisRun = true;
+    st.carRebuiltForNextChapter = false;
     st.nanobotHull = 25;
     writeHullValue(25);
 
@@ -690,9 +709,18 @@
     const boss = cfg.bosses[st.bossStageIdx % cfg.bosses.length];
     st.bossStageIdx += 1;
     st.bossesCleared += 1;
-    st.nextBossAt += 480;
+    st.nextBossAt += 520;
     st.activeBossName = boss.name;
     st.activeBossUntil = now + 18000;
+
+    // Advancing to a new chapter/wave restores the rebuilt 313 car for Detroit
+    if (sec === "detroit") {
+      st.carRebuiltForNextChapter = true;
+      st.detonatedThisRun = false;
+      st.rescuePhase = "idle";
+      st.leadPilot = "primary";
+      st.zokitoFlankUntil = now + 12000;
+    }
 
     if (state.gauntlet.enabled && !st.gauntletFailed) {
       state.gauntlet.currentStreak += 1;
@@ -758,8 +786,13 @@
       st.distanceMeters = 0;
       st.bossStageIdx = 0;
       st.bossesCleared = 0;
-      st.nextBossAt = 450;
-      st.nextScoutRunAt = 150;
+      st.nextBossAt = 480;
+      st.soloWindowMeters = 240;
+      st.nextCycleBuildupAt = 240;
+      st.cycleScoutUntil = 0;
+      st.cycleScoutCooldownUntil = 0;
+      st.zokitoFlankUntil = 0;
+      st.carRebuiltForNextChapter = true;
       st.activeBossName = "";
       st.activeBossUntil = 0;
       st.nextRadarAt = 280;
@@ -942,23 +975,31 @@
     st.distanceMeters += dtSec * (isBoosting ? 185 : 95);
 
     if (!state.gauntlet.enabled) {
-      if (st.distanceMeters >= st.nextScoutRunAt && now > st.fastInterceptUntil) {
-        st.nextScoutRunAt += 260;
-        st.fastInterceptUntil = now + 2400;
-        st.radarThreatAhead = true;
-        applyRealTargetDamage(st, st.rescueX, st.rescueY, 20, 200, true);
-        injectWalkieLine(cfg.pilots.fast.radio);
+      if (sec === "detroit") {
+        // After the solo opening run, motorcycle shoots ahead when droid buildup is detected
+        if (
+          st.distanceMeters >= st.nextCycleBuildupAt &&
+          now > st.cycleScoutCooldownUntil &&
+          now > st.cycleScoutUntil
+        ) {
+          st.nextCycleBuildupAt += 320;
+          st.cycleScoutUntil = now + 2600;
+          st.cycleScoutCooldownUntil = now + 11000;
+          st.radarThreatAhead = true;
+          applyRealTargetDamage(st, st.rescueX, st.rescueY, 20, 200, true);
+          injectWalkieLine(cfg.pilots.fast.radio);
+        }
+      } else {
+        if (!st.radarThreatAhead && st.distanceMeters >= st.nextRadarAt) {
+          st.radarThreatAhead = true;
+          st.nextRadarAt += 550;
+          st.fastInterceptUntil = now + 2600;
+          applyRealTargetDamage(st, st.rescueX, st.rescueY, 20, 190, true);
+          injectWalkieLine(cfg.pilots.fast.radio);
+        }
       }
 
-      if (!st.radarThreatAhead && st.distanceMeters >= st.nextRadarAt) {
-        st.radarThreatAhead = true;
-        st.nextRadarAt += 550;
-        st.fastInterceptUntil = now + 2600;
-        applyRealTargetDamage(st, st.rescueX, st.rescueY, 20, 190, true);
-        injectWalkieLine(cfg.pilots.fast.radio);
-      }
-
-      if (st.radarThreatAhead && now > st.fastInterceptUntil) {
+      if (st.radarThreatAhead && now > st.fastInterceptUntil && now > st.cycleScoutUntil) {
         st.radarThreatAhead = false;
       }
     }
@@ -985,9 +1026,19 @@
         awardMarrowBonus(500, 25, 500);
         injectWalkieLine(cfg.rescueDone);
       } else if (st.rescuePhase === "detonate" && elapsed >= 900) {
-        st.rescuePhase = "nanobots";
-        st.rescueStartedAt = now;
-        st.leadPilot = sec === "fleet" ? "heavy1" : "heavy2";
+        if (sec === "detroit") {
+          // Teleport to Zokito's craft & keep 313 rebuilding via nanobots until next chapter
+          st.rescuePhase = "nanobots_waiting_chapter";
+          st.leadPilot = "heavy1";
+          st.zokitoFlankUntil = Math.max(st.zokitoFlankUntil, now + 18000);
+        } else {
+          st.rescuePhase = "nanobots";
+          st.rescueStartedAt = now;
+          st.leadPilot = sec === "fleet" ? "heavy1" : "heavy2";
+        }
+      } else if (st.rescuePhase === "nanobots_waiting_chapter") {
+        // Nanobots rebuild slowly in background while Marcus rides with Zokito; 313 returns next chapter
+        st.nanobotHull = Math.min(99, st.nanobotHull + dtSec * 8);
       } else if (st.rescuePhase === "nanobots") {
         st.nanobotHull = Math.min(100, st.nanobotHull + dtSec * 34);
         writeHullValue(st.nanobotHull);
@@ -1006,7 +1057,6 @@
     const st = state.sectors[sec];
     if (!ctx || !canvas || !cfg || !st) return;
 
-    // Prevent double-rendering if requestAnimationFrame fires twice within the same tick
     if (typeof frameTs === "number" && st.lastFrameTs === frameTs) return;
     if (typeof frameTs === "number") st.lastFrameTs = frameTs;
 
@@ -1043,10 +1093,21 @@
         window.RFLBridge.isShieldActive &&
         window.RFLBridge.isShieldActive());
 
-    const showFastAssist = assistsAllowed && st.leadPilot !== "fast";
-    const showHeavyAssist = assistsAllowed && st.leadPilot !== "heavy1" && st.leadPilot !== "heavy2";
+    const inDetroitSoloOpening = sec === "detroit" && st.distanceMeters < st.soloWindowMeters && now > st.cycleScoutUntil;
+    const cycleScoutActive =
+      assistsAllowed &&
+      (now < st.cycleScoutUntil || (sec !== "detroit" && now < st.fastInterceptUntil));
 
-    const rawScoutT = assistsAllowed && now < st.fastInterceptUntil ? 1 - (st.fastInterceptUntil - now) / 2400 : 0;
+    const showFastAssist = assistsAllowed && st.leadPilot !== "fast" && (sec !== "detroit" || cycleScoutActive);
+    const showHeavyAssist =
+      assistsAllowed &&
+      st.leadPilot !== "heavy1" &&
+      st.leadPilot !== "heavy2" &&
+      (!inDetroitSoloOpening) &&
+      (sec !== "detroit" || now < st.zokitoFlankUntil || now < st.activeBossUntil);
+
+    const activeScoutUntil = sec === "detroit" ? st.cycleScoutUntil : st.fastInterceptUntil;
+    const rawScoutT = cycleScoutActive && now < activeScoutUntil ? 1 - (activeScoutUntil - now) / 2600 : 0;
     const scoutArc = rawScoutT > 0 ? Math.sin(rawScoutT * Math.PI) : 0;
 
     const rawFastX = isHorizontalSideScroll
@@ -1202,7 +1263,6 @@
       }
     }
 
-    // Ensure heavy flank craft only draws when distinct from the scout craft's current spot
     if (showHeavyAssist) {
       const isAmina = sec === "fleet";
       const hx = heavyPos.x;
@@ -1277,6 +1337,11 @@
         ctx.beginPath();
         ctx.arc(boomX, boomY, boomR, 0, Math.PI * 2);
         ctx.fill();
+      } else if (st.rescuePhase === "nanobots_waiting_chapter") {
+        ctx.fillStyle = "#fef08a";
+        ctx.font = "800 8px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("313 REBUILDING VIA NANOBOTS (" + Math.round(st.nanobotHull) + "% • NEXT CHAPTER)", activeLeadX, leadY + 46);
       } else if (st.rescuePhase === "nanobots") {
         for (let b = 0; b < 10; b++) {
           const ang = now * 0.008 + (b * Math.PI * 2) / 10;
