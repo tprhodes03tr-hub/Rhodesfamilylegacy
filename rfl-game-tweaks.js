@@ -1,8 +1,8 @@
 (function initRFLGameTweaks() {
   "use strict";
 
-  const TWEAKS_VERSION = "4.2.0";
-  const SPRITE_RETRY_TAG = "?v=20261204o";
+  const TWEAKS_VERSION = "4.3.0";
+  const SPRITE_RETRY_TAG = "?v=20261204p";
   const GAUNTLET_STORAGE_KEY = "rfl_weekend_gauntlet_v1";
 
   const SPRITE_FILES = {
@@ -22,10 +22,24 @@
       interceptBtn: "Cycle Scout",
       rescueBtn: "Zokito Rescue",
       formationOffsets: {
-        primary: { dx: 0, dy: 0 },
-        fast: { dx: 48, dy: -28 },
-        heavy1: { dx: -26, dy: 34 },
-        heavy2: { dx: -26, dy: -34 }
+        lead: {
+          primary: { dx: 0, dy: 0 },
+          fast: { dx: 48, dy: -28 },
+          heavy1: { dx: -26, dy: 34 },
+          heavy2: { dx: -26, dy: -34 }
+        },
+        side_by_side: {
+          primary: { dx: 0, dy: -18 },
+          fast: { dx: 44, dy: 0 },
+          heavy1: { dx: 0, dy: 22 },
+          heavy2: { dx: -28, dy: 0 }
+        },
+        surge: {
+          primary: { dx: 12, dy: 0 },
+          fast: { dx: 24, dy: -30 },
+          heavy1: { dx: 24, dy: 30 },
+          heavy2: { dx: -18, dy: 0 }
+        }
       },
       pilots: {
         primary: {
@@ -63,20 +77,34 @@
         { id: "apex_volt", name: "APEX VOLT", pts: 4800, ore: 240, highThreat: true, intro: "Zokito: 'APEX VOLT boxing the street grid—flanking in to help!'" },
         { id: "dread_harmonic", name: "DREAD HARMONIC", pts: 6500, ore: 350, highThreat: true, intro: "Marcus Prime (313): 'HIGH-THREAT SHOWDOWN! DREAD HARMONIC on the 313!'" }
       ],
-      rescueCall: "Zokito: 'Hull taking heavy hits! Teleporting you to my ship—sending your 313 into the droids while nanobots rebuild it until next chapter!'",
-      rescueDone: "Zokito: 'Your 313 detonated into nearby droids! You're riding with me while nanobots rebuild your car for the next chapter!'"
+      rescueCall: "Zokito: 'We extracted you, cousin! Sending your 313 into the droids while nanobots rebuild it until next chapter!'",
+      rescueDone: "Zokito: 'Your 313 detonated into nearby droids! Nanobots are rebuilding your car for the next chapter!'"
     },
     wakan: {
       id: "wakan",
       radarUnit: "10 FATHOMS",
       radarLabel: "⚠ RIGS 10 FATHOMS AHEAD • NÉNAMBI CLEARING",
       interceptBtn: "Skiff Torp",
-      rescueBtn: "Prime Rescue",
+      rescueBtn: "Cousin Extract",
       formationOffsets: {
-        primary: { dx: 0, dy: 0 },
-        fast: { dx: 54, dy: -36 },
-        heavy1: { dx: -24, dy: 42 },
-        heavy2: { dx: -34, dy: -42 }
+        lead: {
+          primary: { dx: 0, dy: 0 },
+          fast: { dx: 54, dy: -38 },
+          heavy1: { dx: -24, dy: 44 },
+          heavy2: { dx: -34, dy: -44 }
+        },
+        side_by_side: {
+          primary: { dx: 0, dy: -22 },
+          fast: { dx: 48, dy: 0 },
+          heavy1: { dx: 0, dy: 24 },
+          heavy2: { dx: -32, dy: 0 }
+        },
+        surge: {
+          primary: { dx: 14, dy: 0 },
+          fast: { dx: 26, dy: -34 },
+          heavy1: { dx: 26, dy: 34 },
+          heavy2: { dx: -20, dy: 0 }
+        }
       },
       pilots: {
         primary: {
@@ -91,14 +119,14 @@
           short: "Nénambi",
           spriteKey: "nenambiCruiser",
           steerStep: 0.095,
-          radio: "Nénambi Prime: 'Sweeping ahead in the upper trench—firing on targets and falling back!'"
+          radio: "Nénambi Prime: 'Flanking upper trench lane—firing torpedoes on rigs and droids!'"
         },
         heavy1: {
           id: "heavy1",
           short: "Symbiote Rig",
           spriteKey: "symbioteRig",
           steerStep: 0.072,
-          radio: "Symbiote Prime (Sundiata): 'Relic Rig flanking clear in the lower lane—depth charges hitting rigs!'"
+          radio: "Symbiote Prime (Sundiata): 'Relic Rig flanking your lower beam—standing by for tractor extraction!'"
         },
         heavy2: {
           id: "heavy2",
@@ -109,12 +137,12 @@
         }
       },
       bosses: [
-        { id: "dread_harmonic", name: "DREAD HARMONIC", pts: 2000, ore: 100, highThreat: true, intro: "Wakan (Trench): 'Boss 1 in the abyss—DREAD HARMONIC!'" },
-        { id: "chrono_lock", name: "CHRONO-LOCK", pts: 3500, ore: 180, highThreat: true, intro: "Nénambi Prime: 'Boss 2 alert—CHRONO-LOCK in the trench!'" },
-        { id: "magma_weaver", name: "MAGMA-WEAVER", pts: 6000, ore: 350, highThreat: true, intro: "Wakan (Trench): 'HIGH-THREAT ABYSSAL SURGE! MAGMA-WEAVER Leviathan!'" }
+        { id: "dread_harmonic", name: "DREAD HARMONIC", pts: 2000, ore: 100, highThreat: true, intro: "Wakan (Trench): '3 Rigs down! Droid swarm & Boss 1 in the abyss—DREAD HARMONIC!'" },
+        { id: "chrono_lock", name: "CHRONO-LOCK", pts: 3500, ore: 180, highThreat: true, intro: "Nénambi Prime: '5 Rigs cleared! Droid wave & Boss 2 inbound—CHRONO-LOCK!'" },
+        { id: "magma_weaver", name: "MAGMA-WEAVER", pts: 6000, ore: 350, highThreat: true, intro: "Wakan (Trench): 'DEEP LAP SURGE! MAGMA-WEAVER Leviathan emerging!'" }
       ],
-      rescueCall: "Symbiote Prime: 'Pulling you clear—sending the damaged sub into enemy rigs!'",
-      rescueDone: "Symbiote Prime: 'Hull detonation cleared nearby rigs! Nanobots rebuilding Wakan Sub!'"
+      rescueCall: "Symbiote Prime: 'Tractor beam locked—we extracted you, cousin! Sending your damaged sub back to detonate on the rigs while nanobots rebuild it!'",
+      rescueDone: "Symbiote Prime: 'Your sub fell back and blew up the enemy rigs! Nanobots are rebuilding Wakan Sub as we push forward!'"
     },
     fleet: {
       id: "fleet",
@@ -123,10 +151,24 @@
       interceptBtn: "Dart Intercept",
       rescueBtn: "Amina Rescue",
       formationOffsets: {
-        primary: { dx: 0, dy: 0 },
-        fast: { dx: 52, dy: -32 },
-        heavy1: { dx: -28, dy: 40 },
-        heavy2: { dx: -28, dy: -40 }
+        lead: {
+          primary: { dx: 0, dy: 0 },
+          fast: { dx: 54, dy: -34 },
+          heavy1: { dx: -28, dy: 42 },
+          heavy2: { dx: -28, dy: -42 }
+        },
+        side_by_side: {
+          primary: { dx: 4, dy: -20 },
+          fast: { dx: 46, dy: 0 },
+          heavy1: { dx: 4, dy: 22 },
+          heavy2: { dx: -26, dy: 0 }
+        },
+        surge: {
+          primary: { dx: 18, dy: 0 },
+          fast: { dx: 28, dy: -28 },
+          heavy1: { dx: 28, dy: 28 },
+          heavy2: { dx: 16, dy: -46 }
+        }
       },
       pilots: {
         primary: {
@@ -134,28 +176,28 @@
           short: "Flagship",
           spriteKey: null,
           steerStep: 0.075,
-          radio: "Marcus Prime (Orbit): 'Command back on the Vanguard Flagship—twin rails hot!'"
+          radio: "Marcus Prime (Orbit): 'Command on the Vanguard Flagship—flanking raiders in formation!'"
         },
         fast: {
           id: "fast",
           short: "Zokito Dart",
           spriteKey: "zokitoStar",
           steerStep: 0.095,
-          radio: "Zokito: 'Sweeping ahead on the starlane—clearing targets and falling back!'"
+          radio: "Zokito: 'Taking point on the dogfight flank—drawing fire so you can line up shots!'"
         },
         heavy1: {
           id: "heavy1",
           short: "Amina Zazzau",
           spriteKey: "aminaFlagship",
           steerStep: 0.072,
-          radio: "Amina Zazzau: 'Star-Chaser Flagship flanking clear of your lane—solar beams hitting targets!'"
+          radio: "Amina Zazzau: 'Pulling side-by-side on your wing—ready for a 3-ship Companion Surge!'"
         },
         heavy2: {
           id: "heavy2",
           short: "Xochitl",
           spriteKey: "xochitl",
           steerStep: 0.074,
-          radio: "Xochitl: 'Solar Striker holding wing formation—twin plasma lances firing!'"
+          radio: "Xochitl: 'Solar Striker locked in dogfight formation—twin plasma lances primed!'"
         }
       },
       bosses: [
@@ -163,12 +205,12 @@
         { id: "prism_ghost", name: "PRISM-GHOST", pts: 4500, ore: 220, highThreat: true, intro: "Zokito: 'Boss 2 inbound—PRISM-GHOST!'" },
         { id: "dread_harmonic", name: "DREAD HARMONIC", pts: 7500, ore: 450, highThreat: true, intro: "Amina Zazzau: 'HIGH-THREAT CITADEL SIEGE! DREAD HARMONIC flagship!'" }
       ],
-      rescueCall: "Amina Zazzau: 'Extracting you to my flagship—sending your damaged ship into enemy raiders!'",
+      rescueCall: "Amina Zazzau: 'We extracted you, cousin! Sending your damaged ship into enemy raiders while nanobots rebuild it!'",
       rescueDone: "Amina Zazzau: 'Flagship detonation wiped out nearby raiders! Nanobots rebuilding your ship!'"
     }
   };
 
-  function createSectorState() {
+  function createSectorState(secId) {
     return {
       launchStartedAt: 0,
       boostUntil: 0,
@@ -176,9 +218,19 @@
       distanceMeters: 0,
       lastTickAt: 0,
       leadPilot: "primary",
-      carRebuiltForNextChapter: true,
+      formationMode: "lead", // "lead" | "side_by_side" | "surge"
+      companionSurgeUntil: 0,
+      missileBarrageActive: false,
+      vehicleRebuiltForNextWave: true,
+      tractorBeamActive: false,
+      tractorBeamUntil: 0,
+      damagedCraftFallbackUntil: 0,
       fastInterceptUntil: 0,
       radarThreatAhead: false,
+      lapNumber: 1,
+      waveStage: secId === "wakan" ? "rigs_3" : "patrol", // wakan: "rigs_3" -> "droid_boss_1" -> "rigs_5" -> "droid_boss_2" (loops endlessly)
+      rigsRequired: secId === "wakan" ? 3 : 0,
+      rigsDestroyed: 0,
       bossStageIdx: 0,
       bossesCleared: 0,
       rescuePhase: "idle",
@@ -211,9 +263,9 @@
     activeSector: "detroit",
     gauntlet: loadGauntletState(),
     sectors: {
-      detroit: createSectorState(),
-      wakan: createSectorState(),
-      fleet: createSectorState()
+      detroit: createSectorState("detroit"),
+      wakan: createSectorState("wakan"),
+      fleet: createSectorState("fleet")
     },
     sprites: {}
   };
@@ -275,7 +327,8 @@
           el.textContent.indexOf("Volt Cycle") !== -1 ||
           el.textContent.indexOf("CHRONO-LOCK") !== -1 ||
           el.textContent.indexOf("Orbital Relay") !== -1 ||
-          el.textContent.indexOf("GAUNTLET") !== -1)
+          el.textContent.indexOf("GAUNTLET") !== -1 ||
+          el.textContent.indexOf("COMPANION SURGE") !== -1)
       ) {
         el.textContent = text;
         break;
@@ -307,12 +360,93 @@
   function getFormationOffsets(sectorId) {
     const sec = sectorId || state.activeSector || "detroit";
     const cfg = SECTOR_CONFIGS[sec] || SECTOR_CONFIGS.detroit;
-    return cfg.formationOffsets;
+    const st = state.sectors[sec] || state.sectors.detroit;
+    const now = Date.now();
+    const mode = st.companionSurgeUntil > now ? "surge" : st.formationMode || "lead";
+    return cfg.formationOffsets[mode] || cfg.formationOffsets.lead;
   }
 
   function getSectorState(sectorId) {
     const sec = sectorId || state.activeSector || "detroit";
-    return state.sectors[sec] || state.sectors.detroit;
+    const st = state.sectors[sec] || state.sectors.detroit;
+    const now = Date.now();
+    st.tractorBeamActive = st.tractorBeamUntil > now;
+    st.missileBarrageActive = st.companionSurgeUntil > now;
+    if (!st.missileBarrageActive && st.formationMode === "surge") {
+      st.formationMode = "side_by_side";
+    }
+    return st;
+  }
+
+  function toggleDogfightFormation(sectorId) {
+    const sec = sectorId || state.activeSector || "fleet";
+    const st = state.sectors[sec];
+    if (!st) return;
+
+    st.formationMode = st.formationMode === "lead" ? "side_by_side" : "lead";
+    if (st.formationMode === "side_by_side") {
+      injectWalkieLine("🚀 Wing Formation: Pulling side-by-side on your flank—weapons synced for close-range dogfight!");
+    } else {
+      injectWalkieLine("🎯 Point Formation: Lead ship pushing ahead while wingmen flank wide!");
+    }
+    syncSectorHudBar(sec);
+  }
+
+  function triggerCompanionSurge(sectorId) {
+    const sec = sectorId || state.activeSector || "fleet";
+    const st = state.sectors[sec];
+    if (!st) return;
+
+    if (state.gauntlet.enabled) {
+      injectWalkieLine("⚔ WEEKEND GAUNTLET ACTIVE: Companion Surge disabled—fight solo!");
+      return;
+    }
+
+    ensureSpritesLoaded();
+    const now = Date.now();
+    st.formationMode = "surge";
+    st.companionSurgeUntil = now + 4200;
+    st.missileBarrageActive = true;
+
+    if (sec === "fleet") {
+      injectWalkieLine("🔥 3-SHIP COMPANION SURGE! Flagship, Amina Zazzau & Xochitl unleashing synchronized missile barrage and raid attack!");
+    } else if (sec === "wakan") {
+      injectWalkieLine("🌊 3-SUB TRENCH SURGE! Wakan Sub, Nénambi & Symbiote Rig firing coordinated torpedo salvo!");
+    } else {
+      injectWalkieLine("⚡ 313 SQUAD SURGE! Marcus Prime, Volt Cycle & Zokito unleashing full grid barrage!");
+    }
+
+    awardMarrowBonus(400, 20, 400);
+    syncSectorHudBar(sec);
+  }
+
+  function recordWakanRigDestroyed(count) {
+    const st = state.sectors.wakan;
+    const cfg = SECTOR_CONFIGS.wakan;
+    if (!st || !cfg) return;
+
+    st.rigsDestroyed += Number(count || 1);
+
+    if (st.waveStage === "rigs_3" && st.rigsDestroyed >= st.rigsRequired) {
+      st.waveStage = "droid_boss_1";
+      const boss1 = cfg.bosses[0];
+      if (window.RFLBridge && typeof window.RFLBridge.announceBoss === "function" && boss1) {
+        window.RFLBridge.announceBoss("wakan", boss1.id);
+      }
+      injectWalkieLine(boss1.intro);
+    } else if (st.waveStage === "rigs_5" && st.rigsDestroyed >= st.rigsRequired) {
+      st.waveStage = "droid_boss_2";
+      const boss2 = cfg.bosses[(st.lapNumber) % cfg.bosses.length];
+      if (window.RFLBridge && typeof window.RFLBridge.announceBoss === "function" && boss2) {
+        window.RFLBridge.announceBoss("wakan", boss2.id);
+      }
+      injectWalkieLine(boss2.intro);
+    } else {
+      injectWalkieLine("Wakan (Trench): 'Rig destroyed (" + st.rigsDestroyed + "/" + st.rigsRequired + ")—keep pushing through the trench!'");
+    }
+
+    awardMarrowBonus(150, 15, 150);
+    syncSectorHudBar("wakan");
   }
 
   function setLeadPilot(sectorId, pilotKey) {
@@ -321,8 +455,9 @@
     const st = state.sectors[sec];
     if (!cfg || !st || !cfg.pilots[pilotKey]) return;
 
-    if (sec === "detroit" && pilotKey === "primary" && !st.carRebuiltForNextChapter) {
-      injectWalkieLine("Zokito: 'Your 313 is still being rebuilt by nanobots—it returns in the next chapter!'");
+    if (pilotKey === "primary" && !st.vehicleRebuiltForNextWave) {
+      const craftLabel = sec === "wakan" ? "Wakan Sub" : sec === "fleet" ? "Flagship" : "313 Car";
+      injectWalkieLine("Nanobots are still rebuilding your " + craftLabel + "—it returns on the next wave!");
       return;
     }
 
@@ -401,13 +536,22 @@
     }
 
     ensureSpritesLoaded();
+    const now = Date.now();
     st.rescuePhase = "extracted";
     st.detonatedThisRun = true;
-    if (sec === "detroit") {
-      st.carRebuiltForNextChapter = false;
-      st.leadPilot = "heavy1";
-    }
+    st.vehicleRebuiltForNextWave = false;
+    st.tractorBeamActive = true;
+    st.tractorBeamUntil = now + 2200;
+    st.damagedCraftFallbackUntil = now + 2600;
+    st.leadPilot = "heavy1";
+
     injectWalkieLine(cfg.rescueCall);
+    setTimeout(function () {
+      if (st.rescuePhase === "extracted") {
+        injectWalkieLine(cfg.rescueDone);
+      }
+    }, 2400);
+
     awardMarrowBonus(500, 25, 500);
     syncSectorHudBar(sec);
   }
@@ -421,18 +565,35 @@
     st.bossStageIdx += 1;
     st.bossesCleared += 1;
 
-    if (sec === "detroit") {
-      st.carRebuiltForNextChapter = true;
-      st.detonatedThisRun = false;
-      st.rescuePhase = "idle";
-      st.leadPilot = "primary";
+    // Nanobots finish rebuilding the primary car/sub/flagship on wave completion
+    st.vehicleRebuiltForNextWave = true;
+    st.detonatedThisRun = false;
+    st.rescuePhase = "idle";
+    st.tractorBeamActive = false;
+    st.leadPilot = "primary";
+
+    if (sec === "wakan") {
+      if (st.waveStage === "droid_boss_1" || st.waveStage === "rigs_3") {
+        st.waveStage = "rigs_5";
+        st.rigsRequired = 5 + (st.lapNumber - 1) * 2;
+        st.rigsDestroyed = 0;
+        injectWalkieLine("Wakan (Trench): 'Boss down & Sub rebuilt! Now destroy " + st.rigsRequired + " Abyssal Rigs ahead!'");
+      } else {
+        st.lapNumber += 1;
+        st.waveStage = "rigs_3";
+        st.rigsRequired = 3 + (st.lapNumber - 1) * 2;
+        st.rigsDestroyed = 0;
+        injectWalkieLine("🌊 WAKAN TRENCH LAP " + st.lapNumber + ": Endless deep-sea patrol—destroy " + st.rigsRequired + " Rigs before the next boss!");
+      }
+    } else {
+      injectWalkieLine(boss.intro);
     }
 
     if (window.RFLBridge && typeof window.RFLBridge.announceBoss === "function" && boss) {
       window.RFLBridge.announceBoss(sec, boss.id);
     }
-    injectWalkieLine(boss.intro);
     awardMarrowBonus(boss.pts, boss.ore, boss.pts);
+    syncSectorHudBar(sec);
   }
 
   function triggerSectorBoost(sectorId, fullLaunch) {
@@ -443,13 +604,23 @@
     if (fullLaunch) {
       st.launchStartedAt = now;
       st.distanceMeters = 0;
+      st.lapNumber = 1;
       st.bossStageIdx = 0;
       st.bossesCleared = 0;
-      st.carRebuiltForNextChapter = true;
+      st.vehicleRebuiltForNextWave = true;
       st.detonatedThisRun = false;
       st.rescuePhase = "idle";
+      st.tractorBeamActive = false;
+      st.tractorBeamUntil = 0;
+      st.formationMode = "lead";
+      st.companionSurgeUntil = 0;
       st.leadPilot = "primary";
       st.gauntletFailed = false;
+      if (sec === "wakan") {
+        st.waveStage = "rigs_3";
+        st.rigsRequired = 3;
+        st.rigsDestroyed = 0;
+      }
     }
     st.boostUntil = Math.max(st.boostUntil, now + 1300);
   }
@@ -476,6 +647,11 @@
       const nextBossObj = cfg.bosses[st.bossStageIdx % cfg.bosses.length];
       const gOn = state.gauntlet.enabled;
 
+      const stageBadge =
+        sec === "wakan"
+          ? " • LAP " + st.lapNumber + " (" + (st.waveStage.indexOf("rigs") === 0 ? "RIGS " + st.rigsDestroyed + "/" + st.rigsRequired : "BOSS WAVE") + ")"
+          : " • BOSS " + bossWaveNum + "/" + cfg.bosses.length + (nextBossObj ? " (" + nextBossObj.name + ")" : "");
+
       function chipStyle(key) {
         return st.leadPilot === key
           ? "background:#f59e0b;color:#090d16;border:1px solid #fef08a;border-radius:6px;padding:4px 7px;font-weight:900;cursor:pointer"
@@ -486,11 +662,7 @@
         '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px">' +
         '<span style="color:#fde047">👑 LEAD: ' +
         activePilot.short.toUpperCase() +
-        " • BOSS " +
-        bossWaveNum +
-        "/" +
-        cfg.bosses.length +
-        (nextBossObj ? " (" + nextBossObj.name + ")" : "") +
+        stageBadge +
         "</span>" +
         '<span style="color:#38bdf8">TWEAKS v' +
         TWEAKS_VERSION +
@@ -501,6 +673,10 @@
         '<button type="button" data-act="lead:primary" style="' + chipStyle("primary") + '">' + cfg.pilots.primary.short + "</button>" +
         '<button type="button" data-act="lead:fast" style="' + chipStyle("fast") + '">' + cfg.pilots.fast.short + "</button>" +
         '<button type="button" data-act="lead:heavy1" style="' + chipStyle("heavy1") + '">' + cfg.pilots.heavy1.short + "</button>" +
+        '<button type="button" data-act="formation" style="background:#172554;color:#93c5fd;border:1px solid #3b82f6;border-radius:6px;padding:4px 7px;font-weight:800;cursor:pointer">' +
+        (st.formationMode === "side_by_side" ? "⇄ Side-by-Side" : "➤ Lead Flank") +
+        "</button>" +
+        '<button type="button" data-act="surge" style="background:#7c2d12;color:#fed7aa;border:1px solid #f97316;border-radius:6px;padding:4px 7px;font-weight:900;cursor:pointer">🔥 3-Ship Surge</button>' +
         '<button type="button" data-act="intercept" style="background:#311042;color:#fef08a;border:1px solid #a855f7;border-radius:6px;padding:4px 7px;font-weight:800;cursor:pointer">' + cfg.interceptBtn + "</button>" +
         '<button type="button" data-act="showdown" style="background:#451a03;color:#fde047;border:1px solid #f59e0b;border-radius:6px;padding:4px 7px;font-weight:800;cursor:pointer">Boss Wave</button>" +
         '<button type="button" data-act="rescue" style="background:#082f49;color:#7dd3fc;border:1px solid #38bdf8;border-radius:6px;padding:4px 7px;font-weight:800;cursor:pointer">' + cfg.rescueBtn + "</button>" +
@@ -518,6 +694,10 @@
           const act = btn.getAttribute("data-act");
           if (act.indexOf("lead:") === 0) {
             setLeadPilot(sec, act.split(":")[1]);
+          } else if (act === "formation") {
+            toggleDogfightFormation(sec);
+          } else if (act === "surge") {
+            triggerCompanionSurge(sec);
           } else if (act === "intercept") {
             triggerRadarIntercept(sec);
           } else if (act === "showdown") {
@@ -545,6 +725,9 @@
       sprites: state.sprites,
       getSectorState: getSectorState,
       getFormationOffsets: getFormationOffsets,
+      toggleDogfightFormation: toggleDogfightFormation,
+      triggerCompanionSurge: triggerCompanionSurge,
+      recordWakanRigDestroyed: recordWakanRigDestroyed,
       setLeadPilot: setLeadPilot,
       triggerRadarIntercept: triggerRadarIntercept,
       triggerHighThreatShowdown: triggerHighThreatShowdown,
