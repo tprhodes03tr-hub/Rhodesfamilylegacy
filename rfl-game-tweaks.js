@@ -1,8 +1,9 @@
 (function initRFLGameTweaks() {
   "use strict";
 
-  const TWEAKS_VERSION = "1.5.0";
+  const TWEAKS_VERSION = "1.6.0";
   const CYCLE_SPRITE_FILE = "marcus-prime-313-cycle-helix.png";
+  const XOCHITL_SPRITE_FILE = "xochitl-solar-striker-helix.png";
 
   const WINGMAN_ROSTER = [
     {
@@ -36,11 +37,11 @@
     lastSkidAt: 0,
     distanceMeters: 0,
     lastTickAt: 0,
-    rideMode: "auto", // "auto" | "interceptor" | "cycle" | "wingman"
+    rideMode: "auto",
     wingmanIdx: 0,
     morphFlashUntil: 0,
-    lastRadioAt: 0,
-    cycleImg: null
+    cycleImg: null,
+    xochitlImg: null
   };
 
   function getRootPrefix() {
@@ -48,19 +49,22 @@
     return p.indexOf("/vanguard/") !== -1 || p.endsWith("/vanguard") ? "../" : "./";
   }
 
-  function ensureCycleSpriteLoaded() {
-    if (state.cycleImg) return state.cycleImg;
+  function loadSpriteWithFallback(filename) {
     const img = new Image();
     const prefix = getRootPrefix();
-    const candidates = [prefix + CYCLE_SPRITE_FILE, "./" + CYCLE_SPRITE_FILE, "../" + CYCLE_SPRITE_FILE];
+    const candidates = [prefix + filename, "./" + filename, "../" + filename];
     let idx = 0;
     img.onerror = function () {
       idx++;
       if (idx < candidates.length) img.src = candidates[idx];
     };
     img.src = candidates[0];
-    state.cycleImg = img;
     return img;
+  }
+
+  function ensureSpritesLoaded() {
+    if (!state.cycleImg) state.cycleImg = loadSpriteWithFallback(CYCLE_SPRITE_FILE);
+    if (!state.xochitlImg) state.xochitlImg = loadSpriteWithFallback(XOCHITL_SPRITE_FILE);
   }
 
   function getCurrentStage(now) {
@@ -77,8 +81,8 @@
   function setRideMode(mode) {
     state.rideMode = mode;
     state.morphFlashUntil = Date.now() + 650;
+    ensureSpritesLoaded();
     if (mode === "cycle") {
-      ensureCycleSpriteLoaded();
       state.distanceMeters = Math.max(state.distanceMeters, 1000);
     } else if (mode === "wingman") {
       state.distanceMeters = Math.max(state.distanceMeters, 2000);
@@ -92,6 +96,7 @@
     state.wingmanIdx = (state.wingmanIdx + 1) % WINGMAN_ROSTER.length;
     state.rideMode = "wingman";
     state.morphFlashUntil = Date.now() + 650;
+    ensureSpritesLoaded();
     const ally = WINGMAN_ROSTER[state.wingmanIdx];
     const nodes = document.querySelectorAll("div,p,span");
     for (let i = 0; i < nodes.length; i++) {
@@ -121,7 +126,6 @@
     if (fullLaunch) {
       state.launchStartedAt = now;
       state.distanceMeters = 0;
-      if (state.rideMode === "auto") state.rideMode = "auto";
     }
     state.boostUntil = Math.max(state.boostUntil, now + 1300);
   }
@@ -208,6 +212,21 @@
   }
 
   function drawWingmanCraft(ctx, ally, x, y, w, h) {
+    if (ally.id === "xochitl" && state.xochitlImg && state.xochitlImg.complete && state.xochitlImg.naturalWidth > 0) {
+      ctx.save();
+      const aura = ctx.createRadialGradient(x, y, 4, x, y, w * 0.78);
+      aura.addColorStop(0, "rgba(251, 146, 60, 0.45)");
+      aura.addColorStop(1, "transparent");
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.arc(x, y, w * 0.78, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.drawImage(state.xochitlImg, x - w * 0.52, y - h * 0.56, w * 1.04, h * 1.12);
+      ctx.restore();
+      return;
+    }
+
     ctx.save();
     ctx.lineJoin = "round";
     ctx.lineCap = "round";
@@ -304,7 +323,6 @@
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
 
-    // 1. Tire Marks / Cycle Arc Wake
     const scrollSpeed = isBoosting ? 7.5 : 3.6;
     for (let i = state.skidMarks.length - 1; i >= 0; i--) {
       const m = state.skidMarks[i];
@@ -323,23 +341,20 @@
       }
     }
 
-    // 2. Active Ride Visuals (Cycle Sprite or Wingman Craft)
     const activeX = carX + fishtailOffsetX;
     if (stage === "cycle") {
-      const cImg = ensureCycleSpriteLoaded();
-      if (cImg && cImg.complete && cImg.naturalWidth > 0) {
+      if (state.cycleImg && state.cycleImg.complete && state.cycleImg.naturalWidth > 0) {
         ctx.save();
         ctx.translate(activeX, carY);
         ctx.rotate(fishtailAngle);
-        ctx.drawImage(cImg, -22, -34, 44, 68);
+        ctx.drawImage(state.cycleImg, -22, -34, 44, 68);
         ctx.restore();
       }
     } else if (stage === "wingman") {
       const ally = WINGMAN_ROSTER[state.wingmanIdx % WINGMAN_ROSTER.length];
-      drawWingmanCraft(ctx, ally, activeX, carY, 44, 58);
+      drawWingmanCraft(ctx, ally, activeX, carY, 46, 62);
     }
 
-    // 3. Twin Cyan Thruster Plumes
     if (isBoosting || isLaunching || stage === "cycle") {
       const plumeLen = (isBoosting ? 30 : 18) + Math.sin(now * 0.04) * 5;
       ctx.save();
@@ -362,7 +377,6 @@
       ctx.restore();
     }
 
-    // 4. Crisp Forward Lightning / Solar Strike on Current Lane
     if (isBolting) {
       const p = boltElapsed / state.boltDurationMs;
       const alpha = Math.max(0, 1 - p);
@@ -377,7 +391,6 @@
       drawCrispBolt(ctx, bx, startY, bx, hitY, 5, 8, boltCol);
     }
 
-    // 5. Shockwave Dome or Morph Ring
     if (isShocking || now < state.morphFlashUntil) {
       const wavePulse = 0.8 + 0.2 * Math.sin(now * 0.025);
       const rx = 50 * wavePulse;
@@ -666,7 +679,7 @@
   }
 
   function bootTweaks() {
-    ensureCycleSpriteLoaded();
+    ensureSpritesLoaded();
     bindDetroitActionTriggers();
     installTweaksHook();
     setTimeout(syncRideHudBar, 400);
