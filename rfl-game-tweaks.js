@@ -1,11 +1,192 @@
 (function initRFLGameTweaks() {
   "use strict";
 
-  const TWEAKS_VERSION = "1.1.0";
+  const TWEAKS_VERSION = "1.2.0";
   const state = {
     hooked: false,
-    atmosphereIntensity: 1.15
+    rafHooked: false,
+    atmosphereIntensity: 1.15,
+    launchStartedAt: 0,
+    launchDurationMs: 650,
+    boostUntil: 0,
+    boltUntil: 0,
+    shockwaveUntil: 0,
+    skidMarks: [],
+    lastSkidAt: 0
   };
+
+  function triggerLaunchFishtail(fullLaunch) {
+    const now = Date.now();
+    if (fullLaunch) {
+      state.launchStartedAt = now;
+    }
+    state.boostUntil = Math.max(state.boostUntil, now + 1500);
+  }
+
+  function triggerVoltStrike() {
+    state.boltUntil = Math.max(state.boltUntil, Date.now() + 550);
+  }
+
+  function triggerGridShockwave() {
+    state.shockwaveUntil = Math.max(state.shockwaveUntil, Date.now() + 750);
+  }
+
+  function isDetroitCanvas(canvas) {
+    if (!canvas || canvas.id === "skyCanvas" || canvas.offsetParent === null) return false;
+    const cid = (canvas.id || "").toLowerCase();
+    if (cid.indexOf("detroit") !== -1 || cid.indexOf("313") !== -1 || cid.indexOf("race") !== -1) {
+      return true;
+    }
+    let parent = canvas.parentElement;
+    for (let i = 0; i < 4 && parent; i++) {
+      const txt = (parent.innerText || "").toUpperCase();
+      if (txt.indexOf("WOODWARD AVENUE") !== -1 || txt.indexOf("313 GRID") !== -1) {
+        return true;
+      }
+      parent = parent.parentElement;
+    }
+    return false;
+  }
+
+  function renderDetroit313VisualLayer(ctx, canvas) {
+    if (!ctx || !canvas || !isDetroitCanvas(canvas)) return;
+    const now = Date.now();
+    const tSec = now * 0.001;
+    const w = canvas.width || 360;
+    const h = canvas.height || 420;
+
+    const launchElapsed = now - state.launchStartedAt;
+    const isLaunching = launchElapsed >= 0 && launchElapsed <= state.launchDurationMs;
+    const isBoosting =
+      now < state.boostUntil ||
+      (window.RFLBridge &&
+        window.RFLBridge.isTurboActive &&
+        window.RFLBridge.isTurboActive());
+    const isBolting = now < state.boltUntil;
+    const isShocking =
+      now < state.shockwaveUntil ||
+      (window.RFLBridge &&
+        window.RFLBridge.isShieldActive &&
+        window.RFLBridge.isShieldActive());
+
+    const sCurveShift = Math.sin(tSec * 1.15) * (w * 0.055);
+    const carX = w * 0.5 + sCurveShift * 0.65;
+    const carY = h * 0.72;
+
+    const launchT = isLaunching ? launchElapsed / state.launchDurationMs : 1;
+    const fishtailAngle = isLaunching
+      ? Math.sin(launchT * Math.PI * 3) * (1 - launchT) * 0.16
+      : 0;
+    const fishtailOffsetX = isLaunching
+      ? Math.sin(launchT * Math.PI * 3) * (1 - launchT) * 12
+      : 0;
+
+    if ((isLaunching || isBoosting) && now - state.lastSkidAt > 36) {
+      state.lastSkidAt = now;
+      state.skidMarks.push({
+        x: carX + fishtailOffsetX,
+        y: carY + 22,
+        alpha: 0.52,
+        boosting: isBoosting
+      });
+      if (state.skidMarks.length > 34) {
+        state.skidMarks.shift();
+      }
+    }
+
+    ctx.save();
+
+    ctx.strokeStyle = "rgba(56, 189, 248, 0.24)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let sy = 0; sy <= h; sy += 24) {
+      const wave = Math.sin(tSec * 1.15 - sy * 0.012) * (w * 0.055);
+      const lx = w * 0.22 + wave;
+      if (sy === 0) ctx.moveTo(lx, sy);
+      else ctx.lineTo(lx, sy);
+    }
+    ctx.stroke();
+
+    const scrollSpeed = isBoosting ? 7.5 : 3.6;
+    for (let i = state.skidMarks.length - 1; i >= 0; i--) {
+      const m = state.skidMarks[i];
+      m.y += scrollSpeed;
+      m.alpha -= 0.015;
+      if (m.alpha <= 0 || m.y > h) {
+        state.skidMarks.splice(i, 1);
+        continue;
+      }
+      ctx.fillStyle = "rgba(9, 13, 22, " + m.alpha.toFixed(3) + ")";
+      ctx.fillRect(m.x - 12, m.y, 4.5, 10);
+      ctx.fillRect(m.x + 7.5, m.y, 4.5, 10);
+
+      if (m.boosting) {
+        ctx.fillStyle = "rgba(125, 211, 252, " + (m.alpha * 0.75).toFixed(3) + ")";
+        ctx.fillRect(m.x - 11, m.y + 2, 2.5, 5);
+        ctx.fillRect(m.x + 8.5, m.y + 2, 2.5, 5);
+      }
+    }
+
+    if (isBoosting || isLaunching) {
+      const plumeLen = (isBoosting ? 34 : 22) + Math.sin(now * 0.04) * 6;
+      ctx.save();
+      ctx.translate(carX + fishtailOffsetX, carY);
+      ctx.rotate(fishtailAngle);
+
+      [-10, 10].forEach(function (ox) {
+        const grad = ctx.createLinearGradient(ox, 16, ox, 16 + plumeLen);
+        grad.addColorStop(0, "rgba(255, 255, 255, 0.95)");
+        grad.addColorStop(0.35, "rgba(56, 189, 248, 0.88)");
+        grad.addColorStop(1, "transparent");
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.moveTo(ox - 5, 16);
+        ctx.quadraticCurveTo(ox, 16 + plumeLen * 1.15, ox + 5, 16);
+        ctx.closePath();
+        ctx.fill();
+      });
+
+      ctx.restore();
+    }
+
+    if (isBolting) {
+      const targetY = Math.max(36, carY - 135);
+      [-1, 1].forEach(function (side) {
+        const startX = carX + side * 12;
+        const endX = carX + side * 26 + sCurveShift * 0.3;
+        const mid1X = (startX + endX) * 0.5 + (Math.random() - 0.5) * 18;
+        const mid1Y = (carY - 18 + targetY) * 0.55;
+        const mid2X = (startX + endX) * 0.5 + (Math.random() - 0.5) * 16;
+        const mid2Y = (carY - 18 + targetY) * 0.28;
+
+        ctx.strokeStyle = "rgba(56, 189, 248, 0.92)";
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.moveTo(startX, carY - 18);
+        ctx.lineTo(mid1X, mid1Y);
+        ctx.lineTo(mid2X, mid2Y);
+        ctx.lineTo(endX, targetY);
+        ctx.stroke();
+
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.95)";
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+      });
+    }
+
+    if (isShocking) {
+      const wavePulse = 0.75 + 0.25 * Math.sin(now * 0.025);
+      const rx = 56 * wavePulse;
+      const ry = 46 * wavePulse;
+      ctx.strokeStyle = "rgba(125, 211, 252, 0.85)";
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.ellipse(carX + fishtailOffsetX, carY, rx, ry, fishtailAngle, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
 
   function renderUnifiedStorybookAtmosphere(c, portal, subState, isModernYazoo) {
     if (!c || !c.canvas) return;
@@ -107,53 +288,129 @@
   }
 
   function installTweaksHook() {
-    if (state.hooked) return true;
-    if (typeof window.updateAndDrawFloatingLabels !== "function") return false;
-    if (window.updateAndDrawFloatingLabels._rflTweaksHooked) {
+    if (
+      !state.hooked &&
+      typeof window.updateAndDrawFloatingLabels === "function" &&
+      !window.updateAndDrawFloatingLabels._rflTweaksHooked
+    ) {
+      const prevFn = window.updateAndDrawFloatingLabels;
+      window.updateAndDrawFloatingLabels = function () {
+        const res = prevFn.apply(this, arguments);
+        try {
+          if (
+            typeof window.game === "object" &&
+            window.game &&
+            typeof window.ctx === "object" &&
+            window.ctx
+          ) {
+            const portal = window.game.portal;
+            if (portal === "HOMESTEAD" || portal === "FANNIE" || portal === "CLOCK") {
+              const modernBtn = document.getElementById("rfl-toggle-modern-btn");
+              const isModern = Boolean(
+                modernBtn &&
+                  modernBtn.textContent &&
+                  modernBtn.textContent.indexOf("Modern") !== -1
+              );
+              renderUnifiedStorybookAtmosphere(
+                window.ctx,
+                portal,
+                window.game.state,
+                isModern
+              );
+            }
+          }
+        } catch (e) {}
+        return res;
+      };
+      window.updateAndDrawFloatingLabels._rflTweaksHooked = true;
       state.hooked = true;
-      return true;
     }
 
-    const prevFn = window.updateAndDrawFloatingLabels;
-    window.updateAndDrawFloatingLabels = function () {
-      const res = prevFn.apply(this, arguments);
-      try {
-        if (
-          typeof window.game === "object" &&
-          window.game &&
-          typeof window.ctx === "object" &&
-          window.ctx
-        ) {
-          const portal = window.game.portal;
-          if (portal === "HOMESTEAD" || portal === "FANNIE" || portal === "CLOCK") {
-            const modernBtn = document.getElementById("rfl-toggle-modern-btn");
-            const isModern = Boolean(
-              modernBtn && modernBtn.textContent && modernBtn.textContent.indexOf("Modern") !== -1
-            );
-            renderUnifiedStorybookAtmosphere(window.ctx, portal, window.game.state, isModern);
-          }
-        }
-      } catch (e) {}
-      return res;
-    };
+    if (!state.rafHooked && typeof window.requestAnimationFrame === "function") {
+      state.rafHooked = true;
+      const origRAF = window.requestAnimationFrame;
+      window.requestAnimationFrame = function (cb) {
+        return origRAF.call(window, function (ts) {
+          const out = cb(ts);
+          try {
+            const canvases = document.querySelectorAll("canvas");
+            for (let i = 0; i < canvases.length; i++) {
+              const c = canvases[i];
+              if (isDetroitCanvas(c)) {
+                const ctx = c.getContext("2d");
+                if (ctx) renderDetroit313VisualLayer(ctx, c);
+              }
+            }
+          } catch (e) {}
+          return out;
+        });
+      };
+    }
+  }
 
-    window.updateAndDrawFloatingLabels._rflTweaksHooked = true;
-    state.hooked = true;
-    return true;
+  function bindDetroitActionTriggers() {
+    document.addEventListener(
+      "click",
+      function (ev) {
+        const el =
+          ev.target && ev.target.closest
+            ? ev.target.closest("button,[role='button'],.btn")
+            : ev.target;
+        if (!el) return;
+        const txt = ((el.textContent || "") + " " + (el.id || "")).toLowerCase();
+
+        if (
+          txt.indexOf("turbo") !== -1 ||
+          txt.indexOf("boost") !== -1 ||
+          txt.indexOf("1. detroit") !== -1 ||
+          txt.indexOf("start") !== -1
+        ) {
+          triggerLaunchFishtail(
+            txt.indexOf("1. detroit") !== -1 || txt.indexOf("start") !== -1
+          );
+        }
+        if (
+          txt.indexOf("volt") !== -1 ||
+          txt.indexOf("lightning") !== -1 ||
+          txt.indexOf("beam") !== -1
+        ) {
+          triggerVoltStrike();
+        }
+        if (txt.indexOf("shockwave") !== -1 || txt.indexOf("shield") !== -1) {
+          triggerGridShockwave();
+        }
+      },
+      true
+    );
+
+    window.addEventListener("keydown", function (ev) {
+      if (ev.key === "ArrowUp" || ev.key === "w" || ev.key === "W") {
+        triggerLaunchFishtail(false);
+      } else if (ev.key === "f" || ev.key === "F" || ev.code === "Space") {
+        triggerVoltStrike();
+      } else if (ev.key === "e" || ev.key === "E" || ev.key === "Shift") {
+        triggerGridShockwave();
+      }
+    });
   }
 
   function bootTweaks() {
-    if (!installTweaksHook()) {
-      const iv = setInterval(function () {
-        if (installTweaksHook()) clearInterval(iv);
-      }, 200);
-      setTimeout(function () {
-        clearInterval(iv);
-      }, 8000);
-    }
+    bindDetroitActionTriggers();
+    installTweaksHook();
+
+    const iv = setInterval(function () {
+      installTweaksHook();
+      if (state.hooked && state.rafHooked) clearInterval(iv);
+    }, 200);
+    setTimeout(function () {
+      clearInterval(iv);
+    }, 8000);
 
     window.RFLGameTweaks = {
       version: TWEAKS_VERSION,
+      triggerLaunchFishtail: triggerLaunchFishtail,
+      triggerVoltStrike: triggerVoltStrike,
+      triggerGridShockwave: triggerGridShockwave,
       setIntensity: function (val) {
         const num = Number(val);
         if (!isNaN(num) && num >= 0 && num <= 2) {
