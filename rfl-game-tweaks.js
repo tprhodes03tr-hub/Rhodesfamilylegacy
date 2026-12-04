@@ -1,25 +1,24 @@
 (function initRFLGameTweaks() {
   "use strict";
 
-  const TWEAKS_VERSION = "1.3.0";
+  const TWEAKS_VERSION = "1.4.0";
   const state = {
     hooked: false,
     rafHooked: false,
     atmosphereIntensity: 1.15,
     launchStartedAt: 0,
-    launchDurationMs: 600,
+    launchDurationMs: 550,
     boostUntil: 0,
     boltStartedAt: 0,
-    boltDurationMs: 280,
-    boltTargetLaneShift: 0,
+    boltDurationMs: 190,
     shockwaveUntil: 0,
-    laneShiftRatio: -0.14, // tracks left/right steering across lanes
+    laneShiftRatio: 0.14,
     skidMarks: [],
     lastSkidAt: 0
   };
 
   function steerCar(dirSign) {
-    state.laneShiftRatio = Math.max(-0.26, Math.min(0.26, state.laneShiftRatio + dirSign * 0.09));
+    state.laneShiftRatio = Math.max(-0.24, Math.min(0.24, state.laneShiftRatio + dirSign * 0.09));
   }
 
   function triggerLaunchFishtail(fullLaunch) {
@@ -27,18 +26,15 @@
     if (fullLaunch) {
       state.launchStartedAt = now;
     }
-    state.boostUntil = Math.max(state.boostUntil, now + 1400);
+    state.boostUntil = Math.max(state.boostUntil, now + 1300);
   }
 
   function triggerVoltStrike() {
-    const now = Date.now();
-    state.boltStartedAt = now;
-    // Slight forward target offset so the bolt snaps onto an enemy ahead without lingering
-    state.boltTargetLaneShift = state.laneShiftRatio + (Math.random() - 0.5) * 0.06;
+    state.boltStartedAt = Date.now();
   }
 
   function triggerGridShockwave() {
-    state.shockwaveUntil = Math.max(state.shockwaveUntil, Date.now() + 700);
+    state.shockwaveUntil = Math.max(state.shockwaveUntil, Date.now() + 650);
   }
 
   function isGlobeOrDeckCanvas(canvas) {
@@ -95,14 +91,14 @@
     return false;
   }
 
-  function drawJaggedBolt(ctx, x1, y1, x2, y2, jags, jitter) {
+  function drawCrispBolt(ctx, x1, y1, x2, y2, steps, spread) {
     ctx.beginPath();
     ctx.moveTo(x1, y1);
-    for (let s = 1; s < jags; s++) {
-      const t = s / jags;
-      const bx = x1 + (x2 - x1) * t + (Math.random() - 0.5) * jitter;
-      const by = y1 + (y2 - y1) * t;
-      ctx.lineTo(bx, by);
+    for (let i = 1; i < steps; i++) {
+      const t = i / steps;
+      const jx = x1 + (x2 - x1) * t + ((i % 2 === 0 ? 1 : -1) * spread * (1 - t * 0.4));
+      const jy = y1 + (y2 - y1) * t;
+      ctx.lineTo(jx, jy);
     }
     ctx.lineTo(x2, y2);
     ctx.stroke();
@@ -131,27 +127,26 @@
         window.RFLBridge.isShieldActive &&
         window.RFLBridge.isShieldActive());
 
-    // Car X follows current steering lane (no static center lock)
     const carX = w * (0.5 + state.laneShiftRatio);
     const carY = h * 0.72;
 
     const launchT = isLaunching ? launchElapsed / state.launchDurationMs : 1;
     const fishtailAngle = isLaunching
-      ? Math.sin(launchT * Math.PI * 3) * (1 - launchT) * 0.16
+      ? Math.sin(launchT * Math.PI * 3) * (1 - launchT) * 0.14
       : 0;
     const fishtailOffsetX = isLaunching
-      ? Math.sin(launchT * Math.PI * 3) * (1 - launchT) * 11
+      ? Math.sin(launchT * Math.PI * 3) * (1 - launchT) * 10
       : 0;
 
-    if ((isLaunching || isBoosting) && now - state.lastSkidAt > 38) {
+    if ((isLaunching || isBoosting) && now - state.lastSkidAt > 40) {
       state.lastSkidAt = now;
       state.skidMarks.push({
         x: carX + fishtailOffsetX,
         y: carY + 22,
-        alpha: 0.48,
+        alpha: 0.45,
         boosting: isBoosting
       });
-      if (state.skidMarks.length > 28) {
+      if (state.skidMarks.length > 24) {
         state.skidMarks.shift();
       }
     }
@@ -160,12 +155,11 @@
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
 
-    // 1. Twin Tire Skid Marks (only during launch fishtail or boost)
     const scrollSpeed = isBoosting ? 7.5 : 3.6;
     for (let i = state.skidMarks.length - 1; i >= 0; i--) {
       const m = state.skidMarks[i];
       m.y += scrollSpeed;
-      m.alpha -= 0.018;
+      m.alpha -= 0.02;
       if (m.alpha <= 0 || m.y > h) {
         state.skidMarks.splice(i, 1);
         continue;
@@ -173,17 +167,10 @@
       ctx.fillStyle = "rgba(9, 13, 22, " + m.alpha.toFixed(3) + ")";
       ctx.fillRect(m.x - 12, m.y, 4.5, 9);
       ctx.fillRect(m.x + 7.5, m.y, 4.5, 9);
-
-      if (m.boosting) {
-        ctx.fillStyle = "rgba(125, 211, 252, " + (m.alpha * 0.7).toFixed(3) + ")";
-        ctx.fillRect(m.x - 11, m.y + 2, 2.5, 4);
-        ctx.fillRect(m.x + 8.5, m.y + 2, 2.5, 4);
-      }
     }
 
-    // 2. Twin Cyan Thruster Plumes (attached to car's actual position & angle)
     if (isBoosting || isLaunching) {
-      const plumeLen = (isBoosting ? 32 : 20) + Math.sin(now * 0.04) * 5;
+      const plumeLen = (isBoosting ? 30 : 18) + Math.sin(now * 0.04) * 5;
       ctx.save();
       ctx.translate(carX + fishtailOffsetX, carY);
       ctx.rotate(fishtailAngle);
@@ -204,53 +191,38 @@
       ctx.restore();
     }
 
-    // 3. Crisp Jagged Lightning Bolt Shooting Ahead From the Car & Hitting Target (No Trail)
+    // Short, fast lightning strike directly ahead of the car (fades fast, zero lane trail)
     if (isBolting) {
       const p = boltElapsed / state.boltDurationMs;
-      const fade = Math.max(0, 1 - p);
-      const startX = carX + fishtailOffsetX;
-      const startY = carY - 22;
-      const targetX = w * (0.5 + state.boltTargetLaneShift);
-      const targetY = Math.max(44, carY - 145);
-      const reachX = startX + (targetX - startX) * Math.min(1, p * 1.6);
-      const reachY = startY + (targetY - startY) * Math.min(1, p * 1.6);
+      const alpha = Math.max(0, 1 - p);
+      const bx = carX + fishtailOffsetX;
+      const startY = carY - 26;
+      const hitY = Math.max(52, carY - 92);
 
-      // Outer electric glow
-      ctx.strokeStyle = "rgba(56, 189, 248, " + (0.9 * fade).toFixed(3) + ")";
-      ctx.lineWidth = 4.2;
-      drawJaggedBolt(ctx, startX, startY, reachX, reachY, 7, 16);
+      ctx.strokeStyle = "rgba(56, 189, 248, " + (0.9 * alpha).toFixed(3) + ")";
+      ctx.lineWidth = 3.5;
+      drawCrispBolt(ctx, bx, startY, bx, hitY, 5, 8);
 
-      // Bright white-cyan core bolt
-      ctx.strokeStyle = "rgba(255, 255, 255, " + (0.98 * fade).toFixed(3) + ")";
-      ctx.lineWidth = 1.6;
-      drawJaggedBolt(ctx, startX, startY, reachX, reachY, 7, 16);
-
-      // Small side branch crackle
-      const midX = (startX + reachX) * 0.5;
-      const midY = (startY + reachY) * 0.5;
-      ctx.strokeStyle = "rgba(125, 211, 252, " + (0.75 * fade).toFixed(3) + ")";
+      ctx.strokeStyle = "rgba(255, 255, 255, " + (0.98 * alpha).toFixed(3) + ")";
       ctx.lineWidth = 1.5;
-      drawJaggedBolt(ctx, midX, midY, midX + 14, midY - 18, 3, 8);
+      drawCrispBolt(ctx, bx, startY, bx, hitY, 5, 8);
 
-      // Impact flash burst at strike point
-      if (p > 0.35) {
-        const flashR = (10 + p * 14) * fade;
-        const flashGrad = ctx.createRadialGradient(reachX, reachY, 1, reachX, reachY, flashR);
-        flashGrad.addColorStop(0, "rgba(255, 255, 255, " + (0.95 * fade).toFixed(3) + ")");
-        flashGrad.addColorStop(0.5, "rgba(56, 189, 248, " + (0.65 * fade).toFixed(3) + ")");
-        flashGrad.addColorStop(1, "transparent");
-        ctx.fillStyle = flashGrad;
-        ctx.beginPath();
-        ctx.arc(reachX, reachY, flashR, 0, Math.PI * 2);
-        ctx.fill();
-      }
+      // Compact electric strike burst at impact point
+      const sparkR = 12 * alpha;
+      const burst = ctx.createRadialGradient(bx, hitY, 1, bx, hitY, sparkR);
+      burst.addColorStop(0, "rgba(255, 255, 255, " + (0.95 * alpha).toFixed(3) + ")");
+      burst.addColorStop(0.55, "rgba(125, 211, 252, " + (0.7 * alpha).toFixed(3) + ")");
+      burst.addColorStop(1, "transparent");
+      ctx.fillStyle = burst;
+      ctx.beginPath();
+      ctx.arc(bx, hitY, sparkR, 0, Math.PI * 2);
+      ctx.fill();
     }
 
-    // 4. Electric Barrier / Shockwave Dome Around the Car
     if (isShocking) {
       const wavePulse = 0.8 + 0.2 * Math.sin(now * 0.025);
-      const rx = 52 * wavePulse;
-      const ry = 42 * wavePulse;
+      const rx = 50 * wavePulse;
+      const ry = 40 * wavePulse;
       ctx.strokeStyle = "rgba(125, 211, 252, 0.85)";
       ctx.lineWidth = 2.2;
       ctx.beginPath();
