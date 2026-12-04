@@ -1,8 +1,8 @@
 (function initRFLGameTweaks() {
   "use strict";
 
-  const TWEAKS_VERSION = "2.2.1";
-  const SPRITE_RETRY_TAG = "?v=20261204b";
+  const TWEAKS_VERSION = "2.3.0";
+  const SPRITE_RETRY_TAG = "?v=20261204c";
 
   const SPRITE_FILES = {
     cycle: ["marcus-prime-313-cycle-helix.png"],
@@ -17,7 +17,7 @@
     detroit: {
       id: "detroit",
       radarUnit: "10 MI",
-      radarLabel: "⚠ THREAT 10 MI AHEAD • CALL CYCLE",
+      radarLabel: "⚠ THREAT 10 MI AHEAD • VOLT CYCLE CLEARING LANE",
       interceptBtn: "Cycle Strike",
       rescueBtn: "Zokito Rescue",
       pilots: {
@@ -27,10 +27,10 @@
           spriteKey: null,
           accent: "#38bdf8",
           glow: "#7dd3fc",
-          boltOuter: "rgba(56, 189, 248, 0.9)",
-          boltCore: "rgba(255, 255, 255, 0.96)",
+          boltOuter: "rgba(56, 189, 248, 0.92)",
+          boltCore: "rgba(255, 255, 255, 0.98)",
           steerStep: 0.075,
-          radio: "Marcus Prime (313): 'Back behind the wheel of the 313 Interceptor—grid shockwave hot!'"
+          radio: "Marcus Prime (313): 'Back behind the wheel of the restored 313 Interceptor—grid shockwave hot!'"
         },
         fast: {
           id: "fast",
@@ -38,10 +38,10 @@
           spriteKey: "cycle",
           accent: "#a855f7",
           glow: "#e879f9",
-          boltOuter: "rgba(192, 132, 252, 0.92)",
+          boltOuter: "rgba(192, 132, 252, 0.94)",
           boltCore: "rgba(240, 171, 252, 0.98)",
           steerStep: 0.095,
-          radio: "Marcus Prime (313): 'Vaulted onto the 313 Volt Cycle—razor-thin lane weave and arc-whips live!'"
+          radio: "Volt Cycle Scout: 'Danger ahead on Woodward—shooting forward to clear the lane!'"
         },
         heavy1: {
           id: "heavy1",
@@ -52,7 +52,7 @@
           boltOuter: "rgba(251, 146, 60, 0.94)",
           boltCore: "rgba(254, 240, 138, 0.98)",
           steerStep: 0.072,
-          radio: "Xochitl: 'Solar Striker taking lead point—twin solar-flame plasma lances armed!'"
+          radio: "Xochitl: 'Solar Striker holding rear-right perimeter—twin plasma lances firing!'"
         },
         heavy2: {
           id: "heavy2",
@@ -63,23 +63,23 @@
           boltOuter: "rgba(14, 165, 233, 0.94)",
           boltCore: "rgba(255, 255, 255, 0.98)",
           steerStep: 0.074,
-          radio: "Zokito: 'Vanguard Wing on point—orbital rail-cannon locked on Syndicate rigs!'"
+          radio: "Zokito: 'Vanguard Wing covering your flank—rail-cannon locked on Syndicate rigs!'"
         }
       },
       bosses: [
-        { id: "magma_weaver", pts: 1500, ore: 75, highThreat: false, intro: "Marcus Prime (313): 'Boss 1 on Woodward—Magma-Weaver is superheating the asphalt!'" },
-        { id: "apex_volt", pts: 3000, ore: 150, highThreat: false, intro: "Wakan (Trench): 'Boss 2 incoming—Apex Volt is trying to box your lanes, cousin!'" },
-        { id: "dread_harmonic", pts: 5000, ore: 300, highThreat: true, intro: "Marcus Prime (313): 'HIGH-THREAT SHOWDOWN! Dread Harmonic is jamming the 313—full squad roll out!'" }
+        { id: "magma_weaver", pts: 1500, ore: 75, highThreat: true, intro: "Marcus Prime (313): 'Boss 1 on Woodward—Magma-Weaver ahead! All three units form up!'" },
+        { id: "apex_volt", pts: 3000, ore: 150, highThreat: true, intro: "Wakan (Trench): 'Boss 2 incoming—Apex Volt is boxing the grid! Full 3-craft squad engaged!'" },
+        { id: "dread_harmonic", pts: 5000, ore: 300, highThreat: true, intro: "Marcus Prime (313): 'HIGH-THREAT SHOWDOWN! Dread Harmonic on the 313—full squad roll out!'" }
       ],
-      rescueCall: "Zokito: 'I'm coming to get you, cousin! Locking extraction beam—detonating the damaged rig on the Syndicate!'",
-      rescueDone: "Zokito: 'Got you aboard, cousin! Damaged 313 detonated the chase rigs—taking lead point now!'"
+      rescueCall: "Zokito: 'Don't worry, cousin, I got you! Locking tractor beam—dropping your damaged 313 back onto the Syndicate!'",
+      rescueDone: "Zokito: 'Damaged 313 blew up their droids! Nanobots are rebuilding your ship for the next round—I got point!'"
     },
     wakan: {
       id: "wakan",
       radarUnit: "10 FATHOMS",
-      radarLabel: "⚠ RIGS 10 FATHOMS AHEAD • SKIFF STRIKE",
+      radarLabel: "⚠ RIGS 10 FATHOMS AHEAD • NÉNAMBI CLEARING",
       interceptBtn: "Skiff Torp",
-      rescueBtn: "Sundiata Tow",
+      rescueBtn: "Prime Rescue",
       pilots: {
         primary: {
           id: "primary",
@@ -87,10 +87,10 @@
           spriteKey: null,
           accent: "#2dd4bf",
           glow: "#67e8f9",
-          boltOuter: "rgba(45, 212, 191, 0.9)",
-          boltCore: "rgba(255, 255, 255, 0.96)",
+          boltOuter: "rgba(45, 212, 191, 0.92)",
+          boltCore: "rgba(255, 255, 255, 0.98)",
           steerStep: 0.075,
-          radio: "Wakan (Trench): 'Helm back on the Abyssal Sub—deep-sonar and homing torpedoes locked!'"
+          radio: "Wakan (Trench): 'Helm back on the rebuilt Abyssal Sub—deep-sonar and torpedoes locked!'"
         },
         fast: {
           id: "fast",
@@ -98,10 +98,10 @@
           spriteKey: "nenambiCruiser",
           accent: "#38bdf8",
           glow: "#bae6fd",
-          boltOuter: "rgba(56, 189, 248, 0.92)",
+          boltOuter: "rgba(56, 189, 248, 0.94)",
           boltCore: "rgba(255, 255, 255, 0.98)",
           steerStep: 0.095,
-          radio: "Nénambi Prime: 'Resonance Cruiser cutting through the trench—acoustic sonar waves active!'"
+          radio: "Nénambi Prime: 'Sonar threat ahead—shooting forward to shatter the trench blockade!'"
         },
         heavy1: {
           id: "heavy1",
@@ -112,7 +112,7 @@
           boltOuter: "rgba(251, 191, 36, 0.94)",
           boltCore: "rgba(255, 255, 255, 0.98)",
           steerStep: 0.072,
-          radio: "Symbiote Prime (Sundiata): 'Relic Trench Tow-Rig taking point—solar-sonic depth charges hot!'"
+          radio: "Symbiote Prime (Sundiata): 'Relic Rig holding rear support—depth charges firing!'"
         },
         heavy2: {
           id: "heavy2",
@@ -123,23 +123,23 @@
           boltOuter: "rgba(192, 132, 252, 0.94)",
           boltCore: "rgba(255, 255, 255, 0.98)",
           steerStep: 0.074,
-          radio: "Nénambi Prime: 'Resonance Cruiser on point—bronze-bell sonar waves shattering Syndicate drills!'"
+          radio: "Nénambi Prime & Symbiote Prime: 'Flanking your sub—acoustic waves clearing the trench!'"
         }
       },
       bosses: [
-        { id: "dread_harmonic", pts: 2000, ore: 100, highThreat: false, intro: "Wakan (Trench): 'Boss 1 in the abyss—Dread Harmonic is pinging sonar pulses!'" },
-        { id: "null_byte", pts: 3500, ore: 180, highThreat: false, intro: "Marcus Prime (313): 'Boss 2 alert—Null-Byte is scrambling your trench sensors, cousin!'" },
-        { id: "magma_weaver", pts: 6000, ore: 350, highThreat: true, intro: "Wakan (Trench): 'HIGH-THREAT ABYSSAL SURGE! Magma-Weaver Leviathan surfacing—all subs engage!'" }
+        { id: "dread_harmonic", pts: 2000, ore: 100, highThreat: true, intro: "Wakan (Trench): 'Boss 1 in the abyss—Dread Harmonic! Nénambi and Symbiote Prime forming up!'" },
+        { id: "null_byte", pts: 3500, ore: 180, highThreat: true, intro: "Marcus Prime (313): 'Boss 2 alert—Null-Byte in the trench! All three rigs engage!'" },
+        { id: "magma_weaver", pts: 6000, ore: 350, highThreat: true, intro: "Wakan (Trench): 'HIGH-THREAT ABYSSAL SURGE! Magma-Weaver Leviathan—full 3-sub squad attack!'" }
       ],
-      rescueCall: "Symbiote Prime: 'I'm coming to get you, cousin! Locking abyssal tow-beam—detonating the compromised sub on the Syndicate rigs!'",
-      rescueDone: "Symbiote Prime: 'Pulled you clear, cousin! Hull detonation wiped the trench raiders—taking point now!'"
+      rescueCall: "Nénambi Prime & Symbiote Prime: 'Don't worry, cousin, we got you! Tractor-towing you clear—sending the damaged sub into their droids!'",
+      rescueDone: "Symbiote Prime: 'Hull detonation cleared the trench droids! Nanobots are repairing Wakan Sub for the next round!'"
     },
     fleet: {
       id: "fleet",
       radarUnit: "10 CLICKS",
-      radarLabel: "⚠ FLEET 10 CLICKS AHEAD • DART STRIKE",
+      radarLabel: "⚠ FLEET 10 CLICKS AHEAD • DART CLEARING LANE",
       interceptBtn: "Dart Intercept",
-      rescueBtn: "Zokito Beam",
+      rescueBtn: "Amina Rescue",
       pilots: {
         primary: {
           id: "primary",
@@ -147,10 +147,10 @@
           spriteKey: null,
           accent: "#38bdf8",
           glow: "#fde047",
-          boltOuter: "rgba(56, 189, 248, 0.9)",
-          boltCore: "rgba(255, 255, 255, 0.96)",
+          boltOuter: "rgba(56, 189, 248, 0.92)",
+          boltCore: "rgba(255, 255, 255, 0.98)",
           steerStep: 0.075,
-          radio: "Marcus Prime (Orbit): 'Command back on the Vanguard Helix Flagship—shields and twin rails hot!'"
+          radio: "Marcus Prime (Orbit): 'Command back on the rebuilt Vanguard Flagship—twin rails hot!'"
         },
         fast: {
           id: "fast",
@@ -158,10 +158,10 @@
           spriteKey: "zokitoStar",
           accent: "#38bdf8",
           glow: "#7dd3fc",
-          boltOuter: "rgba(56, 189, 248, 0.92)",
+          boltOuter: "rgba(56, 189, 248, 0.94)",
           boltCore: "rgba(255, 255, 255, 0.98)",
           steerStep: 0.095,
-          radio: "Zokito: 'Interceptor Dart live—cutting through Syndicate fighter screens at hyper-burn!'"
+          radio: "Zokito: 'Enemy swarm ahead—shooting forward to clear the starlane!'"
         },
         heavy1: {
           id: "heavy1",
@@ -172,7 +172,7 @@
           boltOuter: "rgba(251, 191, 36, 0.94)",
           boltCore: "rgba(255, 255, 255, 0.98)",
           steerStep: 0.072,
-          radio: "Amina Zazzau: 'Celestial Star-Chaser Flagship taking command of the starlanes!'"
+          radio: "Amina Zazzau: 'Star-Chaser Flagship holding rear support—solar beams firing!'"
         },
         heavy2: {
           id: "heavy2",
@@ -183,16 +183,16 @@
           boltOuter: "rgba(251, 146, 60, 0.94)",
           boltCore: "rgba(254, 240, 138, 0.98)",
           steerStep: 0.074,
-          radio: "Xochitl: 'Solar Striker on point—twin solar-flame plasma lances sweeping the relay perimeter!'"
+          radio: "Xochitl: 'Solar Striker on your wing—twin plasma lances sweeping the relay!'"
         }
       },
       bosses: [
-        { id: "chrono_lock", pts: 2500, ore: 120, highThreat: false, intro: "Marcus Prime (Orbit): 'Boss 1 in orbit—Chrono-Lock is deploying temporal stasis fields!'" },
-        { id: "prism_ghost", pts: 4500, ore: 220, highThreat: false, intro: "Zokito: 'Boss 2 inbound—Prism-Ghost is refracting split-beams across the relay station!'" },
-        { id: "dread_harmonic", pts: 7500, ore: 450, highThreat: true, intro: "Amina Zazzau: 'HIGH-THREAT CITADEL SIEGE! Dread Harmonic flagship inbound—starlanes locked!'" }
+        { id: "chrono_lock", pts: 2500, ore: 120, highThreat: true, intro: "Marcus Prime (Orbit): 'Boss 1 in orbit—Chrono-Lock! Full 3-ship Vanguard formation!'" },
+        { id: "prism_ghost", pts: 4500, ore: 220, highThreat: true, intro: "Zokito: 'Boss 2 inbound—Prism-Ghost! Amina Zazzau and Xochitl locking formation!'" },
+        { id: "dread_harmonic", pts: 7500, ore: 450, highThreat: true, intro: "Amina Zazzau: 'HIGH-THREAT CITADEL SIEGE! Dread Harmonic flagship—all ships fire at will!'" }
       ],
-      rescueCall: "Zokito: 'I'm coming to get you, cousin! Tractor-beaming you off the burning flagship—sending it straight into the Syndicate!'",
-      rescueDone: "Zokito: 'You're safe aboard, cousin! Flagship impact took out their vanguard—holding the orbital line now!'"
+      rescueCall: "Amina Zazzau: 'Don't worry, cousin, I got you! Locking tractor beam—dropping your damaged flagship into the Syndicate!'",
+      rescueDone: "Amina Zazzau: 'Flagship detonation wiped out their droids! Nanobots are rebuilding your ship for the next round!'"
     }
   };
 
@@ -202,7 +202,7 @@
       boostUntil: 0,
       boltStartedAt: 0,
       shockwaveUntil: 0,
-      posRatio: 0.03,
+      posRatio: 0.0,
       skidMarks: [],
       lastSkidAt: 0,
       distanceMeters: 0,
@@ -213,17 +213,24 @@
       heavyAssistUntil: 0,
       highThreatUntil: 0,
       radarThreatAhead: false,
-      nextRadarAt: 420,
+      nextRadarAt: 360,
       bossStageIdx: 0,
       bossesCleared: 0,
-      nextBossAt: 750,
-      rescueActive: false,
+      nextBossAt: 780,
+      // Rescue + Detonation + Nanobot Rebuild state machine
+      rescuePhase: "idle", // "idle" | "tractor" | "detonate" | "nanobots"
       rescueStartedAt: 0,
       rescueX: 180,
       rescueY: 260,
+      nanobotHull: 100,
       detonatedThisRun: false,
       lastHullCheckAt: 0,
-      morphFlashUntil: 0
+      morphFlashUntil: 0,
+      // Autonomous AI wingman firing & radio callout timers
+      lastFastFireAt: 0,
+      lastHeavyFireAt: 0,
+      lastWingmanCalloutAt: 0,
+      wingmanCalloutIdx: 0
     };
   }
 
@@ -301,6 +308,7 @@
           el.textContent.indexOf("Amina Zazzau") !== -1 ||
           el.textContent.indexOf("Symbiote Prime") !== -1 ||
           el.textContent.indexOf("Nénambi Prime") !== -1 ||
+          el.textContent.indexOf("Orbital Relay") !== -1 ||
           el.textContent.indexOf("RADAR:") !== -1)
       ) {
         el.textContent = text;
@@ -400,8 +408,9 @@
     ensureSpritesLoaded();
     const now = Date.now();
     st.radarThreatAhead = false;
-    st.fastAssistUntil = Math.max(st.fastAssistUntil, now + 9000);
-    st.fastInterceptUntil = now + 2200;
+    // Fast scout (313 Volt Cycle / Nénambi / Zokito Dart) shoots ahead to clear the lane, then returns to flank
+    st.fastAssistUntil = Math.max(st.fastAssistUntil, now + 9500);
+    st.fastInterceptUntil = now + 2600;
     st.boltStartedAt = now;
     injectWalkieLine(cfg.pilots.fast.radio);
     awardMarrowBonus(250, 10, 250);
@@ -416,52 +425,46 @@
 
     ensureSpritesLoaded();
     const now = Date.now();
-    st.highThreatUntil = Math.max(st.highThreatUntil, now + 14000);
-    st.fastAssistUntil = Math.max(st.fastAssistUntil, now + 14000);
-    st.heavyAssistUntil = Math.max(st.heavyAssistUntil, now + 14000);
+    // All 3 units come out together ONLY for boss / major threat waves
+    st.highThreatUntil = Math.max(st.highThreatUntil, now + 15000);
+    st.fastAssistUntil = Math.max(st.fastAssistUntil, now + 15000);
+    st.heavyAssistUntil = Math.max(st.heavyAssistUntil, now + 15000);
     st.morphFlashUntil = now + 750;
 
     const topBoss = cfg.bosses[cfg.bosses.length - 1];
     if (window.RFLBridge && typeof window.RFLBridge.announceBoss === "function" && topBoss) {
       window.RFLBridge.announceBoss(sec, topBoss.id);
     }
-    injectWalkieLine(topBoss ? topBoss.intro : "HIGH-THREAT SHOWDOWN! Full Vanguard squad engaging!");
+    injectWalkieLine(topBoss ? topBoss.intro : "HIGH-THREAT SHOWDOWN! Full 3-craft Vanguard squad engaging!");
     syncSectorHudBar(sec);
+  }
+
+  function writeHullValue(val) {
+    const clamped = Math.max(1, Math.min(100, Math.round(val)));
+    try {
+      if (typeof window.hull === "number") window.hull = clamped;
+      if (window.game && typeof window.game.hull === "number") window.game.hull = clamped;
+      if (typeof window.shipHull === "number") window.shipHull = clamped;
+    } catch (e) {}
   }
 
   function triggerCousinEmergencyRescue(sectorId, curX, curY) {
     const sec = sectorId || state.activeSector || "detroit";
     const cfg = SECTOR_CONFIGS[sec];
     const st = state.sectors[sec];
-    if (!cfg || !st || st.rescueActive) return;
+    if (!cfg || !st || st.rescuePhase !== "idle") return;
 
     ensureSpritesLoaded();
     const now = Date.now();
-    st.rescueActive = true;
+    st.rescuePhase = "tractor";
     st.rescueStartedAt = now;
     st.rescueX = curX || 180;
     st.rescueY = curY || 250;
     st.detonatedThisRun = true;
-    st.shockwaveUntil = now + 1400;
+    st.nanobotHull = 25;
+    writeHullValue(25);
 
     injectWalkieLine(cfg.rescueCall);
-
-    try {
-      if (typeof window.hull === "number" && window.hull <= 20) window.hull = 65;
-      if (window.game && typeof window.game.hull === "number" && window.game.hull <= 20) window.game.hull = 65;
-    } catch (e) {}
-
-    setTimeout(function () {
-      st.leadPilot = "heavy2";
-      st.morphFlashUntil = Date.now() + 800;
-      injectWalkieLine(cfg.rescueDone);
-      syncSectorHudBar(sec);
-    }, 1150);
-
-    setTimeout(function () {
-      st.rescueActive = false;
-    }, 2400);
-
     syncSectorHudBar(sec);
   }
 
@@ -481,13 +484,10 @@
 
     injectWalkieLine(boss.intro);
 
-    if (boss.highThreat) {
-      st.highThreatUntil = Math.max(st.highThreatUntil, now + 15000);
-    } else if (st.bossStageIdx % 2 === 0) {
-      st.fastAssistUntil = Math.max(st.fastAssistUntil, now + 11000);
-    } else {
-      st.heavyAssistUntil = Math.max(st.heavyAssistUntil, now + 11000);
-    }
+    // Full 3-unit squad comes out together for boss encounters
+    st.highThreatUntil = Math.max(st.highThreatUntil, now + 15000);
+    st.fastAssistUntil = Math.max(st.fastAssistUntil, now + 15000);
+    st.heavyAssistUntil = Math.max(st.heavyAssistUntil, now + 15000);
 
     awardMarrowBonus(boss.pts, boss.ore, boss.pts);
   }
@@ -499,8 +499,8 @@
       const nodes = document.querySelectorAll("span,div");
       for (let i = 0; i < nodes.length; i++) {
         const t = nodes[i].textContent || "";
-        if (nodes[i].children.length === 0 && t.indexOf("Hull:") !== -1) {
-          const m = t.match(/Hull:\s*(\d+)%/i);
+        if (nodes[i].children.length === 0 && (t.indexOf("Hull:") !== -1 || t.indexOf("Ship:") !== -1)) {
+          const m = t.match(/(?:Hull|Ship):\s*(\d+)%/i);
           if (m) return parseInt(m[1], 10);
         }
       }
@@ -514,7 +514,7 @@
     const st = state.sectors[sec];
     if (!cfg || !st) return;
     const step = (cfg.pilots[st.leadPilot] || cfg.pilots.primary).steerStep;
-    st.posRatio = Math.max(-0.2, Math.min(0.2, st.posRatio + dirSign * step));
+    st.posRatio = Math.max(-0.22, Math.min(0.22, st.posRatio + dirSign * step));
   }
 
   function triggerSectorBoost(sectorId, fullLaunch) {
@@ -527,11 +527,12 @@
       st.distanceMeters = 0;
       st.bossStageIdx = 0;
       st.bossesCleared = 0;
-      st.nextBossAt = 750;
-      st.nextRadarAt = 420;
+      st.nextBossAt = 780;
+      st.nextRadarAt = 360;
       st.radarThreatAhead = false;
       st.detonatedThisRun = false;
-      st.rescueActive = false;
+      st.rescuePhase = "idle";
+      st.leadPilot = "primary";
       st.fastAssistUntil = 0;
       st.heavyAssistUntil = 0;
       st.highThreatUntil = 0;
@@ -552,7 +553,7 @@
   }
 
   function drawCrispBolt(ctx, x1, y1, x2, y2, steps, spread, outerCol, coreCol) {
-    ctx.strokeStyle = outerCol || "rgba(56, 189, 248, 0.9)";
+    ctx.strokeStyle = outerCol || "rgba(56, 189, 248, 0.92)";
     ctx.lineWidth = 3.2;
     ctx.beginPath();
     ctx.moveTo(x1, y1);
@@ -565,8 +566,8 @@
     ctx.lineTo(x2, y2);
     ctx.stroke();
 
-    ctx.strokeStyle = coreCol || "rgba(255, 255, 255, 0.96)";
-    ctx.lineWidth = 1.3;
+    ctx.strokeStyle = coreCol || "rgba(255, 255, 255, 0.98)";
+    ctx.lineWidth = 1.4;
     ctx.stroke();
   }
 
@@ -667,6 +668,23 @@
     ctx.restore();
   }
 
+  // Enforce minimum separation buffer so player & wingmen never clip/ghost through each other
+  function applySeparationBuffer(leadX, leadY, allyX, allyY, minDist) {
+    const dx = allyX - leadX;
+    const dy = allyY - leadY;
+    const dist = Math.hypot(dx, dy);
+    if (dist < minDist) {
+      const safeDist = dist < 0.001 ? 1 : dist;
+      const nx = dist < 0.001 ? 0.707 : dx / safeDist;
+      const ny = dist < 0.001 ? 0.707 : dy / safeDist;
+      return {
+        x: leadX + nx * minDist,
+        y: leadY + ny * minDist
+      };
+    }
+    return { x: allyX, y: allyY };
+  }
+
   function renderSectorSquadLayer(ctx, canvas, sec) {
     const cfg = SECTOR_CONFIGS[sec];
     const st = state.sectors[sec];
@@ -688,13 +706,22 @@
 
     st.distanceMeters += dtSec * (isBoosting ? 185 : 95);
 
+    // 1. Auto-deploy fast scout (313 Volt Cycle / Nénambi / Zokito Dart) ahead when danger approaches
     if (!st.radarThreatAhead && st.distanceMeters >= st.nextRadarAt) {
       st.radarThreatAhead = true;
       st.nextRadarAt += 620;
-      injectWalkieLine("⚠ " + sec.toUpperCase() + " RADAR: 'Heavy Syndicate blockade " + cfg.radarUnit + " ahead! Tap " + cfg.interceptBtn + "!'");
+      st.fastAssistUntil = Math.max(st.fastAssistUntil, now + 9000);
+      st.fastInterceptUntil = now + 2600;
+      injectWalkieLine(cfg.pilots.fast.radio);
       syncSectorHudBar(sec);
     }
 
+    if (st.radarThreatAhead && now > st.fastInterceptUntil) {
+      st.radarThreatAhead = false;
+      syncSectorHudBar(sec);
+    }
+
+    // 2. Boss escalation -> brings out all 3 units together
     if (st.distanceMeters >= st.nextBossAt) {
       advanceSectorBossWave(sec, now);
       syncSectorHudBar(sec);
@@ -707,10 +734,11 @@
     const leadX = isHorizontalSideScroll ? w * 0.24 : w * (0.5 + st.posRatio);
     const leadY = isHorizontalSideScroll ? h * (0.5 + st.posRatio) : h * 0.66;
 
-    if (now - st.lastHullCheckAt > 600) {
+    // 3. Automatic critical-hull rescue check (<= 18% hull) across Detroit, Wakan & Fleet
+    if (now - st.lastHullCheckAt > 450) {
       st.lastHullCheckAt = now;
       const curHull = readVisibleHullPercent();
-      if (curHull > 0 && curHull <= 15 && !st.rescueActive && !st.detonatedThisRun && st.leadPilot === "primary") {
+      if (curHull > 0 && curHull <= 18 && st.rescuePhase === "idle" && !st.detonatedThisRun && st.leadPilot === "primary") {
         triggerCousinEmergencyRescue(sec, leadX, leadY);
       }
     }
@@ -724,39 +752,67 @@
         window.RFLBridge.isShieldActive());
 
     const highThreat = now < st.highThreatUntil;
+    // Fast scout deploys on radar threat OR high-threat boss wave; heavy support deploys behind or during boss wave
     const showFastAssist = (highThreat || now < st.fastAssistUntil) && st.leadPilot !== "fast";
-    const showHeavyAssist =
-      (highThreat || now < st.heavyAssistUntil) &&
-      st.leadPilot !== "heavy1" &&
-      st.leadPilot !== "heavy2";
+    const showHeavyAssist = (highThreat || now < st.heavyAssistUntil) && st.leadPilot !== "heavy1" && st.leadPilot !== "heavy2";
 
-    const interceptT = now < st.fastInterceptUntil ? 1 - (st.fastInterceptUntil - now) / 2200 : 0;
+    const interceptT = now < st.fastInterceptUntil ? 1 - (st.fastInterceptUntil - now) / 2600 : 0;
 
-    const fastX = isHorizontalSideScroll
-      ? interceptT > 0 ? leadX + Math.sin(interceptT * Math.PI) * 165 : leadX - 24
-      : Math.max(w * 0.24, leadX - 54);
-    const fastY = isHorizontalSideScroll
-      ? Math.max(h * 0.2, leadY - 46)
-      : interceptT > 0 ? leadY - Math.sin(interceptT * Math.PI) * 145 : leadY + 28;
+    // Fast scout shoots ahead during intercept, then settles cleanly onto left/upper flank
+    let rawFastX = isHorizontalSideScroll
+      ? interceptT > 0
+        ? leadX + Math.sin(interceptT * Math.PI) * 165
+        : leadX + 18
+      : interceptT > 0
+        ? leadX + Math.sin(interceptT * Math.PI * 2) * 32
+        : Math.max(w * 0.16, leadX - 66);
 
-    const heavyX = isHorizontalSideScroll ? leadX - 22 : Math.min(w * 0.76, leadX + 58);
-    const heavyY = isHorizontalSideScroll ? Math.min(h * 0.8, leadY + 48) : leadY + 24;
+    let rawFastY = isHorizontalSideScroll
+      ? Math.max(h * 0.16, leadY - 64)
+      : interceptT > 0
+        ? leadY - Math.sin(interceptT * Math.PI) * 150
+        : leadY + 14;
+
+    // Heavy/support craft stays slightly behind to aid and assess without overlapping
+    let rawHeavyX = isHorizontalSideScroll
+      ? Math.max(w * 0.12, leadX - 42)
+      : Math.min(w * 0.84, leadX + 68);
+
+    let rawHeavyY = isHorizontalSideScroll
+      ? Math.min(h * 0.84, leadY + 64)
+      : Math.min(h * 0.88, leadY + 42);
+
+    const fastPos = applySeparationBuffer(leadX, leadY, rawFastX, rawFastY, 64);
+    const heavyPos = applySeparationBuffer(leadX, leadY, rawHeavyX, rawHeavyY, 68);
+
+    // 4. Autonomous AI wingmen firing + periodic radio callouts
+    const fastAutoFiring = showFastAssist && (now % 900 < 170 || interceptT > 0);
+    const heavyAutoFiring = showHeavyAssist && ((now + 450) % 1050 < 170);
+
+    if ((showFastAssist || showHeavyAssist) && now - st.lastWingmanCalloutAt > 9500) {
+      st.lastWingmanCalloutAt = now;
+      st.wingmanCalloutIdx += 1;
+      const talker = showFastAssist && st.wingmanCalloutIdx % 2 === 1 ? cfg.pilots.fast : cfg.pilots.heavy1;
+      injectWalkieLine(talker.radio);
+    }
 
     const launchT = isLaunching ? launchElapsed / 550 : 1;
-    const fishtailAngle = isLaunching && sec === "detroit"
-      ? Math.sin(launchT * Math.PI * 3) * (1 - launchT) * 0.14
-      : 0;
-    const fishtailOffsetX = isLaunching && sec === "detroit"
-      ? Math.sin(launchT * Math.PI * 3) * (1 - launchT) * 10
-      : 0;
+    const fishtailAngle =
+      isLaunching && sec === "detroit"
+        ? Math.sin(launchT * Math.PI * 3) * (1 - launchT) * 0.14
+        : 0;
+    const fishtailOffsetX =
+      isLaunching && sec === "detroit"
+        ? Math.sin(launchT * Math.PI * 3) * (1 - launchT) * 10
+        : 0;
 
     if (sec === "detroit" && (isLaunching || isBoosting || showFastAssist || st.leadPilot === "fast") && now - st.lastSkidAt > 42) {
       st.lastSkidAt = now;
       st.skidMarks.push({
         x: leadX + fishtailOffsetX,
         y: leadY + 22,
-        cycleX: st.leadPilot === "fast" ? leadX + fishtailOffsetX : fastX,
-        cycleY: (st.leadPilot === "fast" ? leadY : fastY) + 30,
+        cycleX: st.leadPilot === "fast" ? leadX + fishtailOffsetX : fastPos.x,
+        cycleY: (st.leadPilot === "fast" ? leadY : fastPos.y) + 30,
         alpha: 0.45,
         hasCycle: showFastAssist || st.leadPilot === "fast"
       });
@@ -792,6 +848,7 @@
 
     const activeLeadX = leadX + fishtailOffsetX;
 
+    // Render alternate lead craft ONLY when player switched off primary (prevents duplicate ghost ship over native craft)
     if (st.leadPilot === "fast") {
       drawCraftSpriteOrFallback(
         ctx,
@@ -822,73 +879,149 @@
       drawTwinThrusters(ctx, activeLeadX, leadY, fishtailAngle, now, isBoosting, 1);
     }
 
+    // Render Fast Scout + Autonomous Weapons Fire
     if (showFastAssist) {
-      const weave = Math.sin(now * 0.007) * 3.5;
+      const weave = Math.sin(now * 0.007) * 3;
+      const fx = isHorizontalSideScroll ? fastPos.x : fastPos.x + weave;
+      const fy = isHorizontalSideScroll ? fastPos.y + weave : fastPos.y;
       drawCraftSpriteOrFallback(
         ctx,
         cfg.pilots.fast,
-        isHorizontalSideScroll ? fastX : fastX + weave,
-        isHorizontalSideScroll ? fastY + weave : fastY,
+        fx,
+        fy,
         isHorizontalSideScroll ? 64 : 58,
         isHorizontalSideScroll ? 40 : 92,
         0,
         sec === "detroit"
       );
+
+      if (fastAutoFiring) {
+        if (isHorizontalSideScroll) {
+          drawCrispBolt(ctx, fx + 24, fy, Math.min(w - 16, fx + 135), fy, 4, 5, cfg.pilots.fast.boltOuter, cfg.pilots.fast.boltCore);
+        } else {
+          drawCrispBolt(ctx, fx, fy - 24, fx, Math.max(36, fy - 115), 4, 6, cfg.pilots.fast.boltOuter, cfg.pilots.fast.boltCore);
+        }
+      }
     }
 
+    // Render Heavy/Rear Support + Autonomous Weapons Fire
     if (showHeavyAssist) {
       const isAmina = sec === "fleet";
+      const hx = heavyPos.x;
+      const hy = heavyPos.y;
       drawCraftSpriteOrFallback(
         ctx,
         cfg.pilots.heavy1,
-        heavyX,
-        heavyY,
+        hx,
+        hy,
         isHorizontalSideScroll ? 74 : isAmina ? 72 : 66,
         isHorizontalSideScroll ? 46 : isAmina ? 96 : 88,
         0,
         sec === "detroit" || sec === "fleet"
       );
+
+      if (heavyAutoFiring) {
+        if (isHorizontalSideScroll) {
+          drawCrispBolt(ctx, hx + 26, hy, Math.min(w - 16, hx + 140), hy, 4, 6, cfg.pilots.heavy1.boltOuter, cfg.pilots.heavy1.boltCore);
+        } else if (sec === "detroit" || sec === "fleet") {
+          drawSolarPlasmaLances(ctx, hx, hy - 26, Math.max(40, hy - 110), 0.9);
+        } else {
+          drawCrispBolt(ctx, hx, hy - 24, hx, Math.max(40, hy - 110), 4, 6, cfg.pilots.heavy1.boltOuter, cfg.pilots.heavy1.boltCore);
+        }
+      }
     }
 
-    if (st.rescueActive) {
-      const rT = Math.min(1, (now - st.rescueStartedAt) / 2400);
-      const zX = isHorizontalSideScroll ? st.rescueX + 38 : st.rescueX + (1 - Math.min(1, rT * 2)) * 90;
-      const zY = isHorizontalSideScroll ? st.rescueY - (1 - Math.min(1, rT * 2)) * 75 : st.rescueY - 38;
+    // 5. Rescue Sequence: Tractor Beam -> Damaged Craft Falls Back & Blows Up Droids -> Nanobots Rebuild Ship
+    if (st.rescuePhase !== "idle") {
+      const elapsed = now - st.rescueStartedAt;
 
-      drawCraftSpriteOrFallback(
-        ctx,
-        cfg.pilots.heavy2,
-        zX,
-        zY,
-        isHorizontalSideScroll ? 76 : 68,
-        isHorizontalSideScroll ? 48 : 90,
-        0,
-        sec === "detroit" || sec === "fleet"
-      );
+      if (st.rescuePhase === "tractor") {
+        // Rescuer pulls up alongside player and locks tractor beam
+        const rescuerX = isHorizontalSideScroll ? st.rescueX + 12 : Math.max(46, st.rescueX - 62);
+        const rescuerY = isHorizontalSideScroll ? Math.max(44, st.rescueY - 56) : st.rescueY - 12;
+        const rescuerPilot = sec === "fleet" ? cfg.pilots.heavy1 : cfg.pilots.heavy2;
 
-      if (rT < 0.52) {
-        ctx.strokeStyle = "rgba(253, 224, 71, 0.92)";
-        ctx.lineWidth = 3;
+        drawCraftSpriteOrFallback(
+          ctx,
+          rescuerPilot,
+          rescuerX,
+          rescuerY,
+          isHorizontalSideScroll ? 76 : 70,
+          isHorizontalSideScroll ? 48 : 94,
+          0,
+          sec === "detroit" || sec === "fleet"
+        );
+
+        // Glowing extraction tractor beam
+        ctx.strokeStyle = "rgba(56, 189, 248, 0.95)";
+        ctx.lineWidth = 3.5;
         ctx.beginPath();
-        ctx.moveTo(zX, zY);
+        ctx.moveTo(rescuerX, rescuerY);
         ctx.lineTo(st.rescueX, st.rescueY);
         ctx.stroke();
-      } else {
-        const boomT = (rT - 0.52) / 0.48;
-        const boomX = isHorizontalSideScroll ? st.rescueX + boomT * 95 : st.rescueX;
-        const boomY = isHorizontalSideScroll ? st.rescueY : st.rescueY + boomT * 75;
-        const boomR = 24 + boomT * 85;
+
+        ctx.strokeStyle = "rgba(253, 224, 71, 0.9)";
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+
+        if (elapsed >= 1100) {
+          st.rescuePhase = "detonate";
+          st.rescueStartedAt = now;
+          st.shockwaveUntil = now + 950;
+          awardMarrowBonus(500, 25, 500);
+          injectWalkieLine(cfg.rescueDone);
+        }
+      } else if (st.rescuePhase === "detonate") {
+        // Damaged ship falls back into enemy droids and detonates
+        const boomT = Math.min(1, elapsed / 900);
+        const boomX = isHorizontalSideScroll ? st.rescueX + boomT * 120 : st.rescueX;
+        const boomY = isHorizontalSideScroll ? st.rescueY : st.rescueY + boomT * 65;
+        const boomR = 26 + boomT * 95;
         const boomAlpha = Math.max(0, 1 - boomT);
 
         const grad = ctx.createRadialGradient(boomX, boomY, 4, boomX, boomY, boomR);
         grad.addColorStop(0, "rgba(255, 255, 255, " + boomAlpha.toFixed(3) + ")");
-        grad.addColorStop(0.4, "rgba(251, 146, 60, " + (boomAlpha * 0.9).toFixed(3) + ")");
-        grad.addColorStop(0.75, "rgba(56, 189, 248, " + (boomAlpha * 0.65).toFixed(3) + ")");
+        grad.addColorStop(0.4, "rgba(251, 146, 60, " + (boomAlpha * 0.92).toFixed(3) + ")");
+        grad.addColorStop(0.75, "rgba(56, 189, 248, " + (boomAlpha * 0.7).toFixed(3) + ")");
         grad.addColorStop(1, "transparent");
         ctx.fillStyle = grad;
         ctx.beginPath();
         ctx.arc(boomX, boomY, boomR, 0, Math.PI * 2);
         ctx.fill();
+
+        if (elapsed >= 900) {
+          st.rescuePhase = "nanobots";
+          st.rescueStartedAt = now;
+          st.leadPilot = sec === "fleet" ? "heavy1" : "heavy2";
+          syncSectorHudBar(sec);
+        }
+      } else if (st.rescuePhase === "nanobots") {
+        // Repair nanobots swarm and rebuild Marcus Prime's / Wakan's craft to 100% for the next round
+        st.nanobotHull = Math.min(100, st.nanobotHull + dtSec * 34);
+        writeHullValue(st.nanobotHull);
+
+        for (let b = 0; b < 10; b++) {
+          const ang = now * 0.008 + (b * Math.PI * 2) / 10;
+          const bx = activeLeadX + Math.cos(ang) * 34;
+          const by = leadY + Math.sin(ang) * 28;
+          ctx.fillStyle = "#2dd4bf";
+          ctx.beginPath();
+          ctx.arc(bx, by, 3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.fillStyle = "#fef08a";
+        ctx.font = "800 9px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("NANOBOTS REBUILDING SHIP: " + Math.round(st.nanobotHull) + "%", activeLeadX, leadY + 44);
+
+        if (st.nanobotHull >= 100) {
+          st.rescuePhase = "idle";
+          st.leadPilot = "primary";
+          st.morphFlashUntil = now + 750;
+          injectWalkieLine(cfg.pilots.primary.radio);
+          syncSectorHudBar(sec);
+        }
       }
     }
 
@@ -922,12 +1055,12 @@
       ctx.strokeStyle = "#f87171";
       ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.roundRect(w * 0.5 - 96, 8, 192, 20, 6);
+      ctx.roundRect(w * 0.5 - 108, 8, 216, 20, 6);
       ctx.fill();
       ctx.stroke();
 
       ctx.fillStyle = "#fef08a";
-      ctx.font = "800 8.5px system-ui, sans-serif";
+      ctx.font = "800 8px system-ui, sans-serif";
       ctx.textAlign = "center";
       ctx.fillText(cfg.radarLabel, w * 0.5, 21);
     }
@@ -994,7 +1127,7 @@
         ';color:#fef08a;border:1px solid #a855f7;border-radius:6px;padding:4px 7px;font-weight:800;cursor:pointer">' +
         (st.radarThreatAhead ? "⚠ INTERCEPT!" : cfg.interceptBtn) +
         "</button>" +
-        '<button type="button" data-act="showdown" style="background:#451a03;color:#fde047;border:1px solid #f59e0b;border-radius:6px;padding:4px 7px;font-weight:800;cursor:pointer">3-Squad</button>' +
+        '<button type="button" data-act="showdown" style="background:#451a03;color:#fde047;border:1px solid #f59e0b;border-radius:6px;padding:4px 7px;font-weight:800;cursor:pointer">3-Squad</button>" +
         '<button type="button" data-act="rescue" style="background:#082f49;color:#7dd3fc;border:1px solid #38bdf8;border-radius:6px;padding:4px 7px;font-weight:800;cursor:pointer">' + cfg.rescueBtn + "</button>" +
         "</div>";
 
@@ -1201,9 +1334,9 @@
           setTimeout(function () { syncSectorHudBar("fleet"); }, 80);
         }
 
-        if (txt.indexOf("steer left") !== -1 || txt.indexOf("dive up") !== -1) {
+        if (txt.indexOf("steer left") !== -1 || txt.indexOf("dive up") !== -1 || txt.indexOf("bank left") !== -1) {
           steerActiveSector(-1);
-        } else if (txt.indexOf("steer right") !== -1 || txt.indexOf("dive down") !== -1) {
+        } else if (txt.indexOf("steer right") !== -1 || txt.indexOf("dive down") !== -1 || txt.indexOf("bank right") !== -1) {
           steerActiveSector(1);
         }
 
@@ -1214,7 +1347,8 @@
           txt.indexOf("volt") !== -1 ||
           txt.indexOf("torpedo") !== -1 ||
           txt.indexOf("laser") !== -1 ||
-          txt.indexOf("seeker") !== -1
+          txt.indexOf("seeker") !== -1 ||
+          txt.indexOf("fire weapons") !== -1
         ) {
           triggerSectorStrike(state.activeSector);
         }
