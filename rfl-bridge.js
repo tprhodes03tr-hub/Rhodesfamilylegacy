@@ -1182,6 +1182,70 @@
   }
   // --- End Golden Clock Sprite Integration ---
 
+  // --- STORYBOOK GOLDEN-HOUR ATMOSPHERE & CHARACTER ANIMATION POLISH ---
+  function renderFannieStorybookAtmosphere(c) {
+    if (!c || !c.canvas) return;
+    const w = c.canvas.width || 480;
+    const h = c.canvas.height || 280;
+    const now = Date.now() * 0.001;
+
+    c.save();
+
+    // 1. Warm Golden-Hour Sky & Sunbeam Glow over the Golden Tree
+    const skyWash = c.createLinearGradient(0, 0, 0, h * 0.68);
+    skyWash.addColorStop(0, "rgba(251, 191, 36, 0.16)");
+    skyWash.addColorStop(0.55, "rgba(244, 114, 182, 0.08)");
+    skyWash.addColorStop(1, "rgba(253, 224, 71, 0.14)");
+    c.fillStyle = skyWash;
+    c.fillRect(0, 0, w, h * 0.68);
+
+    // Soft sunbeam rays descending from the upper right sun
+    const sunX = w * 0.84;
+    const sunY = h * 0.18;
+    const sunHalo = c.createRadialGradient(sunX, sunY, 6, sunX, sunY, w * 0.45);
+    sunHalo.addColorStop(0, "rgba(254, 240, 138, 0.34)");
+    sunHalo.addColorStop(0.5, "rgba(251, 191, 36, 0.12)");
+    sunHalo.addColorStop(1, "transparent");
+    c.fillStyle = sunHalo;
+    c.beginPath();
+    c.arc(sunX, sunY, w * 0.45, 0, Math.PI * 2);
+    c.fill();
+
+    // 2. Winding Storybook Meadow Trail & Warm Meadow Glow
+    const groundTop = h * 0.62;
+    const meadowGrad = c.createLinearGradient(0, groundTop, 0, h);
+    meadowGrad.addColorStop(0, "rgba(253, 224, 71, 0.10)");
+    meadowGrad.addColorStop(1, "rgba(6, 78, 59, 0.24)");
+    c.fillStyle = meadowGrad;
+    c.fillRect(0, groundTop, w, h - groundTop);
+
+    c.strokeStyle = "rgba(254, 243, 199, 0.24)";
+    c.lineWidth = 18;
+    c.lineCap = "round";
+    c.beginPath();
+    c.moveTo(w * 0.05, h * 0.84);
+    c.quadraticCurveTo(w * 0.48, h * 0.72, w * 0.95, h * 0.85);
+    c.stroke();
+
+    // 3. Soft Drifting Golden Fireflies & Storybook Light Motes
+    for (let i = 0; i < 16; i++) {
+      const fx = ((w * (0.08 + ((i * 0.17) % 0.86))) + Math.sin(now * 0.9 + i * 1.7) * 14);
+      const fy = h * (0.28 + ((i * 0.13) % 0.62)) + Math.cos(now * 1.2 + i * 2.1) * 8;
+      const pulse = 0.45 + 0.55 * Math.sin(now * 2.6 + i * 1.9);
+      const radius = 1.6 + (i % 3) * 0.7;
+
+      const moteGlow = c.createRadialGradient(fx, fy, 0.5, fx, fy, radius * 3.6);
+      moteGlow.addColorStop(0, "rgba(254, 240, 138, " + (0.85 * pulse).toFixed(3) + ")");
+      moteGlow.addColorStop(1, "transparent");
+      c.fillStyle = moteGlow;
+      c.beginPath();
+      c.arc(fx, fy, radius * 3.6, 0, Math.PI * 2);
+      c.fill();
+    }
+
+    c.restore();
+  }
+
   // --- STRICT ROLE SEPARATION, DUAL-SHEET CROP LOCK & TIGHT CANVAS CLIP GUARD ---
   function syncFamilyTrueSpritesConfig() {
     if (typeof window.FAMILY_TRUE_SPRITES !== "object" || !window.FAMILY_TRUE_SPRITES) return;
@@ -1303,19 +1367,46 @@
       const c = typeof window.ctx === "object" && window.ctx ? window.ctx : null;
       if (c) {
         const clipHalfW = isUncleJamesLabel(cleanName) || isTPMitchellLabel(cleanName) ? 22 : 34;
-        const clipTop = y - 62;
-        const clipHeight = 96;
+        const clipTop = y - 64;
+        const clipHeight = 100;
+        const now = performance.now() * 0.005;
+        const namePhase = cleanName.length * 0.7;
+        const isLead =
+          cleanName.toLowerCase() === (fannieBridgeState.leaderName || "Fannie May").toLowerCase();
+
+        // Ground shadow & subtle idle breathing / walk bounce for storybook life
+        const bobOffset = walking
+          ? -Math.abs(Math.sin(now * 2.4 + namePhase)) * 3.2
+          : Math.sin(now * 0.9 + namePhase) * 1.1;
 
         c.save();
+
+        // Soft storybook ground shadow under feet
+        c.fillStyle = "rgba(2, 6, 23, 0.34)";
+        c.beginPath();
+        c.ellipse(x, y + 29, isLead ? 18 : 15, 5, 0, 0, Math.PI * 2);
+        c.fill();
+
+        // Warm golden rim aura on active lead avatar
+        if (isLead) {
+          const leadGlow = c.createRadialGradient(x, y - 6, 4, x, y - 6, 32);
+          leadGlow.addColorStop(0, "rgba(253, 224, 71, 0.26)");
+          leadGlow.addColorStop(1, "transparent");
+          c.fillStyle = leadGlow;
+          c.beginPath();
+          c.arc(x, y - 6, 32, 0, Math.PI * 2);
+          c.fill();
+        }
+
         c.beginPath();
         c.rect(x - clipHalfW, clipTop, clipHalfW * 2, clipHeight);
         c.clip();
 
+        c.translate(x, y + bobOffset);
         if (SPRITE_SCALE_BOOST !== 1) {
-          c.translate(x, y);
           c.scale(SPRITE_SCALE_BOOST, SPRITE_SCALE_BOOST);
-          c.translate(-x, -y);
         }
+        c.translate(-x, -y);
 
         const out = origDrawAvatar.call(this, x, y, walking, label, outfit, facing);
         c.restore();
@@ -1582,6 +1673,19 @@
       window.updateAndDrawFloatingLabels = function () {
         enforceStrictSpriteSeparation();
         installAvatarDrawInterceptor();
+
+        try {
+          if (
+            typeof window.game === "object" &&
+            window.game &&
+            typeof window.ctx === "object" &&
+            window.ctx &&
+            (window.game.portal === "FANNIE" || window.game.portal === "CLOCK")
+          ) {
+            renderFannieStorybookAtmosphere(window.ctx);
+          }
+        } catch (e) {}
+
         const res = origFloating.apply(this, arguments);
 
         try {
@@ -4018,7 +4122,7 @@
 
   window.navigateHubRoute = navigateHubRoute;
   window.RFLBridge = {
-    version: "3.24.0",
+    version: "3.25.0",
     getRootPrefix: getRootPrefix,
     navigate: navigateHubRoute,
     syncWallet: syncBridgeWallet,
