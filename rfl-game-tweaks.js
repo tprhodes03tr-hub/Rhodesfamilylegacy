@@ -1,7 +1,8 @@
 (function initRFLGameTweaks() {
   "use strict";
 
-  const TWEAKS_VERSION = "2.2.0";
+  const TWEAKS_VERSION = "2.2.1";
+  const SPRITE_RETRY_TAG = "?v=20261204b";
 
   const SPRITE_FILES = {
     cycle: ["marcus-prime-313-cycle-helix.png"],
@@ -244,14 +245,15 @@
     return p.indexOf("/vanguard/") !== -1 || p.endsWith("/vanguard") ? "../" : "./";
   }
 
-  function loadSpriteChain(filenames) {
+  function loadSpriteChain(filenames, forceBust) {
     const prefix = getRootPrefix();
     const list = Array.isArray(filenames) ? filenames : [filenames];
+    const bust = forceBust ? SPRITE_RETRY_TAG : "";
     const candidates = [];
     list.forEach(function (fn) {
-      candidates.push(prefix + fn);
-      if (prefix !== "./") candidates.push("./" + fn);
-      if (prefix !== "../") candidates.push("../" + fn);
+      candidates.push(prefix + fn + bust);
+      if (prefix !== "./") candidates.push("./" + fn + bust);
+      if (prefix !== "../") candidates.push("../" + fn + bust);
     });
 
     const img = new Image();
@@ -260,6 +262,9 @@
       idx++;
       if (idx < candidates.length) {
         img.src = candidates[idx];
+      } else if (!forceBust) {
+        state.sprites = {};
+        ensureSpritesLoaded(true);
       }
     };
     if (candidates.length > 0) {
@@ -268,10 +273,10 @@
     return img;
   }
 
-  function ensureSpritesLoaded() {
+  function ensureSpritesLoaded(forceBust) {
     Object.keys(SPRITE_FILES).forEach(function (key) {
-      if (!state.sprites[key]) {
-        state.sprites[key] = loadSpriteChain(SPRITE_FILES[key]);
+      if (forceBust || !state.sprites[key]) {
+        state.sprites[key] = loadSpriteChain(SPRITE_FILES[key], Boolean(forceBust));
       }
     });
   }
@@ -359,7 +364,13 @@
       if (txt.indexOf("WAKAN TRENCH") !== -1 || txt.indexOf("ABYSSAL DRILL") !== -1 || txt.indexOf("HOMING TORPEDOES") !== -1) {
         return "wakan";
       }
-      if (txt.indexOf("STARFLEET") !== -1 || txt.indexOf("ORBITAL") !== -1 || txt.indexOf("RELAY STATION") !== -1) {
+      if (
+        txt.indexOf("STARFLEET") !== -1 ||
+        txt.indexOf("VANGUARD FLEET") !== -1 ||
+        txt.indexOf("CRIMSON STAR") !== -1 ||
+        txt.indexOf("ORBITAL") !== -1 ||
+        txt.indexOf("RELAY STATION") !== -1
+      ) {
         return "fleet";
       }
       parent = parent.parentElement;
@@ -621,7 +632,6 @@
       return;
     }
 
-    // Clean vector silhouette fallback only while an image is still loading or absent
     ctx.save();
     ctx.translate(x, y);
     if (angle) ctx.rotate(angle);
@@ -757,7 +767,6 @@
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
 
-    // 1. Detroit Tire Marks & Volt Cycle Wake
     if (sec === "detroit") {
       const scrollSpeed = isBoosting ? 7.5 : 3.6;
       for (let i = st.skidMarks.length - 1; i >= 0; i--) {
@@ -783,7 +792,6 @@
 
     const activeLeadX = leadX + fishtailOffsetX;
 
-    // 2. Render Switched Lead Pilot
     if (st.leadPilot === "fast") {
       drawCraftSpriteOrFallback(
         ctx,
@@ -814,7 +822,6 @@
       drawTwinThrusters(ctx, activeLeadX, leadY, fishtailAngle, now, isBoosting, 1);
     }
 
-    // 3. Render Fast AI Assist (Volt Cycle / Nénambi Cruiser / Zokito Star Interceptor)
     if (showFastAssist) {
       const weave = Math.sin(now * 0.007) * 3.5;
       drawCraftSpriteOrFallback(
@@ -829,7 +836,6 @@
       );
     }
 
-    // 4. Render Heavy AI Assist (Xochitl / Symbiote Tow-Rig / Amina Star-Chaser Flagship)
     if (showHeavyAssist) {
       const isAmina = sec === "fleet";
       drawCraftSpriteOrFallback(
@@ -844,7 +850,6 @@
       );
     }
 
-    // 5. Cousin Emergency Extraction & Controlled Hull Detonation
     if (st.rescueActive) {
       const rT = Math.min(1, (now - st.rescueStartedAt) / 2400);
       const zX = isHorizontalSideScroll ? st.rescueX + 38 : st.rescueX + (1 - Math.min(1, rT * 2)) * 90;
@@ -887,7 +892,6 @@
       }
     }
 
-    // 6. Brief 130ms Signature Strikes (Zero Lingering Beams)
     if (isBolting) {
       const alpha = Math.max(0, 1 - boltElapsed / 130);
       const pCfg = cfg.pilots[st.leadPilot] || cfg.pilots.primary;
@@ -901,7 +905,6 @@
       }
     }
 
-    // 7. Shockwave / Morph Ring
     if (isShocking || now < st.morphFlashUntil) {
       const wavePulse = 0.8 + 0.2 * Math.sin(now * 0.025);
       ctx.strokeStyle =
@@ -914,7 +917,6 @@
       ctx.stroke();
     }
 
-    // 8. Compact Radar Alert Badge
     if (st.radarThreatAhead) {
       ctx.fillStyle = "rgba(127, 29, 29, 0.9)";
       ctx.strokeStyle = "#f87171";
@@ -1262,6 +1264,10 @@
       triggerSectorBoost: triggerSectorBoost,
       triggerSectorStrike: triggerSectorStrike,
       triggerSectorShockwave: triggerSectorShockwave,
+      reloadSprites: function () {
+        state.sprites = {};
+        ensureSpritesLoaded(true);
+      },
       setIntensity: function (val) {
         const num = Number(val);
         if (!isNaN(num) && num >= 0 && num <= 2) {
