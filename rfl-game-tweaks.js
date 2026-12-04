@@ -1,12 +1,13 @@
 (function initRFLGameTweaks() {
   "use strict";
 
-  const TWEAKS_VERSION = "2.9.0";
-  const SPRITE_RETRY_TAG = "?v=20261204i";
+  const TWEAKS_VERSION = "3.0.0";
+  const SPRITE_RETRY_TAG = "?v=20261204j";
   const GAUNTLET_STORAGE_KEY = "rfl_weekend_gauntlet_v1";
 
   const SPRITE_FILES = {
     cycle: ["marcus-prime-313-cycle-helix.png", "25749.png"],
+    streetFlanker: ["marcus-prime-313-cycle-helix.png", "25749.png"],
     xochitl: ["xochitl-solar-striker-helix.png", "xochitl.png", "25777.png"],
     zokitoStar: ["zokito-star-interceptor-helix.png", "25776.jpg", "25777.png"],
     aminaFlagship: ["1796360523044.png", "amina-zazzau-star-flagship-helix.png", "amina-zazzau.png", "25773.png"],
@@ -18,9 +19,9 @@
     detroit: {
       id: "detroit",
       radarUnit: "10 MI",
-      radarLabel: "⚠ THREAT AHEAD • VOLT CYCLE SCOUTING & CLEARING LANE",
+      radarLabel: "⚠ THREAT AHEAD • VOLT CYCLE SCOUTING LANE",
       interceptBtn: "Cycle Scout",
-      rescueBtn: "Zokito Rescue",
+      rescueBtn: "Flank Rescue",
       pilots: {
         primary: {
           id: "primary",
@@ -31,7 +32,7 @@
           boltOuter: "rgba(56, 189, 248, 0.92)",
           boltCore: "rgba(255, 255, 255, 0.98)",
           steerStep: 0.075,
-          radio: "Marcus Prime (313): 'Back behind the wheel of the restored 313 Interceptor—grid shockwave hot!'"
+          radio: "Marcus Prime (313): 'Back behind the wheel of the 313 Interceptor—grid shockwave hot!'"
         },
         fast: {
           id: "fast",
@@ -42,39 +43,39 @@
           boltOuter: "rgba(192, 132, 252, 0.94)",
           boltCore: "rgba(240, 171, 252, 0.98)",
           steerStep: 0.095,
-          radio: "Volt Cycle: 'Surging ahead to assess incoming droids and threats, then falling back in line!'"
+          radio: "Volt Cycle: 'Surging ahead to scout incoming droids and falling back into formation!'"
         },
         heavy1: {
           id: "heavy1",
-          short: "Zokito",
-          spriteKey: "zokitoStar",
-          accent: "#38bdf8",
-          glow: "#bae6fd",
-          boltOuter: "rgba(14, 165, 233, 0.94)",
-          boltCore: "rgba(255, 255, 255, 0.98)",
-          steerStep: 0.074,
-          radio: "Zokito: 'Flanking clear of your lane—rail-cannon locked on Syndicate droids!'"
-        },
-        heavy2: {
-          id: "heavy2",
-          short: "Zokito Wing",
-          spriteKey: "zokitoStar",
+          short: "313 Vanguard",
+          spriteKey: "streetFlanker",
           accent: "#fbbf24",
           glow: "#fef08a",
           boltOuter: "rgba(251, 191, 36, 0.94)",
           boltCore: "rgba(255, 255, 255, 0.98)",
           steerStep: 0.074,
-          radio: "Zokito: 'Covering 313 rear & flanks while Volt Cycle scouts ahead!'"
+          radio: "313 Vanguard: 'Holding right street flank—clearing Syndicate droids ahead of Chrono-Lock!'"
+        },
+        heavy2: {
+          id: "heavy2",
+          short: "313 Escort",
+          spriteKey: "streetFlanker",
+          accent: "#38bdf8",
+          glow: "#bae6fd",
+          boltOuter: "rgba(56, 189, 248, 0.94)",
+          boltCore: "rgba(255, 255, 255, 0.98)",
+          steerStep: 0.074,
+          radio: "313 Escort: 'Covering the 313 lane while Volt Cycle scouts threats ahead!'"
         }
       },
       bosses: [
-        { id: "chrono_lock", name: "CHRONO-LOCK", pts: 1800, ore: 90, highThreat: true, intro: "Marcus Prime (313): 'Droid wave cleared—CHRONO-LOCK has entered the grid! 313, Volt Cycle & Zokito form up!'" },
-        { id: "magma_weaver", name: "MAGMA-WEAVER", pts: 3200, ore: 160, highThreat: true, intro: "Marcus Prime (313): 'Next wave down—MAGMA-WEAVER ahead on Woodward! Full 3-unit squad engaged!'" },
-        { id: "apex_volt", name: "APEX VOLT", pts: 4800, ore: 240, highThreat: true, intro: "Zokito: 'APEX VOLT boxing the street grid—full squad roll out!'" },
-        { id: "dread_harmonic", name: "DREAD HARMONIC", pts: 6500, ore: 350, highThreat: true, intro: "Marcus Prime (313): 'HIGH-THREAT SHOWDOWN! DREAD HARMONIC on the 313—all units fire at will!'" }
+        { id: "chrono_lock", name: "CHRONO-LOCK", pts: 1800, ore: 90, highThreat: true, intro: "Marcus Prime (313): 'Droid wave cleared—CHRONO-LOCK has entered the grid!'" },
+        { id: "magma_weaver", name: "MAGMA-WEAVER", pts: 3200, ore: 160, highThreat: true, intro: "Marcus Prime (313): 'Next wave down—MAGMA-WEAVER ahead on Woodward!'" },
+        { id: "apex_volt", name: "APEX VOLT", pts: 4800, ore: 240, highThreat: true, intro: "Marcus Prime (313): 'APEX VOLT boxing the street grid—full squad engaged!'" },
+        { id: "dread_harmonic", name: "DREAD HARMONIC", pts: 6500, ore: 350, highThreat: true, intro: "Marcus Prime (313): 'HIGH-THREAT SHOWDOWN! DREAD HARMONIC on the 313!'" }
       ],
-      rescueCall: "Zokito: 'Don't worry, cousin, I got you! Extracting you to my ride—dropping your 313 into enemy droids!'",
-      rescueDone: "Zokito: '313 detonation wiped out nearby droids! Nanobots are rebuilding your car for the next wave!'"
+      rescueCall: "313 Vanguard: 'Extracting you clear—dropping your 313 into enemy droids!'",
+      rescueDone: "313 Vanguard: 'Detonation cleared nearby droids! Nanobots rebuilding your 313 for the next wave!'"
     },
     wakan: {
       id: "wakan",
@@ -107,7 +108,7 @@
         },
         heavy1: {
           id: "heavy1",
-          short: "Symbiote",
+          short: "Symbiote Rig",
           spriteKey: "symbioteRig",
           accent: "#f59e0b",
           glow: "#fde047",
@@ -125,16 +126,16 @@
           boltOuter: "rgba(192, 132, 252, 0.94)",
           boltCore: "rgba(240, 171, 252, 0.98)",
           steerStep: 0.074,
-          radio: "Nénambi Prime & Symbiote Prime: 'Flanking your sub without blocking your lane—acoustic waves firing!'"
+          radio: "Nénambi Prime: 'Holding upper trench lane while Symbiote Rig flanks below!'"
         }
       },
       bosses: [
-        { id: "dread_harmonic", name: "DREAD HARMONIC", pts: 2000, ore: 100, highThreat: true, intro: "Wakan (Trench): 'Boss 1 in the abyss—DREAD HARMONIC! Nénambi and Symbiote Prime forming up!'" },
-        { id: "chrono_lock", name: "CHRONO-LOCK", pts: 3500, ore: 180, highThreat: true, intro: "Nénambi Prime: 'Boss 2 alert—CHRONO-LOCK in the trench! All three rigs engage!'" },
-        { id: "magma_weaver", name: "MAGMA-WEAVER", pts: 6000, ore: 350, highThreat: true, intro: "Wakan (Trench): 'HIGH-THREAT ABYSSAL SURGE! MAGMA-WEAVER Leviathan—full 3-sub squad attack!'" }
+        { id: "dread_harmonic", name: "DREAD HARMONIC", pts: 2000, ore: 100, highThreat: true, intro: "Wakan (Trench): 'Boss 1 in the abyss—DREAD HARMONIC!'" },
+        { id: "chrono_lock", name: "CHRONO-LOCK", pts: 3500, ore: 180, highThreat: true, intro: "Nénambi Prime: 'Boss 2 alert—CHRONO-LOCK in the trench!'" },
+        { id: "magma_weaver", name: "MAGMA-WEAVER", pts: 6000, ore: 350, highThreat: true, intro: "Wakan (Trench): 'HIGH-THREAT ABYSSAL SURGE! MAGMA-WEAVER Leviathan!'" }
       ],
-      rescueCall: "Nénambi Prime & Symbiote Prime: 'Don't worry, cousin, we got you! Pulling you clear—sending the damaged sub into enemy droids!'",
-      rescueDone: "Symbiote Prime: 'Hull detonation cleared nearby droids! Nanobots are rebuilding Wakan Sub for the next wave!'"
+      rescueCall: "Symbiote Prime: 'Pulling you clear—sending the damaged sub into enemy rigs!'",
+      rescueDone: "Symbiote Prime: 'Hull detonation cleared nearby rigs! Nanobots rebuilding Wakan Sub!'"
     },
     fleet: {
       id: "fleet",
@@ -152,7 +153,7 @@
           boltOuter: "rgba(56, 189, 248, 0.92)",
           boltCore: "rgba(255, 255, 255, 0.98)",
           steerStep: 0.075,
-          radio: "Marcus Prime (Orbit): 'Command back on the rebuilt Vanguard Flagship—twin rails hot!'"
+          radio: "Marcus Prime (Orbit): 'Command back on the Vanguard Flagship—twin rails hot!'"
         },
         fast: {
           id: "fast",
@@ -189,12 +190,12 @@
         }
       },
       bosses: [
-        { id: "chrono_lock", name: "CHRONO-LOCK", pts: 2500, ore: 120, highThreat: true, intro: "Marcus Prime (Orbit): 'Boss 1 in orbit—CHRONO-LOCK! Full 3-ship Vanguard formation!'" },
-        { id: "prism_ghost", name: "PRISM-GHOST", pts: 4500, ore: 220, highThreat: true, intro: "Zokito: 'Boss 2 inbound—PRISM-GHOST! Amina Zazzau and Xochitl locking formation!'" },
-        { id: "dread_harmonic", name: "DREAD HARMONIC", pts: 7500, ore: 450, highThreat: true, intro: "Amina Zazzau: 'HIGH-THREAT CITADEL SIEGE! DREAD HARMONIC flagship—all ships fire at will!'" }
+        { id: "chrono_lock", name: "CHRONO-LOCK", pts: 2500, ore: 120, highThreat: true, intro: "Marcus Prime (Orbit): 'Boss 1 in orbit—CHRONO-LOCK!'" },
+        { id: "prism_ghost", name: "PRISM-GHOST", pts: 4500, ore: 220, highThreat: true, intro: "Zokito: 'Boss 2 inbound—PRISM-GHOST!'" },
+        { id: "dread_harmonic", name: "DREAD HARMONIC", pts: 7500, ore: 450, highThreat: true, intro: "Amina Zazzau: 'HIGH-THREAT CITADEL SIEGE! DREAD HARMONIC flagship!'" }
       ],
-      rescueCall: "Amina Zazzau: 'Don't worry, cousin, I got you! Extracting you to my flagship—sending your damaged ship into enemy droids!'",
-      rescueDone: "Amina Zazzau: 'Flagship detonation wiped out nearby droids! Nanobots are rebuilding your ship for the next wave!'"
+      rescueCall: "Amina Zazzau: 'Extracting you to my flagship—sending your damaged ship into enemy raiders!'",
+      rescueDone: "Amina Zazzau: 'Flagship detonation wiped out nearby raiders! Nanobots rebuilding your ship!'"
     }
   };
 
@@ -210,17 +211,18 @@
       lastSkidAt: 0,
       distanceMeters: 0,
       lastTickAt: 0,
+      lastFrameTs: 0,
       leadPilot: "primary",
       fastInterceptUntil: 0,
-      nextScoutRunAt: 140,
+      nextScoutRunAt: 150,
       activeBossName: "",
       activeBossUntil: 0,
       highThreatUntil: 0,
       radarThreatAhead: false,
-      nextRadarAt: 260,
+      nextRadarAt: 280,
       bossStageIdx: 0,
       bossesCleared: 0,
-      nextBossAt: 420,
+      nextBossAt: 450,
       rescuePhase: "idle",
       rescueStartedAt: 0,
       rescueX: 180,
@@ -756,11 +758,11 @@
       st.distanceMeters = 0;
       st.bossStageIdx = 0;
       st.bossesCleared = 0;
-      st.nextBossAt = 420;
-      st.nextScoutRunAt = 140;
+      st.nextBossAt = 450;
+      st.nextScoutRunAt = 150;
       st.activeBossName = "";
       st.activeBossUntil = 0;
-      st.nextRadarAt = 260;
+      st.nextRadarAt = 280;
       st.radarThreatAhead = false;
       st.detonatedThisRun = false;
       st.rescuePhase = "idle";
@@ -940,7 +942,6 @@
     st.distanceMeters += dtSec * (isBoosting ? 185 : 95);
 
     if (!state.gauntlet.enabled) {
-      // Periodic threat-assessment scout run (especially Volt Cycle in Detroit)
       if (st.distanceMeters >= st.nextScoutRunAt && now > st.fastInterceptUntil) {
         st.nextScoutRunAt += 260;
         st.fastInterceptUntil = now + 2400;
@@ -1000,10 +1001,14 @@
     }
   }
 
-  function renderSectorSquadLayer(ctx, canvas, sec) {
+  function renderSectorSquadLayer(ctx, canvas, sec, frameTs) {
     const cfg = SECTOR_CONFIGS[sec];
     const st = state.sectors[sec];
     if (!ctx || !canvas || !cfg || !st) return;
+
+    // Prevent double-rendering if requestAnimationFrame fires twice within the same tick
+    if (typeof frameTs === "number" && st.lastFrameTs === frameTs) return;
+    if (typeof frameTs === "number") st.lastFrameTs = frameTs;
 
     state.activeSector = sec;
     const now = Date.now();
@@ -1041,34 +1046,33 @@
     const showFastAssist = assistsAllowed && st.leadPilot !== "fast";
     const showHeavyAssist = assistsAllowed && st.leadPilot !== "heavy1" && st.leadPilot !== "heavy2";
 
-    // Scout arc: shoots ahead to assess threats and then falls back into position
     const rawScoutT = assistsAllowed && now < st.fastInterceptUntil ? 1 - (st.fastInterceptUntil - now) / 2400 : 0;
     const scoutArc = rawScoutT > 0 ? Math.sin(rawScoutT * Math.PI) : 0;
 
     const rawFastX = isHorizontalSideScroll
       ? scoutArc > 0
-        ? Math.min(w * 0.86, leadX + 35 + scoutArc * 155)
-        : leadX + 18
+        ? Math.min(w * 0.84, leadX + 45 + scoutArc * 145)
+        : leadX + 24
       : scoutArc > 0
-        ? Math.min(w * 0.84, Math.max(w * 0.16, leadX + 26 + Math.sin(rawScoutT * Math.PI * 2) * 28))
-        : Math.max(w * 0.16, leadX - 66);
+        ? Math.min(w * 0.82, Math.max(w * 0.18, leadX + 28 + Math.sin(rawScoutT * Math.PI * 2) * 24))
+        : Math.max(w * 0.18, leadX - 64);
 
     const rawFastY = isHorizontalSideScroll
-      ? Math.max(h * 0.16, leadY - 64)
+      ? Math.max(h * 0.18, leadY - 58)
       : scoutArc > 0
-        ? Math.max(36, leadY - 36 - scoutArc * 165)
-        : leadY + 14;
+        ? Math.max(42, leadY - 34 - scoutArc * 150)
+        : leadY + 12;
 
     const rawHeavyX = isHorizontalSideScroll
-      ? Math.max(w * 0.12, leadX - 42)
-      : Math.min(w * 0.84, leadX + 68);
+      ? Math.max(w * 0.14, leadX - 36)
+      : Math.min(w * 0.82, leadX + 66);
 
     const rawHeavyY = isHorizontalSideScroll
-      ? Math.min(h * 0.84, leadY + 64)
-      : Math.min(h * 0.88, leadY + 42);
+      ? Math.min(h * 0.82, leadY + 58)
+      : Math.min(h * 0.86, leadY + 38);
 
-    const fastPos = scoutArc > 0.25 ? { x: rawFastX, y: rawFastY } : applySeparationBuffer(leadX, leadY, rawFastX, rawFastY, 64);
-    const heavyPos = applySeparationBuffer(leadX, leadY, rawHeavyX, rawHeavyY, 68);
+    const fastPos = scoutArc > 0.25 ? { x: rawFastX, y: rawFastY } : applySeparationBuffer(leadX, leadY, rawFastX, rawFastY, 68);
+    const heavyPos = applySeparationBuffer(leadX, leadY, rawHeavyX, rawHeavyY, 72);
 
     const fastAutoFiring = showFastAssist && (now % 900 < 170 || scoutArc > 0);
     const heavyAutoFiring = showHeavyAssist && ((now + 450) % 1050 < 170);
@@ -1142,13 +1146,13 @@
         cfg.pilots.fast,
         activeLeadX,
         leadY,
-        isHorizontalSideScroll ? 68 : 58,
-        isHorizontalSideScroll ? 44 : 92,
+        isHorizontalSideScroll ? 64 : 54,
+        isHorizontalSideScroll ? 42 : 84,
         isHorizontalSideScroll ? 0 : fishtailAngle,
         sec === "detroit"
       );
       if (sec === "detroit") {
-        drawTwinThrusters(ctx, activeLeadX, leadY + 14, fishtailAngle, now, isBoosting, 1.25);
+        drawTwinThrusters(ctx, activeLeadX, leadY + 14, fishtailAngle, now, isBoosting, 1.2);
       }
     } else if (st.leadPilot === "heavy1" || st.leadPilot === "heavy2") {
       const isAmina = sec === "fleet" && st.leadPilot === "heavy1";
@@ -1157,8 +1161,8 @@
         cfg.pilots[st.leadPilot],
         activeLeadX,
         leadY,
-        isHorizontalSideScroll ? 76 : isAmina ? 72 : 66,
-        isHorizontalSideScroll ? 48 : isAmina ? 96 : 88,
+        isHorizontalSideScroll ? 70 : isAmina ? 68 : 58,
+        isHorizontalSideScroll ? 44 : isAmina ? 90 : 84,
         isHorizontalSideScroll ? 0 : fishtailAngle,
         sec === "detroit" || sec === "fleet"
       );
@@ -1175,18 +1179,17 @@
         cfg.pilots.fast,
         fx,
         fy,
-        isHorizontalSideScroll ? 64 : 58,
-        isHorizontalSideScroll ? 40 : 92,
+        isHorizontalSideScroll ? 62 : 52,
+        isHorizontalSideScroll ? 38 : 82,
         0,
         sec === "detroit"
       );
 
-      // Threat assessment scan ring when Volt Cycle surges ahead
       if (scoutArc > 0.15) {
         ctx.strokeStyle = "rgba(232, 121, 249, 0.85)";
         ctx.lineWidth = 1.8;
         ctx.beginPath();
-        ctx.arc(fx, fy - 12, 22 + scoutArc * 10, 0, Math.PI * 2);
+        ctx.arc(fx, fy - 12, 20 + scoutArc * 9, 0, Math.PI * 2);
         ctx.stroke();
       }
 
@@ -1199,20 +1202,24 @@
       }
     }
 
+    // Ensure heavy flank craft only draws when distinct from the scout craft's current spot
     if (showHeavyAssist) {
       const isAmina = sec === "fleet";
       const hx = heavyPos.x;
       const hy = heavyPos.y;
-      drawCraftSpriteOrFallback(
-        ctx,
-        cfg.pilots.heavy1,
-        hx,
-        hy,
-        isHorizontalSideScroll ? 74 : isAmina ? 72 : 66,
-        isHorizontalSideScroll ? 46 : isAmina ? 96 : 88,
-        0,
-        sec === "detroit" || sec === "fleet"
-      );
+      const distFromFast = showFastAssist ? Math.hypot(hx - fastPos.x, hy - fastPos.y) : 999;
+      if (distFromFast >= 36) {
+        drawCraftSpriteOrFallback(
+          ctx,
+          cfg.pilots.heavy1,
+          hx,
+          hy,
+          isHorizontalSideScroll ? 70 : isAmina ? 68 : 58,
+          isHorizontalSideScroll ? 44 : isAmina ? 90 : 84,
+          0,
+          sec === "detroit" || sec === "fleet"
+        );
+      }
 
       if (heavyAutoFiring) {
         if (isHorizontalSideScroll) {
@@ -1238,8 +1245,8 @@
           rescuerPilot,
           rescuerX,
           rescuerY,
-          isHorizontalSideScroll ? 76 : 70,
-          isHorizontalSideScroll ? 48 : 94,
+          isHorizontalSideScroll ? 72 : 64,
+          isHorizontalSideScroll ? 44 : 88,
           0,
           sec === "detroit" || sec === "fleet"
         );
@@ -1326,33 +1333,33 @@
     }
 
     if (st.activeBossName && now < st.activeBossUntil) {
-      ctx.fillStyle = "rgba(69, 26, 3, 0.92)";
+      ctx.fillStyle = "rgba(69, 26, 3, 0.9)";
       ctx.strokeStyle = "#f59e0b";
-      ctx.lineWidth = 1.5;
+      ctx.lineWidth = 1.4;
       ctx.beginPath();
-      ctx.roundRect(w * 0.5 - 112, 32, 224, 18, 6);
+      ctx.roundRect(w * 0.5 - 106, 30, 212, 16, 5);
       ctx.fill();
       ctx.stroke();
 
       ctx.fillStyle = "#fef08a";
       ctx.font = "800 8px system-ui, sans-serif";
       ctx.textAlign = "center";
-      ctx.fillText("☠ BOSS ENGAGED: " + st.activeBossName, w * 0.5, 44);
+      ctx.fillText("☠ BOSS: " + st.activeBossName, w * 0.5, 41);
     }
 
     if (st.radarThreatAhead && assistsAllowed) {
       ctx.fillStyle = "rgba(127, 29, 29, 0.9)";
       ctx.strokeStyle = "#f87171";
-      ctx.lineWidth = 1.5;
+      ctx.lineWidth = 1.4;
       ctx.beginPath();
-      ctx.roundRect(w * 0.5 - 114, 8, 228, 20, 6);
+      ctx.roundRect(w * 0.5 - 110, 8, 220, 18, 5);
       ctx.fill();
       ctx.stroke();
 
       ctx.fillStyle = "#fef08a";
       ctx.font = "800 8px system-ui, sans-serif";
       ctx.textAlign = "center";
-      ctx.fillText(cfg.radarLabel, w * 0.5, 21);
+      ctx.fillText(cfg.radarLabel, w * 0.5, 20);
     }
 
     ctx.restore();
@@ -1463,7 +1470,7 @@
               const sec = detectSectorForCanvas(c);
               if (sec) {
                 const ctx = c.getContext("2d");
-                if (ctx) renderSectorSquadLayer(ctx, c, sec);
+                if (ctx) renderSectorSquadLayer(ctx, c, sec, ts);
               }
             }
           } catch (e) {}
