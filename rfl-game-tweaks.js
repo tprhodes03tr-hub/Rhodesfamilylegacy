@@ -1,8 +1,8 @@
 (function initRFLGameTweaks() {
   "use strict";
 
-  const TWEAKS_VERSION = "2.6.0";
-  const SPRITE_RETRY_TAG = "?v=20261204f";
+  const TWEAKS_VERSION = "2.7.0";
+  const SPRITE_RETRY_TAG = "?v=20261204g";
   const GAUNTLET_STORAGE_KEY = "rfl_weekend_gauntlet_v1";
 
   const SPRITE_FILES = {
@@ -122,7 +122,7 @@
           accent: "#a855f7",
           glow: "#e879f9",
           boltOuter: "rgba(192, 132, 252, 0.94)",
-          boltCore: "rgba(255, 255, 255, 0.98)",
+          boltCore: "rgba(240, 171, 252, 0.98)",
           steerStep: 0.074,
           radio: "Nénambi Prime & Symbiote Prime: 'Flanking your sub without blocking your lane—acoustic waves firing!'"
         }
@@ -198,6 +198,7 @@
   };
 
   function createSectorState() {
+    const now = Date.now();
     return {
       launchStartedAt: 0,
       boostUntil: 0,
@@ -210,9 +211,9 @@
       distanceMeters: 0,
       lastTickAt: 0,
       leadPilot: "primary",
-      fastAssistUntil: 0,
+      fastAssistUntil: now + 999999999,
       fastInterceptUntil: 0,
-      heavyAssistUntil: 0,
+      heavyAssistUntil: now + 999999999,
       highThreatUntil: 0,
       radarThreatAhead: false,
       nextRadarAt: 260,
@@ -347,7 +348,6 @@
     }
   }
 
-  // --- REAL TARGET ACQUISITION & DAMAGE ACROSS GAME ARRAYS / STATE ---
   function collectActiveEnemyEntities() {
     const found = [];
     const candidateArrays = [];
@@ -565,7 +565,7 @@
     ensureSpritesLoaded();
     const now = Date.now();
     st.radarThreatAhead = false;
-    st.fastAssistUntil = Math.max(st.fastAssistUntil, now + 12000);
+    st.fastAssistUntil = Math.max(st.fastAssistUntil, now + 999999999);
     st.fastInterceptUntil = now + 2800;
     st.boltStartedAt = now;
     applyRealTargetDamage(st, st.rescueX, st.rescueY, 35, 220, true);
@@ -584,8 +584,8 @@
     const now = Date.now();
     st.highThreatUntil = Math.max(st.highThreatUntil, now + 18000);
     if (!state.gauntlet.enabled) {
-      st.fastAssistUntil = Math.max(st.fastAssistUntil, now + 18000);
-      st.heavyAssistUntil = Math.max(st.heavyAssistUntil, now + 18000);
+      st.fastAssistUntil = Math.max(st.fastAssistUntil, now + 999999999);
+      st.heavyAssistUntil = Math.max(st.heavyAssistUntil, now + 999999999);
     }
     st.morphFlashUntil = now + 850;
 
@@ -614,6 +614,8 @@
     } else {
       if (st) {
         st.gauntletFailed = false;
+        st.fastAssistUntil = Date.now() + 999999999;
+        st.heavyAssistUntil = Date.now() + 999999999;
       }
       injectWalkieLine("🛡 Standard Mode Restored: Vanguard AI assists and nanobot extraction active.");
     }
@@ -677,8 +679,8 @@
     st.rescueY = useY;
     st.detonatedThisRun = true;
     st.nanobotHull = 25;
-    st.fastAssistUntil = Math.max(st.fastAssistUntil, now + 14000);
-    st.heavyAssistUntil = Math.max(st.heavyAssistUntil, now + 14000);
+    st.fastAssistUntil = Math.max(st.fastAssistUntil, now + 999999999);
+    st.heavyAssistUntil = Math.max(st.heavyAssistUntil, now + 999999999);
     writeHullValue(25);
 
     injectWalkieLine(cfg.rescueCall);
@@ -711,8 +713,8 @@
 
     st.highThreatUntil = Math.max(st.highThreatUntil, now + 18000);
     if (!state.gauntlet.enabled) {
-      st.fastAssistUntil = Math.max(st.fastAssistUntil, now + 18000);
-      st.heavyAssistUntil = Math.max(st.heavyAssistUntil, now + 18000);
+      st.fastAssistUntil = Math.max(st.fastAssistUntil, now + 999999999);
+      st.heavyAssistUntil = Math.max(st.heavyAssistUntil, now + 999999999);
     }
 
     awardMarrowBonus(boss.pts, boss.ore, boss.pts);
@@ -770,8 +772,8 @@
       st.rescuePhase = "idle";
       st.hasLiveLeadCoords = false;
       st.leadPilot = "primary";
-      st.fastAssistUntil = state.gauntlet.enabled ? 0 : now + 10000;
-      st.heavyAssistUntil = 0;
+      st.fastAssistUntil = state.gauntlet.enabled ? 0 : now + 999999999;
+      st.heavyAssistUntil = state.gauntlet.enabled ? 0 : now + 999999999;
       st.highThreatUntil = 0;
       st.gauntletFailed = false;
     }
@@ -949,22 +951,19 @@
       if (!st.radarThreatAhead && st.distanceMeters >= st.nextRadarAt) {
         st.radarThreatAhead = true;
         st.nextRadarAt += 550;
-        st.fastAssistUntil = Math.max(st.fastAssistUntil, now + 12000);
+        st.fastAssistUntil = Math.max(st.fastAssistUntil, now + 999999999);
         st.fastInterceptUntil = now + 2800;
         applyRealTargetDamage(st, st.rescueX, st.rescueY, 20, 190, true);
         injectWalkieLine(cfg.pilots.fast.radio);
-        syncSectorHudBar(sec);
       }
 
       if (st.radarThreatAhead && now > st.fastInterceptUntil) {
         st.radarThreatAhead = false;
-        syncSectorHudBar(sec);
       }
     }
 
     if (st.distanceMeters >= st.nextBossAt || (isBossEncounterActive() && st.bossStageIdx === 0)) {
       advanceSectorBossWave(sec, now);
-      syncSectorHudBar(sec);
     }
 
     if (now - st.lastHullCheckAt > 350) {
@@ -988,7 +987,6 @@
         st.rescuePhase = "nanobots";
         st.rescueStartedAt = now;
         st.leadPilot = sec === "fleet" ? "heavy1" : "heavy2";
-        syncSectorHudBar(sec);
       } else if (st.rescuePhase === "nanobots") {
         st.nanobotHull = Math.min(100, st.nanobotHull + dtSec * 34);
         writeHullValue(st.nanobotHull);
@@ -997,7 +995,6 @@
           st.leadPilot = "primary";
           st.morphFlashUntil = now + 750;
           injectWalkieLine(cfg.pilots.primary.radio);
-          syncSectorHudBar(sec);
         }
       }
     }
@@ -1041,13 +1038,11 @@
         window.RFLBridge.isShieldActive &&
         window.RFLBridge.isShieldActive());
 
-    const highThreat = now < st.highThreatUntil || isBossEncounterActive();
-    const showFastAssist = assistsAllowed && (highThreat || now < st.fastAssistUntil) && st.leadPilot !== "fast";
-    const showHeavyAssist = assistsAllowed && (highThreat || now < st.heavyAssistUntil) && st.leadPilot !== "heavy1" && st.leadPilot !== "heavy2";
+    const showFastAssist = assistsAllowed && st.leadPilot !== "fast";
+    const showHeavyAssist = assistsAllowed && st.leadPilot !== "heavy1" && st.leadPilot !== "heavy2";
 
     const interceptT = assistsAllowed && now < st.fastInterceptUntil ? 1 - (st.fastInterceptUntil - now) / 2800 : 0;
 
-    // Scout sweeps ahead/right to clear threats and falls back cleanly
     const rawFastX = isHorizontalSideScroll
       ? interceptT > 0
         ? leadX + Math.sin(interceptT * Math.PI) * 165
@@ -1510,7 +1505,6 @@
       const sec = found.sec || detectSectorFromPageText();
       if (sec) {
         state.activeSector = sec;
-        stepSectorLogic(sec, Date.now());
       }
       syncSectorHudBar(sec);
     }, 300);
