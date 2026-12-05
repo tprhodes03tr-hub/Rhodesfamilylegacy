@@ -1,8 +1,8 @@
 (function initRFLGameTweaks() {
   "use strict";
 
-  const TWEAKS_VERSION = "4.8.0";
-  const SPRITE_RETRY_TAG = "?v=20261205a";
+  const TWEAKS_VERSION = "4.8.1";
+  const SPRITE_RETRY_TAG = "?v=20261205b";
   const GAUNTLET_STORAGE_KEY = "rfl_weekend_gauntlet_v1";
 
   const SPRITE_FILES = {
@@ -303,7 +303,7 @@
     },
     sprites: {},
     solarOverlayWired: false,
-    matchedSurgeLabel: null,
+    matchedSurgeLabel: "3-SHIP SURGE",
     lastKnownShips: null,
     lastKnownTarget: null
   };
@@ -365,6 +365,7 @@
           el.textContent.indexOf("Volt Cycle") !== -1 ||
           el.textContent.indexOf("CHRONO-LOCK") !== -1 ||
           el.textContent.indexOf("Orbital Relay") !== -1 ||
+          el.textContent.indexOf("Star Fleet SOS") !== -1 ||
           el.textContent.indexOf("GAUNTLET") !== -1 ||
           el.textContent.indexOf("COMPANION SURGE") !== -1 ||
           el.textContent.indexOf("MATRIARCH SOLAR") !== -1 ||
@@ -386,11 +387,12 @@
         if (el.children.length === 0 && typeof el.textContent === "string") {
           const t = el.textContent;
           if (
+            t.indexOf("3-SHIP COMPANION SURGE") !== -1 ||
             t.indexOf("COMPANION SURGE") !== -1 ||
             t.indexOf("missile barrage") !== -1 ||
             t.indexOf("SOS Relay & Intercom") !== -1 ||
-            t.indexOf("TRINITY") !== -1 ||
-            t.indexOf("MATRIARCH") !== -1
+            t.indexOf("Star Fleet SOS") !== -1 ||
+            t.indexOf("TRINITY") !== -1
           ) {
             el.textContent = trinityText;
           }
@@ -631,7 +633,6 @@
     syncSectorHudBar(sec);
   }
 
-  // Applies real combat damage/wipeout to the active Star Fleet host state
   function executeWomenTrinityImpact(st) {
     if (!st || st.trinityStrikeApplied) return;
     st.trinityStrikeApplied = true;
@@ -639,18 +640,15 @@
     st.miniStarshipsCleared = st.miniStarshipsRequired;
     st.bigBossReady = true;
 
-    // Hook into common global game state objects in Games.html if present
     const candidates = [window.gameState, window.state, window.nexusState, window.RFLState];
     for (let i = 0; i < candidates.length; i++) {
       const g = candidates[i];
       if (!g || typeof g !== "object") continue;
 
-      // Clear active mini-ships / raiders
       if (Array.isArray(g.enemies)) g.enemies.length = 0;
       if (Array.isArray(g.raiders)) g.raiders.length = 0;
       if (Array.isArray(g.fleetEnemies)) g.fleetEnemies.length = 0;
 
-      // Drain 60% of boss HP (per Lore & Roadmap spec)
       if (typeof g.bossHp === "number" && g.bossHp > 0) {
         const max = typeof g.bossMaxHp === "number" ? g.bossMaxHp : g.bossHp;
         g.bossHp = Math.max(0, Math.round(g.bossHp - max * 0.6));
@@ -661,7 +659,6 @@
       }
     }
 
-    // Also update DOM enemy/boss HP bar if rendered in HTML
     try {
       const enemyBars = document.querySelectorAll(".bar-fill-enemy, [id*='enemy-hp'], [id*='boss-hp']");
       for (let i = 0; i < enemyBars.length; i++) {
@@ -694,15 +691,11 @@
     st.solarWipeoutActive = true;
     st.trinityStrikeApplied = false;
 
-    const surgeTitle = state.matchedSurgeLabel || "WOMEN'S TRINITY SURGE";
-
     if (sec === "fleet") {
       state.activeSector = "fleet";
       executeWomenTrinityImpact(st);
       const msg =
-        "☀️ " +
-        surgeTitle +
-        "! Amina Zazzau, Zokito & Xochitl lock wings—Solar Lion Convergence beam obliterating enemy ships!";
+        "📻 SOS Relay & Intercom: 3-SHIP COMPANION SURGE! Amina Zazzau, Zokito & Xochitl locking wings for Women's Trinity Solar Lion convergence beam!";
       setFleetIntercomAndBanner(msg);
     } else if (sec === "wakan") {
       injectWalkieLine("🌊 3-SUB TRENCH SURGE! Wakan Sub, Nénambi & Symbiote Rig locking onto rigs & mini-subs!");
@@ -765,10 +758,9 @@
       state.lastKnownTarget = targetPos;
     }
 
-    const surgeTitle = state.matchedSurgeLabel || "WOMEN'S TRINITY SURGE";
-    if (ts % 300 < 35) {
+    if (ts % 250 < 35) {
       setFleetIntercomAndBanner(
-        "☀️ " + surgeTitle + "! Amina Zazzau, Zokito & Xochitl channeling Solar Lion Convergence!"
+        "📻 SOS Relay & Intercom: 3-SHIP COMPANION SURGE! Amina Zazzau, Zokito & Xochitl locking wings for Women's Trinity Solar Lion convergence beam!"
       );
     }
 
@@ -780,60 +772,55 @@
     const canvasW = (ctx.canvas && ctx.canvas.width) || 360;
     const canvasH = (ctx.canvas && ctx.canvas.height) || 260;
 
-    // Pull live formation offsets so the 3 convergence beams lock onto Amina, Zokito, and Xochitl
-    const offsets = getFormationOffsets("fleet");
-    const baseX = canvasW * 0.5;
-    const baseY = canvasH * 0.76;
-
+    // Matches the 3-ship side-by-side formation seen in Star Fleet (left, center flagship, right)
     const ships =
       Array.isArray(fleetShips) && fleetShips.length > 0
         ? fleetShips
         : state.lastKnownShips || [
-            { x: baseX + offsets.fast.dx * 1.6, y: baseY + offsets.fast.dy * 0.4 },
-            { x: baseX + offsets.primary.dx, y: baseY + offsets.primary.dy },
-            { x: baseX + offsets.heavy1.dx * 1.6, y: baseY + offsets.heavy1.dy * 0.4 }
+            { x: canvasW * 0.34, y: canvasH * 0.74 },
+            { x: canvasW * 0.50, y: canvasH * 0.73 },
+            { x: canvasW * 0.66, y: canvasH * 0.74 }
           ];
 
     const avgX =
       ships.reduce(function (sum, s) {
-        return sum + (typeof s.x === "number" ? s.x : baseX);
+        return sum + (typeof s.x === "number" ? s.x : canvasW * 0.5);
       }, 0) / ships.length;
 
     const minY = Math.min.apply(
       null,
       ships.map(function (s) {
-        return typeof s.y === "number" ? s.y : baseY;
+        return typeof s.y === "number" ? s.y : canvasH * 0.74;
       })
     );
 
     const coreX = avgX;
     const coreY = Math.max(54, minY - 48);
-    const sweepOffset = Math.sin(ts * 0.01) * (canvasW * 0.12);
+    const sweepOffset = Math.sin(ts * 0.01) * (canvasW * 0.14);
     const activeTarget = targetPos || state.lastKnownTarget;
     const goalX =
       activeTarget && typeof activeTarget.x === "number"
         ? activeTarget.x
-        : Math.max(40, Math.min(canvasW - 40, canvasW * 0.5 + sweepOffset));
+        : Math.max(40, Math.min(canvasW - 40, canvasW * 0.36 + sweepOffset));
     const goalY =
       activeTarget && typeof activeTarget.y === "number"
         ? activeTarget.y
-        : Math.max(36, canvasH * 0.22);
+        : Math.max(36, canvasH * 0.25);
 
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
 
-    // Initial white flash on ignition (first 180ms)
     if (progress < 0.04) {
       ctx.fillStyle = "rgba(254, 249, 195, 0.35)";
       ctx.fillRect(0, 0, canvasW, canvasH);
     }
 
-    // 1. Three convergence tethers from Amina, Zokito & Xochitl into the golden solar orb
+    // 1. Three convergence tethers from Zokito, Amina Zazzau & Xochitl into the golden solar orb
     ships.forEach(function (ship, idx) {
       const sx = typeof ship.x === "number" ? ship.x : coreX;
       const sy = (typeof ship.y === "number" ? ship.y : minY) - 10;
       const grad = ctx.createLinearGradient(sx, sy, coreX, coreY);
-      grad.addColorStop(0, idx === 1 ? "rgba(255, 255, 255, 0.9)" : "rgba(251, 191, 36, 0.7)");
+      grad.addColorStop(0, idx === 1 ? "rgba(255, 255, 255, 0.9)" : "rgba(251, 191, 36, 0.75)");
       grad.addColorStop(1, "rgba(254, 240, 138, 1)");
       ctx.strokeStyle = grad;
       ctx.lineWidth = (5 + idx * 0.5) * pulse;
@@ -879,7 +866,7 @@
       ctx.stroke();
     }
 
-    // 4. Detonation shockwave on target ship
+    // 4. Detonation shockwave on target boss / raiders
     if (progress > 0.25) {
       const blastP = (progress - 0.25) / 0.75;
       const blastRadius = 26 + blastP * 120;
@@ -954,7 +941,6 @@
     } catch (e) {}
   }
 
-  // Hooks into the end of requestAnimationFrame callbacks so overlays always draw AFTER the game's clearRect
   function startAutoSolarCanvasHook() {
     if (state.solarOverlayWired) return;
     state.solarOverlayWired = true;
@@ -981,10 +967,11 @@
     const upper = label.toUpperCase();
     if (!upper) return false;
     return (
+      upper.indexOf("3-SHIP") !== -1 ||
       upper.indexOf("SURGE") !== -1 ||
       upper.indexOf("TRINITY") !== -1 ||
       upper.indexOf("MATRIARCH") !== -1 ||
-      upper.indexOf("3-SHIP") !== -1 ||
+      upper.indexOf("SISTER") !== -1 ||
       upper.indexOf("WOMEN") !== -1
     );
   }
@@ -1000,21 +987,19 @@
           state.matchedSurgeLabel = rawText;
           if (!btn.dataset.rflSolarBound) {
             btn.dataset.rflSolarBound = "1";
-            // Capture phase (true) prevents the legacy missile barrage handler from overwriting the Trinity Surge
-            btn.addEventListener(
-              "click",
-              function (ev) {
-                const currentLabel = (btn.textContent || "").replace(/\s+/g, " ").trim();
-                if (currentLabel) state.matchedSurgeLabel = currentLabel;
-                const sec = detectSectorFromPageText() || "fleet";
-                if (sec === "fleet") {
-                  ev.stopImmediatePropagation();
-                  ev.preventDefault();
-                }
-                triggerCompanionSurge(sec);
-              },
-              true
-            );
+            const interceptHandler = function (ev) {
+              const currentLabel = (btn.textContent || "").replace(/\s+/g, " ").trim();
+              if (currentLabel) state.matchedSurgeLabel = currentLabel;
+              const sec = detectSectorFromPageText() || "fleet";
+              if (sec === "fleet") {
+                ev.stopImmediatePropagation();
+                ev.preventDefault();
+                triggerCompanionSurge("fleet");
+              }
+            };
+            btn.addEventListener("pointerdown", interceptHandler, true);
+            btn.addEventListener("touchstart", interceptHandler, true);
+            btn.addEventListener("click", interceptHandler, true);
           }
         }
       }
@@ -1327,7 +1312,7 @@
       const gOn = state.gauntlet.enabled;
       const wpn = WEAPON_STAGES[st.weaponTier] || WEAPON_STAGES[1];
       const showHudSurgeBtn = !(sec === "fleet" && hasExternalSurgeButton());
-      const hudSurgeLabel = state.matchedSurgeLabel || (sec === "fleet" ? "Women's Trinity Surge" : "3-Craft Surge");
+      const hudSurgeLabel = state.matchedSurgeLabel || (sec === "fleet" ? "3-Ship Surge" : "3-Craft Surge");
 
       const stageBadge =
         sec === "wakan"
