@@ -288,27 +288,27 @@
         id: "magma_weaver",
         name: "MAGMA-WEAVER",
         title: "Ouroboros Tectonic Pyromancer",
-        threat: "Molten Grid Slag & Thermal Wall Surge",
+        threat: "Molten Grid Slag, Apache Gunships & Chase Cars",
         hull: "#2b0902",
         trim: "#f97316",
         core: "#fde047",
-        banter: "Marcus Prime (313): 'Magma-Weaver just rolled onto Woodward—watch them molten lanes, cousin!'"
+        banter: "Marcus Prime (313): 'Magma-Weaver just rolled onto Woodward with Apache gunships overhead—watch them molten lanes, cousin!'"
       },
       {
         id: "apex_volt",
         name: "APEX VOLT",
         title: "Ouroboros High-Voltage Enforcer",
-        threat: "Twin Arc-Lightning Pursuit & Overdrive Ram",
+        threat: "Twin Arc-Lightning Pursuit & Apache Air Support",
         hull: "#0f172a",
         trim: "#eab308",
         core: "#38bdf8",
-        banter: "Wakan (Trench): 'Haha, Apex Volt thinks he's faster than the '313? Light him up, cousin!'"
+        banter: "Wakan (Trench): 'Haha, Apex Volt thinks his cars and choppers can box in the '313? Light him up, cousin!'"
       },
       {
         id: "dread_harmonic",
         name: "DREAD HARMONIC",
         title: "Ouroboros Sonic Disruptor",
-        threat: "Sub-Bass Shockwave & Lane Scramble",
+        threat: "Sub-Bass Shockwave & Gunship Spotlight Lock",
         hull: "#1e0936",
         trim: "#c084fc",
         core: "#f43f5e",
@@ -356,7 +356,7 @@
         hull: "#1c1917",
         trim: "#eab308",
         core: "#38bdf8",
-        banter: "Marcus Prime (Orbit): 'Chrono-Lock has appeared—shield the relay station and knock his shots down!'"
+        banter: "Amina Zazzau (Orbit): 'Chrono-Lock's flagship is locking onto the relay—form Golden Helix triad with Flagship and Zokito!'"
       },
       {
         id: "prism_ghost",
@@ -366,7 +366,7 @@
         hull: "#0f172a",
         trim: "#e2e8f0",
         core: "#38bdf8",
-        banter: "Wakan (Trench): 'Prism-Ghost is refracting off your scanners, cousin—keep the relay station covered!'"
+        banter: "Zokito (Orbit): 'Prism-Ghost is refracting off scanners—trigger 3-Ship Surge for the United Bloodline Beam!'"
       },
       {
         id: "dread_harmonic",
@@ -376,7 +376,7 @@
         hull: "#1e0936",
         trim: "#c084fc",
         core: "#f43f5e",
-        banter: "Zokito (Orbit): 'Dread Harmonic brought the full siege fleet—all Vanguard wings engage!'"
+        banter: "Mother Luetta (Comms): 'Dread Harmonic brought the full siege fleet—channel the Ancestral Bloodline Beam!'"
       }
     ]
   };
@@ -384,10 +384,11 @@
   const ROSTER_PRESETS = [
     { id: "marcus_prime", name: "Marcus Prime", faction: "Vanguard", role: "Living Nexus • Bio-Electric Dynamo", accent: "#a855f7", power: "Electric Bolt & Marrow Globe Convergence" },
     { id: "nenambi_prime", name: "Nénambi Prime", faction: "Vanguard", role: "Frequency Sovereign • Bronze Bell Strategist", accent: "#f59e0b", power: "Solar Sovereign Resonance (Marrow Flash)" },
-    { id: "simeonic_prime", name: "Simeonic Prime", faction: "Vanguard", role: "Sovereign Vanguard • Heavy Tactician", accent: "#38bdf8", power: "Kinetic Vanguard Overdrive" },
+    { id: "simeonic_prime", name: "Simeonic Prime", faction: "Vanguard", role: "Sovereign Vanguard • Heavy Tactician", accent: "#38bdf8", power: "Solar Lion Surge & Kinetic Overdrive" },
     { id: "wakan", name: "Wakan", faction: "Vanguard", role: "Trench & Orbital Commander", accent: "#2dd4bf", power: "Abyssal Sonar & Interceptor Grid" },
-    { id: "zokito", name: "Zokito", faction: "Vanguard", role: "Orbital Interceptor & Extraction Ace", accent: "#38bdf8", power: "Orbital Rail-Cannon & Extraction Tether" },
-    { id: "mother_luetta", name: "Mother Luetta", faction: "Vanguard", role: "Ancestral Matriarch • Restoration Conduit", accent: "#fbbf24", power: "Marrow Renewal & Sanctum Ward" },
+    { id: "zokito", name: "Zokito", faction: "Vanguard", role: "Orbital Interceptor & Extraction Ace", accent: "#38bdf8", power: "Orbital Rail-Cannon & Wingman Triad" },
+    { id: "amina_zazzau", name: "Amina Zazzau", faction: "Vanguard", role: "Sovereign Warrior Queen • Orbital Wing", accent: "#f43f5e", power: "United Vanguard Women's Bloodline Beam" },
+    { id: "mother_luetta", name: "Mother Luetta", faction: "Vanguard", role: "Ancestral Matriarch • Restoration Conduit", accent: "#fbbf24", power: "Golden Tree Renewal & Bloodline Sanctum" },
     { id: "xochitl", name: "Xochitl", faction: "Vanguard", role: "Solar Flame Operative", accent: "#fb7185", power: "Solar Flare Barrage" },
     { id: "chrono_lock", name: "Chrono-Lock", faction: "Syndicate", role: "Temporal Citadel Warden", accent: "#eab308", power: "Temporal Stasis & Phase Shift" },
     { id: "prism_ghost", name: "Prism-Ghost", faction: "Syndicate", role: "Refractive Phantom", accent: "#e2e8f0", power: "Prismatic Mirage & Phase Strike" },
@@ -415,7 +416,7 @@
   const AURA_STYLES = [
     { id: "none", label: "Standard Pulse", costPts: 0, costOre: 0 },
     { id: "arc_lightning", label: "Bio-Electric Arc", costPts: 10000, costOre: 300 },
-    { id: "solar_lion", label: "Solar Lion Halo", costPts: 22000, costOre: 800 },
+    { id: "solar_lion", label: "Solar Lion Halo (Symbiote Prime)", costPts: 22000, costOre: 800 },
     { id: "void_rift", label: "Rift Distortion Ring", costPts: 22000, costOre: 800 }
   ];
 
@@ -425,7 +426,7 @@
     "Temporal Stasis + Phase Strike",
     "Molten Conduit + Kinetic Shield",
     "Abyssal Sonar + Twin Rail Burst",
-    "Trinity Surge + Sovereign Adaptation"
+    "United Vanguard Bloodline Beam + Golden Helix"
   ];
 
   const DEFAULT_UPGRADES = {
@@ -516,7 +517,38 @@
     wakanStage: "rigs_1"
   };
 
-  // --- VORTEX -> BEAM -> GOLDEN LION TRINITY SURGE STATE ---
+  // --- VANGUARD FLEET 3-SHIP FORMATION & UNITED WOMEN'S BLOODLINE BEAM STATE ---
+  const fleetSurgeState = {
+    active: false,
+    startedAt: 0,
+    durationMs: 4200,
+    shipCenterXRatio: 0.48,
+    shipYRatio: 0.72,
+    shipSpanRatio: 0.24
+  };
+
+  function triggerFleet3ShipSurge(options) {
+    const now = Date.now();
+    const opts = options || {};
+    fleetSurgeState.active = true;
+    fleetSurgeState.startedAt = now;
+    fleetSurgeState.durationMs = typeof opts.durationMs === "number" ? opts.durationMs : 4200;
+    marcusShieldState.aegisUntil = Math.max(marcusShieldState.aegisUntil, now + fleetSurgeState.durationMs);
+
+    injectSlickBanterIntoWalkieBox(
+      "Amina Zazzau & Zokito (Orbit): '3-SHIP GOLDEN HELIX LOCKED! United Vanguard Women's Bloodline Beam firing on Chrono-Lock!'"
+    );
+
+    try {
+      window.dispatchEvent(
+        new CustomEvent("rfl:fleet3ShipSurgeTriggered", {
+          detail: { startedAt: now, durationMs: fleetSurgeState.durationMs }
+        })
+      );
+    } catch (e) {}
+  }
+
+  // --- VORTEX -> BEAM -> GOLDEN LION TRINITY SURGE STATE (SYMBIOTE PRIME BRAWLER EXCLUSIVE) ---
   const trinityVortexState = {
     active: false,
     startedAt: 0,
@@ -666,7 +698,7 @@
       }
     }
 
-    // PHASE 3: Surging Radiant Golden / Solar Lion Crest
+    // PHASE 3: Surging Radiant Golden / Solar Lion Crest (Symbiote Prime Brawler Finisher)
     if (t >= 0.42) {
       const p3 = (t - 0.42) / 0.58;
       const lionX = ox + 38 + p3 * (w * 0.56);
@@ -728,7 +760,173 @@
     ctx.restore();
   }
 
-  // --- STRICT DETROIT '313 PURSUIT CANVAS DETECTION & 2.5D CITY SKYLINE ---
+  // --- VANGUARD FLEET CANVAS DETECTION & GOLDEN TREE DOUBLE-HELIX + UNITED BLOODLINE BEAM ---
+  function isVanguardFleetCanvas(canvas) {
+    if (!canvas || isGlobeOrNonStreetCanvas(canvas)) return false;
+    const cid = (canvas.id || "").toLowerCase();
+    if (cid.indexOf("fleet") !== -1 || cid.indexOf("star") !== -1 || cid.indexOf("orbital") !== -1) {
+      return true;
+    }
+
+    let parent = canvas.parentElement;
+    for (let depth = 0; depth < 4 && parent; depth++) {
+      const localTxt = (parent.innerText || "").toUpperCase();
+      if (
+        localTxt.indexOf("ORBITAL RELAY STATION") !== -1 ||
+        localTxt.indexOf("VANGUARD FLEET") !== -1 ||
+        localTxt.indexOf("CHRONOLOCK FLAGSHIP") !== -1 ||
+        localTxt.indexOf("3-SHIP COMPANION SURGE") !== -1
+      ) {
+        return true;
+      }
+      parent = parent.parentElement;
+    }
+    return false;
+  }
+
+  function renderVanguardFleetAuraAndBeam(ctx, canvas) {
+    if (!ctx || !canvas || !isVanguardFleetCanvas(canvas)) return;
+    const now = Date.now();
+    const tSec = now * 0.005;
+    const w = canvas.width || 400;
+    const h = canvas.height || 260;
+
+    const elapsed = fleetSurgeState.active ? now - fleetSurgeState.startedAt : -1;
+    if (fleetSurgeState.active && elapsed > fleetSurgeState.durationMs) {
+      fleetSurgeState.active = false;
+    }
+
+    const surgeActive = fleetSurgeState.active;
+    const surgeT = surgeActive ? elapsed / fleetSurgeState.durationMs : 0;
+
+    const cx = w * fleetSurgeState.shipCenterXRatio;
+    const cy = h * fleetSurgeState.shipYRatio;
+    const halfSpan = w * fleetSurgeState.shipSpanRatio;
+    const leftX = cx - halfSpan;
+    const rightX = cx + halfSpan;
+    const bossY = h * 0.24;
+
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+
+    // 1. Unified Golden Tree & Double-Helix Energy Bridge linking Flagship, Amina Zazzau & Zokito
+    const bridgeAlpha = surgeActive ? 0.96 : 0.72;
+    const bridgeGrad = ctx.createLinearGradient(leftX - 24, cy, rightX + 24, cy);
+    bridgeGrad.addColorStop(0, "rgba(56, 189, 248, 0)");
+    bridgeGrad.addColorStop(0.2, "rgba(251, 191, 36, " + bridgeAlpha.toFixed(3) + ")");
+    bridgeGrad.addColorStop(0.5, "rgba(244, 63, 94, " + bridgeAlpha.toFixed(3) + ")");
+    bridgeGrad.addColorStop(0.8, "rgba(251, 191, 36, " + bridgeAlpha.toFixed(3) + ")");
+    bridgeGrad.addColorStop(1, "rgba(56, 189, 248, 0)");
+
+    // Soft Outer Triad Aura Ellipse
+    const triadAura = ctx.createRadialGradient(cx, cy, 12, cx, cy, halfSpan * 1.45);
+    triadAura.addColorStop(0, surgeActive ? "rgba(253, 224, 71, 0.34)" : "rgba(251, 191, 36, 0.16)");
+    triadAura.addColorStop(0.55, surgeActive ? "rgba(244, 63, 94, 0.22)" : "rgba(56, 189, 248, 0.08)");
+    triadAura.addColorStop(1, "transparent");
+    ctx.fillStyle = triadAura;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, halfSpan * 1.45, 38, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Twin Intertwining Double-Helix Strands across the 3 ships
+    const amp = surgeActive ? 13 : 7;
+    for (let strand = 0; strand < 2; strand++) {
+      const phaseOffset = strand === 0 ? 0 : Math.PI;
+      ctx.strokeStyle = strand === 0 ? "rgba(254, 240, 138, 0.92)" : "rgba(244, 114, 182, 0.88)";
+      ctx.lineWidth = surgeActive ? 2.6 : 1.8;
+      ctx.beginPath();
+      const steps = 36;
+      for (let i = 0; i <= steps; i++) {
+        const u = i / steps;
+        const px = leftX - 16 + u * (halfSpan * 2 + 32);
+        const py = cy + Math.sin(u * Math.PI * 4 - tSec * 2.2 + phaseOffset) * amp;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+    }
+
+    // Golden Tree Base-Pair Rungs & Wingman Node Halos
+    const rungCount = 12;
+    for (let r = 1; r < rungCount; r++) {
+      const u = r / rungCount;
+      const rx = leftX - 10 + u * (halfSpan * 2 + 20);
+      const y1 = cy + Math.sin(u * Math.PI * 4 - tSec * 2.2) * amp;
+      const y2 = cy + Math.sin(u * Math.PI * 4 - tSec * 2.2 + Math.PI) * amp;
+      ctx.strokeStyle = "rgba(253, 224, 71, 0.45)";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(rx, y1);
+      ctx.lineTo(rx, y2);
+      ctx.stroke();
+    }
+
+    [leftX, cx, rightX].forEach(function (sx, idx) {
+      const nodeR = (surgeActive ? 24 : 18) + Math.sin(tSec * 2 + idx) * 2;
+      ctx.strokeStyle = idx === 1 ? "rgba(253, 224, 71, 0.85)" : "rgba(56, 189, 248, 0.78)";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(sx, cy, nodeR, 0, Math.PI * 2);
+      ctx.stroke();
+    });
+
+    // 2. Active 3-Ship Surge: United Vanguard Women's Bloodline Beam (No Solar Lion here)
+    if (surgeActive) {
+      const fade = surgeT > 0.84 ? Math.max(0, 1 - (surgeT - 0.84) / 0.16) : 1;
+
+      // Converging Bloodline Tethers from Amina Zazzau & Zokito into Flagship Golden Tree Core
+      [leftX, rightX].forEach(function (wingX) {
+        ctx.strokeStyle = "rgba(244, 63, 94, " + (0.9 * fade).toFixed(3) + ")";
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(wingX, cy - 10);
+        ctx.lineTo(cx, cy - 22);
+        ctx.stroke();
+      });
+
+      // Vertical United Bloodline Convergence Column blasting Chrono-Lock Flagship
+      const beamW = (30 + Math.sin(now * 0.045) * 6) * fade;
+      const vertGrad = ctx.createLinearGradient(cx, cy - 18, cx, bossY);
+      vertGrad.addColorStop(0, "rgba(255, 255, 255, " + (0.96 * fade).toFixed(3) + ")");
+      vertGrad.addColorStop(0.28, "rgba(253, 224, 71, " + (0.92 * fade).toFixed(3) + ")");
+      vertGrad.addColorStop(0.65, "rgba(244, 63, 94, " + (0.88 * fade).toFixed(3) + ")");
+      vertGrad.addColorStop(1, "rgba(56, 189, 248, " + (0.85 * fade).toFixed(3) + ")");
+
+      ctx.fillStyle = vertGrad;
+      ctx.fillRect(cx - beamW / 2, bossY, beamW, cy - 18 - bossY);
+
+      // Pure White-Gold Ancestral Core
+      ctx.fillStyle = "rgba(255, 255, 255, " + (0.92 * fade).toFixed(3) + ")";
+      ctx.fillRect(cx - beamW * 0.22, bossY, beamW * 0.44, cy - 18 - bossY);
+
+      // Rising Double-Helix Shock Rings along the Bloodline Beam
+      for (let k = 0; k < 4; k++) {
+        const prog = (surgeT * 2.6 + k * 0.25) % 1;
+        const ry = cy - 22 - prog * (cy - 22 - bossY);
+        ctx.strokeStyle =
+          k % 2 === 0
+            ? "rgba(254, 240, 138, " + ((1 - prog) * 0.92 * fade).toFixed(3) + ")"
+            : "rgba(244, 114, 182, " + ((1 - prog) * 0.92 * fade).toFixed(3) + ")";
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.ellipse(cx, ry, beamW * 0.95, 8, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Golden Tree Crest Crown at the Vanguard Flagship Convergence Point
+      const crestR = 16 + Math.sin(now * 0.03) * 3;
+      ctx.strokeStyle = "rgba(254, 240, 138, " + (0.95 * fade).toFixed(3) + ")";
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(cx, cy - 22, crestR, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  // --- STRICT DETROIT '313 PURSUIT CANVAS DETECTION, 2.5D CITY SKYLINE & APACHE HELICOPTERS ---
   function isGlobeOrNonStreetCanvas(canvas) {
     if (!canvas) return true;
     const cid = (canvas.id || "").toLowerCase();
@@ -877,6 +1075,144 @@
     ctx.restore();
   }
 
+  // --- APACHE WAR HELICOPTERS FOR MARCUS PRIME '313 GRID PURSUIT ---
+  function drawApacheWarHelicopter(ctx, hx, hy, scale, facingDir, nowMs) {
+    ctx.save();
+    ctx.translate(hx, hy);
+    ctx.scale(scale * (facingDir >= 0 ? 1 : -1), scale);
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+
+    // Ground/Air Shadow
+    ctx.fillStyle = "rgba(2, 6, 23, 0.42)";
+    ctx.beginPath();
+    ctx.ellipse(0, 24, 26, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Sweeping Syndicate Searchlight Cone
+    const beamGrad = ctx.createLinearGradient(14, 6, 38, 48);
+    beamGrad.addColorStop(0, "rgba(239, 68, 68, 0.36)");
+    beamGrad.addColorStop(1, "rgba(239, 68, 68, 0)");
+    ctx.fillStyle = beamGrad;
+    ctx.beginPath();
+    ctx.moveTo(12, 5);
+    ctx.lineTo(44, 46);
+    ctx.lineTo(14, 52);
+    ctx.closePath();
+    ctx.fill();
+
+    // Tail Boom & Twin Tail Stabilizer Fin
+    ctx.fillStyle = "#18181b";
+    ctx.strokeStyle = "#ef4444";
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(-8, -2);
+    ctx.lineTo(-34, -4);
+    ctx.lineTo(-38, -13);
+    ctx.lineTo(-32, -13);
+    ctx.lineTo(-28, -4);
+    ctx.lineTo(-28, 3);
+    ctx.lineTo(-8, 4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Tail Rotor Blur
+    const tailSpin = Math.sin(nowMs * 0.06) * 6;
+    ctx.strokeStyle = "rgba(248, 113, 113, 0.85)";
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(-35, -9 - tailSpin);
+    ctx.lineTo(-35, -9 + tailSpin);
+    ctx.stroke();
+
+    // Angular Apache Gunship Fuselage
+    ctx.fillStyle = "#0f172a";
+    ctx.strokeStyle = "#f97316";
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(-10, -6);
+    ctx.lineTo(6, -7);
+    ctx.lineTo(22, -1);
+    ctx.lineTo(24, 4);
+    ctx.lineTo(10, 7);
+    ctx.lineTo(-10, 6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Tandem Stepped Armored Cockpit Canopy
+    ctx.fillStyle = "#38bdf8";
+    ctx.beginPath();
+    ctx.moveTo(3, -6);
+    ctx.lineTo(18, -2);
+    ctx.lineTo(16, 2);
+    ctx.lineTo(2, 1);
+    ctx.closePath();
+    ctx.fill();
+
+    // Stub Wing & Hydra Rocket Pod + Hellfire Rail
+    ctx.fillStyle = "#334155";
+    ctx.fillRect(-4, 1, 12, 4);
+    ctx.fillStyle = "#ef4444";
+    ctx.fillRect(0, 4, 8, 3.5);
+
+    // Chin 30mm Chain Gun & Target Acquisition Nose Sensor (TADS)
+    ctx.fillStyle = "#fbbf24";
+    ctx.beginPath();
+    ctx.arc(23, 2, 2.3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#cbd5e1";
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(10, 7);
+    ctx.lineTo(18, 11);
+    ctx.stroke();
+
+    // Rotor Mast & High-Speed Spinning Main Apache Blades
+    ctx.strokeStyle = "#94a3b8";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, -7);
+    ctx.lineTo(0, -12);
+    ctx.stroke();
+
+    const bladeSpan = 26 + Math.cos(nowMs * 0.055) * 14;
+    ctx.strokeStyle = "rgba(254, 240, 138, 0.92)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-bladeSpan, -12);
+    ctx.lineTo(bladeSpan, -12);
+    ctx.stroke();
+
+    ctx.fillStyle = "rgba(248, 250, 252, 0.14)";
+    ctx.beginPath();
+    ctx.ellipse(0, -12, 36, 3.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  function renderDetroitApacheHelicopters(ctx, canvas) {
+    if (!ctx || !canvas || !isDetroit313PursuitCanvas(canvas)) return;
+    const w = canvas.width || 400;
+    const h = canvas.height || 300;
+    const now = Date.now();
+    const t = now * 0.0014;
+
+    // Two Apache Gunships patrolling upper left & upper right airspace over Woodward
+    const heli1X = w * 0.24 + Math.sin(t) * (w * 0.09);
+    const heli1Y = h * 0.14 + Math.cos(t * 1.7) * 8;
+    const heli1Dir = Math.cos(t) >= 0 ? 1 : -1;
+
+    const heli2X = w * 0.76 + Math.cos(t * 0.9) * (w * 0.09);
+    const heli2Y = h * 0.21 + Math.sin(t * 1.5) * 8;
+    const heli2Dir = -Math.sin(t * 0.9) >= 0 ? 1 : -1;
+
+    drawApacheWarHelicopter(ctx, heli1X, heli1Y, 0.92, heli1Dir, now);
+    drawApacheWarHelicopter(ctx, heli2X, heli2Y, 0.88, heli2Dir, now + 400);
+  }
+
   function renderDetroitHologramStreets(ctx, canvas) {
     if (!ctx || !canvas || !isDetroit313PursuitCanvas(canvas)) return;
     const w = canvas.width || 400;
@@ -948,53 +1284,6 @@
     ctx.restore();
   }
 
-  // --- DETROIT '313 RED ENEMY BOX -> SYNDICATE RIVAL PURSUIT CAR REPLACER ---
-  function installDetroitEnemyBoxReplacer() {
-    if (window._rflEnemyBoxHooked) return;
-    window._rflEnemyBoxHooked = true;
-
-    const origStrokeRect = CanvasRenderingContext2D.prototype.strokeRect;
-    const origFillRect = CanvasRenderingContext2D.prototype.fillRect;
-
-    function isWarRigRedBox(ctx, x, y, w, h) {
-      if (!ctx || !ctx.canvas || !isDetroit313PursuitCanvas(ctx.canvas)) return false;
-      if (w < 54 || w > 175 || h < 34 || h > 115) return false;
-      const stroke = String(ctx.strokeStyle || "").toLowerCase();
-      const fill = String(ctx.fillStyle || "").toLowerCase();
-      const isRedStroke =
-        stroke.indexOf("ef4444") !== -1 ||
-        stroke.indexOf("dc2626") !== -1 ||
-        stroke.indexOf("b91c1c") !== -1 ||
-        stroke.indexOf("ff0000") !== -1 ||
-        stroke.indexOf("239, 68, 68") !== -1 ||
-        stroke.indexOf("220, 38, 38") !== -1;
-      const isDarkRedFill =
-        fill.indexOf("450a0a") !== -1 ||
-        fill.indexOf("7f1d1d") !== -1 ||
-        fill.indexOf("2b0902") !== -1 ||
-        fill.indexOf("69, 10, 10") !== -1;
-      return isRedStroke || isDarkRedFill;
-    }
-
-    CanvasRenderingContext2D.prototype.fillRect = function (x, y, w, h) {
-      if (isWarRigRedBox(this, x, y, w, h)) {
-        return;
-      }
-      return origFillRect.call(this, x, y, w, h);
-    };
-
-    CanvasRenderingContext2D.prototype.strokeRect = function (x, y, w, h) {
-      if (isWarRigRedBox(this, x, y, w, h)) {
-        const cx = x + w * 0.5;
-        const cy = y + h * 0.5;
-        const boss = getActiveSyndicateBoss("detroit");
-        drawSyndicateBossCraft(this, "detroit", boss, cx, cy, w * 1.12, h * 1.18);
-        return;
-      }
-      return origStrokeRect.call(this, x, y, w, h);
-    };
-  }
-
   function installUnifiedCanvasPostRenderer() {
     if (trinityVortexState.rafInstalled) return;
     trinityVortexState.rafInstalled = true;
@@ -1015,6 +1304,9 @@
 
             if (isDetroit313PursuitCanvas(c)) {
               renderDetroitHologramStreets(ctx, c);
+              renderDetroitApacheHelicopters(ctx, c);
+            } else if (isVanguardFleetCanvas(c)) {
+              renderVanguardFleetAuraAndBeam(ctx, c);
             } else if (isBrawlerPageContext() && !isGlobeOrNonStreetCanvas(c)) {
               renderTrinityVortexSequence(ctx, c);
             }
@@ -2283,11 +2575,24 @@
         const label = ((target.textContent || "") + " " + (target.id || "")).toLowerCase();
 
         if (
+          label.indexOf("3-ship surge") !== -1 ||
+          label.indexOf("companion surge") !== -1 ||
+          label.indexOf("matriarch surge") !== -1 ||
+          label.indexOf("bloodline beam") !== -1
+        ) {
+          triggerFleet3ShipSurge();
+        }
+
+        if (
           label.indexOf("trinity surge") !== -1 ||
           label.indexOf("lion war") !== -1 ||
           label.indexOf("intensify") !== -1
         ) {
-          triggerTrinityVortexSurge();
+          if (isBrawlerPageContext()) {
+            triggerTrinityVortexSurge();
+          } else {
+            triggerFleet3ShipSurge();
+          }
         }
         if (label.indexOf("juracán vortex") !== -1 || label.indexOf("juracan vortex") !== -1) {
           triggerJuracanVortexBuildup(1600);
@@ -2884,7 +3189,8 @@
         (el.textContent.indexOf("WALKIE-TALKIE") !== -1 ||
           el.textContent.indexOf("SOS Relay & Intercom") !== -1 ||
           el.textContent.indexOf("Marcus Prime (313):") !== -1 ||
-          el.textContent.indexOf("Wakan (Trench):") !== -1)
+          el.textContent.indexOf("Wakan (Trench):") !== -1 ||
+          el.textContent.indexOf("Amina Zazzau") !== -1)
       ) {
         el.textContent = lineText;
         break;
@@ -3457,8 +3763,8 @@
         {
           key: "trinitySpeed",
           sector: null,
-          title: "Trinity Surge Calibration",
-          sub: "Three Primes charge multiplier: Level " + up.trinitySpeed + " / 3",
+          title: "Trinity & 3-Ship Surge Calibration",
+          sub: "Convergence charge multiplier: Level " + up.trinitySpeed + " / 3",
           cur: up.trinitySpeed,
           max: 3,
           ptsCost: 30000,
@@ -4058,7 +4364,6 @@
     applyBrawlerLayoutPolish();
     installBridgeWalkieTalkieGuard();
     installDetroitAndShieldListeners();
-    installDetroitEnemyBoxReplacer();
     installUnifiedCanvasPostRenderer();
   }
 
@@ -4077,7 +4382,7 @@
 
   window.navigateHubRoute = navigateHubRoute;
   window.RFLBridge = {
-    version: "3.28.0",
+    version: "3.29.0",
     getRootPrefix: getRootPrefix,
     navigate: navigateHubRoute,
     syncWallet: syncBridgeWallet,
@@ -4112,6 +4417,7 @@
     renderFighterPortrait: renderFighterPortraitCanvas,
     triggerShield: triggerMarcusShield,
     triggerTurbo: triggerTurboBoost,
+    triggerFleetSurge: triggerFleet3ShipSurge,
     triggerTrinityVortex: triggerTrinityVortexSurge,
     triggerJuracanVortex: triggerJuracanVortexBuildup,
     isShieldActive: isMarcusShieldActive,
