@@ -1,7 +1,7 @@
 (function initRFLGameTweaks() {
   "use strict";
 
-  const TWEAKS_VERSION = "4.6.0";
+  const TWEAKS_VERSION = "4.7.1";
   const SPRITE_RETRY_TAG = "?v=20261204p";
   const GAUNTLET_STORAGE_KEY = "rfl_weekend_gauntlet_v1";
 
@@ -12,6 +12,13 @@
     aminaFlagship: ["1796360523044.png", "amina-zazzau-star-flagship-helix.png", "amina-zazzau.png", "25773.png"],
     symbioteRig: ["symbiote-trench-rig-helix.png", "sundidata-prime.png", "sundiate.jpg", "25771.png"],
     nenambiCruiser: ["nenambi-resonance-cruiser-helix.png", "nenambi.png", "25769.png"]
+  };
+
+  const WEAPON_STAGES = {
+    1: { name: "Mk-I Pulse", streams: 1, spread: 0, fireRateMs: 360, color: "#38bdf8", costPts: 150 },
+    2: { name: "Mk-II Twin Arc", streams: 2, spread: 14, fireRateMs: 260, color: "#facc15", costPts: 350 },
+    3: { name: "Mk-III Trinity Volley", streams: 3, spread: 24, fireRateMs: 185, color: "#fb923c", costPts: 650 },
+    4: { name: "Mk-IV Sovereign Nova", streams: 5, spread: 38, fireRateMs: 120, color: "#f472b6", costPts: 0 }
   };
 
   const SECTOR_CONFIGS = {
@@ -147,7 +154,7 @@
     fleet: {
       id: "fleet",
       radarUnit: "10 CLICKS",
-      radarLabel: "⚠ MINI-STARSHIPS AHEAD • MATRIARCH WING MANEUVERS ACTIVE",
+      radarLabel: "⚠ MINI-STARSHIPS AHEAD • WOMEN'S TRINITY WING MANEUVERS ACTIVE",
       interceptBtn: "Spiral Flank",
       rescueBtn: "Amina Rescue",
       formationOffsets: {
@@ -176,7 +183,7 @@
           short: "Amina Flagship",
           spriteKey: null,
           steerStep: 0.075,
-          radio: "Amina Zazzau: 'Vanguard sisters in formation—clearing mini-starships before the big boss showdown!'"
+          radio: "Amina Zazzau: 'Women's Trinity wing in formation—clearing mini-starships before the big boss showdown!'"
         },
         fast: {
           id: "fast",
@@ -190,7 +197,7 @@
           short: "Amina Zazzau",
           spriteKey: "aminaFlagship",
           steerStep: 0.072,
-          radio: "Amina Zazzau: 'Sovereign sisterhood locked in—Matriarch Solar Surge primed for the big boss!'"
+          radio: "Amina Zazzau: 'Sovereign sisterhood locked in—Women's Trinity Surge primed for the big boss!'"
         },
         heavy2: {
           id: "heavy2",
@@ -201,9 +208,9 @@
         }
       },
       bosses: [
-        { id: "chrono_lock", name: "CHRONO-LOCK", pts: 2500, ore: 120, highThreat: true, intro: "Amina Zazzau: 'Mini-starships cleared! Big boss inbound—CHRONO-LOCK! Matriarch Solar Surge ready!'" },
-        { id: "prism_ghost", name: "PRISM-GHOST", pts: 4500, ore: 220, highThreat: true, intro: "Zokito: 'Mini-squad swept! Big boss PRISM-GHOST on radar—lock wings for Matriarch Solar Surge!'" },
-        { id: "dread_harmonic", name: "DREAD HARMONIC", pts: 7500, ore: 450, highThreat: true, intro: "Amina Zazzau: 'CITADEL BOSS SHOWDOWN! DREAD HARMONIC—unleash the MATRIARCH SOLAR SURGE!'" }
+        { id: "chrono_lock", name: "CHRONO-LOCK", pts: 2500, ore: 120, highThreat: true, intro: "Amina Zazzau: 'Mini-starships cleared! Big boss inbound—CHRONO-LOCK! Women's Trinity Surge ready!'" },
+        { id: "prism_ghost", name: "PRISM-GHOST", pts: 4500, ore: 220, highThreat: true, intro: "Zokito: 'Mini-squad swept! Big boss PRISM-GHOST on radar—lock wings for Women's Trinity Surge!'" },
+        { id: "dread_harmonic", name: "DREAD HARMONIC", pts: 7500, ore: 450, highThreat: true, intro: "Amina Zazzau: 'CITADEL BOSS SHOWDOWN! DREAD HARMONIC—unleash the WOMEN'S TRINITY SURGE!'" }
       ],
       rescueCall: "Amina Zazzau: 'We extracted you, cousin! Sending your damaged ship into enemy raiders while nanobots rebuild it!'",
       rescueDone: "Amina Zazzau: 'Flagship detonation wiped out nearby raiders! Nanobots rebuilding your ship!'"
@@ -227,6 +234,7 @@
       formationMode: "lead",
       companionSurgeUntil: 0,
       trinitySolarUntil: 0,
+      weaponOverdriveUntil: 0,
       missileBarrageActive: false,
       solarWipeoutActive: false,
       vehicleRebuiltForNextWave: true,
@@ -236,7 +244,6 @@
       fastInterceptUntil: 0,
       radarThreatAhead: false,
       lapNumber: 1,
-      // Wakan sequence: rigs_3 -> droid_swarm -> rigs_5 -> syndicate_boss
       waveStage: secId === "wakan" ? "rigs_3" : "patrol",
       rigsRequired: secId === "wakan" ? 3 : 0,
       rigsDestroyed: 0,
@@ -246,14 +253,12 @@
       miniSubsActive: secId === "wakan",
       subBarrierCharge: 100,
       dedupeBottomEscort: secId === "wakan",
-      // Detroit grid progression: orbs -> car tier -> weapon stage -> helicopters -> boss
       orbs: { yellow: 0, lightBlue: 0, gold: 0, total: 0, upgradeMeter: 0 },
       carTier: 1,
       weaponTier: 1,
       helicoptersCleared: 0,
       helicoptersRequired: 2,
       helicopterActive: false,
-      // Star Fleet aerial maneuvers + big boss Matriarch Solar Surge
       aerialManeuver: "idle",
       aerialManeuverUntil: 0,
       miniStarshipsCleared: 0,
@@ -296,7 +301,8 @@
       fleet: createSectorState("fleet")
     },
     sprites: {},
-    solarOverlayWired: false
+    solarOverlayWired: false,
+    matchedSurgeLabel: null
   };
 
   function getRootPrefix() {
@@ -359,6 +365,7 @@
           el.textContent.indexOf("GAUNTLET") !== -1 ||
           el.textContent.indexOf("COMPANION SURGE") !== -1 ||
           el.textContent.indexOf("MATRIARCH SOLAR") !== -1 ||
+          el.textContent.indexOf("TRINITY SURGE") !== -1 ||
           el.textContent.indexOf("Mother Luetta") !== -1)
       ) {
         el.textContent = text;
@@ -378,7 +385,8 @@
           if (
             t.indexOf("COMPANION SURGE") !== -1 ||
             t.indexOf("missile barrage") !== -1 ||
-            t.indexOf("SOS Relay & Intercom") !== -1
+            t.indexOf("SOS Relay & Intercom") !== -1 ||
+            t.indexOf("TRINITY") !== -1
           ) {
             el.textContent = trinityText;
           }
@@ -396,7 +404,12 @@
 
   function detectSectorFromPageText() {
     const bodyText = (document.body ? document.body.innerText || "" : "").toUpperCase();
-    if (bodyText.indexOf("ORBITAL RELAY STATION") !== -1 || bodyText.indexOf("CRIMSON STAR CLUSTER") !== -1 || bodyText.indexOf("BANK LEFT") !== -1) {
+    if (
+      bodyText.indexOf("ORBITAL RELAY STATION") !== -1 ||
+      bodyText.indexOf("CRIMSON STAR CLUSTER") !== -1 ||
+      bodyText.indexOf("STAR FLEET") !== -1 ||
+      bodyText.indexOf("BANK LEFT") !== -1
+    ) {
       return "fleet";
     }
     if (bodyText.indexOf("WAKAN TRENCH") !== -1 || bodyText.indexOf("ABYSSAL DRILL") !== -1 || bodyText.indexOf("DIVE UP") !== -1) {
@@ -405,7 +418,7 @@
     if (bodyText.indexOf("WOODWARD AVENUE") !== -1 || bodyText.indexOf("313 GRID") !== -1 || bodyText.indexOf("STEER LEFT") !== -1) {
       return "detroit";
     }
-    return null;
+    return state.activeSector || null;
   }
 
   function getFormationOffsets(sectorId) {
@@ -443,6 +456,40 @@
     return { glow: "rgba(56, 189, 248, 0.8)", accent: "#38bdf8", name: "Tier 1 Volt Cyan" };
   }
 
+  function upgradeSectorWeapons(sectorId) {
+    const sec = sectorId || state.activeSector || "detroit";
+    const st = state.sectors[sec];
+    if (!st) return;
+
+    const currentTier = Number(st.weaponTier || 1);
+    const nextTier = Math.min(4, currentTier + 1);
+    const stage = WEAPON_STAGES[nextTier] || WEAPON_STAGES[4];
+
+    if (nextTier === currentTier) {
+      st.weaponOverdriveUntil = Date.now() + 5000;
+      injectWalkieLine("🔥 WEAPONS MAXED (" + stage.name + ")! Overdrive burst active for 5s!");
+      syncSectorHudBar(sec);
+      return;
+    }
+
+    st.weaponTier = nextTier;
+    st.weaponOverdriveUntil = Date.now() + 4000;
+    awardMarrowBonus(200 * nextTier, 10 * nextTier, 200 * nextTier);
+
+    injectWalkieLine(
+      "🔫 WEAPON UPGRADED -> " +
+        stage.name +
+        " (" +
+        stage.streams +
+        " beams • Rapid cooldown " +
+        stage.fireRateMs +
+        "ms) in " +
+        sec.toUpperCase() +
+        "!"
+    );
+    syncSectorHudBar(sec);
+  }
+
   function recordGridOrb(colorKey, count) {
     const st = state.sectors.detroit;
     if (!st) return;
@@ -459,19 +506,20 @@
 
     if (st.orbs.upgradeMeter >= 220 || st.orbs.total >= 36) {
       st.carTier = 3;
-      st.weaponTier = 3;
+      st.weaponTier = Math.max(st.weaponTier, 3);
     } else if (st.orbs.upgradeMeter >= 100 || st.orbs.total >= 16) {
       st.carTier = 2;
-      st.weaponTier = 2;
+      st.weaponTier = Math.max(st.weaponTier, 2);
     }
 
     if (st.carTier > prevCarTier || st.weaponTier > prevWeaponTier) {
       const neon = getTierNeonStyle(st.carTier);
+      const wpn = WEAPON_STAGES[st.weaponTier] || WEAPON_STAGES[1];
       injectWalkieLine(
         "⚡ 313 UPGRADE UNLOCKED! Car glow: " +
           neon.name +
-          " | Weapon Stage " +
-          st.weaponTier +
+          " | Weapon: " +
+          wpn.name +
           " (" +
           st.orbs.total +
           " orbs collected)!"
@@ -482,7 +530,6 @@
       injectWalkieLine("🔷 LIGHT-BLUE ORB! Volt & Seeker charge boosted for upcoming Syndicate choppers!");
     }
 
-    // Spawn Syndicate helicopter blockade ahead on Woodward after enough orbs before boss
     if (!st.helicopterActive && st.helicoptersCleared < st.helicoptersRequired && st.orbs.total >= 8 + st.helicoptersCleared * 8) {
       st.helicopterActive = true;
       injectWalkieLine(
@@ -554,7 +601,7 @@
       injectWalkieLine(
         "🚨 MINI-STARSHIPS CLEARED! BIG BOSS " +
           (boss ? boss.name : "FLAGSHIP") +
-          " INCOMING—MATRIARCH SOLAR SURGE READY!"
+          " INCOMING—WOMEN'S TRINITY SURGE READY!"
       );
     }
 
@@ -577,7 +624,7 @@
   }
 
   function triggerCompanionSurge(sectorId) {
-    const sec = sectorId || state.activeSector || "fleet";
+    const sec = sectorId || (detectSectorFromPageText() === "fleet" ? "fleet" : state.activeSector) || "fleet";
     const st = state.sectors[sec];
     if (!st) return;
 
@@ -591,12 +638,18 @@
     st.formationMode = "surge";
     st.companionSurgeUntil = now + 4500;
     st.trinitySolarUntil = now + 4500;
+    st.weaponOverdriveUntil = now + 4500;
     st.missileBarrageActive = true;
     st.solarWipeoutActive = true;
 
+    const surgeTitle = state.matchedSurgeLabel || "TRINITY SURGE";
+
     if (sec === "fleet") {
+      state.activeSector = "fleet";
       const msg =
-        "☀️ MATRIARCH SOLAR SURGE! Amina Zazzau, Zokito & Xochitl locking wings for family & bloodline to wipe out the enemy ship!";
+        "☀️ " +
+        surgeTitle +
+        "! Amina Zazzau, Zokito & Xochitl locking wings with upgraded weapons to wipe out the enemy ship!";
       setFleetIntercomAndBanner(msg);
     } else if (sec === "wakan") {
       injectWalkieLine("🌊 3-SUB TRENCH SURGE! Wakan Sub, Nénambi & Symbiote Rig locking onto rigs & mini-subs!");
@@ -608,15 +661,54 @@
     syncSectorHudBar(sec);
   }
 
+  function drawUpgradedWeaponSalvos(ctx, secId, now) {
+    if (!ctx) return;
+    const st = getSectorState(secId);
+    if (!st) return;
+    const tier = Math.max(1, Math.min(4, Number(st.weaponTier || 1)));
+    const stage = WEAPON_STAGES[tier] || WEAPON_STAGES[1];
+    const overdrive = st.weaponOverdriveUntil > now || st.solarWipeoutActive;
+
+    if (tier <= 1 && !overdrive) return;
+
+    const canvasW = (ctx.canvas && ctx.canvas.width) || 360;
+    const canvasH = (ctx.canvas && ctx.canvas.height) || 260;
+    const originX = canvasW * 0.5;
+    const originY = canvasH * 0.72;
+    const streamCount = overdrive ? Math.max(stage.streams, 4) : stage.streams;
+    const spread = overdrive ? Math.max(stage.spread, 32) : stage.spread;
+    const travel = ((now % stage.fireRateMs) / stage.fireRateMs);
+
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    ctx.strokeStyle = overdrive ? "#fef08a" : stage.color;
+    ctx.lineWidth = overdrive ? 3.5 : 2.5;
+
+    for (let i = 0; i < streamCount; i++) {
+      const ratio = streamCount === 1 ? 0 : i / (streamCount - 1) - 0.5;
+      const startX = originX + ratio * spread * 0.6;
+      const endX = originX + ratio * spread * 2.2;
+      const yStart = originY - travel * 70;
+      const yEnd = yStart - 22;
+
+      ctx.beginPath();
+      ctx.moveTo(startX, yStart);
+      ctx.lineTo(endX, yEnd);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   function drawFleetMatriarchSolar(ctx, fleetShips, targetPos, now) {
     if (!ctx) return;
     const ts = now || Date.now();
     const st = getSectorState("fleet");
     if (!st || !st.solarWipeoutActive) return;
 
+    const surgeTitle = state.matchedSurgeLabel || "TRINITY SURGE";
     if (ts % 450 < 40) {
       setFleetIntercomAndBanner(
-        "☀️ MATRIARCH SOLAR SURGE! Amina Zazzau, Zokito & Xochitl channeling sovereign solar annihilation!"
+        "☀️ " + surgeTitle + "! Amina Zazzau, Zokito & Xochitl channeling sovereign solar annihilation!"
       );
     }
 
@@ -776,14 +868,16 @@
         const c = canvases[0];
         const ctx = c ? c.getContext("2d") : null;
         const now = Date.now();
+        const fleetSt = getSectorState("fleet");
 
-        if (ctx && state.activeSector === "fleet") {
-          const st = getSectorState("fleet");
-          if (st && st.solarWipeoutActive) {
+        if (ctx) {
+          if (fleetSt && fleetSt.solarWipeoutActive) {
             drawFleetMatriarchSolar(ctx, null, null, now);
           }
-        } else if (ctx && state.activeSector === "detroit") {
-          drawDetroitTierGlow(ctx, null, now);
+          if (state.activeSector === "detroit") {
+            drawDetroitTierGlow(ctx, null, now);
+          }
+          drawUpgradedWeaponSalvos(ctx, state.activeSector || "fleet", now);
         }
       } catch (e) {}
       window.requestAnimationFrame(renderLoop);
@@ -792,22 +886,41 @@
     window.requestAnimationFrame(renderLoop);
   }
 
+  function isSurgeButtonLabel(rawText) {
+    const label = String(rawText || "").replace(/\s+/g, " ").trim();
+    const upper = label.toUpperCase();
+    if (!upper) return false;
+    return (
+      upper.indexOf("SURGE") !== -1 ||
+      upper.indexOf("TRINITY") !== -1 ||
+      upper.indexOf("MATRIARCH") !== -1
+    );
+  }
+
   function bindExistingSurgeButtons() {
     try {
-      const buttons = document.querySelectorAll("button");
+      const buttons = document.querySelectorAll("button, [role='button']");
       for (let i = 0; i < buttons.length; i++) {
         const btn = buttons[i];
-        if (!btn.dataset.rflSolarBound && btn.textContent && btn.textContent.toUpperCase().indexOf("3-SHIP SURGE") !== -1) {
-          btn.dataset.rflSolarBound = "1";
-          btn.addEventListener("click", function () {
-            triggerCompanionSurge("fleet");
-          });
+        if (btn.id && btn.id.indexOf("rfl-") === 0) continue;
+        const rawText = (btn.textContent || "").replace(/\s+/g, " ").trim();
+        if (isSurgeButtonLabel(rawText)) {
+          if (!state.matchedSurgeLabel) {
+            state.matchedSurgeLabel = rawText;
+          }
+          if (!btn.dataset.rflSolarBound) {
+            btn.dataset.rflSolarBound = "1";
+            btn.addEventListener("click", function () {
+              const currentLabel = (btn.textContent || "").replace(/\s+/g, " ").trim();
+              if (currentLabel) state.matchedSurgeLabel = currentLabel;
+              triggerCompanionSurge("fleet");
+            });
+          }
         }
       }
     } catch (e) {}
   }
 
-  // Wakan progression: 3 Rigs -> Droid Swarm -> 5 Rigs -> Syndicate Boss Ship -> Star Fleet
   function recordWakanRigDestroyed(count) {
     const st = state.sectors.wakan;
     const cfg = SECTOR_CONFIGS.wakan;
@@ -1052,6 +1165,7 @@
       st.formationMode = "lead";
       st.companionSurgeUntil = 0;
       st.trinitySolarUntil = 0;
+      st.weaponOverdriveUntil = 0;
       st.solarWipeoutActive = false;
       st.leadPilot = "primary";
       st.gauntletFailed = false;
@@ -1077,6 +1191,18 @@
     st.boostUntil = Math.max(st.boostUntil, now + 1300);
   }
 
+  function hasExternalSurgeButton() {
+    try {
+      const buttons = document.querySelectorAll("button, [role='button']");
+      for (let i = 0; i < buttons.length; i++) {
+        const btn = buttons[i];
+        if (btn.id && btn.id.indexOf("rfl-") === 0) continue;
+        if (isSurgeButtonLabel(btn.textContent)) return true;
+      }
+    } catch (e) {}
+    return false;
+  }
+
   function syncSectorHudBar(forceSec) {
     try {
       const sec = forceSec || detectSectorFromPageText();
@@ -1098,13 +1224,16 @@
       const bossWaveNum = Math.min(cfg.bosses.length, (st.bossStageIdx % cfg.bosses.length) + 1);
       const nextBossObj = cfg.bosses[st.bossStageIdx % cfg.bosses.length];
       const gOn = state.gauntlet.enabled;
+      const wpn = WEAPON_STAGES[st.weaponTier] || WEAPON_STAGES[1];
+      const showHudSurgeBtn = !(sec === "fleet" && hasExternalSurgeButton());
+      const hudSurgeLabel = state.matchedSurgeLabel || (sec === "fleet" ? "Trinity Surge" : "3-Craft Surge");
 
       const stageBadge =
         sec === "wakan"
           ? " • " + st.waveStage.toUpperCase() + " (" + st.rigsDestroyed + "/" + st.rigsRequired + ")"
           : sec === "detroit"
-            ? " • T" + st.carTier + " WPN" + st.weaponTier + " (" + st.orbs.total + " ORBS)"
-            : " • BOSS " + bossWaveNum + "/" + cfg.bosses.length + (nextBossObj ? " (" + nextBossObj.name + ")" : "");
+            ? " • T" + st.carTier + " " + wpn.name + " (" + st.orbs.total + " ORBS)"
+            : " • " + wpn.name + " • BOSS " + bossWaveNum + "/" + cfg.bosses.length + (nextBossObj ? " (" + nextBossObj.name + ")" : "");
 
       function chipStyle(key) {
         return st.leadPilot === key
@@ -1127,12 +1256,15 @@
         '<button type="button" data-act="lead:primary" style="' + chipStyle("primary") + '">' + cfg.pilots.primary.short + "</button>" +
         '<button type="button" data-act="lead:fast" style="' + chipStyle("fast") + '">' + cfg.pilots.fast.short + "</button>" +
         '<button type="button" data-act="lead:heavy1" style="' + chipStyle("heavy1") + '">' + cfg.pilots.heavy1.short + "</button>" +
+        '<button type="button" data-act="weapon_up" style="background:#14532d;color:#bbf7d0;border:1px solid #22c55e;border-radius:6px;padding:4px 7px;font-weight:900;cursor:pointer">🔫 Wpn Mk-' + st.weaponTier + "</button>" +
         '<button type="button" data-act="formation" style="background:#172554;color:#93c5fd;border:1px solid #3b82f6;border-radius:6px;padding:4px 7px;font-weight:800;cursor:pointer">' +
         (st.formationMode === "side_by_side" ? "⇄ Side-by-Side" : "➤ Lead Flank") +
         "</button>" +
-        '<button type="button" data-act="surge" style="background:#7c2d12;color:#fed7aa;border:1px solid #f97316;border-radius:6px;padding:4px 7px;font-weight:900;cursor:pointer">' +
-        (sec === "fleet" ? "☀️ Matriarch Surge" : "🔥 3-Craft Surge") +
-        "</button>" +
+        (showHudSurgeBtn
+          ? '<button type="button" data-act="surge" style="background:#7c2d12;color:#fed7aa;border:1px solid #f97316;border-radius:6px;padding:4px 7px;font-weight:900;cursor:pointer">' +
+            hudSurgeLabel +
+            "</button>"
+          : "") +
         '<button type="button" data-act="intercept" style="background:#311042;color:#fef08a;border:1px solid #a855f7;border-radius:6px;padding:4px 7px;font-weight:800;cursor:pointer">' + cfg.interceptBtn + "</button>" +
         '<button type="button" data-act="showdown" style="background:#451a03;color:#fde047;border:1px solid #f59e0b;border-radius:6px;padding:4px 7px;font-weight:800;cursor:pointer">Boss Wave</button>" +
         '<button type="button" data-act="rescue" style="background:#082f49;color:#7dd3fc;border:1px solid #38bdf8;border-radius:6px;padding:4px 7px;font-weight:800;cursor:pointer">' + cfg.rescueBtn + "</button>" +
@@ -1150,6 +1282,8 @@
           const act = btn.getAttribute("data-act");
           if (act.indexOf("lead:") === 0) {
             setLeadPilot(sec, act.split(":")[1]);
+          } else if (act === "weapon_up") {
+            upgradeSectorWeapons(sec);
           } else if (act === "formation") {
             toggleDogfightFormation(sec);
           } else if (act === "surge") {
@@ -1180,9 +1314,11 @@
 
     window.RFLGameTweaks = {
       version: TWEAKS_VERSION,
+      weaponStages: WEAPON_STAGES,
       sprites: state.sprites,
       getSectorState: getSectorState,
       getFormationOffsets: getFormationOffsets,
+      upgradeSectorWeapons: upgradeSectorWeapons,
       toggleDogfightFormation: toggleDogfightFormation,
       triggerCompanionSurge: triggerCompanionSurge,
       drawFleetPrimeTrinitySolar: drawFleetMatriarchSolar,
