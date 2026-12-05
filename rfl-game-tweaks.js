@@ -1,8 +1,8 @@
 (function initRFLGameTweaks() {
   "use strict";
 
-  const TWEAKS_VERSION = "4.8.1";
-  const SPRITE_RETRY_TAG = "?v=20261205b";
+  const TWEAKS_VERSION = "4.9.0";
+  const SPRITE_RETRY_TAG = "?v=20261205c";
   const GAUNTLET_STORAGE_KEY = "rfl_weekend_gauntlet_v1";
 
   const SPRITE_FILES = {
@@ -25,7 +25,7 @@
     detroit: {
       id: "detroit",
       radarUnit: "10 MI",
-      radarLabel: "⚠ SYNDICATE CHOPPERS & DROID BUILDUP AHEAD • VOLT CYCLE SCOUTING",
+      radarLabel: "⚠ SYNDICATE APACHE GUNSHIPS & PURSUIT CARS AHEAD • VOLT CYCLE SCOUTING",
       interceptBtn: "Cycle Scout",
       rescueBtn: "Zokito Rescue",
       formationOffsets: {
@@ -54,38 +54,38 @@
           short: "313 Car",
           spriteKey: null,
           steerStep: 0.075,
-          radio: "Marcus Prime (313): 'Running Woodward—weaving for light-blue & gold orbs and watching Syndicate choppers!'"
+          radio: "Marcus Prime (313): 'Running Woodward—weaving for light-blue & gold orbs and watching Syndicate Apache choppers!'"
         },
         fast: {
           id: "fast",
           short: "Volt Cycle",
           spriteKey: "cycle",
           steerStep: 0.095,
-          radio: "Volt Cycle: 'Ouroboros gunship choppers & droids ahead! Scouting the lanes and clearing threats!'"
+          radio: "Volt Cycle: 'Ouroboros Apache gunships & pursuit cars ahead! Scouting the lanes and clearing threats!'"
         },
         heavy1: {
           id: "heavy1",
           short: "Zokito",
           spriteKey: "zokitoStar",
           steerStep: 0.074,
-          radio: "Zokito: 'Coming up on your flank—locking onto Syndicate choppers and cruisers!'"
+          radio: "Zokito: 'Coming up on your flank—locking onto Syndicate gunships and cruisers!'"
         },
         heavy2: {
           id: "heavy2",
           short: "Zokito Escort",
           spriteKey: "xochitl",
           steerStep: 0.074,
-          radio: "Zokito: 'Got you extracted—your 313 is dropping into the droids while nanobots rebuild it for the next chapter!'"
+          radio: "Zokito: 'Got you extracted—your 313 is dropping into the raiders while nanobots rebuild it for the next chapter!'"
         }
       },
       bosses: [
-        { id: "chrono_lock", name: "CHRONO-LOCK", pts: 1800, ore: 90, highThreat: true, intro: "Marcus Prime (313): 'Syndicate choppers & grid cleared—CHRONO-LOCK has entered Woodward!'" },
+        { id: "chrono_lock", name: "CHRONO-LOCK", pts: 1800, ore: 90, highThreat: true, intro: "Marcus Prime (313): 'Syndicate gunships & grid cleared—CHRONO-LOCK has entered Woodward!'" },
         { id: "magma_weaver", name: "MAGMA-WEAVER", pts: 3200, ore: 160, highThreat: true, intro: "Marcus Prime (313): 'Next wave down—MAGMA-WEAVER ahead on Woodward!'" },
         { id: "apex_volt", name: "APEX VOLT", pts: 4800, ore: 240, highThreat: true, intro: "Zokito: 'APEX VOLT boxing the street grid—flanking in to help!'" },
         { id: "dread_harmonic", name: "DREAD HARMONIC", pts: 6500, ore: 350, highThreat: true, intro: "Marcus Prime (313): 'HIGH-THREAT SHOWDOWN! DREAD HARMONIC on the 313!'" }
       ],
-      rescueCall: "Zokito: 'We extracted you, cousin! Sending your 313 into the droids while nanobots rebuild it until next chapter!'",
-      rescueDone: "Zokito: 'Your 313 detonated into nearby droids! Nanobots are rebuilding your car for the next chapter!'"
+      rescueCall: "Zokito: 'We extracted you, cousin! Sending your 313 into the raiders while nanobots rebuild it until next chapter!'",
+      rescueDone: "Zokito: 'Your 313 detonated into nearby raiders! Nanobots are rebuilding your car for the next chapter!'"
     },
     wakan: {
       id: "wakan",
@@ -154,7 +154,7 @@
     fleet: {
       id: "fleet",
       radarUnit: "10 CLICKS",
-      radarLabel: "⚠ MINI-STARSHIPS AHEAD • WOMEN'S TRINITY WING MANEUVERS ACTIVE",
+      radarLabel: "⚠ MINI-STARSHIPS AHEAD • SOVEREIGN MATRIARCH WING MANEUVERS ACTIVE",
       interceptBtn: "Spiral Flank",
       rescueBtn: "Amina Rescue",
       formationOffsets: {
@@ -183,7 +183,7 @@
           short: "Amina Flagship",
           spriteKey: null,
           steerStep: 0.075,
-          radio: "Amina Zazzau: 'Women's Trinity wing in formation—clearing mini-starships before the big boss showdown!'"
+          radio: "Amina Zazzau: 'Women's Vanguard wing in formation—clearing mini-starships before the big boss showdown!'"
         },
         fast: {
           id: "fast",
@@ -197,20 +197,20 @@
           short: "Amina Zazzau",
           spriteKey: "aminaFlagship",
           steerStep: 0.072,
-          radio: "Amina Zazzau: 'Sovereign sisterhood locked in—Women's Trinity Surge primed for the big boss!'"
+          radio: "Amina Zazzau: 'United bloodline locked in—Sovereign Matriarch Convergence primed for the big boss!'"
         },
         heavy2: {
           id: "heavy2",
           short: "Xochitl",
           spriteKey: "xochitl",
           steerStep: 0.074,
-          radio: "Xochitl: 'Shooting up to guard the line and cross-flank—solar lances charging for the flagship!'"
+          radio: "Xochitl: 'Shooting up to guard the line and cross-flank—united bloodline solar beam charging!'"
         }
       },
       bosses: [
-        { id: "chrono_lock", name: "CHRONO-LOCK", pts: 2500, ore: 120, highThreat: true, intro: "Amina Zazzau: 'Mini-starships cleared! Big boss inbound—CHRONO-LOCK! Women's Trinity Surge ready!'" },
-        { id: "prism_ghost", name: "PRISM-GHOST", pts: 4500, ore: 220, highThreat: true, intro: "Zokito: 'Mini-squad swept! Big boss PRISM-GHOST on radar—lock wings for Women's Trinity Surge!'" },
-        { id: "dread_harmonic", name: "DREAD HARMONIC", pts: 7500, ore: 450, highThreat: true, intro: "Amina Zazzau: 'CITADEL BOSS SHOWDOWN! DREAD HARMONIC—unleash the WOMEN'S TRINITY SURGE!'" }
+        { id: "chrono_lock", name: "CHRONO-LOCK", pts: 2500, ore: 120, highThreat: true, intro: "Amina Zazzau: 'Mini-starships cleared! Big boss inbound—CHRONO-LOCK! Sovereign Matriarch Convergence ready!'" },
+        { id: "prism_ghost", name: "PRISM-GHOST", pts: 4500, ore: 220, highThreat: true, intro: "Zokito: 'Mini-squad swept! Big boss PRISM-GHOST on radar—lock wings for Sovereign Matriarch Convergence!'" },
+        { id: "dread_harmonic", name: "DREAD HARMONIC", pts: 7500, ore: 450, highThreat: true, intro: "Amina Zazzau: 'CITADEL BOSS SHOWDOWN! DREAD HARMONIC—unleash the SOVEREIGN MATRIARCH CONVERGENCE!'" }
       ],
       rescueCall: "Amina Zazzau: 'We extracted you, cousin! Sending your damaged ship into enemy raiders while nanobots rebuild it!'",
       rescueDone: "Amina Zazzau: 'Flagship detonation wiped out nearby raiders! Nanobots rebuilding your ship!'"
@@ -368,7 +368,7 @@
           el.textContent.indexOf("Star Fleet SOS") !== -1 ||
           el.textContent.indexOf("GAUNTLET") !== -1 ||
           el.textContent.indexOf("COMPANION SURGE") !== -1 ||
-          el.textContent.indexOf("MATRIARCH SOLAR") !== -1 ||
+          el.textContent.indexOf("MATRIARCH") !== -1 ||
           el.textContent.indexOf("TRINITY SURGE") !== -1 ||
           el.textContent.indexOf("Mother Luetta") !== -1)
       ) {
@@ -392,7 +392,8 @@
             t.indexOf("missile barrage") !== -1 ||
             t.indexOf("SOS Relay & Intercom") !== -1 ||
             t.indexOf("Star Fleet SOS") !== -1 ||
-            t.indexOf("TRINITY") !== -1
+            t.indexOf("TRINITY") !== -1 ||
+            t.indexOf("MATRIARCH") !== -1
           ) {
             el.textContent = trinityText;
           }
@@ -537,13 +538,13 @@
     } else if (key === "gold") {
       injectWalkieLine("✨ GOLD ORB SNATCHED! High-risk weave paid off—Marrow & Tier meter surged!");
     } else if (key === "lightBlue") {
-      injectWalkieLine("🔷 LIGHT-BLUE ORB! Volt & Seeker charge boosted for upcoming Syndicate choppers!");
+      injectWalkieLine("🔷 LIGHT-BLUE ORB! Volt & Seeker charge boosted for upcoming Syndicate Apache choppers!");
     }
 
     if (!st.helicopterActive && st.helicoptersCleared < st.helicoptersRequired && st.orbs.total >= 8 + st.helicoptersCleared * 8) {
       st.helicopterActive = true;
       injectWalkieLine(
-        "🚁 OUROBOROS GUNSHIP HELICOPTER AHEAD (" +
+        "🚁 OUROBOROS APACHE GUNSHIP AHEAD (" +
           (st.helicoptersCleared + 1) +
           "/" +
           st.helicoptersRequired +
@@ -569,10 +570,10 @@
       if (window.RFLBridge && typeof window.RFLBridge.announceBoss === "function" && boss) {
         window.RFLBridge.announceBoss("detroit", boss.id);
       }
-      injectWalkieLine(boss ? boss.intro : "Syndicate choppers down—BOSS INBOUND ON WOODWARD!");
+      injectWalkieLine(boss ? boss.intro : "Syndicate gunships down—BOSS INBOUND ON WOODWARD!");
     } else {
       injectWalkieLine(
-        "💥 Syndicate Chopper downed (" +
+        "💥 Syndicate Apache downed (" +
           st.helicoptersCleared +
           "/" +
           st.helicoptersRequired +
@@ -611,7 +612,7 @@
       injectWalkieLine(
         "🚨 MINI-STARSHIPS CLEARED! BIG BOSS " +
           (boss ? boss.name : "FLAGSHIP") +
-          " INCOMING—WOMEN'S TRINITY SURGE READY!"
+          " INCOMING—SOVEREIGN MATRIARCH CONVERGENCE READY!"
       );
     }
 
@@ -651,11 +652,11 @@
 
       if (typeof g.bossHp === "number" && g.bossHp > 0) {
         const max = typeof g.bossMaxHp === "number" ? g.bossMaxHp : g.bossHp;
-        g.bossHp = Math.max(0, Math.round(g.bossHp - max * 0.6));
+        g.bossHp = Math.max(0, Math.round(g.bossHp - max * 0.55));
       }
       if (g.boss && typeof g.boss.hp === "number" && g.boss.hp > 0) {
         const bMax = typeof g.boss.maxHp === "number" ? g.boss.maxHp : g.boss.hp;
-        g.boss.hp = Math.max(0, Math.round(g.boss.hp - bMax * 0.6));
+        g.boss.hp = Math.max(0, Math.round(g.boss.hp - bMax * 0.55));
       }
     }
 
@@ -664,7 +665,7 @@
       for (let i = 0; i < enemyBars.length; i++) {
         const bar = enemyBars[i];
         const curPct = parseFloat(bar.style.width) || 100;
-        const nextPct = Math.max(0, curPct - 60);
+        const nextPct = Math.max(0, curPct - 55);
         bar.style.width = nextPct + "%";
       }
     } catch (e) {}
@@ -695,7 +696,7 @@
       state.activeSector = "fleet";
       executeWomenTrinityImpact(st);
       const msg =
-        "📻 SOS Relay & Intercom: 3-SHIP COMPANION SURGE! Amina Zazzau, Zokito & Xochitl locking wings for Women's Trinity Solar Lion convergence beam!";
+        "✦ SOVEREIGN MATRIARCH CONVERGENCE! Amina Zazzau, Zokito & Xochitl unite their bloodline frequencies into a Solar Vanguard Beam!";
       setFleetIntercomAndBanner(msg);
     } else if (sec === "wakan") {
       injectWalkieLine("🌊 3-SUB TRENCH SURGE! Wakan Sub, Nénambi & Symbiote Rig locking onto rigs & mini-subs!");
@@ -760,97 +761,125 @@
 
     if (ts % 250 < 35) {
       setFleetIntercomAndBanner(
-        "📻 SOS Relay & Intercom: 3-SHIP COMPANION SURGE! Amina Zazzau, Zokito & Xochitl locking wings for Women's Trinity Solar Lion convergence beam!"
+        "✦ SOVEREIGN MATRIARCH CONVERGENCE! Amina Zazzau, Zokito & Xochitl unite their bloodline frequencies into a Solar Vanguard Beam!"
       );
     }
 
     const duration = 4500;
     const remaining = Math.max(0, st.trinitySolarUntil - ts);
     const progress = 1 - Math.min(1, remaining / duration);
-    const pulse = 0.88 + 0.24 * Math.sin(ts * 0.032);
+    const pulse = 0.86 + 0.22 * Math.sin(ts * 0.024);
 
     const canvasW = (ctx.canvas && ctx.canvas.width) || 360;
     const canvasH = (ctx.canvas && ctx.canvas.height) || 260;
 
-    // Matches the 3-ship side-by-side formation seen in Star Fleet (left, center flagship, right)
+    const offsets = getFormationOffsets("fleet");
+    const baseX = canvasW * 0.5;
+    const baseY = canvasH * 0.74;
+
     const ships =
       Array.isArray(fleetShips) && fleetShips.length > 0
         ? fleetShips
         : state.lastKnownShips || [
-            { x: canvasW * 0.34, y: canvasH * 0.74 },
-            { x: canvasW * 0.50, y: canvasH * 0.73 },
-            { x: canvasW * 0.66, y: canvasH * 0.74 }
+            { x: baseX + offsets.fast.dx * 1.5, y: baseY },
+            { x: baseX + offsets.primary.dx, y: baseY - 12 },
+            { x: baseX + offsets.heavy1.dx * 1.5, y: baseY }
           ];
 
     const avgX =
       ships.reduce(function (sum, s) {
-        return sum + (typeof s.x === "number" ? s.x : canvasW * 0.5);
+        return sum + (typeof s.x === "number" ? s.x : baseX);
       }, 0) / ships.length;
 
     const minY = Math.min.apply(
       null,
       ships.map(function (s) {
-        return typeof s.y === "number" ? s.y : canvasH * 0.74;
+        return typeof s.y === "number" ? s.y : baseY;
       })
     );
 
     const coreX = avgX;
-    const coreY = Math.max(54, minY - 48);
-    const sweepOffset = Math.sin(ts * 0.01) * (canvasW * 0.14);
+    const coreY = Math.max(54, minY - 50);
+    const sweepOffset = Math.sin(ts * 0.01) * (canvasW * 0.12);
     const activeTarget = targetPos || state.lastKnownTarget;
     const goalX =
       activeTarget && typeof activeTarget.x === "number"
         ? activeTarget.x
-        : Math.max(40, Math.min(canvasW - 40, canvasW * 0.36 + sweepOffset));
+        : Math.max(40, Math.min(canvasW - 40, canvasW * 0.5 + sweepOffset));
     const goalY =
       activeTarget && typeof activeTarget.y === "number"
         ? activeTarget.y
-        : Math.max(36, canvasH * 0.25);
+        : Math.max(36, canvasH * 0.23);
 
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
 
-    if (progress < 0.04) {
-      ctx.fillStyle = "rgba(254, 249, 195, 0.35)";
-      ctx.fillRect(0, 0, canvasW, canvasH);
-    }
+    // 1. Shared family aura across all 3 ships
+    const minX = Math.min.apply(null, ships.map(s => s.x)) - 26;
+    const maxX = Math.max.apply(null, ships.map(s => s.x)) + 26;
+    const midX = (minX + maxX) / 2;
+    const auraRx = Math.max(78, (maxX - minX) * 0.55 * pulse);
+    const auraRy = 34 * pulse;
 
-    // 1. Three convergence tethers from Zokito, Amina Zazzau & Xochitl into the golden solar orb
+    const unityGlow = ctx.createRadialGradient(midX, minY, 8, midX, minY, auraRx);
+    unityGlow.addColorStop(0, "rgba(254, 240, 138, 0.34)");
+    unityGlow.addColorStop(0.65, "rgba(212, 175, 55, 0.2)");
+    unityGlow.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = unityGlow;
+    ctx.beginPath();
+    ctx.ellipse(midX, minY, auraRx, auraRy, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 2. Double-helix family strands linking the 3 ships into the core
+    const accents = ["rgba(251, 191, 36, 0.95)", "rgba(56, 189, 248, 0.92)", "rgba(244, 114, 182, 0.92)"];
     ships.forEach(function (ship, idx) {
       const sx = typeof ship.x === "number" ? ship.x : coreX;
       const sy = (typeof ship.y === "number" ? ship.y : minY) - 10;
-      const grad = ctx.createLinearGradient(sx, sy, coreX, coreY);
-      grad.addColorStop(0, idx === 1 ? "rgba(255, 255, 255, 0.9)" : "rgba(251, 191, 36, 0.75)");
-      grad.addColorStop(1, "rgba(254, 240, 138, 1)");
-      ctx.strokeStyle = grad;
-      ctx.lineWidth = (5 + idx * 0.5) * pulse;
-      ctx.beginPath();
-      ctx.moveTo(sx, sy);
-      ctx.lineTo(coreX, coreY);
-      ctx.stroke();
+      const dx = coreX - sx;
+      const dy = coreY - sy;
+      const dist = Math.hypot(dx, dy) || 1;
+      const nx = -dy / dist;
+      const ny = dx / dist;
+      const steps = 12;
+
+      for (let strand = 0; strand < 2; strand++) {
+        const phase = strand * Math.PI;
+        ctx.strokeStyle = strand === 0 ? "#fef08a" : accents[idx % accents.length];
+        ctx.lineWidth = (strand === 0 ? 3 : 2.2) * pulse;
+        ctx.beginPath();
+        for (let s = 0; s <= steps; s++) {
+          const t = s / steps;
+          const wave = Math.sin(t * Math.PI * 3 + ts * 0.018 + phase) * 6 * Math.sin(t * Math.PI);
+          const px = sx + dx * t + nx * wave;
+          const py = sy + dy * t + ny * wave;
+          if (s === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+      }
     });
 
-    // 2. Golden Solar Lion Convergence core orb
-    const orbRadius = (20 + Math.min(1, progress * 1.6) * 18) * pulse;
-    const orbGrad = ctx.createRadialGradient(coreX, coreY, 2, coreX, coreY, orbRadius * 2.2);
+    // 3. Convergence orb + UNIFY label
+    const orbRadius = (18 + Math.min(1, progress * 1.5) * 14) * pulse;
+    const orbGrad = ctx.createRadialGradient(coreX, coreY, 2, coreX, coreY, orbRadius * 2);
     orbGrad.addColorStop(0, "rgba(255, 255, 255, 1)");
-    orbGrad.addColorStop(0.35, "rgba(254, 240, 138, 0.98)");
-    orbGrad.addColorStop(0.7, "rgba(245, 158, 11, 0.75)");
-    orbGrad.addColorStop(1, "rgba(234, 88, 12, 0)");
+    orbGrad.addColorStop(0.4, "rgba(254, 240, 138, 0.95)");
+    orbGrad.addColorStop(0.8, "rgba(212, 175, 55, 0.65)");
+    orbGrad.addColorStop(1, "rgba(245, 158, 11, 0)");
     ctx.fillStyle = orbGrad;
     ctx.beginPath();
-    ctx.arc(coreX, coreY, orbRadius * 2.2, 0, Math.PI * 2);
+    ctx.arc(coreX, coreY, orbRadius * 2, 0, Math.PI * 2);
     ctx.fill();
 
-    // 3. Combined Solar Lion main beam + white core
-    if (progress > 0.08) {
-      const beamWidth = (30 + Math.sin(ts * 0.05) * 8) * pulse;
-      const outerGrad = ctx.createLinearGradient(coreX, coreY, goalX, goalY);
-      outerGrad.addColorStop(0, "rgba(254, 240, 138, 0.98)");
-      outerGrad.addColorStop(0.55, "rgba(245, 158, 11, 0.92)");
-      outerGrad.addColorStop(1, "rgba(255, 255, 255, 1)");
+    ctx.font = "900 10px monospace";
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#fef08a";
+    ctx.fillText("✦ UNIFY ✦", coreX, coreY - 20);
 
-      ctx.strokeStyle = outerGrad;
+    // 4. United Bloodline Solar Beam
+    if (progress > 0.08) {
+      const beamWidth = (24 + Math.sin(ts * 0.045) * 6) * pulse;
+      ctx.strokeStyle = "rgba(212, 175, 55, 0.92)";
       ctx.lineWidth = beamWidth;
       ctx.lineCap = "round";
       ctx.beginPath();
@@ -858,35 +887,27 @@
       ctx.lineTo(goalX, goalY);
       ctx.stroke();
 
-      ctx.strokeStyle = "rgba(255, 255, 255, 0.98)";
-      ctx.lineWidth = beamWidth * 0.44;
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.96)";
+      ctx.lineWidth = beamWidth * 0.36;
       ctx.beginPath();
       ctx.moveTo(coreX, coreY);
       ctx.lineTo(goalX, goalY);
       ctx.stroke();
     }
 
-    // 4. Detonation shockwave on target boss / raiders
+    // 5. Impact wave
     if (progress > 0.25) {
       const blastP = (progress - 0.25) / 0.75;
-      const blastRadius = 26 + blastP * 120;
+      const blastRadius = 22 + blastP * 95;
       const alpha = Math.max(0, 1 - blastP);
-
       const blastGrad = ctx.createRadialGradient(goalX, goalY, 4, goalX, goalY, blastRadius);
       blastGrad.addColorStop(0, "rgba(255, 255, 255, " + alpha + ")");
-      blastGrad.addColorStop(0.4, "rgba(253, 224, 71, " + alpha * 0.9 + ")");
-      blastGrad.addColorStop(0.75, "rgba(239, 68, 68, " + alpha * 0.5 + ")");
-      blastGrad.addColorStop(1, "rgba(245, 158, 11, 0)");
+      blastGrad.addColorStop(0.5, "rgba(254, 240, 138, " + alpha * 0.8 + ")");
+      blastGrad.addColorStop(1, "rgba(212, 175, 55, 0)");
       ctx.fillStyle = blastGrad;
       ctx.beginPath();
       ctx.arc(goalX, goalY, blastRadius, 0, Math.PI * 2);
       ctx.fill();
-
-      ctx.strokeStyle = "rgba(254, 240, 138, " + alpha + ")";
-      ctx.lineWidth = 6 * (1 - blastP * 0.5);
-      ctx.beginPath();
-      ctx.arc(goalX, goalY, blastRadius * 0.88, 0, Math.PI * 2);
-      ctx.stroke();
     }
 
     ctx.restore();
