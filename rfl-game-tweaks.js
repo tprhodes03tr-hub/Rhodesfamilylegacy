@@ -1,7 +1,7 @@
 (function initRFLGameTweaks() {
   "use strict";
 
-  const TWEAKS_VERSION = "4.5.0";
+  const TWEAKS_VERSION = "4.5.1";
   const SPRITE_RETRY_TAG = "?v=20261204p";
   const GAUNTLET_STORAGE_KEY = "rfl_weekend_gauntlet_v1";
 
@@ -340,6 +340,26 @@
     }
   }
 
+  function setFleetIntercomAndBanner(trinityText) {
+    injectWalkieLine(trinityText);
+    try {
+      const candidates = document.querySelectorAll("div, p, span, h1, h2, h3, h4, strong, b");
+      for (let i = 0; i < candidates.length; i++) {
+        const el = candidates[i];
+        if (el.children.length === 0 && typeof el.textContent === "string") {
+          const t = el.textContent;
+          if (
+            t.indexOf("COMPANION SURGE") !== -1 ||
+            t.indexOf("missile barrage") !== -1 ||
+            t.indexOf("SOS Relay & Intercom") !== -1
+          ) {
+            el.textContent = trinityText;
+          }
+        }
+      }
+    } catch (e) {}
+  }
+
   function awardMarrowBonus(pts, ore, legacyPts) {
     const mult = state.gauntlet.enabled ? 2 : 1;
     if (window.RFLBridge && typeof window.RFLBridge.syncWallet === "function") {
@@ -410,13 +430,15 @@
     ensureSpritesLoaded();
     const now = Date.now();
     st.formationMode = "surge";
-    st.companionSurgeUntil = now + 4200;
-    st.trinitySolarUntil = now + 4200;
+    st.companionSurgeUntil = now + 4500;
+    st.trinitySolarUntil = now + 4500;
     st.missileBarrageActive = true;
     st.solarWipeoutActive = true;
 
     if (sec === "fleet") {
-      injectWalkieLine("☀️ PRIME TRINITY SOLAR SURGE! Flagship, Amina Zazzau & Zokito locking side-by-side to fire a golden solar wipeout beam!");
+      const msg =
+        "☀️ PRIME TRINITY SOLAR SURGE! Flagship, Amina Zazzau & Zokito converging solar core to obliterate the enemy ship!";
+      setFleetIntercomAndBanner(msg);
     } else if (sec === "wakan") {
       injectWalkieLine("🌊 3-SUB TRENCH SURGE! Wakan Sub, Nénambi & Symbiote Rig firing coordinated solar-torpedo salvo!");
     } else {
@@ -433,9 +455,16 @@
     const st = getSectorState("fleet");
     if (!st || !st.solarWipeoutActive) return;
 
+    if (ts % 450 < 40) {
+      setFleetIntercomAndBanner(
+        "☀️ PRIME TRINITY SOLAR SURGE! Flagship, Amina Zazzau & Zokito channeling solar annihilation beam!"
+      );
+    }
+
+    const duration = 4500;
     const remaining = Math.max(0, st.trinitySolarUntil - ts);
-    const progress = 1 - Math.min(1, remaining / 4200);
-    const pulse = 0.85 + 0.25 * Math.sin(ts * 0.025);
+    const progress = 1 - Math.min(1, remaining / duration);
+    const pulse = 0.85 + 0.25 * Math.sin(ts * 0.028);
 
     const canvasW = (ctx.canvas && ctx.canvas.width) || 360;
     const canvasH = (ctx.canvas && ctx.canvas.height) || 260;
@@ -444,9 +473,9 @@
       Array.isArray(fleetShips) && fleetShips.length > 0
         ? fleetShips
         : [
-            { x: canvasW * 0.34, y: canvasH * 0.78 },
-            { x: canvasW * 0.50, y: canvasH * 0.78 },
-            { x: canvasW * 0.66, y: canvasH * 0.78 }
+            { x: canvasW * 0.35, y: canvasH * 0.76 },
+            { x: canvasW * 0.50, y: canvasH * 0.74 },
+            { x: canvasW * 0.65, y: canvasH * 0.76 }
           ];
 
     const avgX =
@@ -457,51 +486,58 @@
     const minY = Math.min.apply(
       null,
       ships.map(function (s) {
-        return typeof s.y === "number" ? s.y : canvasH * 0.78;
+        return typeof s.y === "number" ? s.y : canvasH * 0.75;
       })
     );
 
     const coreX = avgX;
-    const coreY = Math.max(44, minY - 36);
-    const goalX = targetPos && typeof targetPos.x === "number" ? targetPos.x : coreX;
-    const goalY = targetPos && typeof targetPos.y === "number" ? targetPos.y : 48;
+    const coreY = Math.max(48, minY - 46);
+    const sweepOffset = Math.sin(ts * 0.012) * (canvasW * 0.14);
+    const goalX =
+      targetPos && typeof targetPos.x === "number"
+        ? targetPos.x
+        : Math.max(40, Math.min(canvasW - 40, canvasW * 0.5 + sweepOffset));
+    const goalY =
+      targetPos && typeof targetPos.y === "number"
+        ? targetPos.y
+        : Math.max(36, canvasH * 0.24);
 
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
 
-    ships.forEach(function (ship) {
+    ships.forEach(function (ship, idx) {
       const sx = typeof ship.x === "number" ? ship.x : coreX;
-      const sy = (typeof ship.y === "number" ? ship.y : minY) - 10;
-      const tetherGrad = ctx.createLinearGradient(sx, sy, coreX, coreY);
-      tetherGrad.addColorStop(0, "rgba(251, 191, 36, 0.25)");
-      tetherGrad.addColorStop(1, "rgba(254, 240, 138, 0.95)");
-      ctx.strokeStyle = tetherGrad;
-      ctx.lineWidth = 4 * pulse;
+      const sy = (typeof ship.y === "number" ? ship.y : minY) - 12;
+      const grad = ctx.createLinearGradient(sx, sy, coreX, coreY);
+      grad.addColorStop(0, idx === 1 ? "rgba(255, 255, 255, 0.75)" : "rgba(251, 191, 36, 0.45)");
+      grad.addColorStop(1, "rgba(254, 240, 138, 0.98)");
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = (4.5 + idx * 0.5) * pulse;
       ctx.beginPath();
       ctx.moveTo(sx, sy);
       ctx.lineTo(coreX, coreY);
       ctx.stroke();
     });
 
-    const orbRadius = (16 + progress * 14) * pulse;
-    const orbGrad = ctx.createRadialGradient(coreX, coreY, 2, coreX, coreY, orbRadius * 1.9);
+    const orbRadius = (18 + Math.min(1, progress * 1.6) * 16) * pulse;
+    const orbGrad = ctx.createRadialGradient(coreX, coreY, 2, coreX, coreY, orbRadius * 2.1);
     orbGrad.addColorStop(0, "rgba(255, 255, 255, 1)");
-    orbGrad.addColorStop(0.35, "rgba(253, 224, 71, 0.95)");
-    orbGrad.addColorStop(0.75, "rgba(245, 158, 11, 0.55)");
-    orbGrad.addColorStop(1, "rgba(245, 158, 11, 0)");
+    orbGrad.addColorStop(0.35, "rgba(254, 240, 138, 0.96)");
+    orbGrad.addColorStop(0.7, "rgba(245, 158, 11, 0.65)");
+    orbGrad.addColorStop(1, "rgba(234, 88, 12, 0)");
     ctx.fillStyle = orbGrad;
     ctx.beginPath();
-    ctx.arc(coreX, coreY, orbRadius * 1.9, 0, Math.PI * 2);
+    ctx.arc(coreX, coreY, orbRadius * 2.1, 0, Math.PI * 2);
     ctx.fill();
 
-    if (progress > 0.12) {
-      const beamWidth = (22 + Math.sin(ts * 0.04) * 6) * pulse;
-      const beamGrad = ctx.createLinearGradient(coreX, coreY, goalX, goalY);
-      beamGrad.addColorStop(0, "rgba(254, 240, 138, 0.95)");
-      beamGrad.addColorStop(0.5, "rgba(251, 191, 36, 0.85)");
-      beamGrad.addColorStop(1, "rgba(255, 255, 255, 0.95)");
+    if (progress > 0.1) {
+      const beamWidth = (26 + Math.sin(ts * 0.045) * 7) * pulse;
+      const outerGrad = ctx.createLinearGradient(coreX, coreY, goalX, goalY);
+      outerGrad.addColorStop(0, "rgba(254, 240, 138, 0.95)");
+      outerGrad.addColorStop(0.55, "rgba(245, 158, 11, 0.9)");
+      outerGrad.addColorStop(1, "rgba(255, 255, 255, 1)");
 
-      ctx.strokeStyle = beamGrad;
+      ctx.strokeStyle = outerGrad;
       ctx.lineWidth = beamWidth;
       ctx.lineCap = "round";
       ctx.beginPath();
@@ -509,22 +545,33 @@
       ctx.lineTo(goalX, goalY);
       ctx.stroke();
 
-      ctx.strokeStyle = "rgba(255, 255, 255, 0.92)";
-      ctx.lineWidth = beamWidth * 0.38;
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.96)";
+      ctx.lineWidth = beamWidth * 0.42;
       ctx.beginPath();
       ctx.moveTo(coreX, coreY);
       ctx.lineTo(goalX, goalY);
       ctx.stroke();
     }
 
-    if (progress > 0.42) {
-      const waveProgress = (progress - 0.42) / 0.58;
-      const ringRadius = 18 + waveProgress * 95;
-      const alpha = Math.max(0, 1 - waveProgress);
-      ctx.strokeStyle = "rgba(253, 224, 71, " + alpha + ")";
-      ctx.lineWidth = 6 * (1 - waveProgress * 0.6);
+    if (progress > 0.35) {
+      const blastP = (progress - 0.35) / 0.65;
+      const blastRadius = 22 + blastP * 110;
+      const alpha = Math.max(0, 1 - blastP);
+
+      const blastGrad = ctx.createRadialGradient(goalX, goalY, 4, goalX, goalY, blastRadius);
+      blastGrad.addColorStop(0, "rgba(255, 255, 255, " + alpha + ")");
+      blastGrad.addColorStop(0.4, "rgba(253, 224, 71, " + alpha * 0.85 + ")");
+      blastGrad.addColorStop(0.75, "rgba(239, 68, 68, " + alpha * 0.45 + ")");
+      blastGrad.addColorStop(1, "rgba(245, 158, 11, 0)");
+      ctx.fillStyle = blastGrad;
       ctx.beginPath();
-      ctx.arc(goalX, goalY, ringRadius, 0, Math.PI * 2);
+      ctx.arc(goalX, goalY, blastRadius, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = "rgba(254, 240, 138, " + alpha + ")";
+      ctx.lineWidth = 6 * (1 - blastP * 0.5);
+      ctx.beginPath();
+      ctx.arc(goalX, goalY, blastRadius * 0.85, 0, Math.PI * 2);
       ctx.stroke();
     }
 
@@ -540,15 +587,17 @@
         if (state.activeSector === "fleet") {
           const st = getSectorState("fleet");
           if (st && st.solarWipeoutActive) {
-            const canvases = document.querySelectorAll("canvas");
-            for (let i = 0; i < canvases.length; i++) {
-              const c = canvases[i];
-              if (c.width >= 200 && c.height >= 150) {
-                const ctx = c.getContext("2d");
-                if (ctx) {
-                  drawFleetPrimeTrinitySolar(ctx, null, null, Date.now());
-                  break;
-                }
+            const canvases = Array.from(document.querySelectorAll("canvas")).filter(function (c) {
+              return c.width >= 200 && c.height >= 150;
+            });
+            canvases.sort(function (a, b) {
+              return b.width * b.height - a.width * a.height;
+            });
+            const c = canvases[0];
+            if (c) {
+              const ctx = c.getContext("2d");
+              if (ctx) {
+                drawFleetPrimeTrinitySolar(ctx, null, null, Date.now());
               }
             }
           }
