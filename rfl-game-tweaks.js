@@ -1,6 +1,9 @@
 (function initRFLGameTweaks() {
   "use strict";
 
+  // =========================================================================
+  // [SECTION 0] CORE CONFIG, SPRITES, WEAPONS & SHARED STATE
+  // =========================================================================
   const TWEAKS_VERSION = "4.9.0";
   const SPRITE_RETRY_TAG = "?v=20261205c";
   const GAUNTLET_STORAGE_KEY = "rfl_weekend_gauntlet_v1";
@@ -21,206 +24,615 @@
     4: { name: "Mk-IV Sovereign Nova", streams: 5, spread: 38, fireRateMs: 120, color: "#f472b6", costPts: 0 }
   };
 
-  const SECTOR_CONFIGS = {
-    detroit: {
-      id: "detroit",
-      radarUnit: "10 MI",
-      radarLabel: "⚠ SYNDICATE APACHE GUNSHIPS & PURSUIT CARS AHEAD • VOLT CYCLE SCOUTING",
-      interceptBtn: "Cycle Scout",
-      rescueBtn: "Zokito Rescue",
-      formationOffsets: {
-        lead: {
-          primary: { dx: 0, dy: 0 },
-          fast: { dx: 48, dy: -28 },
-          heavy1: { dx: -26, dy: 34 },
-          heavy2: { dx: -26, dy: -34 }
-        },
-        side_by_side: {
-          primary: { dx: 0, dy: -18 },
-          fast: { dx: 44, dy: 0 },
-          heavy1: { dx: 0, dy: 22 },
-          heavy2: { dx: -28, dy: 0 }
-        },
-        surge: {
-          primary: { dx: 12, dy: 0 },
-          fast: { dx: 24, dy: -30 },
-          heavy1: { dx: 24, dy: 30 },
-          heavy2: { dx: -18, dy: 0 }
-        }
-      },
-      pilots: {
-        primary: {
-          id: "primary",
-          short: "313 Car",
-          spriteKey: null,
-          steerStep: 0.075,
-          radio: "Marcus Prime (313): 'Running Woodward—weaving for light-blue & gold orbs and watching Syndicate Apache choppers!'"
-        },
-        fast: {
-          id: "fast",
-          short: "Volt Cycle",
-          spriteKey: "cycle",
-          steerStep: 0.095,
-          radio: "Volt Cycle: 'Ouroboros Apache gunships & pursuit cars ahead! Scouting the lanes and clearing threats!'"
-        },
-        heavy1: {
-          id: "heavy1",
-          short: "Zokito",
-          spriteKey: "zokitoStar",
-          steerStep: 0.074,
-          radio: "Zokito: 'Coming up on your flank—locking onto Syndicate gunships and cruisers!'"
-        },
-        heavy2: {
-          id: "heavy2",
-          short: "Zokito Escort",
-          spriteKey: "xochitl",
-          steerStep: 0.074,
-          radio: "Zokito: 'Got you extracted—your 313 is dropping into the raiders while nanobots rebuild it for the next chapter!'"
-        }
-      },
-      bosses: [
-        { id: "chrono_lock", name: "CHRONO-LOCK", pts: 1800, ore: 90, highThreat: true, intro: "Marcus Prime (313): 'Syndicate gunships & grid cleared—CHRONO-LOCK has entered Woodward!'" },
-        { id: "magma_weaver", name: "MAGMA-WEAVER", pts: 3200, ore: 160, highThreat: true, intro: "Marcus Prime (313): 'Next wave down—MAGMA-WEAVER ahead on Woodward!'" },
-        { id: "apex_volt", name: "APEX VOLT", pts: 4800, ore: 240, highThreat: true, intro: "Zokito: 'APEX VOLT boxing the street grid—flanking in to help!'" },
-        { id: "dread_harmonic", name: "DREAD HARMONIC", pts: 6500, ore: 350, highThreat: true, intro: "Marcus Prime (313): 'HIGH-THREAT SHOWDOWN! DREAD HARMONIC on the 313!'" }
-      ],
-      rescueCall: "Zokito: 'We extracted you, cousin! Sending your 313 into the raiders while nanobots rebuild it until next chapter!'",
-      rescueDone: "Zokito: 'Your 313 detonated into nearby raiders! Nanobots are rebuilding your car for the next chapter!'"
-    },
-    wakan: {
-      id: "wakan",
-      radarUnit: "10 FATHOMS",
-      radarLabel: "⚠ FORCE-FIELD RIGS & MINI-SUBS AHEAD • NÉNAMBI & SYMBIOTE RIG",
-      interceptBtn: "Skiff Torp",
-      rescueBtn: "Cousin Extract",
-      formationOffsets: {
-        lead: {
-          primary: { dx: 0, dy: 0 },
-          fast: { dx: 54, dy: -42 },
-          heavy1: { dx: -24, dy: 48 },
-          heavy2: { dx: -24, dy: 48 }
-        },
-        side_by_side: {
-          primary: { dx: 0, dy: -16 },
-          fast: { dx: 48, dy: -32 },
-          heavy1: { dx: -24, dy: 38 },
-          heavy2: { dx: -24, dy: 38 }
-        },
-        surge: {
-          primary: { dx: 14, dy: 0 },
-          fast: { dx: 26, dy: -36 },
-          heavy1: { dx: 26, dy: 36 },
-          heavy2: { dx: 26, dy: 36 }
-        }
-      },
-      pilots: {
-        primary: {
-          id: "primary",
-          short: "Wakan Sub",
-          spriteKey: null,
-          steerStep: 0.075,
-          radio: "Wakan (Trench): 'Abyssal Sub & sonar barrier online—cracking rig force fields and mini-subs!'"
-        },
-        fast: {
-          id: "fast",
-          short: "Nénambi",
-          spriteKey: "nenambiCruiser",
-          steerStep: 0.095,
-          radio: "Nénambi Prime: 'Heavy resonance sub holding upper trench—torpedoes locked on rigs & mini-subs!'"
-        },
-        heavy1: {
-          id: "heavy1",
-          short: "Symbiote Rig",
-          spriteKey: "symbioteRig",
-          steerStep: 0.072,
-          radio: "Symbiote Prime (Sundiata): 'Heavy Relic Rig holding lower trench—single-hull lock, tractor beam ready!'"
-        },
-        heavy2: {
-          id: "heavy2",
-          short: "Symbiote Rig",
-          spriteKey: "symbioteRig",
-          steerStep: 0.072,
-          radio: "Symbiote Prime (Sundiata): 'Holding lower trench flank with full hull power!'"
-        }
-      },
-      bosses: [
-        { id: "dread_harmonic", name: "DREAD HARMONIC", pts: 2000, ore: 100, highThreat: true, intro: "Wakan (Trench): '3 Rigs & Droids cleared, 5 Rigs down! All 3 subs locking onto SYNDICATE BOSS: DREAD HARMONIC!'" },
-        { id: "chrono_lock", name: "CHRONO-LOCK", pts: 3500, ore: 180, highThreat: true, intro: "Nénambi Prime: 'Abyssal defenses breached! All 3 subs converging on SYNDICATE BOSS: CHRONO-LOCK!'" },
-        { id: "magma_weaver", name: "MAGMA-WEAVER", pts: 6000, ore: 350, highThreat: true, intro: "Wakan (Trench): 'DEEP TRENCH FINALE! All 3 subs engaging SYNDICATE BOSS: MAGMA-WEAVER Leviathan!'" }
-      ],
-      rescueCall: "Symbiote Prime: 'Tractor beam locked—we extracted you, cousin! Sending your damaged sub back to detonate on the rigs while nanobots rebuild it!'",
-      rescueDone: "Symbiote Prime: 'Your sub fell back and blew up the enemy rigs! Nanobots are rebuilding Wakan Sub as we push forward!'"
-    },
-    fleet: {
-      id: "fleet",
-      radarUnit: "10 CLICKS",
-      radarLabel: "⚠ MINI-STARSHIPS AHEAD • SOVEREIGN MATRIARCH WING MANEUVERS ACTIVE",
-      interceptBtn: "Spiral Flank",
-      rescueBtn: "Amina Rescue",
-      formationOffsets: {
-        lead: {
-          primary: { dx: 0, dy: 0 },
-          fast: { dx: 54, dy: -34 },
-          heavy1: { dx: -28, dy: 42 },
-          heavy2: { dx: -28, dy: -42 }
-        },
-        side_by_side: {
-          primary: { dx: 4, dy: -20 },
-          fast: { dx: 46, dy: 0 },
-          heavy1: { dx: 4, dy: 22 },
-          heavy2: { dx: -26, dy: 0 }
-        },
-        surge: {
-          primary: { dx: 18, dy: 0 },
-          fast: { dx: 28, dy: -34 },
-          heavy1: { dx: 28, dy: 34 },
-          heavy2: { dx: 16, dy: -46 }
-        }
-      },
-      pilots: {
-        primary: {
-          id: "primary",
-          short: "Amina Flagship",
-          spriteKey: null,
-          steerStep: 0.075,
-          radio: "Amina Zazzau: 'Women's Vanguard wing in formation—clearing mini-starships before the big boss showdown!'"
-        },
-        fast: {
-          id: "fast",
-          short: "Zokito",
-          spriteKey: "zokitoStar",
-          steerStep: 0.095,
-          radio: "Zokito: 'Spinning out in a spiral flank—firing missiles across the mini-starship swarm!'"
-        },
-        heavy1: {
-          id: "heavy1",
-          short: "Amina Zazzau",
-          spriteKey: "aminaFlagship",
-          steerStep: 0.072,
-          radio: "Amina Zazzau: 'United bloodline locked in—Sovereign Matriarch Convergence primed for the big boss!'"
-        },
-        heavy2: {
-          id: "heavy2",
-          short: "Xochitl",
-          spriteKey: "xochitl",
-          steerStep: 0.074,
-          radio: "Xochitl: 'Shooting up to guard the line and cross-flank—united bloodline solar beam charging!'"
-        }
-      },
-      bosses: [
-        { id: "chrono_lock", name: "CHRONO-LOCK", pts: 2500, ore: 120, highThreat: true, intro: "Amina Zazzau: 'Mini-starships cleared! Big boss inbound—CHRONO-LOCK! Sovereign Matriarch Convergence ready!'" },
-        { id: "prism_ghost", name: "PRISM-GHOST", pts: 4500, ore: 220, highThreat: true, intro: "Zokito: 'Mini-squad swept! Big boss PRISM-GHOST on radar—lock wings for Sovereign Matriarch Convergence!'" },
-        { id: "dread_harmonic", name: "DREAD HARMONIC", pts: 7500, ore: 450, highThreat: true, intro: "Amina Zazzau: 'CITADEL BOSS SHOWDOWN! DREAD HARMONIC—unleash the SOVEREIGN MATRIARCH CONVERGENCE!'" }
-      ],
-      rescueCall: "Amina Zazzau: 'We extracted you, cousin! Sending your damaged ship into enemy raiders while nanobots rebuild it!'",
-      rescueDone: "Amina Zazzau: 'Flagship detonation wiped out nearby raiders! Nanobots rebuilding your ship!'"
-    }
-  };
-
+  // =========================================================================
+  // [SECTION 1] MARCUS PRIME '313 GRID (CARS, ORBS, APACHE CHOPPERS & BOSSES)
+  // =========================================================================
   const ORB_VALUES = {
     yellow: { pts: 75, ore: 2, charge: 6, label: "Yellow Orb (Steady Grid Flow)" },
     lightBlue: { pts: 150, ore: 5, charge: 16, label: "Light-Blue Orb (Volt & Weave Boost)" },
     gold: { pts: 300, ore: 15, charge: 30, label: "Gold Orb (High-Risk Marrow & Tier Surge)" }
+  };
+
+  const DETROIT_CONFIG = {
+    id: "detroit",
+    radarUnit: "10 MI",
+    radarLabel: "⚠ SYNDICATE APACHE GUNSHIPS & PURSUIT CARS AHEAD • VOLT CYCLE SCOUTING",
+    interceptBtn: "Cycle Scout",
+    rescueBtn: "Zokito Rescue",
+    formationOffsets: {
+      lead: {
+        primary: { dx: 0, dy: 0 },
+        fast: { dx: 48, dy: -28 },
+        heavy1: { dx: -26, dy: 34 },
+        heavy2: { dx: -26, dy: -34 }
+      },
+      side_by_side: {
+        primary: { dx: 0, dy: -18 },
+        fast: { dx: 44, dy: 0 },
+        heavy1: { dx: 0, dy: 22 },
+        heavy2: { dx: -28, dy: 0 }
+      },
+      surge: {
+        primary: { dx: 12, dy: 0 },
+        fast: { dx: 24, dy: -30 },
+        heavy1: { dx: 24, dy: 30 },
+        heavy2: { dx: -18, dy: 0 }
+      }
+    },
+    pilots: {
+      primary: {
+        id: "primary",
+        short: "313 Car",
+        spriteKey: null,
+        steerStep: 0.075,
+        radio: "Marcus Prime (313): 'Running Woodward—weaving for light-blue & gold orbs and watching Syndicate Apache choppers!'"
+      },
+      fast: {
+        id: "fast",
+        short: "Volt Cycle",
+        spriteKey: "cycle",
+        steerStep: 0.095,
+        radio: "Volt Cycle: 'Ouroboros Apache gunships & pursuit cars ahead! Scouting the lanes and clearing threats!'"
+      },
+      heavy1: {
+        id: "heavy1",
+        short: "Zokito",
+        spriteKey: "zokitoStar",
+        steerStep: 0.074,
+        radio: "Zokito: 'Coming up on your flank—locking onto Syndicate gunships and cruisers!'"
+      },
+      heavy2: {
+        id: "heavy2",
+        short: "Zokito Escort",
+        spriteKey: "xochitl",
+        steerStep: 0.074,
+        radio: "Zokito: 'Got you extracted—your 313 is dropping into the raiders while nanobots rebuild it for the next chapter!'"
+      }
+    },
+    bosses: [
+      { id: "chrono_lock", name: "CHRONO-LOCK", pts: 1800, ore: 90, highThreat: true, intro: "Marcus Prime (313): 'Syndicate gunships & grid cleared—CHRONO-LOCK has entered Woodward!'" },
+      { id: "magma_weaver", name: "MAGMA-WEAVER", pts: 3200, ore: 160, highThreat: true, intro: "Marcus Prime (313): 'Next wave down—MAGMA-WEAVER ahead on Woodward!'" },
+      { id: "apex_volt", name: "APEX VOLT", pts: 4800, ore: 240, highThreat: true, intro: "Zokito: 'APEX VOLT boxing the street grid—flanking in to help!'" },
+      { id: "dread_harmonic", name: "DREAD HARMONIC", pts: 6500, ore: 350, highThreat: true, intro: "Marcus Prime (313): 'HIGH-THREAT SHOWDOWN! DREAD HARMONIC on the 313!'" }
+    ],
+    rescueCall: "Zokito: 'We extracted you, cousin! Sending your 313 into the raiders while nanobots rebuild it until next chapter!'",
+    rescueDone: "Zokito: 'Your 313 detonated into nearby raiders! Nanobots are rebuilding your car for the next chapter!'"
+  };
+
+  function recordGridOrb(colorKey, count) {
+    const st = state.sectors.detroit;
+    if (!st) return;
+    const key = colorKey === "lightBlue" || colorKey === "gold" ? colorKey : "yellow";
+    const info = ORB_VALUES[key];
+    const amt = Math.max(1, Number(count || 1));
+
+    st.orbs[key] += amt;
+    st.orbs.total += amt;
+    st.orbs.upgradeMeter += info.charge * amt;
+
+    const prevCarTier = st.carTier;
+    const prevWeaponTier = st.weaponTier;
+
+    if (st.orbs.upgradeMeter >= 220 || st.orbs.total >= 36) {
+      st.carTier = 3;
+      st.weaponTier = Math.max(st.weaponTier, 3);
+    } else if (st.orbs.upgradeMeter >= 100 || st.orbs.total >= 16) {
+      st.carTier = 2;
+      st.weaponTier = Math.max(st.weaponTier, 2);
+    }
+
+    if (st.carTier > prevCarTier || st.weaponTier > prevWeaponTier) {
+      const neon = getTierNeonStyle(st.carTier);
+      const wpn = WEAPON_STAGES[st.weaponTier] || WEAPON_STAGES[1];
+      injectWalkieLine(
+        "⚡ 313 UPGRADE UNLOCKED! Car glow: " +
+          neon.name +
+          " | Weapon: " +
+          wpn.name +
+          " (" +
+          st.orbs.total +
+          " orbs collected)!"
+      );
+    } else if (key === "gold") {
+      injectWalkieLine("✨ GOLD ORB SNATCHED! High-risk weave paid off—Marrow & Tier meter surged!");
+    } else if (key === "lightBlue") {
+      injectWalkieLine("🔷 LIGHT-BLUE ORB! Volt & Seeker charge boosted for upcoming Syndicate Apache choppers!");
+    }
+
+    if (!st.helicopterActive && st.helicoptersCleared < st.helicoptersRequired && st.orbs.total >= 8 + st.helicoptersCleared * 8) {
+      st.helicopterActive = true;
+      injectWalkieLine(
+        "🚁 OUROBOROS APACHE GUNSHIP AHEAD (" +
+          (st.helicoptersCleared + 1) +
+          "/" +
+          st.helicoptersRequired +
+          ")! Watch incoming fire & lock Volt Seekers!"
+      );
+    }
+
+    awardMarrowBonus(info.pts * amt, info.ore * amt, info.pts * amt);
+    syncSectorHudBar("detroit");
+  }
+
+  function clearSyndicateHelicopter() {
+    const st = state.sectors.detroit;
+    const cfg = SECTOR_CONFIGS.detroit;
+    if (!st || !cfg) return;
+
+    st.helicopterActive = false;
+    st.helicoptersCleared += 1;
+    awardMarrowBonus(350, 18, 350);
+
+    if (st.helicoptersCleared >= st.helicoptersRequired) {
+      const boss = cfg.bosses[st.bossStageIdx % cfg.bosses.length];
+      if (window.RFLBridge && typeof window.RFLBridge.announceBoss === "function" && boss) {
+        window.RFLBridge.announceBoss("detroit", boss.id);
+      }
+      injectWalkieLine(boss ? boss.intro : "Syndicate gunships down—BOSS INBOUND ON WOODWARD!");
+    } else {
+      injectWalkieLine(
+        "💥 Syndicate Apache downed (" +
+          st.helicoptersCleared +
+          "/" +
+          st.helicoptersRequired +
+          ")! Keep weaving for orbs & push toward the boss!"
+      );
+    }
+    syncSectorHudBar("detroit");
+  }
+
+  function drawDetroitTierGlow(ctx, carPos, now) {
+    if (!ctx) return;
+    const st = getSectorState("detroit");
+    if (!st || st.carTier <= 1) return;
+    const ts = now || Date.now();
+    const canvasW = (ctx.canvas && ctx.canvas.width) || 360;
+    const canvasH = (ctx.canvas && ctx.canvas.height) || 260;
+    const cx = carPos && typeof carPos.x === "number" ? carPos.x : canvasW * 0.42;
+    const cy = carPos && typeof carPos.y === "number" ? carPos.y : canvasH * 0.78;
+    const pulse = 0.85 + 0.15 * Math.sin(ts * 0.015);
+    const tierStyle = getTierNeonStyle(st.carTier);
+
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    const grad = ctx.createRadialGradient(cx, cy, 4, cx, cy, 46 * pulse);
+    grad.addColorStop(0, tierStyle.glow);
+    grad.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 46 * pulse, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // =========================================================================
+  // [SECTION 2] WAKAN TRENCH SUB (DRILL RIGS, FORCE FIELDS & SUB BOSSES)
+  // =========================================================================
+  const WAKAN_CONFIG = {
+    id: "wakan",
+    radarUnit: "10 FATHOMS",
+    radarLabel: "⚠ FORCE-FIELD RIGS & MINI-SUBS AHEAD • NÉNAMBI & SYMBIOTE RIG",
+    interceptBtn: "Skiff Torp",
+    rescueBtn: "Cousin Extract",
+    formationOffsets: {
+      lead: {
+        primary: { dx: 0, dy: 0 },
+        fast: { dx: 54, dy: -42 },
+        heavy1: { dx: -24, dy: 48 },
+        heavy2: { dx: -24, dy: 48 }
+      },
+      side_by_side: {
+        primary: { dx: 0, dy: -16 },
+        fast: { dx: 48, dy: -32 },
+        heavy1: { dx: -24, dy: 38 },
+        heavy2: { dx: -24, dy: 38 }
+      },
+      surge: {
+        primary: { dx: 14, dy: 0 },
+        fast: { dx: 26, dy: -36 },
+        heavy1: { dx: 26, dy: 36 },
+        heavy2: { dx: 26, dy: 36 }
+      }
+    },
+    pilots: {
+      primary: {
+        id: "primary",
+        short: "Wakan Sub",
+        spriteKey: null,
+        steerStep: 0.075,
+        radio: "Wakan (Trench): 'Abyssal Sub & sonar barrier online—cracking rig force fields and mini-subs!'"
+      },
+      fast: {
+        id: "fast",
+        short: "Nénambi",
+        spriteKey: "nenambiCruiser",
+        steerStep: 0.095,
+        radio: "Nénambi Prime: 'Heavy resonance sub holding upper trench—torpedoes locked on rigs & mini-subs!'"
+      },
+      heavy1: {
+        id: "heavy1",
+        short: "Symbiote Rig",
+        spriteKey: "symbioteRig",
+        steerStep: 0.072,
+        radio: "Symbiote Prime (Sundiata): 'Heavy Relic Rig holding lower trench—single-hull lock, tractor beam ready!'"
+      },
+      heavy2: {
+        id: "heavy2",
+        short: "Symbiote Rig",
+        spriteKey: "symbioteRig",
+        steerStep: 0.072,
+        radio: "Symbiote Prime (Sundiata): 'Holding lower trench flank with full hull power!'"
+      }
+    },
+    bosses: [
+      { id: "dread_harmonic", name: "DREAD HARMONIC", pts: 2000, ore: 100, highThreat: true, intro: "Wakan (Trench): '3 Rigs & Droids cleared, 5 Rigs down! All 3 subs locking onto SYNDICATE BOSS: DREAD HARMONIC!'" },
+      { id: "chrono_lock", name: "CHRONO-LOCK", pts: 3500, ore: 180, highThreat: true, intro: "Nénambi Prime: 'Abyssal defenses breached! All 3 subs converging on SYNDICATE BOSS: CHRONO-LOCK!'" },
+      { id: "magma_weaver", name: "MAGMA-WEAVER", pts: 6000, ore: 350, highThreat: true, intro: "Wakan (Trench): 'DEEP TRENCH FINALE! All 3 subs engaging SYNDICATE BOSS: MAGMA-WEAVER Leviathan!'" }
+    ],
+    rescueCall: "Symbiote Prime: 'Tractor beam locked—we extracted you, cousin! Sending your damaged sub back to detonate on the rigs while nanobots rebuild it!'",
+    rescueDone: "Symbiote Prime: 'Your sub fell back and blew up the enemy rigs! Nanobots are rebuilding Wakan Sub as we push forward!'"
+  };
+
+  function recordWakanRigDestroyed(count) {
+    const st = state.sectors.wakan;
+    const cfg = SECTOR_CONFIGS.wakan;
+    if (!st || !cfg) return;
+
+    if (st.rigForceFieldActive && st.rigShieldHitsRemaining > 0) {
+      st.rigShieldHitsRemaining -= 1;
+      if (st.rigShieldHitsRemaining > 0) {
+        injectWalkieLine("🛡 Rig Force Field cracked (" + st.rigShieldHitsRemaining + " hit left)! Break shield to strike the drill rig!");
+        return;
+      }
+      st.rigForceFieldActive = false;
+      injectWalkieLine("⚡ Rig Force Field dropped! All 3 subs & mini-subs in range—destroy the drill rig!");
+    }
+
+    st.rigsDestroyed += Number(count || 1);
+    st.rigForceFieldActive = true;
+    st.rigShieldHitsRemaining = 2;
+
+    if (st.waveStage === "rigs_3" && st.rigsDestroyed >= st.rigsRequired) {
+      st.waveStage = "droid_swarm";
+      injectWalkieLine("🤖 3 Rigs down! Syndicate Droid Swarm & Mini-Subs in the trench—clear droids to unlock the next 5 Rigs!");
+    } else if (st.waveStage === "droid_swarm") {
+      st.droidsClearedForWave = true;
+      st.waveStage = "rigs_5";
+      st.rigsRequired = 5 + (st.lapNumber - 1) * 2;
+      st.rigsDestroyed = 0;
+      injectWalkieLine("🌊 Droids cleared! Now break force fields & destroy " + st.rigsRequired + " Seabed Drill Rigs!");
+    } else if (st.waveStage === "rigs_5" && st.rigsDestroyed >= st.rigsRequired) {
+      st.waveStage = "syndicate_boss";
+      const boss = cfg.bosses[st.bossStageIdx % cfg.bosses.length];
+      if (window.RFLBridge && typeof window.RFLBridge.announceBoss === "function" && boss) {
+        window.RFLBridge.announceBoss("wakan", boss.id);
+      }
+      injectWalkieLine(boss ? boss.intro : "SYNDICATE BOSS SHIP EMERGED! All 3 subs locking in to take it down!");
+    } else {
+      injectWalkieLine(
+        "Wakan (Trench): 'Rig destroyed (" +
+          st.rigsDestroyed +
+          "/" +
+          st.rigsRequired +
+          ")—watch mini-subs & trench lasers on the next rig!'"
+      );
+    }
+
+    awardMarrowBonus(150, 15, 150);
+    syncSectorHudBar("wakan");
+  }
+
+  // =========================================================================
+  // [SECTION 3] VANGUARD STAR FLEET (SPIRAL FLANK, DOUBLE HELIX & BLOODLINE BEAM)
+  // =========================================================================
+  const FLEET_CONFIG = {
+    id: "fleet",
+    radarUnit: "10 CLICKS",
+    radarLabel: "⚠ MINI-STARSHIPS AHEAD • SOVEREIGN MATRIARCH WING MANEUVERS ACTIVE",
+    interceptBtn: "Spiral Flank",
+    rescueBtn: "Amina Rescue",
+    formationOffsets: {
+      lead: {
+        primary: { dx: 0, dy: 0 },
+        fast: { dx: 54, dy: -34 },
+        heavy1: { dx: -28, dy: 42 },
+        heavy2: { dx: -28, dy: -42 }
+      },
+      side_by_side: {
+        primary: { dx: 4, dy: -20 },
+        fast: { dx: 46, dy: 0 },
+        heavy1: { dx: 4, dy: 22 },
+        heavy2: { dx: -26, dy: 0 }
+      },
+      surge: {
+        primary: { dx: 18, dy: 0 },
+        fast: { dx: 28, dy: -34 },
+        heavy1: { dx: 28, dy: 34 },
+        heavy2: { dx: 16, dy: -46 }
+      }
+    },
+    pilots: {
+      primary: {
+        id: "primary",
+        short: "Amina Flagship",
+        spriteKey: null,
+        steerStep: 0.075,
+        radio: "Amina Zazzau: 'Women's Vanguard wing in formation—clearing mini-starships before the big boss showdown!'"
+      },
+      fast: {
+        id: "fast",
+        short: "Zokito",
+        spriteKey: "zokitoStar",
+        steerStep: 0.095,
+        radio: "Zokito: 'Spinning out in a spiral flank—firing missiles across the mini-starship swarm!'"
+      },
+      heavy1: {
+        id: "heavy1",
+        short: "Amina Zazzau",
+        spriteKey: "aminaFlagship",
+        steerStep: 0.072,
+        radio: "Amina Zazzau: 'United bloodline locked in—Sovereign Matriarch Convergence primed for the big boss!'"
+      },
+      heavy2: {
+        id: "heavy2",
+        short: "Xochitl",
+        spriteKey: "xochitl",
+        steerStep: 0.074,
+        radio: "Xochitl: 'Shooting up to guard the line and cross-flank—united bloodline solar beam charging!'"
+      }
+    },
+    bosses: [
+      { id: "chrono_lock", name: "CHRONO-LOCK", pts: 2500, ore: 120, highThreat: true, intro: "Amina Zazzau: 'Mini-starships cleared! Big boss inbound—CHRONO-LOCK! Sovereign Matriarch Convergence ready!'" },
+      { id: "prism_ghost", name: "PRISM-GHOST", pts: 4500, ore: 220, highThreat: true, intro: "Zokito: 'Mini-squad swept! Big boss PRISM-GHOST on radar—lock wings for Sovereign Matriarch Convergence!'" },
+      { id: "dread_harmonic", name: "DREAD HARMONIC", pts: 7500, ore: 450, highThreat: true, intro: "Amina Zazzau: 'CITADEL BOSS SHOWDOWN! DREAD HARMONIC—unleash the SOVEREIGN MATRIARCH CONVERGENCE!'" }
+    ],
+    rescueCall: "Amina Zazzau: 'We extracted you, cousin! Sending your damaged ship into enemy raiders while nanobots rebuild it!'",
+    rescueDone: "Amina Zazzau: 'Flagship detonation wiped out nearby raiders! Nanobots rebuilding your ship!'"
+  };
+
+  function triggerFleetAerialManeuver(maneuverType) {
+    const st = state.sectors.fleet;
+    if (!st) return;
+    const now = Date.now();
+    const types = ["spiral_flank", "line_guard", "cross_pincer"];
+    const chosen =
+      maneuverType && types.indexOf(maneuverType) !== -1
+        ? maneuverType
+        : types[Math.floor(Math.random() * types.length)];
+
+    st.aerialManeuver = chosen;
+    st.aerialManeuverUntil = now + 2600;
+    st.miniStarshipsCleared += 2;
+
+    if (chosen === "spiral_flank") {
+      injectWalkieLine("🌀 SPIRAL FLANK BARRAGE! Wing ship spins left in a spiral firing missiles into mini-starships!");
+    } else if (chosen === "line_guard") {
+      injectWalkieLine("🛡 LINE-GUARD SURGE! Vanguard ship rockets up to intercept mini-starships & protect the line!");
+    } else {
+      injectWalkieLine("⚔ CROSS-WING PINCER! Zokito & Xochitl crisscross over the bow to sweep mini-starships!");
+    }
+
+    if (st.miniStarshipsCleared >= st.miniStarshipsRequired) {
+      st.bigBossReady = true;
+      const cfg = SECTOR_CONFIGS.fleet;
+      const boss = cfg.bosses[st.bossStageIdx % cfg.bosses.length];
+      injectWalkieLine(
+        "🚨 MINI-STARSHIPS CLEARED! BIG BOSS " +
+          (boss ? boss.name : "FLAGSHIP") +
+          " INCOMING—SOVEREIGN MATRIARCH CONVERGENCE READY!"
+      );
+    }
+
+    awardMarrowBonus(220, 12, 220);
+    syncSectorHudBar("fleet");
+  }
+
+  function executeWomenTrinityImpact(st) {
+    if (!st || st.trinityStrikeApplied) return;
+    st.trinityStrikeApplied = true;
+
+    st.miniStarshipsCleared = st.miniStarshipsRequired;
+    st.bigBossReady = true;
+
+    const candidates = [window.gameState, window.state, window.nexusState, window.RFLState];
+    for (let i = 0; i < candidates.length; i++) {
+      const g = candidates[i];
+      if (!g || typeof g !== "object") continue;
+
+      if (Array.isArray(g.enemies)) g.enemies.length = 0;
+      if (Array.isArray(g.raiders)) g.raiders.length = 0;
+      if (Array.isArray(g.fleetEnemies)) g.fleetEnemies.length = 0;
+
+      if (typeof g.bossHp === "number" && g.bossHp > 0) {
+        const max = typeof g.bossMaxHp === "number" ? g.bossMaxHp : g.bossHp;
+        g.bossHp = Math.max(0, Math.round(g.bossHp - max * 0.55));
+      }
+      if (g.boss && typeof g.boss.hp === "number" && g.boss.hp > 0) {
+        const bMax = typeof g.boss.maxHp === "number" ? g.boss.maxHp : g.boss.hp;
+        g.boss.hp = Math.max(0, Math.round(g.boss.hp - bMax * 0.55));
+      }
+    }
+
+    try {
+      const enemyBars = document.querySelectorAll(".bar-fill-enemy, [id*='enemy-hp'], [id*='boss-hp']");
+      for (let i = 0; i < enemyBars.length; i++) {
+        const bar = enemyBars[i];
+        const curPct = parseFloat(bar.style.width) || 100;
+        const nextPct = Math.max(0, curPct - 55);
+        bar.style.width = nextPct + "%";
+      }
+    } catch (e) {}
+  }
+
+  function drawFleetMatriarchSolar(ctx, fleetShips, targetPos, now) {
+    if (!ctx) return;
+    const ts = now || Date.now();
+    const st = getSectorState("fleet");
+    if (!st || !st.solarWipeoutActive) return;
+
+    if (Array.isArray(fleetShips) && fleetShips.length > 0) {
+      state.lastKnownShips = fleetShips;
+    }
+    if (targetPos && typeof targetPos.x === "number") {
+      state.lastKnownTarget = targetPos;
+    }
+
+    if (ts % 250 < 35) {
+      setFleetIntercomAndBanner(
+        "✦ SOVEREIGN MATRIARCH CONVERGENCE! Amina Zazzau, Zokito & Xochitl unite their bloodline frequencies into a Solar Vanguard Beam!"
+      );
+    }
+
+    const duration = 4500;
+    const remaining = Math.max(0, st.trinitySolarUntil - ts);
+    const progress = 1 - Math.min(1, remaining / duration);
+    const pulse = 0.86 + 0.22 * Math.sin(ts * 0.024);
+
+    const canvasW = (ctx.canvas && ctx.canvas.width) || 360;
+    const canvasH = (ctx.canvas && ctx.canvas.height) || 260;
+
+    const offsets = getFormationOffsets("fleet");
+    const baseX = canvasW * 0.5;
+    const baseY = canvasH * 0.74;
+
+    const ships =
+      Array.isArray(fleetShips) && fleetShips.length > 0
+        ? fleetShips
+        : state.lastKnownShips || [
+            { x: baseX + offsets.fast.dx * 1.5, y: baseY },
+            { x: baseX + offsets.primary.dx, y: baseY - 12 },
+            { x: baseX + offsets.heavy1.dx * 1.5, y: baseY }
+          ];
+
+    const avgX =
+      ships.reduce(function (sum, s) {
+        return sum + (typeof s.x === "number" ? s.x : baseX);
+      }, 0) / ships.length;
+
+    const minY = Math.min.apply(
+      null,
+      ships.map(function (s) {
+        return typeof s.y === "number" ? s.y : baseY;
+      })
+    );
+
+    const coreX = avgX;
+    const coreY = Math.max(54, minY - 50);
+    const sweepOffset = Math.sin(ts * 0.01) * (canvasW * 0.12);
+    const activeTarget = targetPos || state.lastKnownTarget;
+    const goalX =
+      activeTarget && typeof activeTarget.x === "number"
+        ? activeTarget.x
+        : Math.max(40, Math.min(canvasW - 40, canvasW * 0.5 + sweepOffset));
+    const goalY =
+      activeTarget && typeof activeTarget.y === "number"
+        ? activeTarget.y
+        : Math.max(36, canvasH * 0.23);
+
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+
+    const minX = Math.min.apply(null, ships.map(s => s.x)) - 26;
+    const maxX = Math.max.apply(null, ships.map(s => s.x)) + 26;
+    const midX = (minX + maxX) / 2;
+    const auraRx = Math.max(78, (maxX - minX) * 0.55 * pulse);
+    const auraRy = 34 * pulse;
+
+    const unityGlow = ctx.createRadialGradient(midX, minY, 8, midX, minY, auraRx);
+    unityGlow.addColorStop(0, "rgba(254, 240, 138, 0.34)");
+    unityGlow.addColorStop(0.65, "rgba(212, 175, 55, 0.2)");
+    unityGlow.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = unityGlow;
+    ctx.beginPath();
+    ctx.ellipse(midX, minY, auraRx, auraRy, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    const accents = ["rgba(251, 191, 36, 0.95)", "rgba(56, 189, 248, 0.92)", "rgba(244, 114, 182, 0.92)"];
+    ships.forEach(function (ship, idx) {
+      const sx = typeof ship.x === "number" ? ship.x : coreX;
+      const sy = (typeof ship.y === "number" ? ship.y : minY) - 10;
+      const dx = coreX - sx;
+      const dy = coreY - sy;
+      const dist = Math.hypot(dx, dy) || 1;
+      const nx = -dy / dist;
+      const ny = dx / dist;
+      const steps = 12;
+
+      for (let strand = 0; strand < 2; strand++) {
+        const phase = strand * Math.PI;
+        ctx.strokeStyle = strand === 0 ? "#fef08a" : accents[idx % accents.length];
+        ctx.lineWidth = (strand === 0 ? 3 : 2.2) * pulse;
+        ctx.beginPath();
+        for (let s = 0; s <= steps; s++) {
+          const t = s / steps;
+          const wave = Math.sin(t * Math.PI * 3 + ts * 0.018 + phase) * 6 * Math.sin(t * Math.PI);
+          const px = sx + dx * t + nx * wave;
+          const py = sy + dy * t + ny * wave;
+          if (s === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+      }
+    });
+
+    const orbRadius = (18 + Math.min(1, progress * 1.5) * 14) * pulse;
+    const orbGrad = ctx.createRadialGradient(coreX, coreY, 2, coreX, coreY, orbRadius * 2);
+    orbGrad.addColorStop(0, "rgba(255, 255, 255, 1)");
+    orbGrad.addColorStop(0.4, "rgba(254, 240, 138, 0.95)");
+    orbGrad.addColorStop(0.8, "rgba(212, 175, 55, 0.65)");
+    orbGrad.addColorStop(1, "rgba(245, 158, 11, 0)");
+    ctx.fillStyle = orbGrad;
+    ctx.beginPath();
+    ctx.arc(coreX, coreY, orbRadius * 2, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.font = "900 10px monospace";
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#fef08a";
+    ctx.fillText("✦ UNIFY ✦", coreX, coreY - 20);
+
+    if (progress > 0.08) {
+      const beamWidth = (24 + Math.sin(ts * 0.045) * 6) * pulse;
+      ctx.strokeStyle = "rgba(212, 175, 55, 0.92)";
+      ctx.lineWidth = beamWidth;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(coreX, coreY);
+      ctx.lineTo(goalX, goalY);
+      ctx.stroke();
+
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.96)";
+      ctx.lineWidth = beamWidth * 0.36;
+      ctx.beginPath();
+      ctx.moveTo(coreX, coreY);
+      ctx.lineTo(goalX, goalY);
+      ctx.stroke();
+    }
+
+    if (progress > 0.25) {
+      const blastP = (progress - 0.25) / 0.75;
+      const blastRadius = 22 + blastP * 95;
+      const alpha = Math.max(0, 1 - blastP);
+      const blastGrad = ctx.createRadialGradient(goalX, goalY, 4, goalX, goalY, blastRadius);
+      blastGrad.addColorStop(0, "rgba(255, 255, 255, " + alpha + ")");
+      blastGrad.addColorStop(0.5, "rgba(254, 240, 138, " + alpha * 0.8 + ")");
+      blastGrad.addColorStop(1, "rgba(212, 175, 55, 0)");
+      ctx.fillStyle = blastGrad;
+      ctx.beginPath();
+      ctx.arc(goalX, goalY, blastRadius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
+  // =========================================================================
+  // [SECTION 4] SHARED SQUAD, SURGE, RESCUE, GAUNTLET & HUD LOOP
+  // =========================================================================
+  const SECTOR_CONFIGS = {
+    detroit: DETROIT_CONFIG,
+    wakan: WAKAN_CONFIG,
+    fleet: FLEET_CONFIG
   };
 
   function createSectorState(secId) {
@@ -501,125 +913,6 @@
     syncSectorHudBar(sec);
   }
 
-  function recordGridOrb(colorKey, count) {
-    const st = state.sectors.detroit;
-    if (!st) return;
-    const key = colorKey === "lightBlue" || colorKey === "gold" ? colorKey : "yellow";
-    const info = ORB_VALUES[key];
-    const amt = Math.max(1, Number(count || 1));
-
-    st.orbs[key] += amt;
-    st.orbs.total += amt;
-    st.orbs.upgradeMeter += info.charge * amt;
-
-    const prevCarTier = st.carTier;
-    const prevWeaponTier = st.weaponTier;
-
-    if (st.orbs.upgradeMeter >= 220 || st.orbs.total >= 36) {
-      st.carTier = 3;
-      st.weaponTier = Math.max(st.weaponTier, 3);
-    } else if (st.orbs.upgradeMeter >= 100 || st.orbs.total >= 16) {
-      st.carTier = 2;
-      st.weaponTier = Math.max(st.weaponTier, 2);
-    }
-
-    if (st.carTier > prevCarTier || st.weaponTier > prevWeaponTier) {
-      const neon = getTierNeonStyle(st.carTier);
-      const wpn = WEAPON_STAGES[st.weaponTier] || WEAPON_STAGES[1];
-      injectWalkieLine(
-        "⚡ 313 UPGRADE UNLOCKED! Car glow: " +
-          neon.name +
-          " | Weapon: " +
-          wpn.name +
-          " (" +
-          st.orbs.total +
-          " orbs collected)!"
-      );
-    } else if (key === "gold") {
-      injectWalkieLine("✨ GOLD ORB SNATCHED! High-risk weave paid off—Marrow & Tier meter surged!");
-    } else if (key === "lightBlue") {
-      injectWalkieLine("🔷 LIGHT-BLUE ORB! Volt & Seeker charge boosted for upcoming Syndicate Apache choppers!");
-    }
-
-    if (!st.helicopterActive && st.helicoptersCleared < st.helicoptersRequired && st.orbs.total >= 8 + st.helicoptersCleared * 8) {
-      st.helicopterActive = true;
-      injectWalkieLine(
-        "🚁 OUROBOROS APACHE GUNSHIP AHEAD (" +
-          (st.helicoptersCleared + 1) +
-          "/" +
-          st.helicoptersRequired +
-          ")! Watch incoming fire & lock Volt Seekers!"
-      );
-    }
-
-    awardMarrowBonus(info.pts * amt, info.ore * amt, info.pts * amt);
-    syncSectorHudBar("detroit");
-  }
-
-  function clearSyndicateHelicopter() {
-    const st = state.sectors.detroit;
-    const cfg = SECTOR_CONFIGS.detroit;
-    if (!st || !cfg) return;
-
-    st.helicopterActive = false;
-    st.helicoptersCleared += 1;
-    awardMarrowBonus(350, 18, 350);
-
-    if (st.helicoptersCleared >= st.helicoptersRequired) {
-      const boss = cfg.bosses[st.bossStageIdx % cfg.bosses.length];
-      if (window.RFLBridge && typeof window.RFLBridge.announceBoss === "function" && boss) {
-        window.RFLBridge.announceBoss("detroit", boss.id);
-      }
-      injectWalkieLine(boss ? boss.intro : "Syndicate gunships down—BOSS INBOUND ON WOODWARD!");
-    } else {
-      injectWalkieLine(
-        "💥 Syndicate Apache downed (" +
-          st.helicoptersCleared +
-          "/" +
-          st.helicoptersRequired +
-          ")! Keep weaving for orbs & push toward the boss!"
-      );
-    }
-    syncSectorHudBar("detroit");
-  }
-
-  function triggerFleetAerialManeuver(maneuverType) {
-    const st = state.sectors.fleet;
-    if (!st) return;
-    const now = Date.now();
-    const types = ["spiral_flank", "line_guard", "cross_pincer"];
-    const chosen =
-      maneuverType && types.indexOf(maneuverType) !== -1
-        ? maneuverType
-        : types[Math.floor(Math.random() * types.length)];
-
-    st.aerialManeuver = chosen;
-    st.aerialManeuverUntil = now + 2600;
-    st.miniStarshipsCleared += 2;
-
-    if (chosen === "spiral_flank") {
-      injectWalkieLine("🌀 SPIRAL FLANK BARRAGE! Wing ship spins left in a spiral firing missiles into mini-starships!");
-    } else if (chosen === "line_guard") {
-      injectWalkieLine("🛡 LINE-GUARD SURGE! Vanguard ship rockets up to intercept mini-starships & protect the line!");
-    } else {
-      injectWalkieLine("⚔ CROSS-WING PINCER! Zokito & Xochitl crisscross over the bow to sweep mini-starships!");
-    }
-
-    if (st.miniStarshipsCleared >= st.miniStarshipsRequired) {
-      st.bigBossReady = true;
-      const cfg = SECTOR_CONFIGS.fleet;
-      const boss = cfg.bosses[st.bossStageIdx % cfg.bosses.length];
-      injectWalkieLine(
-        "🚨 MINI-STARSHIPS CLEARED! BIG BOSS " +
-          (boss ? boss.name : "FLAGSHIP") +
-          " INCOMING—SOVEREIGN MATRIARCH CONVERGENCE READY!"
-      );
-    }
-
-    awardMarrowBonus(220, 12, 220);
-    syncSectorHudBar("fleet");
-  }
-
   function toggleDogfightFormation(sectorId) {
     const sec = sectorId || state.activeSector || "fleet";
     const st = state.sectors[sec];
@@ -632,43 +925,6 @@
       injectWalkieLine("🎯 Point Formation: Lead craft pushing ahead while wingmen flank!");
     }
     syncSectorHudBar(sec);
-  }
-
-  function executeWomenTrinityImpact(st) {
-    if (!st || st.trinityStrikeApplied) return;
-    st.trinityStrikeApplied = true;
-
-    st.miniStarshipsCleared = st.miniStarshipsRequired;
-    st.bigBossReady = true;
-
-    const candidates = [window.gameState, window.state, window.nexusState, window.RFLState];
-    for (let i = 0; i < candidates.length; i++) {
-      const g = candidates[i];
-      if (!g || typeof g !== "object") continue;
-
-      if (Array.isArray(g.enemies)) g.enemies.length = 0;
-      if (Array.isArray(g.raiders)) g.raiders.length = 0;
-      if (Array.isArray(g.fleetEnemies)) g.fleetEnemies.length = 0;
-
-      if (typeof g.bossHp === "number" && g.bossHp > 0) {
-        const max = typeof g.bossMaxHp === "number" ? g.bossMaxHp : g.bossHp;
-        g.bossHp = Math.max(0, Math.round(g.bossHp - max * 0.55));
-      }
-      if (g.boss && typeof g.boss.hp === "number" && g.boss.hp > 0) {
-        const bMax = typeof g.boss.maxHp === "number" ? g.boss.maxHp : g.boss.hp;
-        g.boss.hp = Math.max(0, Math.round(g.boss.hp - bMax * 0.55));
-      }
-    }
-
-    try {
-      const enemyBars = document.querySelectorAll(".bar-fill-enemy, [id*='enemy-hp'], [id*='boss-hp']");
-      for (let i = 0; i < enemyBars.length; i++) {
-        const bar = enemyBars[i];
-        const curPct = parseFloat(bar.style.width) || 100;
-        const nextPct = Math.max(0, curPct - 55);
-        bar.style.width = nextPct + "%";
-      }
-    } catch (e) {}
   }
 
   function triggerCompanionSurge(sectorId) {
@@ -743,197 +999,6 @@
       ctx.lineTo(endX, yEnd);
       ctx.stroke();
     }
-    ctx.restore();
-  }
-
-  function drawFleetMatriarchSolar(ctx, fleetShips, targetPos, now) {
-    if (!ctx) return;
-    const ts = now || Date.now();
-    const st = getSectorState("fleet");
-    if (!st || !st.solarWipeoutActive) return;
-
-    if (Array.isArray(fleetShips) && fleetShips.length > 0) {
-      state.lastKnownShips = fleetShips;
-    }
-    if (targetPos && typeof targetPos.x === "number") {
-      state.lastKnownTarget = targetPos;
-    }
-
-    if (ts % 250 < 35) {
-      setFleetIntercomAndBanner(
-        "✦ SOVEREIGN MATRIARCH CONVERGENCE! Amina Zazzau, Zokito & Xochitl unite their bloodline frequencies into a Solar Vanguard Beam!"
-      );
-    }
-
-    const duration = 4500;
-    const remaining = Math.max(0, st.trinitySolarUntil - ts);
-    const progress = 1 - Math.min(1, remaining / duration);
-    const pulse = 0.86 + 0.22 * Math.sin(ts * 0.024);
-
-    const canvasW = (ctx.canvas && ctx.canvas.width) || 360;
-    const canvasH = (ctx.canvas && ctx.canvas.height) || 260;
-
-    const offsets = getFormationOffsets("fleet");
-    const baseX = canvasW * 0.5;
-    const baseY = canvasH * 0.74;
-
-    const ships =
-      Array.isArray(fleetShips) && fleetShips.length > 0
-        ? fleetShips
-        : state.lastKnownShips || [
-            { x: baseX + offsets.fast.dx * 1.5, y: baseY },
-            { x: baseX + offsets.primary.dx, y: baseY - 12 },
-            { x: baseX + offsets.heavy1.dx * 1.5, y: baseY }
-          ];
-
-    const avgX =
-      ships.reduce(function (sum, s) {
-        return sum + (typeof s.x === "number" ? s.x : baseX);
-      }, 0) / ships.length;
-
-    const minY = Math.min.apply(
-      null,
-      ships.map(function (s) {
-        return typeof s.y === "number" ? s.y : baseY;
-      })
-    );
-
-    const coreX = avgX;
-    const coreY = Math.max(54, minY - 50);
-    const sweepOffset = Math.sin(ts * 0.01) * (canvasW * 0.12);
-    const activeTarget = targetPos || state.lastKnownTarget;
-    const goalX =
-      activeTarget && typeof activeTarget.x === "number"
-        ? activeTarget.x
-        : Math.max(40, Math.min(canvasW - 40, canvasW * 0.5 + sweepOffset));
-    const goalY =
-      activeTarget && typeof activeTarget.y === "number"
-        ? activeTarget.y
-        : Math.max(36, canvasH * 0.23);
-
-    ctx.save();
-    ctx.globalCompositeOperation = "lighter";
-
-    // 1. Shared family aura across all 3 ships
-    const minX = Math.min.apply(null, ships.map(s => s.x)) - 26;
-    const maxX = Math.max.apply(null, ships.map(s => s.x)) + 26;
-    const midX = (minX + maxX) / 2;
-    const auraRx = Math.max(78, (maxX - minX) * 0.55 * pulse);
-    const auraRy = 34 * pulse;
-
-    const unityGlow = ctx.createRadialGradient(midX, minY, 8, midX, minY, auraRx);
-    unityGlow.addColorStop(0, "rgba(254, 240, 138, 0.34)");
-    unityGlow.addColorStop(0.65, "rgba(212, 175, 55, 0.2)");
-    unityGlow.addColorStop(1, "rgba(0, 0, 0, 0)");
-    ctx.fillStyle = unityGlow;
-    ctx.beginPath();
-    ctx.ellipse(midX, minY, auraRx, auraRy, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // 2. Double-helix family strands linking the 3 ships into the core
-    const accents = ["rgba(251, 191, 36, 0.95)", "rgba(56, 189, 248, 0.92)", "rgba(244, 114, 182, 0.92)"];
-    ships.forEach(function (ship, idx) {
-      const sx = typeof ship.x === "number" ? ship.x : coreX;
-      const sy = (typeof ship.y === "number" ? ship.y : minY) - 10;
-      const dx = coreX - sx;
-      const dy = coreY - sy;
-      const dist = Math.hypot(dx, dy) || 1;
-      const nx = -dy / dist;
-      const ny = dx / dist;
-      const steps = 12;
-
-      for (let strand = 0; strand < 2; strand++) {
-        const phase = strand * Math.PI;
-        ctx.strokeStyle = strand === 0 ? "#fef08a" : accents[idx % accents.length];
-        ctx.lineWidth = (strand === 0 ? 3 : 2.2) * pulse;
-        ctx.beginPath();
-        for (let s = 0; s <= steps; s++) {
-          const t = s / steps;
-          const wave = Math.sin(t * Math.PI * 3 + ts * 0.018 + phase) * 6 * Math.sin(t * Math.PI);
-          const px = sx + dx * t + nx * wave;
-          const py = sy + dy * t + ny * wave;
-          if (s === 0) ctx.moveTo(px, py);
-          else ctx.lineTo(px, py);
-        }
-        ctx.stroke();
-      }
-    });
-
-    // 3. Convergence orb + UNIFY label
-    const orbRadius = (18 + Math.min(1, progress * 1.5) * 14) * pulse;
-    const orbGrad = ctx.createRadialGradient(coreX, coreY, 2, coreX, coreY, orbRadius * 2);
-    orbGrad.addColorStop(0, "rgba(255, 255, 255, 1)");
-    orbGrad.addColorStop(0.4, "rgba(254, 240, 138, 0.95)");
-    orbGrad.addColorStop(0.8, "rgba(212, 175, 55, 0.65)");
-    orbGrad.addColorStop(1, "rgba(245, 158, 11, 0)");
-    ctx.fillStyle = orbGrad;
-    ctx.beginPath();
-    ctx.arc(coreX, coreY, orbRadius * 2, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.font = "900 10px monospace";
-    ctx.textAlign = "center";
-    ctx.fillStyle = "#fef08a";
-    ctx.fillText("✦ UNIFY ✦", coreX, coreY - 20);
-
-    // 4. United Bloodline Solar Beam
-    if (progress > 0.08) {
-      const beamWidth = (24 + Math.sin(ts * 0.045) * 6) * pulse;
-      ctx.strokeStyle = "rgba(212, 175, 55, 0.92)";
-      ctx.lineWidth = beamWidth;
-      ctx.lineCap = "round";
-      ctx.beginPath();
-      ctx.moveTo(coreX, coreY);
-      ctx.lineTo(goalX, goalY);
-      ctx.stroke();
-
-      ctx.strokeStyle = "rgba(255, 255, 255, 0.96)";
-      ctx.lineWidth = beamWidth * 0.36;
-      ctx.beginPath();
-      ctx.moveTo(coreX, coreY);
-      ctx.lineTo(goalX, goalY);
-      ctx.stroke();
-    }
-
-    // 5. Impact wave
-    if (progress > 0.25) {
-      const blastP = (progress - 0.25) / 0.75;
-      const blastRadius = 22 + blastP * 95;
-      const alpha = Math.max(0, 1 - blastP);
-      const blastGrad = ctx.createRadialGradient(goalX, goalY, 4, goalX, goalY, blastRadius);
-      blastGrad.addColorStop(0, "rgba(255, 255, 255, " + alpha + ")");
-      blastGrad.addColorStop(0.5, "rgba(254, 240, 138, " + alpha * 0.8 + ")");
-      blastGrad.addColorStop(1, "rgba(212, 175, 55, 0)");
-      ctx.fillStyle = blastGrad;
-      ctx.beginPath();
-      ctx.arc(goalX, goalY, blastRadius, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    ctx.restore();
-  }
-
-  function drawDetroitTierGlow(ctx, carPos, now) {
-    if (!ctx) return;
-    const st = getSectorState("detroit");
-    if (!st || st.carTier <= 1) return;
-    const ts = now || Date.now();
-    const canvasW = (ctx.canvas && ctx.canvas.width) || 360;
-    const canvasH = (ctx.canvas && ctx.canvas.height) || 260;
-    const cx = carPos && typeof carPos.x === "number" ? carPos.x : canvasW * 0.42;
-    const cy = carPos && typeof carPos.y === "number" ? carPos.y : canvasH * 0.78;
-    const pulse = 0.85 + 0.15 * Math.sin(ts * 0.015);
-    const tierStyle = getTierNeonStyle(st.carTier);
-
-    ctx.save();
-    ctx.globalCompositeOperation = "lighter";
-    const grad = ctx.createRadialGradient(cx, cy, 4, cx, cy, 46 * pulse);
-    grad.addColorStop(0, tierStyle.glow);
-    grad.addColorStop(1, "rgba(0, 0, 0, 0)");
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.arc(cx, cy, 46 * pulse, 0, Math.PI * 2);
-    ctx.fill();
     ctx.restore();
   }
 
@@ -1025,55 +1090,6 @@
         }
       }
     } catch (e) {}
-  }
-
-  function recordWakanRigDestroyed(count) {
-    const st = state.sectors.wakan;
-    const cfg = SECTOR_CONFIGS.wakan;
-    if (!st || !cfg) return;
-
-    if (st.rigForceFieldActive && st.rigShieldHitsRemaining > 0) {
-      st.rigShieldHitsRemaining -= 1;
-      if (st.rigShieldHitsRemaining > 0) {
-        injectWalkieLine("🛡 Rig Force Field cracked (" + st.rigShieldHitsRemaining + " hit left)! Break shield to strike the drill rig!");
-        return;
-      }
-      st.rigForceFieldActive = false;
-      injectWalkieLine("⚡ Rig Force Field dropped! All 3 subs & mini-subs in range—destroy the drill rig!");
-    }
-
-    st.rigsDestroyed += Number(count || 1);
-    st.rigForceFieldActive = true;
-    st.rigShieldHitsRemaining = 2;
-
-    if (st.waveStage === "rigs_3" && st.rigsDestroyed >= st.rigsRequired) {
-      st.waveStage = "droid_swarm";
-      injectWalkieLine("🤖 3 Rigs down! Syndicate Droid Swarm & Mini-Subs in the trench—clear droids to unlock the next 5 Rigs!");
-    } else if (st.waveStage === "droid_swarm") {
-      st.droidsClearedForWave = true;
-      st.waveStage = "rigs_5";
-      st.rigsRequired = 5 + (st.lapNumber - 1) * 2;
-      st.rigsDestroyed = 0;
-      injectWalkieLine("🌊 Droids cleared! Now break force fields & destroy " + st.rigsRequired + " Seabed Drill Rigs!");
-    } else if (st.waveStage === "rigs_5" && st.rigsDestroyed >= st.rigsRequired) {
-      st.waveStage = "syndicate_boss";
-      const boss = cfg.bosses[st.bossStageIdx % cfg.bosses.length];
-      if (window.RFLBridge && typeof window.RFLBridge.announceBoss === "function" && boss) {
-        window.RFLBridge.announceBoss("wakan", boss.id);
-      }
-      injectWalkieLine(boss ? boss.intro : "SYNDICATE BOSS SHIP EMERGED! All 3 subs locking in to take it down!");
-    } else {
-      injectWalkieLine(
-        "Wakan (Trench): 'Rig destroyed (" +
-          st.rigsDestroyed +
-          "/" +
-          st.rigsRequired +
-          ")—watch mini-subs & trench lasers on the next rig!'"
-      );
-    }
-
-    awardMarrowBonus(150, 15, 150);
-    syncSectorHudBar("wakan");
   }
 
   function setLeadPilot(sectorId, pilotKey) {
