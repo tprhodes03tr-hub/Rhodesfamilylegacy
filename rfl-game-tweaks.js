@@ -1,8 +1,8 @@
 (function initRFLGameTweaks() {
   "use strict";
 
-  const TWEAKS_VERSION = "4.7.1";
-  const SPRITE_RETRY_TAG = "?v=20261204p";
+  const TWEAKS_VERSION = "4.8.0";
+  const SPRITE_RETRY_TAG = "?v=20261205a";
   const GAUNTLET_STORAGE_KEY = "rfl_weekend_gauntlet_v1";
 
   const SPRITE_FILES = {
@@ -172,8 +172,8 @@
         },
         surge: {
           primary: { dx: 18, dy: 0 },
-          fast: { dx: 28, dy: -28 },
-          heavy1: { dx: 28, dy: 28 },
+          fast: { dx: 28, dy: -34 },
+          heavy1: { dx: 28, dy: 34 },
           heavy2: { dx: 16, dy: -46 }
         }
       },
@@ -234,6 +234,7 @@
       formationMode: "lead",
       companionSurgeUntil: 0,
       trinitySolarUntil: 0,
+      trinityStrikeApplied: false,
       weaponOverdriveUntil: 0,
       missileBarrageActive: false,
       solarWipeoutActive: false,
@@ -302,7 +303,9 @@
     },
     sprites: {},
     solarOverlayWired: false,
-    matchedSurgeLabel: null
+    matchedSurgeLabel: null,
+    lastKnownShips: null,
+    lastKnownTarget: null
   };
 
   function getRootPrefix() {
@@ -386,7 +389,8 @@
             t.indexOf("COMPANION SURGE") !== -1 ||
             t.indexOf("missile barrage") !== -1 ||
             t.indexOf("SOS Relay & Intercom") !== -1 ||
-            t.indexOf("TRINITY") !== -1
+            t.indexOf("TRINITY") !== -1 ||
+            t.indexOf("MATRIARCH") !== -1
           ) {
             el.textContent = trinityText;
           }
@@ -408,6 +412,7 @@
       bodyText.indexOf("ORBITAL RELAY STATION") !== -1 ||
       bodyText.indexOf("CRIMSON STAR CLUSTER") !== -1 ||
       bodyText.indexOf("STAR FLEET") !== -1 ||
+      bodyText.indexOf("STARFLEET") !== -1 ||
       bodyText.indexOf("BANK LEFT") !== -1
     ) {
       return "fleet";
@@ -437,6 +442,9 @@
     st.tractorBeamActive = st.tractorBeamUntil > now;
     st.missileBarrageActive = st.companionSurgeUntil > now;
     st.solarWipeoutActive = st.trinitySolarUntil > now;
+    if (!st.solarWipeoutActive) {
+      st.trinityStrikeApplied = false;
+    }
     if (st.aerialManeuverUntil <= now) {
       st.aerialManeuver = "idle";
     }
@@ -623,8 +631,51 @@
     syncSectorHudBar(sec);
   }
 
+  // Applies real combat damage/wipeout to the active Star Fleet host state
+  function executeWomenTrinityImpact(st) {
+    if (!st || st.trinityStrikeApplied) return;
+    st.trinityStrikeApplied = true;
+
+    st.miniStarshipsCleared = st.miniStarshipsRequired;
+    st.bigBossReady = true;
+
+    // Hook into common global game state objects in Games.html if present
+    const candidates = [window.gameState, window.state, window.nexusState, window.RFLState];
+    for (let i = 0; i < candidates.length; i++) {
+      const g = candidates[i];
+      if (!g || typeof g !== "object") continue;
+
+      // Clear active mini-ships / raiders
+      if (Array.isArray(g.enemies)) g.enemies.length = 0;
+      if (Array.isArray(g.raiders)) g.raiders.length = 0;
+      if (Array.isArray(g.fleetEnemies)) g.fleetEnemies.length = 0;
+
+      // Drain 60% of boss HP (per Lore & Roadmap spec)
+      if (typeof g.bossHp === "number" && g.bossHp > 0) {
+        const max = typeof g.bossMaxHp === "number" ? g.bossMaxHp : g.bossHp;
+        g.bossHp = Math.max(0, Math.round(g.bossHp - max * 0.6));
+      }
+      if (g.boss && typeof g.boss.hp === "number" && g.boss.hp > 0) {
+        const bMax = typeof g.boss.maxHp === "number" ? g.boss.maxHp : g.boss.hp;
+        g.boss.hp = Math.max(0, Math.round(g.boss.hp - bMax * 0.6));
+      }
+    }
+
+    // Also update DOM enemy/boss HP bar if rendered in HTML
+    try {
+      const enemyBars = document.querySelectorAll(".bar-fill-enemy, [id*='enemy-hp'], [id*='boss-hp']");
+      for (let i = 0; i < enemyBars.length; i++) {
+        const bar = enemyBars[i];
+        const curPct = parseFloat(bar.style.width) || 100;
+        const nextPct = Math.max(0, curPct - 60);
+        bar.style.width = nextPct + "%";
+      }
+    } catch (e) {}
+  }
+
   function triggerCompanionSurge(sectorId) {
-    const sec = sectorId || (detectSectorFromPageText() === "fleet" ? "fleet" : state.activeSector) || "fleet";
+    const detected = detectSectorFromPageText();
+    const sec = sectorId || (detected === "fleet" ? "fleet" : state.activeSector) || "fleet";
     const st = state.sectors[sec];
     if (!st) return;
 
@@ -641,15 +692,17 @@
     st.weaponOverdriveUntil = now + 4500;
     st.missileBarrageActive = true;
     st.solarWipeoutActive = true;
+    st.trinityStrikeApplied = false;
 
-    const surgeTitle = state.matchedSurgeLabel || "TRINITY SURGE";
+    const surgeTitle = state.matchedSurgeLabel || "WOMEN'S TRINITY SURGE";
 
     if (sec === "fleet") {
       state.activeSector = "fleet";
+      executeWomenTrinityImpact(st);
       const msg =
         "☀️ " +
         surgeTitle +
-        "! Amina Zazzau, Zokito & Xochitl locking wings with upgraded weapons to wipe out the enemy ship!";
+        "! Amina Zazzau, Zokito & Xochitl lock wings—Solar Lion Convergence beam obliterating enemy ships!";
       setFleetIntercomAndBanner(msg);
     } else if (sec === "wakan") {
       injectWalkieLine("🌊 3-SUB TRENCH SURGE! Wakan Sub, Nénambi & Symbiote Rig locking onto rigs & mini-subs!");
@@ -677,7 +730,7 @@
     const originY = canvasH * 0.72;
     const streamCount = overdrive ? Math.max(stage.streams, 4) : stage.streams;
     const spread = overdrive ? Math.max(stage.spread, 32) : stage.spread;
-    const travel = ((now % stage.fireRateMs) / stage.fireRateMs);
+    const travel = (now % stage.fireRateMs) / stage.fireRateMs;
 
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
@@ -705,87 +758,109 @@
     const st = getSectorState("fleet");
     if (!st || !st.solarWipeoutActive) return;
 
-    const surgeTitle = state.matchedSurgeLabel || "TRINITY SURGE";
-    if (ts % 450 < 40) {
+    if (Array.isArray(fleetShips) && fleetShips.length > 0) {
+      state.lastKnownShips = fleetShips;
+    }
+    if (targetPos && typeof targetPos.x === "number") {
+      state.lastKnownTarget = targetPos;
+    }
+
+    const surgeTitle = state.matchedSurgeLabel || "WOMEN'S TRINITY SURGE";
+    if (ts % 300 < 35) {
       setFleetIntercomAndBanner(
-        "☀️ " + surgeTitle + "! Amina Zazzau, Zokito & Xochitl channeling sovereign solar annihilation!"
+        "☀️ " + surgeTitle + "! Amina Zazzau, Zokito & Xochitl channeling Solar Lion Convergence!"
       );
     }
 
     const duration = 4500;
     const remaining = Math.max(0, st.trinitySolarUntil - ts);
     const progress = 1 - Math.min(1, remaining / duration);
-    const pulse = 0.85 + 0.25 * Math.sin(ts * 0.028);
+    const pulse = 0.88 + 0.24 * Math.sin(ts * 0.032);
 
     const canvasW = (ctx.canvas && ctx.canvas.width) || 360;
     const canvasH = (ctx.canvas && ctx.canvas.height) || 260;
 
+    // Pull live formation offsets so the 3 convergence beams lock onto Amina, Zokito, and Xochitl
+    const offsets = getFormationOffsets("fleet");
+    const baseX = canvasW * 0.5;
+    const baseY = canvasH * 0.76;
+
     const ships =
       Array.isArray(fleetShips) && fleetShips.length > 0
         ? fleetShips
-        : [
-            { x: canvasW * 0.35, y: canvasH * 0.76 },
-            { x: canvasW * 0.50, y: canvasH * 0.74 },
-            { x: canvasW * 0.65, y: canvasH * 0.76 }
+        : state.lastKnownShips || [
+            { x: baseX + offsets.fast.dx * 1.6, y: baseY + offsets.fast.dy * 0.4 },
+            { x: baseX + offsets.primary.dx, y: baseY + offsets.primary.dy },
+            { x: baseX + offsets.heavy1.dx * 1.6, y: baseY + offsets.heavy1.dy * 0.4 }
           ];
 
     const avgX =
       ships.reduce(function (sum, s) {
-        return sum + (typeof s.x === "number" ? s.x : canvasW * 0.5);
+        return sum + (typeof s.x === "number" ? s.x : baseX);
       }, 0) / ships.length;
 
     const minY = Math.min.apply(
       null,
       ships.map(function (s) {
-        return typeof s.y === "number" ? s.y : canvasH * 0.75;
+        return typeof s.y === "number" ? s.y : baseY;
       })
     );
 
     const coreX = avgX;
-    const coreY = Math.max(48, minY - 46);
-    const sweepOffset = Math.sin(ts * 0.012) * (canvasW * 0.14);
+    const coreY = Math.max(54, minY - 48);
+    const sweepOffset = Math.sin(ts * 0.01) * (canvasW * 0.12);
+    const activeTarget = targetPos || state.lastKnownTarget;
     const goalX =
-      targetPos && typeof targetPos.x === "number"
-        ? targetPos.x
+      activeTarget && typeof activeTarget.x === "number"
+        ? activeTarget.x
         : Math.max(40, Math.min(canvasW - 40, canvasW * 0.5 + sweepOffset));
     const goalY =
-      targetPos && typeof targetPos.y === "number"
-        ? targetPos.y
-        : Math.max(36, canvasH * 0.24);
+      activeTarget && typeof activeTarget.y === "number"
+        ? activeTarget.y
+        : Math.max(36, canvasH * 0.22);
 
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
 
+    // Initial white flash on ignition (first 180ms)
+    if (progress < 0.04) {
+      ctx.fillStyle = "rgba(254, 249, 195, 0.35)";
+      ctx.fillRect(0, 0, canvasW, canvasH);
+    }
+
+    // 1. Three convergence tethers from Amina, Zokito & Xochitl into the golden solar orb
     ships.forEach(function (ship, idx) {
       const sx = typeof ship.x === "number" ? ship.x : coreX;
-      const sy = (typeof ship.y === "number" ? ship.y : minY) - 12;
+      const sy = (typeof ship.y === "number" ? ship.y : minY) - 10;
       const grad = ctx.createLinearGradient(sx, sy, coreX, coreY);
-      grad.addColorStop(0, idx === 1 ? "rgba(255, 255, 255, 0.75)" : "rgba(251, 191, 36, 0.45)");
-      grad.addColorStop(1, "rgba(254, 240, 138, 0.98)");
+      grad.addColorStop(0, idx === 1 ? "rgba(255, 255, 255, 0.9)" : "rgba(251, 191, 36, 0.7)");
+      grad.addColorStop(1, "rgba(254, 240, 138, 1)");
       ctx.strokeStyle = grad;
-      ctx.lineWidth = (4.5 + idx * 0.5) * pulse;
+      ctx.lineWidth = (5 + idx * 0.5) * pulse;
       ctx.beginPath();
       ctx.moveTo(sx, sy);
       ctx.lineTo(coreX, coreY);
       ctx.stroke();
     });
 
-    const orbRadius = (18 + Math.min(1, progress * 1.6) * 16) * pulse;
-    const orbGrad = ctx.createRadialGradient(coreX, coreY, 2, coreX, coreY, orbRadius * 2.1);
+    // 2. Golden Solar Lion Convergence core orb
+    const orbRadius = (20 + Math.min(1, progress * 1.6) * 18) * pulse;
+    const orbGrad = ctx.createRadialGradient(coreX, coreY, 2, coreX, coreY, orbRadius * 2.2);
     orbGrad.addColorStop(0, "rgba(255, 255, 255, 1)");
-    orbGrad.addColorStop(0.35, "rgba(254, 240, 138, 0.96)");
-    orbGrad.addColorStop(0.7, "rgba(245, 158, 11, 0.65)");
+    orbGrad.addColorStop(0.35, "rgba(254, 240, 138, 0.98)");
+    orbGrad.addColorStop(0.7, "rgba(245, 158, 11, 0.75)");
     orbGrad.addColorStop(1, "rgba(234, 88, 12, 0)");
     ctx.fillStyle = orbGrad;
     ctx.beginPath();
-    ctx.arc(coreX, coreY, orbRadius * 2.1, 0, Math.PI * 2);
+    ctx.arc(coreX, coreY, orbRadius * 2.2, 0, Math.PI * 2);
     ctx.fill();
 
-    if (progress > 0.1) {
-      const beamWidth = (26 + Math.sin(ts * 0.045) * 7) * pulse;
+    // 3. Combined Solar Lion main beam + white core
+    if (progress > 0.08) {
+      const beamWidth = (30 + Math.sin(ts * 0.05) * 8) * pulse;
       const outerGrad = ctx.createLinearGradient(coreX, coreY, goalX, goalY);
-      outerGrad.addColorStop(0, "rgba(254, 240, 138, 0.95)");
-      outerGrad.addColorStop(0.55, "rgba(245, 158, 11, 0.9)");
+      outerGrad.addColorStop(0, "rgba(254, 240, 138, 0.98)");
+      outerGrad.addColorStop(0.55, "rgba(245, 158, 11, 0.92)");
       outerGrad.addColorStop(1, "rgba(255, 255, 255, 1)");
 
       ctx.strokeStyle = outerGrad;
@@ -796,23 +871,24 @@
       ctx.lineTo(goalX, goalY);
       ctx.stroke();
 
-      ctx.strokeStyle = "rgba(255, 255, 255, 0.96)";
-      ctx.lineWidth = beamWidth * 0.42;
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.98)";
+      ctx.lineWidth = beamWidth * 0.44;
       ctx.beginPath();
       ctx.moveTo(coreX, coreY);
       ctx.lineTo(goalX, goalY);
       ctx.stroke();
     }
 
-    if (progress > 0.35) {
-      const blastP = (progress - 0.35) / 0.65;
-      const blastRadius = 22 + blastP * 110;
+    // 4. Detonation shockwave on target ship
+    if (progress > 0.25) {
+      const blastP = (progress - 0.25) / 0.75;
+      const blastRadius = 26 + blastP * 120;
       const alpha = Math.max(0, 1 - blastP);
 
       const blastGrad = ctx.createRadialGradient(goalX, goalY, 4, goalX, goalY, blastRadius);
       blastGrad.addColorStop(0, "rgba(255, 255, 255, " + alpha + ")");
-      blastGrad.addColorStop(0.4, "rgba(253, 224, 71, " + alpha * 0.85 + ")");
-      blastGrad.addColorStop(0.75, "rgba(239, 68, 68, " + alpha * 0.45 + ")");
+      blastGrad.addColorStop(0.4, "rgba(253, 224, 71, " + alpha * 0.9 + ")");
+      blastGrad.addColorStop(0.75, "rgba(239, 68, 68, " + alpha * 0.5 + ")");
       blastGrad.addColorStop(1, "rgba(245, 158, 11, 0)");
       ctx.fillStyle = blastGrad;
       ctx.beginPath();
@@ -822,7 +898,7 @@
       ctx.strokeStyle = "rgba(254, 240, 138, " + alpha + ")";
       ctx.lineWidth = 6 * (1 - blastP * 0.5);
       ctx.beginPath();
-      ctx.arc(goalX, goalY, blastRadius * 0.85, 0, Math.PI * 2);
+      ctx.arc(goalX, goalY, blastRadius * 0.88, 0, Math.PI * 2);
       ctx.stroke();
     }
 
@@ -853,37 +929,51 @@
     ctx.restore();
   }
 
+  function renderActiveCanvasOverlays() {
+    try {
+      const canvases = Array.from(document.querySelectorAll("canvas")).filter(function (c) {
+        return c.width >= 200 && c.height >= 150;
+      });
+      canvases.sort(function (a, b) {
+        return b.width * b.height - a.width * a.height;
+      });
+      const c = canvases[0];
+      const ctx = c ? c.getContext("2d") : null;
+      const now = Date.now();
+      const fleetSt = getSectorState("fleet");
+
+      if (ctx) {
+        if (fleetSt && fleetSt.solarWipeoutActive) {
+          drawFleetMatriarchSolar(ctx, null, null, now);
+        }
+        if (state.activeSector === "detroit") {
+          drawDetroitTierGlow(ctx, null, now);
+        }
+        drawUpgradedWeaponSalvos(ctx, state.activeSector || "fleet", now);
+      }
+    } catch (e) {}
+  }
+
+  // Hooks into the end of requestAnimationFrame callbacks so overlays always draw AFTER the game's clearRect
   function startAutoSolarCanvasHook() {
     if (state.solarOverlayWired) return;
     state.solarOverlayWired = true;
 
-    function renderLoop() {
-      try {
-        const canvases = Array.from(document.querySelectorAll("canvas")).filter(function (c) {
-          return c.width >= 200 && c.height >= 150;
+    const origRAF = window.requestAnimationFrame;
+    if (typeof origRAF === "function") {
+      window.requestAnimationFrame = function (cb) {
+        return origRAF.call(window, function (ts) {
+          if (typeof cb === "function") cb(ts);
+          renderActiveCanvasOverlays();
         });
-        canvases.sort(function (a, b) {
-          return b.width * b.height - a.width * a.height;
-        });
-        const c = canvases[0];
-        const ctx = c ? c.getContext("2d") : null;
-        const now = Date.now();
-        const fleetSt = getSectorState("fleet");
-
-        if (ctx) {
-          if (fleetSt && fleetSt.solarWipeoutActive) {
-            drawFleetMatriarchSolar(ctx, null, null, now);
-          }
-          if (state.activeSector === "detroit") {
-            drawDetroitTierGlow(ctx, null, now);
-          }
-          drawUpgradedWeaponSalvos(ctx, state.activeSector || "fleet", now);
-        }
-      } catch (e) {}
-      window.requestAnimationFrame(renderLoop);
+      };
     }
 
-    window.requestAnimationFrame(renderLoop);
+    function fallbackLoop() {
+      renderActiveCanvasOverlays();
+      origRAF.call(window, fallbackLoop);
+    }
+    origRAF.call(window, fallbackLoop);
   }
 
   function isSurgeButtonLabel(rawText) {
@@ -893,7 +983,9 @@
     return (
       upper.indexOf("SURGE") !== -1 ||
       upper.indexOf("TRINITY") !== -1 ||
-      upper.indexOf("MATRIARCH") !== -1
+      upper.indexOf("MATRIARCH") !== -1 ||
+      upper.indexOf("3-SHIP") !== -1 ||
+      upper.indexOf("WOMEN") !== -1
     );
   }
 
@@ -905,16 +997,24 @@
         if (btn.id && btn.id.indexOf("rfl-") === 0) continue;
         const rawText = (btn.textContent || "").replace(/\s+/g, " ").trim();
         if (isSurgeButtonLabel(rawText)) {
-          if (!state.matchedSurgeLabel) {
-            state.matchedSurgeLabel = rawText;
-          }
+          state.matchedSurgeLabel = rawText;
           if (!btn.dataset.rflSolarBound) {
             btn.dataset.rflSolarBound = "1";
-            btn.addEventListener("click", function () {
-              const currentLabel = (btn.textContent || "").replace(/\s+/g, " ").trim();
-              if (currentLabel) state.matchedSurgeLabel = currentLabel;
-              triggerCompanionSurge("fleet");
-            });
+            // Capture phase (true) prevents the legacy missile barrage handler from overwriting the Trinity Surge
+            btn.addEventListener(
+              "click",
+              function (ev) {
+                const currentLabel = (btn.textContent || "").replace(/\s+/g, " ").trim();
+                if (currentLabel) state.matchedSurgeLabel = currentLabel;
+                const sec = detectSectorFromPageText() || "fleet";
+                if (sec === "fleet") {
+                  ev.stopImmediatePropagation();
+                  ev.preventDefault();
+                }
+                triggerCompanionSurge(sec);
+              },
+              true
+            );
           }
         }
       }
@@ -1165,6 +1265,7 @@
       st.formationMode = "lead";
       st.companionSurgeUntil = 0;
       st.trinitySolarUntil = 0;
+      st.trinityStrikeApplied = false;
       st.weaponOverdriveUntil = 0;
       st.solarWipeoutActive = false;
       st.leadPilot = "primary";
@@ -1226,7 +1327,7 @@
       const gOn = state.gauntlet.enabled;
       const wpn = WEAPON_STAGES[st.weaponTier] || WEAPON_STAGES[1];
       const showHudSurgeBtn = !(sec === "fleet" && hasExternalSurgeButton());
-      const hudSurgeLabel = state.matchedSurgeLabel || (sec === "fleet" ? "Trinity Surge" : "3-Craft Surge");
+      const hudSurgeLabel = state.matchedSurgeLabel || (sec === "fleet" ? "Women's Trinity Surge" : "3-Craft Surge");
 
       const stageBadge =
         sec === "wakan"
@@ -1310,7 +1411,7 @@
       if (sec) state.activeSector = sec;
       bindExistingSurgeButtons();
       syncSectorHudBar(sec);
-    }, 500);
+    }, 350);
 
     window.RFLGameTweaks = {
       version: TWEAKS_VERSION,
