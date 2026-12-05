@@ -4,7 +4,7 @@
   // =========================================================================
   // [SECTION 0] CORE CONFIG, SPRITES, WEAPONS & SHARED STATE
   // =========================================================================
-  const TWEAKS_VERSION = "4.9.0";
+  const TWEAKS_VERSION = "4.9.1";
   const SPRITE_RETRY_TAG = "?v=20261205c";
   const GAUNTLET_STORAGE_KEY = "rfl_weekend_gauntlet_v1";
 
@@ -323,7 +323,7 @@
   }
 
   // =========================================================================
-  // [SECTION 3] VANGUARD STAR FLEET (SPIRAL FLANK, DOUBLE HELIX & BLOODLINE BEAM)
+  // [SECTION 3] VANGUARD STAR FLEET (UNIFIED SURGE, SPARKS, KNOCKBACK & AUDIO)
   // =========================================================================
   const FLEET_CONFIG = {
     id: "fleet",
@@ -345,10 +345,10 @@
         heavy2: { dx: -26, dy: 0 }
       },
       surge: {
-        primary: { dx: 18, dy: 0 },
-        fast: { dx: 28, dy: -34 },
-        heavy1: { dx: 28, dy: 34 },
-        heavy2: { dx: 16, dy: -46 }
+        primary: { dx: 0, dy: -6 },
+        fast: { dx: 18, dy: -10 },
+        heavy1: { dx: -18, dy: -10 },
+        heavy2: { dx: 0, dy: -22 }
       }
     },
     pilots: {
@@ -389,6 +389,183 @@
     rescueCall: "Amina Zazzau: 'We extracted you, cousin! Sending your damaged ship into enemy raiders while nanobots rebuild it!'",
     rescueDone: "Amina Zazzau: 'Flagship detonation wiped out nearby raiders! Nanobots rebuilding your ship!'"
   };
+
+  let surgeAudioCtx = null;
+  let surgeNoiseBuffer = null;
+  const surgeSparks = [];
+  let lastSurgeDamageAt = 0;
+
+  function playMatriarchSurgeAudio(durationSec) {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!surgeAudioCtx) surgeAudioCtx = new AC();
+      if (surgeAudioCtx.state === "suspended") {
+        surgeAudioCtx.resume().catch(function () {});
+      }
+      if (!surgeNoiseBuffer) {
+        const len = Math.floor(surgeAudioCtx.sampleRate * 2.2);
+        surgeNoiseBuffer = surgeAudioCtx.createBuffer(1, len, surgeAudioCtx.sampleRate);
+        const ch = surgeNoiseBuffer.getChannelData(0);
+        let b0 = 0, b1 = 0, b2 = 0;
+        for (let i = 0; i < len; i++) {
+          const w = Math.random() * 2 - 1;
+          b0 = 0.99765 * b0 + w * 0.099046;
+          b1 = 0.96300 * b1 + w * 0.2965164;
+          b2 = 0.57000 * b2 + w * 1.0526913;
+          ch[i] = (b0 + b1 + b2 + w * 0.1848) * 0.2;
+        }
+      }
+
+      const t0 = surgeAudioCtx.currentTime;
+      const dur = Math.max(0.5, Number(durationSec || 2.8));
+
+      // Dynamic filtered noise ("noised" rushing energy / surge roar)
+      const noise = surgeAudioCtx.createBufferSource();
+      noise.buffer = surgeNoiseBuffer;
+      noise.loop = true;
+
+      const bandpass = surgeAudioCtx.createBiquadFilter();
+      bandpass.type = "bandpass";
+      bandpass.Q.setValueAtTime(2.4, t0);
+      bandpass.frequency.setValueAtTime(150, t0);
+      bandpass.frequency.exponentialRampToValueAtTime(860, t0 + dur * 0.35);
+      bandpass.frequency.exponentialRampToValueAtTime(210, t0 + dur);
+
+      const nGain = surgeAudioCtx.createGain();
+      nGain.gain.setValueAtTime(0.001, t0);
+      nGain.gain.linearRampToValueAtTime(0.34, t0 + dur * 0.22);
+      nGain.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+
+      noise.connect(bandpass);
+      bandpass.connect(nGain);
+      nGain.connect(surgeAudioCtx.destination);
+      noise.start(t0);
+      noise.stop(t0 + dur + 0.05);
+
+      // Low-end sub impact & knockback thump
+      const sub = surgeAudioCtx.createOscillator();
+      sub.type = "sawtooth";
+      sub.frequency.setValueAtTime(72, t0);
+      sub.frequency.exponentialRampToValueAtTime(140, t0 + dur * 0.28);
+      sub.frequency.exponentialRampToValueAtTime(40, t0 + dur);
+
+      const lp = surgeAudioCtx.createBiquadFilter();
+      lp.type = "lowpass";
+      lp.frequency.setValueAtTime(210, t0);
+
+      const sGain = surgeAudioCtx.createGain();
+      sGain.gain.setValueAtTime(0.001, t0);
+      sGain.gain.linearRampToValueAtTime(0.24, t0 + 0.08);
+      sGain.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+
+      sub.connect(lp);
+      lp.connect(sGain);
+      sGain.connect(surgeAudioCtx.destination);
+      sub.start(t0);
+      sub.stop(t0 + dur + 0.05);
+    } catch (e) {}
+  }
+
+  function spawnSurgeSparks(x, y, count) {
+    const colors = ["#fef08a", "#fbbf24", "#f97316", "#38bdf8", "#f472b6"];
+    const total = count || 16;
+    for (let i = 0; i < total; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = 1.6 + Math.random() * 5.2;
+      surgeSparks.push({
+        x: x,
+        y: y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 1.4,
+        life: 1,
+        decay: 0.032 + Math.random() * 0.035,
+        size: 2 + Math.random() * 3.2,
+        color: colors[i % colors.length]
+      });
+    }
+  }
+
+  function drawAndStepSurgeSparks(ctx) {
+    if (!ctx || surgeSparks.length === 0) return;
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    for (let i = surgeSparks.length - 1; i >= 0; i--) {
+      const p = surgeSparks[i];
+      p.x += p.vx;
+      p.y += p.vy;
+      p.vy += 0.15;
+      p.life -= p.decay;
+      if (p.life <= 0) {
+        surgeSparks.splice(i, 1);
+        continue;
+      }
+      ctx.globalAlpha = Math.max(0, p.life);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function applyUnifiedBlastDamageAndKnockback(centerX, beamHalfWidth, canvasHeight, st) {
+    const pools = [];
+    const objs = [window.gameState, window.state, window.nexusState, window.RFLState, window];
+    for (let i = 0; i < objs.length; i++) {
+      const o = objs[i];
+      if (!o || typeof o !== "object") continue;
+      for (const key of ["enemies", "raiders", "hostiles", "fleetEnemies", "miniStarships", "bosses", "targets"]) {
+        if (Array.isArray(o[key]) && pools.indexOf(o[key]) === -1) {
+          pools.push(o[key]);
+        }
+      }
+    }
+
+    let hitAny = false;
+    for (let p = 0; p < pools.length; p++) {
+      const arr = pools[p];
+      for (let i = arr.length - 1; i >= 0; i--) {
+        const e = arr[i];
+        if (!e || typeof e !== "object") continue;
+        const ex = typeof e.x === "number" ? e.x : typeof e.cx === "number" ? e.cx : null;
+        const ey = typeof e.y === "number" ? e.y : typeof e.cy === "number" ? e.cy : null;
+        if (ex === null || ey === null) continue;
+
+        const rad = (e.r || e.radius || e.w || e.width || 24) * 0.5;
+        if (Math.abs(ex - centerX) <= beamHalfWidth + rad && ey <= canvasHeight * 0.85) {
+          hitAny = true;
+          spawnSurgeSparks(ex, ey, 16);
+
+          // Knockback push
+          const dir = ex >= centerX ? 1 : -1;
+          if (typeof e.vy === "number") e.vy = Math.min(e.vy, -5) - 2.5;
+          if (typeof e.y === "number") e.y -= 16;
+          if (typeof e.vx === "number") e.vx += dir * 2.5;
+          if (typeof e.x === "number") e.x += dir * 8;
+
+          // Destroy enemy ships / raiders
+          if (typeof e.hp === "number") {
+            e.hp -= 9999;
+            if (e.hp <= 0) {
+              if (typeof e.alive === "boolean") e.alive = false;
+              if (typeof e.destroyed === "boolean") e.destroyed = true;
+              arr.splice(i, 1);
+            }
+          } else if (typeof e.health === "number") {
+            e.health -= 9999;
+            if (e.health <= 0) arr.splice(i, 1);
+          } else {
+            arr.splice(i, 1);
+          }
+        }
+      }
+    }
+
+    if (hitAny && st) {
+      st.miniStarshipsCleared = Math.min(st.miniStarshipsRequired, st.miniStarshipsCleared + 1);
+    }
+  }
 
   function triggerFleetAerialManeuver(maneuverType) {
     const st = state.sectors.fleet;
@@ -445,11 +622,11 @@
 
       if (typeof g.bossHp === "number" && g.bossHp > 0) {
         const max = typeof g.bossMaxHp === "number" ? g.bossMaxHp : g.bossHp;
-        g.bossHp = Math.max(0, Math.round(g.bossHp - max * 0.55));
+        g.bossHp = Math.max(0, Math.round(g.bossHp - max * 0.65));
       }
       if (g.boss && typeof g.boss.hp === "number" && g.boss.hp > 0) {
         const bMax = typeof g.boss.maxHp === "number" ? g.boss.maxHp : g.boss.hp;
-        g.boss.hp = Math.max(0, Math.round(g.boss.hp - bMax * 0.55));
+        g.boss.hp = Math.max(0, Math.round(g.boss.hp - bMax * 0.65));
       }
     }
 
@@ -458,7 +635,7 @@
       for (let i = 0; i < enemyBars.length; i++) {
         const bar = enemyBars[i];
         const curPct = parseFloat(bar.style.width) || 100;
-        const nextPct = Math.max(0, curPct - 55);
+        const nextPct = Math.max(0, curPct - 65);
         bar.style.width = nextPct + "%";
       }
     } catch (e) {}
@@ -468,7 +645,13 @@
     if (!ctx) return;
     const ts = now || Date.now();
     const st = getSectorState("fleet");
-    if (!st || !st.solarWipeoutActive) return;
+
+    // Only render when active; otherwise just drain any remaining sparks and stay clean during normal play
+    if (!st || !st.solarWipeoutActive || ts >= st.trinitySolarUntil) {
+      if (st) st.solarWipeoutActive = false;
+      drawAndStepSurgeSparks(ctx);
+      return;
+    }
 
     if (Array.isArray(fleetShips) && fleetShips.length > 0) {
       state.lastKnownShips = fleetShips;
@@ -477,31 +660,32 @@
       state.lastKnownTarget = targetPos;
     }
 
-    if (ts % 250 < 35) {
+    if (ts % 260 < 40) {
       setFleetIntercomAndBanner(
-        "✦ SOVEREIGN MATRIARCH CONVERGENCE! Amina Zazzau, Zokito & Xochitl unite their bloodline frequencies into a Solar Vanguard Beam!"
+        "✦ SOVEREIGN MATRIARCH CONVERGENCE! Amina Zazzau, Zokito & Xochitl pull together in a unified aura & bloodline beam!"
       );
     }
 
-    const duration = 4500;
+    const duration = 3000;
     const remaining = Math.max(0, st.trinitySolarUntil - ts);
     const progress = 1 - Math.min(1, remaining / duration);
-    const pulse = 0.86 + 0.22 * Math.sin(ts * 0.024);
+    const pull = Math.min(1, progress / 0.25); // 0 -> 1 convergence over first 25%
+    const pulse = 0.88 + 0.18 * Math.sin(ts * 0.025);
 
     const canvasW = (ctx.canvas && ctx.canvas.width) || 360;
     const canvasH = (ctx.canvas && ctx.canvas.height) || 260;
-
-    const offsets = getFormationOffsets("fleet");
     const baseX = canvasW * 0.5;
     const baseY = canvasH * 0.74;
 
+    // Pull three ships inward toward a unified center
+    const spread = canvasW * 0.15 * (1 - pull * 0.65);
     const ships =
       Array.isArray(fleetShips) && fleetShips.length > 0
         ? fleetShips
         : state.lastKnownShips || [
-            { x: baseX + offsets.fast.dx * 1.5, y: baseY },
-            { x: baseX + offsets.primary.dx, y: baseY - 12 },
-            { x: baseX + offsets.heavy1.dx * 1.5, y: baseY }
+            { x: baseX - spread, y: baseY },
+            { x: baseX, y: baseY - 10 },
+            { x: baseX + spread, y: baseY }
           ];
 
     const avgX =
@@ -517,7 +701,7 @@
     );
 
     const coreX = avgX;
-    const coreY = Math.max(54, minY - 50);
+    const coreY = Math.max(54, minY - 46);
     const sweepOffset = Math.sin(ts * 0.01) * (canvasW * 0.12);
     const activeTarget = targetPos || state.lastKnownTarget;
     const goalX =
@@ -527,73 +711,46 @@
     const goalY =
       activeTarget && typeof activeTarget.y === "number"
         ? activeTarget.y
-        : Math.max(36, canvasH * 0.23);
+        : Math.max(36, canvasH * 0.22);
 
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
 
-    const minX = Math.min.apply(null, ships.map(s => s.x)) - 26;
-    const maxX = Math.max.apply(null, ships.map(s => s.x)) + 26;
-    const midX = (minX + maxX) / 2;
-    const auraRx = Math.max(78, (maxX - minX) * 0.55 * pulse);
-    const auraRy = 34 * pulse;
+    // Unified aura enveloping all three ships together
+    const minX = Math.min.apply(null, ships.map(function (s) { return s.x; })) - 24;
+    const maxX = Math.max.apply(null, ships.map(function (s) { return s.x; })) + 24;
+    const midX = (minX + maxX) * 0.5;
+    const auraRx = Math.max(76, (maxX - minX) * 0.58 * pulse);
+    const auraRy = (34 + pull * 10) * pulse;
 
     const unityGlow = ctx.createRadialGradient(midX, minY, 8, midX, minY, auraRx);
-    unityGlow.addColorStop(0, "rgba(254, 240, 138, 0.34)");
-    unityGlow.addColorStop(0.65, "rgba(212, 175, 55, 0.2)");
+    unityGlow.addColorStop(0, "rgba(254, 240, 138, 0.48)");
+    unityGlow.addColorStop(0.6, "rgba(245, 158, 11, 0.28)");
     unityGlow.addColorStop(1, "rgba(0, 0, 0, 0)");
     ctx.fillStyle = unityGlow;
     ctx.beginPath();
     ctx.ellipse(midX, minY, auraRx, auraRy, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    const accents = ["rgba(251, 191, 36, 0.95)", "rgba(56, 189, 248, 0.92)", "rgba(244, 114, 182, 0.92)"];
-    ships.forEach(function (ship, idx) {
-      const sx = typeof ship.x === "number" ? ship.x : coreX;
-      const sy = (typeof ship.y === "number" ? ship.y : minY) - 10;
-      const dx = coreX - sx;
-      const dy = coreY - sy;
-      const dist = Math.hypot(dx, dy) || 1;
-      const nx = -dy / dist;
-      const ny = dx / dist;
-      const steps = 12;
+    ctx.strokeStyle = "rgba(254, 240, 138, 0.85)";
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
 
-      for (let strand = 0; strand < 2; strand++) {
-        const phase = strand * Math.PI;
-        ctx.strokeStyle = strand === 0 ? "#fef08a" : accents[idx % accents.length];
-        ctx.lineWidth = (strand === 0 ? 3 : 2.2) * pulse;
-        ctx.beginPath();
-        for (let s = 0; s <= steps; s++) {
-          const t = s / steps;
-          const wave = Math.sin(t * Math.PI * 3 + ts * 0.018 + phase) * 6 * Math.sin(t * Math.PI);
-          const px = sx + dx * t + nx * wave;
-          const py = sy + dy * t + ny * wave;
-          if (s === 0) ctx.moveTo(px, py);
-          else ctx.lineTo(px, py);
-        }
-        ctx.stroke();
-      }
-    });
-
-    const orbRadius = (18 + Math.min(1, progress * 1.5) * 14) * pulse;
+    // Convergence core & unified bloodline beam once aura locks in
+    const orbRadius = (16 + pull * 14) * pulse;
     const orbGrad = ctx.createRadialGradient(coreX, coreY, 2, coreX, coreY, orbRadius * 2);
     orbGrad.addColorStop(0, "rgba(255, 255, 255, 1)");
-    orbGrad.addColorStop(0.4, "rgba(254, 240, 138, 0.95)");
-    orbGrad.addColorStop(0.8, "rgba(212, 175, 55, 0.65)");
+    orbGrad.addColorStop(0.45, "rgba(254, 240, 138, 0.95)");
+    orbGrad.addColorStop(0.8, "rgba(245, 158, 11, 0.65)");
     orbGrad.addColorStop(1, "rgba(245, 158, 11, 0)");
     ctx.fillStyle = orbGrad;
     ctx.beginPath();
     ctx.arc(coreX, coreY, orbRadius * 2, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.font = "900 10px monospace";
-    ctx.textAlign = "center";
-    ctx.fillStyle = "#fef08a";
-    ctx.fillText("✦ UNIFY ✦", coreX, coreY - 20);
-
-    if (progress > 0.08) {
-      const beamWidth = (24 + Math.sin(ts * 0.045) * 6) * pulse;
-      ctx.strokeStyle = "rgba(212, 175, 55, 0.92)";
+    if (progress > 0.22 && progress < 0.92) {
+      const beamWidth = (26 + Math.sin(ts * 0.045) * 6) * pulse;
+      ctx.strokeStyle = "rgba(251, 191, 36, 0.92)";
       ctx.lineWidth = beamWidth;
       ctx.lineCap = "round";
       ctx.beginPath();
@@ -607,16 +764,22 @@
       ctx.moveTo(coreX, coreY);
       ctx.lineTo(goalX, goalY);
       ctx.stroke();
+
+      if (ts - lastSurgeDamageAt > 95) {
+        lastSurgeDamageAt = ts;
+        applyUnifiedBlastDamageAndKnockback(goalX, beamWidth * 1.4, canvasH, st);
+        spawnSurgeSparks(goalX + (Math.random() - 0.5) * 28, goalY + (Math.random() - 0.5) * 20, 8);
+      }
     }
 
-    if (progress > 0.25) {
-      const blastP = (progress - 0.25) / 0.75;
-      const blastRadius = 22 + blastP * 95;
+    if (progress > 0.28) {
+      const blastP = (progress - 0.28) / 0.72;
+      const blastRadius = 22 + blastP * 90;
       const alpha = Math.max(0, 1 - blastP);
       const blastGrad = ctx.createRadialGradient(goalX, goalY, 4, goalX, goalY, blastRadius);
       blastGrad.addColorStop(0, "rgba(255, 255, 255, " + alpha + ")");
       blastGrad.addColorStop(0.5, "rgba(254, 240, 138, " + alpha * 0.8 + ")");
-      blastGrad.addColorStop(1, "rgba(212, 175, 55, 0)");
+      blastGrad.addColorStop(1, "rgba(245, 158, 11, 0)");
       ctx.fillStyle = blastGrad;
       ctx.beginPath();
       ctx.arc(goalX, goalY, blastRadius, 0, Math.PI * 2);
@@ -624,6 +787,7 @@
     }
 
     ctx.restore();
+    drawAndStepSurgeSparks(ctx);
   }
 
   // =========================================================================
@@ -940,19 +1104,23 @@
 
     ensureSpritesLoaded();
     const now = Date.now();
+    const surgeMs = 3000;
     st.formationMode = "surge";
-    st.companionSurgeUntil = now + 4500;
-    st.trinitySolarUntil = now + 4500;
-    st.weaponOverdriveUntil = now + 4500;
+    st.companionSurgeUntil = now + surgeMs;
+    st.trinitySolarUntil = now + surgeMs;
+    st.weaponOverdriveUntil = now + surgeMs;
     st.missileBarrageActive = true;
     st.solarWipeoutActive = true;
     st.trinityStrikeApplied = false;
+    lastSurgeDamageAt = 0;
+
+    playMatriarchSurgeAudio(surgeMs / 1000);
 
     if (sec === "fleet") {
       state.activeSector = "fleet";
       executeWomenTrinityImpact(st);
       const msg =
-        "✦ SOVEREIGN MATRIARCH CONVERGENCE! Amina Zazzau, Zokito & Xochitl unite their bloodline frequencies into a Solar Vanguard Beam!";
+        "✦ SOVEREIGN MATRIARCH CONVERGENCE! Amina Zazzau, Zokito & Xochitl unite in a golden aura & bloodline beam!";
       setFleetIntercomAndBanner(msg);
     } else if (sec === "wakan") {
       injectWalkieLine("🌊 3-SUB TRENCH SURGE! Wakan Sub, Nénambi & Symbiote Rig locking onto rigs & mini-subs!");
@@ -1016,13 +1184,11 @@
       const fleetSt = getSectorState("fleet");
 
       if (ctx) {
-        if (fleetSt && fleetSt.solarWipeoutActive) {
-          drawFleetMatriarchSolar(ctx, null, null, now);
-        }
+        drawFleetMatriarchSolar(ctx, null, null, now);
         if (state.activeSector === "detroit") {
           drawDetroitTierGlow(ctx, null, now);
         }
-        drawUpgradedWeaponSalvos(ctx, state.activeSector || "fleet", now);
+        drawUpgradedWeaponSalvos(ctx, state.activeSector || (fleetSt && fleetSt.solarWipeoutActive ? "fleet" : "detroit"), now);
       }
     } catch (e) {}
   }
