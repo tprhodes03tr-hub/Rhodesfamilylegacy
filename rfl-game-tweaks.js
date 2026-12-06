@@ -4,8 +4,8 @@
   // =========================================================================
   // [SECTION 0] CORE CONFIG, SPRITES, WEAPONS & SHARED STATE
   // =========================================================================
-  const TWEAKS_VERSION = "4.9.1";
-  const SPRITE_RETRY_TAG = "?v=20261205c";
+  const TWEAKS_VERSION = "4.9.2";
+  const SPRITE_RETRY_TAG = "?v=20261205d";
   const GAUNTLET_STORAGE_KEY = "rfl_weekend_gauntlet_v1";
 
   const SPRITE_FILES = {
@@ -323,7 +323,7 @@
   }
 
   // =========================================================================
-  // [SECTION 3] VANGUARD STAR FLEET (UNIFIED SURGE, SPARKS, KNOCKBACK & AUDIO)
+  // [SECTION 3] VANGUARD STAR FLEET (CENTERED BEAM, TIGHT TRIAD & AUDIO)
   // =========================================================================
   const FLEET_CONFIG = {
     id: "fleet",
@@ -334,20 +334,20 @@
     formationOffsets: {
       lead: {
         primary: { dx: 0, dy: 0 },
-        fast: { dx: 54, dy: -34 },
-        heavy1: { dx: -28, dy: 42 },
-        heavy2: { dx: -28, dy: -42 }
+        fast: { dx: 42, dy: -18 },
+        heavy1: { dx: -42, dy: 10 },
+        heavy2: { dx: -42, dy: -18 }
       },
       side_by_side: {
-        primary: { dx: 4, dy: -20 },
-        fast: { dx: 46, dy: 0 },
-        heavy1: { dx: 4, dy: 22 },
-        heavy2: { dx: -26, dy: 0 }
+        primary: { dx: 0, dy: -12 },
+        fast: { dx: 38, dy: 0 },
+        heavy1: { dx: 0, dy: 14 },
+        heavy2: { dx: -38, dy: 0 }
       },
       surge: {
-        primary: { dx: 0, dy: -6 },
-        fast: { dx: 18, dy: -10 },
-        heavy1: { dx: -18, dy: -10 },
+        primary: { dx: 0, dy: -8 },
+        fast: { dx: 24, dy: -12 },
+        heavy1: { dx: -24, dy: -12 },
         heavy2: { dx: 0, dy: -22 }
       }
     },
@@ -420,7 +420,6 @@
       const t0 = surgeAudioCtx.currentTime;
       const dur = Math.max(0.5, Number(durationSec || 2.8));
 
-      // Dynamic filtered noise ("noised" rushing energy / surge roar)
       const noise = surgeAudioCtx.createBufferSource();
       noise.buffer = surgeNoiseBuffer;
       noise.loop = true;
@@ -443,7 +442,6 @@
       noise.start(t0);
       noise.stop(t0 + dur + 0.05);
 
-      // Low-end sub impact & knockback thump
       const sub = surgeAudioCtx.createOscillator();
       sub.type = "sawtooth";
       sub.frequency.setValueAtTime(72, t0);
@@ -537,14 +535,12 @@
           hitAny = true;
           spawnSurgeSparks(ex, ey, 16);
 
-          // Knockback push
           const dir = ex >= centerX ? 1 : -1;
           if (typeof e.vy === "number") e.vy = Math.min(e.vy, -5) - 2.5;
           if (typeof e.y === "number") e.y -= 16;
           if (typeof e.vx === "number") e.vx += dir * 2.5;
           if (typeof e.x === "number") e.x += dir * 8;
 
-          // Destroy enemy ships / raiders
           if (typeof e.hp === "number") {
             e.hp -= 9999;
             if (e.hp <= 0) {
@@ -567,78 +563,40 @@
     }
   }
 
-  function triggerFleetAerialManeuver(maneuverType) {
-    const st = state.sectors.fleet;
-    if (!st) return;
-    const now = Date.now();
-    const types = ["spiral_flank", "line_guard", "cross_pincer"];
-    const chosen =
-      maneuverType && types.indexOf(maneuverType) !== -1
-        ? maneuverType
-        : types[Math.floor(Math.random() * types.length)];
+  function resolveMiddleShipAnchor(fleetShips, canvasW, canvasH) {
+    const fallbackX = canvasW * 0.5;
+    const fallbackY = canvasH * 0.74;
 
-    st.aerialManeuver = chosen;
-    st.aerialManeuverUntil = now + 2600;
-    st.miniStarshipsCleared += 2;
-
-    if (chosen === "spiral_flank") {
-      injectWalkieLine("🌀 SPIRAL FLANK BARRAGE! Wing ship spins left in a spiral firing missiles into mini-starships!");
-    } else if (chosen === "line_guard") {
-      injectWalkieLine("🛡 LINE-GUARD SURGE! Vanguard ship rockets up to intercept mini-starships & protect the line!");
-    } else {
-      injectWalkieLine("⚔ CROSS-WING PINCER! Zokito & Xochitl crisscross over the bow to sweep mini-starships!");
-    }
-
-    if (st.miniStarshipsCleared >= st.miniStarshipsRequired) {
-      st.bigBossReady = true;
-      const cfg = SECTOR_CONFIGS.fleet;
-      const boss = cfg.bosses[st.bossStageIdx % cfg.bosses.length];
-      injectWalkieLine(
-        "🚨 MINI-STARSHIPS CLEARED! BIG BOSS " +
-          (boss ? boss.name : "FLAGSHIP") +
-          " INCOMING—SOVEREIGN MATRIARCH CONVERGENCE READY!"
-      );
-    }
-
-    awardMarrowBonus(220, 12, 220);
-    syncSectorHudBar("fleet");
-  }
-
-  function executeWomenTrinityImpact(st) {
-    if (!st || st.trinityStrikeApplied) return;
-    st.trinityStrikeApplied = true;
-
-    st.miniStarshipsCleared = st.miniStarshipsRequired;
-    st.bigBossReady = true;
-
-    const candidates = [window.gameState, window.state, window.nexusState, window.RFLState];
-    for (let i = 0; i < candidates.length; i++) {
-      const g = candidates[i];
-      if (!g || typeof g !== "object") continue;
-
-      if (Array.isArray(g.enemies)) g.enemies.length = 0;
-      if (Array.isArray(g.raiders)) g.raiders.length = 0;
-      if (Array.isArray(g.fleetEnemies)) g.fleetEnemies.length = 0;
-
-      if (typeof g.bossHp === "number" && g.bossHp > 0) {
-        const max = typeof g.bossMaxHp === "number" ? g.bossMaxHp : g.bossHp;
-        g.bossHp = Math.max(0, Math.round(g.bossHp - max * 0.65));
-      }
-      if (g.boss && typeof g.boss.hp === "number" && g.boss.hp > 0) {
-        const bMax = typeof g.boss.maxHp === "number" ? g.boss.maxHp : g.boss.hp;
-        g.boss.hp = Math.max(0, Math.round(g.boss.hp - bMax * 0.65));
+    if (Array.isArray(fleetShips) && fleetShips.length > 0) {
+      const valid = fleetShips.filter(function (s) {
+        return s && typeof s.x === "number" && typeof s.y === "number";
+      });
+      if (valid.length > 0) {
+        const sorted = valid.slice().sort(function (a, b) {
+          return a.x - b.x;
+        });
+        const mid = sorted[Math.floor(sorted.length / 2)];
+        return { x: mid.x, y: mid.y, ships: sorted };
       }
     }
 
-    try {
-      const enemyBars = document.querySelectorAll(".bar-fill-enemy, [id*='enemy-hp'], [id*='boss-hp']");
-      for (let i = 0; i < enemyBars.length; i++) {
-        const bar = enemyBars[i];
-        const curPct = parseFloat(bar.style.width) || 100;
-        const nextPct = Math.max(0, curPct - 65);
-        bar.style.width = nextPct + "%";
-      }
-    } catch (e) {}
+    if (state.lastKnownShips && state.lastKnownShips.length > 0) {
+      const sorted = state.lastKnownShips.slice().sort(function (a, b) {
+        return a.x - b.x;
+      });
+      const mid = sorted[Math.floor(sorted.length / 2)];
+      return { x: mid.x, y: mid.y, ships: sorted };
+    }
+
+    return {
+      x: fallbackX,
+      y: fallbackY,
+      ships: [
+        { x: fallbackX - 38, y: fallbackY + 4 },
+        { x: fallbackX, y: fallbackY - 6 },
+        { x: fallbackX + 38, y: fallbackY + 4 }
+      ]
+    };
   }
 
   function drawFleetMatriarchSolar(ctx, fleetShips, targetPos, now) {
@@ -646,7 +604,6 @@
     const ts = now || Date.now();
     const st = getSectorState("fleet");
 
-    // Only render when active; otherwise just drain any remaining sparks and stay clean during normal play
     if (!st || !st.solarWipeoutActive || ts >= st.trinitySolarUntil) {
       if (st) st.solarWipeoutActive = false;
       drawAndStepSurgeSparks(ctx);
@@ -662,82 +619,55 @@
 
     if (ts % 260 < 40) {
       setFleetIntercomAndBanner(
-        "✦ SOVEREIGN MATRIARCH CONVERGENCE! Amina Zazzau, Zokito & Xochitl pull together in a unified aura & bloodline beam!"
+        "✦ SOVEREIGN MATRIARCH CONVERGENCE! Amina Zazzau, Zokito & Xochitl locked in a unified bloodline beam!"
       );
     }
 
     const duration = 3000;
     const remaining = Math.max(0, st.trinitySolarUntil - ts);
     const progress = 1 - Math.min(1, remaining / duration);
-    const pull = Math.min(1, progress / 0.25); // 0 -> 1 convergence over first 25%
-    const pulse = 0.88 + 0.18 * Math.sin(ts * 0.025);
+    const pull = Math.min(1, progress / 0.22);
+    const pulse = 0.88 + 0.16 * Math.sin(ts * 0.025);
 
     const canvasW = (ctx.canvas && ctx.canvas.width) || 360;
     const canvasH = (ctx.canvas && ctx.canvas.height) || 260;
-    const baseX = canvasW * 0.5;
-    const baseY = canvasH * 0.74;
 
-    // Pull three ships inward toward a unified center
-    const spread = canvasW * 0.15 * (1 - pull * 0.65);
-    const ships =
-      Array.isArray(fleetShips) && fleetShips.length > 0
-        ? fleetShips
-        : state.lastKnownShips || [
-            { x: baseX - spread, y: baseY },
-            { x: baseX, y: baseY - 10 },
-            { x: baseX + spread, y: baseY }
-          ];
+    // Anchor directly to the middle ship's live X & Y so banking stays centered
+    const anchor = resolveMiddleShipAnchor(fleetShips, canvasW, canvasH);
+    const leadX = Math.max(36, Math.min(canvasW - 36, anchor.x));
+    const leadY = Math.max(64, Math.min(canvasH - 24, anchor.y));
 
-    const avgX =
-      ships.reduce(function (sum, s) {
-        return sum + (typeof s.x === "number" ? s.x : baseX);
-      }, 0) / ships.length;
+    const coreX = leadX;
+    const coreY = Math.max(48, leadY - 42);
 
-    const minY = Math.min.apply(
-      null,
-      ships.map(function (s) {
-        return typeof s.y === "number" ? s.y : baseY;
-      })
-    );
-
-    const coreX = avgX;
-    const coreY = Math.max(54, minY - 46);
-    const sweepOffset = Math.sin(ts * 0.01) * (canvasW * 0.12);
+    // Aim straight up from the middle ship toward targetPos if provided, otherwise straight up along leadX
     const activeTarget = targetPos || state.lastKnownTarget;
     const goalX =
       activeTarget && typeof activeTarget.x === "number"
-        ? activeTarget.x
-        : Math.max(40, Math.min(canvasW - 40, canvasW * 0.5 + sweepOffset));
+        ? Math.max(32, Math.min(canvasW - 32, activeTarget.x))
+        : leadX;
     const goalY =
       activeTarget && typeof activeTarget.y === "number"
-        ? activeTarget.y
-        : Math.max(36, canvasH * 0.22);
+        ? Math.max(24, Math.min(coreY - 20, activeTarget.y))
+        : Math.max(24, canvasH * 0.14);
 
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
 
-    // Unified aura enveloping all three ships together
-    const minX = Math.min.apply(null, ships.map(function (s) { return s.x; })) - 24;
-    const maxX = Math.max.apply(null, ships.map(function (s) { return s.x; })) + 24;
-    const midX = (minX + maxX) * 0.5;
-    const auraRx = Math.max(76, (maxX - minX) * 0.58 * pulse);
-    const auraRy = (34 + pull * 10) * pulse;
-
-    const unityGlow = ctx.createRadialGradient(midX, minY, 8, midX, minY, auraRx);
-    unityGlow.addColorStop(0, "rgba(254, 240, 138, 0.48)");
+    // Unified aura centered on the middle ship & tight triad
+    const auraRx = (58 + pull * 16) * pulse;
+    const auraRy = (26 + pull * 8) * pulse;
+    const unityGlow = ctx.createRadialGradient(leadX, leadY, 6, leadX, leadY, auraRx);
+    unityGlow.addColorStop(0, "rgba(254, 240, 138, 0.52)");
     unityGlow.addColorStop(0.6, "rgba(245, 158, 11, 0.28)");
     unityGlow.addColorStop(1, "rgba(0, 0, 0, 0)");
     ctx.fillStyle = unityGlow;
     ctx.beginPath();
-    ctx.ellipse(midX, minY, auraRx, auraRy, 0, 0, Math.PI * 2);
+    ctx.ellipse(leadX, leadY, auraRx, auraRy, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.strokeStyle = "rgba(254, 240, 138, 0.85)";
-    ctx.lineWidth = 2.2;
-    ctx.stroke();
-
-    // Convergence core & unified bloodline beam once aura locks in
-    const orbRadius = (16 + pull * 14) * pulse;
+    // Convergence orb directly above the middle ship
+    const orbRadius = (15 + pull * 12) * pulse;
     const orbGrad = ctx.createRadialGradient(coreX, coreY, 2, coreX, coreY, orbRadius * 2);
     orbGrad.addColorStop(0, "rgba(255, 255, 255, 1)");
     orbGrad.addColorStop(0.45, "rgba(254, 240, 138, 0.95)");
@@ -748,8 +678,9 @@
     ctx.arc(coreX, coreY, orbRadius * 2, 0, Math.PI * 2);
     ctx.fill();
 
-    if (progress > 0.22 && progress < 0.92) {
-      const beamWidth = (26 + Math.sin(ts * 0.045) * 6) * pulse;
+    // Unified golden-white bloodline beam anchored cleanly from coreX/coreY
+    if (progress > 0.18 && progress < 0.94) {
+      const beamWidth = (24 + Math.sin(ts * 0.045) * 5) * pulse;
       ctx.strokeStyle = "rgba(251, 191, 36, 0.92)";
       ctx.lineWidth = beamWidth;
       ctx.lineCap = "round";
@@ -768,13 +699,13 @@
       if (ts - lastSurgeDamageAt > 95) {
         lastSurgeDamageAt = ts;
         applyUnifiedBlastDamageAndKnockback(goalX, beamWidth * 1.4, canvasH, st);
-        spawnSurgeSparks(goalX + (Math.random() - 0.5) * 28, goalY + (Math.random() - 0.5) * 20, 8);
+        spawnSurgeSparks(goalX + (Math.random() - 0.5) * 24, goalY + (Math.random() - 0.5) * 16, 8);
       }
     }
 
-    if (progress > 0.28) {
-      const blastP = (progress - 0.28) / 0.72;
-      const blastRadius = 22 + blastP * 90;
+    if (progress > 0.25) {
+      const blastP = (progress - 0.25) / 0.75;
+      const blastRadius = 20 + blastP * 80;
       const alpha = Math.max(0, 1 - blastP);
       const blastGrad = ctx.createRadialGradient(goalX, goalY, 4, goalX, goalY, blastRadius);
       blastGrad.addColorStop(0, "rgba(255, 255, 255, " + alpha + ")");
@@ -1144,8 +1075,9 @@
 
     const canvasW = (ctx.canvas && ctx.canvas.width) || 360;
     const canvasH = (ctx.canvas && ctx.canvas.height) || 260;
-    const originX = canvasW * 0.5;
-    const originY = canvasH * 0.72;
+    const anchor = resolveMiddleShipAnchor(null, canvasW, canvasH);
+    const originX = anchor.x;
+    const originY = anchor.y - 14;
     const streamCount = overdrive ? Math.max(stage.streams, 4) : stage.streams;
     const spread = overdrive ? Math.max(stage.spread, 32) : stage.spread;
     const travel = (now % stage.fireRateMs) / stage.fireRateMs;
@@ -1199,19 +1131,13 @@
 
     const origRAF = window.requestAnimationFrame;
     if (typeof origRAF === "function") {
-      window.requestAnimationFrame = function (cb) {
-        return origRAF.call(window, function (ts) {
-          if (typeof cb === "function") cb(ts);
-          renderActiveCanvasOverlays();
-        });
-      };
+      // Single clean rAF loop instead of recursively wrapping every frame
+      function singleOverlayTick() {
+        renderActiveCanvasOverlays();
+        origRAF.call(window, singleOverlayTick);
+      }
+      origRAF.call(window, singleOverlayTick);
     }
-
-    function fallbackLoop() {
-      renderActiveCanvasOverlays();
-      origRAF.call(window, fallbackLoop);
-    }
-    origRAF.call(window, fallbackLoop);
   }
 
   function isSurgeButtonLabel(rawText) {
