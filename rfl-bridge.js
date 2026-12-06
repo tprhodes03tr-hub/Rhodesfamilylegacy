@@ -4965,9 +4965,15 @@
     });
   }
 
+  const existingTweaks =
+    window.RFLBridge && window.RFLBridge.tweaks
+      ? window.RFLBridge.tweaks
+      : window.RFLGameTweaks || null;
+
   window.navigateHubRoute = navigateHubRoute;
   window.RFLBridge = {
-    version: "3.36.0",
+    version: "3.37.0",
+    tweaks: existingTweaks,
     getRootPrefix: getRootPrefix,
     navigate: navigateHubRoute,
     syncWallet: syncBridgeWallet,
@@ -5041,18 +5047,199 @@
     drawCraft: drawCraft
   };
 
-  // --- LOADER SNIPPET FOR SECOND BRIDGE (rfl-game-tweaks.js) ---
+  // --- DIRECT CAMPAIGN UPGRADES (15-LAP 313 HOLO-CYCLE/RESCUE, WAKAN 8 RIGS/15 BOSSES, FLEET SIDE-BRAWLER) ---
+  (function installDirectCampaignUpgrades() {
+    const campaignState = {
+      detroit: {
+        lap: 1,
+        maxLaps: 15,
+        orbs: 0,
+        holoUntil: Date.now() + 9000,
+        rescueActive: false,
+        lisaShieldUntil: Date.now() + 12000
+      },
+      wakan: {
+        wave: 1,
+        maxWaves: 15,
+        rigsDestroyed: 0,
+        rigsRequired: 3,
+        depthLabel: "165m • Continental Shelf"
+      },
+      fleet: {
+        cycle: 1,
+        maxCycles: 5,
+        mode: "top-down",
+        orbs: 0
+      }
+    };
+
+    const WAKAN_15_BOSSES = [
+      "SHELF WARDEN", "SONAR CRUSHER", "TIDAL DREDGER",
+      "RIFT STALKER", "PRESSURE MAW", "ABYSSAL GOLIATH",
+      "TECTONOX IRONCLAD", "MAGMA VENT TITAN", "CHRONO-LOCK",
+      "HADAL REAPER", "MARROW SCOURGE", "DREAD HARMONIC",
+      "MAGMA-WEAVER", "ABYSSAL SOVEREIGN", "GRAND MARROW LEVIATHAN"
+    ];
+
+    function wakanRigsForWave(wave) {
+      if (wave <= 3) return 3;
+      if (wave <= 6) return 4;
+      if (wave <= 9) return 5;
+      if (wave <= 12) return 6;
+      if (wave <= 14) return 7;
+      return 8;
+    }
+
+    function wakanDepthForWave(wave) {
+      if (wave <= 3) return "165m • Continental Shelf";
+      if (wave <= 6) return "420m • Abyssal Rift";
+      if (wave <= 9) return "890m • Tectonox Core";
+      if (wave <= 12) return "1,550m • Hadal Marrow Trench";
+      return "2,400m • Sovereign Abyssal Vault";
+    }
+
+    function activateDetroitHoloCycle(durationMs) {
+      const d = campaignState.detroit;
+      d.holoUntil = Math.max(d.holoUntil, Date.now() + (durationMs || 7500));
+      d.orbs += 2;
+      syncBridgeWallet(160, 8, 160);
+      injectSlickBanterIntoWalkieBox(
+        "Volt Cycle (313): 'Left & right 3D hologram projections active—baiting Apache gunships while you sweep Marrow orbs! (Lap " +
+          d.lap + "/15)'"
+      );
+    }
+
+    function triggerDetroitCycleRescue() {
+      const d = campaignState.detroit;
+      const now = Date.now();
+      d.rescueActive = true;
+      d.holoUntil = now + 7000;
+      d.lisaShieldUntil = now + 14000;
+      marcusShieldState.activeUntil = Math.max(marcusShieldState.activeUntil, now + 14000);
+      damageDetroitApacheChoppers(3, true);
+      syncBridgeWallet(450, 20, 450);
+      injectSlickBanterIntoWalkieBox(
+        "Volt Cycle (313): 'Zokito delayed—picked Marcus up! Damaged 313 detonated into raiders while nanobots rebuild it with Lisa's shield!'"
+      );
+      setTimeout(function () {
+        d.rescueActive = false;
+        d.lisaShieldUntil = Date.now() + 12000;
+        injectSlickBanterIntoWalkieBox(
+          "Marcus Prime (313): 'Nanobots finished rebuilding the 313—Lisa's protective shield locked onto our hull! (Lap " +
+            d.lap + "/15)'"
+        );
+      }, 2600);
+    }
+
+    function recordWakanRigHit() {
+      const w = campaignState.wakan;
+      w.rigsDestroyed += 1;
+      syncBridgeWallet(160, 12, 160);
+      if (w.rigsDestroyed >= w.rigsRequired) {
+        w.wave = (w.wave % w.maxWaves) + 1;
+        w.rigsDestroyed = 0;
+        w.rigsRequired = wakanRigsForWave(w.wave);
+        w.depthLabel = wakanDepthForWave(w.wave);
+        const bossName = WAKAN_15_BOSSES[(w.wave - 1) % WAKAN_15_BOSSES.length];
+        showSyndicateBossBanner("wakan", {
+          name: "WAVE " + w.wave + "/15 • " + bossName,
+          title: w.depthLabel,
+          threat: w.rigsRequired + " Heavy Drill Rigs & Trench Guardians",
+          trim: "#22d3ee",
+          core: "#fde047"
+        });
+        injectSlickBanterIntoWalkieBox(
+          "Wakan (Trench Wave " + w.wave + "/15): 'Descending to " + w.depthLabel + " — " + w.rigsRequired + " Drill Rigs & Boss " + bossName + " ahead!'"
+        );
+      } else {
+        injectSlickBanterIntoWalkieBox(
+          "Wakan (Trench Wave " + w.wave + "/15): 'Drill Rig destroyed (" + w.rigsDestroyed + "/" + w.rigsRequired + ") at " + w.depthLabel + "!'"
+        );
+      }
+    }
+
+    function advanceFleetCampaignCycle() {
+      const f = campaignState.fleet;
+      f.cycle = (f.cycle % f.maxCycles) + 1;
+      f.mode = f.cycle >= 4 ? "side-brawler" : "top-down";
+      f.orbs += f.mode === "side-brawler" ? 6 : 2;
+      syncBridgeWallet(300, 15, 300);
+      injectSlickBanterIntoWalkieBox(
+        f.mode === "side-brawler"
+          ? "Amina Zazzau (Deep Space): 'Cycle " + f.cycle + "/5 — Converting to SIDE-BRAWLER deep fleet sector! Extra Marrow orbs & heavy bosses inbound!'"
+          : "Amina Zazzau (Orbit): 'Cycle " + f.cycle + "/5 — Top-down orbital vanguard formation holding!'"
+      );
+    }
+
+    setInterval(function () {
+      const d = campaignState.detroit;
+      const detCanvas = Array.from(document.querySelectorAll("canvas")).find(isDetroit313PursuitCanvas);
+      if (detCanvas && detCanvas.offsetParent !== null) {
+        d.orbs += 1;
+        if (d.orbs % 6 === 0 && d.lap < d.maxLaps) {
+          d.lap += 1;
+          d.holoUntil = Date.now() + 6500;
+          injectSlickBanterIntoWalkieBox(
+            "Marcus Prime (313): 'Lap " + d.lap + "/15 cleared! Volt Cycle 3D holograms deploying ahead for Marrow orbs!'"
+          );
+        }
+        syncBridgeWallet(75, 2, 75);
+      }
+    }, 2600);
+
+    document.addEventListener(
+      "click",
+      function (ev) {
+        const target = ev.target && ev.target.closest ? ev.target.closest("button,[role='button'],.btn") : ev.target;
+        if (!target) return;
+        const txt = ((target.textContent || "") + " " + (target.id || "")).toLowerCase();
+        if (txt.indexOf("holo") !== -1 || txt.indexOf("scout") !== -1) {
+          activateDetroitHoloCycle(7500);
+        } else if (txt.indexOf("rescue") !== -1 || txt.indexOf("extract") !== -1) {
+          triggerDetroitCycleRescue();
+        } else if (txt.indexOf("torpedo") !== -1 || txt.indexOf("rig") !== -1) {
+          recordWakanRigHit();
+        } else if (txt.indexOf("spiral") !== -1 || txt.indexOf("flank") !== -1 || txt.indexOf("boss wave") !== -1) {
+          advanceFleetCampaignCycle();
+        }
+      },
+      true
+    );
+
+    window.RFLBridge.campaignState = campaignState;
+    window.RFLBridge.activateDetroitHoloCycle = activateDetroitHoloCycle;
+    window.RFLBridge.triggerDetroitCycleRescue = triggerDetroitCycleRescue;
+    window.RFLBridge.recordWakanRigHit = recordWakanRigHit;
+    window.RFLBridge.advanceFleetCampaignCycle = advanceFleetCampaignCycle;
+  })();
+
+  // --- LOADER SNIPPET 1: GAME TWEAK BRIDGE (rfl-game-tweaks.js) ---
   (function loadRFLGameTweaks() {
     if (document.getElementById("rfl-game-tweaks-script")) return;
     const s = document.createElement("script");
     s.id = "rfl-game-tweaks-script";
-    s.src = getRootPrefix() + "rfl-game-tweaks.js?v=4.9.2";
+    s.src = getRootPrefix() + "rfl-game-tweaks.js?v=4.9.7";
     s.defer = true;
     s.onerror = function () {
       if (s.src.indexOf("../") !== -1) {
-        s.src = "./rfl-game-tweaks.js?v=4.9.2";
+        s.src = "./rfl-game-tweaks.js?v=4.9.7";
       }
     };
     (document.head || document.body || document.documentElement).appendChild(s);
+  })();
+
+  // --- LOADER SNIPPET 2: RFL VINDICATOR DEEPER LORE (rfl-vindicator-lore.js) ---
+  (function loadRFLVindicatorLore() {
+    if (document.getElementById("rfl-vindicator-lore-script")) return;
+    const v = document.createElement("script");
+    v.id = "rfl-vindicator-lore-script";
+    v.src = getRootPrefix() + "rfl-vindicator-lore.js?v=1.0";
+    v.defer = true;
+    v.onerror = function () {
+      if (v.src.indexOf("../") !== -1) {
+        v.src = "./rfl-vindicator-lore.js?v=1.0";
+      }
+    };
+    (document.head || document.body || document.documentElement).appendChild(v);
   })();
 })();
