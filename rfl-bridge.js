@@ -4972,7 +4972,7 @@
 
   window.navigateHubRoute = navigateHubRoute;
   window.RFLBridge = {
-    version: "3.37.0",
+    version: "3.38.0",
     tweaks: existingTweaks,
     getRootPrefix: getRootPrefix,
     navigate: navigateHubRoute,
@@ -5213,31 +5213,36 @@
     window.RFLBridge.advanceFleetCampaignCycle = advanceFleetCampaignCycle;
   })();
 
-  // --- LOADER SNIPPET 1: GAME TWEAK BRIDGE (rfl-game-tweaks.js) ---
+  // --- LOADER SNIPPET 1: GAME TWEAK BRIDGE (rfl-game-tweaks.js v4.9.10) ---
   (function loadRFLGameTweaks() {
     if (document.getElementById("rfl-game-tweaks-script")) return;
     const s = document.createElement("script");
     s.id = "rfl-game-tweaks-script";
-    s.src = getRootPrefix() + "rfl-game-tweaks.js?v=4.9.7";
+    s.src = getRootPrefix() + "rfl-game-tweaks.js?v=4.9.10";
     s.defer = true;
+    s.onload = function () {
+      if (window.RFLGameTweaks && window.RFLBridge) {
+        window.RFLBridge.tweaks = window.RFLGameTweaks;
+      }
+    };
     s.onerror = function () {
       if (s.src.indexOf("../") !== -1) {
-        s.src = "./rfl-game-tweaks.js?v=4.9.7";
+        s.src = "./rfl-game-tweaks.js?v=4.9.10";
       }
     };
     (document.head || document.body || document.documentElement).appendChild(s);
   })();
 
-  // --- LOADER SNIPPET 2: RFL VINDICATOR DEEPER LORE (rfl-vindicator-lore.js) ---
-  (function loadRFLVindicatorLore() {
-    if (document.getElementById("rfl-vindicator-lore-script")) return;
+  // --- LOADER SNIPPET 2: VANGUARD CAMPAIGNS & DEEPER LORE (rfl-vanguard-campaigns.js v2.2) ---
+  (function loadRFLVanguardCampaigns() {
+    if (document.getElementById("rfl-vanguard-campaigns-script")) return;
     const v = document.createElement("script");
-    v.id = "rfl-vindicator-lore-script";
-    v.src = getRootPrefix() + "rfl-vindicator-lore.js?v=1.0";
+    v.id = "rfl-vanguard-campaigns-script";
+    v.src = getRootPrefix() + "rfl-vanguard-campaigns.js?v=2.2";
     v.defer = true;
     v.onerror = function () {
       if (v.src.indexOf("../") !== -1) {
-        v.src = "./rfl-vindicator-lore.js?v=1.0";
+        v.src = "./rfl-vanguard-campaigns.js?v=2.2";
       }
     };
     (document.head || document.body || document.documentElement).appendChild(v);
