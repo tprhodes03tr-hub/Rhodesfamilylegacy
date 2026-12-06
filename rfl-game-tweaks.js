@@ -4,8 +4,8 @@
   // =========================================================================
   // [SECTION 0] CORE CONFIG, SPRITES, WEAPONS & SHARED STATE
   // =========================================================================
-  const TWEAKS_VERSION = "4.9.6-UNIFIED";
-  const SPRITE_RETRY_TAG = "?v=20261206b";
+  const TWEAKS_VERSION = "4.9.7-UNIFIED";
+  const SPRITE_RETRY_TAG = "?v=20261206c";
   const GAUNTLET_STORAGE_KEY = "rfl_weekend_gauntlet_v1";
 
   const SPRITE_FILES = {
@@ -27,17 +27,36 @@
   const CAMPAIGN_DEPTH = {
     detroit: { maxLaps: 15, sideScrollStartLap: 11, launchGraceMs: 3500 },
     wakan: {
+      maxWaves: 15,
       zones: [
-        { zone: 1, depth: "165m", name: "Continental Shelf", rigs: 3 },
-        { zone: 2, depth: "420m", name: "Abyssal Rift", rigs: 4 },
-        { zone: 3, depth: "890m", name: "Tectonox Core", rigs: 5 }
+        { zone: 1, depth: "165m", name: "Continental Shelf", baseRigs: 3, lore: "Upper shelf charts & early Marrow currents." },
+        { zone: 2, depth: "420m", name: "Abyssal Rift", baseRigs: 4, lore: "Deep pressure rifts guarding sunken Syndicate rigs." },
+        { zone: 3, depth: "890m", name: "Tectonox Core", baseRigs: 5, lore: "Thermal vents pulsing with ancestral resonance." },
+        { zone: 4, depth: "1,550m", name: "Hadal Marrow Trench", baseRigs: 6, lore: "Pitch-black trench where Pact in the Marrow echoes run deep." },
+        { zone: 5, depth: "2,400m", name: "Sovereign Abyssal Vault", baseRigs: 8, lore: "Deepest trench sanctum—8 heavy drill rigs & leviathan guardians." }
       ]
     },
     fleet: { maxCycles: 5, sideScrollStartCycle: 4 }
   };
 
+  function getWakanRigsForWave(waveNum) {
+    const w = Math.max(1, Math.min(CAMPAIGN_DEPTH.wakan.maxWaves, Number(waveNum || 1)));
+    if (w <= 3) return 3;
+    if (w <= 6) return 4;
+    if (w <= 9) return 5;
+    if (w <= 12) return 6;
+    if (w <= 14) return 7;
+    return 8;
+  }
+
+  function getWakanZoneForWave(waveNum) {
+    const w = Math.max(1, Math.min(CAMPAIGN_DEPTH.wakan.maxWaves, Number(waveNum || 1)));
+    const idx = Math.min(CAMPAIGN_DEPTH.wakan.zones.length - 1, Math.floor((w - 1) / 3));
+    return CAMPAIGN_DEPTH.wakan.zones[idx];
+  }
+
   // =========================================================================
-  // [SECTION 1] MARCUS PRIME '313 GRID (KINETIC SHIELD, HOLO-CYCLE & BOSSES)
+  // [SECTION 1] MARCUS PRIME '313 GRID (LISA SHIELD, HOLO-CYCLE, RESCUE & 15 LAPS)
   // =========================================================================
   const ORB_VALUES = {
     yellow: { pts: 75, ore: 2, charge: 6, label: "Yellow Orb (Steady Grid Flow)" },
@@ -50,7 +69,7 @@
     radarUnit: "10 MI",
     radarLabel: "⚠ SYNDICATE APACHE GUNSHIPS & PURSUIT CARS AHEAD • VOLT CYCLE HOLO-SCOUTING",
     interceptBtn: "Cycle Holo-Scout",
-    rescueBtn: "Zokito Rescue",
+    rescueBtn: "Cycle Rescue",
     formationOffsets: {
       lead: {
         primary: { dx: 0, dy: 0 },
@@ -77,14 +96,14 @@
         short: "313 Car",
         spriteKey: null,
         steerStep: 0.075,
-        radio: "Marcus Prime (313): 'Running Woodward—Kinetic Shield & Volt Cycle decoys online!'"
+        radio: "Marcus Prime (313): 'Running Woodward—Kinetic & Lisa Shields + Volt Cycle holo-decoys online!'"
       },
       fast: {
         id: "fast",
         short: "Volt Cycle",
         spriteKey: "cycle",
         steerStep: 0.095,
-        radio: "Volt Cycle: 'Deploying left & right bio-electric hologram clones—drawing helicopter fire & sweeping Marrow orbs!'"
+        radio: "Volt Cycle: 'Projecting left & right 3D hologram clones—baiting helicopters & sweeping Marrow orbs!'"
       },
       heavy1: {
         id: "heavy1",
@@ -98,7 +117,7 @@
         short: "Zokito Escort",
         spriteKey: "xochitl",
         steerStep: 0.074,
-        radio: "Zokito: 'Got you extracted—your 313 is dropping into the raiders while nanobots rebuild it for the next chapter!'"
+        radio: "Zokito: 'Volt Cycle picked you up while nanobots rebuild your 313 with Lisa's shield!'"
       }
     },
     bosses: [
@@ -107,376 +126,12 @@
       { id: "apex_volt", name: "APEX VOLT", pts: 4800, ore: 240, highThreat: true, intro: "Zokito: 'APEX VOLT boxing the street grid—flanking in to help!'" },
       { id: "dread_harmonic", name: "DREAD HARMONIC", pts: 6500, ore: 350, highThreat: true, intro: "Marcus Prime (313): 'HIGH-THREAT SHOWDOWN! DREAD HARMONIC on the 313!'" }
     ],
-    rescueCall: "Zokito: 'Marcus vaulted onto the Volt Cycle! Extracting your 313 into the raiders while nanobots rebuild it!'",
-    rescueDone: "Zokito: 'Your 313 detonated into nearby raiders! Nanobots are rebuilding your car for the next chapter!'"
+    rescueCall: "Volt Cycle: 'Zokito's out of range—hopping onto the motorcycle! Your 313 detonates into raiders while nanobots rebuild it with Lisa's shield!'",
+    rescueDone: "Volt Cycle: '313 blast cleared nearby raiders! Nanobots rebuilt your car & secondary unit with Lisa's shield!'"
   };
 
-  const kineticBurstBolts = [];
-
-  function isDetroitGraceActive() {
-    const st = state.sectors.detroit;
-    if (!st) return false;
-    return st.launchGraceUntil > Date.now();
-  }
-
-  // Single-Button Kinetic Shield + Counter-Burst Logic
-  function handleKineticShieldButton() {
-    const st = state.sectors.detroit;
-    if (!st) return;
-    const now = Date.now();
-
-    if ((st.kineticShieldActive && st.kineticCharge >= 40) || st.kineticCharge >= 100) {
-      releaseKineticCounterBurst();
-      return;
-    }
-
-    st.kineticShieldActive = true;
-    st.kineticShieldUntil = now + 5500;
-    injectWalkieLine(
-      "🛡 KINETIC SHIELD RAISED (" +
-        Math.round(st.kineticCharge) +
-        "% Charge)! Absorbing incoming fire to supercharge your counter-missiles!"
-    );
-    syncSectorHudBar("detroit");
-  }
-
-  function absorbIncomingKineticImpact(damageAbsorbed) {
-    const st = state.sectors.detroit;
-    if (!st) return false;
-    const now = Date.now();
-
-    if (st.launchGraceUntil > now) {
-      return true;
-    }
-
-    if (!st.kineticShieldActive || st.kineticShieldUntil <= now) {
-      st.kineticShieldActive = false;
-      return false;
-    }
-
-    const gain = Math.max(15, Number(damageAbsorbed || 22));
-    st.kineticCharge = Math.min(100, (st.kineticCharge || 0) + gain);
-    st.kineticAbsorbedHits = (st.kineticAbsorbedHits || 0) + 1;
-
-    if (st.kineticCharge >= 100) {
-      injectWalkieLine(
-        "⚡ KINETIC SHIELD AT 100%! Tap [Kinetic Burst] now to unleash absorbed energy missiles!"
-      );
-    } else {
-      injectWalkieLine(
-        "🛡 IMPACT ABSORBED! Kinetic Charge: " +
-          Math.round(st.kineticCharge) +
-          "% (Tap Shield again at 40%+ to fire back!)"
-      );
-    }
-    syncSectorHudBar("detroit");
-    return true;
-  }
-
-  function releaseKineticCounterBurst() {
-    const st = state.sectors.detroit;
-    if (!st) return;
-    const charge = Math.max(40, st.kineticCharge || 100);
-    const missileCount = charge >= 100 ? 7 : 4;
-
-    st.kineticCharge = 0;
-    st.kineticShieldActive = false;
-    st.kineticShieldUntil = 0;
-    st.weaponOverdriveUntil = Date.now() + 3200;
-
-    const c = getPrimaryCanvas();
-    const w = (c && c.width) || 360;
-    const h = (c && c.height) || 260;
-    const originX = w * 0.5;
-    const originY = h * 0.75;
-
-    for (let i = 0; i < missileCount; i++) {
-      const spread = (i - (missileCount - 1) / 2) * 1.4;
-      kineticBurstBolts.push({
-        x: originX,
-        y: originY,
-        vx: spread,
-        vy: -8.5,
-        life: 65
-      });
-    }
-
-    if (st.helicopterActive) {
-      clearSyndicateHelicopter();
-    } else {
-      applyUnifiedBlastDamageAndKnockback(originX, 110, h, st);
-    }
-
-    playMatriarchSurgeAudio(1.4);
-    awardMarrowBonus(charge >= 100 ? 450 : 220, 20, 450);
-    injectWalkieLine(
-      "💥 KINETIC COUNTER-BURST UNLEASHED! (" +
-        missileCount +
-        " supercharged seekers launched from absorbed impact!)"
-    );
-    syncSectorHudBar("detroit");
-  }
-
-  function drawKineticShieldAndVolley(ctx, carPos, now) {
-    if (!ctx) return;
-    const st = getSectorState("detroit");
-    if (!st) return;
-    const w = (ctx.canvas && ctx.canvas.width) || 360;
-    const h = (ctx.canvas && ctx.canvas.height) || 260;
-    const cx = carPos && typeof carPos.x === "number" ? carPos.x : w * 0.5;
-    const cy = carPos && typeof carPos.y === "number" ? carPos.y : h * 0.78;
-
-    if (st.kineticShieldActive && st.kineticShieldUntil > now) {
-      const pulse = 0.92 + 0.08 * Math.sin(now * 0.02);
-      const r = 36 * pulse;
-      ctx.save();
-      ctx.globalCompositeOperation = "lighter";
-      const dome = ctx.createRadialGradient(cx, cy, 8, cx, cy, r);
-      dome.addColorStop(0, "rgba(168, 85, 247, 0.15)");
-      dome.addColorStop(0.7, "rgba(192, 132, 252, 0.55)");
-      dome.addColorStop(1, "rgba(250, 204, 21, 0.9)");
-      ctx.fillStyle = dome;
-      ctx.beginPath();
-      ctx.arc(cx, cy, r, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.strokeStyle = st.kineticCharge >= 100 ? "#fde047" : "#c084fc";
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.arc(cx, cy, r, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    if (kineticBurstBolts.length > 0) {
-      ctx.save();
-      ctx.globalCompositeOperation = "lighter";
-      for (let i = kineticBurstBolts.length - 1; i >= 0; i--) {
-        const b = kineticBurstBolts[i];
-        b.x += b.vx;
-        b.y += b.vy;
-        b.life -= 1;
-        spawnSurgeSparks(b.x, b.y, 2);
-
-        ctx.fillStyle = "#fde047";
-        ctx.beginPath();
-        ctx.arc(b.x, b.y, 5, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.strokeStyle = "#a855f7";
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.moveTo(b.x, b.y);
-        ctx.lineTo(b.x - b.vx * 2, b.y - b.vy * 2.4);
-        ctx.stroke();
-
-        if (b.life <= 0 || b.y < -20) {
-          kineticBurstBolts.splice(i, 1);
-        }
-      }
-      ctx.restore();
-    }
-  }
-
-  // Volt Cycle Tri-Lane Hologram Decoys, Orb Magnet & Tethered Arc-Tripwire
-  function drawVoltCycleHoloScout(ctx, carPos, now) {
-    if (!ctx) return;
-    const st = getSectorState("detroit");
-    if (!st) return;
-
-    const holoActive = st.fastInterceptUntil > now || st.ejectSprintUntil > now;
-    if (!holoActive) return;
-
-    const w = (ctx.canvas && ctx.canvas.width) || 360;
-    const h = (ctx.canvas && ctx.canvas.height) || 260;
-    const carX = carPos && typeof carPos.x === "number" ? carPos.x : w * 0.5;
-    const carY = carPos && typeof carPos.y === "number" ? carPos.y : h * 0.78;
-
-    const weave = Math.sin(now * 0.006) * 26;
-    const centerCycleX = Math.max(44, Math.min(w - 44, carX + weave));
-    const centerCycleY = Math.max(54, carY - 78);
-
-    const cycleImg = state.sprites.cycle;
-    const clones = [
-      { x: Math.max(28, centerCycleX - 58), y: centerCycleY + 14, isHolo: true },
-      { x: centerCycleX, y: centerCycleY, isHolo: false },
-      { x: Math.min(w - 28, centerCycleX + 58), y: centerCycleY + 14, isHolo: true }
-    ];
-
-    ctx.save();
-    ctx.globalCompositeOperation = "lighter";
-    ctx.strokeStyle = "rgba(56, 189, 248, 0.85)";
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.moveTo(carX, carY - 12);
-    ctx.quadraticCurveTo(
-      (carX + centerCycleX) * 0.5 + Math.sin(now * 0.03) * 10,
-      (carY + centerCycleY) * 0.5,
-      centerCycleX,
-      centerCycleY + 10
-    );
-    ctx.stroke();
-
-    clones.forEach(function (unit) {
-      ctx.save();
-      ctx.translate(unit.x, unit.y);
-      if (unit.isHolo) {
-        ctx.globalAlpha = 0.58 + 0.16 * Math.sin(now * 0.025);
-        ctx.shadowColor = "#38bdf8";
-        ctx.shadowBlur = 12;
-      }
-      if (cycleImg && cycleImg.complete && cycleImg.naturalWidth > 0) {
-        ctx.drawImage(cycleImg, -16, -24, 32, 48);
-      } else {
-        ctx.fillStyle = unit.isHolo ? "#38bdf8" : "#facc15";
-        ctx.beginPath();
-        ctx.roundRect(-8, -18, 16, 36, 5);
-        ctx.fill();
-      }
-      if (unit.isHolo) {
-        ctx.strokeStyle = "#fde047";
-        ctx.lineWidth = 1;
-        ctx.strokeRect(-15, -22, 30, 44);
-      }
-      ctx.restore();
-    });
-
-    if (now % 900 < 35) {
-      recordGridOrb("lightBlue", 1);
-    }
-    ctx.restore();
-  }
-
-  function advanceDetroitLap(targetLap) {
-    const st = state.sectors.detroit;
-    if (!st) return 1;
-    const nextLap = typeof targetLap === "number"
-      ? Math.max(1, Math.min(CAMPAIGN_DEPTH.detroit.maxLaps, targetLap))
-      : Math.min(CAMPAIGN_DEPTH.detroit.maxLaps, (st.lapNumber || 1) + 1);
-    st.lapNumber = nextLap;
-    st.perspective = nextLap >= CAMPAIGN_DEPTH.detroit.sideScrollStartLap ? "side-scroll" : "top-down";
-
-    if (nextLap === CAMPAIGN_DEPTH.detroit.sideScrollStartLap) {
-      injectWalkieLine("🛣 VECTOR SHIFT (LAP 11/15): Detroit '313 transitions into horizontal side-scrolling pursuit! Wakan & Zokito covering!");
-    } else if (nextLap === 5 || nextLap === 10 || nextLap === 15) {
-      injectWalkieLine("🏁 DETROIT LAP " + nextLap + "/" + CAMPAIGN_DEPTH.detroit.maxLaps + ": Cousin telemetry locked—keep pushing!");
-    }
-    syncSectorHudBar("detroit");
-    return st.lapNumber;
-  }
-
-  function recordGridOrb(colorKey, count) {
-    const st = state.sectors.detroit;
-    if (!st) return;
-    const key = colorKey === "lightBlue" || colorKey === "gold" ? colorKey : "yellow";
-    const info = ORB_VALUES[key];
-    const amt = Math.max(1, Number(count || 1));
-
-    st.orbs[key] += amt;
-    st.orbs.total += amt;
-    st.orbs.upgradeMeter += info.charge * amt;
-
-    if (st.orbs.total > 0 && st.orbs.total % 6 === 0 && st.lapNumber < CAMPAIGN_DEPTH.detroit.maxLaps) {
-      advanceDetroitLap(st.lapNumber + 1);
-    }
-
-    const prevCarTier = st.carTier;
-    const prevWeaponTier = st.weaponTier;
-
-    if (st.orbs.upgradeMeter >= 220 || st.orbs.total >= 36) {
-      st.carTier = 3;
-      st.weaponTier = Math.max(st.weaponTier, 3);
-    } else if (st.orbs.upgradeMeter >= 100 || st.orbs.total >= 16) {
-      st.carTier = 2;
-      st.weaponTier = Math.max(st.weaponTier, 2);
-    }
-
-    if (st.carTier > prevCarTier || st.weaponTier > prevWeaponTier) {
-      const neon = getTierNeonStyle(st.carTier);
-      const wpn = WEAPON_STAGES[st.weaponTier] || WEAPON_STAGES[1];
-      injectWalkieLine(
-        "⚡ 313 UPGRADE UNLOCKED! Car glow: " +
-          neon.name +
-          " | Weapon: " +
-          wpn.name +
-          " (" +
-          st.orbs.total +
-          " orbs collected)!"
-      );
-    } else if (key === "gold") {
-      injectWalkieLine("✨ GOLD ORB SNATCHED! High-risk weave paid off—Marrow & Tier meter surged!");
-    } else if (key === "lightBlue") {
-      injectWalkieLine("🔷 LIGHT-BLUE ORB! Volt & Seeker charge boosted for upcoming Syndicate Apache choppers!");
-    }
-
-    if (!isDetroitGraceActive() && !st.helicopterActive && st.helicoptersCleared < st.helicoptersRequired && st.orbs.total >= 8 + st.helicoptersCleared * 8) {
-      st.helicopterActive = true;
-      injectWalkieLine(
-        "🚁 OUROBOROS APACHE GUNSHIP AHEAD (" +
-          (st.helicoptersCleared + 1) +
-          "/" +
-          st.helicoptersRequired +
-          ")! Raise Kinetic Shield to absorb shots!"
-      );
-    }
-
-    awardMarrowBonus(info.pts * amt, info.ore * amt, info.pts * amt);
-    syncSectorHudBar("detroit");
-  }
-
-  function clearSyndicateHelicopter() {
-    const st = state.sectors.detroit;
-    const cfg = SECTOR_CONFIGS.detroit;
-    if (!st || !cfg) return;
-
-    st.helicopterActive = false;
-    st.helicoptersCleared += 1;
-    awardMarrowBonus(350, 18, 350);
-
-    if (st.helicoptersCleared >= st.helicoptersRequired) {
-      const boss = cfg.bosses[st.bossStageIdx % cfg.bosses.length];
-      if (window.RFLBridge && typeof window.RFLBridge.announceBoss === "function" && boss) {
-        window.RFLBridge.announceBoss("detroit", boss.id);
-      }
-      injectWalkieLine(boss ? boss.intro : "Syndicate gunships down—BOSS INBOUND ON WOODWARD!");
-    } else {
-      injectWalkieLine(
-        "💥 Syndicate Apache downed (" +
-          st.helicoptersCleared +
-          "/" +
-          st.helicoptersRequired +
-          ")! Keep weaving for orbs & push toward the boss!"
-      );
-    }
-    syncSectorHudBar("detroit");
-  }
-
-  function drawDetroitTierGlow(ctx, carPos, now) {
-    if (!ctx) return;
-    const st = getSectorState("detroit");
-    if (!st || st.carTier <= 1) return;
-    const ts = now || Date.now();
-    const canvasW = (ctx.canvas && ctx.canvas.width) || 360;
-    const canvasH = (ctx.canvas && ctx.canvas.height) || 260;
-    const cx = carPos && typeof carPos.x === "number" ? carPos.x : canvasW * 0.42;
-    const cy = carPos && typeof carPos.y === "number" ? carPos.y : canvasH * 0.78;
-    const pulse = 0.85 + 0.15 * Math.sin(ts * 0.015);
-    const tierStyle = getTierNeonStyle(st.carTier);
-
-    ctx.save();
-    ctx.globalCompositeOperation = "lighter";
-    const grad = ctx.createRadialGradient(cx, cy, 4, cx, cy, 46 * pulse);
-    grad.addColorStop(0, tierStyle.glow);
-    grad.addColorStop(1, "rgba(0, 0, 0, 0)");
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.arc(cx, cy, 46 * pulse, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-  }
-
   // =========================================================================
-  // [SECTION 2] WAKAN TRENCH SUB (DRILL RIGS, FORCE FIELDS & SUB BOSSES)
+  // [SECTION 2] WAKAN TRENCH SUB (8 DRILL RIGS, 15 BOSSES & DEEP TRENCHES)
   // =========================================================================
   const WAKAN_CONFIG = {
     id: "wakan",
@@ -535,80 +190,28 @@
       }
     },
     bosses: [
-      { id: "dread_harmonic", name: "DREAD HARMONIC", pts: 2000, ore: 100, highThreat: true, intro: "Wakan (Trench): '3 Rigs & Droids cleared, 5 Rigs down! All 3 subs locking onto SYNDICATE BOSS: DREAD HARMONIC!'" },
-      { id: "chrono_lock", name: "CHRONO-LOCK", pts: 3500, ore: 180, highThreat: true, intro: "Nénambi Prime: 'Abyssal defenses breached! All 3 subs converging on SYNDICATE BOSS: CHRONO-LOCK!'" },
-      { id: "magma_weaver", name: "MAGMA-WEAVER", pts: 6000, ore: 350, highThreat: true, intro: "Wakan (Trench): 'DEEP TRENCH FINALE! All 3 subs engaging SYNDICATE BOSS: MAGMA-WEAVER Leviathan!'" }
+      { id: "wakan_boss_01", name: "SHELF WARDEN", pts: 1500, ore: 75, highThreat: false, intro: "Wakan (Trench): 'Wave 1/15 — SHELF WARDEN guarding the first drill rigs!'" },
+      { id: "wakan_boss_02", name: "SONAR CRUSHER", pts: 1800, ore: 90, highThreat: false, intro: "Nénambi Prime: 'Wave 2/15 — SONAR CRUSHER patrolling the shelf!'" },
+      { id: "wakan_boss_03", name: "TIDAL DREDGER", pts: 2100, ore: 105, highThreat: false, intro: "Wakan (Trench): 'Wave 3/15 — TIDAL DREDGER breaching the shelf line!'" },
+      { id: "wakan_boss_04", name: "RIFT STALKER", pts: 2400, ore: 120, highThreat: false, intro: "Symbiote Prime: 'Wave 4/15 — RIFT STALKER emerging from the Abyssal Rift!'" },
+      { id: "wakan_boss_05", name: "PRESSURE MAW", pts: 2700, ore: 135, highThreat: true, intro: "Wakan (Trench): 'Wave 5/15 — PRESSURE MAW ahead in the deep rift!'" },
+      { id: "wakan_boss_06", name: "ABYSSAL GOLIATH", pts: 3000, ore: 150, highThreat: true, intro: "Nénambi Prime: 'Wave 6/15 — ABYSSAL GOLIATH locking trench lanes!'" },
+      { id: "wakan_boss_07", name: "TECTONOX IRONCLAD", pts: 3400, ore: 170, highThreat: true, intro: "Wakan (Trench): 'Wave 7/15 — TECTONOX IRONCLAD guarding thermal vents!'" },
+      { id: "wakan_boss_08", name: "MAGMA VENT TITAN", pts: 3800, ore: 190, highThreat: true, intro: "Symbiote Prime: 'Wave 8/15 — MAGMA VENT TITAN rising from Tectonox Core!'" },
+      { id: "wakan_boss_09", name: "CHRONO-LOCK", pts: 4200, ore: 210, highThreat: true, intro: "Wakan (Trench): 'Wave 9/15 — CHRONO-LOCK distorting trench currents!'" },
+      { id: "wakan_boss_10", name: "HADAL REAPER", pts: 4700, ore: 235, highThreat: true, intro: "Nénambi Prime: 'Wave 10/15 — HADAL REAPER in the dark Marrow trench!'" },
+      { id: "wakan_boss_11", name: "MARROW SCOURGE", pts: 5200, ore: 260, highThreat: true, intro: "Wakan (Trench): 'Wave 11/15 — MARROW SCOURGE awakened in the deep!'" },
+      { id: "wakan_boss_12", name: "DREAD HARMONIC", pts: 5800, ore: 290, highThreat: true, intro: "Symbiote Prime: 'Wave 12/15 — DREAD HARMONIC echoing across the trench!'" },
+      { id: "wakan_boss_13", name: "MAGMA-WEAVER", pts: 6400, ore: 320, highThreat: true, intro: "Wakan (Trench): 'Wave 13/15 — MAGMA-WEAVER Leviathan on radar!'" },
+      { id: "wakan_boss_14", name: "ABYSSAL SOVEREIGN", pts: 7200, ore: 360, highThreat: true, intro: "Nénambi Prime: 'Wave 14/15 — ABYSSAL SOVEREIGN guarding the final vault!'" },
+      { id: "wakan_boss_15", name: "GRAND MARROW LEVIATHAN", pts: 9000, ore: 450, highThreat: true, intro: "Wakan (Trench): 'FINAL WAVE 15/15 — GRAND MARROW LEVIATHAN! All subs & rigs at full power!'" }
     ],
     rescueCall: "Symbiote Prime: 'Tractor beam locked—we extracted you, cousin! Sending your damaged sub back to detonate on the rigs while nanobots rebuild it!'",
     rescueDone: "Symbiote Prime: 'Your sub fell back and blew up the enemy rigs! Nanobots are rebuilding Wakan Sub as we push forward!'"
   };
 
-  function advanceWakanZone() {
-    const st = state.sectors.wakan;
-    if (!st) return CAMPAIGN_DEPTH.wakan.zones[0];
-    const zones = CAMPAIGN_DEPTH.wakan.zones;
-    st.zoneIdx = ((st.zoneIdx || 0) + 1) % zones.length;
-    const z = zones[st.zoneIdx];
-    st.rigForceFieldActive = true;
-    st.rigShieldHitsRemaining = 2;
-    injectWalkieLine("🌊 WAKAN ZONE " + z.zone + "/3 (" + z.depth + " • " + z.name + "): Assisting sub & Nénambi locked in!");
-    syncSectorHudBar("wakan");
-    return z;
-  }
-
-  function recordWakanRigDestroyed(count) {
-    const st = state.sectors.wakan;
-    const cfg = SECTOR_CONFIGS.wakan;
-    if (!st || !cfg) return;
-
-    if (st.rigForceFieldActive && st.rigShieldHitsRemaining > 0) {
-      st.rigShieldHitsRemaining -= 1;
-      if (st.rigShieldHitsRemaining > 0) {
-        injectWalkieLine("🛡 Rig Force Field cracked (" + st.rigShieldHitsRemaining + " hit left)! Break shield to strike the drill rig!");
-        return;
-      }
-      st.rigForceFieldActive = false;
-      injectWalkieLine("⚡ Rig Force Field dropped! All 3 subs & mini-subs in range—destroy the drill rig!");
-    }
-
-    st.rigsDestroyed += Number(count || 1);
-    st.rigForceFieldActive = true;
-    st.rigShieldHitsRemaining = 2;
-
-    if (st.waveStage === "rigs_3" && st.rigsDestroyed >= st.rigsRequired) {
-      st.waveStage = "droid_swarm";
-      advanceWakanZone();
-      injectWalkieLine("🤖 3 Rigs down! Syndicate Droid Swarm & Mini-Subs in the trench—clear droids to unlock the next 5 Rigs!");
-    } else if (st.waveStage === "droid_swarm") {
-      st.droidsClearedForWave = true;
-      st.waveStage = "rigs_5";
-      st.rigsRequired = 5 + (st.lapNumber - 1) * 2;
-      st.rigsDestroyed = 0;
-      advanceWakanZone();
-      injectWalkieLine("🌊 Droids cleared! Now break force fields & destroy " + st.rigsRequired + " Seabed Drill Rigs!");
-    } else if (st.waveStage === "rigs_5" && st.rigsDestroyed >= st.rigsRequired) {
-      st.waveStage = "syndicate_boss";
-      const boss = cfg.bosses[st.bossStageIdx % cfg.bosses.length];
-      if (window.RFLBridge && typeof window.RFLBridge.announceBoss === "function" && boss) {
-        window.RFLBridge.announceBoss("wakan", boss.id);
-      }
-      injectWalkieLine(boss ? boss.intro : "SYNDICATE BOSS SHIP EMERGED! All 3 subs locking in to take it down!");
-    } else {
-      injectWalkieLine(
-        "Wakan (Trench): 'Rig destroyed (" +
-          st.rigsDestroyed +
-          "/" +
-          st.rigsRequired +
-          ")—watch mini-subs & trench lasers on the next rig!'"
-      );
-    }
-
-    awardMarrowBonus(150, 15, 150);
-    syncSectorHudBar("wakan");
-  }
-
   // =========================================================================
-  // [SECTION 3] VANGUARD STAR FLEET (CENTERED BEAM, TIGHT TRIAD & AUDIO)
+  // [SECTION 3] VANGUARD STAR FLEET (TOP-DOWN -> SIDE-BRAWLER & CENTERED BEAM)
   // =========================================================================
   const FLEET_CONFIG = {
     id: "fleet",
@@ -667,388 +270,26 @@
       }
     },
     bosses: [
-      { id: "chrono_lock", name: "CHRONO-LOCK", pts: 2500, ore: 120, highThreat: true, intro: "Amina Zazzau: 'Mini-starships cleared! Big boss inbound—CHRONO-LOCK! Sovereign Matriarch Convergence ready!'" },
-      { id: "prism_ghost", name: "PRISM-GHOST", pts: 4500, ore: 220, highThreat: true, intro: "Zokito: 'Mini-squad swept! Big boss PRISM-GHOST on radar—lock wings for Sovereign Matriarch Convergence!'" },
-      { id: "dread_harmonic", name: "DREAD HARMONIC", pts: 7500, ore: 450, highThreat: true, intro: "Amina Zazzau: 'CITADEL BOSS SHOWDOWN! DREAD HARMONIC—unleash the SOVEREIGN MATRIARCH CONVERGENCE!'" }
+      { id: "chrono_lock", name: "CHRONO-LOCK", pts: 2500, ore: 120, highThreat: true, intro: "Amina Zazzau: 'Mini-starships cleared! Big boss inbound—CHRONO-LOCK!'" },
+      { id: "prism_ghost", name: "PRISM-GHOST", pts: 4500, ore: 220, highThreat: true, intro: "Zokito: 'Mini-squad swept! Big boss PRISM-GHOST on radar!'" },
+      { id: "apex_volt", name: "APEX VOLT FLEET", pts: 5800, ore: 290, highThreat: true, intro: "Xochitl: 'Side-brawler sector active—APEX VOLT FLEET & extra Marrow orbs inbound!'" },
+      { id: "dread_harmonic", name: "DREAD HARMONIC", pts: 7500, ore: 450, highThreat: true, intro: "Amina Zazzau: 'DEEP FLEET BRAWLER BOSS! DREAD HARMONIC—unleash the bloodline beam!'" }
     ],
     rescueCall: "Amina Zazzau: 'We extracted you, cousin! Sending your damaged ship into enemy raiders while nanobots rebuild it!'",
     rescueDone: "Amina Zazzau: 'Flagship detonation wiped out nearby raiders! Nanobots rebuilding your ship!'"
   };
 
-  let surgeAudioCtx = null;
-  let surgeNoiseBuffer = null;
-  const surgeSparks = [];
-  let lastSurgeDamageAt = 0;
-
-  function triggerFleetAerialManeuver(maneuverName) {
-    const st = state.sectors.fleet;
-    if (!st) return;
-    if (state.gauntlet.enabled) {
-      injectWalkieLine("⚔ WEEKEND GAUNTLET ACTIVE: Wing maneuvers locked out—fly solo!");
-      return;
-    }
-    st.aerialManeuver = maneuverName || "spiral_flank";
-    st.aerialManeuverUntil = Date.now() + 2600;
-    st.formationMode = "side_by_side";
-    injectWalkieLine("🌀 Zokito & Amina executing SPIRAL FLANK across the mini-starships—I got your back, cousin!");
-    awardMarrowBonus(250, 12, 250);
-    syncSectorHudBar("fleet");
-  }
-
-  function executeWomenTrinityImpact(st) {
-    if (!st || st.trinityStrikeApplied) return;
-    st.trinityStrikeApplied = true;
-    const activeCanvas = getPrimaryCanvas();
-    const w = (activeCanvas && activeCanvas.width) || 360;
-    const h = (activeCanvas && activeCanvas.height) || 260;
-    const anchor = resolveMiddleShipAnchor(null, w, h);
-    spawnSurgeSparks(anchor.x, anchor.y - 28, 24);
-    applyUnifiedBlastDamageAndKnockback(anchor.x, 96, h, st);
-  }
-
-  function playMatriarchSurgeAudio(durationSec) {
-    try {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return;
-      if (!surgeAudioCtx) surgeAudioCtx = new AC();
-      if (surgeAudioCtx.state === "suspended") {
-        surgeAudioCtx.resume().catch(function () {});
-      }
-      if (!surgeNoiseBuffer) {
-        const len = Math.floor(surgeAudioCtx.sampleRate * 2.2);
-        surgeNoiseBuffer = surgeAudioCtx.createBuffer(1, len, surgeAudioCtx.sampleRate);
-        const ch = surgeNoiseBuffer.getChannelData(0);
-        let b0 = 0, b1 = 0, b2 = 0;
-        for (let i = 0; i < len; i++) {
-          const w = Math.random() * 2 - 1;
-          b0 = 0.99765 * b0 + w * 0.099046;
-          b1 = 0.96300 * b1 + w * 0.2965164;
-          b2 = 0.57000 * b2 + w * 1.0526913;
-          ch[i] = (b0 + b1 + b2 + w * 0.1848) * 0.2;
-        }
-      }
-
-      const t0 = surgeAudioCtx.currentTime;
-      const dur = Math.max(0.5, Number(durationSec || 2.8));
-
-      const noise = surgeAudioCtx.createBufferSource();
-      noise.buffer = surgeNoiseBuffer;
-      noise.loop = true;
-
-      const bandpass = surgeAudioCtx.createBiquadFilter();
-      bandpass.type = "bandpass";
-      bandpass.Q.setValueAtTime(2.4, t0);
-      bandpass.frequency.setValueAtTime(150, t0);
-      bandpass.frequency.exponentialRampToValueAtTime(860, t0 + dur * 0.35);
-      bandpass.frequency.exponentialRampToValueAtTime(210, t0 + dur);
-
-      const nGain = surgeAudioCtx.createGain();
-      nGain.gain.setValueAtTime(0.001, t0);
-      nGain.gain.linearRampToValueAtTime(0.34, t0 + dur * 0.22);
-      nGain.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
-
-      noise.connect(bandpass);
-      bandpass.connect(nGain);
-      nGain.connect(surgeAudioCtx.destination);
-      noise.start(t0);
-      noise.stop(t0 + dur + 0.05);
-
-      const sub = surgeAudioCtx.createOscillator();
-      sub.type = "sawtooth";
-      sub.frequency.setValueAtTime(72, t0);
-      sub.frequency.exponentialRampToValueAtTime(140, t0 + dur * 0.28);
-      sub.frequency.exponentialRampToValueAtTime(40, t0 + dur);
-
-      const lp = surgeAudioCtx.createBiquadFilter();
-      lp.type = "lowpass";
-      lp.frequency.setValueAtTime(210, t0);
-
-      const sGain = surgeAudioCtx.createGain();
-      sGain.gain.setValueAtTime(0.001, t0);
-      sGain.gain.linearRampToValueAtTime(0.24, t0 + 0.08);
-      sGain.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
-
-      sub.connect(lp);
-      lp.connect(sGain);
-      sGain.connect(surgeAudioCtx.destination);
-      sub.start(t0);
-      sub.stop(t0 + dur + 0.05);
-    } catch (e) {}
-  }
-
-  function spawnSurgeSparks(x, y, count) {
-    const colors = ["#fef08a", "#fbbf24", "#f97316", "#38bdf8", "#f472b6"];
-    const total = count || 16;
-    for (let i = 0; i < total; i++) {
-      const ang = Math.random() * Math.PI * 2;
-      const spd = 1.6 + Math.random() * 5.2;
-      surgeSparks.push({
-        x: x,
-        y: y,
-        vx: Math.cos(ang) * spd,
-        vy: Math.sin(ang) * spd - 1.4,
-        life: 1,
-        decay: 0.032 + Math.random() * 0.035,
-        size: 2 + Math.random() * 3.2,
-        color: colors[i % colors.length]
-      });
-    }
-  }
-
-  function drawAndStepSurgeSparks(ctx) {
-    if (!ctx || surgeSparks.length === 0) return;
-    ctx.save();
-    ctx.globalCompositeOperation = "lighter";
-    for (let i = surgeSparks.length - 1; i >= 0; i--) {
-      const p = surgeSparks[i];
-      p.x += p.vx;
-      p.y += p.vy;
-      p.vy += 0.15;
-      p.life -= p.decay;
-      if (p.life <= 0) {
-        surgeSparks.splice(i, 1);
-        continue;
-      }
-      ctx.globalAlpha = Math.max(0, p.life);
-      ctx.fillStyle = p.color;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.restore();
-  }
-
-  function applyUnifiedBlastDamageAndKnockback(centerX, beamHalfWidth, canvasHeight, st) {
-    const pools = [];
-    const objs = [window.gameState, window.state, window.nexusState, window.RFLState, window];
-    for (let i = 0; i < objs.length; i++) {
-      const o = objs[i];
-      if (!o || typeof o !== "object") continue;
-      for (const key of ["enemies", "raiders", "hostiles", "fleetEnemies", "miniStarships", "bosses", "targets"]) {
-        if (Array.isArray(o[key]) && pools.indexOf(o[key]) === -1) {
-          pools.push(o[key]);
-        }
-      }
-    }
-
-    let hitAny = false;
-    for (let p = 0; p < pools.length; p++) {
-      const arr = pools[p];
-      for (let i = arr.length - 1; i >= 0; i--) {
-        const e = arr[i];
-        if (!e || typeof e !== "object") continue;
-        const ex = typeof e.x === "number" ? e.x : typeof e.cx === "number" ? e.cx : null;
-        const ey = typeof e.y === "number" ? e.y : typeof e.cy === "number" ? e.cy : null;
-        if (ex === null || ey === null) continue;
-
-        const rad = (e.r || e.radius || e.w || e.width || 24) * 0.5;
-        if (Math.abs(ex - centerX) <= beamHalfWidth + rad && ey <= canvasHeight * 0.85) {
-          hitAny = true;
-          spawnSurgeSparks(ex, ey, 16);
-
-          const dir = ex >= centerX ? 1 : -1;
-          if (typeof e.vy === "number") e.vy = Math.min(e.vy, -5) - 2.5;
-          if (typeof e.y === "number") e.y -= 16;
-          if (typeof e.vx === "number") e.vx += dir * 2.5;
-          if (typeof e.x === "number") e.x += dir * 8;
-
-          if (typeof e.hp === "number") {
-            e.hp -= 9999;
-            if (e.hp <= 0) {
-              if (typeof e.alive === "boolean") e.alive = false;
-              if (typeof e.destroyed === "boolean") e.destroyed = true;
-              arr.splice(i, 1);
-            }
-          } else if (typeof e.health === "number") {
-            e.health -= 9999;
-            if (e.health <= 0) arr.splice(i, 1);
-          } else {
-            arr.splice(i, 1);
-          }
-        }
-      }
-    }
-
-    if (hitAny && st) {
-      st.miniStarshipsCleared = Math.min(st.miniStarshipsRequired, st.miniStarshipsCleared + 1);
-    }
-  }
-
-  function resolveMiddleShipAnchor(fleetShips, canvasW, canvasH) {
-    const fallbackX = canvasW * 0.5;
-    const fallbackY = canvasH * 0.74;
-
-    if (Array.isArray(fleetShips) && fleetShips.length > 0) {
-      const valid = fleetShips.filter(function (s) {
-        return s && typeof s.x === "number" && typeof s.y === "number";
-      });
-      if (valid.length > 0) {
-        const sorted = valid.slice().sort(function (a, b) {
-          return a.x - b.x;
-        });
-        const mid = sorted[Math.floor(sorted.length / 2)];
-        return { x: mid.x, y: mid.y, ships: sorted };
-      }
-    }
-
-    if (state.lastKnownShips && state.lastKnownShips.length > 0) {
-      const sorted = state.lastKnownShips.slice().sort(function (a, b) {
-        return a.x - b.x;
-      });
-      const mid = sorted[Math.floor(sorted.length / 2)];
-      return { x: mid.x, y: mid.y, ships: sorted };
-    }
-
-    return {
-      x: fallbackX,
-      y: fallbackY,
-      ships: [
-        { x: fallbackX - 38, y: fallbackY + 4 },
-        { x: fallbackX, y: fallbackY - 6 },
-        { x: fallbackX + 38, y: fallbackY + 4 }
-      ]
-    };
-  }
-
-  function drawRotatedSpaceSprite(ctx, img, x, y, w, h, vy, isSideScroll) {
-    if (!ctx || !img) return;
-    ctx.save();
-    ctx.translate(x + w * 0.5, y + h * 0.5);
-    if (isSideScroll) {
-      const tilt = Math.max(-0.24, Math.min(0.24, (vy || 0) * 0.04));
-      ctx.rotate(Math.PI / 2 + tilt);
-    }
-    ctx.drawImage(img, -w * 0.5, -h * 0.5, w, h);
-    ctx.restore();
-  }
-
-  function drawFleetMatriarchSolar(ctx, fleetShips, targetPos, now) {
-    if (!ctx) return;
-    const ts = now || Date.now();
-    const st = getSectorState("fleet");
-
-    if (!st || !st.solarWipeoutActive || ts >= st.trinitySolarUntil) {
-      if (st) st.solarWipeoutActive = false;
-      drawAndStepSurgeSparks(ctx);
-      return;
-    }
-
-    if (Array.isArray(fleetShips) && fleetShips.length > 0) {
-      state.lastKnownShips = fleetShips;
-    }
-    if (targetPos && typeof targetPos.x === "number") {
-      state.lastKnownTarget = targetPos;
-    }
-
-    if (ts % 260 < 40) {
-      setFleetIntercomAndBanner(
-        "✦ SOVEREIGN MATRIARCH CONVERGENCE! Amina Zazzau, Zokito & Xochitl locked in a unified bloodline beam!"
-      );
-    }
-
-    const duration = 3000;
-    const remaining = Math.max(0, st.trinitySolarUntil - ts);
-    const progress = 1 - Math.min(1, remaining / duration);
-    const pull = Math.min(1, progress / 0.22);
-    const pulse = 0.88 + 0.16 * Math.sin(ts * 0.025);
-
-    const canvasW = (ctx.canvas && ctx.canvas.width) || 360;
-    const canvasH = (ctx.canvas && ctx.canvas.height) || 260;
-
-    const anchor = resolveMiddleShipAnchor(fleetShips, canvasW, canvasH);
-    const leadX = Math.max(36, Math.min(canvasW - 36, anchor.x));
-    const leadY = Math.max(64, Math.min(canvasH - 24, anchor.y));
-
-    const coreX = leadX;
-    const coreY = Math.max(48, leadY - 42);
-
-    const activeTarget = targetPos || state.lastKnownTarget;
-    const goalX =
-      activeTarget && typeof activeTarget.x === "number"
-        ? Math.max(32, Math.min(canvasW - 32, activeTarget.x))
-        : leadX;
-    const goalY =
-      activeTarget && typeof activeTarget.y === "number"
-        ? Math.max(24, Math.min(coreY - 20, activeTarget.y))
-        : Math.max(24, canvasH * 0.14);
-
-    ctx.save();
-    ctx.globalCompositeOperation = "lighter";
-
-    const auraRx = (58 + pull * 16) * pulse;
-    const auraRy = (26 + pull * 8) * pulse;
-    const unityGlow = ctx.createRadialGradient(leadX, leadY, 6, leadX, leadY, auraRx);
-    unityGlow.addColorStop(0, "rgba(254, 240, 138, 0.52)");
-    unityGlow.addColorStop(0.6, "rgba(245, 158, 11, 0.28)");
-    unityGlow.addColorStop(1, "rgba(0, 0, 0, 0)");
-    ctx.fillStyle = unityGlow;
-    ctx.beginPath();
-    ctx.ellipse(leadX, leadY, auraRx, auraRy, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    const orbRadius = (15 + pull * 12) * pulse;
-    const orbGrad = ctx.createRadialGradient(coreX, coreY, 2, coreX, coreY, orbRadius * 2);
-    orbGrad.addColorStop(0, "rgba(255, 255, 255, 1)");
-    orbGrad.addColorStop(0.45, "rgba(254, 240, 138, 0.95)");
-    orbGrad.addColorStop(0.8, "rgba(245, 158, 11, 0.65)");
-    orbGrad.addColorStop(1, "rgba(245, 158, 11, 0)");
-    ctx.fillStyle = orbGrad;
-    ctx.beginPath();
-    ctx.arc(coreX, coreY, orbRadius * 2, 0, Math.PI * 2);
-    ctx.fill();
-
-    if (progress > 0.18 && progress < 0.94) {
-      const beamWidth = (24 + Math.sin(ts * 0.045) * 5) * pulse;
-      ctx.strokeStyle = "rgba(251, 191, 36, 0.92)";
-      ctx.lineWidth = beamWidth;
-      ctx.lineCap = "round";
-      ctx.beginPath();
-      ctx.moveTo(coreX, coreY);
-      ctx.lineTo(goalX, goalY);
-      ctx.stroke();
-
-      ctx.strokeStyle = "rgba(255, 255, 255, 0.96)";
-      ctx.lineWidth = beamWidth * 0.36;
-      ctx.beginPath();
-      ctx.moveTo(coreX, coreY);
-      ctx.lineTo(goalX, goalY);
-      ctx.stroke();
-
-      if (ts - lastSurgeDamageAt > 95) {
-        lastSurgeDamageAt = ts;
-        applyUnifiedBlastDamageAndKnockback(goalX, beamWidth * 1.4, canvasH, st);
-        spawnSurgeSparks(goalX + (Math.random() - 0.5) * 24, goalY + (Math.random() - 0.5) * 16, 8);
-      }
-    }
-
-    if (progress > 0.25) {
-      const blastP = (progress - 0.25) / 0.75;
-      const blastRadius = 20 + blastP * 80;
-      const alpha = Math.max(0, 1 - blastP);
-      const blastGrad = ctx.createRadialGradient(goalX, goalY, 4, goalX, goalY, blastRadius);
-      blastGrad.addColorStop(0, "rgba(255, 255, 255, " + alpha + ")");
-      blastGrad.addColorStop(0.5, "rgba(254, 240, 138, " + alpha * 0.8 + ")");
-      blastGrad.addColorStop(1, "rgba(245, 158, 11, 0)");
-      ctx.fillStyle = blastGrad;
-      ctx.beginPath();
-      ctx.arc(goalX, goalY, blastRadius, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    ctx.restore();
-    drawAndStepSurgeSparks(ctx);
-  }
-
-  // =========================================================================
-  // [SECTION 4] SHARED SQUAD, SURGE, RESCUE, GAUNTLET & HUD LOOP
-  // =========================================================================
   const SECTOR_CONFIGS = {
     detroit: DETROIT_CONFIG,
     wakan: WAKAN_CONFIG,
     fleet: FLEET_CONFIG
   };
 
+  // =========================================================================
+  // [SECTION 4] SHARED SQUAD, SURGE, RESCUE, GAUNTLET & HUD LOOP
+  // =========================================================================
   function createSectorState(secId) {
+    const initialRigs = secId === "wakan" ? getWakanRigsForWave(1) : 0;
     return {
       launchStartedAt: Date.now(),
       launchGraceUntil: secId === "detroit" ? Date.now() + CAMPAIGN_DEPTH.detroit.launchGraceMs : 0,
@@ -1064,6 +305,8 @@
       kineticShieldUntil: 0,
       kineticCharge: 0,
       kineticAbsorbedHits: 0,
+      lisaShieldActive: true,
+      lisaShieldUntil: Date.now() + 9000,
       ejectSprintUntil: 0,
       companionSurgeUntil: 0,
       trinitySolarUntil: 0,
@@ -1078,8 +321,9 @@
       fastInterceptUntil: 0,
       radarThreatAhead: false,
       lapNumber: 1,
-      waveStage: secId === "wakan" ? "rigs_3" : "patrol",
-      rigsRequired: secId === "wakan" ? 3 : 0,
+      waveNumber: 1,
+      waveStage: secId === "wakan" ? "rigs" : "patrol",
+      rigsRequired: initialRigs,
       rigsDestroyed: 0,
       rigForceFieldActive: secId === "wakan",
       rigShieldHitsRemaining: 2,
@@ -1138,7 +382,8 @@
     solarOverlayWired: false,
     matchedSurgeLabel: "3-SHIP SURGE",
     lastKnownShips: null,
-    lastKnownTarget: null
+    lastKnownTarget: null,
+    lastHudSignature: ""
   };
 
   function getPrimaryCanvas() {
@@ -1292,6 +537,9 @@
     if (st.kineticShieldUntil <= now) {
       st.kineticShieldActive = false;
     }
+    if (st.lisaShieldUntil && st.lisaShieldUntil <= now) {
+      st.lisaShieldActive = false;
+    }
     if (!st.solarWipeoutActive) {
       st.trinityStrikeApplied = false;
     }
@@ -1320,6 +568,843 @@
       return { glow: "rgba(250, 204, 21, 0.85)", accent: "#facc15", name: "Tier 2 Gold Overdrive" };
     }
     return { glow: "rgba(56, 189, 248, 0.8)", accent: "#38bdf8", name: "Tier 1 Volt Cyan" };
+  }
+
+  function isDetroitGraceActive() {
+    const st = state.sectors.detroit;
+    if (!st) return false;
+    return st.launchGraceUntil > Date.now();
+  }
+
+  function handleKineticShieldButton() {
+    const st = state.sectors.detroit;
+    if (!st) return;
+    const now = Date.now();
+
+    if ((st.kineticShieldActive && st.kineticCharge >= 40) || st.kineticCharge >= 100) {
+      releaseKineticCounterBurst();
+      return;
+    }
+
+    st.kineticShieldActive = true;
+    st.kineticShieldUntil = now + 5500;
+    st.lisaShieldActive = true;
+    st.lisaShieldUntil = now + 6500;
+    injectWalkieLine(
+      "🛡 KINETIC + LISA SHIELD RAISED (" +
+        Math.round(st.kineticCharge) +
+        "% Charge)! Absorbing fire to supercharge counter-missiles!"
+    );
+    syncSectorHudBar("detroit");
+  }
+
+  function absorbIncomingKineticImpact(damageAbsorbed) {
+    const st = state.sectors.detroit;
+    if (!st) return false;
+    const now = Date.now();
+
+    if (st.launchGraceUntil > now) {
+      return true;
+    }
+
+    if (st.lisaShieldActive && st.lisaShieldUntil > now && (!st.kineticShieldActive || st.kineticShieldUntil <= now)) {
+      st.kineticCharge = Math.min(100, (st.kineticCharge || 0) + 12);
+      injectWalkieLine("💜 LISA'S SHIELD DEFLECTED HIT! Secondary/313 hull protected +12% Kinetic Charge!");
+      syncSectorHudBar("detroit");
+      return true;
+    }
+
+    if (!st.kineticShieldActive || st.kineticShieldUntil <= now) {
+      st.kineticShieldActive = false;
+      return false;
+    }
+
+    const gain = Math.max(15, Number(damageAbsorbed || 22));
+    st.kineticCharge = Math.min(100, (st.kineticCharge || 0) + gain);
+    st.kineticAbsorbedHits = (st.kineticAbsorbedHits || 0) + 1;
+
+    if (st.kineticCharge >= 100) {
+      injectWalkieLine(
+        "⚡ KINETIC SHIELD AT 100%! Tap [Kinetic Burst] now to unleash absorbed energy missiles!"
+      );
+    } else {
+      injectWalkieLine(
+        "🛡 IMPACT ABSORBED! Kinetic Charge: " +
+          Math.round(st.kineticCharge) +
+          "% (Tap Shield again at 40%+ to fire back!)"
+      );
+    }
+    syncSectorHudBar("detroit");
+    return true;
+  }
+
+  function releaseKineticCounterBurst() {
+    const st = state.sectors.detroit;
+    if (!st) return;
+    const charge = Math.max(40, st.kineticCharge || 100);
+    const missileCount = charge >= 100 ? 7 : 4;
+
+    st.kineticCharge = 0;
+    st.kineticShieldActive = false;
+    st.kineticShieldUntil = 0;
+    st.weaponOverdriveUntil = Date.now() + 3200;
+
+    const c = getPrimaryCanvas();
+    const w = (c && c.width) || 360;
+    const h = (c && c.height) || 260;
+    const originX = w * 0.5;
+    const originY = h * 0.75;
+
+    for (let i = 0; i < missileCount; i++) {
+      const spread = (i - (missileCount - 1) / 2) * 1.4;
+      kineticBurstBolts.push({
+        x: originX,
+        y: originY,
+        vx: spread,
+        vy: -8.5,
+        life: 65
+      });
+    }
+
+    if (st.helicopterActive) {
+      clearSyndicateHelicopter();
+    } else {
+      applyUnifiedBlastDamageAndKnockback(originX, 110, h, st);
+    }
+
+    playMatriarchSurgeAudio(1.4);
+    awardMarrowBonus(charge >= 100 ? 450 : 220, 20, 450);
+    injectWalkieLine(
+      "💥 KINETIC COUNTER-BURST UNLEASHED! (" +
+        missileCount +
+        " supercharged seekers launched from absorbed impact!)"
+    );
+    syncSectorHudBar("detroit");
+  }
+
+  const kineticBurstBolts = [];
+
+  function drawKineticShieldAndVolley(ctx, carPos, now) {
+    if (!ctx) return;
+    const st = getSectorState("detroit");
+    if (!st) return;
+    const w = (ctx.canvas && ctx.canvas.width) || 360;
+    const h = (ctx.canvas && ctx.canvas.height) || 260;
+    const cx = carPos && typeof carPos.x === "number" ? carPos.x : w * 0.5;
+    const cy = carPos && typeof carPos.y === "number" ? carPos.y : h * 0.78;
+
+    if (st.lisaShieldActive && st.lisaShieldUntil > now) {
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      ctx.strokeStyle = "rgba(192, 132, 252, 0.75)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 4]);
+      ctx.beginPath();
+      ctx.arc(cx, cy, 42, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    if (st.kineticShieldActive && st.kineticShieldUntil > now) {
+      const pulse = 0.92 + 0.08 * Math.sin(now * 0.02);
+      const r = 36 * pulse;
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      const dome = ctx.createRadialGradient(cx, cy, 8, cx, cy, r);
+      dome.addColorStop(0, "rgba(168, 85, 247, 0.15)");
+      dome.addColorStop(0.7, "rgba(192, 132, 252, 0.55)");
+      dome.addColorStop(1, "rgba(250, 204, 21, 0.9)");
+      ctx.fillStyle = dome;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = st.kineticCharge >= 100 ? "#fde047" : "#c084fc";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    if (kineticBurstBolts.length > 0) {
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      for (let i = kineticBurstBolts.length - 1; i >= 0; i--) {
+        const b = kineticBurstBolts[i];
+        b.x += b.vx;
+        b.y += b.vy;
+        b.life -= 1;
+        spawnSurgeSparks(b.x, b.y, 2);
+
+        ctx.fillStyle = "#fde047";
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, 5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = "#a855f7";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(b.x, b.y);
+        ctx.lineTo(b.x - b.vx * 2, b.y - b.vy * 2.4);
+        ctx.stroke();
+
+        if (b.life <= 0 || b.y < -20) {
+          kineticBurstBolts.splice(i, 1);
+        }
+      }
+      ctx.restore();
+    }
+  }
+
+  // Volt Cycle Left & Right 3D Hologram Projections + Orb Sweep
+  function drawVoltCycleHoloScout(ctx, carPos, now) {
+    if (!ctx) return;
+    const st = getSectorState("detroit");
+    if (!st) return;
+
+    const holoActive = st.fastInterceptUntil > now || st.ejectSprintUntil > now || st.rescuePhase === "extracted";
+    if (!holoActive) return;
+
+    const w = (ctx.canvas && ctx.canvas.width) || 360;
+    const h = (ctx.canvas && ctx.canvas.height) || 260;
+    const carX = carPos && typeof carPos.x === "number" ? carPos.x : w * 0.5;
+    const carY = carPos && typeof carPos.y === "number" ? carPos.y : h * 0.78;
+
+    const weave = Math.sin(now * 0.006) * 26;
+    const centerCycleX = Math.max(44, Math.min(w - 44, carX + weave));
+    const centerCycleY = Math.max(54, carY - 78);
+
+    const cycleImg = state.sprites.cycle;
+    const clones = [
+      { x: Math.max(28, centerCycleX - 62), y: centerCycleY + 12, isHolo: true, label: "3D HOLO-L" },
+      { x: centerCycleX, y: centerCycleY, isHolo: false, label: "" },
+      { x: Math.min(w - 28, centerCycleX + 62), y: centerCycleY + 12, isHolo: true, label: "3D HOLO-R" }
+    ];
+
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    ctx.strokeStyle = "rgba(56, 189, 248, 0.85)";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(carX, carY - 12);
+    ctx.quadraticCurveTo(
+      (carX + centerCycleX) * 0.5 + Math.sin(now * 0.03) * 10,
+      (carY + centerCycleY) * 0.5,
+      centerCycleX,
+      centerCycleY + 10
+    );
+    ctx.stroke();
+
+    clones.forEach(function (unit) {
+      ctx.save();
+      ctx.translate(unit.x, unit.y);
+      if (unit.isHolo) {
+        ctx.globalAlpha = 0.58 + 0.18 * Math.sin(now * 0.025);
+        ctx.shadowColor = "#38bdf8";
+        ctx.shadowBlur = 14;
+      }
+      if (cycleImg && cycleImg.complete && cycleImg.naturalWidth > 0) {
+        ctx.drawImage(cycleImg, -16, -24, 32, 48);
+      } else {
+        ctx.fillStyle = unit.isHolo ? "#38bdf8" : "#facc15";
+        ctx.beginPath();
+        ctx.roundRect(-8, -18, 16, 36, 5);
+        ctx.fill();
+      }
+      if (unit.isHolo) {
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = 1.2;
+        ctx.strokeRect(-16, -24, 32, 48);
+      }
+      ctx.restore();
+    });
+
+    if (now % 900 < 35) {
+      recordGridOrb("lightBlue", 1);
+    }
+    ctx.restore();
+  }
+
+  function advanceDetroitLap(targetLap) {
+    const st = state.sectors.detroit;
+    if (!st) return 1;
+    const nextLap =
+      typeof targetLap === "number"
+        ? Math.max(1, Math.min(CAMPAIGN_DEPTH.detroit.maxLaps, targetLap))
+        : Math.min(CAMPAIGN_DEPTH.detroit.maxLaps, (st.lapNumber || 1) + 1);
+    st.lapNumber = nextLap;
+    st.perspective = nextLap >= CAMPAIGN_DEPTH.detroit.sideScrollStartLap ? "side-scroll" : "top-down";
+
+    if (nextLap === CAMPAIGN_DEPTH.detroit.sideScrollStartLap) {
+      injectWalkieLine("🛣 VECTOR SHIFT (LAP 11/15): Detroit '313 transitions into horizontal side-scrolling pursuit!");
+    } else if (nextLap === 5 || nextLap === 10 || nextLap === 15) {
+      injectWalkieLine("🏁 DETROIT LAP " + nextLap + "/" + CAMPAIGN_DEPTH.detroit.maxLaps + ": Keep sweeping Marrow orbs & holo-decoys!");
+    }
+    syncSectorHudBar("detroit");
+    return st.lapNumber;
+  }
+
+  function recordGridOrb(colorKey, count) {
+    const st = state.sectors.detroit;
+    if (!st) return;
+    const key = colorKey === "lightBlue" || colorKey === "gold" ? colorKey : "yellow";
+    const info = ORB_VALUES[key];
+    const amt = Math.max(1, Number(count || 1));
+
+    st.orbs[key] += amt;
+    st.orbs.total += amt;
+    st.orbs.upgradeMeter += info.charge * amt;
+
+    if (st.orbs.total > 0 && st.orbs.total % 6 === 0 && st.lapNumber < CAMPAIGN_DEPTH.detroit.maxLaps) {
+      advanceDetroitLap(st.lapNumber + 1);
+    }
+
+    const prevCarTier = st.carTier;
+    const prevWeaponTier = st.weaponTier;
+
+    if (st.orbs.upgradeMeter >= 220 || st.orbs.total >= 36) {
+      st.carTier = 3;
+      st.weaponTier = Math.max(st.weaponTier, 3);
+    } else if (st.orbs.upgradeMeter >= 100 || st.orbs.total >= 16) {
+      st.carTier = 2;
+      st.weaponTier = Math.max(st.weaponTier, 2);
+    }
+
+    if (st.carTier > prevCarTier || st.weaponTier > prevWeaponTier) {
+      const neon = getTierNeonStyle(st.carTier);
+      const wpn = WEAPON_STAGES[st.weaponTier] || WEAPON_STAGES[1];
+      injectWalkieLine(
+        "⚡ 313 UPGRADE UNLOCKED! Car glow: " +
+          neon.name +
+          " | Weapon: " +
+          wpn.name +
+          " (" +
+          st.orbs.total +
+          " orbs collected)!"
+      );
+    } else if (key === "gold") {
+      injectWalkieLine("✨ GOLD ORB SNATCHED! High-risk weave paid off—Marrow & Tier meter surged!");
+    } else if (key === "lightBlue") {
+      injectWalkieLine("🔷 LIGHT-BLUE ORB! Volt & Seeker charge boosted for upcoming Syndicate Apache choppers!");
+    }
+
+    if (
+      !isDetroitGraceActive() &&
+      !st.helicopterActive &&
+      st.helicoptersCleared < st.helicoptersRequired &&
+      st.orbs.total >= 8 + st.helicoptersCleared * 8
+    ) {
+      st.helicopterActive = true;
+      injectWalkieLine(
+        "🚁 OUROBOROS APACHE GUNSHIP AHEAD (" +
+          (st.helicoptersCleared + 1) +
+          "/" +
+          st.helicoptersRequired +
+          ")! Holo-decoys baiting fire—raise Kinetic Shield!"
+      );
+    }
+
+    awardMarrowBonus(info.pts * amt, info.ore * amt, info.pts * amt);
+    syncSectorHudBar("detroit");
+  }
+
+  function clearSyndicateHelicopter() {
+    const st = state.sectors.detroit;
+    const cfg = SECTOR_CONFIGS.detroit;
+    if (!st || !cfg) return;
+
+    st.helicopterActive = false;
+    st.helicoptersCleared += 1;
+    awardMarrowBonus(350, 18, 350);
+
+    if (st.helicoptersCleared >= st.helicoptersRequired) {
+      const boss = cfg.bosses[st.bossStageIdx % cfg.bosses.length];
+      if (window.RFLBridge && typeof window.RFLBridge.announceBoss === "function" && boss) {
+        window.RFLBridge.announceBoss("detroit", boss.id);
+      }
+      injectWalkieLine(boss ? boss.intro : "Syndicate gunships down—BOSS INBOUND ON WOODWARD!");
+    } else {
+      injectWalkieLine(
+        "💥 Syndicate Apache downed (" +
+          st.helicoptersCleared +
+          "/" +
+          st.helicoptersRequired +
+          ")! Keep weaving for orbs & push toward the boss!"
+      );
+    }
+    syncSectorHudBar("detroit");
+  }
+
+  function drawDetroitTierGlow(ctx, carPos, now) {
+    if (!ctx) return;
+    const st = getSectorState("detroit");
+    if (!st || st.carTier <= 1) return;
+    const ts = now || Date.now();
+    const canvasW = (ctx.canvas && ctx.canvas.width) || 360;
+    const canvasH = (ctx.canvas && ctx.canvas.height) || 260;
+    const cx = carPos && typeof carPos.x === "number" ? carPos.x : canvasW * 0.42;
+    const cy = carPos && typeof carPos.y === "number" ? carPos.y : canvasH * 0.78;
+    const pulse = 0.85 + 0.15 * Math.sin(ts * 0.015);
+    const tierStyle = getTierNeonStyle(st.carTier);
+
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    const grad = ctx.createRadialGradient(cx, cy, 4, cx, cy, 46 * pulse);
+    grad.addColorStop(0, tierStyle.glow);
+    grad.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 46 * pulse, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function advanceWakanZone() {
+    const st = state.sectors.wakan;
+    if (!st) return CAMPAIGN_DEPTH.wakan.zones[0];
+    const z = getWakanZoneForWave(st.waveNumber || 1);
+    st.zoneIdx = z.zone - 1;
+    st.rigForceFieldActive = true;
+    st.rigShieldHitsRemaining = 2;
+    injectWalkieLine(
+      "🌊 WAKAN ZONE " + z.zone + "/5 (" + z.depth + " • " + z.name + ") • WAVE " + st.waveNumber + "/15: " + z.lore
+    );
+    syncSectorHudBar("wakan");
+    return z;
+  }
+
+  function recordWakanRigDestroyed(count) {
+    const st = state.sectors.wakan;
+    const cfg = SECTOR_CONFIGS.wakan;
+    if (!st || !cfg) return;
+
+    if (st.rigForceFieldActive && st.rigShieldHitsRemaining > 0) {
+      st.rigShieldHitsRemaining -= 1;
+      if (st.rigShieldHitsRemaining > 0) {
+        injectWalkieLine("🛡 Rig Force Field cracked (" + st.rigShieldHitsRemaining + " hit left)! Break shield to strike the drill rig!");
+        return;
+      }
+      st.rigForceFieldActive = false;
+      injectWalkieLine("⚡ Rig Force Field dropped! All 3 subs & mini-subs in range—destroy the drill rig!");
+    }
+
+    st.rigsDestroyed += Number(count || 1);
+    st.rigForceFieldActive = true;
+    st.rigShieldHitsRemaining = 2;
+    awardMarrowBonus(150, 15, 150);
+
+    if (st.rigsDestroyed >= st.rigsRequired) {
+      const boss = cfg.bosses[(st.waveNumber - 1) % cfg.bosses.length];
+      if (window.RFLBridge && typeof window.RFLBridge.announceBoss === "function" && boss) {
+        window.RFLBridge.announceBoss("wakan", boss.id);
+      }
+      injectWalkieLine(
+        boss
+          ? boss.intro
+          : "WAVE " + st.waveNumber + "/15 BOSS EMERGED (" + st.rigsRequired + " rigs cleared)!"
+      );
+    } else {
+      injectWalkieLine(
+        "Wakan (Trench Wave " +
+          st.waveNumber +
+          "/15): 'Rig destroyed (" +
+          st.rigsDestroyed +
+          "/" +
+          st.rigsRequired +
+          ")—watch mini-subs & trench lasers on the next rig!'"
+      );
+    }
+
+    syncSectorHudBar("wakan");
+  }
+
+  let surgeAudioCtx = null;
+  let surgeNoiseBuffer = null;
+  const surgeSparks = [];
+  let lastSurgeDamageAt = 0;
+
+  function triggerFleetAerialManeuver(maneuverName) {
+    const st = state.sectors.fleet;
+    if (!st) return;
+    if (state.gauntlet.enabled) {
+      injectWalkieLine("⚔ WEEKEND GAUNTLET ACTIVE: Wing maneuvers locked out—fly solo!");
+      return;
+    }
+    st.aerialManeuver = maneuverName || "spiral_flank";
+    st.aerialManeuverUntil = Date.now() + 2600;
+    st.formationMode = "side_by_side";
+    injectWalkieLine("🌀 Zokito & Amina executing SPIRAL FLANK across the mini-starships—I got your back, cousin!");
+    awardMarrowBonus(250, 12, 250);
+    syncSectorHudBar("fleet");
+  }
+
+  function executeWomenTrinityImpact(st) {
+    if (!st || st.trinityStrikeApplied) return;
+    st.trinityStrikeApplied = true;
+    const activeCanvas = getPrimaryCanvas();
+    const w = (activeCanvas && activeCanvas.width) || 360;
+    const h = (activeCanvas && activeCanvas.height) || 260;
+    const anchor = resolveMiddleShipAnchor(null, w, h);
+    spawnSurgeSparks(anchor.x, anchor.y - 28, 24);
+    applyUnifiedBlastDamageAndKnockback(anchor.x, 96, h, st);
+  }
+
+  function playMatriarchSurgeAudio(durationSec) {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!surgeAudioCtx) surgeAudioCtx = new AC();
+      if (surgeAudioCtx.state === "suspended") {
+        surgeAudioCtx.resume().catch(function () {});
+      }
+      if (!surgeNoiseBuffer) {
+        const len = Math.floor(surgeAudioCtx.sampleRate * 2.2);
+        surgeNoiseBuffer = surgeAudioCtx.createBuffer(1, len, surgeAudioCtx.sampleRate);
+        const ch = surgeNoiseBuffer.getChannelData(0);
+        let b0 = 0, b1 = 0, b2 = 0;
+        for (let i = 0; i < len; i++) {
+          const w = Math.random() * 2 - 1;
+          b0 = 0.99765 * b0 + w * 0.099046;
+          b1 = 0.96300 * b1 + w * 0.2965164;
+          b2 = 0.57000 * b2 + w * 1.0526913;
+          ch[i] = (b0 + b1 + b2 + w * 0.1848) * 0.2;
+        }
+      }
+
+      const t0 = surgeAudioCtx.currentTime;
+      const dur = Math.max(0.5, Number(durationSec || 2.8));
+
+      const noise = surgeAudioCtx.createBufferSource();
+      noise.buffer = surgeNoiseBuffer;
+      noise.loop = true;
+
+      const bandpass = surgeAudioCtx.createBiquadFilter();
+      bandpass.type = "bandpass";
+      bandpass.Q.setValueAtTime(2.4, t0);
+      bandpass.frequency.setValueAtTime(150, t0);
+      bandpass.frequency.exponentialRampToValueAtTime(860, t0 + dur * 0.35);
+      bandpass.frequency.exponentialRampToValueAtTime(210, t0 + dur);
+
+      const nGain = surgeAudioCtx.createGain();
+      nGain.gain.setValueAtTime(0.001, t0);
+      nGain.gain.linearRampToValueAtTime(0.34, t0 + dur * 0.22);
+      nGain.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+
+      noise.connect(bandpass);
+      bandpass.connect(nGain);
+      nGain.connect(surgeAudioCtx.destination);
+      noise.start(t0);
+      noise.stop(t0 + dur + 0.05);
+
+      const sub = surgeAudioCtx.createOscillator();
+      sub.type = "sawtooth";
+      sub.frequency.setValueAtTime(72, t0);
+      sub.frequency.exponentialRampToValueAtTime(140, t0 + dur * 0.28);
+      sub.frequency.exponentialRampToValueAtTime(40, t0 + dur);
+
+      const lp = surgeAudioCtx.createBiquadFilter();
+      lp.type = "lowpass";
+      lp.frequency.setValueAtTime(210, t0);
+
+      const sGain = surgeAudioCtx.createGain();
+      sGain.gain.setValueAtTime(0.001, t0);
+      sGain.gain.linearRampToValueAtTime(0.24, t0 + 0.08);
+      sGain.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+
+      sub.connect(lp);
+      lp.connect(sGain);
+      sGain.connect(surgeAudioCtx.destination);
+      sub.start(t0);
+      sub.stop(t0 + dur + 0.05);
+    } catch (e) {}
+  }
+
+  function spawnSurgeSparks(x, y, count) {
+    const colors = ["#fef08a", "#fbbf24", "#f97316", "#38bdf8", "#f472b6"];
+    const total = count || 16;
+    for (let i = 0; i < total; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = 1.6 + Math.random() * 5.2;
+      surgeSparks.push({
+        x: x,
+        y: y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 1.4,
+        life: 1,
+        decay: 0.032 + Math.random() * 0.035,
+        size: 2 + Math.random() * 3.2,
+        color: colors[i % colors.length]
+      });
+    }
+  }
+
+  function drawAndStepSurgeSparks(ctx) {
+    if (!ctx || surgeSparks.length === 0) return;
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    for (let i = surgeSparks.length - 1; i >= 0; i--) {
+      const p = surgeSparks[i];
+      p.x += p.vx;
+      p.y += p.vy;
+      p.vy += 0.15;
+      p.life -= p.decay;
+      if (p.life <= 0) {
+        surgeSparks.splice(i, 1);
+        continue;
+      }
+      ctx.globalAlpha = Math.max(0, p.life);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function findLiveTargetPosition(canvasW, canvasH) {
+    const objs = [window.gameState, window.state, window.nexusState, window.RFLState, window];
+    let best = null;
+    let bestScore = -1;
+    for (let i = 0; i < objs.length; i++) {
+      const o = objs[i];
+      if (!o || typeof o !== "object") continue;
+      for (const key of ["bosses", "enemies", "raiders", "hostiles", "fleetEnemies", "miniStarships", "targets"]) {
+        const arr = o[key];
+        if (!Array.isArray(arr)) continue;
+        for (let j = 0; j < arr.length; j++) {
+          const e = arr[j];
+          if (!e || typeof e !== "object") continue;
+          if (e.alive === false || e.destroyed === true) continue;
+          const ex = typeof e.x === "number" ? e.x : typeof e.cx === "number" ? e.cx : null;
+          const ey = typeof e.y === "number" ? e.y : typeof e.cy === "number" ? e.cy : null;
+          if (ex === null || ey === null) continue;
+          const isBoss = key === "bosses" || Boolean(e.isBoss || e.boss);
+          const score = (isBoss ? 1000 : 100) - ey;
+          if (score > bestScore) {
+            bestScore = score;
+            best = { x: ex, y: ey };
+          }
+        }
+      }
+    }
+    return best || state.lastKnownTarget || { x: canvasW * 0.5, y: Math.max(24, canvasH * 0.16) };
+  }
+
+  function applyUnifiedBlastDamageAndKnockback(centerX, beamHalfWidth, canvasHeight, st) {
+    const pools = [];
+    const objs = [window.gameState, window.state, window.nexusState, window.RFLState, window];
+    for (let i = 0; i < objs.length; i++) {
+      const o = objs[i];
+      if (!o || typeof o !== "object") continue;
+      for (const key of ["enemies", "raiders", "hostiles", "fleetEnemies", "miniStarships", "bosses", "targets"]) {
+        if (Array.isArray(o[key]) && pools.indexOf(o[key]) === -1) {
+          pools.push(o[key]);
+        }
+      }
+    }
+
+    let hitAny = false;
+    for (let p = 0; p < pools.length; p++) {
+      const arr = pools[p];
+      for (let i = arr.length - 1; i >= 0; i--) {
+        const e = arr[i];
+        if (!e || typeof e !== "object") continue;
+        const ex = typeof e.x === "number" ? e.x : typeof e.cx === "number" ? e.cx : null;
+        const ey = typeof e.y === "number" ? e.y : typeof e.cy === "number" ? e.cy : null;
+        if (ex === null || ey === null) continue;
+
+        const rad = (e.r || e.radius || e.w || e.width || 24) * 0.5;
+        if (Math.abs(ex - centerX) <= beamHalfWidth + rad && ey <= canvasHeight * 0.85) {
+          hitAny = true;
+          spawnSurgeSparks(ex, ey, 16);
+
+          const dir = ex >= centerX ? 1 : -1;
+          if (typeof e.vy === "number") e.vy = Math.min(e.vy, -5) - 2.5;
+          if (typeof e.y === "number") e.y -= 16;
+          if (typeof e.vx === "number") e.vx += dir * 2.5;
+          if (typeof e.x === "number") e.x += dir * 8;
+
+          if (typeof e.hp === "number") {
+            e.hp -= 9999;
+            if (e.hp <= 0) {
+              if (typeof e.alive === "boolean") e.alive = false;
+              if (typeof e.destroyed === "boolean") e.destroyed = true;
+              arr.splice(i, 1);
+            }
+          } else if (typeof e.health === "number") {
+            e.health -= 9999;
+            if (e.health <= 0) arr.splice(i, 1);
+          } else {
+            arr.splice(i, 1);
+          }
+        }
+      }
+    }
+
+    if (hitAny && st) {
+      st.miniStarshipsCleared = Math.min(st.miniStarshipsRequired, st.miniStarshipsCleared + 1);
+    }
+  }
+
+  function resolveMiddleShipAnchor(fleetShips, canvasW, canvasH) {
+    const fallbackX = canvasW * 0.5;
+    const fallbackY = canvasH * 0.74;
+
+    if (Array.isArray(fleetShips) && fleetShips.length > 0) {
+      const valid = fleetShips.filter(function (s) {
+        return s && typeof s.x === "number" && typeof s.y === "number";
+      });
+      if (valid.length > 0) {
+        const sorted = valid.slice().sort(function (a, b) {
+          return a.x - b.x;
+        });
+        const mid = sorted[Math.floor(sorted.length / 2)];
+        return { x: mid.x, y: mid.y, ships: sorted };
+      }
+    }
+
+    if (state.lastKnownShips && state.lastKnownShips.length > 0) {
+      const sorted = state.lastKnownShips.slice().sort(function (a, b) {
+        return a.x - b.x;
+      });
+      const mid = sorted[Math.floor(sorted.length / 2)];
+      return { x: mid.x, y: mid.y, ships: sorted };
+    }
+
+    return {
+      x: fallbackX,
+      y: fallbackY,
+      ships: [
+        { x: fallbackX - 38, y: fallbackY + 4 },
+        { x: fallbackX, y: fallbackY - 6 },
+        { x: fallbackX + 38, y: fallbackY + 4 }
+      ]
+    };
+  }
+
+  function drawRotatedSpaceSprite(ctx, img, x, y, w, h, vy, isSideScroll) {
+    if (!ctx || !img) return;
+    ctx.save();
+    ctx.translate(x + w * 0.5, y + h * 0.5);
+    if (isSideScroll) {
+      const tilt = Math.max(-0.24, Math.min(0.24, (vy || 0) * 0.04));
+      ctx.rotate(Math.PI / 2 + tilt);
+    }
+    ctx.drawImage(img, -w * 0.5, -h * 0.5, w, h);
+    ctx.restore();
+  }
+
+  function drawFleetMatriarchSolar(ctx, fleetShips, targetPos, now) {
+    if (!ctx) return;
+    const ts = now || Date.now();
+    const st = getSectorState("fleet");
+
+    if (!st || !st.solarWipeoutActive || ts >= st.trinitySolarUntil) {
+      if (st) st.solarWipeoutActive = false;
+      drawAndStepSurgeSparks(ctx);
+      return;
+    }
+
+    if (Array.isArray(fleetShips) && fleetShips.length > 0) {
+      state.lastKnownShips = fleetShips;
+    }
+    if (targetPos && typeof targetPos.x === "number") {
+      state.lastKnownTarget = targetPos;
+    }
+
+    if (ts % 260 < 40) {
+      setFleetIntercomAndBanner(
+        "✦ SOVEREIGN MATRIARCH CONVERGENCE! Amina Zazzau, Zokito & Xochitl locked in a unified bloodline beam!"
+      );
+    }
+
+    const duration = 3000;
+    const remaining = Math.max(0, st.trinitySolarUntil - ts);
+    const progress = 1 - Math.min(1, remaining / duration);
+    const pull = Math.min(1, progress / 0.22);
+    const pulse = 0.88 + 0.16 * Math.sin(ts * 0.025);
+
+    const canvasW = (ctx.canvas && ctx.canvas.width) || 360;
+    const canvasH = (ctx.canvas && ctx.canvas.height) || 260;
+
+    const anchor = resolveMiddleShipAnchor(fleetShips, canvasW, canvasH);
+    const leadX = Math.max(36, Math.min(canvasW - 36, anchor.x));
+    const leadY = Math.max(64, Math.min(canvasH - 24, anchor.y));
+
+    const coreX = leadX;
+    const coreY = Math.max(48, leadY - 42);
+
+    const liveTarget = targetPos || findLiveTargetPosition(canvasW, canvasH);
+    state.lastKnownTarget = liveTarget;
+    const goalX = Math.max(32, Math.min(canvasW - 32, liveTarget.x));
+    const goalY = Math.max(24, Math.min(coreY - 16, liveTarget.y));
+
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+
+    const auraRx = (58 + pull * 16) * pulse;
+    const auraRy = (26 + pull * 8) * pulse;
+    const unityGlow = ctx.createRadialGradient(leadX, leadY, 6, leadX, leadY, auraRx);
+    unityGlow.addColorStop(0, "rgba(254, 240, 138, 0.52)");
+    unityGlow.addColorStop(0.6, "rgba(245, 158, 11, 0.28)");
+    unityGlow.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = unityGlow;
+    ctx.beginPath();
+    ctx.ellipse(leadX, leadY, auraRx, auraRy, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    const orbRadius = (15 + pull * 12) * pulse;
+    const orbGrad = ctx.createRadialGradient(coreX, coreY, 2, coreX, coreY, orbRadius * 2);
+    orbGrad.addColorStop(0, "rgba(255, 255, 255, 1)");
+    orbGrad.addColorStop(0.45, "rgba(254, 240, 138, 0.95)");
+    orbGrad.addColorStop(0.8, "rgba(245, 158, 11, 0.65)");
+    orbGrad.addColorStop(1, "rgba(245, 158, 11, 0)");
+    ctx.fillStyle = orbGrad;
+    ctx.beginPath();
+    ctx.arc(coreX, coreY, orbRadius * 2, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (progress > 0.18 && progress < 0.94) {
+      const beamWidth = (24 + Math.sin(ts * 0.045) * 5) * pulse;
+      ctx.strokeStyle = "rgba(251, 191, 36, 0.92)";
+      ctx.lineWidth = beamWidth;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(coreX, coreY);
+      ctx.lineTo(goalX, goalY);
+      ctx.stroke();
+
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.96)";
+      ctx.lineWidth = beamWidth * 0.36;
+      ctx.beginPath();
+      ctx.moveTo(coreX, coreY);
+      ctx.lineTo(goalX, goalY);
+      ctx.stroke();
+
+      if (ts - lastSurgeDamageAt > 95) {
+        lastSurgeDamageAt = ts;
+        applyUnifiedBlastDamageAndKnockback(goalX, beamWidth * 1.4, canvasH, st);
+        spawnSurgeSparks(goalX + (Math.random() - 0.5) * 24, goalY + (Math.random() - 0.5) * 16, 8);
+      }
+    }
+
+    if (progress > 0.25) {
+      const blastP = (progress - 0.25) / 0.75;
+      const blastRadius = 20 + blastP * 80;
+      const alpha = Math.max(0, 1 - blastP);
+      const blastGrad = ctx.createRadialGradient(goalX, goalY, 4, goalX, goalY, blastRadius);
+      blastGrad.addColorStop(0, "rgba(255, 255, 255, " + alpha + ")");
+      blastGrad.addColorStop(0.5, "rgba(254, 240, 138, " + alpha * 0.8 + ")");
+      blastGrad.addColorStop(1, "rgba(245, 158, 11, 0)");
+      ctx.fillStyle = blastGrad;
+      ctx.beginPath();
+      ctx.arc(goalX, goalY, blastRadius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+    drawAndStepSurgeSparks(ctx);
   }
 
   function upgradeSectorWeapons(sectorId) {
@@ -1464,6 +1549,13 @@
     });
   }
 
+  function stepPassiveCampaignProgress(now) {
+    const det = state.sectors.detroit;
+    if (det && state.activeSector === "detroit" && now % 2450 < 350) {
+      recordGridOrb("yellow", 1);
+    }
+  }
+
   function renderActiveCanvasOverlays() {
     try {
       const c = getPrimaryCanvas();
@@ -1556,6 +1648,10 @@
 
     ensureSpritesLoaded();
     st.leadPilot = pilotKey;
+    if (pilotKey === "primary") {
+      st.lisaShieldActive = true;
+      st.lisaShieldUntil = Date.now() + 7500;
+    }
     injectWalkieLine(cfg.pilots[pilotKey].radio);
     syncSectorHudBar(sec);
   }
@@ -1579,8 +1675,13 @@
     ensureSpritesLoaded();
     const now = Date.now();
     st.radarThreatAhead = false;
-    st.fastInterceptUntil = now + 5200;
-    injectWalkieLine(cfg.pilots.fast.radio);
+    st.fastInterceptUntil = now + 5600;
+    if (sec === "detroit") {
+      st.helicopterActive = false;
+      injectWalkieLine("🏍 Volt Cycle 3D holograms projected left & right—baiting helicopters & sweeping Marrow orbs!");
+    } else {
+      injectWalkieLine(cfg.pilots.fast.radio);
+    }
     awardMarrowBonus(250, 10, 250);
     syncSectorHudBar(sec);
   }
@@ -1592,11 +1693,12 @@
     if (!cfg || !st) return;
 
     ensureSpritesLoaded();
-    const topBoss = cfg.bosses[cfg.bosses.length - 1];
-    if (window.RFLBridge && typeof window.RFLBridge.announceBoss === "function" && topBoss) {
-      window.RFLBridge.announceBoss(sec, topBoss.id);
+    const bossIdx = sec === "wakan" ? Math.max(0, (st.waveNumber || 1) - 1) : cfg.bosses.length - 1;
+    const targetBoss = cfg.bosses[bossIdx % cfg.bosses.length];
+    if (window.RFLBridge && typeof window.RFLBridge.announceBoss === "function" && targetBoss) {
+      window.RFLBridge.announceBoss(sec, targetBoss.id);
     }
-    injectWalkieLine(topBoss ? topBoss.intro : "HIGH-THREAT SHOWDOWN! Boss wave incoming!");
+    injectWalkieLine(targetBoss ? targetBoss.intro : "HIGH-THREAT SHOWDOWN! Boss wave incoming!");
     syncSectorHudBar(sec);
   }
 
@@ -1618,11 +1720,11 @@
     syncSectorHudBar(sec);
   }
 
-  function triggerCousinEmergencyRescue(sectorId) {
+  function triggerCousinEmergencyRescue(sectorId, zokitoDelayed) {
     const sec = sectorId || state.activeSector || "detroit";
     const cfg = SECTOR_CONFIGS[sec];
     const st = state.sectors[sec];
-    if (!cfg || !st || st.rescuePhase !== "idle") return;
+    if (!cfg || !st) return;
 
     if (state.gauntlet.enabled) {
       st.gauntletFailed = true;
@@ -1641,15 +1743,26 @@
     st.tractorBeamActive = true;
     st.tractorBeamUntil = now + 2200;
     st.damagedCraftFallbackUntil = now + 2600;
+    st.lisaShieldActive = true;
+    st.lisaShieldUntil = now + 12000;
 
     if (sec === "detroit") {
-      st.ejectSprintUntil = now + 5000;
+      st.ejectSprintUntil = now + 5600;
       st.leadPilot = "fast";
+      st.helicopterActive = false;
+      applyUnifiedBlastDamageAndKnockback(180, 140, 260, st);
+      setTimeout(function () {
+        st.vehicleRebuiltForNextWave = true;
+        st.lisaShieldActive = true;
+        st.lisaShieldUntil = Date.now() + 10000;
+        injectWalkieLine("🔧 Nanobots restored your 313 & secondary car with LISA'S SHIELD active!");
+        syncSectorHudBar("detroit");
+      }, 2800);
     } else {
       st.leadPilot = "heavy1";
     }
 
-    injectWalkieLine(cfg.rescueCall);
+    injectWalkieLine(zokitoDelayed === false ? cfg.rescueCall : cfg.rescueCall);
     setTimeout(function () {
       if (st.rescuePhase === "extracted") {
         injectWalkieLine(cfg.rescueDone);
@@ -1673,7 +1786,8 @@
     const st = state.sectors[sec];
     if (!cfg || !st) return;
 
-    const boss = cfg.bosses[st.bossStageIdx % cfg.bosses.length];
+    const bossIdx = sec === "wakan" ? Math.max(0, (st.waveNumber || 1) - 1) : st.bossStageIdx;
+    const boss = cfg.bosses[bossIdx % cfg.bosses.length];
     st.bossStageIdx += 1;
     st.bossesCleared += 1;
 
@@ -1682,6 +1796,8 @@
     st.rescuePhase = "idle";
     st.tractorBeamActive = false;
     st.leadPilot = "primary";
+    st.lisaShieldActive = true;
+    st.lisaShieldUntil = Date.now() + 8000;
 
     if (sec === "detroit") {
       st.helicopterActive = false;
@@ -1689,35 +1805,34 @@
       advanceDetroitLap(st.lapNumber + 1);
       injectWalkieLine(boss ? boss.intro : "Detroit boss cleared—ready for Wakan Trench!");
     } else if (sec === "wakan") {
-      if (st.waveStage === "syndicate_boss") {
-        st.lapNumber += 1;
-        st.waveStage = "rigs_3";
-        st.rigsRequired = 3 + (st.lapNumber - 1) * 2;
-        st.rigsDestroyed = 0;
-        st.rigForceFieldActive = true;
-        st.rigShieldHitsRemaining = 2;
-        injectWalkieLine(
-          "🌊 WAKAN BOSS DOWN! Trench secured for Star Fleet—or Lap " +
-            st.lapNumber +
-            " (" +
-            st.rigsRequired +
-            " Rigs ahead)!"
-        );
-      } else {
-        st.waveStage = "rigs_5";
-        st.rigsRequired = 5 + (st.lapNumber - 1) * 2;
-        st.rigsDestroyed = 0;
-        injectWalkieLine("Wakan (Trench): 'Now clear " + st.rigsRequired + " Drill Rigs before the Syndicate Boss Ship!'");
-      }
+      st.waveNumber = (st.waveNumber % CAMPAIGN_DEPTH.wakan.maxWaves) + 1;
+      st.lapNumber = st.waveNumber;
+      st.rigsRequired = getWakanRigsForWave(st.waveNumber);
+      st.rigsDestroyed = 0;
+      st.rigForceFieldActive = true;
+      st.rigShieldHitsRemaining = 2;
+      const z = getWakanZoneForWave(st.waveNumber);
+      st.zoneIdx = z.zone - 1;
+      injectWalkieLine(
+        "🌊 WAKAN WAVE " +
+          st.waveNumber +
+          "/15 (" +
+          z.name +
+          " • " +
+          z.depth +
+          "): " +
+          st.rigsRequired +
+          " Drill Rigs ahead!"
+      );
     } else if (sec === "fleet") {
       st.miniStarshipsCleared = 0;
       st.bigBossReady = false;
       const cyc = (st.bossStageIdx % CAMPAIGN_DEPTH.fleet.maxCycles) + 1;
       st.perspective = cyc >= CAMPAIGN_DEPTH.fleet.sideScrollStartCycle ? "side-scroll" : "top-down";
       if (cyc === CAMPAIGN_DEPTH.fleet.sideScrollStartCycle) {
-        injectWalkieLine("🚀 VECTOR SHIFT (CYCLE 4/5): Squadron rotating 90° into Side-Scroll Space Odyssey trench run!");
+        injectWalkieLine("🚀 VECTOR SHIFT (CYCLE 4/5): Fleet converted into Side-Brawler space run with extra orbs & bosses!");
       } else {
-        injectWalkieLine(boss ? boss.intro : "Star Fleet boss down—ready for 2D Brawler & Mother Luetta!");
+        injectWalkieLine(boss ? boss.intro : "Star Fleet boss down—ready for next sector!");
       }
       if (st.bossesCleared >= cfg.bosses.length) {
         notifyMotherLuettaOrders("fleet");
@@ -1741,6 +1856,7 @@
       st.launchGraceUntil = sec === "detroit" ? now + CAMPAIGN_DEPTH.detroit.launchGraceMs : 0;
       st.distanceMeters = 0;
       st.lapNumber = 1;
+      st.waveNumber = 1;
       st.zoneIdx = 0;
       st.perspective = sec === "wakan" ? "side-scroll" : "top-down";
       st.bossStageIdx = 0;
@@ -1758,6 +1874,8 @@
       st.solarWipeoutActive = false;
       st.leadPilot = "primary";
       st.gauntletFailed = false;
+      st.lisaShieldActive = true;
+      st.lisaShieldUntil = now + 9000;
       if (sec === "detroit") {
         st.orbs = { yellow: 0, lightBlue: 0, gold: 0, total: 0, upgradeMeter: 0 };
         st.carTier = 1;
@@ -1770,8 +1888,8 @@
         st.kineticAbsorbedHits = 0;
         st.ejectSprintUntil = 0;
       } else if (sec === "wakan") {
-        st.waveStage = "rigs_3";
-        st.rigsRequired = 3;
+        st.waveStage = "rigs";
+        st.rigsRequired = getWakanRigsForWave(1);
         st.rigsDestroyed = 0;
         st.rigForceFieldActive = true;
         st.rigShieldHitsRemaining = 2;
@@ -1795,6 +1913,33 @@
       }
     } catch (e) {}
     return false;
+  }
+
+  function wireHudButtonHandlers(bar, sec) {
+    bar.querySelectorAll("button[data-act]").forEach(function (btn) {
+      btn.onclick = function () {
+        const act = btn.getAttribute("data-act");
+        if (act.indexOf("lead:") === 0) {
+          setLeadPilot(sec, act.split(":")[1]);
+        } else if (act === "kinetic_shield") {
+          handleKineticShieldButton();
+        } else if (act === "weapon_up") {
+          upgradeSectorWeapons(sec);
+        } else if (act === "formation") {
+          toggleDogfightFormation(sec);
+        } else if (act === "surge") {
+          triggerCompanionSurge(sec);
+        } else if (act === "intercept") {
+          triggerRadarIntercept(sec);
+        } else if (act === "showdown") {
+          triggerHighThreatShowdown(sec);
+        } else if (act === "rescue") {
+          triggerCousinEmergencyRescue(sec);
+        } else if (act === "gauntlet") {
+          toggleWeekendGauntlet(sec);
+        }
+      };
+    });
   }
 
   function syncSectorHudBar(forceSec) {
@@ -1824,10 +1969,24 @@
 
       const stageBadge =
         sec === "wakan"
-          ? " • Z" + ((st.zoneIdx || 0) + 1) + "/3 • " + st.waveStage.toUpperCase() + " (" + st.rigsDestroyed + "/" + st.rigsRequired + ")"
+          ? " • W" +
+            (st.waveNumber || 1) +
+            "/15 • Z" +
+            ((st.zoneIdx || 0) + 1) +
+            "/5 (" +
+            st.rigsDestroyed +
+            "/" +
+            st.rigsRequired +
+            " RIGS)"
           : sec === "detroit"
             ? " • LAP " + st.lapNumber + "/15 • T" + st.carTier + " (" + st.orbs.total + " ORBS)"
-            : " • CYC " + bossWaveNum + "/5 • " + wpn.name + (nextBossObj ? " (" + nextBossObj.name + ")" : "");
+            : " • CYC " +
+              bossWaveNum +
+              "/5 (" +
+              st.perspective.toUpperCase() +
+              ") • " +
+              wpn.name +
+              (nextBossObj ? " (" + nextBossObj.name + ")" : "");
 
       const kineticReady = sec === "detroit" && ((st.kineticShieldActive && st.kineticCharge >= 40) || st.kineticCharge >= 100);
       const kineticBtnLabel = kineticReady
@@ -1835,6 +1994,23 @@
         : st.kineticShieldActive
           ? "🛡 Shield ON (" + Math.round(st.kineticCharge) + "%)"
           : "🛡 Kinetic Shield (" + Math.round(st.kineticCharge || 0) + "%)";
+
+      const sig = [
+        sec,
+        st.leadPilot,
+        stageBadge,
+        kineticBtnLabel,
+        st.weaponTier,
+        st.formationMode,
+        gOn ? 1 : 0,
+        st.bossesCleared,
+        hudSurgeLabel
+      ].join("|");
+
+      if (sig === state.lastHudSignature && bar.childElementCount > 0) {
+        return;
+      }
+      state.lastHudSignature = sig;
 
       function chipStyle(key) {
         return st.leadPilot === key
@@ -1887,30 +2063,7 @@
         "</button>" +
         "</div>";
 
-      bar.querySelectorAll("button[data-act]").forEach(function (btn) {
-        btn.onclick = function () {
-          const act = btn.getAttribute("data-act");
-          if (act.indexOf("lead:") === 0) {
-            setLeadPilot(sec, act.split(":")[1]);
-          } else if (act === "kinetic_shield") {
-            handleKineticShieldButton();
-          } else if (act === "weapon_up") {
-            upgradeSectorWeapons(sec);
-          } else if (act === "formation") {
-            toggleDogfightFormation(sec);
-          } else if (act === "surge") {
-            triggerCompanionSurge(sec);
-          } else if (act === "intercept") {
-            triggerRadarIntercept(sec);
-          } else if (act === "showdown") {
-            triggerHighThreatShowdown(sec);
-          } else if (act === "rescue") {
-            triggerCousinEmergencyRescue(sec);
-          } else if (act === "gauntlet") {
-            toggleWeekendGauntlet(sec);
-          }
-        };
-      });
+      wireHudButtonHandlers(bar, sec);
     } catch (e) {}
   }
 
@@ -1934,6 +2087,7 @@
       campaigns.state.perspective = ((st.bossStageIdx || 0) + 1) >= CAMPAIGN_DEPTH.fleet.sideScrollStartCycle ? "side-scroll" : "top-down";
     } else if (sec === "wakan") {
       campaigns.state.wakanZoneIdx = st.zoneIdx || 0;
+      campaigns.state.wakanWave = st.waveNumber || 1;
       campaigns.state.perspective = "side-scroll";
     }
   }
@@ -1942,8 +2096,10 @@
     ensureSpritesLoaded(false);
     startAutoSolarCanvasHook();
     setInterval(function () {
+      const now = Date.now();
       const sec = detectSectorFromPageText();
       if (sec) state.activeSector = sec;
+      stepPassiveCampaignProgress(now);
       bindExistingSurgeButtons();
       syncSectorHudBar(sec);
       syncWithVanguardCampaigns();
