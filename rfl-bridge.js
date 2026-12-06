@@ -517,7 +517,7 @@
     wakanStage: "rigs_1"
   };
 
-  // --- VANGUARD FLEET 3-SHIP FORMATION, LIVE BANK TRACKING, UNIFIED AURA & BLOODLINE BEAM ---
+  // --- VANGUARD FLEET 3-SHIP FORMATION, MIDDLE-SHIP LOCK, UNIFIED AURA & HEAVY BLOODLINE BEAM ---
   const fleetSurgeState = {
     active: false,
     startedAt: 0,
@@ -622,6 +622,28 @@
     }
   }
 
+  function getFleetMiddleShipX(canvas) {
+    const w = (canvas && canvas.width) || 400;
+    const roots = [window.gameState, window.state, window.nexusState, window.RFLState, window];
+    for (let i = 0; i < roots.length; i++) {
+      const r = roots[i];
+      if (!r || typeof r !== "object") continue;
+      if (r.flagship && typeof r.flagship.x === "number") {
+        return Math.max(44, Math.min(w - 44, r.flagship.x));
+      }
+      if (r.playerShip && typeof r.playerShip.x === "number") {
+        return Math.max(44, Math.min(w - 44, r.playerShip.x));
+      }
+      if (Array.isArray(r.squadShips) && r.squadShips.length >= 2) {
+        const mid = r.squadShips[Math.floor(r.squadShips.length / 2)];
+        if (mid && typeof mid.x === "number") {
+          return Math.max(44, Math.min(w - 44, mid.x));
+        }
+      }
+    }
+    return Math.max(44, Math.min(w - 44, w * fleetSurgeState.shipCenterXRatio));
+  }
+
   function applyFleetSurgeImpactAndKnockback(beamX, beamHalfW, canvasH) {
     const pools = [];
     const roots = [window.gameState, window.state, window.nexusState, window.RFLState, window];
@@ -631,17 +653,14 @@
       ["enemies", "raiders", "hostiles", "fleetEnemies", "miniStarships", "targets"].forEach(function (k) {
         if (Array.isArray(r[k]) && pools.indexOf(r[k]) === -1) pools.push(r[k]);
       });
-      if (!fleetSurgeState.knockbackApplied) {
-        if (typeof r.bossHp === "number" && r.bossHp > 0) {
-          const max = typeof r.bossMaxHp === "number" ? r.bossMaxHp : r.bossHp;
-          r.bossHp = Math.max(0, Math.round(r.bossHp - max * 0.6));
-        }
-        if (r.boss && typeof r.boss.hp === "number" && r.boss.hp > 0) {
-          const bMax = typeof r.boss.maxHp === "number" ? r.boss.maxHp : r.boss.hp;
-          r.boss.hp = Math.max(0, Math.round(r.boss.hp - bMax * 0.6));
-          if (typeof r.boss.y === "number") r.boss.y = Math.max(24, r.boss.y - 22);
-          if (typeof r.boss.x === "number") r.boss.x += (r.boss.x >= beamX ? 1 : -1) * 18;
-        }
+
+      if (r.boss && typeof r.boss.hp === "number" && r.boss.hp > 0) {
+        r.boss.hp = Math.max(0, r.boss.hp - Math.max(250, Math.round((r.boss.maxHp || r.boss.hp) * 0.45)));
+        if (typeof r.boss.y === "number") r.boss.y = Math.max(22, r.boss.y - 14);
+        if (typeof r.boss.x === "number") r.boss.x += (r.boss.x >= beamX ? 1 : -1) * 14;
+      }
+      if (typeof r.bossHp === "number" && r.bossHp > 0) {
+        r.bossHp = Math.max(0, r.bossHp - 250);
       }
     }
 
@@ -654,19 +673,22 @@
         const ey = typeof e.y === "number" ? e.y : typeof e.cy === "number" ? e.cy : null;
         if (ex === null || ey === null) continue;
 
-        if (Math.abs(ex - beamX) <= beamHalfW + 28 && ey <= canvasH * 0.85) {
-          spawnFleetSparks(ex, ey, 16);
+        if (Math.abs(ex - beamX) <= beamHalfW + 36 && ey <= canvasH * 0.88) {
+          spawnFleetSparks(ex, ey, 20);
           const dir = ex >= beamX ? 1 : -1;
-          if (typeof e.vy === "number") e.vy = Math.min(e.vy, -5.5) - 2.5;
-          if (typeof e.y === "number") e.y -= 18;
-          if (typeof e.vx === "number") e.vx += dir * 3.0;
-          if (typeof e.x === "number") e.x += dir * 12;
+          if (typeof e.vy === "number") e.vy = Math.min(e.vy, -6) - 3;
+          if (typeof e.y === "number") e.y -= 20;
+          if (typeof e.vx === "number") e.vx += dir * 3.5;
+          if (typeof e.x === "number") e.x += dir * 14;
 
           if (typeof e.hp === "number") {
-            e.hp -= 9999;
-            if (e.hp <= 0) list.splice(i, 1);
+            e.hp -= 99999;
+            if (e.hp <= 0) {
+              if (typeof e.alive === "boolean") e.alive = false;
+              list.splice(i, 1);
+            }
           } else if (typeof e.health === "number") {
-            e.health -= 9999;
+            e.health -= 99999;
             if (e.health <= 0) list.splice(i, 1);
           } else {
             list.splice(i, 1);
@@ -680,7 +702,7 @@
       try {
         document.querySelectorAll(".bar-fill-enemy, [id*='enemy-hp'], [id*='boss-hp']").forEach(function (bar) {
           const cur = parseFloat(bar.style.width) || 100;
-          bar.style.width = Math.max(0, cur - 60) + "%";
+          bar.style.width = Math.max(0, cur - 85) + "%";
         });
       } catch (e) {}
     }
@@ -926,7 +948,7 @@
     ctx.restore();
   }
 
-  // --- VANGUARD FLEET CANVAS DETECTION & UNIFIED SURGE AURA + BLOODLINE BEAM ---
+  // --- VANGUARD FLEET CANVAS DETECTION & MIDDLE-SHIP UNIFIED SURGE AURA + BLOODLINE BEAM ---
   function isVanguardFleetCanvas(canvas) {
     if (!canvas || isGlobeOrNonStreetCanvas(canvas)) return false;
     const cid = (canvas.id || "").toLowerCase();
@@ -992,7 +1014,8 @@
 
     const surgeT = elapsed / fleetSurgeState.durationMs;
     const pull = Math.min(1, surgeT / 0.26);
-    const cx = w * fleetSurgeState.shipCenterXRatio;
+    const cx = getFleetMiddleShipX(canvas);
+    fleetSurgeState.shipCenterXRatio = cx / w;
     const cy = h * fleetSurgeState.shipYRatio;
     const halfSpan = w * fleetSurgeState.shipSpanRatio * (1 - pull * 0.68);
     const leftX = cx - halfSpan;
@@ -1217,7 +1240,7 @@
     ctx.restore();
   }
 
-  // --- APACHE WAR HELICOPTERS (SCALED SLIGHTLY LARGER, SHOOTING BACK, SMOKING & CRASHING OFF-SCREEN) ---
+  // --- APACHE WAR HELICOPTERS (SCALED SLIGHTLY LARGER, SHOOTING BACK, SMOKING & CRASHING ONLY WHEN DOWNED) ---
   const detroitApacheSquad = [
     { id: 1, hp: 3, maxHp: 3, x: 0, y: 0, vx: 0, vy: 0, spin: 0, spinVel: 0, crashing: false, hitFlashUntil: 0, respawnAt: 0, nextShotAt: 0, phase: 0 },
     { id: 2, hp: 3, maxHp: 3, x: 0, y: 0, vx: 0, vy: 0, spin: 0, spinVel: 0, crashing: false, hitFlashUntil: 0, respawnAt: 0, nextShotAt: 0, phase: 2.2 }
@@ -1354,20 +1377,18 @@
     const now = Date.now();
     let hitAny = false;
     detroitApacheSquad.forEach(function (heli) {
-      if (heli.respawnAt > now || heli.crashing) return;
+      if (heli.respawnAt > now || heli.crashing || heli.hp <= 0) return;
       hitAny = true;
       heli.hp = Math.max(0, heli.hp - (damageAmt || 1));
       heli.hitFlashUntil = now + 200;
-      heli.vy = -2.4;
-      heli.vx += (Math.random() < 0.5 ? -1 : 1) * (isShockwave ? 3.5 : 1.8);
       spawnApacheFireAndSmoke(heli.x, heli.y, false);
 
       if (heli.hp <= 0) {
         heli.crashing = true;
         const spinDir = Math.random() < 0.5 ? -1 : 1;
-        heli.spinVel = spinDir * 0.24;
-        heli.vx = spinDir * 2.6;
-        heli.vy = 1.8;
+        heli.spinVel = spinDir * 0.18;
+        heli.vx = spinDir * 2.2;
+        heli.vy = 1.6;
         spawnApacheFireAndSmoke(heli.x, heli.y, true);
         syncBridgeWallet(350, 18, 350);
         injectSlickBanterIntoWalkieBox(
@@ -1389,14 +1410,14 @@
     const playerY = typeof marcusShieldState.lastY === "number" ? marcusShieldState.lastY : h * 0.78;
 
     detroitApacheSquad.forEach(function (heli, idx) {
-      if (heli.respawnAt > now || heli.crashing) return;
-      heli.nextShotAt = heli.nextShotAt || now + 1700 + idx * 850;
+      if (heli.respawnAt > now || heli.crashing || heli.hp <= 0) return;
+      heli.nextShotAt = heli.nextShotAt || now + 1800 + idx * 900;
       if (now >= heli.nextShotAt) {
-        heli.nextShotAt = now + 2300 + Math.random() * 1000;
+        heli.nextShotAt = now + 2400 + Math.random() * 1000;
         const dx = playerX - heli.x;
         const dy = Math.max(40, playerY - heli.y);
         const dist = Math.hypot(dx, dy) || 1;
-        const spd = 3.3;
+        const spd = 3.2;
         detroitEnemyShots.push({
           x: heli.x,
           y: heli.y + 10,
@@ -1468,14 +1489,15 @@
       if (!heli.crashing) {
         const baseX = idx === 0 ? w * 0.25 + Math.sin(t + heli.phase) * (w * 0.1) : w * 0.75 + Math.cos(t * 0.9 + heli.phase) * (w * 0.1);
         const baseY = (idx === 0 ? h * 0.15 : h * 0.22) + Math.cos(t * 1.6 + idx) * 8;
-        heli.vx *= 0.85;
-        heli.vy *= 0.85;
-        heli.x = baseX + heli.vx * 8;
-        heli.y = baseY + heli.vy * 6;
+        heli.vx = 0;
+        heli.vy = 0;
+        heli.spin = 0;
+        heli.x = baseX;
+        heli.y = baseY;
       } else {
         heli.x += heli.vx;
         heli.y += heli.vy;
-        heli.vy += 0.24;
+        heli.vy += 0.22;
         heli.spin += heli.spinVel;
         if (now % 45 < 20) {
           spawnApacheFireAndSmoke(heli.x, heli.y, false);
@@ -4728,7 +4750,7 @@
 
   window.navigateHubRoute = navigateHubRoute;
   window.RFLBridge = {
-    version: "3.30.0",
+    version: "3.31.0",
     getRootPrefix: getRootPrefix,
     navigate: navigateHubRoute,
     syncWallet: syncBridgeWallet,
