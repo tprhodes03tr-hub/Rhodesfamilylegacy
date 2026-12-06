@@ -4,8 +4,8 @@
   // =========================================================================
   // [SECTION 0] CORE CONFIG, SPRITES, WEAPONS & SHARED STATE
   // =========================================================================
-  const TWEAKS_VERSION = "4.9.2-CAMPAIGN";
-  const SPRITE_RETRY_TAG = "?v=20261205d";
+  const TWEAKS_VERSION = "4.9.6-UNIFIED";
+  const SPRITE_RETRY_TAG = "?v=20261206b";
   const GAUNTLET_STORAGE_KEY = "rfl_weekend_gauntlet_v1";
 
   const SPRITE_FILES = {
@@ -25,7 +25,7 @@
   };
 
   const CAMPAIGN_DEPTH = {
-    detroit: { maxLaps: 15, sideScrollStartLap: 11 },
+    detroit: { maxLaps: 15, sideScrollStartLap: 11, launchGraceMs: 3500 },
     wakan: {
       zones: [
         { zone: 1, depth: "165m", name: "Continental Shelf", rigs: 3 },
@@ -37,7 +37,7 @@
   };
 
   // =========================================================================
-  // [SECTION 1] MARCUS PRIME '313 GRID (CARS, ORBS, APACHE CHOPPERS & BOSSES)
+  // [SECTION 1] MARCUS PRIME '313 GRID (KINETIC SHIELD, HOLO-CYCLE & BOSSES)
   // =========================================================================
   const ORB_VALUES = {
     yellow: { pts: 75, ore: 2, charge: 6, label: "Yellow Orb (Steady Grid Flow)" },
@@ -48,8 +48,8 @@
   const DETROIT_CONFIG = {
     id: "detroit",
     radarUnit: "10 MI",
-    radarLabel: "⚠ SYNDICATE APACHE GUNSHIPS & PURSUIT CARS AHEAD • VOLT CYCLE SCOUTING",
-    interceptBtn: "Cycle Scout",
+    radarLabel: "⚠ SYNDICATE APACHE GUNSHIPS & PURSUIT CARS AHEAD • VOLT CYCLE HOLO-SCOUTING",
+    interceptBtn: "Cycle Holo-Scout",
     rescueBtn: "Zokito Rescue",
     formationOffsets: {
       lead: {
@@ -77,14 +77,14 @@
         short: "313 Car",
         spriteKey: null,
         steerStep: 0.075,
-        radio: "Marcus Prime (313): 'Running Woodward—weaving for light-blue & gold orbs and watching Syndicate Apache choppers!'"
+        radio: "Marcus Prime (313): 'Running Woodward—Kinetic Shield & Volt Cycle decoys online!'"
       },
       fast: {
         id: "fast",
         short: "Volt Cycle",
         spriteKey: "cycle",
         steerStep: 0.095,
-        radio: "Volt Cycle: 'Ouroboros Apache gunships & pursuit cars ahead! Scouting the lanes and clearing threats!'"
+        radio: "Volt Cycle: 'Deploying left & right bio-electric hologram clones—drawing helicopter fire & sweeping Marrow orbs!'"
       },
       heavy1: {
         id: "heavy1",
@@ -107,9 +107,245 @@
       { id: "apex_volt", name: "APEX VOLT", pts: 4800, ore: 240, highThreat: true, intro: "Zokito: 'APEX VOLT boxing the street grid—flanking in to help!'" },
       { id: "dread_harmonic", name: "DREAD HARMONIC", pts: 6500, ore: 350, highThreat: true, intro: "Marcus Prime (313): 'HIGH-THREAT SHOWDOWN! DREAD HARMONIC on the 313!'" }
     ],
-    rescueCall: "Zokito: 'We extracted you, cousin! Sending your 313 into the raiders while nanobots rebuild it until next chapter!'",
+    rescueCall: "Zokito: 'Marcus vaulted onto the Volt Cycle! Extracting your 313 into the raiders while nanobots rebuild it!'",
     rescueDone: "Zokito: 'Your 313 detonated into nearby raiders! Nanobots are rebuilding your car for the next chapter!'"
   };
+
+  const kineticBurstBolts = [];
+
+  function isDetroitGraceActive() {
+    const st = state.sectors.detroit;
+    if (!st) return false;
+    return st.launchGraceUntil > Date.now();
+  }
+
+  // Single-Button Kinetic Shield + Counter-Burst Logic
+  function handleKineticShieldButton() {
+    const st = state.sectors.detroit;
+    if (!st) return;
+    const now = Date.now();
+
+    if ((st.kineticShieldActive && st.kineticCharge >= 40) || st.kineticCharge >= 100) {
+      releaseKineticCounterBurst();
+      return;
+    }
+
+    st.kineticShieldActive = true;
+    st.kineticShieldUntil = now + 5500;
+    injectWalkieLine(
+      "🛡 KINETIC SHIELD RAISED (" +
+        Math.round(st.kineticCharge) +
+        "% Charge)! Absorbing incoming fire to supercharge your counter-missiles!"
+    );
+    syncSectorHudBar("detroit");
+  }
+
+  function absorbIncomingKineticImpact(damageAbsorbed) {
+    const st = state.sectors.detroit;
+    if (!st) return false;
+    const now = Date.now();
+
+    if (st.launchGraceUntil > now) {
+      return true;
+    }
+
+    if (!st.kineticShieldActive || st.kineticShieldUntil <= now) {
+      st.kineticShieldActive = false;
+      return false;
+    }
+
+    const gain = Math.max(15, Number(damageAbsorbed || 22));
+    st.kineticCharge = Math.min(100, (st.kineticCharge || 0) + gain);
+    st.kineticAbsorbedHits = (st.kineticAbsorbedHits || 0) + 1;
+
+    if (st.kineticCharge >= 100) {
+      injectWalkieLine(
+        "⚡ KINETIC SHIELD AT 100%! Tap [Kinetic Burst] now to unleash absorbed energy missiles!"
+      );
+    } else {
+      injectWalkieLine(
+        "🛡 IMPACT ABSORBED! Kinetic Charge: " +
+          Math.round(st.kineticCharge) +
+          "% (Tap Shield again at 40%+ to fire back!)"
+      );
+    }
+    syncSectorHudBar("detroit");
+    return true;
+  }
+
+  function releaseKineticCounterBurst() {
+    const st = state.sectors.detroit;
+    if (!st) return;
+    const charge = Math.max(40, st.kineticCharge || 100);
+    const missileCount = charge >= 100 ? 7 : 4;
+
+    st.kineticCharge = 0;
+    st.kineticShieldActive = false;
+    st.kineticShieldUntil = 0;
+    st.weaponOverdriveUntil = Date.now() + 3200;
+
+    const c = getPrimaryCanvas();
+    const w = (c && c.width) || 360;
+    const h = (c && c.height) || 260;
+    const originX = w * 0.5;
+    const originY = h * 0.75;
+
+    for (let i = 0; i < missileCount; i++) {
+      const spread = (i - (missileCount - 1) / 2) * 1.4;
+      kineticBurstBolts.push({
+        x: originX,
+        y: originY,
+        vx: spread,
+        vy: -8.5,
+        life: 65
+      });
+    }
+
+    if (st.helicopterActive) {
+      clearSyndicateHelicopter();
+    } else {
+      applyUnifiedBlastDamageAndKnockback(originX, 110, h, st);
+    }
+
+    playMatriarchSurgeAudio(1.4);
+    awardMarrowBonus(charge >= 100 ? 450 : 220, 20, 450);
+    injectWalkieLine(
+      "💥 KINETIC COUNTER-BURST UNLEASHED! (" +
+        missileCount +
+        " supercharged seekers launched from absorbed impact!)"
+    );
+    syncSectorHudBar("detroit");
+  }
+
+  function drawKineticShieldAndVolley(ctx, carPos, now) {
+    if (!ctx) return;
+    const st = getSectorState("detroit");
+    if (!st) return;
+    const w = (ctx.canvas && ctx.canvas.width) || 360;
+    const h = (ctx.canvas && ctx.canvas.height) || 260;
+    const cx = carPos && typeof carPos.x === "number" ? carPos.x : w * 0.5;
+    const cy = carPos && typeof carPos.y === "number" ? carPos.y : h * 0.78;
+
+    if (st.kineticShieldActive && st.kineticShieldUntil > now) {
+      const pulse = 0.92 + 0.08 * Math.sin(now * 0.02);
+      const r = 36 * pulse;
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      const dome = ctx.createRadialGradient(cx, cy, 8, cx, cy, r);
+      dome.addColorStop(0, "rgba(168, 85, 247, 0.15)");
+      dome.addColorStop(0.7, "rgba(192, 132, 252, 0.55)");
+      dome.addColorStop(1, "rgba(250, 204, 21, 0.9)");
+      ctx.fillStyle = dome;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = st.kineticCharge >= 100 ? "#fde047" : "#c084fc";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    if (kineticBurstBolts.length > 0) {
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      for (let i = kineticBurstBolts.length - 1; i >= 0; i--) {
+        const b = kineticBurstBolts[i];
+        b.x += b.vx;
+        b.y += b.vy;
+        b.life -= 1;
+        spawnSurgeSparks(b.x, b.y, 2);
+
+        ctx.fillStyle = "#fde047";
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, 5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = "#a855f7";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(b.x, b.y);
+        ctx.lineTo(b.x - b.vx * 2, b.y - b.vy * 2.4);
+        ctx.stroke();
+
+        if (b.life <= 0 || b.y < -20) {
+          kineticBurstBolts.splice(i, 1);
+        }
+      }
+      ctx.restore();
+    }
+  }
+
+  // Volt Cycle Tri-Lane Hologram Decoys, Orb Magnet & Tethered Arc-Tripwire
+  function drawVoltCycleHoloScout(ctx, carPos, now) {
+    if (!ctx) return;
+    const st = getSectorState("detroit");
+    if (!st) return;
+
+    const holoActive = st.fastInterceptUntil > now || st.ejectSprintUntil > now;
+    if (!holoActive) return;
+
+    const w = (ctx.canvas && ctx.canvas.width) || 360;
+    const h = (ctx.canvas && ctx.canvas.height) || 260;
+    const carX = carPos && typeof carPos.x === "number" ? carPos.x : w * 0.5;
+    const carY = carPos && typeof carPos.y === "number" ? carPos.y : h * 0.78;
+
+    const weave = Math.sin(now * 0.006) * 26;
+    const centerCycleX = Math.max(44, Math.min(w - 44, carX + weave));
+    const centerCycleY = Math.max(54, carY - 78);
+
+    const cycleImg = state.sprites.cycle;
+    const clones = [
+      { x: Math.max(28, centerCycleX - 58), y: centerCycleY + 14, isHolo: true },
+      { x: centerCycleX, y: centerCycleY, isHolo: false },
+      { x: Math.min(w - 28, centerCycleX + 58), y: centerCycleY + 14, isHolo: true }
+    ];
+
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    ctx.strokeStyle = "rgba(56, 189, 248, 0.85)";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(carX, carY - 12);
+    ctx.quadraticCurveTo(
+      (carX + centerCycleX) * 0.5 + Math.sin(now * 0.03) * 10,
+      (carY + centerCycleY) * 0.5,
+      centerCycleX,
+      centerCycleY + 10
+    );
+    ctx.stroke();
+
+    clones.forEach(function (unit) {
+      ctx.save();
+      ctx.translate(unit.x, unit.y);
+      if (unit.isHolo) {
+        ctx.globalAlpha = 0.58 + 0.16 * Math.sin(now * 0.025);
+        ctx.shadowColor = "#38bdf8";
+        ctx.shadowBlur = 12;
+      }
+      if (cycleImg && cycleImg.complete && cycleImg.naturalWidth > 0) {
+        ctx.drawImage(cycleImg, -16, -24, 32, 48);
+      } else {
+        ctx.fillStyle = unit.isHolo ? "#38bdf8" : "#facc15";
+        ctx.beginPath();
+        ctx.roundRect(-8, -18, 16, 36, 5);
+        ctx.fill();
+      }
+      if (unit.isHolo) {
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(-15, -22, 30, 44);
+      }
+      ctx.restore();
+    });
+
+    if (now % 900 < 35) {
+      recordGridOrb("lightBlue", 1);
+    }
+    ctx.restore();
+  }
 
   function advanceDetroitLap(targetLap) {
     const st = state.sectors.detroit;
@@ -173,14 +409,14 @@
       injectWalkieLine("🔷 LIGHT-BLUE ORB! Volt & Seeker charge boosted for upcoming Syndicate Apache choppers!");
     }
 
-    if (!st.helicopterActive && st.helicoptersCleared < st.helicoptersRequired && st.orbs.total >= 8 + st.helicoptersCleared * 8) {
+    if (!isDetroitGraceActive() && !st.helicopterActive && st.helicoptersCleared < st.helicoptersRequired && st.orbs.total >= 8 + st.helicoptersCleared * 8) {
       st.helicopterActive = true;
       injectWalkieLine(
         "🚁 OUROBOROS APACHE GUNSHIP AHEAD (" +
           (st.helicoptersCleared + 1) +
           "/" +
           st.helicoptersRequired +
-          ")! Watch incoming fire & lock Volt Seekers!"
+          ")! Raise Kinetic Shield to absorb shots!"
       );
     }
 
@@ -462,9 +698,7 @@
   function executeWomenTrinityImpact(st) {
     if (!st || st.trinityStrikeApplied) return;
     st.trinityStrikeApplied = true;
-    const activeCanvas = Array.from(document.querySelectorAll("canvas")).sort(function (a, b) {
-      return b.width * b.height - a.width * a.height;
-    })[0];
+    const activeCanvas = getPrimaryCanvas();
     const w = (activeCanvas && activeCanvas.width) || 360;
     const h = (activeCanvas && activeCanvas.height) || 260;
     const anchor = resolveMiddleShipAnchor(null, w, h);
@@ -816,7 +1050,8 @@
 
   function createSectorState(secId) {
     return {
-      launchStartedAt: 0,
+      launchStartedAt: Date.now(),
+      launchGraceUntil: secId === "detroit" ? Date.now() + CAMPAIGN_DEPTH.detroit.launchGraceMs : 0,
       boostUntil: 0,
       posRatio: 0.0,
       distanceMeters: 0,
@@ -825,6 +1060,11 @@
       formationMode: "lead",
       perspective: secId === "wakan" ? "side-scroll" : "top-down",
       zoneIdx: 0,
+      kineticShieldActive: false,
+      kineticShieldUntil: 0,
+      kineticCharge: 0,
+      kineticAbsorbedHits: 0,
+      ejectSprintUntil: 0,
       companionSurgeUntil: 0,
       trinitySolarUntil: 0,
       trinityStrikeApplied: false,
@@ -901,6 +1141,16 @@
     lastKnownTarget: null
   };
 
+  function getPrimaryCanvas() {
+    const canvases = Array.from(document.querySelectorAll("canvas")).filter(function (c) {
+      return c.width >= 200 && c.height >= 150;
+    });
+    canvases.sort(function (a, b) {
+      return b.width * b.height - a.width * a.height;
+    });
+    return canvases[0] || null;
+  }
+
   function getRootPrefix() {
     const p = window.location.pathname.toLowerCase();
     return p.indexOf("/vanguard/") !== -1 || p.endsWith("/vanguard") ? "../" : "./";
@@ -963,6 +1213,7 @@
           el.textContent.indexOf("COMPANION SURGE") !== -1 ||
           el.textContent.indexOf("MATRIARCH") !== -1 ||
           el.textContent.indexOf("TRINITY SURGE") !== -1 ||
+          el.textContent.indexOf("KINETIC") !== -1 ||
           el.textContent.indexOf("Mother Luetta") !== -1)
       ) {
         el.textContent = text;
@@ -1038,6 +1289,9 @@
     st.tractorBeamActive = st.tractorBeamUntil > now;
     st.missileBarrageActive = st.companionSurgeUntil > now;
     st.solarWipeoutActive = st.trinitySolarUntil > now;
+    if (st.kineticShieldUntil <= now) {
+      st.kineticShieldActive = false;
+    }
     if (!st.solarWipeoutActive) {
       st.trinityStrikeApplied = false;
     }
@@ -1196,15 +1450,23 @@
     ctx.restore();
   }
 
+  function renderCampaignOverlay(ctx, opts) {
+    if (!ctx || !window.RFLCampaigns || typeof window.RFLCampaigns.updateAndRender !== "function") return;
+    const sec = state.activeSector || "detroit";
+    const st = getSectorState(sec);
+    const o = opts || {};
+    window.RFLCampaigns.updateAndRender(ctx, {
+      sector: o.sector || sec,
+      lap: typeof o.lap === "number" ? o.lap : st.lapNumber || 1,
+      cycle: typeof o.cycle === "number" ? o.cycle : (st.bossStageIdx || 0) + 1,
+      playerRect: o.playerRect || null,
+      shipPositions: o.shipPositions || state.lastKnownShips || null
+    });
+  }
+
   function renderActiveCanvasOverlays() {
     try {
-      const canvases = Array.from(document.querySelectorAll("canvas")).filter(function (c) {
-        return c.width >= 200 && c.height >= 150;
-      });
-      canvases.sort(function (a, b) {
-        return b.width * b.height - a.width * a.height;
-      });
-      const c = canvases[0];
+      const c = getPrimaryCanvas();
       const ctx = c ? c.getContext("2d") : null;
       const now = Date.now();
       const fleetSt = getSectorState("fleet");
@@ -1213,8 +1475,11 @@
         drawFleetMatriarchSolar(ctx, null, null, now);
         if (state.activeSector === "detroit") {
           drawDetroitTierGlow(ctx, null, now);
+          drawKineticShieldAndVolley(ctx, null, now);
+          drawVoltCycleHoloScout(ctx, null, now);
         }
         drawUpgradedWeaponSalvos(ctx, state.activeSector || (fleetSt && fleetSt.solarWipeoutActive ? "fleet" : "detroit"), now);
+        renderCampaignOverlay(ctx);
       }
     } catch (e) {}
   }
@@ -1314,7 +1579,7 @@
     ensureSpritesLoaded();
     const now = Date.now();
     st.radarThreatAhead = false;
-    st.fastInterceptUntil = now + 2600;
+    st.fastInterceptUntil = now + 5200;
     injectWalkieLine(cfg.pilots.fast.radio);
     awardMarrowBonus(250, 10, 250);
     syncSectorHudBar(sec);
@@ -1376,7 +1641,13 @@
     st.tractorBeamActive = true;
     st.tractorBeamUntil = now + 2200;
     st.damagedCraftFallbackUntil = now + 2600;
-    st.leadPilot = "heavy1";
+
+    if (sec === "detroit") {
+      st.ejectSprintUntil = now + 5000;
+      st.leadPilot = "fast";
+    } else {
+      st.leadPilot = "heavy1";
+    }
 
     injectWalkieLine(cfg.rescueCall);
     setTimeout(function () {
@@ -1467,6 +1738,7 @@
     const now = Date.now();
     if (fullLaunch) {
       st.launchStartedAt = now;
+      st.launchGraceUntil = sec === "detroit" ? now + CAMPAIGN_DEPTH.detroit.launchGraceMs : 0;
       st.distanceMeters = 0;
       st.lapNumber = 1;
       st.zoneIdx = 0;
@@ -1492,6 +1764,11 @@
         st.weaponTier = 1;
         st.helicoptersCleared = 0;
         st.helicopterActive = false;
+        st.kineticShieldActive = false;
+        st.kineticShieldUntil = 0;
+        st.kineticCharge = 0;
+        st.kineticAbsorbedHits = 0;
+        st.ejectSprintUntil = 0;
       } else if (sec === "wakan") {
         st.waveStage = "rigs_3";
         st.rigsRequired = 3;
@@ -1549,8 +1826,15 @@
         sec === "wakan"
           ? " • Z" + ((st.zoneIdx || 0) + 1) + "/3 • " + st.waveStage.toUpperCase() + " (" + st.rigsDestroyed + "/" + st.rigsRequired + ")"
           : sec === "detroit"
-            ? " • LAP " + st.lapNumber + "/15 • T" + st.carTier + " " + wpn.name + " (" + st.orbs.total + " ORBS)"
+            ? " • LAP " + st.lapNumber + "/15 • T" + st.carTier + " (" + st.orbs.total + " ORBS)"
             : " • CYC " + bossWaveNum + "/5 • " + wpn.name + (nextBossObj ? " (" + nextBossObj.name + ")" : "");
+
+      const kineticReady = sec === "detroit" && ((st.kineticShieldActive && st.kineticCharge >= 40) || st.kineticCharge >= 100);
+      const kineticBtnLabel = kineticReady
+        ? "💥 Kinetic Burst (" + Math.round(st.kineticCharge) + "%)"
+        : st.kineticShieldActive
+          ? "🛡 Shield ON (" + Math.round(st.kineticCharge) + "%)"
+          : "🛡 Kinetic Shield (" + Math.round(st.kineticCharge || 0) + "%)";
 
       function chipStyle(key) {
         return st.leadPilot === key
@@ -1573,6 +1857,15 @@
         '<button type="button" data-act="lead:primary" style="' + chipStyle("primary") + '">' + cfg.pilots.primary.short + "</button>" +
         '<button type="button" data-act="lead:fast" style="' + chipStyle("fast") + '">' + cfg.pilots.fast.short + "</button>" +
         '<button type="button" data-act="lead:heavy1" style="' + chipStyle("heavy1") + '">' + cfg.pilots.heavy1.short + "</button>" +
+        (sec === "detroit"
+          ? '<button type="button" data-act="kinetic_shield" style="background:' +
+            (kineticReady ? "#7e22ce" : "#3b0764") +
+            ";color:#fef08a;border:1px solid " +
+            (kineticReady ? "#fde047" : "#c084fc") +
+            ';border-radius:6px;padding:4px 7px;font-weight:900;cursor:pointer">' +
+            kineticBtnLabel +
+            "</button>"
+          : "") +
         '<button type="button" data-act="weapon_up" style="background:#14532d;color:#bbf7d0;border:1px solid #22c55e;border-radius:6px;padding:4px 7px;font-weight:900;cursor:pointer">🔫 Wpn Mk-' + st.weaponTier + "</button>" +
         '<button type="button" data-act="formation" style="background:#172554;color:#93c5fd;border:1px solid #3b82f6;border-radius:6px;padding:4px 7px;font-weight:800;cursor:pointer">' +
         (st.formationMode === "side_by_side" ? "⇄ Side-by-Side" : "➤ Lead Flank") +
@@ -1599,6 +1892,8 @@
           const act = btn.getAttribute("data-act");
           if (act.indexOf("lead:") === 0) {
             setLeadPilot(sec, act.split(":")[1]);
+          } else if (act === "kinetic_shield") {
+            handleKineticShieldButton();
           } else if (act === "weapon_up") {
             upgradeSectorWeapons(sec);
           } else if (act === "formation") {
@@ -1619,6 +1914,30 @@
     } catch (e) {}
   }
 
+  // =========================================================================
+  // [SECTION 5] LIVE SYNC WITH RFL VANGUARD CAMPAIGNS
+  // =========================================================================
+  function syncWithVanguardCampaigns() {
+    const campaigns = window.RFLCampaigns;
+    if (!campaigns || !campaigns.state) return;
+
+    const sec = state.activeSector || "detroit";
+    const st = getSectorState(sec);
+    if (!st) return;
+
+    campaigns.state.activeSector = sec;
+    if (sec === "detroit") {
+      campaigns.state.detroitLap = st.lapNumber || 1;
+      campaigns.state.perspective = (st.lapNumber || 1) >= CAMPAIGN_DEPTH.detroit.sideScrollStartLap ? "side-scroll" : "top-down";
+    } else if (sec === "fleet") {
+      campaigns.state.fleetCycle = (st.bossStageIdx || 0) + 1;
+      campaigns.state.perspective = ((st.bossStageIdx || 0) + 1) >= CAMPAIGN_DEPTH.fleet.sideScrollStartCycle ? "side-scroll" : "top-down";
+    } else if (sec === "wakan") {
+      campaigns.state.wakanZoneIdx = st.zoneIdx || 0;
+      campaigns.state.perspective = "side-scroll";
+    }
+  }
+
   function bootTweaks() {
     ensureSpritesLoaded(false);
     startAutoSolarCanvasHook();
@@ -1627,6 +1946,7 @@
       if (sec) state.activeSector = sec;
       bindExistingSurgeButtons();
       syncSectorHudBar(sec);
+      syncWithVanguardCampaigns();
     }, 350);
 
     window.RFLGameTweaks = {
@@ -1636,6 +1956,11 @@
       sprites: state.sprites,
       getSectorState: getSectorState,
       getFormationOffsets: getFormationOffsets,
+      isDetroitGraceActive: isDetroitGraceActive,
+      handleKineticShieldButton: handleKineticShieldButton,
+      absorbIncomingKineticImpact: absorbIncomingKineticImpact,
+      releaseKineticCounterBurst: releaseKineticCounterBurst,
+      renderCampaignOverlay: renderCampaignOverlay,
       upgradeSectorWeapons: upgradeSectorWeapons,
       toggleDogfightFormation: toggleDogfightFormation,
       triggerCompanionSurge: triggerCompanionSurge,
