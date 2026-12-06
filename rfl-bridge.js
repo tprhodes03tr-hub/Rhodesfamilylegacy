@@ -2075,7 +2075,7 @@
     c.fillStyle = meadowGrad;
     c.fillRect(0, groundTop, w, h - groundTop);
 
-    c.strokeStyle = "rgba(254, 243, 199, 0.24)");
+    c.strokeStyle = "rgba(254, 243, 199, 0.24)";
     c.lineWidth = 18;
     c.lineCap = "round";
     c.beginPath();
@@ -2897,7 +2897,7 @@
     banner.style.top = "248px";
     banner.style.borderColor = "#fbbf24";
     banner.innerHTML =
-      '<div style="font-size:9px;font-weight:800;letter-spacing:1.1px;color:#38bdf8;text-transform:uppercase">✨ TRUE HELIX SPRITE UNLOCKED • TIER ' +
+      '<div style="font-size:9px;font-weight:800;letter-spacing:1.1px;color:#38bdf8;text-transform:uppercase">✨ TRUE HELIX SPRITE UPGRADED • TIER ' +
       newTier +
       "/6</div>" +
       '<div style="font-size:13px;font-weight:900;letter-spacing:0.6px;color:#fde047;margin:2px 0">' +
@@ -3736,13 +3736,6 @@
       fleetSurgeState.liveMiddleShipY = y;
     }
 
-    if (tier < 2) {
-      if (sector === "detroit" && isMarcusShieldActive()) {
-        drawMarcusShieldDome(ctx, x, y, width || 68, height || 102, 1);
-      }
-      return false;
-    }
-
     const fallbackSprite = SPRITE_ATLAS[sector][tier];
     const customImg = CUSTOM_SPRITES[sector];
     const hasCustom = customImg && customImg.complete && customImg.naturalWidth > 0;
@@ -3764,6 +3757,9 @@
       return true;
     }
 
+    if (sector === "detroit" && isMarcusShieldActive()) {
+      drawMarcusShieldDome(ctx, x, y, drawW, drawH, tier);
+    }
     return false;
   }
 
@@ -4314,9 +4310,7 @@
           sector: "detroit",
           title: "Marcus Prime '313 Interceptor",
           sub:
-            up.detroitTier === 1
-              ? "Tier 1/6 • Starter Interceptor (Upgrade to Tier 2 to Unlock True Helix Sprite!)"
-              : "Tier " + up.detroitTier + "/6 • True Helix Sprite Unlocked • " + getSixTierPalette("detroit", up.detroitTier).label,
+            "Tier " + up.detroitTier + "/6 • True Helix Interceptor Active • " + getSixTierPalette("detroit", up.detroitTier).label,
           cur: up.detroitTier,
           max: 6,
           ptsCost: cDetroit.pts,
@@ -4327,9 +4321,7 @@
           sector: "wakan",
           title: "Wakan Sub • Trench Rig",
           sub:
-            up.wakanTier === 1
-              ? "Tier 1/6 • Starter Submersible (Upgrade to Tier 2 to Unlock True Helix Sub!)"
-              : "Tier " + up.wakanTier + "/6 • True Helix Sub Unlocked • " + getSixTierPalette("wakan", up.wakanTier).label,
+            "Tier " + up.wakanTier + "/6 • True Helix Sub Active • " + getSixTierPalette("wakan", up.wakanTier).label,
           cur: up.wakanTier,
           max: 6,
           ptsCost: cWakan.pts,
@@ -4340,9 +4332,7 @@
           sector: "fleet",
           title: "Vanguard Starfleet Wing",
           sub:
-            up.fleetTier === 1
-              ? "Tier 1/6 • Starter Starfighter (Upgrade to Tier 2 to Unlock True Helix Starship!)"
-              : "Tier " + up.fleetTier + "/6 • True Helix Starship Unlocked • " + getSixTierPalette("fleet", up.fleetTier).label,
+            "Tier " + up.fleetTier + "/6 • True Helix Flagship Active • " + getSixTierPalette("fleet", up.fleetTier).label,
           cur: up.fleetTier,
           max: 6,
           ptsCost: cFleet.pts,
@@ -4391,9 +4381,6 @@
             img.style.maxWidth = "42px";
             img.style.maxHeight = "42px";
             img.style.objectFit = "contain";
-            if (item.cur < 2) {
-              img.style.filter = "grayscale(1) brightness(0.65)";
-            }
             preview.appendChild(img);
           }
         } else {
@@ -4980,7 +4967,7 @@
 
   window.navigateHubRoute = navigateHubRoute;
   window.RFLBridge = {
-    version: "3.35.0",
+    version: "3.36.0",
     getRootPrefix: getRootPrefix,
     navigate: navigateHubRoute,
     syncWallet: syncBridgeWallet,
