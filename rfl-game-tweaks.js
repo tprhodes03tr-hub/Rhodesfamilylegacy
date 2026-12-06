@@ -4,7 +4,7 @@
   // =========================================================================
   // [SECTION 0] CORE CONFIG, SPRITES, WEAPONS & SHARED STATE
   // =========================================================================
-  const TWEAKS_VERSION = "4.9.2";
+  const TWEAKS_VERSION = "4.9.2-CAMPAIGN";
   const SPRITE_RETRY_TAG = "?v=20261205d";
   const GAUNTLET_STORAGE_KEY = "rfl_weekend_gauntlet_v1";
 
@@ -22,6 +22,18 @@
     2: { name: "Mk-II Twin Arc", streams: 2, spread: 14, fireRateMs: 260, color: "#facc15", costPts: 350 },
     3: { name: "Mk-III Trinity Volley", streams: 3, spread: 24, fireRateMs: 185, color: "#fb923c", costPts: 650 },
     4: { name: "Mk-IV Sovereign Nova", streams: 5, spread: 38, fireRateMs: 120, color: "#f472b6", costPts: 0 }
+  };
+
+  const CAMPAIGN_DEPTH = {
+    detroit: { maxLaps: 15, sideScrollStartLap: 11 },
+    wakan: {
+      zones: [
+        { zone: 1, depth: "165m", name: "Continental Shelf", rigs: 3 },
+        { zone: 2, depth: "420m", name: "Abyssal Rift", rigs: 4 },
+        { zone: 3, depth: "890m", name: "Tectonox Core", rigs: 5 }
+      ]
+    },
+    fleet: { maxCycles: 5, sideScrollStartCycle: 4 }
   };
 
   // =========================================================================
@@ -99,6 +111,24 @@
     rescueDone: "Zokito: 'Your 313 detonated into nearby raiders! Nanobots are rebuilding your car for the next chapter!'"
   };
 
+  function advanceDetroitLap(targetLap) {
+    const st = state.sectors.detroit;
+    if (!st) return 1;
+    const nextLap = typeof targetLap === "number"
+      ? Math.max(1, Math.min(CAMPAIGN_DEPTH.detroit.maxLaps, targetLap))
+      : Math.min(CAMPAIGN_DEPTH.detroit.maxLaps, (st.lapNumber || 1) + 1);
+    st.lapNumber = nextLap;
+    st.perspective = nextLap >= CAMPAIGN_DEPTH.detroit.sideScrollStartLap ? "side-scroll" : "top-down";
+
+    if (nextLap === CAMPAIGN_DEPTH.detroit.sideScrollStartLap) {
+      injectWalkieLine("🛣 VECTOR SHIFT (LAP 11/15): Detroit '313 transitions into horizontal side-scrolling pursuit! Wakan & Zokito covering!");
+    } else if (nextLap === 5 || nextLap === 10 || nextLap === 15) {
+      injectWalkieLine("🏁 DETROIT LAP " + nextLap + "/" + CAMPAIGN_DEPTH.detroit.maxLaps + ": Cousin telemetry locked—keep pushing!");
+    }
+    syncSectorHudBar("detroit");
+    return st.lapNumber;
+  }
+
   function recordGridOrb(colorKey, count) {
     const st = state.sectors.detroit;
     if (!st) return;
@@ -109,6 +139,10 @@
     st.orbs[key] += amt;
     st.orbs.total += amt;
     st.orbs.upgradeMeter += info.charge * amt;
+
+    if (st.orbs.total > 0 && st.orbs.total % 6 === 0 && st.lapNumber < CAMPAIGN_DEPTH.detroit.maxLaps) {
+      advanceDetroitLap(st.lapNumber + 1);
+    }
 
     const prevCarTier = st.carTier;
     const prevWeaponTier = st.weaponTier;
@@ -273,6 +307,19 @@
     rescueDone: "Symbiote Prime: 'Your sub fell back and blew up the enemy rigs! Nanobots are rebuilding Wakan Sub as we push forward!'"
   };
 
+  function advanceWakanZone() {
+    const st = state.sectors.wakan;
+    if (!st) return CAMPAIGN_DEPTH.wakan.zones[0];
+    const zones = CAMPAIGN_DEPTH.wakan.zones;
+    st.zoneIdx = ((st.zoneIdx || 0) + 1) % zones.length;
+    const z = zones[st.zoneIdx];
+    st.rigForceFieldActive = true;
+    st.rigShieldHitsRemaining = 2;
+    injectWalkieLine("🌊 WAKAN ZONE " + z.zone + "/3 (" + z.depth + " • " + z.name + "): Assisting sub & Nénambi locked in!");
+    syncSectorHudBar("wakan");
+    return z;
+  }
+
   function recordWakanRigDestroyed(count) {
     const st = state.sectors.wakan;
     const cfg = SECTOR_CONFIGS.wakan;
@@ -294,12 +341,14 @@
 
     if (st.waveStage === "rigs_3" && st.rigsDestroyed >= st.rigsRequired) {
       st.waveStage = "droid_swarm";
+      advanceWakanZone();
       injectWalkieLine("🤖 3 Rigs down! Syndicate Droid Swarm & Mini-Subs in the trench—clear droids to unlock the next 5 Rigs!");
     } else if (st.waveStage === "droid_swarm") {
       st.droidsClearedForWave = true;
       st.waveStage = "rigs_5";
       st.rigsRequired = 5 + (st.lapNumber - 1) * 2;
       st.rigsDestroyed = 0;
+      advanceWakanZone();
       injectWalkieLine("🌊 Droids cleared! Now break force fields & destroy " + st.rigsRequired + " Seabed Drill Rigs!");
     } else if (st.waveStage === "rigs_5" && st.rigsDestroyed >= st.rigsRequired) {
       st.waveStage = "syndicate_boss";
@@ -394,6 +443,34 @@
   let surgeNoiseBuffer = null;
   const surgeSparks = [];
   let lastSurgeDamageAt = 0;
+
+  function triggerFleetAerialManeuver(maneuverName) {
+    const st = state.sectors.fleet;
+    if (!st) return;
+    if (state.gauntlet.enabled) {
+      injectWalkieLine("⚔ WEEKEND GAUNTLET ACTIVE: Wing maneuvers locked out—fly solo!");
+      return;
+    }
+    st.aerialManeuver = maneuverName || "spiral_flank";
+    st.aerialManeuverUntil = Date.now() + 2600;
+    st.formationMode = "side_by_side";
+    injectWalkieLine("🌀 Zokito & Amina executing SPIRAL FLANK across the mini-starships—I got your back, cousin!");
+    awardMarrowBonus(250, 12, 250);
+    syncSectorHudBar("fleet");
+  }
+
+  function executeWomenTrinityImpact(st) {
+    if (!st || st.trinityStrikeApplied) return;
+    st.trinityStrikeApplied = true;
+    const activeCanvas = Array.from(document.querySelectorAll("canvas")).sort(function (a, b) {
+      return b.width * b.height - a.width * a.height;
+    })[0];
+    const w = (activeCanvas && activeCanvas.width) || 360;
+    const h = (activeCanvas && activeCanvas.height) || 260;
+    const anchor = resolveMiddleShipAnchor(null, w, h);
+    spawnSurgeSparks(anchor.x, anchor.y - 28, 24);
+    applyUnifiedBlastDamageAndKnockback(anchor.x, 96, h, st);
+  }
 
   function playMatriarchSurgeAudio(durationSec) {
     try {
@@ -599,6 +676,18 @@
     };
   }
 
+  function drawRotatedSpaceSprite(ctx, img, x, y, w, h, vy, isSideScroll) {
+    if (!ctx || !img) return;
+    ctx.save();
+    ctx.translate(x + w * 0.5, y + h * 0.5);
+    if (isSideScroll) {
+      const tilt = Math.max(-0.24, Math.min(0.24, (vy || 0) * 0.04));
+      ctx.rotate(Math.PI / 2 + tilt);
+    }
+    ctx.drawImage(img, -w * 0.5, -h * 0.5, w, h);
+    ctx.restore();
+  }
+
   function drawFleetMatriarchSolar(ctx, fleetShips, targetPos, now) {
     if (!ctx) return;
     const ts = now || Date.now();
@@ -632,7 +721,6 @@
     const canvasW = (ctx.canvas && ctx.canvas.width) || 360;
     const canvasH = (ctx.canvas && ctx.canvas.height) || 260;
 
-    // Anchor directly to the middle ship's live X & Y so banking stays centered
     const anchor = resolveMiddleShipAnchor(fleetShips, canvasW, canvasH);
     const leadX = Math.max(36, Math.min(canvasW - 36, anchor.x));
     const leadY = Math.max(64, Math.min(canvasH - 24, anchor.y));
@@ -640,7 +728,6 @@
     const coreX = leadX;
     const coreY = Math.max(48, leadY - 42);
 
-    // Aim straight up from the middle ship toward targetPos if provided, otherwise straight up along leadX
     const activeTarget = targetPos || state.lastKnownTarget;
     const goalX =
       activeTarget && typeof activeTarget.x === "number"
@@ -654,7 +741,6 @@
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
 
-    // Unified aura centered on the middle ship & tight triad
     const auraRx = (58 + pull * 16) * pulse;
     const auraRy = (26 + pull * 8) * pulse;
     const unityGlow = ctx.createRadialGradient(leadX, leadY, 6, leadX, leadY, auraRx);
@@ -666,7 +752,6 @@
     ctx.ellipse(leadX, leadY, auraRx, auraRy, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Convergence orb directly above the middle ship
     const orbRadius = (15 + pull * 12) * pulse;
     const orbGrad = ctx.createRadialGradient(coreX, coreY, 2, coreX, coreY, orbRadius * 2);
     orbGrad.addColorStop(0, "rgba(255, 255, 255, 1)");
@@ -678,7 +763,6 @@
     ctx.arc(coreX, coreY, orbRadius * 2, 0, Math.PI * 2);
     ctx.fill();
 
-    // Unified golden-white bloodline beam anchored cleanly from coreX/coreY
     if (progress > 0.18 && progress < 0.94) {
       const beamWidth = (24 + Math.sin(ts * 0.045) * 5) * pulse;
       ctx.strokeStyle = "rgba(251, 191, 36, 0.92)";
@@ -739,6 +823,8 @@
       lastTickAt: 0,
       leadPilot: "primary",
       formationMode: "lead",
+      perspective: secId === "wakan" ? "side-scroll" : "top-down",
+      zoneIdx: 0,
       companionSurgeUntil: 0,
       trinitySolarUntil: 0,
       trinityStrikeApplied: false,
@@ -961,6 +1047,14 @@
     if (!st.missileBarrageActive && st.formationMode === "surge") {
       st.formationMode = "side_by_side";
     }
+    if (sec === "detroit") {
+      st.perspective = (st.lapNumber || 1) >= CAMPAIGN_DEPTH.detroit.sideScrollStartLap ? "side-scroll" : "top-down";
+    } else if (sec === "fleet") {
+      const cyc = (st.bossStageIdx || 0) + 1;
+      st.perspective = cyc >= CAMPAIGN_DEPTH.fleet.sideScrollStartCycle ? "side-scroll" : "top-down";
+    } else if (sec === "wakan") {
+      st.perspective = "side-scroll";
+    }
     return st;
   }
 
@@ -1131,7 +1225,6 @@
 
     const origRAF = window.requestAnimationFrame;
     if (typeof origRAF === "function") {
-      // Single clean rAF loop instead of recursively wrapping every frame
       function singleOverlayTick() {
         renderActiveCanvasOverlays();
         origRAF.call(window, singleOverlayTick);
@@ -1322,6 +1415,7 @@
     if (sec === "detroit") {
       st.helicopterActive = false;
       st.helicoptersCleared = 0;
+      advanceDetroitLap(st.lapNumber + 1);
       injectWalkieLine(boss ? boss.intro : "Detroit boss cleared—ready for Wakan Trench!");
     } else if (sec === "wakan") {
       if (st.waveStage === "syndicate_boss") {
@@ -1347,7 +1441,13 @@
     } else if (sec === "fleet") {
       st.miniStarshipsCleared = 0;
       st.bigBossReady = false;
-      injectWalkieLine(boss ? boss.intro : "Star Fleet boss down—ready for 2D Brawler & Mother Luetta!");
+      const cyc = (st.bossStageIdx % CAMPAIGN_DEPTH.fleet.maxCycles) + 1;
+      st.perspective = cyc >= CAMPAIGN_DEPTH.fleet.sideScrollStartCycle ? "side-scroll" : "top-down";
+      if (cyc === CAMPAIGN_DEPTH.fleet.sideScrollStartCycle) {
+        injectWalkieLine("🚀 VECTOR SHIFT (CYCLE 4/5): Squadron rotating 90° into Side-Scroll Space Odyssey trench run!");
+      } else {
+        injectWalkieLine(boss ? boss.intro : "Star Fleet boss down—ready for 2D Brawler & Mother Luetta!");
+      }
       if (st.bossesCleared >= cfg.bosses.length) {
         notifyMotherLuettaOrders("fleet");
       }
@@ -1369,6 +1469,8 @@
       st.launchStartedAt = now;
       st.distanceMeters = 0;
       st.lapNumber = 1;
+      st.zoneIdx = 0;
+      st.perspective = sec === "wakan" ? "side-scroll" : "top-down";
       st.bossStageIdx = 0;
       st.bossesCleared = 0;
       st.vehicleRebuiltForNextWave = true;
@@ -1445,10 +1547,10 @@
 
       const stageBadge =
         sec === "wakan"
-          ? " • " + st.waveStage.toUpperCase() + " (" + st.rigsDestroyed + "/" + st.rigsRequired + ")"
+          ? " • Z" + ((st.zoneIdx || 0) + 1) + "/3 • " + st.waveStage.toUpperCase() + " (" + st.rigsDestroyed + "/" + st.rigsRequired + ")"
           : sec === "detroit"
-            ? " • T" + st.carTier + " " + wpn.name + " (" + st.orbs.total + " ORBS)"
-            : " • " + wpn.name + " • BOSS " + bossWaveNum + "/" + cfg.bosses.length + (nextBossObj ? " (" + nextBossObj.name + ")" : "");
+            ? " • LAP " + st.lapNumber + "/15 • T" + st.carTier + " " + wpn.name + " (" + st.orbs.total + " ORBS)"
+            : " • CYC " + bossWaveNum + "/5 • " + wpn.name + (nextBossObj ? " (" + nextBossObj.name + ")" : "");
 
       function chipStyle(key) {
         return st.leadPilot === key
@@ -1530,6 +1632,7 @@
     window.RFLGameTweaks = {
       version: TWEAKS_VERSION,
       weaponStages: WEAPON_STAGES,
+      campaignDepth: CAMPAIGN_DEPTH,
       sprites: state.sprites,
       getSectorState: getSectorState,
       getFormationOffsets: getFormationOffsets,
@@ -1539,7 +1642,10 @@
       drawFleetPrimeTrinitySolar: drawFleetMatriarchSolar,
       drawFleetMatriarchSolar: drawFleetMatriarchSolar,
       drawTrinitySolarWipeout: drawFleetMatriarchSolar,
+      drawRotatedSpaceSprite: drawRotatedSpaceSprite,
       triggerFleetAerialManeuver: triggerFleetAerialManeuver,
+      advanceDetroitLap: advanceDetroitLap,
+      advanceWakanZone: advanceWakanZone,
       recordGridOrb: recordGridOrb,
       clearSyndicateHelicopter: clearSyndicateHelicopter,
       recordWakanRigDestroyed: recordWakanRigDestroyed,
