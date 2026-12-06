@@ -530,6 +530,8 @@
     knockbackApplied: false
   };
 
+  let fleetLiveBankOffsetPx = 0;
+  let fleetTargetBankOffsetPx = 0;
   let rflBridgeAudioCtx = null;
   let rflBridgeNoiseBuf = null;
 
@@ -641,7 +643,7 @@
         }
       }
     }
-    return Math.max(44, Math.min(w - 44, w * fleetSurgeState.shipCenterXRatio));
+    return Math.max(54, Math.min(w - 54, w * 0.44 + fleetLiveBankOffsetPx));
   }
 
   function applyFleetSurgeImpactAndKnockback(beamX, beamHalfW, canvasH) {
@@ -655,12 +657,12 @@
       });
 
       if (r.boss && typeof r.boss.hp === "number" && r.boss.hp > 0) {
-        r.boss.hp = Math.max(0, r.boss.hp - Math.max(250, Math.round((r.boss.maxHp || r.boss.hp) * 0.45)));
-        if (typeof r.boss.y === "number") r.boss.y = Math.max(22, r.boss.y - 14);
-        if (typeof r.boss.x === "number") r.boss.x += (r.boss.x >= beamX ? 1 : -1) * 14;
+        r.boss.hp = Math.max(0, r.boss.hp - Math.max(300, Math.round((r.boss.maxHp || r.boss.hp) * 0.55)));
+        if (typeof r.boss.y === "number") r.boss.y = Math.max(22, r.boss.y - 16);
+        if (typeof r.boss.x === "number") r.boss.x += (r.boss.x >= beamX ? 1 : -1) * 16;
       }
       if (typeof r.bossHp === "number" && r.bossHp > 0) {
-        r.bossHp = Math.max(0, r.bossHp - 250);
+        r.bossHp = Math.max(0, r.bossHp - 300);
       }
     }
 
@@ -702,16 +704,20 @@
       try {
         document.querySelectorAll(".bar-fill-enemy, [id*='enemy-hp'], [id*='boss-hp']").forEach(function (bar) {
           const cur = parseFloat(bar.style.width) || 100;
-          bar.style.width = Math.max(0, cur - 85) + "%";
+          bar.style.width = Math.max(0, cur - 90) + "%";
         });
       } catch (e) {}
     }
   }
 
   function nudgeFleetShipPosition(deltaRatio) {
+    fleetTargetBankOffsetPx = Math.max(
+      -95,
+      Math.min(95, fleetTargetBankOffsetPx + deltaRatio * 260)
+    );
     fleetSurgeState.targetCenterXRatio = Math.max(
-      0.16,
-      Math.min(0.84, fleetSurgeState.targetCenterXRatio + deltaRatio)
+      0.2,
+      Math.min(0.8, 0.5 + fleetTargetBankOffsetPx / 400)
     );
   }
 
@@ -979,8 +985,8 @@
     const w = canvas.width || 400;
     const h = canvas.height || 260;
 
-    fleetSurgeState.shipCenterXRatio +=
-      (fleetSurgeState.targetCenterXRatio - fleetSurgeState.shipCenterXRatio) * 0.24;
+    fleetLiveBankOffsetPx += (fleetTargetBankOffsetPx - fleetLiveBankOffsetPx) * 0.25;
+    fleetSurgeState.shipCenterXRatio = Math.max(0.2, Math.min(0.8, 0.5 + fleetLiveBankOffsetPx / w));
 
     if (fleetSurgeState.sparks.length > 0) {
       ctx.save();
@@ -1017,7 +1023,7 @@
     const cx = getFleetMiddleShipX(canvas);
     fleetSurgeState.shipCenterXRatio = cx / w;
     const cy = h * fleetSurgeState.shipYRatio;
-    const halfSpan = w * fleetSurgeState.shipSpanRatio * (1 - pull * 0.68);
+    const halfSpan = w * 0.14 * (1 - pull * 0.65);
     const leftX = cx - halfSpan;
     const rightX = cx + halfSpan;
     const bossY = h * 0.20;
@@ -1028,13 +1034,13 @@
     ctx.lineJoin = "round";
     ctx.globalCompositeOperation = "lighter";
 
-    const auraRx = Math.max(66, halfSpan + 52) * (0.96 + Math.sin(tSec * 4) * 0.05);
-    const auraRy = (34 + pull * 12) * (0.96 + Math.cos(tSec * 4) * 0.05);
+    const auraRx = Math.max(64, halfSpan + 48) * (0.96 + Math.sin(tSec * 4) * 0.05);
+    const auraRy = (32 + pull * 10) * (0.96 + Math.cos(tSec * 4) * 0.05);
 
-    const unifiedAura = ctx.createRadialGradient(cx, cy, 10, cx, cy, auraRx);
-    unifiedAura.addColorStop(0, "rgba(255, 255, 255, " + (0.42 * fade).toFixed(3) + ")");
-    unifiedAura.addColorStop(0.45, "rgba(253, 224, 71, " + (0.48 * fade).toFixed(3) + ")");
-    unifiedAura.addColorStop(0.78, "rgba(244, 63, 94, " + (0.30 * fade).toFixed(3) + ")");
+    const unifiedAura = ctx.createRadialGradient(cx, cy, 8, cx, cy, auraRx);
+    unifiedAura.addColorStop(0, "rgba(255, 255, 255, " + (0.40 * fade).toFixed(3) + ")");
+    unifiedAura.addColorStop(0.45, "rgba(253, 224, 71, " + (0.46 * fade).toFixed(3) + ")");
+    unifiedAura.addColorStop(0.78, "rgba(244, 63, 94, " + (0.28 * fade).toFixed(3) + ")");
     unifiedAura.addColorStop(1, "transparent");
 
     ctx.fillStyle = unifiedAura;
@@ -1042,21 +1048,21 @@
     ctx.ellipse(cx, cy, auraRx, auraRy, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.strokeStyle = "rgba(254, 240, 138, " + (0.92 * fade).toFixed(3) + ")";
-    ctx.lineWidth = 2.6;
+    ctx.strokeStyle = "rgba(254, 240, 138, " + (0.90 * fade).toFixed(3) + ")";
+    ctx.lineWidth = 2.4;
     ctx.beginPath();
     ctx.ellipse(cx, cy, auraRx, auraRy, 0, 0, Math.PI * 2);
     ctx.stroke();
 
-    [leftX, cx, rightX].forEach(function (sx) {
-      ctx.fillStyle = "rgba(254, 240, 138, " + (0.85 * fade).toFixed(3) + ")";
+    [leftX, cx, rightX].forEach(function (sx, i) {
+      ctx.fillStyle = i === 1 ? "rgba(255, 255, 255, " + (0.95 * fade).toFixed(3) + ")" : "rgba(254, 240, 138, " + (0.8 * fade).toFixed(3) + ")";
       ctx.beginPath();
-      ctx.arc(sx, cy, 6 + pull * 4, 0, Math.PI * 2);
+      ctx.arc(sx, cy, (i === 1 ? 7 : 5) + pull * 3, 0, Math.PI * 2);
       ctx.fill();
     });
 
     if (surgeT >= 0.22) {
-      const beamW = (34 + Math.sin(now * 0.045) * 7) * fade;
+      const beamW = (32 + Math.sin(now * 0.045) * 6) * fade;
       const vertGrad = ctx.createLinearGradient(cx, cy - 18, cx, bossY);
       vertGrad.addColorStop(0, "rgba(255, 255, 255, " + (0.98 * fade).toFixed(3) + ")");
       vertGrad.addColorStop(0.3, "rgba(253, 224, 71, " + (0.94 * fade).toFixed(3) + ")");
@@ -1068,19 +1074,6 @@
 
       ctx.fillStyle = "rgba(255, 255, 255, " + (0.95 * fade).toFixed(3) + ")";
       ctx.fillRect(cx - beamW * 0.24, bossY, beamW * 0.48, cy - 18 - bossY);
-
-      for (let k = 0; k < 4; k++) {
-        const prog = (surgeT * 2.8 + k * 0.25) % 1;
-        const ry = cy - 22 - prog * (cy - 22 - bossY);
-        ctx.strokeStyle =
-          k % 2 === 0
-            ? "rgba(254, 240, 138, " + ((1 - prog) * 0.92 * fade).toFixed(3) + ")"
-            : "rgba(244, 114, 182, " + ((1 - prog) * 0.92 * fade).toFixed(3) + ")";
-        ctx.lineWidth = 2.6;
-        ctx.beginPath();
-        ctx.ellipse(cx, ry, beamW * 1.05, 9, 0, 0, Math.PI * 2);
-        ctx.stroke();
-      }
 
       if (now % 90 < 25) {
         applyFleetSurgeImpactAndKnockback(cx, beamW * 1.2, h);
@@ -1240,13 +1233,14 @@
     ctx.restore();
   }
 
-  // --- APACHE WAR HELICOPTERS (SCALED SLIGHTLY LARGER, SHOOTING BACK, SMOKING & CRASHING ONLY WHEN DOWNED) ---
+  // --- APACHE WAR HELICOPTERS (SCALED SLIGHTLY LARGER, STAGGERED FOCUS DAMAGE, SHOOTING BACK & CRASHING) ---
   const detroitApacheSquad = [
     { id: 1, hp: 3, maxHp: 3, x: 0, y: 0, vx: 0, vy: 0, spin: 0, spinVel: 0, crashing: false, hitFlashUntil: 0, respawnAt: 0, nextShotAt: 0, phase: 0 },
     { id: 2, hp: 3, maxHp: 3, x: 0, y: 0, vx: 0, vy: 0, spin: 0, spinVel: 0, crashing: false, hitFlashUntil: 0, respawnAt: 0, nextShotAt: 0, phase: 2.2 }
   ];
   const detroitCrashParticles = [];
   const detroitEnemyShots = [];
+  let apacheFocusCursor = 0;
 
   function drawApacheWarHelicopter(ctx, hx, hy, scale, facingDir, nowMs) {
     ctx.save();
@@ -1375,32 +1369,46 @@
 
   function damageDetroitApacheChoppers(damageAmt, isShockwave) {
     const now = Date.now();
-    let hitAny = false;
-    detroitApacheSquad.forEach(function (heli) {
-      if (heli.respawnAt > now || heli.crashing || heli.hp <= 0) return;
-      hitAny = true;
-      heli.hp = Math.max(0, heli.hp - (damageAmt || 1));
-      heli.hitFlashUntil = now + 200;
-      spawnApacheFireAndSmoke(heli.x, heli.y, false);
-
-      if (heli.hp <= 0) {
-        heli.crashing = true;
-        const spinDir = Math.random() < 0.5 ? -1 : 1;
-        heli.spinVel = spinDir * 0.18;
-        heli.vx = spinDir * 2.2;
-        heli.vy = 1.6;
-        spawnApacheFireAndSmoke(heli.x, heli.y, true);
-        syncBridgeWallet(350, 18, 350);
-        injectSlickBanterIntoWalkieBox(
-          "Marcus Prime (313): 'Direct hit! Syndicate Apache gunship smoking, spinning & crashing off the grid! (+350 PTS)'"
-        );
-      } else {
-        injectSlickBanterIntoWalkieBox(
-          "Marcus Prime (313): 'Hit an Apache gunship (" + heli.hp + "/" + heli.maxHp + " HP left)—keep firing!'"
-        );
-      }
+    const activeHelis = detroitApacheSquad.filter(function (h) {
+      return h.respawnAt <= now && !h.crashing && h.hp > 0;
     });
-    return hitAny;
+    if (activeHelis.length === 0) return false;
+
+    const target = isShockwave
+      ? activeHelis[0]
+      : activeHelis[apacheFocusCursor % activeHelis.length];
+    if (!isShockwave) {
+      apacheFocusCursor++;
+    }
+
+    target.hp = Math.max(0, target.hp - (damageAmt || 1));
+    target.hitFlashUntil = now + 220;
+    spawnApacheFireAndSmoke(target.x, target.y, false);
+
+    if (target.hp <= 0) {
+      target.crashing = true;
+      const spinDir = target.id === 1 ? -1 : 1;
+      target.spinVel = spinDir * (0.14 + Math.random() * 0.06);
+      target.vx = spinDir * (1.8 + Math.random() * 0.9);
+      target.vy = 1.2 + Math.random() * 0.5;
+      spawnApacheFireAndSmoke(target.x, target.y, true);
+      syncBridgeWallet(350, 18, 350);
+      injectSlickBanterIntoWalkieBox(
+        "Marcus Prime (313): 'Apache #" + target.id + " hit hard—smoking, spinning & going down! (+350 PTS)'"
+      );
+    } else {
+      injectSlickBanterIntoWalkieBox(
+        "Marcus Prime (313): 'Apache #" + target.id + " taking hits (" + target.hp + "/" + target.maxHp + " HP left)!'"
+      );
+    }
+
+    if (isShockwave && activeHelis[1] && activeHelis[1].hp > 1) {
+      activeHelis[1].hp = Math.max(1, activeHelis[1].hp - 1);
+      activeHelis[1].hitFlashUntil = now + 180;
+      spawnApacheFireAndSmoke(activeHelis[1].x, activeHelis[1].y, false);
+    }
+
+    return true;
   }
 
   function updateAndDrawApacheReturnFire(ctx, canvas, now) {
@@ -4750,7 +4758,7 @@
 
   window.navigateHubRoute = navigateHubRoute;
   window.RFLBridge = {
-    version: "3.31.0",
+    version: "3.32.0",
     getRootPrefix: getRootPrefix,
     navigate: navigateHubRoute,
     syncWallet: syncBridgeWallet,
