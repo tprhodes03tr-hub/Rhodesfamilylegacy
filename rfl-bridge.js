@@ -517,7 +517,7 @@
     wakanStage: "rigs_1"
   };
 
-  // --- VANGUARD FLEET 3-SHIP FORMATION, MIDDLE-SHIP LOCK, UNIFIED AURA & HEAVY BLOODLINE BEAM ---
+  // --- VANGUARD FLEET 3-SHIP FORMATION, LIVE MIDDLE-SHIP TRACKER, UNIFIED AURA & BOSS DAMAGE ---
   const fleetSurgeState = {
     active: false,
     startedAt: 0,
@@ -527,13 +527,98 @@
     shipYRatio: 0.72,
     shipSpanRatio: 0.22,
     sparks: [],
-    knockbackApplied: false
+    knockbackApplied: false,
+    liveMiddleShipX: null,
+    liveMiddleShipY: null,
+    liveBossX: null,
+    liveBossY: null,
+    lastNativeFireAt: 0,
+    bossHitFlashUntil: 0
   };
 
   let fleetLiveBankOffsetPx = 0;
   let fleetTargetBankOffsetPx = 0;
+  let fleetHoldDir = 0;
   let rflBridgeAudioCtx = null;
   let rflBridgeNoiseBuf = null;
+
+  // Hook drawImage once to capture live middle-ship and boss coordinates directly from Games.html's canvas draws
+  (function installLiveCanvasSpriteTracker() {
+    if (window._rflDrawImageTrackerInstalled) return;
+    window._rflDrawImageTrackerInstalled = true;
+    const origDrawImage = CanvasRenderingContext2D.prototype.drawImage;
+
+    CanvasRenderingContext2D.prototype.drawImage = function (img) {
+      try {
+        const c = this.canvas;
+        if (c && c.width >= 200 && c.height >= 150) {
+          let dx = null;
+          let dy = null;
+          let dw = 40;
+          let dh = 40;
+          if (arguments.length === 3) {
+            dx = arguments[1];
+            dy = arguments[2];
+            dw = (img && (img.width || img.naturalWidth)) || 40;
+            dh = (img && (img.height || img.naturalHeight)) || 40;
+          } else if (arguments.length === 5) {
+            dx = arguments[1];
+            dy = arguments[2];
+            dw = arguments[3];
+            dh = arguments[4];
+          } else if (arguments.length >= 9) {
+            dx = arguments[5];
+            dy = arguments[6];
+            dw = arguments[7];
+            dh = arguments[8];
+          }
+
+          if (typeof dx === "number" && typeof dy === "number") {
+            const m = typeof this.getTransform === "function" ? this.getTransform() : null;
+            const worldX = (m ? m.e : 0) + dx + dw * 0.5;
+            const worldY = (m ? m.f : 0) + dy + dh * 0.5;
+            const src = img && img.src ? String(img.src).toLowerCase() : "";
+
+            if (isVanguardFleetCanvas(c)) {
+              // Middle flagship sprite or central lower-zone ship draw
+              if (
+                src.indexOf("vanguard-starship-top-helix") !== -1 ||
+                src.indexOf("1796360523044") !== -1 ||
+                src.indexOf("amina-zazzau") !== -1 ||
+                (worldY > c.height * 0.58 && worldY < c.height * 0.9 && dw >= 26)
+              ) {
+                // Only update middle ship anchor when it's either the named flagship or the middle of the 3-ship group
+                if (
+                  src.indexOf("vanguard-starship") !== -1 ||
+                  src.indexOf("1796360523044") !== -1 ||
+                  fleetSurgeState.liveMiddleShipX === null ||
+                  Math.abs(worldX - fleetSurgeState.liveMiddleShipX) < 42
+                ) {
+                  fleetSurgeState.liveMiddleShipX = worldX;
+                  fleetSurgeState.liveMiddleShipY = worldY;
+                }
+              }
+              // Upper boss / enemy flagship zone
+              if (worldY > 18 && worldY < c.height * 0.42 && dw >= 32) {
+                fleetSurgeState.liveBossX = worldX;
+                fleetSurgeState.liveBossY = worldY;
+              }
+            } else if (isDetroit313PursuitCanvas(c)) {
+              if (
+                src.indexOf("marcus-prime-313") !== -1 ||
+                src.indexOf("25749") !== -1 ||
+                (worldY > c.height * 0.6 && worldY < c.height * 0.92 && dw >= 24)
+              ) {
+                marcusShieldState.lastX = worldX;
+                marcusShieldState.lastY = worldY;
+              }
+            }
+          }
+        }
+      } catch (e) {}
+      return origDrawImage.apply(this, arguments);
+    };
+  })();
 
   function playDynamicSurgeNoiseRoar(durationSec) {
     try {
@@ -626,6 +711,9 @@
 
   function getFleetMiddleShipX(canvas) {
     const w = (canvas && canvas.width) || 400;
+    if (typeof fleetSurgeState.liveMiddleShipX === "number" && fleetSurgeState.liveMiddleShipX > 10) {
+      return Math.max(36, Math.min(w - 36, fleetSurgeState.liveMiddleShipX));
+    }
     const roots = [window.gameState, window.state, window.nexusState, window.RFLState, window];
     for (let i = 0; i < roots.length; i++) {
       const r = roots[i];
@@ -643,10 +731,39 @@
         }
       }
     }
-    return Math.max(54, Math.min(w - 54, w * 0.44 + fleetLiveBankOffsetPx));
+    return Math.max(44, Math.min(w - 44, w * 0.5 + fleetLiveBankOffsetPx));
   }
 
-  function applyFleetSurgeImpactAndKnockback(beamX, beamHalfW, canvasH) {
+  function pulseNativeFleetWeaponsForBeamDamage(now) {
+    if (now - fleetSurgeState.lastNativeFireAt < 110) return;
+    fleetSurgeState.lastNativeFireAt = now;
+
+    try {
+      const buttons = document.querySelectorAll("button, [role='button']");
+      for (let i = 0; i < buttons.length; i++) {
+        const btn = buttons[i];
+        const txt = (btn.textContent || "").toUpperCase();
+        if (txt.indexOf("FIRE WEAPON") !== -1) {
+          btn.click();
+          break;
+        }
+      }
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: " ", code: "Space", bubbles: true }));
+    } catch (e) {}
+  }
+
+  function applyFleetSurgeImpactAndKnockback(beamX, beamHalfW, canvasH, now) {
+    pulseNativeFleetWeaponsForBeamDamage(now || Date.now());
+
+    const bossX = typeof fleetSurgeState.liveBossX === "number" ? fleetSurgeState.liveBossX : beamX;
+    const bossY = typeof fleetSurgeState.liveBossY === "number" ? fleetSurgeState.liveBossY : canvasH * 0.22;
+    const beamHitsBoss = Math.abs(bossX - beamX) <= beamHalfW + 44;
+
+    if (beamHitsBoss) {
+      fleetSurgeState.bossHitFlashUntil = (now || Date.now()) + 160;
+      spawnFleetSparks(bossX + (Math.random() - 0.5) * 26, bossY + 10, 14);
+    }
+
     const pools = [];
     const roots = [window.gameState, window.state, window.nexusState, window.RFLState, window];
     for (let i = 0; i < roots.length; i++) {
@@ -656,13 +773,13 @@
         if (Array.isArray(r[k]) && pools.indexOf(r[k]) === -1) pools.push(r[k]);
       });
 
-      if (r.boss && typeof r.boss.hp === "number" && r.boss.hp > 0) {
-        r.boss.hp = Math.max(0, r.boss.hp - Math.max(300, Math.round((r.boss.maxHp || r.boss.hp) * 0.55)));
+      if (beamHitsBoss && r.boss && typeof r.boss.hp === "number" && r.boss.hp > 0) {
+        r.boss.hp = Math.max(0, r.boss.hp - Math.max(450, Math.round((r.boss.maxHp || r.boss.hp) * 0.65)));
         if (typeof r.boss.y === "number") r.boss.y = Math.max(22, r.boss.y - 16);
         if (typeof r.boss.x === "number") r.boss.x += (r.boss.x >= beamX ? 1 : -1) * 16;
       }
-      if (typeof r.bossHp === "number" && r.bossHp > 0) {
-        r.bossHp = Math.max(0, r.bossHp - 300);
+      if (beamHitsBoss && typeof r.bossHp === "number" && r.bossHp > 0) {
+        r.bossHp = Math.max(0, r.bossHp - 450);
       }
     }
 
@@ -675,7 +792,7 @@
         const ey = typeof e.y === "number" ? e.y : typeof e.cy === "number" ? e.cy : null;
         if (ex === null || ey === null) continue;
 
-        if (Math.abs(ex - beamX) <= beamHalfW + 36 && ey <= canvasH * 0.88) {
+        if (Math.abs(ex - beamX) <= beamHalfW + 38 && ey <= canvasH * 0.88) {
           spawnFleetSparks(ex, ey, 20);
           const dir = ex >= beamX ? 1 : -1;
           if (typeof e.vy === "number") e.vy = Math.min(e.vy, -6) - 3;
@@ -699,7 +816,7 @@
       }
     }
 
-    if (!fleetSurgeState.knockbackApplied) {
+    if (beamHitsBoss && !fleetSurgeState.knockbackApplied) {
       fleetSurgeState.knockbackApplied = true;
       try {
         document.querySelectorAll(".bar-fill-enemy, [id*='enemy-hp'], [id*='boss-hp']").forEach(function (bar) {
@@ -712,12 +829,18 @@
 
   function nudgeFleetShipPosition(deltaRatio) {
     fleetTargetBankOffsetPx = Math.max(
-      -95,
-      Math.min(95, fleetTargetBankOffsetPx + deltaRatio * 260)
+      -135,
+      Math.min(135, fleetTargetBankOffsetPx + deltaRatio * 300)
     );
+    if (typeof fleetSurgeState.liveMiddleShipX === "number") {
+      fleetSurgeState.liveMiddleShipX = Math.max(
+        36,
+        Math.min(364, fleetSurgeState.liveMiddleShipX + deltaRatio * 300)
+      );
+    }
     fleetSurgeState.targetCenterXRatio = Math.max(
-      0.2,
-      Math.min(0.8, 0.5 + fleetTargetBankOffsetPx / 400)
+      0.15,
+      Math.min(0.85, 0.5 + fleetTargetBankOffsetPx / 400)
     );
   }
 
@@ -728,6 +851,7 @@
     fleetSurgeState.startedAt = now;
     fleetSurgeState.durationMs = typeof opts.durationMs === "number" ? opts.durationMs : 3600;
     fleetSurgeState.knockbackApplied = false;
+    fleetSurgeState.lastNativeFireAt = 0;
     marcusShieldState.aegisUntil = Math.max(marcusShieldState.aegisUntil, now + fleetSurgeState.durationMs);
 
     playDynamicSurgeNoiseRoar(fleetSurgeState.durationMs / 1000);
@@ -985,8 +1109,11 @@
     const w = canvas.width || 400;
     const h = canvas.height || 260;
 
-    fleetLiveBankOffsetPx += (fleetTargetBankOffsetPx - fleetLiveBankOffsetPx) * 0.25;
-    fleetSurgeState.shipCenterXRatio = Math.max(0.2, Math.min(0.8, 0.5 + fleetLiveBankOffsetPx / w));
+    if (fleetHoldDir !== 0) {
+      nudgeFleetShipPosition(fleetHoldDir * 0.028);
+    }
+    fleetLiveBankOffsetPx += (fleetTargetBankOffsetPx - fleetLiveBankOffsetPx) * 0.35;
+    fleetSurgeState.shipCenterXRatio = Math.max(0.15, Math.min(0.85, 0.5 + fleetLiveBankOffsetPx / w));
 
     if (fleetSurgeState.sparks.length > 0) {
       ctx.save();
@@ -1015,18 +1142,20 @@
       fleetSurgeState.active = false;
     }
 
-    // No idle lines during normal play—only render when 3-SHIP SURGE is triggered
     if (!fleetSurgeState.active) return;
 
     const surgeT = elapsed / fleetSurgeState.durationMs;
-    const pull = Math.min(1, surgeT / 0.26);
+    const pull = Math.min(1, surgeT / 0.24);
     const cx = getFleetMiddleShipX(canvas);
     fleetSurgeState.shipCenterXRatio = cx / w;
-    const cy = h * fleetSurgeState.shipYRatio;
+    const cy =
+      typeof fleetSurgeState.liveMiddleShipY === "number" && fleetSurgeState.liveMiddleShipY > 80
+        ? fleetSurgeState.liveMiddleShipY
+        : h * fleetSurgeState.shipYRatio;
     const halfSpan = w * 0.14 * (1 - pull * 0.65);
     const leftX = cx - halfSpan;
     const rightX = cx + halfSpan;
-    const bossY = h * 0.20;
+    const bossY = typeof fleetSurgeState.liveBossY === "number" ? fleetSurgeState.liveBossY : h * 0.18;
     const fade = surgeT > 0.84 ? Math.max(0, 1 - (surgeT - 0.84) / 0.16) : 1;
 
     ctx.save();
@@ -1061,7 +1190,7 @@
       ctx.fill();
     });
 
-    if (surgeT >= 0.22) {
+    if (surgeT >= 0.2) {
       const beamW = (32 + Math.sin(now * 0.045) * 6) * fade;
       const vertGrad = ctx.createLinearGradient(cx, cy - 18, cx, bossY);
       vertGrad.addColorStop(0, "rgba(255, 255, 255, " + (0.98 * fade).toFixed(3) + ")");
@@ -1070,13 +1199,25 @@
       vertGrad.addColorStop(1, "rgba(56, 189, 248, " + (0.88 * fade).toFixed(3) + ")");
 
       ctx.fillStyle = vertGrad;
-      ctx.fillRect(cx - beamW / 2, bossY, beamW, cy - 18 - bossY);
+      ctx.fillRect(cx - beamW / 2, bossY, beamW, Math.max(20, cy - 18 - bossY));
 
       ctx.fillStyle = "rgba(255, 255, 255, " + (0.95 * fade).toFixed(3) + ")";
-      ctx.fillRect(cx - beamW * 0.24, bossY, beamW * 0.48, cy - 18 - bossY);
+      ctx.fillRect(cx - beamW * 0.24, bossY, beamW * 0.48, Math.max(20, cy - 18 - bossY));
+
+      // Boss impact flash halo when beam strikes Chronolock / Flagship
+      if (now < fleetSurgeState.bossHitFlashUntil) {
+        const hitGrad = ctx.createRadialGradient(cx, bossY + 10, 4, cx, bossY + 10, 44);
+        hitGrad.addColorStop(0, "rgba(255, 255, 255, 0.95)");
+        hitGrad.addColorStop(0.5, "rgba(253, 224, 71, 0.75)");
+        hitGrad.addColorStop(1, "transparent");
+        ctx.fillStyle = hitGrad;
+        ctx.beginPath();
+        ctx.arc(cx, bossY + 10, 44, 0, Math.PI * 2);
+        ctx.fill();
+      }
 
       if (now % 90 < 25) {
-        applyFleetSurgeImpactAndKnockback(cx, beamW * 1.2, h);
+        applyFleetSurgeImpactAndKnockback(cx, beamW * 1.2, h, now);
         spawnFleetSparks(cx + (Math.random() - 0.5) * beamW, bossY + 14, 7);
       }
     }
@@ -1233,14 +1374,14 @@
     ctx.restore();
   }
 
-  // --- APACHE WAR HELICOPTERS (SCALED SLIGHTLY LARGER, STAGGERED FOCUS DAMAGE, SHOOTING BACK & CRASHING) ---
+  // --- APACHE WAR HELICOPTERS (LANE-TARGETED VOLT SEEKERS, REAL EXPLOSION + SMOKE TRAIL & RETURN FIRE) ---
   const detroitApacheSquad = [
     { id: 1, hp: 3, maxHp: 3, x: 0, y: 0, vx: 0, vy: 0, spin: 0, spinVel: 0, crashing: false, hitFlashUntil: 0, respawnAt: 0, nextShotAt: 0, phase: 0 },
     { id: 2, hp: 3, maxHp: 3, x: 0, y: 0, vx: 0, vy: 0, spin: 0, spinVel: 0, crashing: false, hitFlashUntil: 0, respawnAt: 0, nextShotAt: 0, phase: 2.2 }
   ];
   const detroitCrashParticles = [];
   const detroitEnemyShots = [];
-  let apacheFocusCursor = 0;
+  const detroitPlayerSeekers = [];
 
   function drawApacheWarHelicopter(ctx, hx, hy, scale, facingDir, nowMs) {
     ctx.save();
@@ -1351,64 +1492,132 @@
   }
 
   function spawnApacheFireAndSmoke(x, y, heavyExplosion) {
-    const count = heavyExplosion ? 26 : 4;
+    const count = heavyExplosion ? 34 : 6;
     for (let i = 0; i < count; i++) {
-      const isFire = heavyExplosion ? i % 2 === 0 : Math.random() < 0.48;
+      const isFire = heavyExplosion ? i % 2 === 0 : Math.random() < 0.52;
       detroitCrashParticles.push({
-        x: x + (Math.random() - 0.5) * 16,
-        y: y + (Math.random() - 0.5) * 12,
-        vx: (Math.random() - 0.5) * (heavyExplosion ? 5.6 : 1.6),
-        vy: isFire ? -(0.7 + Math.random() * 1.9) : -(1.2 + Math.random() * 2.2),
-        size: isFire ? 3.8 + Math.random() * 4.5 : 5.5 + Math.random() * 6.5,
+        x: x + (Math.random() - 0.5) * 18,
+        y: y + (Math.random() - 0.5) * 14,
+        vx: (Math.random() - 0.5) * (heavyExplosion ? 6.4 : 1.8),
+        vy: isFire ? -(0.8 + Math.random() * 2.1) : -(1.3 + Math.random() * 2.4),
+        size: isFire ? 4.2 + Math.random() * 5.0 : 6.0 + Math.random() * 7.0,
         life: 1,
-        decay: heavyExplosion ? 0.024 + Math.random() * 0.02 : 0.02 + Math.random() * 0.018,
+        decay: heavyExplosion ? 0.022 + Math.random() * 0.018 : 0.018 + Math.random() * 0.016,
         isFire: isFire
       });
+    }
+  }
+
+  function applyDirectApacheHit(target, damageAmt, now) {
+    if (!target || target.crashing || target.hp <= 0) return;
+    target.hp = Math.max(0, target.hp - (damageAmt || 1));
+    target.hitFlashUntil = now + 260;
+    spawnApacheFireAndSmoke(target.x, target.y, false);
+
+    if (target.hp <= 0) {
+      target.crashing = true;
+      const spinDir = target.id === 1 ? -1 : 1;
+      target.spinVel = spinDir * (0.24 + Math.random() * 0.08);
+      target.vx = spinDir * (2.6 + Math.random() * 1.1);
+      target.vy = 2.4 + Math.random() * 0.8;
+      spawnApacheFireAndSmoke(target.x, target.y, true);
+      syncBridgeWallet(350, 18, 350);
+      injectSlickBanterIntoWalkieBox(
+        "Marcus Prime (313): 'DIRECT HIT! Apache #" + target.id + " blown out of the sky—smoking & spiraling down! (+350 PTS)'"
+      );
+    } else {
+      injectSlickBanterIntoWalkieBox(
+        "Marcus Prime (313): 'Volt Seeker hit Apache #" + target.id + " (" + target.hp + "/" + target.maxHp + " HP left)!'"
+      );
     }
   }
 
   function damageDetroitApacheChoppers(damageAmt, isShockwave) {
     const now = Date.now();
     const activeHelis = detroitApacheSquad.filter(function (h) {
-      return h.respawnAt <= now && !h.crashing && h.hp > 0;
+      return h.respawnAt <= now && !h.crashing && h.hp > 0 && h.x > 0;
     });
     if (activeHelis.length === 0) return false;
 
-    const target = isShockwave
-      ? activeHelis[0]
-      : activeHelis[apacheFocusCursor % activeHelis.length];
-    if (!isShockwave) {
-      apacheFocusCursor++;
+    const playerX = typeof marcusShieldState.lastX === "number" ? marcusShieldState.lastX : 200;
+    const playerY = typeof marcusShieldState.lastY === "number" ? marcusShieldState.lastY : 230;
+
+    if (isShockwave) {
+      activeHelis.forEach(function (h) {
+        applyDirectApacheHit(h, damageAmt || 2, now);
+      });
+      return true;
     }
 
-    target.hp = Math.max(0, target.hp - (damageAmt || 1));
-    target.hitFlashUntil = now + 220;
-    spawnApacheFireAndSmoke(target.x, target.y, false);
-
-    if (target.hp <= 0) {
-      target.crashing = true;
-      const spinDir = target.id === 1 ? -1 : 1;
-      target.spinVel = spinDir * (0.14 + Math.random() * 0.06);
-      target.vx = spinDir * (1.8 + Math.random() * 0.9);
-      target.vy = 1.2 + Math.random() * 0.5;
-      spawnApacheFireAndSmoke(target.x, target.y, true);
-      syncBridgeWallet(350, 18, 350);
-      injectSlickBanterIntoWalkieBox(
-        "Marcus Prime (313): 'Apache #" + target.id + " hit hard—smoking, spinning & going down! (+350 PTS)'"
-      );
-    } else {
-      injectSlickBanterIntoWalkieBox(
-        "Marcus Prime (313): 'Apache #" + target.id + " taking hits (" + target.hp + "/" + target.maxHp + " HP left)!'"
-      );
+    // Pick the Apache closest to your car's current lane & fire a visible Volt Seeker bolt at it
+    let nearest = null;
+    let bestDx = Infinity;
+    for (let i = 0; i < activeHelis.length; i++) {
+      const dx = Math.abs(activeHelis[i].x - playerX);
+      if (dx < bestDx) {
+        bestDx = dx;
+        nearest = activeHelis[i];
+      }
     }
 
-    if (isShockwave && activeHelis[1] && activeHelis[1].hp > 1) {
-      activeHelis[1].hp = Math.max(1, activeHelis[1].hp - 1);
-      activeHelis[1].hitFlashUntil = now + 180;
-      spawnApacheFireAndSmoke(activeHelis[1].x, activeHelis[1].y, false);
+    if (nearest) {
+      detroitPlayerSeekers.push({
+        x: playerX,
+        y: playerY - 16,
+        targetId: nearest.id,
+        speed: 11.5,
+        damage: damageAmt || 1,
+        life: 60
+      });
+      return true;
     }
+    return false;
+  }
 
-    return true;
+  function updateAndDrawPlayerSeekers(ctx, now) {
+    if (detroitPlayerSeekers.length === 0) return;
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    for (let i = detroitPlayerSeekers.length - 1; i >= 0; i--) {
+      const s = detroitPlayerSeekers[i];
+      s.life -= 1;
+      const target = detroitApacheSquad.find(function (h) {
+        return h.id === s.targetId && !h.crashing && h.hp > 0;
+      });
+      const tx = target ? target.x : s.x;
+      const ty = target ? target.y : s.y - 30;
+      const dx = tx - s.x;
+      const dy = ty - s.y;
+      const dist = Math.hypot(dx, dy) || 1;
+
+      if (dist <= s.speed + 10) {
+        if (target) {
+          applyDirectApacheHit(target, s.damage, now);
+        }
+        detroitPlayerSeekers.splice(i, 1);
+        continue;
+      }
+
+      s.x += (dx / dist) * s.speed;
+      s.y += (dy / dist) * s.speed;
+
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.moveTo(s.x, s.y);
+      ctx.lineTo(s.x - (dx / dist) * 14, s.y - (dy / dist) * 14);
+      ctx.stroke();
+
+      ctx.fillStyle = "#fef08a";
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (s.life <= 0) {
+        detroitPlayerSeekers.splice(i, 1);
+      }
+    }
+    ctx.restore();
   }
 
   function updateAndDrawApacheReturnFire(ctx, canvas, now) {
@@ -1495,8 +1704,8 @@
       }
 
       if (!heli.crashing) {
-        const baseX = idx === 0 ? w * 0.25 + Math.sin(t + heli.phase) * (w * 0.1) : w * 0.75 + Math.cos(t * 0.9 + heli.phase) * (w * 0.1);
-        const baseY = (idx === 0 ? h * 0.15 : h * 0.22) + Math.cos(t * 1.6 + idx) * 8;
+        const baseX = idx === 0 ? w * 0.28 + Math.sin(t + heli.phase) * (w * 0.14) : w * 0.72 + Math.cos(t * 0.9 + heli.phase) * (w * 0.14);
+        const baseY = (idx === 0 ? h * 0.16 : h * 0.23) + Math.cos(t * 1.6 + idx) * 8;
         heli.vx = 0;
         heli.vy = 0;
         heli.spin = 0;
@@ -1505,15 +1714,15 @@
       } else {
         heli.x += heli.vx;
         heli.y += heli.vy;
-        heli.vy += 0.22;
+        heli.vy += 0.34;
         heli.spin += heli.spinVel;
-        if (now % 45 < 20) {
+        if (now % 35 < 20) {
           spawnApacheFireAndSmoke(heli.x, heli.y, false);
         }
         if (heli.x < -28 || heli.x > w + 28 || heli.y >= h - 18) {
           spawnApacheFireAndSmoke(Math.max(10, Math.min(w - 10, heli.x)), Math.min(h - 14, heli.y), true);
           heli.crashing = false;
-          heli.respawnAt = now + 4500;
+          heli.respawnAt = now + 5000;
           return;
         }
       }
@@ -1529,10 +1738,12 @@
       drawApacheWarHelicopter(ctx, 0, 0, scaleUp, dir, now);
 
       if (now < heli.hitFlashUntil) {
-        ctx.strokeStyle = "rgba(254, 240, 138, 0.95)";
-        ctx.lineWidth = 2.5;
+        ctx.fillStyle = "rgba(254, 240, 138, 0.42)";
         ctx.beginPath();
-        ctx.arc(0, 0, 28, 0, Math.PI * 2);
+        ctx.arc(0, 0, 24, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "rgba(239, 68, 68, 0.95)";
+        ctx.lineWidth = 2.6;
         ctx.stroke();
       }
       if (!heli.crashing && heli.hp < heli.maxHp) {
@@ -1544,6 +1755,7 @@
       ctx.restore();
     });
 
+    updateAndDrawPlayerSeekers(ctx, now);
     updateAndDrawApacheReturnFire(ctx, canvas, now);
 
     if (detroitCrashParticles.length > 0) {
@@ -2919,6 +3131,25 @@
     if (window._rflShieldControlBound) return;
     window._rflShieldControlBound = true;
 
+    // Track hold/press on BANK LEFT and BANK RIGHT buttons so fallback ship X stays synced
+    document.addEventListener(
+      "pointerdown",
+      function (ev) {
+        const target = ev.target && ev.target.closest ? ev.target.closest("button,[role='button'],.btn") : ev.target;
+        if (!target) return;
+        const label = ((target.textContent || "") + " " + (target.id || "")).toLowerCase();
+        if (label.indexOf("bank left") !== -1) fleetHoldDir = -1;
+        if (label.indexOf("bank right") !== -1) fleetHoldDir = 1;
+      },
+      true
+    );
+
+    ["pointerup", "pointercancel", "touchend"].forEach(function (evt) {
+      window.addEventListener(evt, function () {
+        fleetHoldDir = 0;
+      });
+    });
+
     document.addEventListener(
       "click",
       function (ev) {
@@ -2959,8 +3190,7 @@
 
         if (
           label.indexOf("volt beam") !== -1 ||
-          label.indexOf("seeker") !== -1 ||
-          label.indexOf("fire weapon") !== -1
+          label.indexOf("seeker") !== -1
         ) {
           damageDetroitApacheChoppers(1, false);
         }
@@ -3512,6 +3742,9 @@
     if (sector === "detroit") {
       marcusShieldState.lastX = x;
       marcusShieldState.lastY = y;
+    } else if (sector === "fleet") {
+      fleetSurgeState.liveMiddleShipX = x;
+      fleetSurgeState.liveMiddleShipY = y;
     }
 
     if (tier < 2) {
@@ -4758,7 +4991,7 @@
 
   window.navigateHubRoute = navigateHubRoute;
   window.RFLBridge = {
-    version: "3.32.0",
+    version: "3.33.0",
     getRootPrefix: getRootPrefix,
     navigate: navigateHubRoute,
     syncWallet: syncBridgeWallet,
@@ -4837,11 +5070,11 @@
     if (document.getElementById("rfl-game-tweaks-script")) return;
     const s = document.createElement("script");
     s.id = "rfl-game-tweaks-script";
-    s.src = getRootPrefix() + "rfl-game-tweaks.js?v=2.1.0";
+    s.src = getRootPrefix() + "rfl-game-tweaks.js?v=4.9.2";
     s.defer = true;
     s.onerror = function () {
       if (s.src.indexOf("../") !== -1) {
-        s.src = "./rfl-game-tweaks.js?v=2.1.0";
+        s.src = "./rfl-game-tweaks.js?v=4.9.2";
       }
     };
     (document.head || document.body || document.documentElement).appendChild(s);
