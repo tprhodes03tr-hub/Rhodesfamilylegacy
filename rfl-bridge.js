@@ -726,7 +726,7 @@
   }
 
   function pulseNativeFleetWeaponsForBeamDamage(now) {
-    if (now - fleetSurgeState.lastNativeFireAt < 110) return;
+    if (now - fleetSurgeState.lastNativeFireAt < 32) return;
     fleetSurgeState.lastNativeFireAt = now;
 
     try {
@@ -736,6 +736,8 @@
         const txt = (btn.textContent || "").toUpperCase();
         if (txt.indexOf("FIRE WEAPON") !== -1) {
           btn.click();
+          btn.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+          btn.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
           break;
         }
       }
@@ -744,15 +746,18 @@
   }
 
   function applyFleetSurgeImpactAndKnockback(beamX, beamHalfW, canvasH, now) {
-    pulseNativeFleetWeaponsForBeamDamage(now || Date.now());
+    const ts = now || Date.now();
+    pulseNativeFleetWeaponsForBeamDamage(ts);
+    fleetSurgeState.lastNativeFireAt = 0;
+    pulseNativeFleetWeaponsForBeamDamage(ts);
 
     const bossX = typeof fleetSurgeState.liveBossX === "number" ? fleetSurgeState.liveBossX : beamX;
     const bossY = typeof fleetSurgeState.liveBossY === "number" ? fleetSurgeState.liveBossY : canvasH * 0.22;
-    const beamHitsBoss = Math.abs(bossX - beamX) <= beamHalfW + 44;
+    const beamHitsBoss = Math.abs(bossX - beamX) <= beamHalfW + 58;
 
     if (beamHitsBoss) {
-      fleetSurgeState.bossHitFlashUntil = (now || Date.now()) + 160;
-      spawnFleetSparks(bossX + (Math.random() - 0.5) * 26, bossY + 10, 14);
+      fleetSurgeState.bossHitFlashUntil = ts + 180;
+      spawnFleetSparks(bossX + (Math.random() - 0.5) * 30, bossY + 12, 16);
     }
 
     const pools = [];
@@ -760,17 +765,22 @@
     for (let i = 0; i < roots.length; i++) {
       const r = roots[i];
       if (!r || typeof r !== "object") continue;
+
+      ["enemyBullets", "enemyShots", "torpedoes", "projectiles", "enemyProjectiles", "hazards"].forEach(function (pk) {
+        if (Array.isArray(r[pk]) && r[pk].length > 0) {
+          r[pk].length = 0;
+        }
+      });
+
       ["enemies", "raiders", "hostiles", "fleetEnemies", "miniStarships", "targets"].forEach(function (k) {
         if (Array.isArray(r[k]) && pools.indexOf(r[k]) === -1) pools.push(r[k]);
       });
 
       if (beamHitsBoss && r.boss && typeof r.boss.hp === "number" && r.boss.hp > 0) {
-        r.boss.hp = Math.max(0, r.boss.hp - Math.max(450, Math.round((r.boss.maxHp || r.boss.hp) * 0.65)));
-        if (typeof r.boss.y === "number") r.boss.y = Math.max(22, r.boss.y - 16);
-        if (typeof r.boss.x === "number") r.boss.x += (r.boss.x >= beamX ? 1 : -1) * 16;
+        r.boss.hp = Math.max(0, r.boss.hp - Math.max(650, Math.round((r.boss.maxHp || r.boss.hp) * 0.75)));
       }
       if (beamHitsBoss && typeof r.bossHp === "number" && r.bossHp > 0) {
-        r.bossHp = Math.max(0, r.bossHp - 450);
+        r.bossHp = Math.max(0, r.bossHp - 650);
       }
     }
 
@@ -783,20 +793,11 @@
         const ey = typeof e.y === "number" ? e.y : typeof e.cy === "number" ? e.cy : null;
         if (ex === null || ey === null) continue;
 
-        if (Math.abs(ex - beamX) <= beamHalfW + 38 && ey <= canvasH * 0.88) {
+        if (Math.abs(ex - beamX) <= beamHalfW + 46 && ey <= canvasH * 0.9) {
           spawnFleetSparks(ex, ey, 20);
-          const dir = ex >= beamX ? 1 : -1;
-          if (typeof e.vy === "number") e.vy = Math.min(e.vy, -6) - 3;
-          if (typeof e.y === "number") e.y -= 20;
-          if (typeof e.vx === "number") e.vx += dir * 3.5;
-          if (typeof e.x === "number") e.x += dir * 14;
-
           if (typeof e.hp === "number") {
             e.hp -= 99999;
-            if (e.hp <= 0) {
-              if (typeof e.alive === "boolean") e.alive = false;
-              list.splice(i, 1);
-            }
+            if (e.hp <= 0) list.splice(i, 1);
           } else if (typeof e.health === "number") {
             e.health -= 99999;
             if (e.health <= 0) list.splice(i, 1);
@@ -2074,7 +2075,7 @@
     c.fillStyle = meadowGrad;
     c.fillRect(0, groundTop, w, h - groundTop);
 
-    c.strokeStyle = "rgba(254, 243, 199, 0.24)";
+    c.strokeStyle = "rgba(254, 243, 199, 0.24)");
     c.lineWidth = 18;
     c.lineCap = "round";
     c.beginPath();
@@ -4979,7 +4980,7 @@
 
   window.navigateHubRoute = navigateHubRoute;
   window.RFLBridge = {
-    version: "3.34.0",
+    version: "3.35.0",
     getRootPrefix: getRootPrefix,
     navigate: navigateHubRoute,
     syncWallet: syncBridgeWallet,
