@@ -517,7 +517,7 @@
     wakanStage: "rigs_1"
   };
 
-  // --- VANGUARD FLEET 3-SHIP FORMATION, LIVE MIDDLE-SHIP TRACKER, UNIFIED AURA & BOSS DAMAGE ---
+  // --- VANGUARD FLEET 3-SHIP FORMATION, MEDIAN MIDDLE-SHIP TRACKER, UNIFIED AURA & BOSS DAMAGE ---
   const fleetSurgeState = {
     active: false,
     startedAt: 0,
@@ -539,10 +539,11 @@
   let fleetLiveBankOffsetPx = 0;
   let fleetTargetBankOffsetPx = 0;
   let fleetHoldDir = 0;
+  let fleetFrameShipXs = [];
+  let fleetFrameBucket = 0;
   let rflBridgeAudioCtx = null;
   let rflBridgeNoiseBuf = null;
 
-  // Hook drawImage once to capture live middle-ship and boss coordinates directly from Games.html's canvas draws
   (function installLiveCanvasSpriteTracker() {
     if (window._rflDrawImageTrackerInstalled) return;
     window._rflDrawImageTrackerInstalled = true;
@@ -580,25 +581,32 @@
             const src = img && img.src ? String(img.src).toLowerCase() : "";
 
             if (isVanguardFleetCanvas(c)) {
-              // Middle flagship sprite or central lower-zone ship draw
-              if (
-                src.indexOf("vanguard-starship-top-helix") !== -1 ||
-                src.indexOf("1796360523044") !== -1 ||
-                src.indexOf("amina-zazzau") !== -1 ||
-                (worldY > c.height * 0.58 && worldY < c.height * 0.9 && dw >= 26)
-              ) {
-                // Only update middle ship anchor when it's either the named flagship or the middle of the 3-ship group
-                if (
-                  src.indexOf("vanguard-starship") !== -1 ||
+              const bucket = Math.floor(performance.now() / 14);
+              if (bucket !== fleetFrameBucket) {
+                fleetFrameBucket = bucket;
+                fleetFrameShipXs = [];
+              }
+
+              if (worldY > c.height * 0.55 && worldY < c.height * 0.94 && dw >= 22) {
+                if (fleetFrameShipXs.indexOf(worldX) === -1) {
+                  fleetFrameShipXs.push(worldX);
+                }
+                if (fleetFrameShipXs.length >= 3) {
+                  const sorted = fleetFrameShipXs.slice().sort(function (a, b) {
+                    return a - b;
+                  });
+                  fleetSurgeState.liveMiddleShipX = sorted[Math.floor(sorted.length / 2)];
+                  fleetSurgeState.liveMiddleShipY = worldY;
+                } else if (
+                  src.indexOf("vanguard-starship-top-helix") !== -1 ||
                   src.indexOf("1796360523044") !== -1 ||
-                  fleetSurgeState.liveMiddleShipX === null ||
-                  Math.abs(worldX - fleetSurgeState.liveMiddleShipX) < 42
+                  src.indexOf("amina-zazzau") !== -1
                 ) {
                   fleetSurgeState.liveMiddleShipX = worldX;
                   fleetSurgeState.liveMiddleShipY = worldY;
                 }
               }
-              // Upper boss / enemy flagship zone
+
               if (worldY > 18 && worldY < c.height * 0.42 && dw >= 32) {
                 fleetSurgeState.liveBossX = worldX;
                 fleetSurgeState.liveBossY = worldY;
@@ -713,23 +721,6 @@
     const w = (canvas && canvas.width) || 400;
     if (typeof fleetSurgeState.liveMiddleShipX === "number" && fleetSurgeState.liveMiddleShipX > 10) {
       return Math.max(36, Math.min(w - 36, fleetSurgeState.liveMiddleShipX));
-    }
-    const roots = [window.gameState, window.state, window.nexusState, window.RFLState, window];
-    for (let i = 0; i < roots.length; i++) {
-      const r = roots[i];
-      if (!r || typeof r !== "object") continue;
-      if (r.flagship && typeof r.flagship.x === "number") {
-        return Math.max(44, Math.min(w - 44, r.flagship.x));
-      }
-      if (r.playerShip && typeof r.playerShip.x === "number") {
-        return Math.max(44, Math.min(w - 44, r.playerShip.x));
-      }
-      if (Array.isArray(r.squadShips) && r.squadShips.length >= 2) {
-        const mid = r.squadShips[Math.floor(r.squadShips.length / 2)];
-        if (mid && typeof mid.x === "number") {
-          return Math.max(44, Math.min(w - 44, mid.x));
-        }
-      }
     }
     return Math.max(44, Math.min(w - 44, w * 0.5 + fleetLiveBankOffsetPx));
   }
@@ -1204,7 +1195,6 @@
       ctx.fillStyle = "rgba(255, 255, 255, " + (0.95 * fade).toFixed(3) + ")";
       ctx.fillRect(cx - beamW * 0.24, bossY, beamW * 0.48, Math.max(20, cy - 18 - bossY));
 
-      // Boss impact flash halo when beam strikes Chronolock / Flagship
       if (now < fleetSurgeState.bossHitFlashUntil) {
         const hitGrad = ctx.createRadialGradient(cx, bossY + 10, 4, cx, bossY + 10, 44);
         hitGrad.addColorStop(0, "rgba(255, 255, 255, 0.95)");
@@ -1549,7 +1539,6 @@
       return true;
     }
 
-    // Pick the Apache closest to your car's current lane & fire a visible Volt Seeker bolt at it
     let nearest = null;
     let bestDx = Infinity;
     for (let i = 0; i < activeHelis.length; i++) {
@@ -3131,7 +3120,6 @@
     if (window._rflShieldControlBound) return;
     window._rflShieldControlBound = true;
 
-    // Track hold/press on BANK LEFT and BANK RIGHT buttons so fallback ship X stays synced
     document.addEventListener(
       "pointerdown",
       function (ev) {
@@ -4991,7 +4979,7 @@
 
   window.navigateHubRoute = navigateHubRoute;
   window.RFLBridge = {
-    version: "3.33.0",
+    version: "3.34.0",
     getRootPrefix: getRootPrefix,
     navigate: navigateHubRoute,
     syncWallet: syncBridgeWallet,
