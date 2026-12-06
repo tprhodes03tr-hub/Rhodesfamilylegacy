@@ -4,8 +4,8 @@
   // =========================================================================
   // [SECTION 0] CORE CONFIG, SPRITES, WEAPONS, CAMPAIGN LOADER & SHARED STATE
   // =========================================================================
-  const TWEAKS_VERSION = "4.9.9-UNIFIED";
-  const SPRITE_RETRY_TAG = "?v=20261206e";
+  const TWEAKS_VERSION = "4.9.10-UNIFIED";
+  const SPRITE_RETRY_TAG = "?v=20261206f";
   const GAUNTLET_STORAGE_KEY = "rfl_weekend_gauntlet_v1";
   const LEGACY_WALLET_KEY = "rhodes_legacy_wallet";
   const SHARED_SAVE_KEY = "rfl_legacy_save_v1";
@@ -55,11 +55,11 @@
     if (window.RFLCampaigns || document.getElementById("rfl-vanguard-campaigns-script")) return;
     const tag = document.createElement("script");
     tag.id = "rfl-vanguard-campaigns-script";
-    tag.src = getRootPrefix() + "rfl-vanguard-campaigns.js?v=2.1";
+    tag.src = getRootPrefix() + "rfl-vanguard-campaigns.js?v=2.2";
     tag.defer = true;
     tag.onerror = function () {
       if (tag.src.indexOf("../") !== -1) {
-        tag.src = "./rfl-vanguard-campaigns.js?v=2.1";
+        tag.src = "./rfl-vanguard-campaigns.js?v=2.2";
       }
     };
     (document.head || document.body || document.documentElement).appendChild(tag);
@@ -156,9 +156,11 @@
     rescueDone: "Volt Cycle: '313 blast cleared nearby raiders! Nanobots rebuilt your car & secondary unit with Lisa's shield!'"
   };
 
+  const kineticBurstBolts = [];
+
   // --- 3-LANE DOWNTOWN WOODWARD -> 5-LANE FISHER FREEWAY LANE & SCENERY ENGINE ---
   const detroitRoadState = {
-    currentLane: 1, // 0..2 in 3-lane Downtown | 0..4 in 5-lane Fisher Freeway
+    currentLane: 1,
     lastSteerAt: 0,
     smoothCarX: null
   };
@@ -198,7 +200,7 @@
 
   function stepDetroitLane(dir) {
     const now = Date.now();
-    if (now - detroitRoadState.lastSteerAt < 110) return; // Prevents accidental double-skip over middle lane
+    if (now - detroitRoadState.lastSteerAt < 110) return;
     detroitRoadState.lastSteerAt = now;
 
     const c = getPrimaryCanvas();
@@ -678,7 +680,6 @@
       return;
     }
 
-    // Safe localStorage fallback when RFLBridge hasn't loaded yet (leaves RFLBridge untouched)
     try {
       const rawW = localStorage.getItem(LEGACY_WALLET_KEY);
       const w = rawW ? JSON.parse(rawW) : {};
@@ -885,8 +886,6 @@
     syncSectorHudBar("detroit");
   }
 
-  const kineticBurstBolts = [];
-
   function drawKineticShieldAndVolley(ctx, carPos, now) {
     if (!ctx) return;
     const st = getSectorState("detroit");
@@ -1043,7 +1042,7 @@
     st.perspective = nextLap >= CAMPAIGN_DEPTH.detroit.sideScrollStartLap ? "side-scroll" : "top-down";
 
     if (prevLap < CAMPAIGN_DEPTH.detroit.freewayStartLap && nextLap >= CAMPAIGN_DEPTH.detroit.freewayStartLap) {
-      detroitRoadState.currentLane = 2; // Center of 5 lanes (0, 1, 2, 3, 4)
+      detroitRoadState.currentLane = 2;
       st.fastInterceptUntil = Math.max(st.fastInterceptUntil, Date.now() + 6500);
       injectWalkieLine(
         "🛣 MERGING ONTO I-75 FISHER FREEWAY (LAP " +
@@ -1803,14 +1802,21 @@
     if (state.solarOverlayWired) return;
     state.solarOverlayWired = true;
 
-    const origRAF = window.requestAnimationFrame;
-    if (typeof origRAF === "function") {
-      function singleOverlayTick() {
+    const hostRAF = window.requestAnimationFrame;
+    if (typeof hostRAF !== "function") return;
+
+    let scheduled = false;
+    function scheduleOverlayDraw() {
+      if (scheduled) return;
+      scheduled = true;
+      hostRAF.call(window, function () {
+        scheduled = false;
         renderActiveCanvasOverlays();
-        origRAF.call(window, singleOverlayTick);
-      }
-      origRAF.call(window, singleOverlayTick);
+      });
     }
+
+    setInterval(scheduleOverlayDraw, 33);
+    scheduleOverlayDraw();
   }
 
   function isSurgeButtonLabel(rawText) {
@@ -1943,7 +1949,7 @@
     syncSectorHudBar(sec);
   }
 
-  function triggerCousinEmergencyRescue(sectorId, zokitoDelayed) {
+  function triggerCousinEmergencyRescue(sectorId) {
     const sec = sectorId || state.activeSector || "detroit";
     const cfg = SECTOR_CONFIGS[sec];
     const st = state.sectors[sec];
@@ -1985,7 +1991,7 @@
       st.leadPilot = "heavy1";
     }
 
-    injectWalkieLine(zokitoDelayed === false ? cfg.rescueCall : cfg.rescueCall);
+    injectWalkieLine(cfg.rescueCall);
     setTimeout(function () {
       if (st.rescuePhase === "extracted") {
         injectWalkieLine(cfg.rescueDone);
