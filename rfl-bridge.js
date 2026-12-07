@@ -7,7 +7,7 @@
   const BRAWLER_DEPLOY_COST_PTS = 15000;
   const BRAWLER_DEPLOY_COST_ORE = 500;
   const SPRITE_SCALE_BOOST = 1.3;
-  const TWEAKS_CACHE_TAG = "4.9.22";
+  const TWEAKS_CACHE_TAG = "4.9.23";
 
   const GOLDEN_CLOCK_SPRITE_FILE = "1796235190972(9).png";
   const GOLDEN_CLOCK_COLS = 3;
@@ -1568,7 +1568,7 @@
     const parent = document.head || document.body || document.documentElement;
     if (!parent) return;
 
-    // 1. Load Game Tweaks (v4.9.22)
+    // 1. Load Game Tweaks (v4.9.23)
     if (!document.getElementById("rfl-game-tweaks-script")) {
       const s = document.createElement("script");
       s.id = "rfl-game-tweaks-script";
@@ -1629,7 +1629,7 @@
 
   window.navigateHubRoute = navigateHubRoute;
   window.RFLBridge = {
-    version: "3.47.0",
+    version: "3.48.0",
     tweaks: window.RFLGameTweaks || null,
     getRootPrefix: getRootPrefix,
     navigate: navigateHubRoute,
