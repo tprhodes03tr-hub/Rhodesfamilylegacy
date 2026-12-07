@@ -4,8 +4,8 @@
   // =========================================================================
   // [SECTION 0] CORE CONFIG, SPRITES, WEAPONS, CAMPAIGN LOADER & SHARED STATE
   // =========================================================================
-  const TWEAKS_VERSION = "4.9.22-APACHE-HOLO-ORBS";
-  const SPRITE_RETRY_TAG = "?v=20261207c";
+  const TWEAKS_VERSION = "4.9.23-APACHE-HOLO-ORBS-BRAWLER-FEET";
+  const SPRITE_RETRY_TAG = "?v=20261207d";
   const GAUNTLET_STORAGE_KEY = "rfl_weekend_gauntlet_v1";
   const LEGACY_WALLET_KEY = "rhodes_legacy_wallet";
   const SHARED_SAVE_KEY = "rfl_legacy_save_v1";
@@ -982,7 +982,7 @@
   };
 
   function getPrimaryCanvas() {
-    const canvases = Array.from(document.querySelectorAll("canvas")).filter(function (c) {
+    const allCanvases = Array.from(document.querySelectorAll("canvas")).filter(function (c) {
       return (
         c.width >= 180 &&
         c.height >= 120 &&
@@ -992,10 +992,26 @@
         c.offsetParent !== null
       );
     });
-    canvases.sort(function (a, b) {
-      return b.width * b.height - a.width * a.height;
+    if (allCanvases.length === 0) return null;
+
+    const scored = allCanvases.map(function (c) {
+      let score = 0;
+      let el = c.parentElement;
+      for (let depth = 0; depth < 6 && el; depth++) {
+        const txt = (el.innerText || "").toUpperCase();
+        if (txt.indexOf("STEER LEFT") !== -1 || txt.indexOf("STEER RIGHT") !== -1) score += 50;
+        if (txt.indexOf("WOODWARD") !== -1 || txt.indexOf("FISHER FREEWAY") !== -1 || txt.indexOf("313") !== -1) score += 30;
+        if (txt.indexOf("WAKAN") !== -1 || txt.indexOf("ORBITAL RELAY") !== -1) score += 20;
+        el = el.parentElement;
+      }
+      return { canvas: c, score: score, area: c.width * c.height };
     });
-    return canvases[0] || null;
+
+    scored.sort(function (a, b) {
+      if (b.score !== a.score) return b.score - a.score;
+      return b.area - a.area;
+    });
+    return scored[0].canvas;
   }
 
   function loadSpriteChain(filenames, forceBust) {
@@ -2046,8 +2062,7 @@
 
   function liftBrawlerEntitiesIfExposed(canvasHeight) {
     const objs = [window.gameState, window.state, window.brawlerState, window.nexusState, window.RFLState, window];
-    const liftPx = 18;
-    const maxFootY = Math.max(60, canvasHeight - 26);
+    const maxFootY = Math.max(60, canvasHeight - 42);
 
     for (let i = 0; i < objs.length; i++) {
       const o = objs[i];
@@ -2057,14 +2072,15 @@
         if (!Array.isArray(arr)) continue;
         for (let j = 0; j < arr.length; j++) {
           const f = arr[j];
-          if (!f || typeof f !== "object" || typeof f.y !== "number") continue;
-          if (!f._rflFloorLifted) {
-            f.y = Math.min(maxFootY, f.y - liftPx);
-            f._rflFloorLifted = true;
+          if (!f || typeof f !== "object") continue;
+          if (typeof f.y === "number") {
+            const footPos = f.y + (f.h || f.height || 0);
+            if (footPos > maxFootY) {
+              f.y = Math.max(20, f.y - (footPos - maxFootY));
+            }
           }
-          if (typeof f.groundY === "number" && !f._rflGroundLifted) {
-            f.groundY = Math.min(maxFootY, f.groundY - liftPx);
-            f._rflGroundLifted = true;
+          if (typeof f.groundY === "number" && f.groundY > maxFootY) {
+            f.groundY = maxFootY;
           }
         }
       }
@@ -2079,13 +2095,13 @@
 
     liftBrawlerEntitiesIfExposed(h);
 
-    const floorH = Math.max(26, Math.round(h * 0.15));
-    const floorY = h - floorH;
+    const floorY = Math.max(48, h - 42);
+    const floorH = Math.max(12, h - floorY);
 
     ctx.save();
     const grad = ctx.createLinearGradient(0, floorY, 0, h);
-    grad.addColorStop(0, "rgba(15, 23, 42, 0.90)");
-    grad.addColorStop(0.4, "rgba(30, 41, 59, 0.96)");
+    grad.addColorStop(0, "rgba(15, 23, 42, 0.85)");
+    grad.addColorStop(0.5, "rgba(30, 41, 59, 0.94)");
     grad.addColorStop(1, "rgba(2, 6, 23, 1)");
     ctx.fillStyle = grad;
     ctx.fillRect(0, floorY, w, floorH);
@@ -2305,10 +2321,12 @@
     if (!overlay) {
       overlay = document.createElement("canvas");
       overlay.id = "rfl-tweaks-fx-overlay";
-      overlay.style.cssText =
-        "position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:12;";
+    }
+    if (overlay.parentElement !== parent) {
       parent.appendChild(overlay);
     }
+    overlay.style.cssText =
+      "position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:30;";
     if (overlay.width !== primaryCanvas.width) overlay.width = primaryCanvas.width;
     if (overlay.height !== primaryCanvas.height) overlay.height = primaryCanvas.height;
     return overlay;
@@ -2331,14 +2349,11 @@
     if (state.solarOverlayWired) return;
     state.solarOverlayWired = true;
 
-    const hostRAF = window.requestAnimationFrame;
-    if (typeof hostRAF !== "function") return;
-
-    function loopOverlay() {
+    function tickOverlay() {
       renderActiveCanvasOverlays();
-      hostRAF.call(window, loopOverlay);
+      window.requestAnimationFrame(tickOverlay);
     }
-    hostRAF.call(window, loopOverlay);
+    window.requestAnimationFrame(tickOverlay);
   }
 
   function isSurgeButtonLabel(rawText) {
