@@ -1,6 +1,6 @@
 /**
- * rfl-vanguard-campaigns.js (v2.16 - Lap 1 Top-Down / Lap 2 Freeway / Lap 3 Top-Down / Lap 4 Freeway,
- * No Yellow Box Around Car, Consistent Car & Bike in Side-Scroll, Up/Down Freeway Lane Controls,
+ * rfl-vanguard-campaigns.js (v2.17 - Detroit River & Renaissance Center Bridge with Wires,
+ * 5 Freeway Lanes, Bigger Snapped '313 Car with Yellow Upgrade Accent, Bike & Side Vehicle on Bridge,
  * 12s Timed Apaches, Green/Gold/Blue Orbs & Live-Tracking Fleet Beam)
  */
 (function () {
@@ -14,7 +14,7 @@
       totalLaps: 15,
       freewayStartLap: 2,
       apacheRespawnMs: 12000,
-      sideScrollLanes: [0.54, 0.68, 0.82],
+      sideScrollLanes: [0.50, 0.58, 0.66, 0.74, 0.82],
       orbs: {
         green: { pts: 200, ore: 6,  healPct: 18, charge: 12, fill: '#22c55e', core: '#dcfce7', ring: '#86efac' },
         gold:  { pts: 500, ore: 15, healPct: 0,  charge: 35, fill: '#facc15', core: '#fef9c3', ring: '#fef08a' },
@@ -25,7 +25,6 @@
     fleet: { totalCycles: 5, sideScrollStartCycle: 2 }
   };
 
-  // Odd laps (1, 3, 5...) = top-down; even laps (2, 4, 6...) = freeway side-scroll; lap 15 = finale
   function getDetroitStageMode(lap) {
     const l = Math.max(1, Math.min(15, Number(lap || 1)));
     if (l === 15) return 'finale';
@@ -37,11 +36,12 @@
     activeSector: 'detroit',
     perspective: 'top-down',
     detroitLap: 1,
-    sideScrollLaneIdx: 1,
-    sideScrollLaneYRatio: 0.68,
+    sideScrollLaneIdx: 2,
+    sideScrollLaneYRatio: 0.66,
     currentCarX: null,
     currentCarY: null,
     carWrecked: false,
+    upgradeTierActive: true,
     ridingMotorcycleUntil: 0,
     zokitoRescueGraceUntil: 0,
     lastHullValue: 100,
@@ -171,18 +171,19 @@
   function resolveLiveCarPosition(width, height, playerRect) {
     const isSide = state.perspective === 'side-scroll';
     const targetY = isSide ? height * state.sideScrollLaneYRatio : height * 0.78;
-    let px = typeof state.currentCarX === 'number' ? state.currentCarX : (isSide ? width * 0.24 : width * 0.5);
+    let px = typeof state.currentCarX === 'number' ? state.currentCarX : (isSide ? width * 0.25 : width * 0.5);
     let py = typeof state.currentCarY === 'number' ? state.currentCarY : targetY;
+
+    if (!isSide && playerRect && typeof playerRect.x === 'number' && typeof playerRect.w === 'number') {
+      const candX = playerRect.x + playerRect.w * 0.5;
+      if (candX > 24 && candX < width - 24) px = candX;
+    }
 
     if (isSide) {
       py += (targetY - py) * 0.35;
       if (Math.abs(targetY - py) < 0.6) py = targetY;
     } else {
       py = height * 0.78;
-      if (playerRect && typeof playerRect.x === 'number' && typeof playerRect.w === 'number') {
-        const candX = playerRect.x + playerRect.w * 0.5;
-        if (candX > 24 && candX < width - 24) px = candX;
-      }
     }
 
     state.currentCarX = px;
@@ -214,14 +215,22 @@
     }
   }
 
-  // Vehicle body rendered cleanly with no outer yellow box/frame
-  function drawMarcus313Interceptor(ctx, px, py, isSideScroll) {
-    if (state.carWrecked || Date.now() < state.ridingMotorcycleUntil) return;
+  // Bigger '313 car snapped directly over the base car spot with yellow upgrade glow (no outer box)
+  function drawMarcus313Interceptor(ctx, px, py, now, isSideScroll) {
+    if (state.carWrecked || now < state.ridingMotorcycleUntil) return;
 
     ctx.save();
     ctx.translate(px, py);
-    ctx.scale(1.25, 1.25);
+    ctx.scale(1.45, 1.45);
     if (isSideScroll) ctx.rotate(Math.PI / 2);
+
+    if (state.upgradeTierActive) {
+      const pulse = 0.88 + 0.12 * Math.sin(now * 0.015);
+      ctx.fillStyle = 'rgba(250, 204, 21, 0.24)';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 16 * pulse, 25 * pulse, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     ctx.fillStyle = '#0f172a';
     ctx.beginPath();
@@ -232,6 +241,9 @@
     ctx.beginPath();
     ctx.roundRect(-11, -18, 22, 36, 4);
     ctx.fill();
+
+    ctx.fillStyle = '#fde047';
+    ctx.fillRect(-2, -16, 4, 32);
 
     ctx.fillStyle = '#1e293b';
     ctx.beginPath();
@@ -244,12 +256,12 @@
     ctx.restore();
   }
 
-  // Consistent motorcycle rendering across top-down and side-scroll
-  function drawActiveRiddenMotorcycle(ctx, px, py, now, isSideScroll) {
-    if (now >= state.ridingMotorcycleUntil) return;
+  function drawMotorcycleCraft(ctx, x, y, now, isSideScroll, scaleMul) {
     const img = getCycleSprite();
+    const sc = scaleMul || 1.15;
     ctx.save();
-    ctx.translate(px, py);
+    ctx.translate(x, y);
+    ctx.scale(sc, sc);
     if (isSideScroll) ctx.rotate(Math.PI / 2);
     if (img && img.complete && img.naturalWidth > 0) {
       ctx.drawImage(img, -18, -26, 36, 52);
@@ -262,46 +274,125 @@
     ctx.restore();
   }
 
-  function drawTrueSideScrollFreeway(ctx, width, height, now) {
-    const horizonY = height * 0.42;
+  // Flanking side vehicle on the bridge so the crew rides across the span
+  function drawBridgeSideEscort(ctx, x, y, isSideScroll) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(1.2, 1.2);
+    if (isSideScroll) ctx.rotate(Math.PI / 2);
+
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath();
+    ctx.roundRect(-13, -21, 26, 42, 6);
+    ctx.fill();
+
+    ctx.fillStyle = '#0284c7';
+    ctx.beginPath();
+    ctx.roundRect(-10, -17, 20, 34, 4);
+    ctx.fill();
+
+    ctx.fillStyle = '#e0f2fe';
+    ctx.fillRect(-7, -6, 14, 11);
+    ctx.restore();
+  }
+
+  // 5-lane Ambassador Bridge crossing Detroit River with Renaissance Center & bridge wires
+  function drawAmbassadorBridgeScene(ctx, width, height, now) {
+    const horizonY = height * 0.36;
+    const riverTop = height * 0.36;
+    const roadTop = height * 0.45;
+    const roadBot = height * 0.90;
     const roadScroll = (now * 0.45) % 120;
+    const waterScroll = (now * 0.14) % 90;
 
     ctx.save();
-    ctx.fillStyle = '#070b14';
+
+    // Night sky
+    ctx.fillStyle = '#060a13';
     ctx.fillRect(0, 0, width, horizonY);
 
-    ctx.fillStyle = 'rgba(30, 41, 59, 0.85)';
-    for (let bx = 0; bx < width; bx += 48) {
-      const bh = 14 + ((bx * 7) % 22);
-      ctx.fillRect(bx, horizonY - bh, 32, bh);
-      ctx.fillStyle = bx % 96 === 0 ? '#38bdf8' : '#f472b6';
-      ctx.fillRect(bx + 2, horizonY - bh, 28, 2);
-      ctx.fillStyle = 'rgba(30, 41, 59, 0.85)';
+    // Renaissance Center skyline towers on the horizon
+    const towers = [
+      { x: width * 0.14, w: 22, h: 34 },
+      { x: width * 0.22, w: 28, h: 46 },
+      { x: width * 0.30, w: 22, h: 36 },
+      { x: width * 0.68, w: 20, h: 30 },
+      { x: width * 0.76, w: 26, h: 42 },
+      { x: width * 0.84, w: 20, h: 28 }
+    ];
+    towers.forEach(function (tw, idx) {
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(tw.x - tw.w * 0.5, horizonY - tw.h, tw.w, tw.h);
+      ctx.fillStyle = idx % 2 === 0 ? '#38bdf8' : '#facc15';
+      ctx.fillRect(tw.x - tw.w * 0.5 + 2, horizonY - tw.h, tw.w - 4, 2);
+    });
+
+    // Twin Ambassador Bridge main towers & overhead stay/suspension wires
+    const towerXs = [width * 0.34, width * 0.66];
+    const peakY = 14;
+    towerXs.forEach(function (tx) {
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(tx - 6, roadTop);
+      ctx.lineTo(tx - 4, peakY);
+      ctx.moveTo(tx + 6, roadTop);
+      ctx.lineTo(tx + 4, peakY);
+      ctx.stroke();
+
+      // Fan of bridge cables rising up from the deck to the tower top
+      ctx.strokeStyle = 'rgba(226, 232, 240, 0.28)';
+      ctx.lineWidth = 1;
+      for (let c = -3; c <= 3; c++) {
+        ctx.beginPath();
+        ctx.moveTo(tx, peakY + 4);
+        ctx.lineTo(tx + c * 28, roadTop);
+        ctx.stroke();
+      }
+    });
+
+    // Blue Detroit River water band along the bridge edge
+    ctx.fillStyle = '#0369a1';
+    ctx.fillRect(0, riverTop, width, roadTop - riverTop);
+    ctx.strokeStyle = 'rgba(125, 211, 252, 0.45)';
+    ctx.lineWidth = 1.2;
+    for (let wx = -90 + waterScroll; wx < width + 90; wx += 45) {
+      ctx.beginPath();
+      ctx.moveTo(wx, riverTop + 8);
+      ctx.lineTo(wx + 22, riverTop + 8);
+      ctx.moveTo(wx + 12, riverTop + 16);
+      ctx.lineTo(wx + 34, riverTop + 16);
+      ctx.stroke();
     }
 
-    ctx.fillStyle = '#0d1424';
-    ctx.fillRect(0, horizonY, width, height - horizonY);
+    // 5-lane Ambassador Bridge deck & full lower deck down to bottom of canvas
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(0, roadTop, width, height - roadTop);
 
     ctx.strokeStyle = '#38bdf8';
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(0, horizonY);
-    ctx.lineTo(width, horizonY);
+    ctx.moveTo(0, roadTop);
+    ctx.lineTo(width, roadTop);
+    ctx.moveTo(0, roadBot);
+    ctx.lineTo(width, roadBot);
     ctx.stroke();
 
-    ctx.strokeStyle = 'rgba(250, 204, 21, 0.5)';
-    ctx.lineWidth = 1.6;
-    ctx.setLineDash([20, 16]);
+    // 4 dashed dividers forming 5 distinct lanes
+    ctx.strokeStyle = 'rgba(250, 204, 21, 0.48)';
+    ctx.lineWidth = 1.4;
+    ctx.setLineDash([18, 14]);
     ctx.lineDashOffset = roadScroll;
-    CONFIG.detroit.sideScrollLanes.forEach(function (ratio, idx) {
-      if (idx === 0) return;
-      const y = height * ((ratio + CONFIG.detroit.sideScrollLanes[idx - 1]) * 0.5);
+    const laneDividers = [0.54, 0.62, 0.70, 0.78];
+    laneDividers.forEach(function (ratio) {
+      const y = height * ratio;
       ctx.beginPath();
       ctx.moveTo(0, y);
       ctx.lineTo(width, y);
       ctx.stroke();
     });
     ctx.setLineDash([]);
+
     ctx.restore();
   }
 
@@ -316,7 +407,7 @@
     const w = (c && c.width) || 360;
     const h = (c && c.height) || 260;
     const isSide = state.perspective === 'side-scroll';
-    const px = typeof originX === 'number' ? originX : (state.currentCarX || (isSide ? w * 0.24 : w * 0.5));
+    const px = typeof originX === 'number' ? originX : (state.currentCarX || (isSide ? w * 0.25 : w * 0.5));
     const py = typeof originY === 'number' ? originY : (state.currentCarY || (isSide ? h * state.sideScrollLaneYRatio : h * 0.78));
 
     [-1, 1].forEach(function (side) {
@@ -371,11 +462,10 @@
     ctx.restore();
   }
 
-  // Consistent raider/escort car proportions tilted into side-scroll
   function drawRaiderCar(ctx, car, isSideScroll) {
     ctx.save();
     ctx.translate(car.x, car.y);
-    ctx.scale(1.22, 1.22);
+    ctx.scale(1.25, 1.25);
     if (isSideScroll) ctx.rotate(Math.PI / 2);
 
     ctx.fillStyle = car.bodyColor;
@@ -397,7 +487,7 @@
     const isSideScroll = stageMode === 'freeway';
     state.perspective = isSideScroll ? 'side-scroll' : 'top-down';
 
-    if (isSideScroll) drawTrueSideScrollFreeway(ctx, width, height, now);
+    if (isSideScroll) drawAmbassadorBridgeScene(ctx, width, height, now);
 
     if (Math.random() < 0.015 && state.orbs.length < 2) {
       const r = Math.random();
@@ -429,11 +519,21 @@
     const px = carPos.x;
     const py = carPos.y;
 
-    if (now < state.ridingMotorcycleUntil) drawActiveRiddenMotorcycle(ctx, px, py, now, isSideScroll);
-    else if (!state.carWrecked) drawMarcus313Interceptor(ctx, px, py, isSideScroll);
+    // On bridge/side-scroll runs, render flanking motorcycle & side vehicle along adjacent lanes
+    if (isSideScroll) {
+      const bikeLaneIdx = Math.max(0, state.sideScrollLaneIdx - 1);
+      const escortLaneIdx = Math.min(CONFIG.detroit.sideScrollLanes.length - 1, state.sideScrollLaneIdx + 1);
+      const bikeY = height * CONFIG.detroit.sideScrollLanes[bikeLaneIdx];
+      const escortY = height * CONFIG.detroit.sideScrollLanes[escortLaneIdx];
+      if (Math.abs(bikeY - py) > 10) drawMotorcycleCraft(ctx, px - 28, bikeY, now, true, 1.15);
+      if (Math.abs(escortY - py) > 10) drawBridgeSideEscort(ctx, px + 34, escortY, true);
+    }
+
+    if (now < state.ridingMotorcycleUntil) drawMotorcycleCraft(ctx, px, py, now, isSideScroll, 1.25);
+    else if (!state.carWrecked) drawMarcus313Interceptor(ctx, px, py, now, isSideScroll);
 
     if ((!state.carWrecked || now < state.ridingMotorcycleUntil) && now < state.domeUntil) {
-      const r = 34 * (0.94 + 0.06 * Math.sin(now * 0.022));
+      const r = 38 * (0.94 + 0.06 * Math.sin(now * 0.022));
       ctx.save();
       ctx.strokeStyle = '#38bdf8';
       ctx.fillStyle = 'rgba(56, 189, 248, 0.14)';
@@ -465,7 +565,7 @@
       }
       ctx.restore();
 
-      if (Math.hypot(orb.x - px, orb.y - py) < orb.r + 24) {
+      if (Math.hypot(orb.x - px, orb.y - py) < orb.r + 26) {
         if (spec.healPct > 0) {
           applyHullHeal(spec.healPct);
           addPopup(orb.x, orb.y - 12, '+' + spec.healPct + '% HULL', '#4ade80');
@@ -581,7 +681,7 @@
       const shot = state.enemyShots[s];
       shot.x += shot.vx;
       shot.y += shot.vy;
-      if (Math.hypot(shot.x - px, shot.y - py) < (now < state.domeUntil ? 36 : 20)) {
+      if (Math.hypot(shot.x - px, shot.y - py) < (now < state.domeUntil ? 38 : 22)) {
         if (now < state.domeUntil) state.kineticEnergy = Math.min(100, state.kineticEnergy + 20);
         addSparks(shot.x, shot.y, now < state.domeUntil ? '#fde047' : '#ef4444', 8);
         state.enemyShots.splice(s, 1);
@@ -761,10 +861,15 @@
       if (!c || ev.target !== c) return;
       const rect = c.getBoundingClientRect();
       const relY = (ev.clientY - rect.top) / Math.max(1, rect.height);
-      if (relY >= 0.44 && relY <= 0.92) {
-        if (relY < 0.61) setSideScrollLane(0);
-        else if (relY < 0.75) setSideScrollLane(1);
-        else setSideScrollLane(2);
+      if (relY >= 0.45 && relY <= 0.90) {
+        const lanes = CONFIG.detroit.sideScrollLanes;
+        let bestIdx = 0;
+        let bestDist = Infinity;
+        for (let i = 0; i < lanes.length; i++) {
+          const d = Math.abs(relY - lanes[i]);
+          if (d < bestDist) { bestDist = d; bestIdx = i; }
+        }
+        setSideScrollLane(bestIdx);
       }
     }, true);
 
@@ -823,7 +928,7 @@
   }
 
   window.RFLCampaigns = {
-    version: '2.16',
+    version: '2.17',
     config: CONFIG,
     state,
     updateAndRender,
