@@ -1,6 +1,6 @@
 /**
- * rfl-vanguard-campaigns.js (v2.6 - Live-Tracking Kinetic Dome, Secondary Car Lisa Shield Transfer,
- * 4-Stage Rotating Lap Circuit, Full-Detail Sweeping Apaches, Green/Blue Cars & Police Cruisers)
+ * rfl-vanguard-campaigns.js (v2.7 - Playable Motorcycle Rescue Mode, Shooting Green/Blue Enemy Raiders,
+ * Live-Tracking Kinetic Dome, Full-Detail Sweeping Apaches, Ghost Cycle Decoys & Active Fleet Beam)
  */
 (function () {
   'use strict';
@@ -34,9 +34,6 @@
     }
   };
 
-  // 4-Stage Rotating Detroit Circuit:
-  // Lap 1,5,9,13 = Woodward Top-Down | Lap 2,6,10,14 = I-75 Fisher Freeway 5-Lane
-  // Lap 3,7,11   = Fisher Freeway Side-Scroll | Lap 4,8,12 = Grand Circus Orbital Circle/Curve | Lap 15 = Sovereign Finale
   function getDetroitStageMode(lap) {
     const l = Math.max(1, Math.min(15, Number(lap || 1)));
     if (l === 15) return 'finale';
@@ -68,11 +65,11 @@
 
   const COMMS = {
     detroit: [
-      { lap: 1,  speaker: 'MARCUS PRIME (313)', text: 'Pact in the Marrow pulse awake on Woodward! Kinetic dome tracks your car—absorb hits and fire missiles back!' },
-      { lap: 2,  speaker: 'MARCUS PRIME (313)', text: 'LAP 2 MERGE: I-75 Fisher Freeway! 5 lanes open—hologram cycles, green/blue raiders & police cruisers active!' },
+      { lap: 1,  speaker: 'MARCUS PRIME (313)', text: 'Pact in the Marrow pulse awake on Woodward! Kinetic dome tracks your ride—absorb enemy fire and launch missiles back!' },
+      { lap: 2,  speaker: 'MARCUS PRIME (313)', text: 'LAP 2 MERGE: I-75 Fisher Freeway! Watch for green & blue Syndicate raiders shooting in the lanes!' },
       { lap: 3,  speaker: 'MOTHER LUETTA',      text: 'LAP 3 VECTOR SHIFT: Fisher Freeway Side-Scroll Run! Weave lanes and fire missiles into low-flying Apaches!' },
-      { lap: 4,  speaker: 'WAKAN (TRENCH)',     text: 'LAP 4 GRAND CIRCUS CIRCLE: Entering the orbital highway loop—watch the curve as Apaches sweep overhead!' },
-      { lap: 6,  speaker: 'MARCUS PRIME (313)', text: 'Back onto high-speed Fisher Freeway! Secondary cars inherit Lisa\'s protective shield if your primary hull blows!' },
+      { lap: 4,  speaker: 'WAKAN (TRENCH)',     text: 'LAP 4 GRAND CIRCUS CIRCLE: Entering the curved highway loop—keep your dome up against cross-fire!' },
+      { lap: 6,  speaker: 'MARCUS PRIME (313)', text: 'Back onto high-speed Fisher Freeway! If Zokito misses the pickup when your car blows, take the motorcycle!' },
       { lap: 15, speaker: 'MOTHER LUETTA',      text: 'LAP 15 SOVEREIGN FINALE: Full 313 overdrive—unleash everything on Dread Harmonic!' }
     ],
     wakan: [
@@ -118,7 +115,9 @@
     currentCarY: null,
     holoDecoysActive: true,
     lisaShieldActive: true,
-    secondaryCarActive: false,
+    // Playable motorcycle takeover when Zokito doesn't reach in time before blow-up
+    ridingMotorcycleUntil: 0,
+    zokitoRescueGraceUntil: 0,
     lastHullValue: 100,
     cycleRescueActive: false,
     cycleRescueTimer: 0,
@@ -137,13 +136,13 @@
     aminaRescueCooldown: 0,
     orbs: [],
     apaches: [],
-    apacheShots: [],
+    enemyShots: [],
     droidCars: [],
     policeCars: [],
     lastPoliceSpawnAt: 0,
     brawlerEnemies: [],
     domeUntil: 0,
-    kineticEnergy: 35,
+    kineticEnergy: 40,
     missiles: [],
     projectiles: [],
     sparks: [],
@@ -288,7 +287,6 @@
     ctx.restore();
   }
 
-  // Always resolve the live car position every frame (so kinetic dome & weapons follow steering!)
   function resolveLiveCarPosition(width, height, playerRect) {
     const isSide = state.perspective === 'side-scroll';
     let px = typeof state.currentCarX === 'number' ? state.currentCarX : (isSide ? width * 0.24 : width * 0.5);
@@ -318,8 +316,21 @@
     return { x: px, y: py };
   }
 
-  // Monitor hull blow-up / secondary car takeover so Lisa's protective shield & kinetic dome transfer automatically
-  function checkSecondaryCarShieldTransfer(now) {
+  // Trigger playable motorcycle pickup when car blows up and Zokito doesn't reach in time
+  function engageMotorcyclePickupMode(now) {
+    state.ridingMotorcycleUntil = now + 15000;
+    state.lisaShieldActive = true;
+    state.domeUntil = Math.max(state.domeUntil, now + 8000);
+    state.kineticEnergy = Math.max(state.kineticEnergy, 55);
+    addSparks(state.currentCarX || 180, state.currentCarY || 200, '#38bdf8', 16);
+    awardPoints(350, 'MOTORCYCLE PICKUP & RIDE', 15);
+    postComms(
+      'MOTORCYCLE PICKUP (YOU RIDE)',
+      'Zokito couldn\'t reach in time—you\'re on the ' + '313 motorcycle! Weave & fire while nanobots rebuild the car!'
+    );
+  }
+
+  function checkCarBlowUpAndMotorcyclePickup(now, px, py) {
     if (state.activeSector !== 'detroit') return;
     let hullNow = null;
     const bodyTxt = document.body ? document.body.innerText || '' : '';
@@ -328,36 +339,55 @@
 
     const wreckedVisible = bodyTxt.toUpperCase().indexOf('INTERCEPTOR DESTROYED') !== -1;
 
-    if (wreckedVisible) {
-      // Clear stale dome on wrecked screen and arm transfer for the replacement car
-      state.domeUntil = 0;
-      state.secondaryCarActive = true;
-      state.lastHullValue = 0;
+    if (wreckedVisible && now >= state.ridingMotorcycleUntil && now >= state.zokitoRescueGraceUntil) {
+      engageMotorcyclePickupMode(now);
       return;
     }
 
-    // Trigger Lisa's Shield + Kinetic Dome immediately when secondary car takes over after blow-up
-    if ((state.lastHullValue <= 0 || state.secondaryCarActive) && hullNow !== null && hullNow > 0) {
-      state.secondaryCarActive = false;
-      state.lastHullValue = hullNow;
-      state.lisaShieldActive = true;
-      state.holoDecoysActive = true;
-      state.domeUntil = Math.max(state.domeUntil, now + 6500);
-      state.kineticEnergy = Math.max(state.kineticEnergy, 50);
-      postComms(
-        'LISA\'S SHIELD • SECONDARY UNIT',
-        'Primary ' + '313 blown—secondary interceptor deployed with Lisa\'s protective shield & kinetic dome active!'
-      );
-      return;
+    if (hullNow !== null && hullNow <= 0 && state.lastHullValue > 0 && now >= state.zokitoRescueGraceUntil) {
+      engageMotorcyclePickupMode(now);
     }
 
     if (hullNow !== null) state.lastHullValue = hullNow;
   }
 
-  // Render the actual Marcus Prime motorcycle sprite as a translucent cyan hologram decoy
-  function drawSpriteHologramMotorcycle(ctx, x, y, now, sideSign, isSideScroll) {
+  // Draw your actual rideable motorcycle when you are riding it after a car blow-up
+  function drawActiveRiddenMotorcycle(ctx, px, py, now, isSideScroll) {
+    if (now >= state.ridingMotorcycleUntil) return;
     const img = getCycleSprite();
-    const alpha = 0.44 + 0.10 * Math.sin(now * 0.018 + (sideSign < 0 ? 0 : 1.7));
+
+    ctx.save();
+    ctx.translate(px, py);
+    if (isSideScroll) ctx.rotate(Math.PI / 2);
+
+    ctx.shadowColor = '#38bdf8';
+    ctx.shadowBlur = 12;
+
+    if (img && img.complete && img.naturalWidth > 0) {
+      ctx.drawImage(img, -16, -24, 32, 48);
+    } else {
+      ctx.fillStyle = '#0284c7';
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(-8, -18, 16, 36, 5);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    ctx.strokeStyle = '#fde047';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(0, 0, 22 + Math.sin(now * 0.02) * 2, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  // Faded hologram motorcycle decoy placed further up ahead to draw enemy attention away from your ride
+  function drawGhostMotorcycleDecoy(ctx, x, y, now, sideSign, isSideScroll) {
+    const img = getCycleSprite();
+    const alpha = 0.40 + 0.09 * Math.sin(now * 0.018 + (sideSign < 0 ? 0 : 1.7));
 
     ctx.save();
     ctx.translate(x, y);
@@ -368,22 +398,15 @@
       ctx.shadowColor = '#38bdf8';
       ctx.shadowBlur = 10;
       ctx.drawImage(img, -14, -22, 28, 44);
-
-      // Cyan hologram tint & subtle scanline shimmer over the sprite
       ctx.globalCompositeOperation = 'source-atop';
-      ctx.fillStyle = 'rgba(56, 189, 248, 0.42)';
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.45)';
       ctx.fillRect(-14, -22, 28, 44);
-
-      ctx.fillStyle = 'rgba(224, 242, 254, 0.35)';
-      const scanY = -20 + ((now * 0.04) % 40);
-      ctx.fillRect(-14, scanY, 28, 2.5);
     } else {
-      // Fallback motorcycle silhouette if sprite hasn't finished loading yet
       ctx.strokeStyle = '#38bdf8';
-      ctx.lineWidth = 1.6;
+      ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.arc(0, -11, 3.8, 0, Math.PI * 2);
-      ctx.arc(0, 11, 3.8, 0, Math.PI * 2);
+      ctx.arc(0, -11, 3.6, 0, Math.PI * 2);
+      ctx.arc(0, 11, 3.6, 0, Math.PI * 2);
       ctx.moveTo(0, -11);
       ctx.lineTo(0, 11);
       ctx.moveTo(-7, -5);
@@ -411,7 +434,7 @@
 
     const targets = [];
     state.apaches.forEach(function (heli) {
-      targets.push({ kind: 'apache', ref: heli, x: heli.x, y: heli.y });
+      if (!heli.crashing) targets.push({ kind: 'apache', ref: heli, x: heli.x, y: heli.y });
     });
     state.droidCars.forEach(function (car) {
       targets.push({ kind: 'car', ref: car, x: car.x, y: car.y });
@@ -447,7 +470,6 @@
     if (charged) state.kineticEnergy = Math.max(0, state.kineticEnergy - 35);
   }
 
-  // Draws the kinetic dome locked onto live (px, py) every frame so it always moves with the car
   function drawKineticDomeAndWeapons(ctx, width, height, px, py, now) {
     const domeActive = now < state.domeUntil;
     if (domeActive) {
@@ -473,7 +495,7 @@
       if (m.target && m.target.ref) {
         const ref = m.target.ref;
         const idx = m.target.kind === 'apache' ? state.apaches.indexOf(ref) : state.droidCars.indexOf(ref);
-        if (idx !== -1) {
+        if (idx !== -1 && !ref.crashing) {
           const ang = Math.atan2(ref.y - m.y, ref.x - m.x);
           m.vx = m.vx * 0.72 + Math.cos(ang) * 7.4 * 0.28;
           m.vy = m.vy * 0.72 + Math.sin(ang) * 7.4 * 0.28;
@@ -498,7 +520,7 @@
       let hit = false;
       for (let a = state.apaches.length - 1; a >= 0; a--) {
         const heli = state.apaches[a];
-        if (!heli.crashing && Math.hypot(m.x - heli.x, m.y - heli.y) < 26) {
+        if (!heli.crashing && Math.hypot(m.x - heli.x, m.y - heli.y) < 28) {
           heli.hp = (heli.hp || 3) - m.dmg;
           addSparks(heli.x, heli.y, '#fde047', 10);
           if (heli.hp <= 0) {
@@ -512,12 +534,12 @@
       if (!hit) {
         for (let c = state.droidCars.length - 1; c >= 0; c--) {
           const car = state.droidCars[c];
-          if (Math.hypot(m.x - car.x, m.y - car.y) < 25) {
+          if (Math.hypot(m.x - car.x, m.y - car.y) < 26) {
             car.hp = (car.hp || 2) - m.dmg;
             addSparks(car.x, car.y, '#fb923c', 10);
             if (car.hp <= 0) {
               state.droidCars.splice(c, 1);
-              awardPoints(200, 'SYNDICATE CAR DESTROYED', 8);
+              awardPoints(200, 'ENEMY RAIDER DESTROYED', 8);
             }
             hit = true;
             break;
@@ -546,7 +568,7 @@
       let hitP = false;
       for (let a = state.apaches.length - 1; a >= 0; a--) {
         const heli = state.apaches[a];
-        if (!heli.crashing && Math.hypot(p.x - heli.x, p.y - heli.y) < 24) {
+        if (!heli.crashing && Math.hypot(p.x - heli.x, p.y - heli.y) < 26) {
           heli.hp = (heli.hp || 3) - p.dmg;
           addSparks(heli.x, heli.y, '#38bdf8', 8);
           if (heli.hp <= 0) {
@@ -560,12 +582,12 @@
       if (!hitP) {
         for (let c = state.droidCars.length - 1; c >= 0; c--) {
           const car = state.droidCars[c];
-          if (Math.hypot(p.x - car.x, p.y - car.y) < 24) {
+          if (Math.hypot(p.x - car.x, p.y - car.y) < 25) {
             car.hp = (car.hp || 2) - p.dmg;
             addSparks(car.x, car.y, '#38bdf8', 8);
             if (car.hp <= 0) {
               state.droidCars.splice(c, 1);
-              awardPoints(200, 'SYNDICATE CAR DESTROYED', 8);
+              awardPoints(200, 'ENEMY RAIDER DESTROYED', 8);
             }
             hitP = true;
             break;
@@ -594,22 +616,23 @@
     });
   }
 
-  // Full-sized green & blue enemy cars + occasional flashing police cruiser
+  // Paced spawning for full-sized green & blue enemy raider cars + occasional police cruiser
   function spawnDetroitTraffic(width, height, now) {
     const isSide = state.perspective === 'side-scroll';
 
-    if (state.droidCars.length < 3 && Math.random() < 0.025) {
+    if (state.droidCars.length < 2 && Math.random() < 0.018) {
       const isGreen = Math.random() < 0.5;
       state.droidCars.push({
-        x: isSide ? width + 48 : width * (0.26 + Math.floor(Math.random() * 3) * 0.24),
-        y: isSide ? height * (0.54 + Math.floor(Math.random() * 2) * 0.16) : -44,
-        bodyColor: isGreen ? '#16a34a' : '#2563eb',
-        stripeColor: isGreen ? '#bbf7d0' : '#bfdbfe',
-        hp: 2
+        x: isSide ? width + 52 : width * (0.25 + Math.floor(Math.random() * 3) * 0.25),
+        y: isSide ? height * (0.54 + Math.floor(Math.random() * 2) * 0.16) : -52,
+        bodyColor: isGreen ? '#15803d' : '#1d4ed8',
+        grilleColor: isGreen ? '#4ade80' : '#38bdf8',
+        hp: 2,
+        lastShotAt: now + 900
       });
     }
 
-    if (state.policeCars.length === 0 && now - state.lastPoliceSpawnAt > 9000) {
+    if (state.policeCars.length === 0 && now - state.lastPoliceSpawnAt > 9500) {
       state.lastPoliceSpawnAt = now;
       const goingUp = Math.random() < 0.5;
       state.policeCars.push({
@@ -621,43 +644,48 @@
     }
   }
 
-  // Spawn 2 detailed Apache war helicopters that sweep left <-> right overhead
   function ensureSweepingApaches(width, now) {
     const active = state.apaches.filter(function (a) { return !a.crashing; });
     if (active.length > 0) return;
 
     state.apaches = [
-      { x: width * 0.28, y: 32, vx: 1.9, hp: 3, maxHp: 3, rotor: 0, lastShotAt: now + 700, crashing: false, spin: 0 },
-      { x: width * 0.72, y: 46, vx: -1.9, hp: 3, maxHp: 3, rotor: 1.5, lastShotAt: now + 1300, crashing: false, spin: 0 }
+      { x: width * 0.28, y: 34, vx: 2.0, hp: 3, maxHp: 3, rotor: 0, lastShotAt: now + 700, crashing: false, spin: 0 },
+      { x: width * 0.72, y: 48, vx: -2.0, hp: 3, maxHp: 3, rotor: 1.5, lastShotAt: now + 1300, crashing: false, spin: 0 }
     ];
   }
 
-  function drawFullSizeCar(ctx, x, y, bodyColor, stripeColor, isSideScroll) {
+  // Full-size aggressive green & blue enemy raider cars (matching red chase car scale, with ram bumper & turret)
+  function drawEnemyRaiderCar(ctx, car, isSideScroll) {
     ctx.save();
-    ctx.translate(x, y);
+    ctx.translate(car.x, car.y);
     if (isSideScroll) ctx.rotate(-Math.PI / 2);
 
-    // Full-size tires
     ctx.fillStyle = '#090d16';
     ctx.fillRect(-16, -15, 5, 10);
     ctx.fillRect(11, -15, 5, 10);
     ctx.fillRect(-16, 6, 5, 10);
     ctx.fillRect(11, 6, 5, 10);
 
-    // Full-size chassis (same dimensions as regular enemy cars)
-    ctx.fillStyle = bodyColor;
-    ctx.strokeStyle = '#0f172a';
-    ctx.lineWidth = 1.5;
+    // Armored raider chassis (26x44)
+    ctx.fillStyle = car.bodyColor;
+    ctx.strokeStyle = '#ef4444';
+    ctx.lineWidth = 1.6;
     ctx.beginPath();
-    ctx.roundRect(-13, -22, 26, 44, 6);
+    ctx.roundRect(-13, -22, 26, 44, 5);
     ctx.fill();
     ctx.stroke();
 
-    // Racing hood stripe & windshield
-    ctx.fillStyle = stripeColor;
-    ctx.fillRect(-3, -20, 6, 40);
-    ctx.fillStyle = '#0f172a';
-    ctx.fillRect(-10, -9, 20, 11);
+    // Front ram bumper & glowing red weapon grille
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(-14, -24, 28, 5);
+    ctx.fillStyle = '#ef4444';
+    ctx.fillRect(-8, -22, 16, 3);
+
+    // Armored cabin & roof weapon pod
+    ctx.fillStyle = '#090d16';
+    ctx.fillRect(-10, -9, 20, 12);
+    ctx.fillStyle = car.grilleColor;
+    ctx.fillRect(-4, -5, 8, 5);
 
     ctx.restore();
   }
@@ -673,7 +701,6 @@
     ctx.fillRect(-16, 6, 5, 10);
     ctx.fillRect(11, 6, 5, 10);
 
-    // Black & white police cruiser body
     ctx.fillStyle = '#0f172a';
     ctx.beginPath();
     ctx.roundRect(-13, -22, 26, 44, 6);
@@ -682,7 +709,6 @@
     ctx.fillStyle = '#f8fafc';
     ctx.fillRect(-12, -8, 24, 18);
 
-    // Flashing red & blue lightbar on roof
     const flashRed = Math.floor(now / 120) % 2 === 0;
     ctx.fillStyle = flashRed ? '#ef4444' : '#3b82f6';
     ctx.fillRect(-9, -2, 8, 4);
@@ -692,16 +718,16 @@
     ctx.restore();
   }
 
-  // Full-layout Apache gunship sweeping left <-> right so propeller, tail boom & pods are clearly visible
+  // Scaled-up full-layout Apache helicopter sweeping left <-> right
   function drawDetailedApacheHelicopter(ctx, heli, now) {
     ctx.save();
     ctx.translate(heli.x, heli.y);
+    ctx.scale(1.3, 1.3);
     if (heli.crashing) ctx.rotate(heli.spin);
 
     const facingRight = heli.vx >= 0;
     if (!facingRight) ctx.scale(-1, 1);
 
-    // Tail boom & vertical stabilizer + spinning tail rotor
     ctx.fillStyle = '#7f1d1d';
     ctx.strokeStyle = '#fca5a5';
     ctx.lineWidth = 1.2;
@@ -722,7 +748,6 @@
     ctx.lineTo(-30, -3 + tailSpin);
     ctx.stroke();
 
-    // Main gunship fuselage
     ctx.fillStyle = '#b91c1c';
     ctx.strokeStyle = '#fef08a';
     ctx.lineWidth = 1.4;
@@ -731,19 +756,16 @@
     ctx.fill();
     ctx.stroke();
 
-    // Tandem cockpit canopy
     ctx.fillStyle = '#38bdf8';
     ctx.beginPath();
     ctx.ellipse(8, -1, 7, 3.8, -0.15, 0, Math.PI * 2);
     ctx.fill();
 
-    // Stub wing & Hydra rocket pod
     ctx.fillStyle = '#450a0a';
     ctx.fillRect(-4, 3, 12, 4);
     ctx.fillStyle = '#f97316';
     ctx.fillRect(-2, 7, 8, 3);
 
-    // Rotor mast & wide sweeping main propeller blades
     ctx.fillStyle = '#e2e8f0';
     ctx.fillRect(-1, -10, 3, 4);
     const bladeHalf = 28 * Math.abs(Math.cos(heli.rotor)) + 6;
@@ -758,6 +780,8 @@
   }
 
   function triggerCycleRescueWithLisaShield() {
+    const now = Date.now();
+    state.zokitoRescueGraceUntil = now + 2200;
     state.cycleRescueActive = true;
     state.cycleRescueTimer = 180;
     state.lisaShieldActive = true;
@@ -765,19 +789,22 @@
     activateKineticDome(6000);
     awardPoints(450, 'VOLT CYCLE RESCUE & LISA SHIELD', 20);
     postComms(
-      'VOLT CYCLE (MARROW RESCUE)',
-      'Volt Cycle picked Marcus up while nanobots rebuild the ' + '313 with Lisa\'s protective shield!'
+      'VOLT CYCLE (RESCUE)',
+      'Volt Cycle covered the flank with Lisa\'s shield—if your car blows before Zokito arrives, hop right onto the bike!'
     );
   }
 
   function renderDetroitLayer(ctx, width, height, playerRect, now) {
-    checkSecondaryCarShieldTransfer(now);
-
     const stageMode = getDetroitStageMode(state.detroitLap);
     const isSideScroll = stageMode === 'sidescroll';
     state.perspective = isSideScroll ? 'side-scroll' : 'top-down';
 
-    // Distinct visual styling per lap stage
+    const carPos = resolveLiveCarPosition(width, height, playerRect);
+    const px = carPos.x;
+    const py = carPos.y;
+
+    checkCarBlowUpAndMotorcyclePickup(now, px, py);
+
     if (stageMode === 'sidescroll') {
       const roadTop = height * 0.44;
       const roadBot = height * 0.86;
@@ -821,7 +848,6 @@
       ctx.setLineDash([]);
       ctx.restore();
     } else if (stageMode === 'circle') {
-      // Grand Circus orbital highway curve effect
       const curveShift = Math.sin(now * 0.0025) * 26;
       ctx.save();
       ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
@@ -839,11 +865,7 @@
     spawnDetroitTraffic(width, height, now);
     ensureSweepingApaches(width, now);
 
-    const carPos = resolveLiveCarPosition(width, height, playerRect);
-    const px = carPos.x;
-    const py = carPos.y;
-
-    if (isSideScroll) {
+    if (isSideScroll && now >= state.ridingMotorcycleUntil) {
       ctx.save();
       ctx.translate(px, py);
       ctx.fillStyle = '#1e293b';
@@ -858,20 +880,23 @@
       ctx.restore();
     }
 
-    // Sprite-based hologram motorcycles flanking the car to bait Apache fire
+    // Draw active ridden motorcycle if player took over after car blow-up
+    drawActiveRiddenMotorcycle(ctx, px, py, now, isSideScroll);
+
+    // Hologram motorcycle decoys further up ahead to draw enemy fire away from the player
     let leftHolo = null;
     let rightHolo = null;
     if (state.holoDecoysActive || state.cycleRescueActive) {
-      const scoutX = isSideScroll ? Math.max(36, px + 44) : Math.max(46, Math.min(width - 46, px + Math.sin(state.helixPhase * 1.4) * 16));
-      const scoutY = isSideScroll ? py : Math.max(54, py - 66);
-      const lx = isSideScroll ? scoutX : Math.max(36, Math.min(width - 36, scoutX - 48));
-      const ly = isSideScroll ? Math.max(height * 0.48, Math.min(height * 0.82, scoutY - 26)) : scoutY;
-      const rx = isSideScroll ? scoutX : Math.max(36, Math.min(width - 36, scoutX + 48));
-      const ry = isSideScroll ? Math.max(height * 0.48, Math.min(height * 0.82, scoutY + 26)) : scoutY;
+      const scoutX = isSideScroll ? Math.min(width - 42, px + 88) : Math.max(46, Math.min(width - 46, px + Math.sin(state.helixPhase * 1.4) * 18));
+      const scoutY = isSideScroll ? py : Math.max(66, py - 104);
+      const lx = isSideScroll ? scoutX : Math.max(36, Math.min(width - 36, scoutX - 54));
+      const ly = isSideScroll ? Math.max(height * 0.48, Math.min(height * 0.82, scoutY - 30)) : scoutY;
+      const rx = isSideScroll ? scoutX : Math.max(36, Math.min(width - 36, scoutX + 54));
+      const ry = isSideScroll ? Math.max(height * 0.48, Math.min(height * 0.82, scoutY + 30)) : scoutY;
       leftHolo = { x: lx, y: ly };
       rightHolo = { x: rx, y: ry };
-      drawSpriteHologramMotorcycle(ctx, lx, ly, now, -1, isSideScroll);
-      drawSpriteHologramMotorcycle(ctx, rx, ry, now, 1, isSideScroll);
+      drawGhostMotorcycleDecoy(ctx, lx, ly, now, -1, isSideScroll);
+      drawGhostMotorcycleDecoy(ctx, rx, ry, now, 1, isSideScroll);
     }
 
     if (state.cycleRescueTimer > 0) {
@@ -911,13 +936,27 @@
       if (orb.y > height + 40 || orb.x < -40) state.orbs.splice(i, 1);
     }
 
-    // Full-sized green & blue raider cars
+    // Full-sized green & blue enemy raider cars that shoot at the player
     for (let i = state.droidCars.length - 1; i >= 0; i--) {
       const car = state.droidCars[i];
-      if (!isSideScroll) car.y += 4.2;
-      else car.x -= 5.2;
+      if (!isSideScroll) car.y += 3.6;
+      else car.x -= 4.6;
 
-      drawFullSizeCar(ctx, car.x, car.y, car.bodyColor, car.stripeColor, isSideScroll);
+      if (now - car.lastShotAt > 2100 && car.y > 10 && car.y < height - 40) {
+        car.lastShotAt = now;
+        const aimX = leftHolo && Math.random() < 0.35 ? leftHolo.x : px;
+        const aimY = leftHolo && Math.random() < 0.35 ? leftHolo.y : py;
+        const ang = Math.atan2(aimY - car.y, aimX - car.x);
+        state.enemyShots.push({
+          x: car.x,
+          y: car.y + (isSideScroll ? 0 : 18),
+          vx: Math.cos(ang) * 3.5,
+          vy: Math.sin(ang) * 3.5,
+          color: car.grilleColor
+        });
+      }
+
+      drawEnemyRaiderCar(ctx, car, isSideScroll);
 
       if (Math.hypot(car.x - px, car.y - py) < 28 && now < state.domeUntil) {
         state.kineticEnergy = Math.min(100, state.kineticEnergy + 20);
@@ -928,7 +967,7 @@
       if (car.y > height + 50 || car.x < -50) state.droidCars.splice(i, 1);
     }
 
-    // Occasional police cruisers with flashing lights driving up/down
+    // Occasional police cruisers with flashing lights
     for (let pIdx = state.policeCars.length - 1; pIdx >= 0; pIdx--) {
       const pc = state.policeCars[pIdx];
       pc.x += pc.vx;
@@ -939,7 +978,7 @@
       }
     }
 
-    // Two detailed Apache helicopters sweeping left <-> right and shooting down
+    // Two scaled-up full-layout Apache gunships sweeping left <-> right
     for (let i = state.apaches.length - 1; i >= 0; i--) {
       const heli = state.apaches[i];
       heli.rotor += 0.45;
@@ -950,13 +989,13 @@
         heli.spin += 0.26;
         if (Math.random() < 0.6) addSparks(heli.x, heli.y, '#94a3b8', 2);
         drawDetailedApacheHelicopter(ctx, heli, now);
-        if (heli.y > height + 40) state.apaches.splice(i, 1);
+        if (heli.y > height + 50) state.apaches.splice(i, 1);
         continue;
       }
 
       heli.x += heli.vx;
-      if (heli.x < 46 || heli.x > width - 46) heli.vx *= -1;
-      heli.y = (i === 0 ? 30 : 46) + Math.sin(now * 0.004 + i) * 3;
+      if (heli.x < 56 || heli.x > width - 56) heli.vx *= -1;
+      heli.y = (i === 0 ? 34 : 50) + Math.sin(now * 0.004 + i) * 3;
 
       if (now - heli.lastShotAt > 1700) {
         heli.lastShotAt = now;
@@ -964,11 +1003,12 @@
         const aimX = decoy ? decoy.x : px;
         const aimY = decoy ? decoy.y : py;
         const ang = Math.atan2(aimY - heli.y, aimX - heli.x);
-        state.apacheShots.push({
+        state.enemyShots.push({
           x: heli.x,
-          y: heli.y + 8,
+          y: heli.y + 10,
           vx: Math.cos(ang) * 3.6,
           vy: Math.sin(ang) * 3.6,
+          color: '#ef4444',
           baited: Boolean(decoy)
         });
       }
@@ -976,16 +1016,16 @@
       drawDetailedApacheHelicopter(ctx, heli, now);
     }
 
-    // Step & draw Apache shots (absorbed by kinetic dome or decoyed by hologram cycles)
-    for (let s = state.apacheShots.length - 1; s >= 0; s--) {
-      const shot = state.apacheShots[s];
+    // Enemy shots from Apaches & green/blue raider cars (absorbed by kinetic dome)
+    for (let s = state.enemyShots.length - 1; s >= 0; s--) {
+      const shot = state.enemyShots[s];
       shot.x += shot.vx;
       shot.y += shot.vy;
 
       if (shot.baited && leftHolo && rightHolo) {
         if (Math.hypot(shot.x - leftHolo.x, shot.y - leftHolo.y) < 18 || Math.hypot(shot.x - rightHolo.x, shot.y - rightHolo.y) < 18) {
           addSparks(shot.x, shot.y, '#38bdf8', 6);
-          state.apacheShots.splice(s, 1);
+          state.enemyShots.splice(s, 1);
           continue;
         }
       }
@@ -997,18 +1037,18 @@
         } else {
           addSparks(shot.x, shot.y, '#ef4444', 8);
         }
-        state.apacheShots.splice(s, 1);
+        state.enemyShots.splice(s, 1);
         continue;
       }
 
       ctx.save();
-      ctx.fillStyle = shot.baited ? '#38bdf8' : '#ef4444';
+      ctx.fillStyle = shot.color || '#ef4444';
       ctx.beginPath();
       ctx.arc(shot.x, shot.y, 3.6, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
 
-      if (shot.y > height + 20 || shot.x < 0 || shot.x > width) state.apacheShots.splice(s, 1);
+      if (shot.y > height + 20 || shot.x < 0 || shot.x > width) state.enemyShots.splice(s, 1);
     }
 
     drawKineticDomeAndWeapons(ctx, width, height, px, py, now);
@@ -1155,22 +1195,22 @@
           const ex = typeof e.x === 'number' ? e.x : typeof e.cx === 'number' ? e.cx : null;
           const ey = typeof e.y === 'number' ? e.y : typeof e.cy === 'number' ? e.cy : null;
           if (ex === null || ey === null) continue;
-          if (Math.abs(ex - beamX) < 36 && ey <= beamBotY && ey >= beamTopY - 24) {
+          if (Math.abs(ex - beamX) < 38 && ey <= beamBotY && ey >= beamTopY - 24) {
             addSparks(ex, ey, '#fde047', 10);
             if (typeof e.hp === 'number') {
-              e.hp -= 25;
+              e.hp -= 35;
               if (e.hp <= 0) {
                 e.hp = 0;
                 e.alive = false;
                 e.destroyed = true;
                 arr.splice(j, 1);
-                awardPoints(300, 'FLEET RAIDER DESTROYED', 12);
+                awardPoints(350, 'FLEET BOSS / RAIDER DESTROYED', 15);
               }
             } else {
               e.alive = false;
               e.destroyed = true;
               arr.splice(j, 1);
-              awardPoints(300, 'FLEET RAIDER DESTROYED', 12);
+              awardPoints(350, 'FLEET BOSS / RAIDER DESTROYED', 15);
             }
           }
         }
@@ -1331,11 +1371,6 @@
         if (lbl.indexOf('fire') !== -1 || lbl.indexOf('missile') !== -1 || lbl.indexOf('seeker') !== -1 || lbl.indexOf('volt') !== -1 || lbl.indexOf('shockwave') !== -1) {
           fireKineticMissilesAndProjectiles();
         }
-        if (lbl.indexOf('restart') !== -1) {
-          state.secondaryCarActive = true;
-          state.lisaShieldActive = true;
-          activateKineticDome(6500);
-        }
       }
 
       if (state.activeSector === 'fleet') {
@@ -1401,13 +1436,15 @@
         ? 'SIDE-BRAWLER FLEET'
         : state.activeSector === 'wakan'
           ? 'SIDE-SCROLL TRENCH'
-          : stageMode === 'sidescroll'
-            ? 'SIDE-SCROLL FREEWAY'
-            : stageMode === 'circle'
-              ? 'GRAND CIRCUS LOOP'
-              : stageMode === 'freeway'
-                ? 'I-75 FISHER FREEWAY'
-                : 'TOP-DOWN WOODWARD';
+          : now < state.ridingMotorcycleUntil
+            ? '313 BIKE RIDE'
+            : stageMode === 'sidescroll'
+              ? 'SIDE-SCROLL FREEWAY'
+              : stageMode === 'circle'
+                ? 'GRAND CIRCUS LOOP'
+                : stageMode === 'freeway'
+                  ? 'I-75 FISHER FREEWAY'
+                  : 'TOP-DOWN WOODWARD';
     const progressLabel =
       state.activeSector === 'detroit'
         ? `LAP ${state.detroitLap}/${CONFIG.detroit.totalLaps}`
@@ -1433,7 +1470,7 @@
   }
 
   window.RFLCampaigns = {
-    version: '2.6',
+    version: '2.7',
     config: CONFIG,
     comms: COMMS,
     bossIntros: BOSS_INTROS,
@@ -1445,6 +1482,7 @@
     triggerWomenTrinitySurge,
     activateKineticDome,
     fireKineticMissilesAndProjectiles,
+    engageMotorcyclePickupMode,
     triggerAminaShipRescue,
     triggerWakanWingmanSalvo,
     triggerCycleRescueWithLisaShield,
@@ -1462,7 +1500,7 @@
       state.activeSector = sector;
       state.orbs = [];
       state.apaches = [];
-      state.apacheShots = [];
+      state.enemyShots = [];
       state.droidCars = [];
       state.policeCars = [];
       state.brawlerEnemies = [];
