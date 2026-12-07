@@ -363,7 +363,7 @@
         hull: "#1c1917",
         trim: "#eab308",
         core: "#38bdf8",
-        banter: "Amina Zazzau (Orbit): 'Chrono-Lock's flagship is locking onto the relay—form unified aura with Flagship and Zokito!'"
+        banter: "Amina Zazzau (Orbit): 'Chrono-Lock's flagship is locking onto the relay—form unified aura with Mother Luetta and Xochitl!'"
       },
       {
         id: "prism_ghost",
@@ -373,7 +373,7 @@
         hull: "#0f172a",
         trim: "#e2e8f0",
         core: "#38bdf8",
-        banter: "Zokito (Orbit): 'Prism-Ghost is refracting off scanners—trigger 3-Ship Surge for the United Bloodline Beam!'"
+        banter: "Xochitl (Orbit): 'Prism-Ghost is refracting off scanners—trigger Women's 3-Ship Trinity Surge for the Bloodline Beam!'"
       },
       {
         id: "dread_harmonic",
@@ -383,7 +383,7 @@
         hull: "#1e0936",
         trim: "#c084fc",
         core: "#f43f5e",
-        banter: "Mother Luetta (Comms): 'Dread Harmonic brought the full siege fleet—channel the Ancestral Bloodline Beam!'"
+        banter: "Mother Luetta (Comms): 'Dread Harmonic brought the full siege fleet—channel the United Women's Bloodline Beam!'"
       }
     ]
   };
@@ -523,6 +523,36 @@
     );
   }
 
+  function detectActiveArcadeSector() {
+    if (isBrawlerPageContext()) return null;
+    const bodyTxt = (document.body && document.body.innerText ? document.body.innerText : "").toLowerCase();
+    if (bodyTxt.indexOf("woodward avenue") !== -1 || bodyTxt.indexOf("detroit '313") !== -1 || bodyTxt.indexOf("supersonic pursuit") !== -1) {
+      return "detroit";
+    }
+    if (bodyTxt.indexOf("wakan trench") !== -1 || bodyTxt.indexOf("abyssal drill") !== -1) {
+      return "wakan";
+    }
+    if (bodyTxt.indexOf("crimson star cluster") !== -1 || bodyTxt.indexOf("orbital relay") !== -1 || bodyTxt.indexOf("sos defense") !== -1) {
+      return "fleet";
+    }
+    return null;
+  }
+
+  function getActiveGameCanvas() {
+    const sky = document.getElementById("skyCanvas");
+    if (sky && sky.width > 120 && sky.height > 120) return sky;
+    const canvases = Array.from(document.querySelectorAll("canvas")).filter(function (c) {
+      return (
+        c.id !== "rfl-fleet-surge-canvas" &&
+        c.id !== "rfl-sector-tactical-canvas" &&
+        c.width > 120 &&
+        c.height > 120 &&
+        c.offsetParent !== null
+      );
+    });
+    return canvases[canvases.length - 1] || null;
+  }
+
   function removeFleetSurgeOverlayIfAny() {
     const existing = document.getElementById("rfl-fleet-surge-canvas");
     if (existing && existing.parentElement) existing.parentElement.removeChild(existing);
@@ -554,7 +584,7 @@
   const fleetSurgeState = {
     active: false,
     startedAt: 0,
-    durationMs: 3600,
+    durationMs: 4200,
     shipCenterXRatio: 0.5,
     targetCenterXRatio: 0.5,
     shipYRatio: 0.72,
@@ -598,7 +628,7 @@
       }
 
       const t0 = rflBridgeAudioCtx.currentTime;
-      const dur = Math.max(0.6, Number(durationSec || 3.2));
+      const dur = Math.max(0.6, Number(durationSec || 3.6));
       const noise = rflBridgeAudioCtx.createBufferSource();
       noise.buffer = rflBridgeNoiseBuf;
       noise.loop = true;
@@ -625,21 +655,252 @@
 
   function nudgeFleetShipPosition(deltaRatio) {
     fleetTargetBankOffsetPx = Math.max(
-      -135,
-      Math.min(135, fleetTargetBankOffsetPx + deltaRatio * 300)
+      -120,
+      Math.min(120, fleetTargetBankOffsetPx + deltaRatio * 260)
     );
     if (typeof fleetSurgeState.liveMiddleShipX === "number") {
       fleetSurgeState.liveMiddleShipX = Math.max(
         36,
-        Math.min(364, fleetSurgeState.liveMiddleShipX + deltaRatio * 300)
+        Math.min(364, fleetSurgeState.liveMiddleShipX + deltaRatio * 260)
       );
     }
     fleetSurgeState.targetCenterXRatio = Math.max(
       0.15,
-      Math.min(0.85, 0.5 + fleetTargetBankOffsetPx / 400)
+      Math.min(0.85, 0.5 + fleetTargetBankOffsetPx / 360)
     );
   }
 
+  // --- RESTORED APACHE GUNSHIPS, MOTORCYCLE HOLOGRAMS & ESCORT WINGMEN LAYER ---
+  function drawApacheHelicopter(ctx, x, y, scale, rotorAngle, spotlightOn) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+
+    if (spotlightOn) {
+      const cone = ctx.createLinearGradient(0, 8, 0, 120);
+      cone.addColorStop(0, "rgba(254, 240, 138, 0.36)");
+      cone.addColorStop(1, "rgba(254, 240, 138, 0)");
+      ctx.fillStyle = cone;
+      ctx.beginPath();
+      ctx.moveTo(-6, 8);
+      ctx.lineTo(6, 8);
+      ctx.lineTo(34, 120);
+      ctx.lineTo(-34, 120);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Tail boom & stabilizer
+    ctx.fillStyle = "#1e293b";
+    ctx.strokeStyle = "#f97316";
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(-4, -10);
+    ctx.lineTo(4, -10);
+    ctx.lineTo(2, -34);
+    ctx.lineTo(-2, -34);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Stub weapon wings + missile pods
+    ctx.fillStyle = "#0f172a";
+    ctx.fillRect(-24, -3, 48, 6);
+    ctx.fillStyle = "#ef4444";
+    ctx.fillRect(-22, -5, 4, 9);
+    ctx.fillRect(18, -5, 4, 9);
+
+    // Armored fuselage
+    ctx.fillStyle = "#090d16";
+    ctx.strokeStyle = "#fb923c";
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.ellipse(0, 2, 9, 17, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Cockpit canopy
+    ctx.fillStyle = "#38bdf8";
+    ctx.beginPath();
+    ctx.ellipse(0, 8, 5.5, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Spinning main rotor disc & blades
+    ctx.strokeStyle = "rgba(226, 232, 240, 0.35)";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.arc(0, 0, 30, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = "#f8fafc";
+    ctx.lineWidth = 2.2;
+    for (let b = 0; b < 4; b++) {
+      const a = rotorAngle + (b * Math.PI) / 2;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(Math.cos(a) * 30, Math.sin(a) * 30);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  function drawMotorcycleHologram(ctx, x, y, pulse) {
+    ctx.save();
+    ctx.translate(x, y);
+    const glow = ctx.createRadialGradient(0, 0, 2, 0, 0, 24);
+    glow.addColorStop(0, "rgba(56, 189, 248, 0.65)");
+    glow.addColorStop(1, "transparent");
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(0, 0, 24, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Light trail
+    ctx.strokeStyle = "rgba(125, 211, 252, " + (0.45 + 0.35 * pulse).toFixed(2) + ")";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(0, 12);
+    ctx.lineTo(0, 44);
+    ctx.stroke();
+
+    // Hologram cycle chassis
+    ctx.fillStyle = "rgba(14, 165, 233, 0.85)";
+    ctx.strokeStyle = "#e0f2fe";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(0, -14);
+    ctx.lineTo(7, 6);
+    ctx.lineTo(0, 12);
+    ctx.lineTo(-7, 6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function renderSectorTacticalOverlay() {
+    const sector = detectActiveArcadeSector();
+    const targetCanvas = getActiveGameCanvas();
+    let layer = document.getElementById("rfl-sector-tactical-canvas");
+
+    if (!sector || !targetCanvas) {
+      if (layer && layer.parentElement) layer.parentElement.removeChild(layer);
+      requestAnimationFrame(renderSectorTacticalOverlay);
+      return;
+    }
+
+    const rect = targetCanvas.getBoundingClientRect();
+    if (rect.width < 80 || rect.height < 80) {
+      requestAnimationFrame(renderSectorTacticalOverlay);
+      return;
+    }
+
+    if (!layer) {
+      layer = document.createElement("canvas");
+      layer.id = "rfl-sector-tactical-canvas";
+      layer.style.cssText = "position:fixed;pointer-events:none;z-index:9994";
+      document.body.appendChild(layer);
+    }
+
+    layer.style.left = rect.left + "px";
+    layer.style.top = rect.top + "px";
+    layer.style.width = rect.width + "px";
+    layer.style.height = rect.height + "px";
+
+    const w = Math.round(rect.width);
+    const h = Math.round(rect.height);
+    if (layer.width !== w || layer.height !== h) {
+      layer.width = w;
+      layer.height = h;
+    }
+
+    const ctx = layer.getContext("2d");
+    ctx.clearRect(0, 0, w, h);
+    const now = Date.now();
+    const t = now * 0.001;
+    const pulse = 0.5 + 0.5 * Math.sin(now * 0.012);
+
+    if (sector === "detroit") {
+      // Twin Pursuit Apache Gunships patrolling upper Woodward airspace
+      const h1x = w * 0.28 + Math.sin(t * 1.4) * (w * 0.14);
+      const h1y = h * 0.22 + Math.cos(t * 1.9) * 14;
+      const h2x = w * 0.72 + Math.cos(t * 1.3) * (w * 0.14);
+      const h2y = h * 0.27 + Math.sin(t * 1.7) * 14;
+
+      drawApacheHelicopter(ctx, h1x, h1y, 0.92, now * 0.045, true);
+      drawApacheHelicopter(ctx, h2x, h2y, 0.88, -now * 0.045, true);
+
+      // Left & Right Lane-Clearing Motorcycle Holograms flanking Marcus Prime '313
+      const playerY = h * 0.76;
+      drawMotorcycleHologram(ctx, w * 0.24, playerY + Math.sin(t * 4) * 5, pulse);
+      drawMotorcycleHologram(ctx, w * 0.76, playerY - Math.sin(t * 4) * 5, pulse);
+    } else if (sector === "wakan") {
+      // Flanking Trench Escort Drones + Active Sonar Sweep
+      const e1x = w * 0.22;
+      const e1y = h * 0.68 + Math.sin(t * 2.2) * 8;
+      const e2x = w * 0.78;
+      const e2y = h * 0.68 - Math.sin(t * 2.2) * 8;
+
+      [
+        { x: e1x, y: e1y, lbl: "SONAR WING L" },
+        { x: e2x, y: e2y, lbl: "SONAR WING R" }
+      ].forEach(function (sub) {
+        ctx.save();
+        ctx.fillStyle = "#042f2e";
+        ctx.strokeStyle = "#2dd4bf";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(sub.x, sub.y, 18, 8, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#99f6e4";
+        ctx.font = "800 8px system-ui,sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(sub.lbl, sub.x, sub.y + 18);
+        ctx.restore();
+      });
+
+      if (now < marcusShieldState.sonarPulseUntil) {
+        const ringR = ((now % 900) / 900) * (w * 0.48);
+        ctx.save();
+        ctx.strokeStyle = "rgba(45, 212, 191, " + (1 - ringR / (w * 0.48)).toFixed(2) + ")";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(w * 0.5, h * 0.66, ringR, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+    } else if (sector === "fleet" && !fleetSurgeState.active) {
+      // Standard Flanking Wingmen (Zokito & Amina Zazzau) when 3-Ship Surge isn't overriding
+      const baseY = h * 0.72;
+      const wingSpread = Math.min(92, w * 0.27);
+      [
+        { dx: -wingSpread, color: "#38bdf8", name: "ZOKITO" },
+        { dx: wingSpread, color: "#f43f5e", name: "AMINA" }
+      ].forEach(function (wShip, idx) {
+        const sx = w * 0.5 + fleetLiveBankOffsetPx + wShip.dx;
+        const sy = baseY + 14 + Math.sin(t * 3 + idx) * 4;
+        ctx.save();
+        ctx.fillStyle = "#0f172a";
+        ctx.strokeStyle = wShip.color;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy - 14);
+        ctx.lineTo(sx + 13, sy + 11);
+        ctx.lineTo(sx, sy + 6);
+        ctx.lineTo(sx - 13, sy + 11);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      });
+    }
+
+    requestAnimationFrame(renderSectorTacticalOverlay);
+  }
+
+  // --- RESTORED UNITED VANGUARD WOMEN'S 3-SHIP TRINITY SURGE ---
   function renderFleet3ShipSurgeOverlay() {
     if (isBrawlerPageContext() || !fleetSurgeState.active) {
       fleetSurgeState.active = false;
@@ -654,23 +915,26 @@
       return;
     }
 
-    const canvases = Array.from(document.querySelectorAll("canvas")).filter(function (c) {
-      return c.id !== "rfl-fleet-surge-canvas" && c.width > 120 && c.height > 120;
-    });
-    const targetCanvas = canvases[canvases.length - 1];
-    if (!targetCanvas || !targetCanvas.parentElement) return;
+    const targetCanvas = getActiveGameCanvas();
+    if (!targetCanvas) return;
+    const rect = targetCanvas.getBoundingClientRect();
+    if (rect.width < 80 || rect.height < 80) return;
 
     let overlay = document.getElementById("rfl-fleet-surge-canvas");
     if (!overlay) {
       overlay = document.createElement("canvas");
       overlay.id = "rfl-fleet-surge-canvas";
-      overlay.style.cssText =
-        "position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:9996";
-      targetCanvas.parentElement.appendChild(overlay);
+      overlay.style.cssText = "position:fixed;pointer-events:none;z-index:9996";
+      document.body.appendChild(overlay);
     }
 
-    const vw = window.innerWidth || 400;
-    const vh = window.innerHeight || 700;
+    overlay.style.left = rect.left + "px";
+    overlay.style.top = rect.top + "px";
+    overlay.style.width = rect.width + "px";
+    overlay.style.height = rect.height + "px";
+
+    const vw = Math.round(rect.width);
+    const vh = Math.round(rect.height);
     if (overlay.width !== vw || overlay.height !== vh) {
       overlay.width = vw;
       overlay.height = vh;
@@ -680,64 +944,90 @@
     octx.clearRect(0, 0, vw, vh);
 
     fleetLiveBankOffsetPx += (fleetTargetBankOffsetPx - fleetLiveBankOffsetPx) * 0.22;
-    const centerX = vw * 0.5 + fleetLiveBankOffsetPx;
-    const baseY = vh * 0.64;
-    const spread = Math.min(115, vw * 0.26);
-    const pulse = 0.78 + 0.22 * Math.sin(Date.now() * 0.02);
+    const centerX = Math.max(55, Math.min(vw - 55, vw * 0.5 + fleetLiveBankOffsetPx));
+    const baseY = vh * 0.70;
+    const spread = Math.min(96, vw * 0.28);
+    const pulse = 0.8 + 0.2 * Math.sin(Date.now() * 0.025);
+    const topTargetY = vh * 0.14;
 
-    const wingOffsets = [
-      { dx: -spread, dy: 24, label: "ZOKITO", color: "#38bdf8" },
-      { dx: 0, dy: 0, label: "FLAGSHIP", color: "#fbbf24" },
-      { dx: spread, dy: 24, label: "AMINA ZAZZAU", color: "#f43f5e" }
+    const womenTriad = [
+      { dx: -spread, dy: 20, label: "AMINA ZAZZAU", color: "#f43f5e", beam: "rgba(244, 63, 94, 0.78)" },
+      { dx: 0, dy: 0, label: "MOTHER LUETTA", color: "#fbbf24", beam: "rgba(251, 191, 36, 0.88)" },
+      { dx: spread, dy: 20, label: "XOCHITL", color: "#fb7185", beam: "rgba(251, 113, 133, 0.78)" }
     ];
 
-    const topTargetY = vh * 0.16;
-    const beamGrad = octx.createLinearGradient(centerX, baseY - 12, centerX, topTargetY);
-    beamGrad.addColorStop(0, "rgba(251, 191, 36, 0.75)");
-    beamGrad.addColorStop(0.5, "rgba(244, 63, 94, 0.68)");
-    beamGrad.addColorStop(1, "rgba(56, 189, 248, 0.15)");
-
     octx.save();
-    octx.fillStyle = beamGrad;
+
+    // Central United Bloodline Trinity Mega-Beam
+    const megaGrad = octx.createLinearGradient(centerX, baseY - 14, centerX, topTargetY);
+    megaGrad.addColorStop(0, "rgba(254, 240, 138, 0.92)");
+    megaGrad.addColorStop(0.45, "rgba(244, 63, 94, 0.82)");
+    megaGrad.addColorStop(1, "rgba(251, 191, 36, 0.18)");
+
+    octx.fillStyle = megaGrad;
     octx.beginPath();
-    octx.moveTo(centerX - 18 * pulse, baseY - 12);
-    octx.lineTo(centerX + 18 * pulse, baseY - 12);
-    octx.lineTo(centerX + 34 * pulse, topTargetY);
-    octx.lineTo(centerX - 34 * pulse, topTargetY);
+    octx.moveTo(centerX - 16 * pulse, baseY - 12);
+    octx.lineTo(centerX + 16 * pulse, baseY - 12);
+    octx.lineTo(centerX + 36 * pulse, topTargetY);
+    octx.lineTo(centerX - 36 * pulse, topTargetY);
     octx.closePath();
     octx.fill();
 
-    wingOffsets.forEach(function (w) {
+    // Converging wing beams + 3 Vanguard Women Ships
+    womenTriad.forEach(function (w) {
       const sx = centerX + w.dx;
       const sy = baseY + w.dy;
 
-      const aura = octx.createRadialGradient(sx, sy, 4, sx, sy, 42);
-      aura.addColorStop(0, w.color + "88");
+      // Converging wing laser into apex
+      octx.strokeStyle = w.beam;
+      octx.lineWidth = w.dx === 0 ? 7 * pulse : 4.5 * pulse;
+      octx.beginPath();
+      octx.moveTo(sx, sy - 16);
+      octx.lineTo(centerX, topTargetY + 12);
+      octx.stroke();
+
+      // Golden-rose resonance aura
+      const aura = octx.createRadialGradient(sx, sy, 4, sx, sy, 38);
+      aura.addColorStop(0, w.color + "99");
       aura.addColorStop(1, "transparent");
       octx.fillStyle = aura;
       octx.beginPath();
-      octx.arc(sx, sy, 42, 0, Math.PI * 2);
+      octx.arc(sx, sy, 38, 0, Math.PI * 2);
       octx.fill();
 
+      // Ship silhouette
       octx.fillStyle = "#0f172a";
       octx.strokeStyle = w.color;
-      octx.lineWidth = 2.5;
+      octx.lineWidth = 2.4;
       octx.beginPath();
-      octx.moveTo(sx, sy - 22);
-      octx.lineTo(sx + 20, sy + 16);
-      octx.lineTo(sx, sy + 9);
-      octx.lineTo(sx - 20, sy + 16);
+      octx.moveTo(sx, sy - 20);
+      octx.lineTo(sx + 18, sy + 14);
+      octx.lineTo(sx, sy + 8);
+      octx.lineTo(sx - 18, sy + 14);
       octx.closePath();
       octx.fill();
       octx.stroke();
 
       octx.fillStyle = "#fef08a";
-      octx.font = "800 9px system-ui, -apple-system, sans-serif";
+      octx.font = "800 8.5px system-ui, -apple-system, sans-serif";
       octx.textAlign = "center";
-      octx.fillText(w.label, sx, sy + 30);
+      octx.fillText(w.label, sx, sy + 27);
     });
-    octx.restore();
 
+    // Top banner badge inside canvas
+    octx.fillStyle = "rgba(9, 13, 22, 0.86)";
+    octx.beginPath();
+    octx.roundRect(vw * 0.5 - 128, 10, 256, 22, 8);
+    octx.fill();
+    octx.strokeStyle = "#fbbf24";
+    octx.lineWidth = 1.4;
+    octx.stroke();
+    octx.fillStyle = "#fde047";
+    octx.font = "900 10px system-ui, sans-serif";
+    octx.textAlign = "center";
+    octx.fillText("✨ WOMEN'S 3-SHIP TRINITY SURGE ACTIVE", vw * 0.5, 24);
+
+    octx.restore();
     requestAnimationFrame(renderFleet3ShipSurgeOverlay);
   }
 
@@ -750,14 +1040,14 @@
     const opts = options || {};
     fleetSurgeState.active = true;
     fleetSurgeState.startedAt = now;
-    fleetSurgeState.durationMs = typeof opts.durationMs === "number" ? opts.durationMs : 3600;
+    fleetSurgeState.durationMs = typeof opts.durationMs === "number" ? opts.durationMs : 4200;
     fleetSurgeState.knockbackApplied = false;
     fleetSurgeState.lastNativeFireAt = 0;
     marcusShieldState.aegisUntil = Math.max(marcusShieldState.aegisUntil, now + fleetSurgeState.durationMs);
 
     playDynamicSurgeNoiseRoar(fleetSurgeState.durationMs / 1000);
     injectSlickBanterIntoWalkieBox(
-      "Amina Zazzau, Zokito & Xochitl (Orbit): '3-SHIP UNIFIED AURA LOCKED! Firing United Vanguard Women's Bloodline Beam!'"
+      "Amina Zazzau, Mother Luetta & Xochitl (Orbit): 'WOMEN'S 3-SHIP TRINITY SURGE LOCKED! Firing United Vanguard Women's Bloodline Beam!'"
     );
 
     if (window.RFLGameTweaks) {
@@ -1847,7 +2137,8 @@
           label.indexOf("3-ship surge") !== -1 ||
           label.indexOf("companion surge") !== -1 ||
           label.indexOf("matriarch surge") !== -1 ||
-          label.indexOf("bloodline beam") !== -1
+          label.indexOf("bloodline beam") !== -1 ||
+          label.indexOf("women") !== -1
         ) {
           if (!isBrawlerPageContext()) triggerFleet3ShipSurge();
         }
@@ -2422,7 +2713,7 @@
         { key: "wakanTier", sector: "wakan", title: "Wakan Sub • Trench Rig", sub: "Tier " + up.wakanTier + "/6 • True Helix Sub Active", cur: up.wakanTier, max: 6, ptsCost: cWakan.pts, oreCost: cWakan.ore },
         { key: "fleetTier", sector: "fleet", title: "Vanguard Starfleet Wing", sub: "Tier " + up.fleetTier + "/6 • True Helix Flagship Active", cur: up.fleetTier, max: 6, ptsCost: cFleet.pts, oreCost: cFleet.ore },
         { key: "nanobotSlots", sector: null, title: "Repair Nanobot Capacity", sub: "Active emergency hull charges: " + up.nanobotSlots + " / 5", cur: up.nanobotSlots, max: 5, ptsCost: 15000, oreCost: 800 },
-        { key: "trinitySpeed", sector: null, title: "Trinity & 3-Ship Surge Calibration", sub: "Convergence charge multiplier: Level " + up.trinitySpeed + " / 3", cur: up.trinitySpeed, max: 3, ptsCost: 30000, oreCost: 1500 }
+        { key: "trinitySpeed", sector: null, title: "Trinity & Women's 3-Ship Surge Calibration", sub: "Convergence charge multiplier: Level " + up.trinitySpeed + " / 3", cur: up.trinitySpeed, max: 3, ptsCost: 30000, oreCost: 1500 }
       ];
 
       items.forEach(function (item) {
@@ -2705,6 +2996,7 @@
     applyBrawlerLayoutPolish();
     installBridgeWalkieTalkieGuard();
     installDetroitAndShieldListeners();
+    renderSectorTacticalOverlay();
   }
 
   if (document.readyState === "loading") {
@@ -2722,7 +3014,7 @@
 
   window.navigateHubRoute = navigateHubRoute;
   window.RFLBridge = {
-    version: "3.41.0",
+    version: "3.42.0",
     tweaks: window.RFLGameTweaks || null,
     getRootPrefix: getRootPrefix,
     navigate: navigateHubRoute,
@@ -2749,6 +3041,7 @@
     triggerShield: triggerMarcusShield,
     triggerTurbo: triggerTurboBoost,
     triggerFleetSurge: triggerFleet3ShipSurge,
+    triggerWomensTrinitySurge: triggerFleet3ShipSurge,
     nudgeFleetShip: nudgeFleetShipPosition,
     triggerTrinityVortex: triggerTrinityVortexSurge,
     triggerJuracanVortex: triggerJuracanVortexBuildup,
@@ -2779,12 +3072,12 @@
     drawCraft: drawCraft
   };
 
-  // --- LOADER SNIPPET 1: GAME TWEAK BRIDGE (rfl-game-tweaks.js v4.9.18) ---
+  // --- LOADER SNIPPET 1: GAME TWEAK BRIDGE (rfl-game-tweaks.js v4.9.19) ---
   (function loadRFLGameTweaks() {
     if (document.getElementById("rfl-game-tweaks-script")) return;
     const s = document.createElement("script");
     s.id = "rfl-game-tweaks-script";
-    s.src = getRootPrefix() + "rfl-game-tweaks.js?v=4.9.18";
+    s.src = getRootPrefix() + "rfl-game-tweaks.js?v=4.9.19";
     s.defer = true;
     s.onload = function () {
       if (window.RFLGameTweaks && window.RFLBridge) {
@@ -2793,7 +3086,7 @@
     };
     s.onerror = function () {
       if (s.src.indexOf("../") !== -1) {
-        s.src = "./rfl-game-tweaks.js?v=4.9.18";
+        s.src = "./rfl-game-tweaks.js?v=4.9.19";
       }
     };
     (document.head || document.body || document.documentElement).appendChild(s);
