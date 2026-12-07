@@ -4,8 +4,8 @@
   // =========================================================================
   // [SECTION 0] CORE CONFIG, SPRITES, WEAPONS, CAMPAIGN LOADER & SHARED STATE
   // =========================================================================
-  const TWEAKS_VERSION = "4.9.20-UNIFIED-FIXED";
-  const SPRITE_RETRY_TAG = "?v=20261207a";
+  const TWEAKS_VERSION = "4.9.21-UNIFIED-FIXED";
+  const SPRITE_RETRY_TAG = "?v=20261207b";
   const GAUNTLET_STORAGE_KEY = "rfl_weekend_gauntlet_v1";
   const LEGACY_WALLET_KEY = "rhodes_legacy_wallet";
   const SHARED_SAVE_KEY = "rfl_legacy_save_v1";
@@ -34,7 +34,7 @@
       sideScrollStartLap: 11,
       holoUnlockOrbs: 6,
       holoUnlockMiles: 15,
-      launchGraceMs: 2500
+      launchGraceMs: 2000
     },
     wakan: {
       maxWaves: 15,
@@ -52,8 +52,8 @@
   const DETROIT_WOODWARD_BLOCKS = [
     { label: "WOODWARD", accent: "#38bdf8", hScale: 0.78 },
     { label: "DETROIT", accent: "#facc15", hScale: 0.90 },
-    { label: "313 GRID", accent: "#a855f7", hScale: 0.74 },
-    { label: "FOX DIST", accent: "#38bdf8", hScale: 0.84 }
+    { label: "313 GRID", accent: "#e879f9", hScale: 0.74 },
+    { label: "FOX DIST", accent: "#22d3ee", hScale: 0.84 }
   ];
 
   const DETROIT_FREEWAY_BLOCKS = [
@@ -121,8 +121,8 @@
   }
 
   // =========================================================================
-  // [SECTION 1] MARCUS PRIME '313 GRID (WOODWARD -> LAP 2 FISHER FWY, HOLO-CYCLES,
-  //             APACHE GUNSHIPS, ORBS & IMPACT-ABSORBING SHOCK BEAM)
+  // [SECTION 1] MARCUS PRIME '313 GRID (NEON HOLO BUILDINGS, 3-CYCLE HOLOGRAM,
+  //             SHOOTABLE APACHE GUNSHIPS, ORBS & SHOCK BEAM)
   // =========================================================================
   const ORB_VALUES = {
     yellow: { pts: 75, ore: 2, charge: 6, fill: "#fde047", glow: "rgba(253, 224, 71, 0.75)", label: "Yellow Orb (Steady Grid Flow)" },
@@ -276,14 +276,14 @@
     ) {
       detroitRoadState.holoAnnounced = true;
       st.fastInterceptUntil = Math.max(st.fastInterceptUntil, now + 12000);
-      injectWalkieLine("🏍 VOLT CYCLE HOLO-DECOYS DEPLOYED (15 MI / 6 ORBS)! Left & right holograms baiting droids & choppers while pulling Marrow orbs!");
+      injectWalkieLine("🏍 VOLT CYCLE 3-CYCLE HOLOGRAM ACTIVE! Left & right holograms baiting droids & choppers while sweeping orbs!");
     }
 
     if (
       !isDetroitGraceActive() &&
       apacheGunships.length === 0 &&
       st.helicoptersCleared < st.helicoptersRequired &&
-      (st.distanceMeters >= 6 + st.helicoptersCleared * 14 || st.orbs.total >= 2 + st.helicoptersCleared * 5)
+      (st.distanceMeters >= 4 + st.helicoptersCleared * 12 || st.orbs.total >= 1 + st.helicoptersCleared * 4)
     ) {
       spawnSyndicateApacheGunship();
     }
@@ -305,7 +305,7 @@
       crashing: false,
       spinAngle: 0
     });
-    injectWalkieLine("🚁 SYNDICATE APACHE GUNSHIP ON RADAR (" + (st.helicoptersCleared + 1) + "/" + st.helicoptersRequired + ")! Hologram motorcycles drawing its flak!");
+    injectWalkieLine("🚁 SYNDICATE APACHE GUNSHIP ON RADAR (" + (st.helicoptersCleared + 1) + "/" + st.helicoptersRequired + ")! Shoot it down!");
   }
 
   function drawAndStepApacheGunships(ctx, carX, carY, now) {
@@ -535,17 +535,18 @@
     } catch (e) {}
   }
 
+  // Neon hologram side buildings along left & right edges of Woodward / Fisher Freeway
   function drawDetroitShoulderBuildings(ctx, now, isFreeway) {
     if (!ctx) return;
-    const st = state.sectors.detroit;
-    const isNeonLap = Boolean(st && (st.lapNumber || 1) >= CAMPAIGN_DEPTH.detroit.neonShiftLap);
+    const ts = now || Date.now();
     const w = (ctx.canvas && ctx.canvas.width) || 360;
     const h = (ctx.canvas && ctx.canvas.height) || 260;
     const shoulderW = Math.max(42, Math.floor(w * (isFreeway ? 0.145 : 0.175)));
     const blocks = isFreeway ? DETROIT_FREEWAY_BLOCKS : DETROIT_WOODWARD_BLOCKS;
     const tileH = 82;
     const totalCycle = tileH * blocks.length;
-    const scroll = ((now || Date.now()) * (isFreeway ? 0.30 : 0.20)) % totalCycle;
+    const scroll = (ts * (isFreeway ? 0.30 : 0.20)) % totalCycle;
+    const holoPulse = 0.72 + 0.28 * Math.sin(ts * 0.01);
 
     ctx.save();
     for (let y = -totalCycle + scroll; y < h + tileH; y += tileH) {
@@ -554,34 +555,38 @@
       const bw = Math.max(28, shoulderW - 8);
       const bh = Math.min(tileH - 10, Math.floor((tileH - 8) * b.hScale));
       const by = y + (tileH - bh) * 0.5;
-      const borderCol = isNeonLap ? "#e879f9" : b.accent;
+      const neonCol = b.accent;
 
-      const lx = 3;
-      ctx.fillStyle = isNeonLap ? "rgba(30, 16, 66, 0.96)" : "rgba(15, 23, 42, 0.96)";
-      ctx.strokeStyle = borderCol;
-      ctx.lineWidth = 1.8;
-      ctx.beginPath();
-      ctx.roundRect(lx, by, bw, bh, 3);
-      ctx.fill();
-      ctx.stroke();
+      [3, w - shoulderW + 5].forEach(function (bx) {
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        ctx.fillStyle = "rgba(14, 165, 233, " + (0.14 * holoPulse).toFixed(2) + ")";
+        ctx.fillRect(bx - 2, by - 2, bw + 4, bh + 4);
+        ctx.restore();
 
-      const rx = w - shoulderW + 5;
-      ctx.beginPath();
-      ctx.roundRect(rx, by, bw, bh, 3);
-      ctx.fill();
-      ctx.stroke();
+        ctx.fillStyle = "rgba(8, 15, 36, 0.86)";
+        ctx.strokeStyle = neonCol;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(bx, by, bw, bh, 4);
+        ctx.fill();
+        ctx.stroke();
 
-      ctx.fillStyle = isNeonLap ? "rgba(56, 189, 248, 0.72)" : "rgba(253, 224, 71, 0.65)";
-      for (let wy = by + 6; wy < by + bh - 13; wy += 7) {
-        ctx.fillRect(lx + 4, wy, Math.max(5, bw - 8), 3);
-        ctx.fillRect(rx + 4, wy, Math.max(5, bw - 8), 3);
-      }
+        // Neon scanline bars inside each hologram tower
+        ctx.strokeStyle = "rgba(125, 211, 252, 0.45)";
+        ctx.lineWidth = 1;
+        for (let wy = by + 7; wy < by + bh - 13; wy += 7) {
+          ctx.beginPath();
+          ctx.moveTo(bx + 4, wy);
+          ctx.lineTo(bx + bw - 4, wy);
+          ctx.stroke();
+        }
 
-      ctx.fillStyle = "#ffffff";
-      ctx.font = "900 7px system-ui, sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText(b.label, lx + bw * 0.5, by + bh - 3);
-      ctx.fillText(b.label, rx + bw * 0.5, by + bh - 3);
+        ctx.fillStyle = "#fef08a";
+        ctx.font = "900 7px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(b.label, bx + bw * 0.5, by + bh - 3);
+      });
     }
     ctx.restore();
   }
@@ -599,7 +604,7 @@
 
     ctx.save();
 
-    ctx.fillStyle = "#060b16";
+    ctx.fillStyle = "rgba(6, 11, 22, 0.78)";
     ctx.fillRect(0, 0, shoulderW, h);
     ctx.fillRect(w - shoulderW, 0, shoulderW, h);
 
@@ -1217,19 +1222,10 @@
     }
   }
 
+  // Always shows the 3-motorcycle hologram triad (left hologram, center Volt Cycle, right hologram) in Detroit '313
   function isVoltHoloActive(now) {
     if (isBrawlerActiveScreen()) return false;
-    const st = getSectorState("detroit");
-    if (!st) return false;
-    const ts = now || Date.now();
-    return Boolean(
-      st.orbs.total >= CAMPAIGN_DEPTH.detroit.holoUnlockOrbs ||
-      (st.distanceMeters || 0) >= CAMPAIGN_DEPTH.detroit.holoUnlockMiles ||
-      isDetroitFreewayStage() ||
-      st.fastInterceptUntil > ts ||
-      st.ejectSprintUntil > ts ||
-      st.rescuePhase === "extracted"
-    );
+    return state.activeSector === "detroit";
   }
 
   function drawVoltCycleHoloScout(ctx, carPos, now) {
@@ -1242,16 +1238,16 @@
     const carX = carPos && typeof carPos.x === "number" ? carPos.x : fallbackX;
     const carY = carPos && typeof carPos.y === "number" ? carPos.y : h * 0.78;
 
-    const weave = Math.sin(now * 0.006) * 20;
-    const centerCycleX = Math.max(44, Math.min(w - 44, carX + weave));
-    const centerCycleY = Math.max(58, carY - 76);
-    const spreadPx = isDetroitFreewayStage() ? 76 : 58;
+    const weave = Math.sin(now * 0.006) * 16;
+    const centerCycleX = Math.max(54, Math.min(w - 54, carX + weave));
+    const centerCycleY = Math.max(62, carY - 72);
+    const spreadPx = isDetroitFreewayStage() ? 66 : 52;
 
     const cycleImg = state.sprites.cycle;
     const clones = [
-      { x: Math.max(26, centerCycleX - spreadPx), y: centerCycleY + 12, isHolo: true },
-      { x: centerCycleX, y: centerCycleY, isHolo: false },
-      { x: Math.min(w - 26, centerCycleX + spreadPx), y: centerCycleY + 12, isHolo: true }
+      { x: Math.max(32, centerCycleX - spreadPx), y: centerCycleY + 10, isHolo: true, side: "L" },
+      { x: centerCycleX, y: centerCycleY, isHolo: false, side: "C" },
+      { x: Math.min(w - 32, centerCycleX + spreadPx), y: centerCycleY + 10, isHolo: true, side: "R" }
     ];
 
     ctx.save();
@@ -1267,17 +1263,20 @@
       ctx.save();
       ctx.translate(unit.x, unit.y);
       if (unit.isHolo) {
-        ctx.globalAlpha = 0.68 + 0.2 * Math.sin(now * 0.025);
+        ctx.globalAlpha = 0.74 + 0.2 * Math.sin(now * 0.025);
         ctx.shadowColor = "#38bdf8";
-        ctx.shadowBlur = 14;
+        ctx.shadowBlur = 16;
       }
       if (cycleImg && cycleImg.complete && cycleImg.naturalWidth > 0) {
         ctx.drawImage(cycleImg, -16, -24, 32, 48);
       } else {
         ctx.fillStyle = unit.isHolo ? "#38bdf8" : "#facc15";
+        ctx.strokeStyle = unit.isHolo ? "#e0f2fe" : "#fef08a";
+        ctx.lineWidth = 1.8;
         ctx.beginPath();
         ctx.roundRect(-8, -18, 16, 36, 5);
         ctx.fill();
+        ctx.stroke();
       }
       if (unit.isHolo) {
         ctx.strokeStyle = "#fde047";
@@ -1865,27 +1864,94 @@
     drawAndStepSurgeSparks(ctx);
   }
 
+  function liftBrawlerEntitiesIfExposed(canvasHeight) {
+    const objs = [window.gameState, window.state, window.brawlerState, window.nexusState, window.RFLState, window];
+    const liftPx = 18;
+    const maxFootY = Math.max(60, canvasHeight - 26);
+
+    for (let i = 0; i < objs.length; i++) {
+      const o = objs[i];
+      if (!o || typeof o !== "object") continue;
+      for (const key of ["fighters", "players", "combatants", "roster", "enemies"]) {
+        const arr = o[key];
+        if (!Array.isArray(arr)) continue;
+        for (let j = 0; j < arr.length; j++) {
+          const f = arr[j];
+          if (!f || typeof f !== "object" || typeof f.y !== "number") continue;
+          if (!f._rflFloorLifted) {
+            f.y = Math.min(maxFootY, f.y - liftPx);
+            f._rflFloorLifted = true;
+          }
+          if (typeof f.groundY === "number" && !f._rflGroundLifted) {
+            f.groundY = Math.min(maxFootY, f.groundY - liftPx);
+            f._rflGroundLifted = true;
+          }
+        }
+      }
+    }
+  }
+
   function drawBrawlerStageFloor(ctx) {
-    if (!ctx || !isBrawlerActiveScreen()) return;
-    const w = (ctx.canvas && ctx.canvas.width) || 360;
-    const h = (ctx.canvas && ctx.canvas.height) || 220;
-    const floorH = Math.max(20, Math.round(h * 0.14));
+    if (!ctx || !ctx.canvas || !isBrawlerActiveScreen()) return;
+    const w = ctx.canvas.width || 360;
+    const h = ctx.canvas.height || 220;
+    if (w < 200 || h < 120) return;
+
+    liftBrawlerEntitiesIfExposed(h);
+
+    const floorH = Math.max(28, Math.round(h * 0.16));
     const floorY = h - floorH;
 
     ctx.save();
     const grad = ctx.createLinearGradient(0, floorY, 0, h);
-    grad.addColorStop(0, "rgba(30, 41, 59, 0.85)");
-    grad.addColorStop(1, "rgba(2, 6, 23, 0.98)");
+    grad.addColorStop(0, "rgba(15, 23, 42, 0.92)");
+    grad.addColorStop(0.35, "rgba(30, 41, 59, 0.96)");
+    grad.addColorStop(1, "rgba(2, 6, 23, 1)");
     ctx.fillStyle = grad;
     ctx.fillRect(0, floorY, w, floorH);
 
-    ctx.strokeStyle = "rgba(251, 191, 36, 0.65)";
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = "#fbbf24";
+    ctx.lineWidth = 2.5;
     ctx.beginPath();
     ctx.moveTo(0, floorY);
     ctx.lineTo(w, floorY);
     ctx.stroke();
+
+    ctx.strokeStyle = "rgba(56, 189, 248, 0.35)";
+    ctx.lineWidth = 1;
+    const stepX = Math.max(28, Math.round(w / 10));
+    for (let gx = stepX; gx < w; gx += stepX) {
+      ctx.beginPath();
+      ctx.moveTo(gx, floorY);
+      ctx.lineTo(gx + (gx - w * 0.5) * 0.12, h);
+      ctx.stroke();
+    }
     ctx.restore();
+  }
+
+  function installBrawlerClearRectFloorHook() {
+    if (typeof CanvasRenderingContext2D === "undefined") return;
+    const proto = CanvasRenderingContext2D.prototype;
+    if (proto.clearRect._rflBrawlerFloorHooked) return;
+
+    const origClearRect = proto.clearRect;
+    proto.clearRect = function (x, y, w, h) {
+      const res = origClearRect.apply(this, arguments);
+      try {
+        if (
+          isBrawlerActiveScreen() &&
+          this.canvas &&
+          this.canvas.width >= 200 &&
+          this.canvas.height >= 120 &&
+          w >= this.canvas.width * 0.7 &&
+          h >= this.canvas.height * 0.7
+        ) {
+          drawBrawlerStageFloor(this);
+        }
+      } catch (e) {}
+      return res;
+    };
+    proto.clearRect._rflBrawlerFloorHooked = true;
   }
 
   function upgradeSectorWeapons(sectorId) {
@@ -2581,6 +2647,7 @@
     ensureCampaignLayerLoaded();
     ensureSpritesLoaded(false);
     installLaneSteerListeners();
+    installBrawlerClearRectFloorHook();
     startAutoSolarCanvasHook();
     setInterval(function () {
       if (isBrawlerActiveScreen()) {
