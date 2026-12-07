@@ -4,7 +4,7 @@
   // =========================================================================
   // [SECTION 0] CORE CONFIG, SPRITES, WEAPONS, CAMPAIGN LOADER & SHARED STATE
   // =========================================================================
-  const TWEAKS_VERSION = "4.9.14-UNIFIED";
+  const TWEAKS_VERSION = "4.9.15-UNIFIED-FIXED";
   const SPRITE_RETRY_TAG = "?v=20261206j";
   const GAUNTLET_STORAGE_KEY = "rfl_weekend_gauntlet_v1";
   const LEGACY_WALLET_KEY = "rhodes_legacy_wallet";
@@ -29,7 +29,7 @@
   const CAMPAIGN_DEPTH = {
     detroit: {
       maxLaps: 15,
-      freewayStartLap: 3,     // Laps 1-2: 3-Lane Downtown Woodward | Laps 3-15: 5-Lane Fisher Freeway (I-75)
+      freewayStartLap: 3, // Laps 1-2: 3-Lane Downtown Woodward | Laps 3-15: 5-Lane Fisher Freeway (I-75)
       sideScrollStartLap: 11,
       launchGraceMs: 3500
     },
@@ -45,6 +45,13 @@
     },
     fleet: { maxCycles: 5, sideScrollStartCycle: 4 }
   };
+
+  const DETROIT_LANDMARK_BLOCKS = [
+    { label: "WOODWARD", accent: "#38bdf8", hScale: 0.78 },
+    { label: "DETROIT", accent: "#facc15", hScale: 0.92 },
+    { label: "FISHER", accent: "#34d399", hScale: 0.72 },
+    { label: "VANGUARD", accent: "#f472b6", hScale: 0.86 }
+  ];
 
   function getRootPrefix() {
     const p = window.location.pathname.toLowerCase();
@@ -144,8 +151,9 @@
   }
 
   function isDetroitFreewayStage() {
+    const st = state && state.sectors ? state.sectors.detroit : null;
     const lap = syncLiveLapFromDom();
-    return lap >= CAMPAIGN_DEPTH.detroit.freewayStartLap;
+    return lap >= CAMPAIGN_DEPTH.detroit.freewayStartLap || Boolean(st && st.bossesCleared > 0);
   }
 
   function getDetroitLaneCount() {
@@ -155,8 +163,8 @@
   function getDetroitLaneX(canvas, laneIdx) {
     const w = (canvas && canvas.width) || 360;
     const count = getDetroitLaneCount();
-    const borderRatio = isDetroitFreewayStage() ? 0.145 : 0.18;
-    const margin = Math.max(32, w * borderRatio);
+    const borderRatio = isDetroitFreewayStage() ? 0.145 : 0.17;
+    const margin = Math.max(36, w * borderRatio);
     const usableW = Math.max(140, w - margin * 2);
     const clamped = Math.max(0, Math.min(count - 1, laneIdx));
     return margin + (usableW / (count - 1)) * clamped;
@@ -195,6 +203,8 @@
 
   function updateDetroitLaneGlide(canvas) {
     if (!canvas || state.activeSector !== "detroit") return null;
+    const maxLane = getDetroitLaneCount() - 1;
+    detroitRoadState.currentLane = Math.max(0, Math.min(maxLane, detroitRoadState.currentLane));
     const goalX = getDetroitLaneX(canvas, detroitRoadState.currentLane);
     if (detroitRoadState.smoothCarX === null) detroitRoadState.smoothCarX = goalX;
     detroitRoadState.smoothCarX += (goalX - detroitRoadState.smoothCarX) * 0.35;
@@ -278,30 +288,86 @@
 
   function updateFisherFreewayDomHeader() {
     if (!isDetroitFreewayStage()) return;
-    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-    let node;
-    while ((node = walker.nextNode())) {
-      const val = node.nodeValue;
-      if (!val) continue;
-      if (/WOODWARD AVENUE SUPERSONIC PURSUIT/i.test(val)) {
-        node.nodeValue = val.replace(/WOODWARD AVENUE SUPERSONIC PURSUIT/gi, "I-75 FISHER FREEWAY SUPERSONIC PURSUIT");
+    try {
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      let node;
+      while ((node = walker.nextNode())) {
+        const val = node.nodeValue;
+        if (!val) continue;
+        if (/WOODWARD AVENUE SUPERSONIC PURSUIT/i.test(val)) {
+          node.nodeValue = val.replace(/WOODWARD AVENUE SUPERSONIC PURSUIT/gi, "I-75 FISHER FREEWAY SUPERSONIC PURSUIT");
+        } else if (/WOODWARD AVENUE/i.test(val)) {
+          node.nodeValue = val.replace(/WOODWARD AVENUE/gi, "I-75 FISHER FREEWAY");
+        }
       }
+    } catch (e) {}
+  }
+
+  function drawDetroitShoulderBuildings(ctx, now, isFreeway) {
+    if (!ctx) return;
+    const w = (ctx.canvas && ctx.canvas.width) || 360;
+    const h = (ctx.canvas && ctx.canvas.height) || 260;
+    const shoulderW = Math.max(38, Math.floor(w * (isFreeway ? 0.145 : 0.17)));
+    const tileH = 84;
+    const totalCycle = tileH * DETROIT_LANDMARK_BLOCKS.length;
+    const scroll = ((now || Date.now()) * (isFreeway ? 0.28 : 0.18)) % totalCycle;
+
+    ctx.save();
+    for (let y = -totalCycle + scroll; y < h + tileH; y += tileH) {
+      const idx = Math.abs(Math.floor((y - scroll) / tileH)) % DETROIT_LANDMARK_BLOCKS.length;
+      const b = DETROIT_LANDMARK_BLOCKS[idx];
+      const bw = Math.max(24, shoulderW - 10);
+      const bh = Math.min(tileH - 12, Math.floor((tileH - 10) * b.hScale));
+      const by = y + (tileH - bh) * 0.5;
+
+      const lx = 4;
+      ctx.fillStyle = "rgba(15, 23, 42, 0.92)";
+      ctx.strokeStyle = b.accent;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.roundRect(lx, by, bw, bh, 3);
+      ctx.fill();
+      ctx.stroke();
+
+      const rx = w - shoulderW + 6;
+      ctx.beginPath();
+      ctx.roundRect(rx, by, bw, bh, 3);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "rgba(226, 232, 240, 0.35)";
+      for (let wy = by + 6; wy < by + bh - 12; wy += 7) {
+        ctx.fillRect(lx + 4, wy, Math.max(4, bw - 8), 2.5);
+        ctx.fillRect(rx + 4, wy, Math.max(4, bw - 8), 2.5);
+      }
+
+      ctx.fillStyle = "#fde047";
+      ctx.font = "800 7px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(b.label, lx + bw * 0.5, by + bh - 3);
+      ctx.fillText(b.label, rx + bw * 0.5, by + bh - 3);
     }
+    ctx.restore();
   }
 
   function drawFisherFreewayScenery(ctx, now) {
-    if (!ctx || !isDetroitFreewayStage()) return;
-    updateFisherFreewayDomHeader();
+    if (!ctx) return;
+    const isFwy = isDetroitFreewayStage();
+    if (isFwy) updateFisherFreewayDomHeader();
+
     const w = (ctx.canvas && ctx.canvas.width) || 360;
     const h = (ctx.canvas && ctx.canvas.height) || 260;
-    const shoulderW = Math.max(38, Math.floor(w * 0.145));
-    const scroll = ((now || Date.now()) * 0.28) % 160;
+    const shoulderW = Math.max(38, Math.floor(w * (isFwy ? 0.145 : 0.17)));
+    const scroll = ((now || Date.now()) * (isFwy ? 0.28 : 0.18)) % 160;
+    const laneCount = getDetroitLaneCount();
 
     ctx.save();
 
     ctx.fillStyle = "#090f1a";
     ctx.fillRect(0, 0, shoulderW, h);
     ctx.fillRect(w - shoulderW, 0, shoulderW, h);
+
+    drawDetroitShoulderBuildings(ctx, now, isFwy);
 
     [-1, 1].forEach(function (side) {
       const bx = side < 0 ? shoulderW - 8 : w - shoulderW;
@@ -321,8 +387,8 @@
     ctx.lineWidth = 1.6;
     ctx.setLineDash([14, 18]);
     ctx.lineDashOffset = -scroll;
-    for (let laneDiv = 1; laneDiv < 5; laneDiv++) {
-      const lx = roadLeft + (roadW / 5) * laneDiv;
+    for (let laneDiv = 1; laneDiv < laneCount; laneDiv++) {
+      const lx = roadLeft + (roadW / laneCount) * laneDiv;
       ctx.beginPath();
       ctx.moveTo(lx, 0);
       ctx.lineTo(lx, h);
@@ -347,27 +413,29 @@
       ctx.fill();
     }
 
-    const signW = Math.min(210, roadW * 0.86);
-    const signX = w * 0.5 - signW * 0.5;
-    ctx.strokeStyle = "#94a3b8";
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.moveTo(shoulderW - 4, 14);
-    ctx.lineTo(w - shoulderW + 4, 14);
-    ctx.stroke();
+    if (isFwy) {
+      const signW = Math.min(210, roadW * 0.86);
+      const signX = w * 0.5 - signW * 0.5;
+      ctx.strokeStyle = "#94a3b8";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(shoulderW - 4, 14);
+      ctx.lineTo(w - shoulderW + 4, 14);
+      ctx.stroke();
 
-    ctx.fillStyle = "#065f46";
-    ctx.strokeStyle = "#fde047";
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.roundRect(signX, 4, signW, 20, 4);
-    ctx.fill();
-    ctx.stroke();
+      ctx.fillStyle = "#065f46";
+      ctx.strokeStyle = "#fde047";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(signX, 4, signW, 20, 4);
+      ctx.fill();
+      ctx.stroke();
 
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "800 9px system-ui, sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText("I-75 FISHER FWY • 5-LANE CORRIDOR", w * 0.5, 17);
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "800 9px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("I-75 FISHER FWY • 5-LANE CORRIDOR", w * 0.5, 17);
+    }
 
     ctx.restore();
   }
@@ -419,7 +487,7 @@
   const FLEET_CONFIG = {
     id: "fleet",
     radarUnit: "10 CLICKS",
-    radarLabel: "⚠ MINI-STARSHIPS AHEAD • SOVEREIGN MATRIARCH WING MANEUVERS ACTIVE",
+    radarLabel: "⚠ MINI-STARSHIPS AHEAD • WOMEN'S UNITED TRINITY SURGE READY",
     interceptBtn: "Spiral Flank",
     rescueBtn: "Amina Rescue",
     formationOffsets: {
@@ -430,14 +498,14 @@
     pilots: {
       primary: { id: "primary", short: "Amina Flagship", spriteKey: null, steerStep: 0.075, radio: "Amina Zazzau: 'Women's Vanguard wing in formation—clearing mini-starships before the big boss showdown!'" },
       fast: { id: "fast", short: "Zokito", spriteKey: "zokitoStar", steerStep: 0.095, radio: "Zokito: 'Spinning out in a spiral flank—firing missiles across the mini-starship swarm!'" },
-      heavy1: { id: "heavy1", short: "Amina Zazzau", spriteKey: "aminaFlagship", steerStep: 0.072, radio: "Amina Zazzau: 'United bloodline locked in—Sovereign Matriarch Convergence primed for the big boss!'" },
-      heavy2: { id: "heavy2", short: "Xochitl", spriteKey: "xochitl", steerStep: 0.074, radio: "Xochitl: 'Shooting up to guard the line and cross-flank—united bloodline solar beam charging!'" }
+      heavy1: { id: "heavy1", short: "Amina Zazzau", spriteKey: "aminaFlagship", steerStep: 0.072, radio: "Amina Zazzau: 'United bloodline locked in—Women's United Trinity Surge primed for the big boss!'" },
+      heavy2: { id: "heavy2", short: "Xochitl", spriteKey: "xochitl", steerStep: 0.074, radio: "Xochitl: 'Shooting up to guard the line and cross-flank—united bloodline beam charging!'" }
     },
     bosses: [
       { id: "chrono_lock", name: "CHRONO-LOCK", pts: 2500, ore: 120, highThreat: true, intro: "Amina Zazzau: 'Mini-starships cleared! Big boss inbound—CHRONO-LOCK!'" },
       { id: "prism_ghost", name: "PRISM-GHOST", pts: 4500, ore: 220, highThreat: true, intro: "Zokito: 'Mini-squad swept! Big boss PRISM-GHOST on radar!'" },
       { id: "apex_volt", name: "APEX VOLT FLEET", pts: 5800, ore: 290, highThreat: true, intro: "Xochitl: 'Side-brawler sector active—APEX VOLT FLEET & extra Marrow orbs inbound!'" },
-      { id: "dread_harmonic", name: "DREAD HARMONIC", pts: 7500, ore: 450, highThreat: true, intro: "Amina Zazzau: 'DEEP FLEET BRAWLER BOSS! DREAD HARMONIC—unleash the bloodline beam!'" }
+      { id: "dread_harmonic", name: "DREAD HARMONIC", pts: 7500, ore: 450, highThreat: true, intro: "Amina Zazzau: 'DEEP FLEET BRAWLER BOSS! DREAD HARMONIC—unleash the Women's United Trinity Surge!'" }
     ],
     rescueCall: "Amina Zazzau: 'We extracted you, cousin! Sending your damaged ship into enemy raiders while nanobots rebuild it!'",
     rescueDone: "Amina Zazzau: 'Flagship detonation wiped out nearby raiders! Nanobots rebuilding your ship!'"
@@ -544,7 +612,7 @@
     },
     sprites: {},
     solarOverlayWired: false,
-    matchedSurgeLabel: "3-SHIP SURGE",
+    matchedSurgeLabel: "United Trinity Surge",
     lastKnownShips: null,
     lastKnownTarget: null,
     lastHudSignature: ""
@@ -982,6 +1050,7 @@
     if (prevLap < CAMPAIGN_DEPTH.detroit.freewayStartLap && nextLap >= CAMPAIGN_DEPTH.detroit.freewayStartLap) {
       detroitRoadState.currentLane = 2;
       st.fastInterceptUntil = Math.max(st.fastInterceptUntil, Date.now() + 8500);
+      updateFisherFreewayDomHeader();
       injectWalkieLine("🛣 MERGING ONTO I-75 FISHER FREEWAY (LAP " + nextLap + "/15)! Road widened to 5 lanes—Volt Cycle 3D holo-decoys fanning out!");
     } else if (nextLap === CAMPAIGN_DEPTH.detroit.sideScrollStartLap) {
       injectWalkieLine("🛣 VECTOR SHIFT (LAP 11/15): Fisher Freeway transitions into horizontal side-scrolling pursuit!");
@@ -1362,6 +1431,64 @@
     ctx.restore();
   }
 
+  function drawGoldenHelixAndTreeBeam(ctx, x1, y1, x2, y2, now, pulse) {
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const len = Math.hypot(dx, dy) || 1;
+    const nx = -dy / len;
+    const ny = dx / len;
+    const steps = 28;
+    const amp = (14 + Math.sin(now * 0.03) * 3) * pulse;
+    const phase = now * 0.018;
+
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+
+    ctx.strokeStyle = "rgba(253, 224, 71, 0.92)";
+    ctx.lineWidth = 6 * pulse;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+
+    [-1, 1].forEach(function (strand) {
+      ctx.strokeStyle = strand > 0 ? "rgba(251, 146, 60, 0.95)" : "rgba(244, 114, 182, 0.92)";
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const bx = x1 + dx * t;
+        const by = y1 + dy * t;
+        const wave = Math.sin(t * Math.PI * 6 + phase) * amp * strand * (0.4 + 0.6 * t);
+        const px = bx + nx * wave;
+        const py = by + ny * wave;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+    });
+
+    [0.32, 0.64, 0.92].forEach(function (t, idx) {
+      const gx = x1 + dx * t;
+      const gy = y1 + dy * t;
+      const r = (6 + idx * 1.5) * pulse;
+      ctx.strokeStyle = "#fef08a";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(gx, gy, r, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(gx, gy - r * 0.7);
+      ctx.lineTo(gx - r * 0.65, gy + r * 0.45);
+      ctx.moveTo(gx, gy - r * 0.5);
+      ctx.lineTo(gx + r * 0.65, gy + r * 0.45);
+      ctx.stroke();
+    });
+
+    ctx.restore();
+  }
+
   function drawFleetMatriarchSolar(ctx, fleetShips, targetPos, now) {
     if (!ctx) return;
     const ts = now || Date.now();
@@ -1377,7 +1504,9 @@
     if (targetPos && typeof targetPos.x === "number") state.lastKnownTarget = targetPos;
 
     if (ts % 260 < 40) {
-      setFleetIntercomAndBanner("✦ SOVEREIGN MATRIARCH CONVERGENCE! Amina Zazzau, Zokito & Xochitl locked in a unified bloodline beam!");
+      setFleetIntercomAndBanner(
+        "✦ WOMEN'S UNITED TRINITY SURGE! Golden Tree of Life & Double-Helix Bloodline Beam unleashed by the Vanguard Women!"
+      );
     }
 
     const duration = 3000;
@@ -1416,20 +1545,7 @@
 
     if (progress > 0.18 && progress < 0.94) {
       const beamWidth = (24 + Math.sin(ts * 0.045) * 5) * pulse;
-      ctx.strokeStyle = "rgba(251, 191, 36, 0.92)";
-      ctx.lineWidth = beamWidth;
-      ctx.lineCap = "round";
-      ctx.beginPath();
-      ctx.moveTo(coreX, coreY);
-      ctx.lineTo(goalX, goalY);
-      ctx.stroke();
-
-      ctx.strokeStyle = "rgba(255, 255, 255, 0.96)";
-      ctx.lineWidth = beamWidth * 0.36;
-      ctx.beginPath();
-      ctx.moveTo(coreX, coreY);
-      ctx.lineTo(goalX, goalY);
-      ctx.stroke();
+      drawGoldenHelixAndTreeBeam(ctx, coreX, coreY, goalX, goalY, ts, pulse);
 
       if (ts - lastSurgeDamageAt > 95) {
         lastSurgeDamageAt = ts;
@@ -1506,7 +1622,9 @@
     if (sec === "fleet") {
       state.activeSector = "fleet";
       executeWomenTrinityImpact(st);
-      setFleetIntercomAndBanner("✦ SOVEREIGN MATRIARCH CONVERGENCE! Amina Zazzau, Zokito & Xochitl unite in a golden aura & bloodline beam!");
+      setFleetIntercomAndBanner(
+        "✦ WOMEN'S UNITED TRINITY SURGE! Golden Tree of Life & Double-Helix Bloodline Beam unleashed by the Vanguard Women!"
+      );
     } else if (sec === "wakan") {
       injectWalkieLine("🌊 3-SUB TRENCH SURGE! Wakan Sub, Nénambi & Symbiote Rig locking onto rigs & mini-subs!");
     } else {
@@ -1970,7 +2088,10 @@
       const gOn = state.gauntlet.enabled;
       const wpn = WEAPON_STAGES[st.weaponTier] || WEAPON_STAGES[1];
       const showHudSurgeBtn = !(sec === "fleet" && hasExternalSurgeButton());
-      const hudSurgeLabel = state.matchedSurgeLabel || (sec === "fleet" ? "3-Ship Surge" : "3-Craft Surge");
+      const hudSurgeLabel =
+        sec === "fleet"
+          ? "United Trinity Surge"
+          : state.matchedSurgeLabel || "3-Craft Surge";
 
       const detroitRoadTag = isDetroitFreewayStage()
         ? "FISHER FWY 5-LN (L" + (detroitRoadState.currentLane + 1) + "/5)"
@@ -2095,6 +2216,14 @@
       const sec = detectSectorFromPageText();
       if (sec) state.activeSector = sec;
       syncLiveLapFromDom();
+      if (sec === "fleet") {
+        const fleetSt = getSectorState("fleet");
+        if (fleetSt && fleetSt.solarWipeoutActive && Date.now() < fleetSt.trinitySolarUntil) {
+          setFleetIntercomAndBanner(
+            "✦ WOMEN'S UNITED TRINITY SURGE! Golden Tree of Life & Double-Helix Bloodline Beam unleashed by the Vanguard Women!"
+          );
+        }
+      }
       bindExistingSurgeButtons();
       syncSectorHudBar(sec);
       syncWithVanguardCampaigns();
