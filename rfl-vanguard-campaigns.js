@@ -1,6 +1,6 @@
 /**
- * rfl-vanguard-campaigns.js (v2.17 - Detroit River & Renaissance Center Bridge with Wires,
- * 5 Freeway Lanes, Bigger Snapped '313 Car with Yellow Upgrade Accent, Bike & Side Vehicle on Bridge,
+ * rfl-vanguard-campaigns.js (v2.18 - Bridge Squad & Artwork Match, Bigger Bridge Scale,
+ * Top-Down Red-Box Coverage with Marcus Prime Helix Car, Yellow Upgrade Trim,
  * 12s Timed Apaches, Green/Gold/Blue Orbs & Live-Tracking Fleet Beam)
  */
 (function () {
@@ -215,58 +215,87 @@
     }
   }
 
-  // Bigger '313 car snapped directly over the base car spot with yellow upgrade glow (no outer box)
+  // Marcus Prime Helix interceptor: bigger on bridge (1.58x) & top-down (1.38x) to cover underlying red box cleanly
   function drawMarcus313Interceptor(ctx, px, py, now, isSideScroll) {
     if (state.carWrecked || now < state.ridingMotorcycleUntil) return;
 
+    const scale = isSideScroll ? 1.58 : 1.38;
     ctx.save();
     ctx.translate(px, py);
-    ctx.scale(1.45, 1.45);
+    ctx.scale(scale, scale);
     if (isSideScroll) ctx.rotate(Math.PI / 2);
 
+    // Exhaust streaks while intact
+    const flame = 10 + Math.sin(now * 0.035) * 3;
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(-7, 22);
+    ctx.lineTo(-7, 22 + flame);
+    ctx.moveTo(7, 22);
+    ctx.lineTo(7, 22 + flame);
+    ctx.stroke();
+
+    // Yellow upgrade aura around vehicle (no outer box)
     if (state.upgradeTierActive) {
-      const pulse = 0.88 + 0.12 * Math.sin(now * 0.015);
-      ctx.fillStyle = 'rgba(250, 204, 21, 0.24)';
+      ctx.fillStyle = 'rgba(250, 204, 21, 0.22)';
       ctx.beginPath();
-      ctx.ellipse(0, 0, 16 * pulse, 25 * pulse, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 0, 17, 26, 0, 0, Math.PI * 2);
       ctx.fill();
     }
 
+    // Wide chassis cover over underlying red box
     ctx.fillStyle = '#0f172a';
     ctx.beginPath();
-    ctx.roundRect(-14, -22, 28, 44, 6);
+    ctx.roundRect(-15, -23, 30, 46, 7);
     ctx.fill();
-
-    ctx.fillStyle = '#dc2626';
-    ctx.beginPath();
-    ctx.roundRect(-11, -18, 22, 36, 4);
-    ctx.fill();
-
-    ctx.fillStyle = '#fde047';
-    ctx.fillRect(-2, -16, 4, 32);
 
     ctx.fillStyle = '#1e293b';
+    ctx.beginPath();
+    ctx.roundRect(-12, -19, 24, 38, 5);
+    ctx.fill();
+
+    // Gold twin racing/helix trim
+    ctx.strokeStyle = '#facc15';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(-5, -17);
+    ctx.lineTo(-5, 17);
+    ctx.moveTo(5, -17);
+    ctx.lineTo(5, 17);
+    ctx.stroke();
+
+    // Tinted canopy & headlights
+    ctx.fillStyle = '#020617';
     ctx.beginPath();
     ctx.roundRect(-8, -7, 16, 13, 3);
     ctx.fill();
 
     ctx.fillStyle = '#fef9c3';
-    ctx.fillRect(-8, -20, 4, 3);
-    ctx.fillRect(4, -20, 4, 3);
+    ctx.fillRect(-9, -21, 5, 3);
+    ctx.fillRect(4, -21, 5, 3);
     ctx.restore();
   }
 
   function drawMotorcycleCraft(ctx, x, y, now, isSideScroll, scaleMul) {
     const img = getCycleSprite();
-    const sc = scaleMul || 1.15;
+    const sc = scaleMul || 1.3;
     ctx.save();
     ctx.translate(x, y);
     ctx.scale(sc, sc);
     if (isSideScroll) ctx.rotate(Math.PI / 2);
+
+    ctx.strokeStyle = '#a855f7';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, 20);
+    ctx.lineTo(0, 31);
+    ctx.stroke();
+
     if (img && img.complete && img.naturalWidth > 0) {
       ctx.drawImage(img, -18, -26, 36, 52);
     } else {
-      ctx.fillStyle = '#1e293b';
+      ctx.fillStyle = '#7e22ce';
       ctx.beginPath();
       ctx.roundRect(-8, -20, 16, 40, 5);
       ctx.fill();
@@ -274,25 +303,37 @@
     ctx.restore();
   }
 
-  // Flanking side vehicle on the bridge so the crew rides across the span
-  function drawBridgeSideEscort(ctx, x, y, isSideScroll) {
+  // Armored side escort vehicle on the bridge
+  function drawBridgeSideEscort(ctx, x, y, now, isSideScroll) {
     ctx.save();
     ctx.translate(x, y);
-    ctx.scale(1.2, 1.2);
+    ctx.scale(1.38, 1.38);
     if (isSideScroll) ctx.rotate(Math.PI / 2);
 
-    ctx.fillStyle = '#0f172a';
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.roundRect(-13, -21, 26, 42, 6);
+    ctx.moveTo(-6, 20);
+    ctx.lineTo(-6, 29);
+    ctx.moveTo(6, 20);
+    ctx.lineTo(6, 29);
+    ctx.stroke();
+
+    ctx.fillStyle = '#1e293b';
+    ctx.beginPath();
+    ctx.moveTo(-12, -21);
+    ctx.lineTo(12, -21);
+    ctx.lineTo(15, 0);
+    ctx.lineTo(11, 20);
+    ctx.lineTo(-11, 20);
+    ctx.lineTo(-15, 0);
+    ctx.closePath();
     ctx.fill();
 
-    ctx.fillStyle = '#0284c7';
+    ctx.fillStyle = '#64748b';
     ctx.beginPath();
-    ctx.roundRect(-10, -17, 20, 34, 4);
+    ctx.roundRect(-8, -9, 16, 14, 3);
     ctx.fill();
-
-    ctx.fillStyle = '#e0f2fe';
-    ctx.fillRect(-7, -6, 14, 11);
     ctx.restore();
   }
 
@@ -307,11 +348,9 @@
 
     ctx.save();
 
-    // Night sky
     ctx.fillStyle = '#060a13';
     ctx.fillRect(0, 0, width, horizonY);
 
-    // Renaissance Center skyline towers on the horizon
     const towers = [
       { x: width * 0.14, w: 22, h: 34 },
       { x: width * 0.22, w: 28, h: 46 },
@@ -327,7 +366,6 @@
       ctx.fillRect(tw.x - tw.w * 0.5 + 2, horizonY - tw.h, tw.w - 4, 2);
     });
 
-    // Twin Ambassador Bridge main towers & overhead stay/suspension wires
     const towerXs = [width * 0.34, width * 0.66];
     const peakY = 14;
     towerXs.forEach(function (tx) {
@@ -340,7 +378,6 @@
       ctx.lineTo(tx + 4, peakY);
       ctx.stroke();
 
-      // Fan of bridge cables rising up from the deck to the tower top
       ctx.strokeStyle = 'rgba(226, 232, 240, 0.28)';
       ctx.lineWidth = 1;
       for (let c = -3; c <= 3; c++) {
@@ -351,7 +388,6 @@
       }
     });
 
-    // Blue Detroit River water band along the bridge edge
     ctx.fillStyle = '#0369a1';
     ctx.fillRect(0, riverTop, width, roadTop - riverTop);
     ctx.strokeStyle = 'rgba(125, 211, 252, 0.45)';
@@ -365,7 +401,6 @@
       ctx.stroke();
     }
 
-    // 5-lane Ambassador Bridge deck & full lower deck down to bottom of canvas
     ctx.fillStyle = '#0f172a';
     ctx.fillRect(0, roadTop, width, height - roadTop);
 
@@ -378,7 +413,6 @@
     ctx.lineTo(width, roadBot);
     ctx.stroke();
 
-    // 4 dashed dividers forming 5 distinct lanes
     ctx.strokeStyle = 'rgba(250, 204, 21, 0.48)';
     ctx.lineWidth = 1.4;
     ctx.setLineDash([18, 14]);
@@ -465,7 +499,7 @@
   function drawRaiderCar(ctx, car, isSideScroll) {
     ctx.save();
     ctx.translate(car.x, car.y);
-    ctx.scale(1.25, 1.25);
+    ctx.scale(1.32, 1.32);
     if (isSideScroll) ctx.rotate(Math.PI / 2);
 
     ctx.fillStyle = car.bodyColor;
@@ -519,21 +553,21 @@
     const px = carPos.x;
     const py = carPos.y;
 
-    // On bridge/side-scroll runs, render flanking motorcycle & side vehicle along adjacent lanes
+    // On bridge runs, render motorcycle above, Marcus Prime Helix car in center, and armored escort below
     if (isSideScroll) {
       const bikeLaneIdx = Math.max(0, state.sideScrollLaneIdx - 1);
       const escortLaneIdx = Math.min(CONFIG.detroit.sideScrollLanes.length - 1, state.sideScrollLaneIdx + 1);
       const bikeY = height * CONFIG.detroit.sideScrollLanes[bikeLaneIdx];
       const escortY = height * CONFIG.detroit.sideScrollLanes[escortLaneIdx];
-      if (Math.abs(bikeY - py) > 10) drawMotorcycleCraft(ctx, px - 28, bikeY, now, true, 1.15);
-      if (Math.abs(escortY - py) > 10) drawBridgeSideEscort(ctx, px + 34, escortY, true);
+      if (Math.abs(bikeY - py) > 8) drawMotorcycleCraft(ctx, px - 14, bikeY, now, true, 1.35);
+      if (Math.abs(escortY - py) > 8) drawBridgeSideEscort(ctx, px - 6, escortY, now, true);
     }
 
-    if (now < state.ridingMotorcycleUntil) drawMotorcycleCraft(ctx, px, py, now, isSideScroll, 1.25);
+    if (now < state.ridingMotorcycleUntil) drawMotorcycleCraft(ctx, px, py, now, isSideScroll, 1.4);
     else if (!state.carWrecked) drawMarcus313Interceptor(ctx, px, py, now, isSideScroll);
 
     if ((!state.carWrecked || now < state.ridingMotorcycleUntil) && now < state.domeUntil) {
-      const r = 38 * (0.94 + 0.06 * Math.sin(now * 0.022));
+      const r = 40 * (0.94 + 0.06 * Math.sin(now * 0.022));
       ctx.save();
       ctx.strokeStyle = '#38bdf8';
       ctx.fillStyle = 'rgba(56, 189, 248, 0.14)';
@@ -565,7 +599,7 @@
       }
       ctx.restore();
 
-      if (Math.hypot(orb.x - px, orb.y - py) < orb.r + 26) {
+      if (Math.hypot(orb.x - px, orb.y - py) < orb.r + 28) {
         if (spec.healPct > 0) {
           applyHullHeal(spec.healPct);
           addPopup(orb.x, orb.y - 12, '+' + spec.healPct + '% HULL', '#4ade80');
@@ -681,7 +715,7 @@
       const shot = state.enemyShots[s];
       shot.x += shot.vx;
       shot.y += shot.vy;
-      if (Math.hypot(shot.x - px, shot.y - py) < (now < state.domeUntil ? 38 : 22)) {
+      if (Math.hypot(shot.x - px, shot.y - py) < (now < state.domeUntil ? 40 : 24)) {
         if (now < state.domeUntil) state.kineticEnergy = Math.min(100, state.kineticEnergy + 20);
         addSparks(shot.x, shot.y, now < state.domeUntil ? '#fde047' : '#ef4444', 8);
         state.enemyShots.splice(s, 1);
@@ -928,7 +962,7 @@
   }
 
   window.RFLCampaigns = {
-    version: '2.17',
+    version: '2.18',
     config: CONFIG,
     state,
     updateAndRender,
