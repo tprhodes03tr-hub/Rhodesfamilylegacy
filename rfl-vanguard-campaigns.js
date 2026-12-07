@@ -1,7 +1,6 @@
 /**
- * rfl-vanguard-campaigns.js (v2.8 - Green Hull Orbs, Gold Tier/Charge Orbs, Blue Charge Orbs,
- * No Hologram Decoy Clones, Live-Tracking Kinetic Dome, Playable Bike Rescue,
- * Full-Size Shooting Green/Blue Raiders, Police Cruisers, Sweeping Apaches & Active Fleet Beam)
+ * rfl-vanguard-campaigns.js (v2.9 - Campaign-Driven Fixes: Live-Tracking Fleet Beam & Damage,
+ * Live-Tracking Kinetic Dome, Playable Bike Rescue, Green/Gold/Blue Orbs & Sweeping Apaches)
  */
 (function () {
   'use strict';
@@ -14,8 +13,8 @@
       totalLaps: 15,
       freewayStartLap: 2,
       orbs: {
-        green: { pts: 200, ore: 6,  healPct: 18, charge: 12, label: 'GREEN HULL REPAIR',  fill: '#22c55e', core: '#dcfce7', ring: '#86efac' },
-        gold:  { pts: 500, ore: 15, healPct: 0,  charge: 35, label: 'GOLD JACKPOT BOOST', fill: '#facc15', core: '#fef9c3', ring: '#fef08a' },
+        green: { pts: 200, ore: 6,  healPct: 18, charge: 12, label: 'GREEN HULL REPAIR',   fill: '#22c55e', core: '#dcfce7', ring: '#86efac' },
+        gold:  { pts: 500, ore: 15, healPct: 0,  charge: 35, label: 'GOLD JACKPOT BOOST',  fill: '#facc15', core: '#fef9c3', ring: '#fef08a' },
         blue:  { pts: 150, ore: 5,  healPct: 0,  charge: 25, label: 'BLUE KINETIC CHARGE', fill: '#38bdf8', core: '#e0f2fe', ring: '#7dd3fc' }
       }
     },
@@ -617,7 +616,6 @@
     ctx.restore();
   }
 
-  // Spawn Green (Hull Repair), Gold (Big Upgrade/Points), or Blue (Kinetic Charge) street orbs
   function spawnDetroitOrb(width, height) {
     const r = Math.random();
     const type = r < 0.25 ? 'gold' : (r < 0.58 ? 'green' : 'blue');
@@ -889,7 +887,6 @@
 
     drawActiveRiddenMotorcycle(ctx, px, py, now, isSideScroll);
 
-    // Street orbs: Green = Hull Repair, Gold = Big Boost/Points, Blue = Kinetic Charge
     for (let i = state.orbs.length - 1; i >= 0; i--) {
       const orb = state.orbs[i];
       const spec = CONFIG.detroit.orbs[orb.type] || CONFIG.detroit.orbs.blue;
@@ -903,7 +900,6 @@
       ctx.ellipse(orb.x, orb.y + 3.5, orb.r * 1.05, orb.r * 0.48, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Gold orbs get a distinct bright outer ring so big upgrades are unmistakable
       if (orb.type === 'gold') {
         ctx.strokeStyle = spec.ring;
         ctx.lineWidth = 2;
@@ -942,7 +938,6 @@
       if (orb.y > height + 40 || orb.x < -40) state.orbs.splice(i, 1);
     }
 
-    // Full-sized green & blue enemy raider cars that shoot at the player
     for (let i = state.droidCars.length - 1; i >= 0; i--) {
       const car = state.droidCars[i];
       if (!isSideScroll) car.y += 3.6;
@@ -971,7 +966,6 @@
       if (car.y > height + 50 || car.x < -50) state.droidCars.splice(i, 1);
     }
 
-    // Occasional police cruisers with flashing lights
     for (let pIdx = state.policeCars.length - 1; pIdx >= 0; pIdx--) {
       const pc = state.policeCars[pIdx];
       pc.x += pc.vx;
@@ -982,7 +976,6 @@
       }
     }
 
-    // Two scaled-up full-layout Apache gunships sweeping left <-> right
     for (let i = state.apaches.length - 1; i >= 0; i--) {
       const heli = state.apaches[i];
       heli.rotor += 0.45;
@@ -1016,7 +1009,6 @@
       drawDetailedApacheHelicopter(ctx, heli, now);
     }
 
-    // Enemy shots (absorbed by live-tracking kinetic dome)
     for (let s = state.enemyShots.length - 1; s >= 0; s--) {
       const shot = state.enemyShots[s];
       shot.x += shot.vx;
@@ -1188,7 +1180,7 @@
           const ex = typeof e.x === 'number' ? e.x : typeof e.cx === 'number' ? e.cx : null;
           const ey = typeof e.y === 'number' ? e.y : typeof e.cy === 'number' ? e.cy : null;
           if (ex === null || ey === null) continue;
-          if (Math.abs(ex - beamX) < 38 && ey <= beamBotY && ey >= beamTopY - 24) {
+          if (Math.abs(ex - beamX) < 42 && ey <= beamBotY && ey >= beamTopY - 24) {
             addSparks(ex, ey, '#fde047', 10);
             if (typeof e.hp === 'number') {
               e.hp -= 35;
@@ -1211,6 +1203,41 @@
     }
   }
 
+  function resolveLiveFleetShips(shipPositions, w, h) {
+    if (Array.isArray(shipPositions) && shipPositions.length >= 3) {
+      return shipPositions.slice(0, 3).map(function (s, idx) {
+        return {
+          x: Math.max(24, Math.min(w - 24, s.x + state.fleetBankOffsetPx)),
+          y: s.y
+        };
+      });
+    }
+
+    const objs = [window.gameState, window.state, window.nexusState, window.RFLState];
+    for (let i = 0; i < objs.length; i++) {
+      const o = objs[i];
+      if (!o || typeof o !== 'object') continue;
+      for (const key of ['fleetShips', 'ships', 'squad', 'allies']) {
+        const arr = o[key];
+        if (Array.isArray(arr) && arr.length >= 3) {
+          const pts = arr.slice(0, 3).map(function (s) {
+            return {
+              x: typeof s.x === 'number' ? s.x : w * 0.5,
+              y: typeof s.y === 'number' ? s.y : h * 0.72
+            };
+          });
+          if (pts.every(function (p) { return typeof p.x === 'number'; })) return pts;
+        }
+      }
+    }
+
+    return [
+      { x: w * 0.34 + state.fleetBankOffsetPx, y: h * 0.74 },
+      { x: w * 0.50 + state.fleetBankOffsetPx, y: h * 0.72 },
+      { x: w * 0.66 + state.fleetBankOffsetPx, y: h * 0.74 }
+    ];
+  }
+
   function renderUnitedBloodlineBeam(ctx, shipPositions, width, height, now) {
     const ts = now || Date.now();
     if (ts >= state.trinityBeamUntil) return;
@@ -1218,14 +1245,7 @@
     const w = width || (ctx.canvas && ctx.canvas.width) || 360;
     const h = height || (ctx.canvas && ctx.canvas.height) || 260;
 
-    let ships = Array.isArray(shipPositions) && shipPositions.length >= 3
-      ? shipPositions.slice(0, 3)
-      : [
-          { x: w * 0.34 + state.fleetBankOffsetPx * 0.5, y: h * 0.74 },
-          { x: w * 0.50 + state.fleetBankOffsetPx,       y: h * 0.72 },
-          { x: w * 0.66 + state.fleetBankOffsetPx * 0.5, y: h * 0.74 }
-        ];
-
+    let ships = resolveLiveFleetShips(shipPositions, w, h);
     ships = ships.slice().sort(function (a, b) { return a.x - b.x; });
     const mid = ships[1];
 
@@ -1344,6 +1364,12 @@
           if (ev.key === 'ArrowLeft' || ev.key === 'a' || ev.key === 'A') state.currentCarX = Math.max(48, state.currentCarX - 26);
           else if (ev.key === 'ArrowRight' || ev.key === 'd' || ev.key === 'D') state.currentCarX = Math.min(312, state.currentCarX + 26);
         }
+      } else if (state.activeSector === 'fleet') {
+        if (ev.key === 'ArrowLeft' || ev.key === 'a' || ev.key === 'A') {
+          state.fleetBankOffsetPx = Math.max(-96, state.fleetBankOffsetPx - 24);
+        } else if (ev.key === 'ArrowRight' || ev.key === 'd' || ev.key === 'D') {
+          state.fleetBankOffsetPx = Math.min(96, state.fleetBankOffsetPx + 24);
+        }
       }
     }, true);
 
@@ -1367,8 +1393,8 @@
       }
 
       if (state.activeSector === 'fleet') {
-        if (lbl.indexOf('bank left') !== -1) state.fleetBankOffsetPx = Math.max(-90, state.fleetBankOffsetPx - 22);
-        else if (lbl.indexOf('bank right') !== -1) state.fleetBankOffsetPx = Math.min(90, state.fleetBankOffsetPx + 22);
+        if (lbl.indexOf('bank left') !== -1) state.fleetBankOffsetPx = Math.max(-96, state.fleetBankOffsetPx - 24);
+        else if (lbl.indexOf('bank right') !== -1) state.fleetBankOffsetPx = Math.min(96, state.fleetBankOffsetPx + 24);
         if (lbl.indexOf('3-ship surge') !== -1 || lbl.indexOf('companion surge') !== -1 || lbl.indexOf('trinity surge') !== -1 || lbl.indexOf('fire weapons') !== -1) {
           triggerWomenTrinitySurge(3600);
         }
@@ -1409,6 +1435,7 @@
       renderSpaceBrawlerLayer(ctx, width, height, o.playerRect);
       renderUnitedBloodlineBeam(ctx, o.shipPositions, width, height, now);
       renderAminaRescue(ctx, width, height);
+      drawAndStepPopups(ctx);
       drawAndStepSparks(ctx);
     }
 
@@ -1463,7 +1490,7 @@
   }
 
   window.RFLCampaigns = {
-    version: '2.8',
+    version: '2.9',
     config: CONFIG,
     comms: COMMS,
     bossIntros: BOSS_INTROS,
@@ -1492,6 +1519,7 @@
     setSector: function (sector) {
       state.activeSector = sector;
       state.orbs = [];
+      state.popups = [];
       state.apaches = [];
       state.enemyShots = [];
       state.droidCars = [];
