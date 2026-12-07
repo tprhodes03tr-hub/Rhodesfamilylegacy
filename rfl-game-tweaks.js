@@ -4,7 +4,7 @@
   // =========================================================================
   // [SECTION 0] CORE CONFIG, SPRITES, WEAPONS, CAMPAIGN LOADER & SHARED STATE
   // =========================================================================
-  const TWEAKS_VERSION = "4.9.15-UNIFIED-FIXED";
+  const TWEAKS_VERSION = "4.9.16-UNIFIED-FIXED";
   const SPRITE_RETRY_TAG = "?v=20261206j";
   const GAUNTLET_STORAGE_KEY = "rfl_weekend_gauntlet_v1";
   const LEGACY_WALLET_KEY = "rhodes_legacy_wallet";
@@ -54,6 +54,9 @@
   ];
 
   function getRootPrefix() {
+    if (window.RFLBridge && typeof window.RFLBridge.getRootPrefix === "function") {
+      return window.RFLBridge.getRootPrefix();
+    }
     const p = window.location.pathname.toLowerCase();
     return p.indexOf("/vanguard/") !== -1 || p.endsWith("/vanguard") ? "../" : "./";
   }
@@ -139,12 +142,19 @@
   function syncLiveLapFromDom() {
     const st = state && state.sectors ? state.sectors.detroit : null;
     if (!st) return 1;
-    const text = document.body ? document.body.innerText || "" : "";
-    const match = text.match(/\bLap\s*[:#]?\s*(\d+)/i);
-    if (match) {
-      const domLap = Math.max(1, Math.min(CAMPAIGN_DEPTH.detroit.maxLaps, parseInt(match[1], 10)));
-      if (domLap > (st.lapNumber || 1)) {
-        advanceDetroitLap(domLap);
+    const hudNodes = document.querySelectorAll("header, nav, [class*='hud'], [class*='status'], [class*='bar'], [id*='hud'], [id*='status']");
+    for (let i = 0; i < hudNodes.length; i++) {
+      const el = hudNodes[i];
+      if (!el || el.children.length > 8) continue;
+      const txt = el.textContent || "";
+      const match = txt.match(/\bLap\s*[:#]?\s*(\d+)\s*(?:\/\s*\d+)?/i);
+      if (match) {
+        const parsed = parseInt(match[1], 10);
+        if (parsed >= 1 && parsed <= CAMPAIGN_DEPTH.detroit.maxLaps && parsed > (st.lapNumber || 1)) {
+          st.lapNumber = parsed;
+          st.perspective = parsed >= CAMPAIGN_DEPTH.detroit.sideScrollStartLap ? "side-scroll" : "top-down";
+        }
+        break;
       }
     }
     return st.lapNumber || 1;
@@ -743,14 +753,15 @@
   }
 
   function detectSectorFromPageText() {
+    if (typeof window.game === "object" && window.game && window.game.sector) {
+      const gs = String(window.game.sector).toLowerCase();
+      if (gs.indexOf("wakan") !== -1 || gs.indexOf("trench") !== -1) return "wakan";
+      if (gs.indexOf("fleet") !== -1 || gs.indexOf("star") !== -1 || gs.indexOf("orbit") !== -1) return "fleet";
+      if (gs.indexOf("detroit") !== -1 || gs.indexOf("313") !== -1 || gs.indexOf("woodward") !== -1) return "detroit";
+    }
+
     const bodyText = (document.body ? document.body.innerText || "" : "").toUpperCase();
-    if (
-      bodyText.indexOf("ORBITAL RELAY STATION") !== -1 ||
-      bodyText.indexOf("CRIMSON STAR CLUSTER") !== -1 ||
-      bodyText.indexOf("STAR FLEET") !== -1 ||
-      bodyText.indexOf("STARFLEET") !== -1 ||
-      bodyText.indexOf("BANK LEFT") !== -1
-    ) {
+    if (bodyText.indexOf("ORBITAL RELAY STATION") !== -1 || bodyText.indexOf("CRIMSON STAR CLUSTER") !== -1) {
       return "fleet";
     }
     if (bodyText.indexOf("WAKAN TRENCH") !== -1 || bodyText.indexOf("ABYSSAL DRILL") !== -1 || bodyText.indexOf("DIVE UP") !== -1) {
@@ -1154,7 +1165,10 @@
   function advanceWakanZone() {
     const st = state.sectors.wakan;
     if (!st) return CAMPAIGN_DEPTH.wakan.zones[0];
-    const z = getWakanZoneForWave(st.waveNumber || 1);
+    st.waveNumber = Math.min(CAMPAIGN_DEPTH.wakan.maxWaves, (st.waveNumber || 1) + 1);
+    st.rigsRequired = getWakanRigsForWave(st.waveNumber);
+    st.rigsDestroyed = 0;
+    const z = getWakanZoneForWave(st.waveNumber);
     st.zoneIdx = z.zone - 1;
     st.rigForceFieldActive = true;
     st.rigShieldHitsRemaining = 2;
@@ -1178,18 +1192,19 @@
       injectWalkieLine("⚡ Rig Force Field dropped! All 3 subs & mini-subs in range—destroy the drill rig!");
     }
 
-    st.rigsDestroyed += Number(count || 1);
-    st.rigForceFieldActive = true;
-    st.rigShieldHitsRemaining = 2;
+    st.rigsDestroyed = Math.min(st.rigsRequired, (st.rigsDestroyed || 0) + Number(count || 1));
     awardMarrowBonus(150, 15, 150);
 
     if (st.rigsDestroyed >= st.rigsRequired) {
+      st.rigForceFieldActive = false;
       const boss = cfg.bosses[(st.waveNumber - 1) % cfg.bosses.length];
       if (window.RFLBridge && typeof window.RFLBridge.announceBoss === "function" && boss) {
         window.RFLBridge.announceBoss("wakan", boss.id);
       }
       injectWalkieLine(boss ? boss.intro : "WAVE " + st.waveNumber + "/15 BOSS EMERGED (" + st.rigsRequired + " rigs cleared)!");
     } else {
+      st.rigForceFieldActive = true;
+      st.rigShieldHitsRemaining = 2;
       injectWalkieLine("Wakan (Trench Wave " + st.waveNumber + "/15): 'Rig destroyed (" + st.rigsDestroyed + "/" + st.rigsRequired + ")—watch mini-subs & trench lasers on the next rig!'");
     }
 
@@ -1345,12 +1360,17 @@
 
   function applyUnifiedBlastDamageAndKnockback(centerX, beamHalfWidth, canvasHeight, st) {
     const pools = [];
+    const seenArrays = new Set();
     const objs = [window.gameState, window.state, window.nexusState, window.RFLState, window];
     for (let i = 0; i < objs.length; i++) {
       const o = objs[i];
       if (!o || typeof o !== "object") continue;
       for (const key of ["enemies", "raiders", "hostiles", "fleetEnemies", "miniStarships", "bosses", "targets"]) {
-        if (Array.isArray(o[key]) && pools.indexOf(o[key]) === -1) pools.push(o[key]);
+        const arr = o[key];
+        if (Array.isArray(arr) && !seenArrays.has(arr)) {
+          seenArrays.add(arr);
+          pools.push(arr);
+        }
       }
     }
 
@@ -1360,6 +1380,10 @@
       for (let i = arr.length - 1; i >= 0; i--) {
         const e = arr[i];
         if (!e || typeof e !== "object") continue;
+        if (e.alive === false || e.destroyed === true) {
+          arr.splice(i, 1);
+          continue;
+        }
         const ex = typeof e.x === "number" ? e.x : typeof e.cx === "number" ? e.cx : null;
         const ey = typeof e.y === "number" ? e.y : typeof e.cy === "number" ? e.cy : null;
         if (ex === null || ey === null) continue;
@@ -1371,11 +1395,14 @@
           if (typeof e.hp === "number") {
             e.hp -= 9999;
             if (e.hp <= 0) {
-              if (typeof e.alive === "boolean") e.alive = false;
-              if (typeof e.destroyed === "boolean") e.destroyed = true;
+              e.hp = 0;
+              e.alive = false;
+              e.destroyed = true;
               arr.splice(i, 1);
             }
           } else {
+            e.alive = false;
+            e.destroyed = true;
             arr.splice(i, 1);
           }
         }
@@ -1694,6 +1721,9 @@
       const fleetSt = getSectorState("fleet");
 
       if (ctx) {
+        if (ctx._rflLastOverlayTick === now) return;
+        ctx._rflLastOverlayTick = now;
+
         if (state.activeSector === "detroit") {
           syncLiveLapFromDom();
           const carX = updateDetroitLaneGlide(c);
@@ -2048,8 +2078,10 @@
       btn.onclick = function () {
         const act = btn.getAttribute("data-act");
         if (act.indexOf("lead:") === 0) setLeadPilot(sec, act.split(":")[1]);
-        else if (act === "kinetic_shield") handleKineticShieldButton();
-        else if (act === "weapon_up") upgradeSectorWeapons(sec);
+        else if (act === "kinetic_shield") {
+          btn.dataset.rflTweaksHandled = "1";
+          handleKineticShieldButton();
+        } else if (act === "weapon_up") upgradeSectorWeapons(sec);
         else if (act === "formation") toggleDogfightFormation(sec);
         else if (act === "surge") triggerCompanionSurge(sec);
         else if (act === "intercept") triggerRadarIntercept(sec);
