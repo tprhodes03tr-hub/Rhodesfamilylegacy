@@ -1,5 +1,6 @@
 /**
- * rfl-vanguard-campaigns.js (v2.4 - Lap 6 Side-Scroll Shift, Deep Lore, Boss Intros & Kinetic Dome/Missiles)
+ * rfl-vanguard-campaigns.js (v2.5 - Clean Fixes: Car-Aligned Shots, Ghost Motorcycle Silhouette,
+ * Active-Only Fleet Trinity Beam, Middle-Ship Tracking & Wakan Cleanup)
  */
 (function () {
   'use strict';
@@ -13,9 +14,9 @@
       freewayStartLap: 2,
       sideScrollStartLap: 6,
       orbs: {
-        gold:   { pts: 500, ore: 15, label: 'GOLD MARROW',   fill: '#ffd54f', glow: 'rgba(255, 213, 79, 0.85)',  core: '#fff8e1' },
-        orange: { pts: 250, ore: 8,  label: 'ORANGE MARROW', fill: '#ff8a3d', glow: 'rgba(255, 138, 61, 0.85)',  core: '#fff3e0' },
-        blue:   { pts: 150, ore: 5,  label: 'DEEP BLUE',     fill: '#2979ff', glow: 'rgba(41, 121, 255, 0.85)',  core: '#e3f2fd' }
+        gold:   { pts: 500, ore: 15, label: 'GOLD MARROW',   fill: '#ffd54f', glow: 'rgba(255, 213, 79, 0.75)',  core: '#fff8e1' },
+        orange: { pts: 250, ore: 8,  label: 'ORANGE MARROW', fill: '#ff8a3d', glow: 'rgba(255, 138, 61, 0.75)',  core: '#fff3e0' },
+        blue:   { pts: 150, ore: 5,  label: 'DEEP BLUE',     fill: '#2979ff', glow: 'rgba(41, 121, 255, 0.75)',  core: '#e3f2fd' }
       }
     },
     wakan: {
@@ -55,8 +56,8 @@
 
   const COMMS = {
     detroit: [
-      { lap: 1,  speaker: 'MARCUS PRIME (313)', text: 'Pact in the Marrow pulse awake on Woodward! Every Gold, Orange & Blue orb carries ancestral memory—I got your back, cousins!' },
-      { lap: 2,  speaker: 'MARCUS PRIME (313)', text: 'Merging onto Fisher Freeway! Multi-lane highway opened—faded motorcycle decoys & kinetic dome ready!' },
+      { lap: 1,  speaker: 'MARCUS PRIME (313)', text: 'Pact in the Marrow pulse awake on Woodward! Every Gold, Orange & Blue ball on the street carries ancestral memory—I got your back, cousins!' },
+      { lap: 2,  speaker: 'MARCUS PRIME (313)', text: 'Merging onto Fisher Freeway! Multi-lane highway opened—ghost motorcycle decoys & kinetic dome ready!' },
       { lap: 3,  speaker: 'MOTHER LUETTA',      text: 'Remember the Pact in the Marrow, Marcus: our bloodline was built to endure storms that try to scatter kin.' },
       { lap: 4,  speaker: 'WAKAN (TRENCH)',     text: 'Copy Marcus—trench sonar echoes the same Marrow rhythm. Apache choppers & red Syndicate cars closing in—watch your six!' },
       { lap: 6,  speaker: 'MARCUS PRIME (313)', text: 'LAP 6 FISHER FREEWAY SIDE-SCROLL! Open highway lanes—weave between traffic & Apaches and fire missiles!' },
@@ -73,7 +74,7 @@
       { wave: 13, speaker: 'MOTHER LUETTA',      text: '2,400m Sovereign Abyssal Vault: Up to 8 drill rigs & deep trench leviathans—the full Marrow vault is before you!' }
     ],
     fleet: [
-      { cycle: 1, speaker: 'NNAMDI PRIME',      text: 'Three-ship Vanguard wing formed! Golden Tree & double-helix bloodline beam carrying the Pact in the Marrow into orbit!' },
+      { cycle: 1, speaker: 'NNAMDI PRIME',      text: 'Three-ship Vanguard wing formed! Trigger 3-Ship Surge to fire the Golden Tree & double-helix beam from the middle ship!' },
       { cycle: 2, speaker: 'SYMBIOTIC PRIME',   text: 'Syndicate raiders on the flank—our bloodline is an unbroken chain from the deep earth to the stars!' },
       { cycle: 4, speaker: 'AMINA ZAZZAU',      text: 'VECTOR SHIFT: Squadron converted into SIDE-BRAWLER Space Odyssey! Extra Marrow orbs & heavy bosses ahead!' },
       { cycle: 5, speaker: 'MOTHER LUETTA',     text: 'Final cycle! Every name, every river, every cousin in the Marrow stands in this beam!' }
@@ -118,6 +119,8 @@
     perspective: 'top-down',
     detroitLap: 1,
     sideScrollLaneYRatio: 0.68,
+    currentCarX: null,
+    currentCarY: null,
     holoDecoysActive: true,
     lisaShieldActive: true,
     cycleRescueActive: false,
@@ -130,6 +133,8 @@
     wakanWingmanTimer: 0,
     fleetCycle: 1,
     fleetBossesCleared: 0,
+    trinityBeamUntil: 0,
+    lastFleetHitAt: 0,
     aminaRescueActive: false,
     aminaRescueTimer: 0,
     aminaRescueCooldown: 0,
@@ -268,6 +273,88 @@
     ctx.restore();
   }
 
+  // Track live car position from game state/DOM so shots always fire from the actual car
+  function resolveLiveCarPosition(width, height, playerRect) {
+    const isSide = state.perspective === 'side-scroll';
+    let px = typeof state.currentCarX === 'number' ? state.currentCarX : (isSide ? width * 0.24 : width * 0.5);
+    let py = typeof state.currentCarY === 'number' ? state.currentCarY : (isSide ? height * state.sideScrollLaneYRatio : height * 0.78);
+
+    if (playerRect && typeof playerRect.x === 'number' && typeof playerRect.w === 'number') {
+      const candX = playerRect.x + playerRect.w * 0.5;
+      const candY = typeof playerRect.y === 'number' && typeof playerRect.h === 'number'
+        ? playerRect.y + playerRect.h * 0.5
+        : py;
+      if (candX > 10 && candX < width - 10) px = candX;
+      if (candY > 10 && candY < height - 10) py = candY;
+    }
+
+    const objs = [window.gameState, window.state, window.nexusState, window.RFLState];
+    for (let i = 0; i < objs.length; i++) {
+      const o = objs[i];
+      if (!o || typeof o !== 'object') continue;
+      if (typeof o.playerX === 'number' && o.playerX > 10 && o.playerX < width - 10) px = o.playerX;
+      if (typeof o.carX === 'number' && o.carX > 10 && o.carX < width - 10) px = o.carX;
+      if (o.player && typeof o.player.x === 'number' && o.player.x > 10 && o.player.x < width - 10) px = o.player.x;
+      if (o.car && typeof o.car.x === 'number' && o.car.x > 10 && o.car.x < width - 10) px = o.car.x;
+    }
+
+    state.currentCarX = px;
+    state.currentCarY = py;
+    return { x: px, y: py };
+  }
+
+  // Faded shadow-ghost motorcycle silhouette (wheels, angled fork, seat/tank, rider, no box)
+  function drawGhostMotorcycleSilhouette(ctx, x, y, now, sideSign) {
+    const alpha = 0.36 + 0.08 * Math.sin(now * 0.016 + (sideSign < 0 ? 0 : 1.5));
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = '#7dd3fc';
+    ctx.fillStyle = 'rgba(125, 211, 252, 0.10)';
+    ctx.lineWidth = 1.4;
+
+    // Front & rear tires
+    ctx.beginPath();
+    ctx.arc(0, -11, 3.6, 0, Math.PI * 2);
+    ctx.arc(0, 11, 3.6, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Angled front forks & rear swingarm
+    ctx.beginPath();
+    ctx.moveTo(0, -11);
+    ctx.lineTo(0, -5);
+    ctx.moveTo(0, 11);
+    ctx.lineTo(0, 4);
+    ctx.stroke();
+
+    // Fuel tank & seat spine
+    ctx.beginPath();
+    ctx.moveTo(-2.5, -5);
+    ctx.lineTo(2.5, -5);
+    ctx.lineTo(3, 4);
+    ctx.lineTo(-3, 4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Handlebars & rider helmet/shoulders silhouette
+    ctx.beginPath();
+    ctx.moveTo(-7, -5);
+    ctx.lineTo(7, -5);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(0, -1.5, 3.0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(-5.5, 2.5);
+    ctx.lineTo(5.5, 2.5);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
   function activateKineticDome(durationMs) {
     state.domeUntil = Math.max(state.domeUntil, Date.now() + (typeof durationMs === 'number' ? durationMs : 5500));
     state.kineticEnergy = Math.min(100, state.kineticEnergy + 25);
@@ -278,8 +365,8 @@
     const w = (c && c.width) || 360;
     const h = (c && c.height) || 260;
     const isSide = state.perspective === 'side-scroll';
-    const px = typeof originX === 'number' ? originX : (isSide ? w * 0.24 : w * 0.5);
-    const py = typeof originY === 'number' ? originY : (isSide ? h * state.sideScrollLaneYRatio : h * 0.76);
+    const px = typeof originX === 'number' ? originX : (typeof state.currentCarX === 'number' ? state.currentCarX : (isSide ? w * 0.24 : w * 0.5));
+    const py = typeof originY === 'number' ? originY : (typeof state.currentCarY === 'number' ? state.currentCarY : (isSide ? h * state.sideScrollLaneYRatio : h * 0.78));
     const charged = state.kineticEnergy >= 35;
     const dmg = charged ? 2 : 1;
 
@@ -295,10 +382,10 @@
     for (let m = 0; m < mCount; m++) {
       const t = targets.length > 0 ? targets[m % targets.length] : null;
       state.missiles.push({
-        x: isSide ? px + 14 : px + (m - (mCount - 1) * 0.5) * 16,
-        y: isSide ? py + (m - (mCount - 1) * 0.5) * 14 : py - 14,
-        vx: isSide ? 6.8 : (m - (mCount - 1) * 0.5) * 1.5,
-        vy: isSide ? (m - (mCount - 1) * 0.5) * 1.4 : -6.8,
+        x: isSide ? px + 14 : px + (m - (mCount - 1) * 0.5) * 14,
+        y: isSide ? py + (m - (mCount - 1) * 0.5) * 12 : py - 16,
+        vx: isSide ? 6.8 : (m - (mCount - 1) * 0.5) * 1.4,
+        vy: isSide ? (m - (mCount - 1) * 0.5) * 1.4 : -7.2,
         target: t,
         dmg: dmg,
         life: 95
@@ -307,12 +394,12 @@
 
     const pCount = charged ? 5 : 3;
     for (let p = 0; p < pCount; p++) {
-      const spread = (p - (pCount - 1) * 0.5) * 0.18;
+      const spread = (p - (pCount - 1) * 0.5) * 0.16;
       state.projectiles.push({
         x: isSide ? px + 18 : px,
         y: isSide ? py : py - 18,
-        vx: isSide ? Math.cos(spread) * 8.4 : Math.sin(spread) * 6.5,
-        vy: isSide ? Math.sin(spread) * 6.0 : -Math.cos(spread) * 8.4,
+        vx: isSide ? Math.cos(spread) * 8.4 : Math.sin(spread) * 6.2,
+        vy: isSide ? Math.sin(spread) * 6.0 : -Math.cos(spread) * 8.6,
         dmg: dmg,
         life: 70
       });
@@ -453,14 +540,14 @@
 
   function spawnDetroitOrb(width, height) {
     const r = Math.random();
-    const type = r < 0.22 ? 'gold' : (r < 0.62 ? 'orange' : 'blue');
-    const laneX = width * (0.22 + Math.floor(Math.random() * 4) * 0.18);
-    const sideY = height * (0.52 + Math.floor(Math.random() * 3) * 0.12);
+    const type = r < 0.25 ? 'gold' : (r < 0.75 ? 'orange' : 'blue');
+    const laneX = width * (0.28 + Math.floor(Math.random() * 3) * 0.22);
+    const sideY = height * (0.54 + Math.floor(Math.random() * 3) * 0.11);
     state.orbs.push({
       type,
       x: state.perspective === 'top-down' ? laneX : width + 28,
       y: state.perspective === 'top-down' ? -24 : sideY,
-      r: type === 'gold' ? 11 : 9,
+      r: type === 'gold' ? 10 : 8,
       pulse: Math.random() * Math.PI * 2
     });
   }
@@ -468,14 +555,14 @@
   function spawnDetroitEnemy(width, height) {
     if (Math.random() < 0.5) {
       state.apaches.push({
-        x: state.perspective === 'top-down' ? width * (0.2 + Math.random() * 0.6) : width + 48,
+        x: state.perspective === 'top-down' ? width * (0.25 + Math.random() * 0.5) : width + 48,
         y: state.perspective === 'top-down' ? 28 : height * (0.22 + Math.random() * 0.22),
         hp: 2,
         rotor: 0
       });
     } else {
       state.droidCars.push({
-        x: state.perspective === 'top-down' ? width * (0.22 + Math.floor(Math.random() * 4) * 0.18) : width + 48,
+        x: state.perspective === 'top-down' ? width * (0.28 + Math.floor(Math.random() * 3) * 0.22) : width + 48,
         y: state.perspective === 'top-down' ? -44 : height * (0.56 + Math.floor(Math.random() * 2) * 0.14),
         hp: 2
       });
@@ -501,7 +588,6 @@
     const isSideScroll = state.perspective === 'side-scroll';
 
     if (isSideScroll) {
-      // Distinct Fisher Freeway horizontal highway band & speed lines (Lap 6+)
       const roadTop = height * 0.44;
       const roadBot = height * 0.86;
       const scrollX = (now * 0.42) % 120;
@@ -529,7 +615,6 @@
       ctx.stroke();
       ctx.setLineDash([]);
 
-      // Overhead Fisher Freeway highway sign
       ctx.fillStyle = '#065f46';
       ctx.strokeStyle = '#fde047';
       ctx.lineWidth = 1.4;
@@ -558,14 +643,14 @@
       ctx.restore();
     }
 
-    if (Math.random() < 0.025 && state.orbs.length < 4) spawnDetroitOrb(width, height);
+    if (Math.random() < 0.022 && state.orbs.length < 3) spawnDetroitOrb(width, height);
     if (Math.random() < 0.026 && (state.apaches.length + state.droidCars.length) < 5) spawnDetroitEnemy(width, height);
 
-    const px = playerRect ? playerRect.x + playerRect.w * 0.5 : (isSideScroll ? width * 0.24 : width * 0.5);
-    const py = playerRect ? playerRect.y + playerRect.h * 0.5 : (isSideScroll ? height * state.sideScrollLaneYRatio : height * 0.78);
+    const carPos = resolveLiveCarPosition(width, height, playerRect);
+    const px = carPos.x;
+    const py = carPos.y;
 
     if (isSideScroll) {
-      // Draw Marcus Prime '313 interceptor facing right on the side-scroll freeway
       ctx.save();
       ctx.translate(px, py);
       ctx.fillStyle = '#1e293b';
@@ -581,24 +666,12 @@
     }
 
     if (state.holoDecoysActive || state.cycleRescueActive) {
-      const scoutX = isSideScroll ? Math.max(36, px + 44) : Math.max(46, Math.min(width - 46, px + Math.sin(state.helixPhase * 1.4) * 20));
+      const scoutX = isSideScroll ? Math.max(36, px + 44) : Math.max(46, Math.min(width - 46, px + Math.sin(state.helixPhase * 1.4) * 18));
       const scoutY = isSideScroll ? py : Math.max(54, py - 66);
       [-1, 1].forEach(function (side) {
-        const hx = isSideScroll ? scoutX : Math.max(30, Math.min(width - 30, scoutX + side * 52));
+        const hx = isSideScroll ? scoutX : Math.max(34, Math.min(width - 34, scoutX + side * 48));
         const hy = isSideScroll ? Math.max(height * 0.48, Math.min(height * 0.82, scoutY + side * 26)) : scoutY;
-        ctx.save();
-        ctx.globalAlpha = 0.44;
-        ctx.strokeStyle = '#38bdf8';
-        ctx.fillStyle = 'rgba(56, 189, 248, 0.14)';
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.arc(hx, hy - 10, 3.6, 0, Math.PI * 2);
-        ctx.arc(hx, hy + 10, 3.6, 0, Math.PI * 2);
-        ctx.moveTo(hx - 7, hy - 5);
-        ctx.lineTo(hx + 7, hy - 5);
-        ctx.fill();
-        ctx.stroke();
-        ctx.restore();
+        drawGhostMotorcycleSilhouette(ctx, hx, hy, now, side);
       });
     }
 
@@ -742,6 +815,7 @@
     }
   }
 
+  // Clean Wakan trench rendering without extra idle sub or stray blue beacon
   function renderWakanLayer(ctx, width, height) {
     const zone = getWakanZoneForWave(state.wakanWave);
     const reqRigs = getWakanRigsForWave(state.wakanWave);
@@ -749,13 +823,6 @@
     const wingY = height * state.wakanWingmanY + Math.sin(state.helixPhase * 1.4) * 8;
 
     ctx.save();
-    ctx.fillStyle = '#00bcd4';
-    ctx.beginPath();
-    ctx.ellipse(wingX, wingY, 24, 10, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#ffd54f';
-    ctx.fillRect(wingX - 6, wingY - 15, 10, 6);
-
     if (state.wakanWingmanTimer > 0) {
       state.wakanWingmanTimer--;
       ctx.strokeStyle = '#ffd54f';
@@ -838,23 +905,89 @@
     }
   }
 
-  function renderUnitedBloodlineBeam(ctx, shipPositions, width, height) {
+  function applyFleetBeamDamage(beamX, beamTopY, beamBotY, width, height, now) {
+    if (now - state.lastFleetHitAt < 180) return;
+    state.lastFleetHitAt = now;
+
+    // Damage enemies in state.brawlerEnemies
+    for (let i = state.brawlerEnemies.length - 1; i >= 0; i--) {
+      const en = state.brawlerEnemies[i];
+      if (Math.abs(en.x - beamX) < 34 && en.y >= beamTopY - 20 && en.y <= beamBotY) {
+        en.hp = (en.hp || 2) - 2;
+        addSparks(en.x, en.y, '#fde047', 10);
+        if (en.hp <= 0) {
+          state.brawlerEnemies.splice(i, 1);
+          awardPoints(250, 'TRINITY BEAM HIT', 10);
+        }
+      }
+    }
+
+    // Damage enemy objects in known game state arrays when aligned under the beam
+    const objs = [window.gameState, window.state, window.nexusState, window.RFLState, window];
+    for (let oIdx = 0; oIdx < objs.length; oIdx++) {
+      const o = objs[oIdx];
+      if (!o || typeof o !== 'object') continue;
+      for (const key of ['enemies', 'raiders', 'hostiles', 'fleetEnemies', 'bosses', 'targets']) {
+        const arr = o[key];
+        if (!Array.isArray(arr)) continue;
+        for (let j = arr.length - 1; j >= 0; j--) {
+          const e = arr[j];
+          if (!e || typeof e !== 'object' || e.alive === false || e.destroyed === true) continue;
+          const ex = typeof e.x === 'number' ? e.x : typeof e.cx === 'number' ? e.cx : null;
+          const ey = typeof e.y === 'number' ? e.y : typeof e.cy === 'number' ? e.cy : null;
+          if (ex === null || ey === null) continue;
+          if (Math.abs(ex - beamX) < 36 && ey <= beamBotY && ey >= beamTopY - 24) {
+            addSparks(ex, ey, '#fde047', 10);
+            if (typeof e.hp === 'number') {
+              e.hp -= 25;
+              if (e.hp <= 0) {
+                e.hp = 0;
+                e.alive = false;
+                e.destroyed = true;
+                arr.splice(j, 1);
+                awardPoints(300, 'FLEET RAIDER DESTROYED', 12);
+              }
+            } else {
+              e.alive = false;
+              e.destroyed = true;
+              arr.splice(j, 1);
+              awardPoints(300, 'FLEET RAIDER DESTROYED', 12);
+            }
+          }
+        }
+      }
+    }
+  }
+
+  // Only renders when triggered; anchored to the live middle ship (no stationary center dots)
+  function renderUnitedBloodlineBeam(ctx, shipPositions, width, height, now) {
+    const ts = now || Date.now();
+    if (ts >= state.trinityBeamUntil) return;
+
     const w = width || (ctx.canvas && ctx.canvas.width) || 360;
     const h = height || (ctx.canvas && ctx.canvas.height) || 260;
-    const ships =
-      Array.isArray(shipPositions) && shipPositions.length >= 3
-        ? shipPositions.slice(0, 3)
-        : [
-            { x: w * 0.34, y: h * 0.72 },
-            { x: w * 0.50, y: h * 0.66 },
-            { x: w * 0.66, y: h * 0.72 }
-          ];
+
+    let ships = Array.isArray(shipPositions) && shipPositions.length >= 3
+      ? shipPositions.slice(0, 3)
+      : [
+          { x: w * 0.34, y: h * 0.74 },
+          { x: w * 0.50, y: h * 0.72 },
+          { x: w * 0.66, y: h * 0.74 }
+        ];
+
+    // Sort left-to-right so index 1 is always the live middle ship
+    ships = ships.slice().sort(function (a, b) { return a.x - b.x; });
+    const mid = ships[1];
 
     state.helixPhase += 0.14;
     const pulse = 0.85 + 0.22 * Math.sin(state.helixPhase * 1.5);
-    const mid = ships[1];
+    const x1 = mid.x;
+    const y1 = mid.y - 18;
+    const y2 = 24;
+    const steps = 22;
 
     ctx.save();
+    // Pulsating aura on each of the 3 ships as they move
     ships.forEach(function (sh, idx) {
       const r = (idx === 1 ? 24 : 19) * pulse;
       const g = ctx.createRadialGradient(sh.x, sh.y, 3, sh.x, sh.y, r);
@@ -867,11 +1000,7 @@
       ctx.fill();
     });
 
-    const x1 = mid.x;
-    const y1 = mid.y - 18;
-    const y2 = 24;
-    const steps = 22;
-
+    // Golden Tree & Double-Helix beam firing upward from live middle ship
     ctx.strokeStyle = 'rgba(253, 224, 71, 0.95)';
     ctx.lineWidth = 5 * pulse;
     ctx.beginPath();
@@ -893,6 +1022,13 @@
       ctx.stroke();
     });
     ctx.restore();
+
+    applyFleetBeamDamage(x1, y2, y1, w, h, ts);
+  }
+
+  function triggerWomenTrinitySurge(durationMs) {
+    state.trinityBeamUntil = Date.now() + (typeof durationMs === 'number' ? durationMs : 3600);
+    state.lastFleetHitAt = 0;
   }
 
   function triggerAminaShipRescue() {
@@ -958,23 +1094,41 @@
     window._rflCampaignInputBound = true;
 
     window.addEventListener('keydown', function (ev) {
-      if (state.activeSector !== 'detroit' || state.perspective !== 'side-scroll') return;
-      if (ev.key === 'ArrowUp' || ev.key === 'w' || ev.key === 'W') {
-        state.sideScrollLaneYRatio = Math.max(0.50, state.sideScrollLaneYRatio - 0.06);
-      } else if (ev.key === 'ArrowDown' || ev.key === 's' || ev.key === 'S') {
-        state.sideScrollLaneYRatio = Math.min(0.80, state.sideScrollLaneYRatio + 0.06);
+      if (state.activeSector === 'detroit') {
+        if (state.perspective === 'side-scroll') {
+          if (ev.key === 'ArrowUp' || ev.key === 'w' || ev.key === 'W') {
+            state.sideScrollLaneYRatio = Math.max(0.50, state.sideScrollLaneYRatio - 0.06);
+          } else if (ev.key === 'ArrowDown' || ev.key === 's' || ev.key === 'S') {
+            state.sideScrollLaneYRatio = Math.min(0.80, state.sideScrollLaneYRatio + 0.06);
+          }
+        } else if (typeof state.currentCarX === 'number') {
+          if (ev.key === 'ArrowLeft' || ev.key === 'a' || ev.key === 'A') state.currentCarX = Math.max(48, state.currentCarX - 24);
+          else if (ev.key === 'ArrowRight' || ev.key === 'd' || ev.key === 'D') state.currentCarX = Math.min(312, state.currentCarX + 24);
+        }
       }
     }, true);
 
     document.addEventListener('click', function (ev) {
       const btn = ev.target && ev.target.closest ? ev.target.closest('button,[role="button"],.btn') : null;
-      if (!btn || state.activeSector !== 'detroit') return;
+      if (!btn) return;
       const lbl = ((btn.textContent || '') + ' ' + (btn.id || '')).toLowerCase();
-      if (lbl.indexOf('shield') !== -1 || lbl.indexOf('dome') !== -1) {
-        activateKineticDome(5500);
+
+      if (state.activeSector === 'detroit') {
+        if (lbl.indexOf('steer left') !== -1 && typeof state.currentCarX === 'number') {
+          state.currentCarX = Math.max(48, state.currentCarX - 24);
+        } else if (lbl.indexOf('steer right') !== -1 && typeof state.currentCarX === 'number') {
+          state.currentCarX = Math.min(312, state.currentCarX + 24);
+        }
+        if (lbl.indexOf('shield') !== -1 || lbl.indexOf('dome') !== -1) {
+          activateKineticDome(5500);
+        }
+        if (lbl.indexOf('fire') !== -1 || lbl.indexOf('missile') !== -1 || lbl.indexOf('seeker') !== -1 || lbl.indexOf('volt') !== -1 || lbl.indexOf('shockwave') !== -1) {
+          fireKineticMissilesAndProjectiles();
+        }
       }
-      if (lbl.indexOf('fire') !== -1 || lbl.indexOf('missile') !== -1 || lbl.indexOf('seeker') !== -1 || lbl.indexOf('volt') !== -1 || lbl.indexOf('shockwave') !== -1) {
-        fireKineticMissilesAndProjectiles();
+
+      if (lbl.indexOf('3-ship surge') !== -1 || lbl.indexOf('companion surge') !== -1 || lbl.indexOf('trinity surge') !== -1 || lbl.indexOf('women') !== -1) {
+        triggerWomenTrinitySurge(3600);
       }
     }, true);
   }
@@ -1011,8 +1165,9 @@
       state.perspective = state.fleetCycle >= CONFIG.fleet.sideScrollStartCycle ? 'side-scroll' : 'top-down';
       checkSectorComms();
       renderSpaceBrawlerLayer(ctx, width, height, o.playerRect);
-      renderUnitedBloodlineBeam(ctx, o.shipPositions, width, height);
+      renderUnitedBloodlineBeam(ctx, o.shipPositions, width, height, now);
       renderAminaRescue(ctx, width, height);
+      drawAndStepSparks(ctx);
     }
 
     ctx.save();
@@ -1029,9 +1184,11 @@
     const modeLabel =
       state.activeSector === 'fleet' && state.perspective === 'side-scroll'
         ? 'SIDE-BRAWLER FLEET'
-        : state.perspective === 'side-scroll'
-          ? 'SIDE-SCROLL FREEWAY'
-          : 'TOP-DOWN GRID';
+        : state.activeSector === 'wakan'
+          ? 'SIDE-SCROLL TRENCH'
+          : state.perspective === 'side-scroll'
+            ? 'SIDE-SCROLL FREEWAY'
+            : 'TOP-DOWN GRID';
     const progressLabel =
       state.activeSector === 'detroit'
         ? `LAP ${state.detroitLap}/${CONFIG.detroit.totalLaps}`
@@ -1057,7 +1214,7 @@
   }
 
   window.RFLCampaigns = {
-    version: '2.4',
+    version: '2.5',
     config: CONFIG,
     comms: COMMS,
     bossIntros: BOSS_INTROS,
@@ -1066,6 +1223,7 @@
     announceBossIntro,
     drawRotatedSpaceSprite,
     renderUnitedBloodlineBeam,
+    triggerWomenTrinitySurge,
     activateKineticDome,
     fireKineticMissilesAndProjectiles,
     triggerAminaShipRescue,
