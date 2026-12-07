@@ -17,11 +17,13 @@
     { id: "tweeetMarie", label: "Tweeet Marie", row: 2, baseRatio: 0.78 }
   ];
 
-  // --- DUAL-CHARACTER SPRITE SHEET LOCK (1796254253193.jpg: Row 0 = T.P. Mitchell, Row 1 = Uncle James Wright) ---
-  const TP_JAMES_SHEET_FILE = "1796254253193.jpg";
+  // --- DUAL-CHARACTER SPRITE SHEET LOCK (1796254253193.png / .jpg: Row 0 = T.P. Mitchell, Row 1 = Uncle James Wright) ---
+  const TP_JAMES_SHEET_FILE = "1796254253193.png";
+  const TP_JAMES_SHEET_FALLBACK = "1796254253193.jpg";
   const FAMILY_SHEET_OVERRIDES = {
     "T.P. Mitchell": {
       file: TP_JAMES_SHEET_FILE,
+      fallbackFile: TP_JAMES_SHEET_FALLBACK,
       rows: 2,
       cols: 4,
       row: 0,
@@ -33,6 +35,7 @@
     },
     "James": {
       file: TP_JAMES_SHEET_FILE,
+      fallbackFile: TP_JAMES_SHEET_FALLBACK,
       rows: 2,
       cols: 4,
       row: 1,
@@ -44,6 +47,7 @@
     },
     "Fannie May": {
       file: "1796253778518.jpg",
+      fallbackFile: "1796253778518.png",
       rows: 3,
       cols: 3,
       row: 0,
@@ -55,6 +59,7 @@
     },
     "Aaron": {
       file: "1796253806427.jpg",
+      fallbackFile: "1796253806427.png",
       rows: 3,
       cols: 3,
       row: 0,
@@ -66,6 +71,7 @@
     },
     "Johnny": {
       file: "1796253824199.jpg",
+      fallbackFile: "1796253824199.png",
       rows: 3,
       cols: 4,
       row: 0,
@@ -77,6 +83,7 @@
     },
     "Little Bit": {
       file: "1796253840432.jpg",
+      fallbackFile: "1796253840432.png",
       rows: 3,
       cols: 3,
       row: 0,
@@ -508,6 +515,7 @@
     turboUntil: 0,
     sonarPulseUntil: 0,
     aegisUntil: 0,
+    lastShieldClickAt: 0,
     lastX: null,
     lastY: null,
     activeBossBySector: {},
@@ -604,6 +612,105 @@
     );
   }
 
+  function renderFleet3ShipSurgeOverlay() {
+    if (!fleetSurgeState.active) return;
+    const elapsed = Date.now() - fleetSurgeState.startedAt;
+    if (elapsed > fleetSurgeState.durationMs) {
+      fleetSurgeState.active = false;
+      const existing = document.getElementById("rfl-fleet-surge-canvas");
+      if (existing && existing.parentElement) existing.parentElement.removeChild(existing);
+      return;
+    }
+
+    const canvases = Array.from(document.querySelectorAll("canvas")).filter(function (c) {
+      return c.id !== "rfl-fleet-surge-canvas" && c.width > 120 && c.height > 120;
+    });
+    const targetCanvas = canvases[canvases.length - 1];
+    if (!targetCanvas || !targetCanvas.parentElement) return;
+
+    let overlay = document.getElementById("rfl-fleet-surge-canvas");
+    if (!overlay) {
+      overlay = document.createElement("canvas");
+      overlay.id = "rfl-fleet-surge-canvas";
+      overlay.style.cssText =
+        "position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:9996";
+      targetCanvas.parentElement.appendChild(overlay);
+    }
+
+    const vw = window.innerWidth || 400;
+    const vh = window.innerHeight || 700;
+    if (overlay.width !== vw || overlay.height !== vh) {
+      overlay.width = vw;
+      overlay.height = vh;
+    }
+
+    const octx = overlay.getContext("2d");
+    octx.clearRect(0, 0, vw, vh);
+
+    fleetLiveBankOffsetPx += (fleetTargetBankOffsetPx - fleetLiveBankOffsetPx) * 0.22;
+    const centerX = vw * 0.5 + fleetLiveBankOffsetPx;
+    const baseY = vh * 0.64;
+    const spread = Math.min(115, vw * 0.26);
+    const pulse = 0.78 + 0.22 * Math.sin(Date.now() * 0.02);
+
+    const wingOffsets = [
+      { dx: -spread, dy: 24, label: "ZOKITO", color: "#38bdf8" },
+      { dx: 0, dy: 0, label: "FLAGSHIP", color: "#fbbf24" },
+      { dx: spread, dy: 24, label: "AMINA ZAZZAU", color: "#f43f5e" }
+    ];
+
+    // Draw unified United Vanguard Bloodline Beam upward toward the upper lane
+    const topTargetY = vh * 0.16;
+    const beamGrad = octx.createLinearGradient(centerX, baseY - 12, centerX, topTargetY);
+    beamGrad.addColorStop(0, "rgba(251, 191, 36, 0.75)");
+    beamGrad.addColorStop(0.5, "rgba(244, 63, 94, 0.68)");
+    beamGrad.addColorStop(1, "rgba(56, 189, 248, 0.15)");
+
+    octx.save();
+    octx.fillStyle = beamGrad;
+    octx.beginPath();
+    octx.moveTo(centerX - 18 * pulse, baseY - 12);
+    octx.lineTo(centerX + 18 * pulse, baseY - 12);
+    octx.lineTo(centerX + 34 * pulse, topTargetY);
+    octx.lineTo(centerX - 34 * pulse, topTargetY);
+    octx.closePath();
+    octx.fill();
+
+    // Draw 3 wing ships + glowing aura rings
+    wingOffsets.forEach(function (w) {
+      const sx = centerX + w.dx;
+      const sy = baseY + w.dy;
+
+      const aura = octx.createRadialGradient(sx, sy, 4, sx, sy, 42);
+      aura.addColorStop(0, w.color + "88");
+      aura.addColorStop(1, "transparent");
+      octx.fillStyle = aura;
+      octx.beginPath();
+      octx.arc(sx, sy, 42, 0, Math.PI * 2);
+      octx.fill();
+
+      octx.fillStyle = "#0f172a";
+      octx.strokeStyle = w.color;
+      octx.lineWidth = 2.5;
+      octx.beginPath();
+      octx.moveTo(sx, sy - 22);
+      octx.lineTo(sx + 20, sy + 16);
+      octx.lineTo(sx, sy + 9);
+      octx.lineTo(sx - 20, sy + 16);
+      octx.closePath();
+      octx.fill();
+      octx.stroke();
+
+      octx.fillStyle = "#fef08a";
+      octx.font = "800 9px system-ui, -apple-system, sans-serif";
+      octx.textAlign = "center";
+      octx.fillText(w.label, sx, sy + 30);
+    });
+    octx.restore();
+
+    requestAnimationFrame(renderFleet3ShipSurgeOverlay);
+  }
+
   function triggerFleet3ShipSurge(options) {
     const now = Date.now();
     const opts = options || {};
@@ -619,9 +726,15 @@
       "Amina Zazzau, Zokito & Xochitl (Orbit): '3-SHIP UNIFIED AURA LOCKED! Firing United Vanguard Women's Bloodline Beam!'"
     );
 
-    if (window.RFLGameTweaks && typeof window.RFLGameTweaks.triggerCompanionSurge === "function") {
-      window.RFLGameTweaks.triggerCompanionSurge("fleet");
+    if (window.RFLGameTweaks) {
+      if (typeof window.RFLGameTweaks.triggerCompanionSurge === "function") {
+        window.RFLGameTweaks.triggerCompanionSurge("fleet");
+      } else if (typeof window.RFLGameTweaks.triggerTrinitySurge === "function") {
+        window.RFLGameTweaks.triggerTrinitySurge("fleet");
+      }
     }
+
+    renderFleet3ShipSurgeOverlay();
 
     try {
       window.dispatchEvent(
@@ -974,9 +1087,10 @@
 
       const c = typeof window.ctx === "object" && window.ctx ? window.ctx : null;
       if (c) {
-        const clipHalfW = isUncleJamesLabel(cleanName) || isTPMitchellLabel(cleanName) ? 22 : 34;
-        const clipTop = y - 64;
-        const clipHeight = 100;
+        // Expanded clip bounds so 1.3x sprite scaling never clips hats, arms, or feet
+        const clipHalfW = isUncleJamesLabel(cleanName) || isTPMitchellLabel(cleanName) ? 34 : 46;
+        const clipTop = y - 82;
+        const clipHeight = 126;
         const now = performance.now() * 0.005;
         const namePhase = cleanName.length * 0.7;
         const isLead = cleanName.toLowerCase() === (fannieBridgeState.leaderName || "Fannie May").toLowerCase();
@@ -987,16 +1101,16 @@
         c.save();
         c.fillStyle = "rgba(2, 6, 23, 0.34)";
         c.beginPath();
-        c.ellipse(x, y + 29, isLead ? 18 : 15, 5, 0, 0, Math.PI * 2);
+        c.ellipse(x, y + 31, isLead ? 19 : 16, 5.5, 0, 0, Math.PI * 2);
         c.fill();
 
         if (isLead) {
-          const leadGlow = c.createRadialGradient(x, y - 6, 4, x, y - 6, 32);
+          const leadGlow = c.createRadialGradient(x, y - 6, 4, x, y - 6, 34);
           leadGlow.addColorStop(0, "rgba(253, 224, 71, 0.26)");
           leadGlow.addColorStop(1, "transparent");
           c.fillStyle = leadGlow;
           c.beginPath();
-          c.arc(x, y - 6, 32, 0, Math.PI * 2);
+          c.arc(x, y - 6, 34, 0, Math.PI * 2);
           c.fill();
         }
 
@@ -1555,13 +1669,16 @@
 
     const w = Math.min(54, Math.max(34, width || 42));
     const h = Math.min(72, Math.max(52, height || 62));
+    const pulse = 0.72 + 0.28 * Math.sin(Date.now() * 0.008);
 
     ctx.save();
     ctx.lineJoin = "round";
     ctx.lineCap = "round";
+
+    // Outer Syndicate warship hull
     ctx.fillStyle = boss.hull || "#1e1b4b";
     ctx.strokeStyle = boss.trim || "#f87171";
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 2.2;
     ctx.beginPath();
     ctx.moveTo(x - w * 0.34, y - h * 0.46);
     ctx.lineTo(x + w * 0.34, y - h * 0.46);
@@ -1574,6 +1691,44 @@
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
+
+    // Side weapon/wing pods
+    ctx.fillStyle = boss.trim || "#ef4444";
+    ctx.fillRect(x - w * 0.54, y - h * 0.08, w * 0.12, h * 0.34);
+    ctx.fillRect(x + w * 0.42, y - h * 0.08, w * 0.12, h * 0.34);
+
+    // Armored cockpit visor
+    ctx.fillStyle = "#090d16";
+    ctx.strokeStyle = boss.core || "#fde047";
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(x - w * 0.22, y - h * 0.26);
+    ctx.lineTo(x + w * 0.22, y - h * 0.26);
+    ctx.lineTo(x + w * 0.14, y - h * 0.08);
+    ctx.lineTo(x - w * 0.14, y - h * 0.08);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Pulsing Syndicate reactor core
+    const coreGlow = ctx.createRadialGradient(x, y + h * 0.14, 1, x, y + h * 0.14, w * 0.28);
+    coreGlow.addColorStop(0, boss.core || "#fde047");
+    coreGlow.addColorStop(1, "transparent");
+    ctx.fillStyle = coreGlow;
+    ctx.beginPath();
+    ctx.arc(x, y + h * 0.14, w * 0.28, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = boss.core || "#fde047";
+    ctx.beginPath();
+    ctx.arc(x, y + h * 0.14, w * 0.11 * pulse, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Twin rear thruster plumes
+    ctx.fillStyle = boss.trim || "#f97316";
+    ctx.fillRect(x - w * 0.26, y + h * 0.47, w * 0.14, h * 0.12 * pulse);
+    ctx.fillRect(x + w * 0.12, y + h * 0.47, w * 0.14, h * 0.12 * pulse);
+
     ctx.restore();
     return true;
   }
@@ -1591,6 +1746,10 @@
 
   function triggerMarcusShield(customDurationMs) {
     const now = Date.now();
+    if (now - marcusShieldState.lastShieldClickAt < 250) {
+      return { sector: "detroit", activeUntil: marcusShieldState.activeUntil, debounced: true };
+    }
+    marcusShieldState.lastShieldClickAt = now;
     const up = loadUpgrades();
     const tier = Math.min(6, Math.max(1, up.detroitTier || 1));
     const dur = typeof customDurationMs === "number" ? customDurationMs : 3200 + tier * 350;
@@ -1631,6 +1790,15 @@
       ctx.ellipse(x, y, domeRx, domeRy, 0, 0, Math.PI * 2);
       ctx.stroke();
     }
+    if (waveActive) {
+      const progress = waveElapsed / marcusShieldState.shockwaveDurationMs;
+      const waveR = domeRx * (1 + progress * 1.4);
+      ctx.strokeStyle = "rgba(251, 191, 36, " + (1 - progress).toFixed(2) + ")";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(x, y, waveR, 0, Math.PI * 2);
+      ctx.stroke();
+    }
     ctx.restore();
   }
 
@@ -1662,7 +1830,7 @@
         if (label.indexOf("juracán vortex") !== -1 || label.indexOf("juracan vortex") !== -1) {
           triggerJuracanVortexBuildup(1600);
         }
-        if (label.indexOf("shockwave") !== -1 || label.indexOf("shield") !== -1) {
+        if ((label.indexOf("shockwave") !== -1 || label.indexOf("shield") !== -1) && !target.dataset.rflTweaksHandled) {
           triggerMarcusShield();
         }
         if (label.indexOf("aegis") !== -1) {
@@ -2315,7 +2483,6 @@
 
     function renderSkinsTab(bodyEl, bal, up) {
       const preset = ROSTER_PRESETS.find(function (p) { return p.id === selectedRosterId; }) || ROSTER_PRESETS[0];
-      const existingSkin = up.customSkins[preset.id] || { suitId: "tactical_striker", auraId: "none", paletteKey: "electric_violet" };
       const curPowerLv = getCharacterPowerLevel(preset.id);
       const nextPwrCost = getPowerLevelCost(curPowerLv);
       const rankTitle = POWER_RANK_TITLES[curPowerLv] || "Initiate";
@@ -2472,7 +2639,7 @@
 
   window.navigateHubRoute = navigateHubRoute;
   window.RFLBridge = {
-    version: "3.39.0",
+    version: "3.40.0",
     tweaks: window.RFLGameTweaks || null,
     getRootPrefix: getRootPrefix,
     navigate: navigateHubRoute,
