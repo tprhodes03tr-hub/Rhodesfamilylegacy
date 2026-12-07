@@ -4,8 +4,8 @@
   // =========================================================================
   // [SECTION 0] CORE CONFIG, SPRITES, WEAPONS, CAMPAIGN LOADER & SHARED STATE
   // =========================================================================
-  const TWEAKS_VERSION = "4.9.10-UNIFIED";
-  const SPRITE_RETRY_TAG = "?v=20261206f";
+  const TWEAKS_VERSION = "4.9.12-UNIFIED";
+  const SPRITE_RETRY_TAG = "?v=20261206h";
   const GAUNTLET_STORAGE_KEY = "rfl_weekend_gauntlet_v1";
   const LEGACY_WALLET_KEY = "rhodes_legacy_wallet";
   const SHARED_SAVE_KEY = "rfl_legacy_save_v1";
@@ -29,7 +29,7 @@
   const CAMPAIGN_DEPTH = {
     detroit: {
       maxLaps: 15,
-      freewayStartLap: 6,     // Laps 1-5: 3-Lane Downtown Woodward | Laps 6-15: 5-Lane Fisher Freeway (I-75)
+      freewayStartLap: 3,     // Laps 1-2: 3-Lane Downtown Woodward | Laps 3-15: 5-Lane Fisher Freeway (I-75)
       sideScrollStartLap: 11,
       launchGraceMs: 3500
     },
@@ -85,10 +85,14 @@
   // [SECTION 1] MARCUS PRIME '313 GRID (DOWNTOWN -> FISHER FWY, LANES, SHIELD & HOLO-CYCLE)
   // =========================================================================
   const ORB_VALUES = {
-    yellow: { pts: 75, ore: 2, charge: 6, label: "Yellow Orb (Steady Grid Flow)" },
-    lightBlue: { pts: 150, ore: 5, charge: 16, label: "Light-Blue Orb (Volt & Weave Boost)" },
-    gold: { pts: 300, ore: 15, charge: 30, label: "Gold Orb (High-Risk Marrow & Tier Surge)" }
+    yellow: { pts: 75, ore: 2, charge: 6, fill: "#fde047", glow: "rgba(253, 224, 71, 0.75)", label: "Yellow Orb (Steady Grid Flow)" },
+    lightBlue: { pts: 150, ore: 5, charge: 16, fill: "#38bdf8", glow: "rgba(56, 189, 248, 0.8)", label: "Light-Blue Orb (Volt & Weave Boost)" },
+    gold: { pts: 300, ore: 15, charge: 30, fill: "#f59e0b", glow: "rgba(245, 158, 11, 0.88)", label: "Gold Orb (High-Risk Marrow & Tier Surge)" }
   };
+
+  const roadOrbs = [];
+  let lastRoadOrbSpawnAt = 0;
+  let lastHoloOrbTickAt = 0;
 
   const DETROIT_CONFIG = {
     id: "detroit",
@@ -226,6 +230,77 @@
     }
     syncDetroitCarPosition(detroitRoadState.smoothCarX, detroitRoadState.currentLane);
     return detroitRoadState.smoothCarX;
+  }
+
+  function pickRoadOrbColor() {
+    const r = Math.random();
+    if (r < 0.22) return "gold";
+    if (r < 0.56) return "lightBlue";
+    return "yellow";
+  }
+
+  function drawAndStepRoadOrbs(ctx, carX, carY, now) {
+    if (!ctx || state.activeSector !== "detroit") return;
+    const w = (ctx.canvas && ctx.canvas.width) || 360;
+    const h = (ctx.canvas && ctx.canvas.height) || 260;
+    const isFwy = isDetroitFreewayStage();
+    const laneCount = getDetroitLaneCount();
+
+    if (now - lastRoadOrbSpawnAt > (isFwy ? 760 : 980)) {
+      lastRoadOrbSpawnAt = now;
+      const laneIdx = Math.floor(Math.random() * laneCount);
+      const colorKey = pickRoadOrbColor();
+      roadOrbs.push({
+        colorKey: colorKey,
+        laneIdx: laneIdx,
+        x: getDetroitLaneX(ctx.canvas, laneIdx),
+        y: -14,
+        r: colorKey === "gold" ? 9 : 7.5,
+        vy: isFwy ? 4.4 : 3.2
+      });
+    }
+
+    const px = typeof carX === "number" ? carX : w * 0.5;
+    const py = typeof carY === "number" ? carY : h * 0.78;
+
+    ctx.save();
+    for (let i = roadOrbs.length - 1; i >= 0; i--) {
+      const orb = roadOrbs[i];
+      orb.y += orb.vy;
+      orb.x = getDetroitLaneX(ctx.canvas, orb.laneIdx);
+
+      const spec = ORB_VALUES[orb.colorKey] || ORB_VALUES.yellow;
+      const pulse = 0.9 + 0.14 * Math.sin(now * 0.018 + i);
+
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      const radGrad = ctx.createRadialGradient(orb.x, orb.y, 1, orb.x, orb.y, orb.r * 2.2 * pulse);
+      radGrad.addColorStop(0, spec.fill);
+      radGrad.addColorStop(0.55, spec.glow);
+      radGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = radGrad;
+      ctx.beginPath();
+      ctx.arc(orb.x, orb.y, orb.r * 2.2 * pulse, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      ctx.fillStyle = spec.fill;
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(orb.x, orb.y, orb.r * pulse, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      if (Math.hypot(orb.x - px, orb.y - py) < orb.r + 24) {
+        spawnSurgeSparks(orb.x, orb.y, 10);
+        recordGridOrb(orb.colorKey, 1);
+        roadOrbs.splice(i, 1);
+      } else if (orb.y > h + 24) {
+        roadOrbs.splice(i, 1);
+      }
+    }
+    ctx.restore();
   }
 
   function drawFisherFreewayScenery(ctx, now) {
@@ -1024,7 +1099,8 @@
       ctx.restore();
     });
 
-    if (now % 900 < 35) {
+    if (now - lastHoloOrbTickAt >= 1200) {
+      lastHoloOrbTickAt = now;
       recordGridOrb("lightBlue", 1);
     }
     ctx.restore();
@@ -1768,11 +1844,8 @@
     });
   }
 
-  function stepPassiveCampaignProgress(now) {
-    const det = state.sectors.detroit;
-    if (det && state.activeSector === "detroit" && now % 2450 < 350) {
-      recordGridOrb("yellow", 1);
-    }
+  function stepPassiveCampaignProgress() {
+    // Ground orbs spawn and award points when collected on the road
   }
 
   function renderActiveCanvasOverlays() {
@@ -1785,8 +1858,10 @@
       if (ctx) {
         if (state.activeSector === "detroit") {
           const carX = updateDetroitLaneGlide(c);
+          const carY = (c.height || 260) * 0.78;
           drawFisherFreewayScenery(ctx, now);
-          const carPos = typeof carX === "number" ? { x: carX, y: (c.height || 260) * 0.78 } : null;
+          drawAndStepRoadOrbs(ctx, carX, carY, now);
+          const carPos = typeof carX === "number" ? { x: carX, y: carY } : null;
           drawDetroitTierGlow(ctx, carPos, now);
           drawKineticShieldAndVolley(ctx, carPos, now);
           drawVoltCycleHoloScout(ctx, carPos, now);
@@ -2108,6 +2183,7 @@
       if (sec === "detroit") {
         detroitRoadState.currentLane = 1;
         detroitRoadState.smoothCarX = null;
+        roadOrbs.length = 0;
         st.orbs = { yellow: 0, lightBlue: 0, gold: 0, total: 0, upgradeMeter: 0 };
         st.carTier = 1;
         st.weaponTier = 1;
@@ -2366,10 +2442,9 @@
     installLaneSteerListeners();
     startAutoSolarCanvasHook();
     setInterval(function () {
-      const now = Date.now();
       const sec = detectSectorFromPageText();
       if (sec) state.activeSector = sec;
-      stepPassiveCampaignProgress(now);
+      stepPassiveCampaignProgress();
       bindExistingSurgeButtons();
       syncSectorHudBar(sec);
       syncWithVanguardCampaigns();
