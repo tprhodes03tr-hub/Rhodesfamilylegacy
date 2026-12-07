@@ -4,8 +4,8 @@
   // =========================================================================
   // [SECTION 0] CORE CONFIG, SPRITES, WEAPONS, CAMPAIGN LOADER & SHARED STATE
   // =========================================================================
-  const TWEAKS_VERSION = "4.9.25-TRINITY-CLEAN";
-  const SPRITE_RETRY_TAG = "?v=20261207f";
+  const TWEAKS_VERSION = "4.9.26-APACHE-ROAD-CLEAN";
+  const SPRITE_RETRY_TAG = "?v=20261207g";
   const GAUNTLET_STORAGE_KEY = "rfl_weekend_gauntlet_v1";
   const LEGACY_WALLET_KEY = "rhodes_legacy_wallet";
   const SHARED_SAVE_KEY = "rfl_legacy_save_v1";
@@ -50,17 +50,17 @@
   };
 
   const DETROIT_WOODWARD_BLOCKS = [
-    { label: "WOODWARD", accent: "#38bdf8", hScale: 0.72, roofStyle: "pitched" },
-    { label: "DETROIT", accent: "#facc15", hScale: 0.80, roofStyle: "parapet" },
-    { label: "313 GRID", accent: "#a855f7", hScale: 0.70, roofStyle: "pitched" },
-    { label: "FOX DIST", accent: "#38bdf8", hScale: 0.76, roofStyle: "parapet" }
+    { label: "WOODWARD", accent: "#38bdf8", hScale: 0.66, roofStyle: "pitched" },
+    { label: "DETROIT", accent: "#facc15", hScale: 0.72, roofStyle: "parapet" },
+    { label: "313 GRID", accent: "#a855f7", hScale: 0.64, roofStyle: "pitched" },
+    { label: "FOX DIST", accent: "#38bdf8", hScale: 0.68, roofStyle: "parapet" }
   ];
 
   const DETROIT_FREEWAY_BLOCKS = [
-    { label: "I-75 FWY", accent: "#34d399", hScale: 0.74, roofStyle: "parapet" },
-    { label: "FISHER", accent: "#facc15", hScale: 0.80, roofStyle: "pitched" },
-    { label: "VANGUARD", accent: "#f472b6", hScale: 0.78, roofStyle: "parapet" },
-    { label: "CITADEL", accent: "#38bdf8", hScale: 0.72, roofStyle: "pitched" }
+    { label: "I-75 FWY", accent: "#34d399", hScale: 0.68, roofStyle: "parapet" },
+    { label: "FISHER", accent: "#facc15", hScale: 0.74, roofStyle: "pitched" },
+    { label: "VANGUARD", accent: "#f472b6", hScale: 0.72, roofStyle: "parapet" },
+    { label: "CITADEL", accent: "#38bdf8", hScale: 0.66, roofStyle: "pitched" }
   ];
 
   function getRootPrefix() {
@@ -130,7 +130,6 @@
       ore: 3,
       charge: 8,
       fill: "#fde047",
-      glow: "rgba(253, 224, 71, 0.35)",
       powerTag: "SPEED SURGE + PURGE",
       label: "Yellow Orb (Speed Boost & Slowdown Purge)"
     },
@@ -139,7 +138,6 @@
       ore: 8,
       charge: 20,
       fill: "#38bdf8",
-      glow: "rgba(56, 189, 248, 0.40)",
       powerTag: "HOLO DECOY + VOLT",
       label: "Light-Blue Orb (Holo-Cycle Extension & Shock Charge)"
     },
@@ -148,7 +146,6 @@
       ore: 20,
       charge: 35,
       fill: "#f59e0b",
-      glow: "rgba(245, 158, 11, 0.45)",
       powerTag: "CAR TIER + MAGNET",
       label: "Gold Orb (Car Tier Upgrade & Orb Magnet)"
     },
@@ -157,7 +154,6 @@
       ore: 25,
       charge: 45,
       fill: "#c084fc",
-      glow: "rgba(192, 132, 252, 0.45)",
       powerTag: "SHIELD + AA VOLLEY",
       label: "Larimar-Violet Orb (Lisa/Kinetic Shield + Anti-Apache Volley)"
     }
@@ -213,7 +209,7 @@
     floatingPopups.push({
       x: x,
       y: y,
-      vy: -1.2,
+      vy: -1.1,
       text: text,
       color: color || "#fde047",
       alpha: 1.0
@@ -223,12 +219,12 @@
   function drawAndStepFloatingPopups(ctx) {
     if (!ctx || floatingPopups.length === 0) return;
     ctx.save();
-    ctx.font = "900 10px system-ui, sans-serif";
+    ctx.font = "900 9.5px system-ui, sans-serif";
     ctx.textAlign = "center";
     for (let i = floatingPopups.length - 1; i >= 0; i--) {
       const p = floatingPopups[i];
       p.y += p.vy;
-      p.alpha -= 0.024;
+      p.alpha -= 0.026;
       if (p.alpha <= 0) {
         floatingPopups.splice(i, 1);
         continue;
@@ -272,12 +268,17 @@
     return isDetroitFreewayStage() ? 5 : 3;
   }
 
+  function getDetroitShoulderWidth(w, isFreeway) {
+    return Math.max(26, Math.floor(w * (isFreeway ? 0.125 : 0.105)));
+  }
+
   function getDetroitLaneX(canvas, laneIdx) {
     const w = (canvas && canvas.width) || 360;
     const count = getDetroitLaneCount();
-    const borderRatio = isDetroitFreewayStage() ? 0.155 : 0.185;
-    const margin = Math.max(44, w * borderRatio);
-    const usableW = Math.max(130, w - margin * 2);
+    const isFwy = isDetroitFreewayStage();
+    const shoulderW = getDetroitShoulderWidth(w, isFwy);
+    const margin = shoulderW + 14;
+    const usableW = Math.max(150, w - margin * 2);
     const clamped = Math.max(0, Math.min(count - 1, laneIdx));
     return margin + (usableW / (count - 1)) * clamped;
   }
@@ -363,23 +364,23 @@
     const c = getPrimaryCanvas();
     const w = (c && c.width) || 360;
     st.helicopterActive = true;
-    const baseHp = isDetroitFreewayStage() ? 5 : 4;
+    const baseHp = isDetroitFreewayStage() ? 4 : 3;
     apacheGunships.push({
       id: "apache_left",
-      x: w * 0.34,
-      y: 44,
-      vx: isDetroitFreewayStage() ? 2.0 : 1.45,
+      x: w * 0.32,
+      y: 32,
+      vx: isDetroitFreewayStage() ? 1.8 : 1.35,
       hp: baseHp,
       maxHp: baseHp,
-      lastShotAt: Date.now() + 700,
+      lastShotAt: Date.now() + 650,
       crashing: false,
       spinAngle: 0
     });
     apacheGunships.push({
       id: "apache_right",
-      x: w * 0.66,
-      y: 54,
-      vx: isDetroitFreewayStage() ? -2.0 : -1.45,
+      x: w * 0.68,
+      y: 38,
+      vx: isDetroitFreewayStage() ? -1.8 : -1.35,
       hp: baseHp,
       maxHp: baseHp,
       lastShotAt: Date.now() + 1150,
@@ -387,7 +388,7 @@
       spinAngle: 0
     });
     st.fastInterceptUntil = Math.max(st.fastInterceptUntil, Date.now() + 10000);
-    injectWalkieLine("🚁 TWO RED SYNDICATE APACHE GUNSHIPS AT FRONT (" + (st.helicoptersCleared + 1) + "/" + st.helicoptersRequired + ")! Hologram cycles detouring their fire!");
+    injectWalkieLine("🚁 RED SYNDICATE APACHE GUNSHIPS OVERHEAD (" + (st.helicoptersCleared + 1) + "/" + st.helicoptersRequired + ")! Firing down—shoot them down or tap/fire to hit!");
   }
 
   function drawAndStepApacheGunships(ctx, carX, carY, now) {
@@ -396,30 +397,30 @@
     const w = (ctx.canvas && ctx.canvas.width) || 360;
     const h = (ctx.canvas && ctx.canvas.height) || 260;
 
-    if (st && st.helicopterActive && apacheGunships.length === 0) {
+    if (st && st.helicopterActive && apacheGunships.length === 0 && st.helicoptersCleared < st.helicoptersRequired) {
       spawnSyndicateApacheGunship();
     }
 
     const px = typeof carX === "number" ? carX : w * 0.5;
     const py = typeof carY === "number" ? carY : h * 0.78;
     const holoUp = isVoltHoloActive(now);
-    const spreadPx = isDetroitFreewayStage() ? 72 : 54;
-    const leftHoloX = Math.max(48, px - spreadPx);
-    const rightHoloX = Math.min(w - 48, px + spreadPx);
-    const holoY = Math.max(66, py - 58);
+    const spreadPx = isDetroitFreewayStage() ? 66 : 48;
+    const leftHoloX = Math.max(36, px - spreadPx);
+    const rightHoloX = Math.min(w - 36, px + spreadPx);
+    const holoY = Math.max(66, py - 56);
 
     ctx.save();
     for (let i = apacheGunships.length - 1; i >= 0; i--) {
       const heli = apacheGunships[i];
       if (heli.crashing) {
-        heli.y += 3.6;
+        heli.y += 3.8;
         heli.x += heli.vx * 1.4;
-        heli.spinAngle += 0.28;
+        heli.spinAngle += 0.3;
         if (Math.random() < 0.7) {
           fallingCrashSmoke.push({
             x: heli.x + (Math.random() - 0.5) * 14,
             y: heli.y,
-            r: 5 + Math.random() * 5,
+            r: 4.5 + Math.random() * 4.5,
             alpha: 0.85
           });
         }
@@ -428,11 +429,11 @@
           continue;
         }
       } else {
-        const desiredX = px + (i === 0 ? -42 : 42) + Math.sin(now * 0.003 + i * 2) * 28;
-        heli.x += (Math.max(48, Math.min(w - 48, desiredX)) - heli.x) * 0.045;
-        heli.y = 40 + i * 12 + Math.sin(now * 0.004 + i) * 5;
+        const desiredX = px + (i === 0 ? -44 : 44) + Math.sin(now * 0.0032 + i * 2.2) * 32;
+        heli.x += (Math.max(42, Math.min(w - 42, desiredX)) - heli.x) * 0.05;
+        heli.y = 28 + i * 10 + Math.sin(now * 0.0045 + i) * 4;
 
-        const fireCd = isDetroitFreewayStage() ? 1500 : 1900;
+        const fireCd = isDetroitFreewayStage() ? 1450 : 1850;
         if (now - heli.lastShotAt > fireCd) {
           heli.lastShotAt = now;
           const decoyX = i === 0 ? leftHoloX : rightHoloX;
@@ -441,9 +442,9 @@
           const ang = Math.atan2(aimY - heli.y, aimX - heli.x);
           apacheFlakShots.push({
             x: heli.x,
-            y: heli.y + 12,
-            vx: Math.cos(ang) * 3.6,
-            vy: Math.sin(ang) * 3.6,
+            y: heli.y + 10,
+            vx: Math.cos(ang) * 3.7,
+            vy: Math.sin(ang) * 3.7,
             baitedByHolo: holoUp
           });
         }
@@ -453,49 +454,60 @@
       ctx.translate(heli.x, heli.y);
       if (heli.crashing) ctx.rotate(heli.spinAngle);
 
-      if (!heli.crashing) {
-        const cone = ctx.createLinearGradient(0, 8, 0, 72);
-        cone.addColorStop(0, holoUp ? "rgba(56, 189, 248, 0.20)" : "rgba(239, 68, 68, 0.24)");
-        cone.addColorStop(1, "rgba(0, 0, 0, 0)");
-        ctx.fillStyle = cone;
-        ctx.beginPath();
-        ctx.moveTo(-4, 8);
-        ctx.lineTo(4, 8);
-        ctx.lineTo(20, 72);
-        ctx.lineTo(-20, 72);
-        ctx.closePath();
-        ctx.fill();
-      }
-
-      ctx.fillStyle = "#7f1d1d";
-      ctx.strokeStyle = "#ef4444";
-      ctx.lineWidth = 1.8;
+      // Tail boom & rear rotor
+      ctx.fillStyle = "#991b1b";
+      ctx.fillRect(-4, -22, 8, 12);
+      ctx.strokeStyle = "#fde047";
+      ctx.lineWidth = 1.6;
       ctx.beginPath();
-      ctx.roundRect(-22, -7, 44, 14, 5);
+      ctx.moveTo(-10, -21);
+      ctx.lineTo(10, -21);
+      ctx.stroke();
+
+      // Crimson Apache fuselage & weapon pods
+      ctx.fillStyle = "#dc2626";
+      ctx.strokeStyle = "#fef08a";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(-18, -8, 36, 16, 5);
       ctx.fill();
       ctx.stroke();
 
-      ctx.fillStyle = "#dc2626";
-      ctx.fillRect(-14, -13, 6, 26);
-      ctx.fillRect(8, -13, 6, 26);
+      // Stub wings & rockets
+      ctx.fillStyle = "#991b1b";
+      ctx.fillRect(-24, -2, 48, 5);
+      ctx.fillStyle = "#f97316";
+      ctx.fillRect(-21, 3, 4, 5);
+      ctx.fillRect(17, 3, 4, 5);
 
+      // Cockpit canopy
       ctx.fillStyle = "#38bdf8";
       ctx.beginPath();
-      ctx.arc(0, 3, 5, 0, Math.PI * 2);
+      ctx.arc(0, 4, 4.5, 0, Math.PI * 2);
       ctx.fill();
 
-      const bladeSpan = 26 + Math.sin(now * 0.09) * 14;
-      ctx.strokeStyle = "rgba(248, 250, 252, 0.88)";
+      // Spinning main rotor blades overhead
+      const bladeSpan = 26 + Math.sin(now * 0.11) * 12;
+      ctx.strokeStyle = "#ffffff";
       ctx.lineWidth = 2.2;
       ctx.beginPath();
       ctx.moveTo(-bladeSpan, -2);
       ctx.lineTo(bladeSpan, 2);
       ctx.stroke();
 
+      // Target lock ring & HP pips so player sees shootable enemy gunship
       if (!heli.crashing) {
+        ctx.strokeStyle = "rgba(239, 68, 68, 0.75)";
+        ctx.lineWidth = 1.2;
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath();
+        ctx.arc(0, 0, 25, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
         for (let p = 0; p < heli.maxHp; p++) {
-          ctx.fillStyle = p < heli.hp ? "#fde047" : "#334155";
-          ctx.fillRect(-14 + p * 6, -18, 4.8, 3);
+          ctx.fillStyle = p < heli.hp ? "#ef4444" : "#334155";
+          ctx.fillRect(-12 + p * 6.5, -28, 5, 3);
         }
       }
       ctx.restore();
@@ -507,9 +519,12 @@
       s.y += s.vy;
 
       ctx.fillStyle = s.baitedByHolo ? "#38bdf8" : "#ef4444";
+      ctx.strokeStyle = "#fef08a";
+      ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.arc(s.x, s.y, 3.6, 0, Math.PI * 2);
+      ctx.arc(s.x, s.y, 4, 0, Math.PI * 2);
       ctx.fill();
+      ctx.stroke();
 
       if (s.baitedByHolo && holoUp) {
         const hitLeftHolo = Math.hypot(s.x - leftHoloX, s.y - holoY) < 18;
@@ -527,7 +542,7 @@
         if (!shielded && st) {
           st.slowdownUntil = Math.max(st.slowdownUntil || 0, now + 2800);
           spawnFloatingPopup(px, py - 24, "⚠ APACHE HIT • SLOWED!", "#f97316");
-          injectWalkieLine("⚠ APACHE FLAK HIT! Engine drag slowing the '313—drive over a Yellow Orb or deploy Holo-Cycles!");
+          injectWalkieLine("⚠ APACHE FLAK HIT! Engine drag slowing the '313—drive over a Yellow Orb or shoot the Apache down!");
           syncSectorHudBar("detroit");
         }
         spawnSurgeSparks(s.x, s.y, 8);
@@ -584,8 +599,8 @@
     const isFwy = isDetroitFreewayStage();
     const laneCount = getDetroitLaneCount();
 
-    const spawnIntervalMs = isFwy ? 1050 : 1250;
-    if (now - lastRoadOrbSpawnAt > spawnIntervalMs && roadOrbs.length < 4) {
+    const spawnIntervalMs = isFwy ? 1400 : 1700;
+    if (now - lastRoadOrbSpawnAt > spawnIntervalMs && roadOrbs.length < 2) {
       lastRoadOrbSpawnAt = now;
       const laneIdx = Math.floor(Math.random() * laneCount);
       const colorKey = pickRoadOrbColor();
@@ -594,7 +609,7 @@
         laneIdx: laneIdx,
         x: getDetroitLaneX(ctx.canvas, laneIdx),
         y: -12,
-        r: 7.5,
+        r: 7,
         vy: isFwy ? 3.8 : 2.9
       });
     }
@@ -603,10 +618,10 @@
     const py = typeof carY === "number" ? carY : h * 0.78;
     const holoUp = isVoltHoloActive(now);
     const magnetUp = Boolean(st && (st.orbMagnetUntil || 0) > now);
-    const spreadPx = isFwy ? 72 : 54;
-    const leftHoloX = Math.max(48, px - spreadPx);
-    const rightHoloX = Math.min(w - 48, px + spreadPx);
-    const holoY = Math.max(66, py - 58);
+    const spreadPx = isFwy ? 66 : 48;
+    const leftHoloX = Math.max(36, px - spreadPx);
+    const rightHoloX = Math.min(w - 36, px + spreadPx);
+    const holoY = Math.max(66, py - 56);
 
     ctx.save();
     for (let i = roadOrbs.length - 1; i >= 0; i--) {
@@ -621,24 +636,17 @@
 
       const spec = ORB_VALUES[orb.colorKey] || ORB_VALUES.yellow;
 
-      // Ground contact ring & shadow on the pavement so orbs sit flat on the road
-      ctx.fillStyle = "rgba(2, 6, 23, 0.65)";
+      // Ground contact shadow & flat road-surface disc on the pavement
+      ctx.fillStyle = "rgba(2, 6, 23, 0.72)";
       ctx.beginPath();
-      ctx.ellipse(orb.x, orb.y + 3, orb.r * 1.15, orb.r * 0.55, 0, 0, Math.PI * 2);
+      ctx.ellipse(orb.x, orb.y + 3.5, orb.r * 1.15, orb.r * 0.55, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.strokeStyle = spec.fill;
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.ellipse(orb.x, orb.y + 2, orb.r * 1.25, orb.r * 0.62, 0, 0, Math.PI * 2);
-      ctx.stroke();
-
-      // Clean road orb token on the ground
       ctx.fillStyle = spec.fill;
       ctx.strokeStyle = "#0f172a";
       ctx.lineWidth = 1.4;
       ctx.beginPath();
-      ctx.arc(orb.x, orb.y, orb.r * 0.78, 0, Math.PI * 2);
+      ctx.ellipse(orb.x, orb.y, orb.r * 0.95, orb.r * 0.65, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
@@ -649,7 +657,7 @@
           Math.hypot(orb.x - rightHoloX, orb.y - holoY) < orb.r + 20);
 
       if (hitCar || hitHolo) {
-        spawnSurgeSparks(orb.x, orb.y, 8);
+        spawnSurgeSparks(orb.x, orb.y, 7);
         spawnFloatingPopup(orb.x, orb.y - 10, "+" + spec.pts + " PTS", spec.fill);
         recordGridOrb(orb.colorKey, 1);
         roadOrbs.splice(i, 1);
@@ -678,18 +686,17 @@
   }
 
   function drawSingleBuilding(ctx, x, y, w, h, b, isNeonLap) {
-    const roofH = Math.max(6, Math.min(11, Math.floor(h * 0.16)));
+    const roofH = Math.max(5, Math.min(9, Math.floor(h * 0.16)));
     const bodyTop = y + roofH;
-    const bodyH = Math.max(16, h - roofH);
+    const bodyH = Math.max(14, h - roofH);
     const borderCol = isNeonLap ? "#e879f9" : b.accent;
 
     ctx.save();
 
-    // Roof cap (pitched peak or parapet cap)
-    ctx.fillStyle = isNeonLap ? "#3b0764" : "#1e293b";
-    ctx.strokeStyle = borderCol;
-    ctx.lineWidth = 1.6;
     if (b.roofStyle === "pitched") {
+      ctx.fillStyle = isNeonLap ? "#3b0764" : "#1e293b";
+      ctx.strokeStyle = borderCol;
+      ctx.lineWidth = 1.4;
       ctx.beginPath();
       ctx.moveTo(x - 1, bodyTop);
       ctx.lineTo(x + w * 0.5, y);
@@ -698,45 +705,44 @@
       ctx.fill();
       ctx.stroke();
     } else {
+      ctx.fillStyle = isNeonLap ? "#3b0764" : "#1e293b";
+      ctx.strokeStyle = borderCol;
+      ctx.lineWidth = 1.4;
       ctx.beginPath();
-      ctx.roundRect(x, y, w, roofH + 1, [3, 3, 0, 0]);
+      ctx.roundRect(x, y, w, roofH + 1, [2, 2, 0, 0]);
       ctx.fill();
       ctx.stroke();
-      // Roof cornice trim
       ctx.fillStyle = borderCol;
-      ctx.fillRect(x + 2, y + 1, w - 4, 2);
+      ctx.fillRect(x + 2, y + 1, w - 4, 1.5);
     }
 
-    // Distinct building facade
-    ctx.fillStyle = isNeonLap ? "rgba(24, 14, 54, 0.96)" : "rgba(15, 23, 42, 0.96)";
+    ctx.fillStyle = isNeonLap ? "rgba(24, 14, 54, 0.95)" : "rgba(15, 23, 42, 0.95)";
     ctx.strokeStyle = borderCol;
-    ctx.lineWidth = 1.6;
+    ctx.lineWidth = 1.4;
     ctx.beginPath();
-    ctx.roundRect(x, bodyTop, w, bodyH, [0, 0, 3, 3]);
+    ctx.roundRect(x, bodyTop, w, bodyH, [0, 0, 2, 2]);
     ctx.fill();
     ctx.stroke();
 
-    // Clean spaced window grid (2 columns, well-spaced rows)
-    const padX = 4;
-    const winGapX = 3;
-    const winW = Math.max(4, Math.floor((w - padX * 2 - winGapX) / 2));
-    const winH = 4;
-    const stepY = 9;
-    const maxWinY = bodyTop + bodyH - 13;
+    const padX = 3;
+    const winGapX = 2;
+    const winW = Math.max(3, Math.floor((w - padX * 2 - winGapX) / 2));
+    const winH = 3.5;
+    const stepY = 8;
+    const maxWinY = bodyTop + bodyH - 11;
 
-    ctx.fillStyle = isNeonLap ? "rgba(56, 189, 248, 0.78)" : "rgba(253, 224, 71, 0.68)";
-    for (let wy = bodyTop + 5; wy < maxWinY; wy += stepY) {
+    ctx.fillStyle = isNeonLap ? "rgba(56, 189, 248, 0.75)" : "rgba(253, 224, 71, 0.65)";
+    for (let wy = bodyTop + 4; wy < maxWinY; wy += stepY) {
       ctx.fillRect(x + padX, wy, winW, winH);
       ctx.fillRect(x + padX + winW + winGapX, wy, winW, winH);
     }
 
-    // Ground/sign plaque at bottom of building
     ctx.fillStyle = "#090d16";
-    ctx.fillRect(x + 2, bodyTop + bodyH - 9, w - 4, 7);
+    ctx.fillRect(x + 1.5, bodyTop + bodyH - 8, w - 3, 6.5);
     ctx.fillStyle = "#ffffff";
-    ctx.font = "800 6.5px system-ui, sans-serif";
+    ctx.font = "800 5.5px system-ui, sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText(b.label, x + w * 0.5, bodyTop + bodyH - 3.5);
+    ctx.fillText(b.label, x + w * 0.5, bodyTop + bodyH - 3);
 
     ctx.restore();
   }
@@ -747,11 +753,10 @@
     const isNeonLap = Boolean(st && (st.lapNumber || 1) >= CAMPAIGN_DEPTH.detroit.neonShiftLap);
     const w = (ctx.canvas && ctx.canvas.width) || 360;
     const h = (ctx.canvas && ctx.canvas.height) || 260;
-    const shoulderW = Math.max(46, Math.floor(w * (isFreeway ? 0.155 : 0.185)));
+    const shoulderW = getDetroitShoulderWidth(w, isFreeway);
     const blocks = isFreeway ? DETROIT_FREEWAY_BLOCKS : DETROIT_WOODWARD_BLOCKS;
 
-    // Wider tile spacing so distinct buildings + alleys/gaps show clearly
-    const tileH = 104;
+    const tileH = 108;
     const totalCycle = tileH * blocks.length;
     const scroll = ((now || Date.now()) * (isFreeway ? 0.28 : 0.18)) % totalCycle;
 
@@ -759,13 +764,12 @@
     for (let y = -totalCycle + scroll; y < h + tileH; y += tileH) {
       const idx = Math.abs(Math.floor((y - scroll) / tileH)) % blocks.length;
       const b = blocks[idx];
-      const bw = Math.max(32, shoulderW - 10);
-      // Leave ~26px clear street/alley gap between consecutive buildings
-      const bh = Math.max(44, Math.min(tileH - 26, Math.floor((tileH - 24) * b.hScale)));
+      const bw = Math.max(20, shoulderW - 6);
+      const bh = Math.max(32, Math.min(tileH - 30, Math.floor((tileH - 28) * b.hScale)));
       const by = y + (tileH - bh) * 0.5;
 
-      const lx = 3;
-      const rx = w - shoulderW + 6;
+      const lx = 2;
+      const rx = w - shoulderW + 4;
       drawSingleBuilding(ctx, lx, by, bw, bh, b, isNeonLap);
       drawSingleBuilding(ctx, rx, by, bw, bh, b, isNeonLap);
     }
@@ -779,7 +783,7 @@
 
     const w = (ctx.canvas && ctx.canvas.width) || 360;
     const h = (ctx.canvas && ctx.canvas.height) || 260;
-    const shoulderW = Math.max(46, Math.floor(w * (isFwy ? 0.155 : 0.185)));
+    const shoulderW = getDetroitShoulderWidth(w, isFwy);
     const scroll = ((now || Date.now()) * (isFwy ? 0.28 : 0.18)) % 160;
     const laneCount = getDetroitLaneCount();
 
@@ -792,21 +796,21 @@
     drawDetroitShoulderBuildings(ctx, now, isFwy);
 
     [-1, 1].forEach(function (side) {
-      const bx = side < 0 ? shoulderW - 7 : w - shoulderW;
+      const bx = side < 0 ? shoulderW - 5 : w - shoulderW;
       ctx.fillStyle = "#64748b";
-      ctx.fillRect(bx, 0, 7, h);
+      ctx.fillRect(bx, 0, 5, h);
       ctx.strokeStyle = side < 0 ? "#38bdf8" : "#facc15";
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 1.6;
       ctx.beginPath();
-      ctx.moveTo(side < 0 ? bx + 7 : bx, 0);
-      ctx.lineTo(side < 0 ? bx + 7 : bx, h);
+      ctx.moveTo(side < 0 ? bx + 5 : bx, 0);
+      ctx.lineTo(side < 0 ? bx + 5 : bx, h);
       ctx.stroke();
     });
 
     const roadLeft = shoulderW;
     const roadW = w - shoulderW * 2;
-    ctx.strokeStyle = isFwy ? "rgba(250, 204, 21, 0.45)" : "rgba(56, 189, 248, 0.42)";
-    ctx.lineWidth = 1.7;
+    ctx.strokeStyle = isFwy ? "rgba(250, 204, 21, 0.42)" : "rgba(56, 189, 248, 0.38)";
+    ctx.lineWidth = 1.5;
     ctx.setLineDash([14, 18]);
     ctx.lineDashOffset = -scroll;
     for (let laneDiv = 1; laneDiv < laneCount; laneDiv++) {
@@ -819,27 +823,27 @@
     ctx.setLineDash([]);
 
     if (isFwy) {
-      const signW = Math.min(210, roadW * 0.88);
+      const signW = Math.min(200, roadW * 0.85);
       const signX = w * 0.5 - signW * 0.5;
       ctx.strokeStyle = "#94a3b8";
-      ctx.lineWidth = 2.5;
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(shoulderW - 4, 14);
-      ctx.lineTo(w - shoulderW + 4, 14);
+      ctx.moveTo(shoulderW - 2, 12);
+      ctx.lineTo(w - shoulderW + 2, 12);
       ctx.stroke();
 
       ctx.fillStyle = "#065f46";
       ctx.strokeStyle = "#fde047";
-      ctx.lineWidth = 1.5;
+      ctx.lineWidth = 1.4;
       ctx.beginPath();
-      ctx.roundRect(signX, 4, signW, 20, 4);
+      ctx.roundRect(signX, 3, signW, 18, 4);
       ctx.fill();
       ctx.stroke();
 
       ctx.fillStyle = "#ffffff";
-      ctx.font = "800 9px system-ui, sans-serif";
+      ctx.font = "800 8.5px system-ui, sans-serif";
       ctx.textAlign = "center";
-      ctx.fillText("I-75 FISHER FWY • 5-LANE CORRIDOR", w * 0.5, 17);
+      ctx.fillText("I-75 FISHER FWY • 5-LANE CORRIDOR", w * 0.5, 15);
     }
 
     ctx.restore();
@@ -1346,7 +1350,7 @@
 
     playMatriarchSurgeAudio(1.4);
     awardMarrowBonus(charge >= 100 ? 450 : 220, 20, 450);
-    injectWalkieLine("💥 MARCUS PRIME SHOCK BEAM! Front Apaches blasted & weapons boosted to Mk-" + st.weaponTier + "!");
+    injectWalkieLine("💥 MARCUS PRIME SHOCK BEAM! Overhead Apaches blasted & weapons boosted to Mk-" + st.weaponTier + "!");
     syncSectorHudBar("detroit");
   }
 
@@ -1446,14 +1450,12 @@
     ctx.fillStyle = isLead ? "rgba(250, 204, 21, 0.35)" : "rgba(56, 189, 248, 0.28)";
     ctx.lineWidth = 1.6;
 
-    // Front & rear wheels
     ctx.beginPath();
     ctx.arc(0, -11, 4.2, 0, Math.PI * 2);
     ctx.arc(0, 11, 4.2, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
-    // Motorcycle chassis & fairing
     ctx.beginPath();
     ctx.moveTo(-4, -8);
     ctx.lineTo(4, -8);
@@ -1465,13 +1467,11 @@
     ctx.fill();
     ctx.stroke();
 
-    // Rider silhouette & glowing visor
     ctx.fillStyle = "#e0f2fe";
     ctx.beginPath();
     ctx.arc(0, -1, 3.3, 0, Math.PI * 2);
     ctx.fill();
 
-    // Handlebars
     ctx.strokeStyle = "#fde047";
     ctx.beginPath();
     ctx.moveTo(-8, -5);
@@ -1492,17 +1492,16 @@
     const carY = carPos && typeof carPos.y === "number" ? carPos.y : h * 0.78;
 
     const weave = Math.sin(now * 0.006) * 14;
-    const centerCycleX = Math.max(54, Math.min(w - 54, carX + weave));
+    const centerCycleX = Math.max(46, Math.min(w - 46, carX + weave));
     const centerCycleY = Math.max(62, carY - 66);
-    const spreadPx = isDetroitFreewayStage() ? 70 : 52;
+    const spreadPx = isDetroitFreewayStage() ? 66 : 48;
 
-    const leftHoloX = Math.max(48, centerCycleX - spreadPx);
-    const rightHoloX = Math.min(w - 48, centerCycleX + spreadPx);
+    const leftHoloX = Math.max(36, centerCycleX - spreadPx);
+    const rightHoloX = Math.min(w - 36, centerCycleX + spreadPx);
 
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
 
-    // Subtle holo-projection tether from 313 car to hologram motorcycles
     ctx.strokeStyle = "rgba(56, 189, 248, 0.55)";
     ctx.lineWidth = 1.5;
     ctx.setLineDash([4, 4]);
@@ -1514,7 +1513,6 @@
     ctx.stroke();
     ctx.setLineDash([]);
 
-    // Left & right hologram motorcycles + lead cycle
     drawSingleHoloMotorcycle(ctx, leftHoloX, centerCycleY + 8, now, false);
     drawSingleHoloMotorcycle(ctx, rightHoloX, centerCycleY + 8, now, false);
     drawSingleHoloMotorcycle(ctx, centerCycleX, centerCycleY, now, true);
@@ -1633,11 +1631,11 @@
       activeHeli.hp -= 2;
       spawnSurgeSparks(activeHeli.x, activeHeli.y, 14);
       if (activeHeli.hp > 0) {
-        injectWalkieLine("🎯 DIRECT HIT ON RED APACHE GUNSHIP (" + activeHeli.hp + "/" + activeHeli.maxHp + " HP left)!");
+        injectWalkieLine("🎯 HIT RED APACHE GUNSHIP (" + activeHeli.hp + "/" + activeHeli.maxHp + " HP left)!");
         return;
       }
       activeHeli.crashing = true;
-      spawnFloatingPopup(activeHeli.x, activeHeli.y, "APACHE DOWN! +350 PTS", "#fde047");
+      spawnFloatingPopup(activeHeli.x, activeHeli.y, "APACHE SHOT DOWN! +350 PTS", "#fde047");
     }
 
     st.helicoptersCleared += 1;
@@ -1650,9 +1648,9 @@
       if (window.RFLBridge && typeof window.RFLBridge.announceBoss === "function" && boss) {
         window.RFLBridge.announceBoss("detroit", boss.id);
       }
-      injectWalkieLine(boss ? boss.intro : "Both Apache gunships down—BOSS INBOUND ON FISHER FREEWAY!");
+      injectWalkieLine(boss ? boss.intro : "Both Apache gunships shot down—BOSS INBOUND ON FISHER FREEWAY!");
     } else {
-      injectWalkieLine("💥 Syndicate Apache spiraling down (" + st.helicoptersCleared + "/" + st.helicoptersRequired + ")! Keep weaving for road orbs!");
+      injectWalkieLine("💥 Syndicate Apache shot down (" + st.helicoptersCleared + "/" + st.helicoptersRequired + ")! Keep firing at the next Apache!");
     }
     syncSectorHudBar("detroit");
   }
@@ -1988,7 +1986,6 @@
     ctx.restore();
   }
 
-  // Fires strictly from middle ship (x1, y1) upward toward enemy target (x2, y2)
   function drawGoldenHelixAndTreeBeam(ctx, x1, y1, x2, y2, now, pulse) {
     const dx = x2 - x1;
     const dy = y2 - y1;
@@ -2002,7 +1999,6 @@
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
 
-    // Core golden beam from middle ship to enemy target
     ctx.strokeStyle = "rgba(253, 224, 71, 0.95)";
     ctx.lineWidth = 6 * pulse;
     ctx.beginPath();
@@ -2010,7 +2006,6 @@
     ctx.lineTo(x2, y2);
     ctx.stroke();
 
-    // Twin double-helix strands wrapping along the upward beam
     [-1, 1].forEach(function (strand) {
       ctx.strokeStyle = strand > 0 ? "rgba(251, 146, 60, 0.96)" : "rgba(244, 114, 182, 0.94)";
       ctx.lineWidth = 2.6;
@@ -2028,7 +2023,6 @@
       ctx.stroke();
     });
 
-    // Golden Tree of Life nodes along the upward beam
     [0.32, 0.64, 0.92].forEach(function (t, idx) {
       const gx = x1 + dx * t;
       const gy = y1 + dy * t;
@@ -2097,7 +2091,6 @@
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
 
-    // Make all three ships glow and pulsate individually (no horizontal line across them)
     const shipsToGlow =
       anchor.ships && anchor.ships.length >= 3
         ? anchor.ships.slice(0, 3)
@@ -2129,7 +2122,6 @@
       ctx.stroke();
     });
 
-    // Fire the Trinity beam strictly from the middle ship upward to the enemy target
     if (progress > 0.04 && progress < 0.98) {
       const beamWidth = (24 + Math.sin(ts * 0.045) * 4) * pulse;
       drawGoldenHelixAndTreeBeam(ctx, beamOriginX, beamOriginY, goalX, goalY, ts, pulse);
@@ -2325,11 +2317,11 @@
       ctx.lineTo(endX, yStart - 22);
       ctx.stroke();
 
-      if (secId === "detroit" && apacheGunships.length > 0 && now - lastSalvoHeliHitAt > 520) {
+      if (secId === "detroit" && apacheGunships.length > 0 && now - lastSalvoHeliHitAt > 460) {
         for (let hIdx = 0; hIdx < apacheGunships.length; hIdx++) {
           const heli = apacheGunships[hIdx];
           if (!heli || heli.crashing) continue;
-          if (Math.abs(endX - heli.x) < 26 && Math.abs(yStart - heli.y) < 34) {
+          if (Math.abs(endX - heli.x) < 28 && Math.abs(yStart - heli.y) < 36) {
             lastSalvoHeliHitAt = now;
             heli.hp -= 1;
             spawnSurgeSparks(heli.x, heli.y, 10);
@@ -2337,8 +2329,8 @@
               heli.crashing = true;
               st.helicoptersCleared += 1;
               awardMarrowBonus(350, 18, 350);
-              spawnFloatingPopup(heli.x, heli.y, "APACHE DOWN! +350 PTS", "#fde047");
-              injectWalkieLine("💥 APACHE GUNSHIP SHOT DOWN BY '313 VOLLEY (" + st.helicoptersCleared + "/" + st.helicoptersRequired + ")!");
+              spawnFloatingPopup(heli.x, heli.y, "APACHE SHOT DOWN! +350 PTS", "#fde047");
+              injectWalkieLine("💥 APACHE GUNSHIP SHOT DOWN (" + st.helicoptersCleared + "/" + st.helicoptersRequired + ")!");
               syncSectorHudBar("detroit");
             }
             break;
@@ -2530,7 +2522,7 @@
     st.fastInterceptUntil = now + 14000;
     if (sec === "detroit") {
       detroitRoadState.holoAnnounced = true;
-      injectWalkieLine("🏍 Volt Cycle hologram motorcycles projected left & right—detouring the 2 front Apaches & sweeping road orbs!");
+      injectWalkieLine("🏍 Volt Cycle hologram motorcycles projected left & right—detouring the overhead Apaches & sweeping road orbs!");
     } else {
       injectWalkieLine(cfg.pilots.fast.radio);
     }
@@ -2901,6 +2893,22 @@
         const c = getPrimaryCanvas();
         if (!c || ev.target !== c) return;
         const rect = c.getBoundingClientRect();
+        const clickX = ev.clientX - rect.left;
+        const clickY = ev.clientY - rect.top;
+        const scaleX = c.width / Math.max(1, rect.width);
+        const scaleY = c.height / Math.max(1, rect.height);
+        const cx = clickX * scaleX;
+        const cy = clickY * scaleY;
+
+        // Shoot overhead Apache gunships if tapped/clicked directly
+        for (let i = 0; i < apacheGunships.length; i++) {
+          const heli = apacheGunships[i];
+          if (heli && !heli.crashing && Math.hypot(cx - heli.x, cy - heli.y) < 34) {
+            clearSyndicateHelicopter();
+            return;
+          }
+        }
+
         const relX = (ev.clientX - rect.left) / Math.max(1, rect.width);
         const lanes = getDetroitLaneCount();
         const pickedLane = Math.max(0, Math.min(lanes - 1, Math.floor(relX * lanes)));
