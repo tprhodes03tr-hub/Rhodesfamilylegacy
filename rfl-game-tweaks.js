@@ -4,8 +4,8 @@
   // =========================================================================
   // [SECTION 0] CORE CONFIG, SPRITES, WEAPONS, CAMPAIGN LOADER & SHARED STATE
   // =========================================================================
-  const TWEAKS_VERSION = "4.9.17-UNIFIED-FIXED";
-  const SPRITE_RETRY_TAG = "?v=20261206k";
+  const TWEAKS_VERSION = "4.9.18-UNIFIED-FIXED";
+  const SPRITE_RETRY_TAG = "?v=20261206l";
   const GAUNTLET_STORAGE_KEY = "rfl_weekend_gauntlet_v1";
   const LEGACY_WALLET_KEY = "rhodes_legacy_wallet";
   const SHARED_SAVE_KEY = "rfl_legacy_save_v1";
@@ -69,6 +69,22 @@
     }
     const p = window.location.pathname.toLowerCase();
     return p.indexOf("/vanguard/") !== -1 || p.endsWith("/vanguard") ? "../" : "./";
+  }
+
+  function isBrawlerActiveScreen() {
+    if (document.getElementById("skyCanvas")) return false;
+    const p = window.location.pathname.toLowerCase();
+    const txt = (document.body && document.body.innerText ? document.body.innerText : "").toLowerCase();
+    return (
+      p.indexOf("vanguard") !== -1 ||
+      txt.indexOf("unified combat portal") !== -1 ||
+      txt.indexOf("side brawler") !== -1 ||
+      txt.indexOf("hero vs. villain") !== -1 ||
+      txt.indexOf("apex finale") !== -1 ||
+      txt.indexOf("citadel interior") !== -1 ||
+      txt.indexOf("three primes trinity surge") !== -1 ||
+      txt.indexOf("tag: sundiata") !== -1
+    );
   }
 
   function ensureCampaignLayerLoaded() {
@@ -290,7 +306,7 @@
   }
 
   function drawAndStepApacheGunships(ctx, carX, carY, now) {
-    if (!ctx || state.activeSector !== "detroit") return;
+    if (!ctx || state.activeSector !== "detroit" || isBrawlerActiveScreen()) return;
     const st = getSectorState("detroit");
     const w = (ctx.canvas && ctx.canvas.width) || 360;
     const h = (ctx.canvas && ctx.canvas.height) || 260;
@@ -323,7 +339,6 @@
         if (heli.x < 56 || heli.x > w - 56) heli.vx *= -1;
         heli.y = 42 + Math.sin(now * 0.004 + i) * 6;
 
-        // Return fire aimed at hologram decoys first when active, otherwise toward the '313 lane
         if (now - heli.lastShotAt > (isDetroitFreewayStage() ? 1650 : 2100)) {
           heli.lastShotAt = now;
           const holoUp = isVoltHoloActive(now);
@@ -341,12 +356,10 @@
         }
       }
 
-      // Draw Apache Gunship body & spinning rotor
       ctx.save();
       ctx.translate(heli.x, heli.y);
       if (heli.crashing) ctx.rotate(heli.spinAngle);
 
-      // Tail boom & fuselage
       ctx.fillStyle = "#1e293b";
       ctx.strokeStyle = "#ef4444";
       ctx.lineWidth = 1.8;
@@ -355,18 +368,15 @@
       ctx.fill();
       ctx.stroke();
 
-      // Stub weapon wings
       ctx.fillStyle = "#dc2626";
       ctx.fillRect(-14, -13, 6, 26);
       ctx.fillRect(8, -13, 6, 26);
 
-      // Cockpit glass
       ctx.fillStyle = "#38bdf8";
       ctx.beginPath();
       ctx.arc(0, 3, 5, 0, Math.PI * 2);
       ctx.fill();
 
-      // Main rotor blades
       const bladeSpan = 26 + Math.sin(now * 0.09) * 14;
       ctx.strokeStyle = "rgba(248, 250, 252, 0.85)";
       ctx.lineWidth = 2.2;
@@ -375,7 +385,6 @@
       ctx.lineTo(bladeSpan, 2);
       ctx.stroke();
 
-      // Health pips above chopper
       if (!heli.crashing) {
         for (let p = 0; p < heli.maxHp; p++) {
           ctx.fillStyle = p < heli.hp ? "#fde047" : "#334155";
@@ -385,7 +394,6 @@
       ctx.restore();
     }
 
-    // Step and draw Apache flak shots (detouring harmlessly if baited by hologram cycles)
     for (let f = apacheFlakShots.length - 1; f >= 0; f--) {
       const s = apacheFlakShots[f];
       s.x += s.vx;
@@ -407,7 +415,6 @@
       }
     }
 
-    // Smoke trail from downed helicopters
     for (let sm = fallingCrashSmoke.length - 1; sm >= 0; sm--) {
       const p = fallingCrashSmoke[sm];
       p.y -= 0.8;
@@ -434,7 +441,7 @@
   }
 
   function drawAndStepRoadOrbs(ctx, carX, carY, now) {
-    if (!ctx || state.activeSector !== "detroit") return;
+    if (!ctx || state.activeSector !== "detroit" || isBrawlerActiveScreen()) return;
     const w = (ctx.canvas && ctx.canvas.width) || 360;
     const h = (ctx.canvas && ctx.canvas.height) || 260;
     const isFwy = isDetroitFreewayStage();
@@ -509,7 +516,7 @@
   }
 
   function updateFisherFreewayDomHeader() {
-    if (!isDetroitFreewayStage()) return;
+    if (!isDetroitFreewayStage() || isBrawlerActiveScreen()) return;
     try {
       const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
       let node;
@@ -546,7 +553,6 @@
       const by = y + (tileH - bh) * 0.5;
       const borderCol = isNeonLap ? "#e879f9" : b.accent;
 
-      // Left roadside building
       const lx = 3;
       ctx.fillStyle = isNeonLap ? "rgba(30, 16, 66, 0.96)" : "rgba(15, 23, 42, 0.96)";
       ctx.strokeStyle = borderCol;
@@ -556,21 +562,18 @@
       ctx.fill();
       ctx.stroke();
 
-      // Right roadside building
       const rx = w - shoulderW + 5;
       ctx.beginPath();
       ctx.roundRect(rx, by, bw, bh, 3);
       ctx.fill();
       ctx.stroke();
 
-      // Lit golden & cyan apartment/office windows
       ctx.fillStyle = isNeonLap ? "rgba(56, 189, 248, 0.72)" : "rgba(253, 224, 71, 0.65)";
       for (let wy = by + 6; wy < by + bh - 13; wy += 7) {
         ctx.fillRect(lx + 4, wy, Math.max(5, bw - 8), 3);
         ctx.fillRect(rx + 4, wy, Math.max(5, bw - 8), 3);
       }
 
-      // Landmark rooftop banner
       ctx.fillStyle = "#ffffff";
       ctx.font = "900 7px system-ui, sans-serif";
       ctx.textAlign = "center";
@@ -581,7 +584,7 @@
   }
 
   function drawFisherFreewayScenery(ctx, now) {
-    if (!ctx) return;
+    if (!ctx || isBrawlerActiveScreen()) return;
     const isFwy = isDetroitFreewayStage();
     if (isFwy) updateFisherFreewayDomHeader();
 
@@ -593,14 +596,12 @@
 
     ctx.save();
 
-    // Solid side shoulders so buildings stand out cleanly
     ctx.fillStyle = "#060b16";
     ctx.fillRect(0, 0, shoulderW, h);
     ctx.fillRect(w - shoulderW, 0, shoulderW, h);
 
     drawDetroitShoulderBuildings(ctx, now, isFwy);
 
-    // Concrete guardrails separating shoulders from traffic lanes
     [-1, 1].forEach(function (side) {
       const bx = side < 0 ? shoulderW - 7 : w - shoulderW;
       ctx.fillStyle = "#64748b";
@@ -613,7 +614,6 @@
       ctx.stroke();
     });
 
-    // Lane dividers (3 lanes on Woodward Lap 1; 5 lanes on Fisher Freeway Lap 2+)
     const roadLeft = shoulderW;
     const roadW = w - shoulderW * 2;
     ctx.strokeStyle = isFwy ? "rgba(250, 204, 21, 0.45)" : "rgba(56, 189, 248, 0.42)";
@@ -629,7 +629,6 @@
     }
     ctx.setLineDash([]);
 
-    // Overhead highway sign on Fisher Freeway (Lap 2+)
     if (isFwy) {
       const signW = Math.min(210, roadW * 0.88);
       const signX = w * 0.5 - signW * 0.5;
@@ -882,6 +881,7 @@
   }
 
   function injectWalkieLine(text) {
+    if (isBrawlerActiveScreen()) return;
     const nodes = document.querySelectorAll("div,p,span");
     for (let i = 0; i < nodes.length; i++) {
       const el = nodes[i];
@@ -914,6 +914,7 @@
   }
 
   function setFleetIntercomAndBanner(trinityText) {
+    if (isBrawlerActiveScreen()) return;
     injectWalkieLine(trinityText);
     try {
       const candidates = document.querySelectorAll("div, p, span, h1, h2, h3, h4, strong, b");
@@ -965,7 +966,23 @@
     } catch (e) {}
   }
 
+  function clearFleetSurgeState() {
+    const fleetSt = state.sectors && state.sectors.fleet;
+    if (fleetSt) {
+      fleetSt.solarWipeoutActive = false;
+      fleetSt.companionSurgeUntil = 0;
+      fleetSt.trinitySolarUntil = 0;
+      fleetSt.missileBarrageActive = false;
+      if (fleetSt.formationMode === "surge") fleetSt.formationMode = "side_by_side";
+    }
+  }
+
   function detectSectorFromPageText() {
+    if (isBrawlerActiveScreen()) {
+      clearFleetSurgeState();
+      return null;
+    }
+
     if (typeof window.game === "object" && window.game && window.game.sector) {
       const gs = String(window.game.sector).toLowerCase();
       if (gs.indexOf("wakan") !== -1 || gs.indexOf("trench") !== -1) return "wakan";
@@ -1114,7 +1131,6 @@
       kineticBurstBolts.push({ x: originX, y: originY, vx: spread, vy: -8.5, life: 65 });
     }
 
-    // Knock back pursuit cars and damage active Apache gunships
     applyUnifiedBlastDamageAndKnockback(originX, 130, h, st, true);
     if (apacheGunships.length > 0) {
       clearSyndicateHelicopter();
@@ -1127,7 +1143,7 @@
   }
 
   function drawKineticShieldAndVolley(ctx, carPos, now) {
-    if (!ctx) return;
+    if (!ctx || isBrawlerActiveScreen()) return;
     const st = getSectorState("detroit");
     if (!st) return;
     const w = (ctx.canvas && ctx.canvas.width) || 360;
@@ -1199,6 +1215,7 @@
   }
 
   function isVoltHoloActive(now) {
+    if (isBrawlerActiveScreen()) return false;
     const st = getSectorState("detroit");
     if (!st) return false;
     const ts = now || Date.now();
@@ -1213,7 +1230,7 @@
   }
 
   function drawVoltCycleHoloScout(ctx, carPos, now) {
-    if (!ctx) return;
+    if (!ctx || isBrawlerActiveScreen()) return;
     if (!isVoltHoloActive(now)) return;
 
     const w = (ctx.canvas && ctx.canvas.width) || 360;
@@ -1384,7 +1401,7 @@
   }
 
   function drawDetroitTierGlow(ctx, carPos, now) {
-    if (!ctx) return;
+    if (!ctx || isBrawlerActiveScreen()) return;
     const st = getSectorState("detroit");
     if (!st || st.carTier <= 1) return;
     const ts = now || Date.now();
@@ -1463,6 +1480,7 @@
   let lastSurgeDamageAt = 0;
 
   function triggerFleetAerialManeuver(maneuverName) {
+    if (isBrawlerActiveScreen()) return;
     const st = state.sectors.fleet;
     if (!st) return;
     if (state.gauntlet.enabled) {
@@ -1478,7 +1496,7 @@
   }
 
   function executeWomenTrinityImpact(st) {
-    if (!st || st.trinityStrikeApplied) return;
+    if (!st || st.trinityStrikeApplied || isBrawlerActiveScreen()) return;
     st.trinityStrikeApplied = true;
     const activeCanvas = getPrimaryCanvas();
     const w = (activeCanvas && activeCanvas.width) || 360;
@@ -1489,6 +1507,7 @@
   }
 
   function playMatriarchSurgeAudio(durationSec) {
+    if (isBrawlerActiveScreen()) return;
     try {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return;
@@ -1639,7 +1658,6 @@
           hitAny = true;
           spawnSurgeSparks(ex, ey, 16);
 
-          // Physically push enemy vehicles backward down the road
           if (typeof e.y === "number") e.y = Math.max(-40, e.y - 125);
           if (typeof e.cy === "number") e.cy = Math.max(-40, e.cy - 125);
           if (typeof e.vy === "number") e.vy = Math.min(e.vy, -4.5);
@@ -1772,6 +1790,11 @@
 
   function drawFleetMatriarchSolar(ctx, fleetShips, targetPos, now) {
     if (!ctx) return;
+    if (isBrawlerActiveScreen() || state.activeSector !== "fleet") {
+      clearFleetSurgeState();
+      return;
+    }
+
     const ts = now || Date.now();
     const st = getSectorState("fleet");
 
@@ -1876,6 +1899,10 @@
   }
 
   function triggerCompanionSurge(sectorId) {
+    if (isBrawlerActiveScreen()) {
+      clearFleetSurgeState();
+      return;
+    }
     const detected = detectSectorFromPageText();
     const sec = sectorId || (detected === "fleet" ? "fleet" : state.activeSector) || "fleet";
     const st = state.sectors[sec];
@@ -1917,12 +1944,12 @@
   }
 
   function drawUpgradedWeaponSalvos(ctx, secId, now) {
-    if (!ctx) return;
+    if (!ctx || isBrawlerActiveScreen()) return;
     const st = getSectorState(secId);
     if (!st) return;
     const tier = Math.max(1, Math.min(4, Number(st.weaponTier || 1)));
     const stage = WEAPON_STAGES[tier] || WEAPON_STAGES[1];
-    const overdrive = st.weaponOverdriveUntil > now || st.solarWipeoutActive;
+    const overdrive = st.weaponOverdriveUntil > now || (secId === "fleet" && st.solarWipeoutActive);
     if (tier <= 1 && !overdrive) return;
 
     const canvasW = (ctx.canvas && ctx.canvas.width) || 360;
@@ -1953,7 +1980,7 @@
   }
 
   function renderCampaignOverlay(ctx, opts) {
-    if (!ctx || !window.RFLCampaigns || typeof window.RFLCampaigns.updateAndRender !== "function") return;
+    if (!ctx || isBrawlerActiveScreen() || !window.RFLCampaigns || typeof window.RFLCampaigns.updateAndRender !== "function") return;
     const sec = state.activeSector || "detroit";
     const st = getSectorState(sec);
     const o = opts || {};
@@ -1969,6 +1996,11 @@
 
   function renderActiveCanvasOverlays() {
     try {
+      if (isBrawlerActiveScreen()) {
+        clearFleetSurgeState();
+        return;
+      }
+
       const c = getPrimaryCanvas();
       const ctx = c ? c.getContext("2d") : null;
       const now = Date.now();
@@ -1991,7 +2023,9 @@
           drawKineticShieldAndVolley(ctx, carPos, now);
           drawVoltCycleHoloScout(ctx, carPos, now);
         }
-        drawFleetMatriarchSolar(ctx, null, null, now);
+        if (state.activeSector === "fleet") {
+          drawFleetMatriarchSolar(ctx, null, null, now);
+        }
         drawUpgradedWeaponSalvos(ctx, state.activeSector || (fleetSt && fleetSt.solarWipeoutActive ? "fleet" : "detroit"), now);
         renderCampaignOverlay(ctx);
       }
@@ -2045,9 +2079,10 @@
           if (!btn.dataset.rflSolarBound) {
             btn.dataset.rflSolarBound = "1";
             const interceptHandler = function (ev) {
+              if (isBrawlerActiveScreen()) return;
               const currentLabel = (btn.textContent || "").replace(/\s+/g, " ").trim();
               if (currentLabel) state.matchedSurgeLabel = currentLabel;
-              const sec = detectSectorFromPageText() || "fleet";
+              const sec = detectSectorFromPageText();
               if (sec === "fleet") {
                 ev.stopImmediatePropagation();
                 ev.preventDefault();
@@ -2354,13 +2389,21 @@
 
   function syncSectorHudBar(forceSec) {
     try {
+      const existingBar = document.getElementById("rfl-sector-squad-bar");
+      if (isBrawlerActiveScreen()) {
+        clearFleetSurgeState();
+        if (existingBar) existingBar.style.display = "none";
+        return;
+      }
+
       const sec = forceSec || detectSectorFromPageText();
       if (!sec) return;
+      if (sec !== "fleet") clearFleetSurgeState();
       state.activeSector = sec;
 
       const cfg = SECTOR_CONFIGS[sec];
       const st = state.sectors[sec];
-      let bar = document.getElementById("rfl-sector-squad-bar");
+      let bar = existingBar;
       if (!bar) {
         bar = document.createElement("div");
         bar.id = "rfl-sector-squad-bar";
@@ -2373,6 +2416,7 @@
           document.body.appendChild(bar);
         }
       }
+      bar.style.display = "flex";
 
       const activePilot = cfg.pilots[st.leadPilot] || cfg.pilots.primary;
       const bossWaveNum = Math.min(cfg.bosses.length, (st.bossStageIdx % cfg.bosses.length) + 1);
@@ -2451,7 +2495,7 @@
     window.addEventListener(
       "keydown",
       function (ev) {
-        if (state.activeSector !== "detroit") return;
+        if (isBrawlerActiveScreen() || state.activeSector !== "detroit") return;
         if (ev.key === "ArrowLeft" || ev.key === "a" || ev.key === "A") stepDetroitLane(-1);
         else if (ev.key === "ArrowRight" || ev.key === "d" || ev.key === "D") stepDetroitLane(1);
       },
@@ -2461,7 +2505,7 @@
     document.addEventListener(
       "click",
       function (ev) {
-        if (state.activeSector !== "detroit") return;
+        if (isBrawlerActiveScreen() || state.activeSector !== "detroit") return;
         const btn = ev.target && ev.target.closest ? ev.target.closest("button,[role='button'],.btn") : null;
         if (!btn) return;
         const lbl = ((btn.textContent || "") + " " + (btn.id || "")).toLowerCase();
@@ -2479,6 +2523,7 @@
   // [SECTION 5] LIVE SYNC WITH RFL VANGUARD CAMPAIGNS & BRIDGE HOOK
   // =========================================================================
   function syncWithVanguardCampaigns() {
+    if (isBrawlerActiveScreen()) return;
     const campaigns = window.RFLCampaigns;
     if (!campaigns || !campaigns.state) return;
 
@@ -2508,8 +2553,16 @@
     installLaneSteerListeners();
     startAutoSolarCanvasHook();
     setInterval(function () {
+      if (isBrawlerActiveScreen()) {
+        clearFleetSurgeState();
+        syncSectorHudBar(null);
+        return;
+      }
       const sec = detectSectorFromPageText();
-      if (sec) state.activeSector = sec;
+      if (sec) {
+        if (state.activeSector === "fleet" && sec !== "fleet") clearFleetSurgeState();
+        state.activeSector = sec;
+      }
       syncLiveLapFromDom();
       if (sec === "fleet") {
         const fleetSt = getSectorState("fleet");
