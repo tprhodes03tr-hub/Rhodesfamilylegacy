@@ -1587,7 +1587,7 @@
 
   window.navigateHubRoute = navigateHubRoute;
   window.RFLBridge = {
-    version: "3.45.0",
+    version: "3.46.0",
     tweaks: window.RFLGameTweaks || null,
     getRootPrefix: getRootPrefix,
     navigate: navigateHubRoute,
@@ -1639,15 +1639,15 @@
     drawCraft: drawCraft
   };
 
-  // --- LOADER SNIPPET 1: GAME TWEAK BRIDGE (rfl-game-tweaks.js v4.9.19) ---
+  // --- LOADER SNIPPET 1: GAME TWEAK BRIDGE (rfl-game-tweaks.js v4.9.21) ---
   (function loadRFLGameTweaks() {
     if (document.getElementById("rfl-game-tweaks-script")) return;
     const s = document.createElement("script");
     s.id = "rfl-game-tweaks-script";
-    s.src = getRootPrefix() + "rfl-game-tweaks.js?v=4.9.19";
+    s.src = getRootPrefix() + "rfl-game-tweaks.js?v=4.9.21";
     s.defer = true;
     s.onload = function () { if (window.RFLGameTweaks && window.RFLBridge) window.RFLBridge.tweaks = window.RFLGameTweaks; };
-    s.onerror = function () { if (s.src.indexOf("../") !== -1) s.src = "./rfl-game-tweaks.js?v=4.9.19"; };
+    s.onerror = function () { if (s.src.indexOf("../") !== -1) s.src = "./rfl-game-tweaks.js?v=4.9.21"; };
     (document.head || document.body || document.documentElement).appendChild(s);
   })();
 
