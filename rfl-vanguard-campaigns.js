@@ -1,6 +1,6 @@
 /**
- * rfl-vanguard-campaigns.js (v2.14 - Lean Build: Neon City/Freeway Vibe, Steady '313 Car & Clean Blow-Up,
- * Live-Tracking Dome & Cross-Arc Shots, 12s Timed Apache Waves, Green/Gold/Blue Orbs & Live Fleet Beam)
+ * rfl-vanguard-campaigns.js (v2.15 - Clean Deduplicated Build: No Blue Tail Accent on Car,
+ * Live Middle-Ship Fleet Beam Tracking, Chrono-Lock Targeting & Damage, 12s Timed Apaches & Green/Gold/Blue Orbs)
  */
 (function () {
   'use strict';
@@ -121,7 +121,7 @@
     for (let i = 0; i < (count || 8); i++) {
       const ang = Math.random() * Math.PI * 2;
       const spd = 1.5 + Math.random() * 4.0;
-      state.sparks.push({ x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, life: 1, color: color || '#38bdf8' });
+      state.sparks.push({ x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, life: 1, color: color || '#fde047' });
     }
   }
 
@@ -195,7 +195,7 @@
     }
   }
 
-  // Steady base size (never shrinks on upgrade), clean twin exhaust when intact, nothing left on blow-up
+  // Steady base size (never shrinks on upgrade), clean chassis with no blue box on the tail
   function drawMarcus313Interceptor(ctx, px, py, now, isSideScroll) {
     if (state.carWrecked || now < state.ridingMotorcycleUntil) return;
 
@@ -204,18 +204,8 @@
     ctx.scale(1.22, 1.22);
     if (!isSideScroll) ctx.rotate(-Math.PI / 2);
 
-    const flame = 9 + Math.sin(now * 0.035) * 3;
-    ctx.strokeStyle = '#38bdf8';
-    ctx.lineWidth = 2.4;
-    ctx.beginPath();
-    ctx.moveTo(-22, -5);
-    ctx.lineTo(-22 - flame, -5);
-    ctx.moveTo(-22, 5);
-    ctx.lineTo(-22 - flame, 5);
-    ctx.stroke();
-
     ctx.fillStyle = '#0f172a';
-    ctx.strokeStyle = '#38bdf8';
+    ctx.strokeStyle = '#facc15';
     ctx.lineWidth = 1.8;
     ctx.beginPath();
     ctx.roundRect(-22, -11, 44, 22, 6);
@@ -240,7 +230,7 @@
     if (img && img.complete && img.naturalWidth > 0) {
       ctx.drawImage(img, -16, -24, 32, 48);
     } else {
-      ctx.fillStyle = '#38bdf8';
+      ctx.fillStyle = '#facc15';
       ctx.beginPath();
       ctx.roundRect(-8, -18, 16, 36, 5);
       ctx.fill();
@@ -248,7 +238,6 @@
     ctx.restore();
   }
 
-  // Full-height side-scroll Fisher Freeway with neon accents so no bottom top-down strip peeks through
   function drawTrueSideScrollFreeway(ctx, width, height, now) {
     const horizonY = height * 0.42;
     const roadScroll = (now * 0.45) % 120;
@@ -266,7 +255,6 @@
       ctx.fillStyle = 'rgba(30, 41, 59, 0.85)';
     }
 
-    // Full roadbed down to bottom of canvas
     ctx.fillStyle = '#0d1424';
     ctx.fillRect(0, horizonY, width, height - horizonY);
 
@@ -298,7 +286,6 @@
     state.kineticEnergy = Math.min(100, state.kineticEnergy + 25);
   }
 
-  // Twin crossing electric arcs + seekers launched from live car position
   function fireKineticMissilesAndProjectiles(originX, originY) {
     const c = document.getElementById('runnerCanvas') || document.querySelector('canvas');
     const w = (c && c.width) || 360;
@@ -424,7 +411,6 @@
     if (now < state.ridingMotorcycleUntil) drawActiveRiddenMotorcycle(ctx, px, py, now, isSideScroll);
     else if (!state.carWrecked) drawMarcus313Interceptor(ctx, px, py, now, isSideScroll);
 
-    // Live-tracking kinetic dome
     if ((!state.carWrecked || now < state.ridingMotorcycleUntil) && now < state.domeUntil) {
       const r = 34 * (0.94 + 0.06 * Math.sin(now * 0.022));
       ctx.save();
@@ -438,7 +424,6 @@
       ctx.restore();
     }
 
-    // Orbs: Green = Hull, Gold = Big Boost/Points, Blue = Charge
     for (let i = state.orbs.length - 1; i >= 0; i--) {
       const orb = state.orbs[i];
       const spec = CONFIG.detroit.orbs[orb.type];
@@ -478,7 +463,6 @@
       }
     }
 
-    // Shooting green & blue enemy raiders
     for (let i = state.droidCars.length - 1; i >= 0; i--) {
       const car = state.droidCars[i];
       if (!isSideScroll) car.y += 3.5;
@@ -493,7 +477,6 @@
       if (car.y > height + 48 || car.x < -48) state.droidCars.splice(i, 1);
     }
 
-    // Timed Apache pair (12s cooldown after pair goes down)
     for (let i = state.apaches.length - 1; i >= 0; i--) {
       const heli = state.apaches[i];
       heli.rotor += 0.45;
@@ -523,7 +506,6 @@
       drawApache(ctx, heli, now);
     }
 
-    // Bolts from car/bike
     for (let b = state.bolts.length - 1; b >= 0; b--) {
       const bolt = state.bolts[b];
       bolt.x += bolt.vx;
@@ -574,7 +556,6 @@
       }
     }
 
-    // Enemy shots
     for (let s = state.enemyShots.length - 1; s >= 0; s--) {
       const shot = state.enemyShots[s];
       shot.x += shot.vx;
@@ -597,7 +578,34 @@
     stepAndDrawEffects(ctx);
   }
 
-  // Star Fleet beam locked to live middle ship + real boss/enemy HP damage
+  function findFleetTarget(w, h) {
+    const objs = [window.gameState, window.state, window.nexusState, window.RFLState, window];
+    for (let i = 0; i < objs.length; i++) {
+      const o = objs[i];
+      if (!o || typeof o !== 'object') continue;
+      for (const bKey of ['boss', 'activeBoss', 'currentBoss', 'flagship', 'chronoLock']) {
+        const bObj = o[bKey];
+        if (bObj && typeof bObj === 'object' && bObj.alive !== false && bObj.destroyed !== true) {
+          const bx = typeof bObj.x === 'number' ? bObj.x : typeof bObj.cx === 'number' ? bObj.cx : null;
+          const by = typeof bObj.y === 'number' ? bObj.y : typeof bObj.cy === 'number' ? bObj.cy : null;
+          if (bx !== null && by !== null) return { x: bx, y: by };
+        }
+      }
+      for (const key of ['enemies', 'raiders', 'hostiles', 'fleetEnemies', 'bosses', 'targets']) {
+        const arr = o[key];
+        if (!Array.isArray(arr) || arr.length === 0) continue;
+        const e = arr[0];
+        if (e && typeof e === 'object' && e.alive !== false && e.destroyed !== true) {
+          const ex = typeof e.x === 'number' ? e.x : typeof e.cx === 'number' ? e.cx : null;
+          const ey = typeof e.y === 'number' ? e.y : typeof e.cy === 'number' ? e.cy : null;
+          if (ex !== null && ey !== null) return { x: ex, y: ey };
+        }
+      }
+    }
+    return { x: w * 0.5, y: 36 };
+  }
+
+  // Star Fleet beam locked to live middle ship + aimed at Chrono-Lock / target + direct damage
   function renderUnitedBloodlineBeam(ctx, shipPositions, width, height, now) {
     const ts = now || Date.now();
     if (ts >= state.trinityBeamUntil) return;
@@ -606,37 +614,49 @@
     const h = height || (ctx.canvas && ctx.canvas.height) || 260;
 
     let ships = Array.isArray(shipPositions) && shipPositions.length >= 3
-      ? shipPositions.slice(0, 3).map(function (s) { return { x: s.x + state.fleetBankOffsetPx, y: s.y }; })
+      ? shipPositions.slice(0, 3).map(function (s) {
+          return { x: Math.max(24, Math.min(w - 24, s.x + state.fleetBankOffsetPx)), y: s.y };
+        })
       : [
-          { x: w * 0.34 + state.fleetBankOffsetPx, y: h * 0.74 },
-          { x: w * 0.50 + state.fleetBankOffsetPx, y: h * 0.72 },
-          { x: w * 0.66 + state.fleetBankOffsetPx, y: h * 0.74 }
+          { x: Math.max(24, Math.min(w - 24, w * 0.34 + state.fleetBankOffsetPx)), y: h * 0.74 },
+          { x: Math.max(24, Math.min(w - 24, w * 0.50 + state.fleetBankOffsetPx)), y: h * 0.72 },
+          { x: Math.max(24, Math.min(w - 24, w * 0.66 + state.fleetBankOffsetPx)), y: h * 0.74 }
         ];
 
     ships = ships.slice().sort(function (a, b) { return a.x - b.x; });
     const mid = ships[1];
+    const target = findFleetTarget(w, h);
     state.helixPhase += 0.14;
 
     const x1 = mid.x;
     const y1 = mid.y - 18;
-    const y2 = 24;
+    const x2 = Math.max(20, Math.min(w - 20, target.x));
+    const y2 = Math.max(16, Math.min(y1 - 12, target.y));
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const len = Math.hypot(dx, dy) || 1;
+    const nx = -dy / len;
+    const ny = dx / len;
 
     ctx.save();
     ctx.strokeStyle = 'rgba(253, 224, 71, 0.95)';
     ctx.lineWidth = 4.5;
     ctx.beginPath();
     ctx.moveTo(x1, y1);
-    ctx.lineTo(x1, y2);
+    ctx.lineTo(x2, y2);
     ctx.stroke();
 
     [-1, 1].forEach(function (strand) {
       ctx.beginPath();
       for (let s = 0; s <= 20; s++) {
         const t = s / 20;
-        const y = y1 + (y2 - y1) * t;
+        const bx = x1 + dx * t;
+        const by = y1 + dy * t;
         const wave = Math.sin(state.helixPhase + s * 0.65) * 9 * strand;
-        if (s === 0) ctx.moveTo(x1 + wave, y);
-        else ctx.lineTo(x1 + wave, y);
+        const px = bx + nx * wave;
+        const py = by + ny * wave;
+        if (s === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
       }
       ctx.strokeStyle = strand > 0 ? '#ffd54f' : '#ff80ab';
       ctx.lineWidth = 2.2;
@@ -652,11 +672,21 @@
         if (!o || typeof o !== 'object') continue;
         for (const bKey of ['boss', 'activeBoss', 'currentBoss', 'flagship', 'chronoLock']) {
           const bObj = o[bKey];
-          if (bObj && typeof bObj === 'object' && typeof bObj.x === 'number' && Math.abs(bObj.x - x1) < 58) {
-            addSparks(bObj.x, bObj.y || 50, '#fde047', 10);
-            for (const hpProp of ['hp', 'bossHp', 'health', 'hull']) {
-              if (typeof bObj[hpProp] === 'number' && bObj[hpProp] > 0) {
-                bObj[hpProp] = Math.max(0, bObj[hpProp] - 28);
+          if (bObj && typeof bObj === 'object') {
+            const bx = typeof bObj.x === 'number' ? bObj.x : typeof bObj.cx === 'number' ? bObj.cx : x2;
+            const by = typeof bObj.y === 'number' ? bObj.y : typeof bObj.cy === 'number' ? bObj.cy : y2;
+            if (Math.abs(bx - x2) < 64 || Math.abs(bx - x1) < 64) {
+              addSparks(bx, by, '#fde047', 12);
+              for (const hpProp of ['hp', 'bossHp', 'health', 'hull']) {
+                if (typeof bObj[hpProp] === 'number' && bObj[hpProp] > 0) {
+                  bObj[hpProp] = Math.max(0, bObj[hpProp] - 32);
+                  if (bObj[hpProp] <= 0) {
+                    bObj.alive = false;
+                    bObj.destroyed = true;
+                    awardPoints(800, 35);
+                    addPopup(bx, by, 'CHRONO-LOCK DOWN! +800', '#fde047');
+                  }
+                }
               }
             }
           }
@@ -667,8 +697,8 @@
           for (let j = arr.length - 1; j >= 0; j--) {
             const e = arr[j];
             if (!e || typeof e !== 'object' || typeof e.x !== 'number') continue;
-            if (Math.abs(e.x - x1) < 48) {
-              addSparks(e.x, e.y || 60, '#fde047', 10);
+            if (Math.abs(e.x - x2) < 52 || Math.abs(e.x - x1) < 52) {
+              addSparks(e.x, e.y || y2, '#fde047', 10);
               if (typeof e.hp === 'number') {
                 e.hp -= 35;
                 if (e.hp <= 0) { arr.splice(j, 1); awardPoints(400, 18); }
@@ -763,7 +793,7 @@
   }
 
   window.RFLCampaigns = {
-    version: '2.14',
+    version: '2.15',
     config: CONFIG,
     state,
     updateAndRender,
