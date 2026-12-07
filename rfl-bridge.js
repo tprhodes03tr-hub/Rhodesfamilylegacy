@@ -7,6 +7,7 @@
   const BRAWLER_DEPLOY_COST_PTS = 15000;
   const BRAWLER_DEPLOY_COST_ORE = 500;
   const SPRITE_SCALE_BOOST = 1.3;
+  const TWEAKS_CACHE_TAG = "4.9.22";
 
   const GOLDEN_CLOCK_SPRITE_FILE = "1796235190972(9).png";
   const GOLDEN_CLOCK_COLS = 3;
@@ -1020,7 +1021,7 @@
   }
 
   function showSyndicateBossBanner(sector, bossObj) {
-    if (!bossObj) return;
+    if (!bossObj || !document.body) return;
     let banner = document.getElementById("rfl-syndicate-boss-banner");
     if (!banner) {
       banner = document.createElement("div");
@@ -1223,7 +1224,7 @@
   }
 
   function injectPointsClarityBar() {
-    if (document.getElementById("rfl-points-clarity-strip")) return;
+    if (!document.body || document.getElementById("rfl-points-clarity-strip")) return;
     const targetAnchor = document.querySelector(".rfl-up-stats") || document.querySelector("header") || document.body.firstElementChild;
     if (!targetAnchor || !targetAnchor.parentElement) return;
     const strip = document.createElement("div");
@@ -1395,6 +1396,7 @@
   }
 
   function applyBrawlerLayoutPolish() {
+    if (!document.head) return;
     if (!document.getElementById("rfl-global-fab-safe-style")) {
       const globalStyle = document.createElement("style");
       globalStyle.id = "rfl-global-fab-safe-style";
@@ -1449,7 +1451,7 @@
   }
 
   function injectUpgradeShopUI() {
-    if (document.getElementById("rfl-bridge-upgrade-root")) return;
+    if (!document.body || document.getElementById("rfl-bridge-upgrade-root")) return;
     const style = document.createElement("style");
     style.textContent = [
       "#rfl-bridge-fab{position:fixed;top:6px;right:8px;bottom:auto;z-index:9998;background:linear-gradient(135deg,#0f172a,#1e1b4b);color:#fbbf24;border:1.5px solid #f59e0b;border-radius:999px;padding:4px 8px;font:800 8.5px/1 system-ui,-apple-system,sans-serif;cursor:pointer}",
@@ -1562,6 +1564,40 @@
     document.getElementById("rfl-bridge-close").onclick = function () { document.getElementById("rfl-bridge-modal").style.display = "none"; };
   }
 
+  function loadExtensionScripts() {
+    const parent = document.head || document.body || document.documentElement;
+    if (!parent) return;
+
+    // 1. Load Game Tweaks (v4.9.22)
+    if (!document.getElementById("rfl-game-tweaks-script")) {
+      const s = document.createElement("script");
+      s.id = "rfl-game-tweaks-script";
+      s.src = getRootPrefix() + "rfl-game-tweaks.js?v=" + TWEAKS_CACHE_TAG;
+      s.defer = true;
+      s.onload = function () {
+        if (window.RFLGameTweaks && window.RFLBridge) {
+          window.RFLBridge.tweaks = window.RFLGameTweaks;
+        }
+      };
+      s.onerror = function () {
+        if (s.src.indexOf("../") !== -1) s.src = "./rfl-game-tweaks.js?v=" + TWEAKS_CACHE_TAG;
+      };
+      parent.appendChild(s);
+    }
+
+    // 2. Load Vanguard Campaigns & Deeper Lore (v2.2)
+    if (!document.getElementById("rfl-vanguard-campaigns-script")) {
+      const v = document.createElement("script");
+      v.id = "rfl-vanguard-campaigns-script";
+      v.src = getRootPrefix() + "rfl-vanguard-campaigns.js?v=2.2";
+      v.defer = true;
+      v.onerror = function () {
+        if (v.src.indexOf("../") !== -1) v.src = "./rfl-vanguard-campaigns.js?v=2.2";
+      };
+      parent.appendChild(v);
+    }
+  }
+
   function bootBridgeEnhancements() {
     removeFleetSurgeOverlayIfAny();
     syncBridgeWallet(0, 0, 0);
@@ -1576,18 +1612,24 @@
     applyBrawlerLayoutPolish();
     installBridgeWalkieTalkieGuard();
     installDetroitAndShieldListeners();
+    loadExtensionScripts();
   }
 
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bootBridgeEnhancements);
-  else bootBridgeEnhancements();
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", bootBridgeEnhancements);
+  } else {
+    bootBridgeEnhancements();
+  }
 
   if ("serviceWorker" in navigator) {
-    window.addEventListener("load", function () { navigator.serviceWorker.register(getRootPrefix() + "sw.js").catch(function () {}); });
+    window.addEventListener("load", function () {
+      navigator.serviceWorker.register(getRootPrefix() + "sw.js").catch(function () {});
+    });
   }
 
   window.navigateHubRoute = navigateHubRoute;
   window.RFLBridge = {
-    version: "3.46.0",
+    version: "3.47.0",
     tweaks: window.RFLGameTweaks || null,
     getRootPrefix: getRootPrefix,
     navigate: navigateHubRoute,
@@ -1638,27 +1680,4 @@
     sprites: SPRITE_ATLAS,
     drawCraft: drawCraft
   };
-
-  // --- LOADER SNIPPET 1: GAME TWEAK BRIDGE (rfl-game-tweaks.js v4.9.21) ---
-  (function loadRFLGameTweaks() {
-    if (document.getElementById("rfl-game-tweaks-script")) return;
-    const s = document.createElement("script");
-    s.id = "rfl-game-tweaks-script";
-    s.src = getRootPrefix() + "rfl-game-tweaks.js?v=4.9.21";
-    s.defer = true;
-    s.onload = function () { if (window.RFLGameTweaks && window.RFLBridge) window.RFLBridge.tweaks = window.RFLGameTweaks; };
-    s.onerror = function () { if (s.src.indexOf("../") !== -1) s.src = "./rfl-game-tweaks.js?v=4.9.21"; };
-    (document.head || document.body || document.documentElement).appendChild(s);
-  })();
-
-  // --- LOADER SNIPPET 2: VANGUARD CAMPAIGNS & DEEPER LORE (rfl-vanguard-campaigns.js v2.2) ---
-  (function loadRFLVanguardCampaigns() {
-    if (document.getElementById("rfl-vanguard-campaigns-script")) return;
-    const v = document.createElement("script");
-    v.id = "rfl-vanguard-campaigns-script";
-    v.src = getRootPrefix() + "rfl-vanguard-campaigns.js?v=2.2";
-    v.defer = true;
-    v.onerror = function () { if (v.src.indexOf("../") !== -1) v.src = "./rfl-vanguard-campaigns.js?v=2.2"; };
-    (document.head || document.body || document.documentElement).appendChild(v);
-  })();
 })();
