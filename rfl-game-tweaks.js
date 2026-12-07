@@ -386,7 +386,6 @@
       crashing: false,
       spinAngle: 0
     });
-    // Auto-prime hologram motorcycle decoy window whenever dual Apaches attack at the front
     st.fastInterceptUntil = Math.max(st.fastInterceptUntil, Date.now() + 10000);
     injectWalkieLine("🚁 TWO RED SYNDICATE APACHE GUNSHIPS AT FRONT (" + (st.helicoptersCleared + 1) + "/" + st.helicoptersRequired + ")! Hologram cycles detouring their fire!");
   }
@@ -429,7 +428,6 @@
           continue;
         }
       } else {
-        // Track near the front/top of Marcus Prime's car so both Apaches actively pressure the player
         const desiredX = px + (i === 0 ? -42 : 42) + Math.sin(now * 0.003 + i * 2) * 28;
         heli.x += (Math.max(48, Math.min(w - 48, desiredX)) - heli.x) * 0.045;
         heli.y = 40 + i * 12 + Math.sin(now * 0.004 + i) * 5;
@@ -455,7 +453,6 @@
       ctx.translate(heli.x, heli.y);
       if (heli.crashing) ctx.rotate(heli.spinAngle);
 
-      // Searchlight / target lock cone
       if (!heli.crashing) {
         const cone = ctx.createLinearGradient(0, 8, 0, 76);
         cone.addColorStop(0, holoUp ? "rgba(56, 189, 248, 0.24)" : "rgba(239, 68, 68, 0.28)");
@@ -470,7 +467,6 @@
         ctx.fill();
       }
 
-      // Red Syndicate Apache Gunship hull
       ctx.fillStyle = "#7f1d1d";
       ctx.strokeStyle = "#ef4444";
       ctx.lineWidth = 1.8;
@@ -479,7 +475,6 @@
       ctx.fill();
       ctx.stroke();
 
-      // Stub weapon pods & rotors
       ctx.fillStyle = "#dc2626";
       ctx.fillRect(-14, -13, 6, 26);
       ctx.fillRect(8, -13, 6, 26);
@@ -506,7 +501,6 @@
       ctx.restore();
     }
 
-    // Step Apache rockets/flak — hits either hologram decoys (harmlessly absorbed) or Marcus Prime's car (slows car down!)
     for (let f = apacheFlakShots.length - 1; f >= 0; f--) {
       const s = apacheFlakShots[f];
       s.x += s.vx;
@@ -546,7 +540,6 @@
       }
     }
 
-    // Visual slowdown drag indicator on the '313 car when slowed by Apache fire
     if (st && (st.slowdownUntil || 0) > now) {
       ctx.strokeStyle = "rgba(249, 115, 22, 0.85)";
       ctx.lineWidth = 2;
@@ -995,6 +988,7 @@
         c.height >= 120 &&
         c.id !== "skyCanvas" &&
         c.id !== "rfl-fleet-surge-canvas" &&
+        c.id !== "rfl-tweaks-fx-overlay" &&
         c.offsetParent !== null
       );
     });
@@ -1413,7 +1407,6 @@
     ctx.quadraticCurveTo((carX + centerCycleX) * 0.5 + Math.sin(now * 0.03) * 10, (carY + centerCycleY) * 0.5, centerCycleX, centerCycleY + 10);
     ctx.stroke();
 
-    // Hologram decoy tether lines drawing Apache fire away from the car
     apacheGunships.forEach(function (heli, idx) {
       if (heli.crashing) return;
       const decoy = idx === 0 ? clones[0] : clones[2];
@@ -1497,7 +1490,6 @@
     st.orbs.total += amt;
     st.orbs.upgradeMeter += info.charge * amt;
 
-    // Color-specific power triggers
     if (key === "yellow") {
       st.slowdownUntil = 0;
       st.speedBoostUntil = Math.max(st.speedBoostUntil || 0, now + 3500);
@@ -2206,7 +2198,6 @@
     const stage = WEAPON_STAGES[tier] || WEAPON_STAGES[1];
     const overdrive = st.weaponOverdriveUntil > now || (secId === "fleet" && st.solarWipeoutActive);
 
-    // Allow Detroit '313 car to fire anti-air bolts at the front Apaches even at Mk-I
     if (tier <= 1 && !overdrive && !(secId === "detroit" && apacheGunships.length > 0)) return;
 
     const canvasW = (ctx.canvas && ctx.canvas.width) || 360;
@@ -2233,7 +2224,6 @@
       ctx.lineTo(endX, yStart - 22);
       ctx.stroke();
 
-      // Hit front Apache gunships when salvo bolts pass through their altitude
       if (secId === "detroit" && apacheGunships.length > 0 && now - lastSalvoHeliHitAt > 520) {
         for (let hIdx = 0; hIdx < apacheGunships.length; hIdx++) {
           const heli = apacheGunships[hIdx];
@@ -2305,80 +2295,50 @@
     renderCampaignOverlay(ctx);
   }
 
-  function installCanvasFrameHook() {
-    if (typeof CanvasRenderingContext2D === "undefined") return;
-    const proto = CanvasRenderingContext2D.prototype;
-    if (proto._rflUnifiedFrameHooked) return;
-
-    const origClearRect = proto.clearRect;
-    proto.clearRect = function (x, y, w, h) {
-      const res = origClearRect.apply(this, arguments);
-      try {
-        if (
-          this.canvas &&
-          this.canvas.id !== "skyCanvas" &&
-          this.canvas.width >= 180 &&
-          this.canvas.height >= 120 &&
-          w >= this.canvas.width * 0.7 &&
-          h >= this.canvas.height * 0.7
-        ) {
-          drawOverlayForContext(this);
-        }
-      } catch (e) {}
-      return res;
-    };
-
-    const origFillRect = proto.fillRect;
-    proto.fillRect = function (x, y, w, h) {
-      const res = origFillRect.apply(this, arguments);
-      try {
-        if (
-          this.canvas &&
-          this.canvas.id !== "skyCanvas" &&
-          this.canvas.width >= 180 &&
-          this.canvas.height >= 120 &&
-          x <= 2 &&
-          y <= 2 &&
-          w >= this.canvas.width * 0.95 &&
-          h >= this.canvas.height * 0.95
-        ) {
-          drawOverlayForContext(this);
-        }
-      } catch (e) {}
-      return res;
-    };
-
-    proto._rflUnifiedFrameHooked = true;
+  function getOrCreateTweaksOverlayCanvas(primaryCanvas) {
+    if (!primaryCanvas || !primaryCanvas.parentElement) return null;
+    const parent = primaryCanvas.parentElement;
+    if (getComputedStyle(parent).position === "static") {
+      parent.style.position = "relative";
+    }
+    let overlay = document.getElementById("rfl-tweaks-fx-overlay");
+    if (!overlay) {
+      overlay = document.createElement("canvas");
+      overlay.id = "rfl-tweaks-fx-overlay";
+      overlay.style.cssText =
+        "position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:12;";
+      parent.appendChild(overlay);
+    }
+    if (overlay.width !== primaryCanvas.width) overlay.width = primaryCanvas.width;
+    if (overlay.height !== primaryCanvas.height) overlay.height = primaryCanvas.height;
+    return overlay;
   }
 
   function renderActiveCanvasOverlays() {
     try {
       const c = getPrimaryCanvas();
-      const ctx = c ? c.getContext("2d") : null;
-      if (ctx) drawOverlayForContext(ctx);
+      if (!c) return;
+      const overlay = getOrCreateTweaksOverlayCanvas(c);
+      const octx = overlay ? overlay.getContext("2d") : null;
+      if (octx) {
+        octx.clearRect(0, 0, overlay.width, overlay.height);
+        drawOverlayForContext(octx);
+      }
     } catch (e) {}
   }
 
   function startAutoSolarCanvasHook() {
     if (state.solarOverlayWired) return;
     state.solarOverlayWired = true;
-    installCanvasFrameHook();
 
     const hostRAF = window.requestAnimationFrame;
     if (typeof hostRAF !== "function") return;
 
-    let scheduled = false;
-    function scheduleOverlayDraw() {
-      if (scheduled) return;
-      scheduled = true;
-      hostRAF.call(window, function () {
-        scheduled = false;
-        renderActiveCanvasOverlays();
-      });
+    function loopOverlay() {
+      renderActiveCanvasOverlays();
+      hostRAF.call(window, loopOverlay);
     }
-
-    setInterval(scheduleOverlayDraw, 33);
-    scheduleOverlayDraw();
+    hostRAF.call(window, loopOverlay);
   }
 
   function isSurgeButtonLabel(rawText) {
@@ -2834,7 +2794,6 @@
       true
     );
 
-    // Direct touch/pointer lane tap & drag on the canvas for mobile responsiveness
     document.addEventListener(
       "pointerdown",
       function (ev) {
