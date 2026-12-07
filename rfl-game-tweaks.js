@@ -4,8 +4,8 @@
   // =========================================================================
   // [SECTION 0] CORE CONFIG, SPRITES, WEAPONS, CAMPAIGN LOADER & SHARED STATE
   // =========================================================================
-  const TWEAKS_VERSION = "4.9.19-UNIFIED-FIXED";
-  const SPRITE_RETRY_TAG = "?v=20261206m";
+  const TWEAKS_VERSION = "4.9.20-UNIFIED-FIXED";
+  const SPRITE_RETRY_TAG = "?v=20261207a";
   const GAUNTLET_STORAGE_KEY = "rfl_weekend_gauntlet_v1";
   const LEGACY_WALLET_KEY = "rhodes_legacy_wallet";
   const SHARED_SAVE_KEY = "rfl_legacy_save_v1";
@@ -283,7 +283,7 @@
       !isDetroitGraceActive() &&
       apacheGunships.length === 0 &&
       st.helicoptersCleared < st.helicoptersRequired &&
-      (st.distanceMeters >= 8 + st.helicoptersCleared * 16 || st.orbs.total >= 3 + st.helicoptersCleared * 6)
+      (st.distanceMeters >= 6 + st.helicoptersCleared * 14 || st.orbs.total >= 2 + st.helicoptersCleared * 5)
     ) {
       spawnSyndicateApacheGunship();
     }
@@ -1362,7 +1362,7 @@
       !isDetroitGraceActive() &&
       apacheGunships.length === 0 &&
       st.helicoptersCleared < st.helicoptersRequired &&
-      st.orbs.total >= 3 + st.helicoptersCleared * 6
+      st.orbs.total >= 2 + st.helicoptersCleared * 5
     ) {
       spawnSyndicateApacheGunship();
     }
@@ -1865,7 +1865,6 @@
     drawAndStepSurgeSparks(ctx);
   }
 
-  // Ensures the bottom of fighters' feet remain visible on the 2D brawler canvas
   function drawBrawlerStageFloor(ctx) {
     if (!ctx || !isBrawlerActiveScreen()) return;
     const w = (ctx.canvas && ctx.canvas.width) || 360;
