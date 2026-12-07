@@ -1,6 +1,7 @@
 /**
- * rfl-vanguard-campaigns.js (v2.7 - Playable Motorcycle Rescue Mode, Shooting Green/Blue Enemy Raiders,
- * Live-Tracking Kinetic Dome, Full-Detail Sweeping Apaches, Ghost Cycle Decoys & Active Fleet Beam)
+ * rfl-vanguard-campaigns.js (v2.8 - Green Hull Orbs, Gold Tier/Charge Orbs, Blue Charge Orbs,
+ * No Hologram Decoy Clones, Live-Tracking Kinetic Dome, Playable Bike Rescue,
+ * Full-Size Shooting Green/Blue Raiders, Police Cruisers, Sweeping Apaches & Active Fleet Beam)
  */
 (function () {
   'use strict';
@@ -13,9 +14,9 @@
       totalLaps: 15,
       freewayStartLap: 2,
       orbs: {
-        gold:   { pts: 500, ore: 15, label: 'GOLD MARROW',   fill: '#ffd54f', core: '#fff8e1' },
-        orange: { pts: 250, ore: 8,  label: 'ORANGE MARROW', fill: '#ff8a3d', core: '#fff3e0' },
-        blue:   { pts: 150, ore: 5,  label: 'DEEP BLUE',     fill: '#2979ff', core: '#e3f2fd' }
+        green: { pts: 200, ore: 6,  healPct: 18, charge: 12, label: 'GREEN HULL REPAIR',  fill: '#22c55e', core: '#dcfce7', ring: '#86efac' },
+        gold:  { pts: 500, ore: 15, healPct: 0,  charge: 35, label: 'GOLD JACKPOT BOOST', fill: '#facc15', core: '#fef9c3', ring: '#fef08a' },
+        blue:  { pts: 150, ore: 5,  healPct: 0,  charge: 25, label: 'BLUE KINETIC CHARGE', fill: '#38bdf8', core: '#e0f2fe', ring: '#7dd3fc' }
       }
     },
     wakan: {
@@ -65,7 +66,7 @@
 
   const COMMS = {
     detroit: [
-      { lap: 1,  speaker: 'MARCUS PRIME (313)', text: 'Pact in the Marrow pulse awake on Woodward! Kinetic dome tracks your ride—absorb enemy fire and launch missiles back!' },
+      { lap: 1,  speaker: 'MARCUS PRIME (313)', text: 'Green = Hull Repair, Gold = Big Boost & Points, Blue = Kinetic Charge! Dome tracks your ride—absorb & fire!' },
       { lap: 2,  speaker: 'MARCUS PRIME (313)', text: 'LAP 2 MERGE: I-75 Fisher Freeway! Watch for green & blue Syndicate raiders shooting in the lanes!' },
       { lap: 3,  speaker: 'MOTHER LUETTA',      text: 'LAP 3 VECTOR SHIFT: Fisher Freeway Side-Scroll Run! Weave lanes and fire missiles into low-flying Apaches!' },
       { lap: 4,  speaker: 'WAKAN (TRENCH)',     text: 'LAP 4 GRAND CIRCUS CIRCLE: Entering the curved highway loop—keep your dome up against cross-fire!' },
@@ -113,14 +114,10 @@
     sideScrollLaneYRatio: 0.68,
     currentCarX: null,
     currentCarY: null,
-    holoDecoysActive: true,
     lisaShieldActive: true,
-    // Playable motorcycle takeover when Zokito doesn't reach in time before blow-up
     ridingMotorcycleUntil: 0,
     zokitoRescueGraceUntil: 0,
     lastHullValue: 100,
-    cycleRescueActive: false,
-    cycleRescueTimer: 0,
     wakanWave: 1,
     wakanZoneIdx: 0,
     wakanRigsCleared: 0,
@@ -135,6 +132,7 @@
     aminaRescueTimer: 0,
     aminaRescueCooldown: 0,
     orbs: [],
+    popups: [],
     apaches: [],
     enemyShots: [],
     droidCars: [],
@@ -172,6 +170,37 @@
     return img;
   }
 
+  function applyHullHeal(healPct) {
+    if (!healPct || healPct <= 0) return;
+    const objs = [window.gameState, window.state, window.nexusState, window.RFLState];
+    for (let i = 0; i < objs.length; i++) {
+      const o = objs[i];
+      if (!o || typeof o !== 'object') continue;
+      if (typeof o.hull === 'number') {
+        const maxH = typeof o.maxHull === 'number' ? o.maxHull : 100;
+        o.hull = Math.min(maxH, o.hull + healPct);
+      } else if (typeof o.hp === 'number') {
+        const maxHp = typeof o.maxHp === 'number' ? o.maxHp : 100;
+        o.hp = Math.min(maxHp, o.hp + healPct);
+      }
+    }
+    try {
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      let node;
+      while ((node = walker.nextNode())) {
+        const txt = node.nodeValue || '';
+        const m = txt.match(/Hull:\s*(\d+)%/i);
+        if (m) {
+          const cur = parseInt(m[1], 10);
+          const next = Math.min(100, cur + healPct);
+          node.nodeValue = txt.replace(/Hull:\s*\d+%/i, 'Hull: ' + next + '%');
+          state.lastHullValue = next;
+          break;
+        }
+      }
+    } catch (_) {}
+  }
+
   function awardPoints(pts, reason, oreBonus) {
     const safePts = Number(pts || 0);
     const safeOre = Number(oreBonus || Math.max(1, Math.round(safePts / 40)));
@@ -184,6 +213,32 @@
         window.addLegacyPoints(safePts);
       }
     } catch (_) {}
+  }
+
+  function spawnPopup(x, y, text, color) {
+    state.popups.push({ x: x, y: y, vy: -1.1, text: text, color: color || '#fde047', alpha: 1 });
+  }
+
+  function drawAndStepPopups(ctx) {
+    if (!state.popups.length) return;
+    ctx.save();
+    ctx.font = '900 9.5px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    for (let i = state.popups.length - 1; i >= 0; i--) {
+      const p = state.popups[i];
+      p.y += p.vy;
+      p.alpha -= 0.025;
+      if (p.alpha <= 0) {
+        state.popups.splice(i, 1);
+        continue;
+      }
+      ctx.globalAlpha = Math.max(0, p.alpha);
+      ctx.fillStyle = '#090d16';
+      ctx.fillText(p.text, p.x + 1, p.y + 1);
+      ctx.fillStyle = p.color;
+      ctx.fillText(p.text, p.x, p.y);
+    }
+    ctx.restore();
   }
 
   function postComms(speaker, text) {
@@ -316,7 +371,6 @@
     return { x: px, y: py };
   }
 
-  // Trigger playable motorcycle pickup when car blows up and Zokito doesn't reach in time
   function engageMotorcyclePickupMode(now) {
     state.ridingMotorcycleUntil = now + 15000;
     state.lisaShieldActive = true;
@@ -324,13 +378,14 @@
     state.kineticEnergy = Math.max(state.kineticEnergy, 55);
     addSparks(state.currentCarX || 180, state.currentCarY || 200, '#38bdf8', 16);
     awardPoints(350, 'MOTORCYCLE PICKUP & RIDE', 15);
+    spawnPopup(state.currentCarX || 180, (state.currentCarY || 200) - 18, '🏍 BIKE PICKUP!', '#38bdf8');
     postComms(
       'MOTORCYCLE PICKUP (YOU RIDE)',
       'Zokito couldn\'t reach in time—you\'re on the ' + '313 motorcycle! Weave & fire while nanobots rebuild the car!'
     );
   }
 
-  function checkCarBlowUpAndMotorcyclePickup(now, px, py) {
+  function checkCarBlowUpAndMotorcyclePickup(now) {
     if (state.activeSector !== 'detroit') return;
     let hullNow = null;
     const bodyTxt = document.body ? document.body.innerText || '' : '';
@@ -351,7 +406,6 @@
     if (hullNow !== null) state.lastHullValue = hullNow;
   }
 
-  // Draw your actual rideable motorcycle when you are riding it after a car blow-up
   function drawActiveRiddenMotorcycle(ctx, px, py, now, isSideScroll) {
     if (now >= state.ridingMotorcycleUntil) return;
     const img = getCycleSprite();
@@ -372,45 +426,6 @@
       ctx.beginPath();
       ctx.roundRect(-8, -18, 16, 36, 5);
       ctx.fill();
-      ctx.stroke();
-    }
-
-    ctx.strokeStyle = '#fde047';
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.arc(0, 0, 22 + Math.sin(now * 0.02) * 2, 0, Math.PI * 2);
-    ctx.stroke();
-
-    ctx.restore();
-  }
-
-  // Faded hologram motorcycle decoy placed further up ahead to draw enemy attention away from your ride
-  function drawGhostMotorcycleDecoy(ctx, x, y, now, sideSign, isSideScroll) {
-    const img = getCycleSprite();
-    const alpha = 0.40 + 0.09 * Math.sin(now * 0.018 + (sideSign < 0 ? 0 : 1.7));
-
-    ctx.save();
-    ctx.translate(x, y);
-    if (isSideScroll) ctx.rotate(Math.PI / 2);
-    ctx.globalAlpha = alpha;
-
-    if (img && img.complete && img.naturalWidth > 0) {
-      ctx.shadowColor = '#38bdf8';
-      ctx.shadowBlur = 10;
-      ctx.drawImage(img, -14, -22, 28, 44);
-      ctx.globalCompositeOperation = 'source-atop';
-      ctx.fillStyle = 'rgba(56, 189, 248, 0.45)';
-      ctx.fillRect(-14, -22, 28, 44);
-    } else {
-      ctx.strokeStyle = '#38bdf8';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.arc(0, -11, 3.6, 0, Math.PI * 2);
-      ctx.arc(0, 11, 3.6, 0, Math.PI * 2);
-      ctx.moveTo(0, -11);
-      ctx.lineTo(0, 11);
-      ctx.moveTo(-7, -5);
-      ctx.lineTo(7, -5);
       ctx.stroke();
     }
 
@@ -602,21 +617,21 @@
     ctx.restore();
   }
 
+  // Spawn Green (Hull Repair), Gold (Big Upgrade/Points), or Blue (Kinetic Charge) street orbs
   function spawnDetroitOrb(width, height) {
     const r = Math.random();
-    const type = r < 0.25 ? 'gold' : (r < 0.75 ? 'orange' : 'blue');
+    const type = r < 0.25 ? 'gold' : (r < 0.58 ? 'green' : 'blue');
     const laneX = width * (0.28 + Math.floor(Math.random() * 3) * 0.22);
     const sideY = height * (0.54 + Math.floor(Math.random() * 3) * 0.11);
     state.orbs.push({
       type,
       x: state.perspective === 'top-down' ? laneX : width + 28,
       y: state.perspective === 'top-down' ? -24 : sideY,
-      r: type === 'gold' ? 10 : 8,
+      r: type === 'gold' ? 11 : 8.5,
       pulse: Math.random() * Math.PI * 2
     });
   }
 
-  // Paced spawning for full-sized green & blue enemy raider cars + occasional police cruiser
   function spawnDetroitTraffic(width, height, now) {
     const isSide = state.perspective === 'side-scroll';
 
@@ -654,7 +669,6 @@
     ];
   }
 
-  // Full-size aggressive green & blue enemy raider cars (matching red chase car scale, with ram bumper & turret)
   function drawEnemyRaiderCar(ctx, car, isSideScroll) {
     ctx.save();
     ctx.translate(car.x, car.y);
@@ -666,7 +680,6 @@
     ctx.fillRect(-16, 6, 5, 10);
     ctx.fillRect(11, 6, 5, 10);
 
-    // Armored raider chassis (26x44)
     ctx.fillStyle = car.bodyColor;
     ctx.strokeStyle = '#ef4444';
     ctx.lineWidth = 1.6;
@@ -675,13 +688,11 @@
     ctx.fill();
     ctx.stroke();
 
-    // Front ram bumper & glowing red weapon grille
     ctx.fillStyle = '#1e293b';
     ctx.fillRect(-14, -24, 28, 5);
     ctx.fillStyle = '#ef4444';
     ctx.fillRect(-8, -22, 16, 3);
 
-    // Armored cabin & roof weapon pod
     ctx.fillStyle = '#090d16';
     ctx.fillRect(-10, -9, 20, 12);
     ctx.fillStyle = car.grilleColor;
@@ -718,7 +729,6 @@
     ctx.restore();
   }
 
-  // Scaled-up full-layout Apache helicopter sweeping left <-> right
   function drawDetailedApacheHelicopter(ctx, heli, now) {
     ctx.save();
     ctx.translate(heli.x, heli.y);
@@ -782,10 +792,7 @@
   function triggerCycleRescueWithLisaShield() {
     const now = Date.now();
     state.zokitoRescueGraceUntil = now + 2200;
-    state.cycleRescueActive = true;
-    state.cycleRescueTimer = 180;
     state.lisaShieldActive = true;
-    state.holoDecoysActive = true;
     activateKineticDome(6000);
     awardPoints(450, 'VOLT CYCLE RESCUE & LISA SHIELD', 20);
     postComms(
@@ -795,15 +802,11 @@
   }
 
   function renderDetroitLayer(ctx, width, height, playerRect, now) {
+    checkCarBlowUpAndMotorcyclePickup(now);
+
     const stageMode = getDetroitStageMode(state.detroitLap);
     const isSideScroll = stageMode === 'sidescroll';
     state.perspective = isSideScroll ? 'side-scroll' : 'top-down';
-
-    const carPos = resolveLiveCarPosition(width, height, playerRect);
-    const px = carPos.x;
-    const py = carPos.y;
-
-    checkCarBlowUpAndMotorcyclePickup(now, px, py);
 
     if (stageMode === 'sidescroll') {
       const roadTop = height * 0.44;
@@ -861,9 +864,13 @@
       ctx.restore();
     }
 
-    if (Math.random() < 0.022 && state.orbs.length < 3) spawnDetroitOrb(width, height);
+    if (Math.random() < 0.024 && state.orbs.length < 3) spawnDetroitOrb(width, height);
     spawnDetroitTraffic(width, height, now);
     ensureSweepingApaches(width, now);
+
+    const carPos = resolveLiveCarPosition(width, height, playerRect);
+    const px = carPos.x;
+    const py = carPos.y;
 
     if (isSideScroll && now >= state.ridingMotorcycleUntil) {
       ctx.save();
@@ -880,34 +887,13 @@
       ctx.restore();
     }
 
-    // Draw active ridden motorcycle if player took over after car blow-up
     drawActiveRiddenMotorcycle(ctx, px, py, now, isSideScroll);
 
-    // Hologram motorcycle decoys further up ahead to draw enemy fire away from the player
-    let leftHolo = null;
-    let rightHolo = null;
-    if (state.holoDecoysActive || state.cycleRescueActive) {
-      const scoutX = isSideScroll ? Math.min(width - 42, px + 88) : Math.max(46, Math.min(width - 46, px + Math.sin(state.helixPhase * 1.4) * 18));
-      const scoutY = isSideScroll ? py : Math.max(66, py - 104);
-      const lx = isSideScroll ? scoutX : Math.max(36, Math.min(width - 36, scoutX - 54));
-      const ly = isSideScroll ? Math.max(height * 0.48, Math.min(height * 0.82, scoutY - 30)) : scoutY;
-      const rx = isSideScroll ? scoutX : Math.max(36, Math.min(width - 36, scoutX + 54));
-      const ry = isSideScroll ? Math.max(height * 0.48, Math.min(height * 0.82, scoutY + 30)) : scoutY;
-      leftHolo = { x: lx, y: ly };
-      rightHolo = { x: rx, y: ry };
-      drawGhostMotorcycleDecoy(ctx, lx, ly, now, -1, isSideScroll);
-      drawGhostMotorcycleDecoy(ctx, rx, ry, now, 1, isSideScroll);
-    }
-
-    if (state.cycleRescueTimer > 0) {
-      state.cycleRescueTimer--;
-      if (state.cycleRescueTimer <= 0) state.cycleRescueActive = false;
-    }
-
-    // Street orbs
+    // Street orbs: Green = Hull Repair, Gold = Big Boost/Points, Blue = Kinetic Charge
     for (let i = state.orbs.length - 1; i >= 0; i--) {
       const orb = state.orbs[i];
-      const spec = CONFIG.detroit.orbs[orb.type];
+      const spec = CONFIG.detroit.orbs[orb.type] || CONFIG.detroit.orbs.blue;
+      orb.pulse += 0.14;
       if (!isSideScroll) orb.y += 3.5;
       else orb.x -= 4.6;
 
@@ -916,6 +902,15 @@
       ctx.beginPath();
       ctx.ellipse(orb.x, orb.y + 3.5, orb.r * 1.05, orb.r * 0.48, 0, 0, Math.PI * 2);
       ctx.fill();
+
+      // Gold orbs get a distinct bright outer ring so big upgrades are unmistakable
+      if (orb.type === 'gold') {
+        ctx.strokeStyle = spec.ring;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(orb.x, orb.y, orb.r + 3 + Math.sin(orb.pulse) * 1.5, 0, Math.PI * 2);
+        ctx.stroke();
+      }
 
       ctx.beginPath();
       ctx.arc(orb.x, orb.y, orb.r, 0, Math.PI * 2);
@@ -929,6 +924,17 @@
       ctx.restore();
 
       if (Math.hypot(orb.x - px, orb.y - py) < orb.r + 24) {
+        if (spec.healPct > 0) {
+          applyHullHeal(spec.healPct);
+          spawnPopup(orb.x, orb.y - 12, '+' + spec.healPct + '% HULL', '#4ade80');
+        } else if (orb.type === 'gold') {
+          state.kineticEnergy = Math.min(100, state.kineticEnergy + spec.charge);
+          activateKineticDome(4000);
+          spawnPopup(orb.x, orb.y - 12, '★ GOLD BOOST +' + spec.pts, '#fde047');
+        } else {
+          state.kineticEnergy = Math.min(100, state.kineticEnergy + spec.charge);
+          spawnPopup(orb.x, orb.y - 12, '⚡ +' + spec.charge + '% CHARGE', '#38bdf8');
+        }
         awardPoints(spec.pts, spec.label, spec.ore);
         state.orbs.splice(i, 1);
         continue;
@@ -944,9 +950,7 @@
 
       if (now - car.lastShotAt > 2100 && car.y > 10 && car.y < height - 40) {
         car.lastShotAt = now;
-        const aimX = leftHolo && Math.random() < 0.35 ? leftHolo.x : px;
-        const aimY = leftHolo && Math.random() < 0.35 ? leftHolo.y : py;
-        const ang = Math.atan2(aimY - car.y, aimX - car.x);
+        const ang = Math.atan2(py - car.y, px - car.x);
         state.enemyShots.push({
           x: car.x,
           y: car.y + (isSideScroll ? 0 : 18),
@@ -999,36 +1003,24 @@
 
       if (now - heli.lastShotAt > 1700) {
         heli.lastShotAt = now;
-        const decoy = (i === 0 ? leftHolo : rightHolo);
-        const aimX = decoy ? decoy.x : px;
-        const aimY = decoy ? decoy.y : py;
-        const ang = Math.atan2(aimY - heli.y, aimX - heli.x);
+        const ang = Math.atan2(py - heli.y, px - heli.x);
         state.enemyShots.push({
           x: heli.x,
           y: heli.y + 10,
           vx: Math.cos(ang) * 3.6,
           vy: Math.sin(ang) * 3.6,
-          color: '#ef4444',
-          baited: Boolean(decoy)
+          color: '#ef4444'
         });
       }
 
       drawDetailedApacheHelicopter(ctx, heli, now);
     }
 
-    // Enemy shots from Apaches & green/blue raider cars (absorbed by kinetic dome)
+    // Enemy shots (absorbed by live-tracking kinetic dome)
     for (let s = state.enemyShots.length - 1; s >= 0; s--) {
       const shot = state.enemyShots[s];
       shot.x += shot.vx;
       shot.y += shot.vy;
-
-      if (shot.baited && leftHolo && rightHolo) {
-        if (Math.hypot(shot.x - leftHolo.x, shot.y - leftHolo.y) < 18 || Math.hypot(shot.x - rightHolo.x, shot.y - rightHolo.y) < 18) {
-          addSparks(shot.x, shot.y, '#38bdf8', 6);
-          state.enemyShots.splice(s, 1);
-          continue;
-        }
-      }
 
       if (Math.hypot(shot.x - px, shot.y - py) < (now < state.domeUntil ? 36 : 20)) {
         if (now < state.domeUntil) {
@@ -1052,6 +1044,7 @@
     }
 
     drawKineticDomeAndWeapons(ctx, width, height, px, py, now);
+    drawAndStepPopups(ctx);
     drawAndStepSparks(ctx);
   }
 
@@ -1470,7 +1463,7 @@
   }
 
   window.RFLCampaigns = {
-    version: '2.7',
+    version: '2.8',
     config: CONFIG,
     comms: COMMS,
     bossIntros: BOSS_INTROS,
