@@ -4,8 +4,8 @@
   // =========================================================================
   // [SECTION 0] CORE CONFIG, SPRITES, WEAPONS, CAMPAIGN LOADER & SHARED STATE
   // =========================================================================
-  const TWEAKS_VERSION = "4.9.18-UNIFIED-FIXED";
-  const SPRITE_RETRY_TAG = "?v=20261206l";
+  const TWEAKS_VERSION = "4.9.19-UNIFIED-FIXED";
+  const SPRITE_RETRY_TAG = "?v=20261206m";
   const GAUNTLET_STORAGE_KEY = "rfl_weekend_gauntlet_v1";
   const LEGACY_WALLET_KEY = "rhodes_legacy_wallet";
   const SHARED_SAVE_KEY = "rfl_legacy_save_v1";
@@ -29,12 +29,12 @@
   const CAMPAIGN_DEPTH = {
     detroit: {
       maxLaps: 15,
-      freewayStartLap: 2, // Lap 1: 3-Lane Downtown Woodward | Laps 2-15: 5-Lane Fisher Freeway (I-75)
-      neonShiftLap: 6, // Lap 6+: Twilight Neon Grid shift
+      freewayStartLap: 2,
+      neonShiftLap: 6,
       sideScrollStartLap: 11,
       holoUnlockOrbs: 6,
       holoUnlockMiles: 15,
-      launchGraceMs: 3500
+      launchGraceMs: 2500
     },
     wakan: {
       maxWaves: 15,
@@ -77,6 +77,9 @@
     const txt = (document.body && document.body.innerText ? document.body.innerText : "").toLowerCase();
     return (
       p.indexOf("vanguard") !== -1 ||
+      txt.indexOf("syndicate forces") !== -1 ||
+      txt.indexOf("juracán vortex") !== -1 ||
+      txt.indexOf("juracan vortex") !== -1 ||
       txt.indexOf("unified combat portal") !== -1 ||
       txt.indexOf("side brawler") !== -1 ||
       txt.indexOf("hero vs. villain") !== -1 ||
@@ -280,7 +283,7 @@
       !isDetroitGraceActive() &&
       apacheGunships.length === 0 &&
       st.helicoptersCleared < st.helicoptersRequired &&
-      (st.distanceMeters >= 18 + st.helicoptersCleared * 20 || st.orbs.total >= 5 + st.helicoptersCleared * 7)
+      (st.distanceMeters >= 8 + st.helicoptersCleared * 16 || st.orbs.total >= 3 + st.helicoptersCleared * 6)
     ) {
       spawnSyndicateApacheGunship();
     }
@@ -360,7 +363,7 @@
       ctx.translate(heli.x, heli.y);
       if (heli.crashing) ctx.rotate(heli.spinAngle);
 
-      ctx.fillStyle = "#1e293b";
+      ctx.fillStyle = "#450a0a";
       ctx.strokeStyle = "#ef4444";
       ctx.lineWidth = 1.8;
       ctx.beginPath();
@@ -784,7 +787,7 @@
       weaponTier: 1,
       helicoptersCleared: 0,
       helicoptersRequired: 2,
-      helicopterActive: false,
+      helicopterActive: true,
       aerialManeuver: "idle",
       aerialManeuverUntil: 0,
       miniStarshipsCleared: 0,
@@ -837,8 +840,8 @@
   function getPrimaryCanvas() {
     const canvases = Array.from(document.querySelectorAll("canvas")).filter(function (c) {
       return (
-        c.width >= 200 &&
-        c.height >= 150 &&
+        c.width >= 180 &&
+        c.height >= 120 &&
         c.id !== "skyCanvas" &&
         c.id !== "rfl-fleet-surge-canvas" &&
         c.offsetParent !== null
@@ -1359,7 +1362,7 @@
       !isDetroitGraceActive() &&
       apacheGunships.length === 0 &&
       st.helicoptersCleared < st.helicoptersRequired &&
-      st.orbs.total >= 5 + st.helicoptersCleared * 7
+      st.orbs.total >= 3 + st.helicoptersCleared * 6
     ) {
       spawnSyndicateApacheGunship();
     }
@@ -1862,6 +1865,30 @@
     drawAndStepSurgeSparks(ctx);
   }
 
+  // Ensures the bottom of fighters' feet remain visible on the 2D brawler canvas
+  function drawBrawlerStageFloor(ctx) {
+    if (!ctx || !isBrawlerActiveScreen()) return;
+    const w = (ctx.canvas && ctx.canvas.width) || 360;
+    const h = (ctx.canvas && ctx.canvas.height) || 220;
+    const floorH = Math.max(20, Math.round(h * 0.14));
+    const floorY = h - floorH;
+
+    ctx.save();
+    const grad = ctx.createLinearGradient(0, floorY, 0, h);
+    grad.addColorStop(0, "rgba(30, 41, 59, 0.85)");
+    grad.addColorStop(1, "rgba(2, 6, 23, 0.98)");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, floorY, w, floorH);
+
+    ctx.strokeStyle = "rgba(251, 191, 36, 0.65)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, floorY);
+    ctx.lineTo(w, floorY);
+    ctx.stroke();
+    ctx.restore();
+  }
+
   function upgradeSectorWeapons(sectorId) {
     const sec = sectorId || state.activeSector || "detroit";
     const st = state.sectors[sec];
@@ -1998,6 +2025,9 @@
     try {
       if (isBrawlerActiveScreen()) {
         clearFleetSurgeState();
+        const bCanvas = getPrimaryCanvas();
+        const bCtx = bCanvas ? bCanvas.getContext("2d") : null;
+        if (bCtx) drawBrawlerStageFloor(bCtx);
         return;
       }
 
@@ -2257,7 +2287,7 @@
     st.lisaShieldUntil = Date.now() + 8000;
 
     if (sec === "detroit") {
-      st.helicopterActive = false;
+      st.helicopterActive = true;
       apacheGunships.length = 0;
       st.helicoptersCleared = 0;
       advanceDetroitLap(st.lapNumber + 1);
@@ -2334,7 +2364,7 @@
         st.carTier = 1;
         st.weaponTier = 1;
         st.helicoptersCleared = 0;
-        st.helicopterActive = false;
+        st.helicopterActive = true;
         st.kineticShieldActive = false;
         st.kineticShieldUntil = 0;
         st.kineticCharge = 0;
@@ -2513,6 +2543,7 @@
         else if (lbl.indexOf("steer right") !== -1 || lbl === "right" || lbl.indexOf("▶") !== -1) stepDetroitLane(1);
         else if (lbl.indexOf("grid shockwave") !== -1 || lbl.indexOf("volt beams") !== -1) {
           handleKineticShieldButton();
+          if (apacheGunships.length > 0) clearSyndicateHelicopter();
         }
       },
       true
