@@ -501,6 +501,33 @@
 
   let cousinBanterStep = 0;
 
+  function getRootPrefix() {
+    const pathLower = window.location.pathname.toLowerCase();
+    const inSubfolder = pathLower.indexOf("/vanguard/") !== -1 || pathLower.endsWith("/vanguard");
+    return inSubfolder ? "../" : "./";
+  }
+
+  function isBrawlerPageContext() {
+    if (document.getElementById("skyCanvas")) return false;
+    const p = window.location.pathname.toLowerCase();
+    const txt = (document.body && document.body.innerText ? document.body.innerText : "").toLowerCase();
+    return (
+      p.indexOf("vanguard") !== -1 ||
+      txt.indexOf("unified combat portal") !== -1 ||
+      txt.indexOf("side brawler") !== -1 ||
+      txt.indexOf("hero vs. villain") !== -1 ||
+      txt.indexOf("apex finale") !== -1 ||
+      txt.indexOf("citadel interior") !== -1 ||
+      txt.indexOf("three primes trinity surge") !== -1 ||
+      txt.indexOf("tag: sundiata") !== -1
+    );
+  }
+
+  function removeFleetSurgeOverlayIfAny() {
+    const existing = document.getElementById("rfl-fleet-surge-canvas");
+    if (existing && existing.parentElement) existing.parentElement.removeChild(existing);
+  }
+
   function getNextCousinJokeLine() {
     const line = SLICK_BANTER_LINES[cousinBanterStep % SLICK_BANTER_LINES.length];
     cousinBanterStep++;
@@ -548,6 +575,7 @@
   let rflBridgeNoiseBuf = null;
 
   function playDynamicSurgeNoiseRoar(durationSec) {
+    if (isBrawlerPageContext()) return;
     try {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return;
@@ -613,12 +641,16 @@
   }
 
   function renderFleet3ShipSurgeOverlay() {
-    if (!fleetSurgeState.active) return;
+    if (isBrawlerPageContext() || !fleetSurgeState.active) {
+      fleetSurgeState.active = false;
+      removeFleetSurgeOverlayIfAny();
+      return;
+    }
+
     const elapsed = Date.now() - fleetSurgeState.startedAt;
     if (elapsed > fleetSurgeState.durationMs) {
       fleetSurgeState.active = false;
-      const existing = document.getElementById("rfl-fleet-surge-canvas");
-      if (existing && existing.parentElement) existing.parentElement.removeChild(existing);
+      removeFleetSurgeOverlayIfAny();
       return;
     }
 
@@ -659,7 +691,6 @@
       { dx: spread, dy: 24, label: "AMINA ZAZZAU", color: "#f43f5e" }
     ];
 
-    // Draw unified United Vanguard Bloodline Beam upward toward the upper lane
     const topTargetY = vh * 0.16;
     const beamGrad = octx.createLinearGradient(centerX, baseY - 12, centerX, topTargetY);
     beamGrad.addColorStop(0, "rgba(251, 191, 36, 0.75)");
@@ -676,7 +707,6 @@
     octx.closePath();
     octx.fill();
 
-    // Draw 3 wing ships + glowing aura rings
     wingOffsets.forEach(function (w) {
       const sx = centerX + w.dx;
       const sy = baseY + w.dy;
@@ -712,6 +742,10 @@
   }
 
   function triggerFleet3ShipSurge(options) {
+    if (isBrawlerPageContext()) {
+      triggerTrinityVortexSurge(options);
+      return;
+    }
     const now = Date.now();
     const opts = options || {};
     fleetSurgeState.active = true;
@@ -757,6 +791,8 @@
   function triggerTrinityVortexSurge(options) {
     const now = Date.now();
     const opts = options || {};
+    fleetSurgeState.active = false;
+    removeFleetSurgeOverlayIfAny();
     trinityVortexState.active = true;
     trinityVortexState.startedAt = now;
     trinityVortexState.durationMs = typeof opts.durationMs === "number" ? opts.durationMs : 3600;
@@ -1087,7 +1123,6 @@
 
       const c = typeof window.ctx === "object" && window.ctx ? window.ctx : null;
       if (c) {
-        // Expanded clip bounds so 1.3x sprite scaling never clips hats, arms, or feet
         const clipHalfW = isUncleJamesLabel(cleanName) || isTPMitchellLabel(cleanName) ? 34 : 46;
         const clipTop = y - 82;
         const clipHeight = 126;
@@ -1675,7 +1710,6 @@
     ctx.lineJoin = "round";
     ctx.lineCap = "round";
 
-    // Outer Syndicate warship hull
     ctx.fillStyle = boss.hull || "#1e1b4b";
     ctx.strokeStyle = boss.trim || "#f87171";
     ctx.lineWidth = 2.2;
@@ -1692,12 +1726,10 @@
     ctx.fill();
     ctx.stroke();
 
-    // Side weapon/wing pods
     ctx.fillStyle = boss.trim || "#ef4444";
     ctx.fillRect(x - w * 0.54, y - h * 0.08, w * 0.12, h * 0.34);
     ctx.fillRect(x + w * 0.42, y - h * 0.08, w * 0.12, h * 0.34);
 
-    // Armored cockpit visor
     ctx.fillStyle = "#090d16";
     ctx.strokeStyle = boss.core || "#fde047";
     ctx.lineWidth = 1.4;
@@ -1710,7 +1742,6 @@
     ctx.fill();
     ctx.stroke();
 
-    // Pulsing Syndicate reactor core
     const coreGlow = ctx.createRadialGradient(x, y + h * 0.14, 1, x, y + h * 0.14, w * 0.28);
     coreGlow.addColorStop(0, boss.core || "#fde047");
     coreGlow.addColorStop(1, "transparent");
@@ -1724,7 +1755,6 @@
     ctx.arc(x, y + h * 0.14, w * 0.11 * pulse, 0, Math.PI * 2);
     ctx.fill();
 
-    // Twin rear thruster plumes
     ctx.fillStyle = boss.trim || "#f97316";
     ctx.fillRect(x - w * 0.26, y + h * 0.47, w * 0.14, h * 0.12 * pulse);
     ctx.fillRect(x + w * 0.12, y + h * 0.47, w * 0.14, h * 0.12 * pulse);
@@ -1819,7 +1849,7 @@
           label.indexOf("matriarch surge") !== -1 ||
           label.indexOf("bloodline beam") !== -1
         ) {
-          triggerFleet3ShipSurge();
+          if (!isBrawlerPageContext()) triggerFleet3ShipSurge();
         }
         if (label.indexOf("bank left") !== -1) nudgeFleetShipPosition(-0.085);
         if (label.indexOf("bank right") !== -1) nudgeFleetShipPosition(0.085);
@@ -1845,12 +1875,6 @@
       },
       true
     );
-  }
-
-  function getRootPrefix() {
-    const pathLower = window.location.pathname.toLowerCase();
-    const inSubfolder = pathLower.indexOf("/vanguard/") !== -1 || pathLower.endsWith("/vanguard");
-    return inSubfolder ? "../" : "./";
   }
 
   function loadCustomSpriteImages() {
@@ -2062,40 +2086,6 @@
     return c;
   }
 
-  function getSixTierPalette(sector, tier) {
-    if (sector === "detroit") {
-      const table = {
-        1: { label: "Cyber Cyan", primary: "#1e293b", trim: "#38bdf8", glow: "#7dd3fc" },
-        2: { label: "Bio-Electric Violet", primary: "#311042", trim: "#a855f7", glow: "#e879f9" },
-        3: { label: "Solar Gold", primary: "#18181b", trim: "#f59e0b", glow: "#fde047" },
-        4: { label: "Marrow Emerald", primary: "#064e3b", trim: "#34d399", glow: "#a7f3d0" },
-        5: { label: "Syndicate Crimson", primary: "#450a0a", trim: "#f87171", glow: "#fecaca" },
-        6: { label: "Sovereign Prime", primary: "#1e1b4b", trim: "#fbbf24", glow: "#fef08a" }
-      };
-      return table[tier] || table[1];
-    }
-    if (sector === "wakan") {
-      const table = {
-        1: { label: "Abyssal Teal", hull: "#0f766e", plate: "#2dd4bf", larimar: "#67e8f9", trim: "#2dd4bf", glow: "#67e8f9" },
-        2: { label: "Trench Cobalt", hull: "#0369a1", plate: "#38bdf8", larimar: "#bae6fd", trim: "#38bdf8", glow: "#bae6fd" },
-        3: { label: "Solar Gold", hull: "#1e1b4b", plate: "#f59e0b", larimar: "#fde047", trim: "#f59e0b", glow: "#fde047" },
-        4: { label: "Marrow Emerald", hull: "#134e4a", plate: "#34d399", larimar: "#6ee7b7", trim: "#34d399", glow: "#6ee7b7" },
-        5: { label: "Nebula Violet", hull: "#311042", plate: "#e879f9", larimar: "#f5d0fe", trim: "#e879f9", glow: "#f5d0fe" },
-        6: { label: "Sovereign Prime", hull: "#451a03", plate: "#fbbf24", larimar: "#fef08a", trim: "#fbbf24", glow: "#fef08a" }
-      };
-      return table[tier] || table[1];
-    }
-    const table = {
-      1: { label: "Starlight Cyan", body: "#1e293b", edge: "#38bdf8", core: "#38bdf8", trim: "#38bdf8", glow: "#7dd3fc" },
-      2: { label: "Solar Amber", body: "#172554", edge: "#f59e0b", core: "#67e8f9", trim: "#f59e0b", glow: "#fde047" },
-      3: { label: "Royal Gold", body: "#27143b", edge: "#fbbf24", core: "#fde047", trim: "#fbbf24", glow: "#fef08a" },
-      4: { label: "Marrow Emerald", body: "#064e3b", edge: "#10b981", core: "#a7f3d0", trim: "#10b981", glow: "#6ee7b7" },
-      5: { label: "Crimson Nova", body: "#450a0a", edge: "#f43f5e", core: "#fda4af", trim: "#f43f5e", glow: "#fecdd3" },
-      6: { label: "Living Nexus", body: "#2e1065", edge: "#f59e0b", core: "#fef08a", trim: "#fbbf24", glow: "#fef08a" }
-    };
-    return table[tier] || table[1];
-  }
-
   function buildSixTierSpriteAtlas() {
     const atlas = { detroit: {}, wakan: {}, fleet: {} };
     for (let t = 1; t <= 6; t++) {
@@ -2297,18 +2287,6 @@
     });
   }
 
-  function isBrawlerPageContext() {
-    if (document.getElementById("skyCanvas")) return false;
-    const p = window.location.pathname.toLowerCase();
-    const txt = (document.body && document.body.innerText ? document.body.innerText : "").toLowerCase();
-    return (
-      p.indexOf("vanguard") !== -1 ||
-      txt.indexOf("unified combat portal") !== -1 ||
-      txt.indexOf("side brawler") !== -1 ||
-      txt.indexOf("hero vs. villain") !== -1
-    );
-  }
-
   function applyBrawlerLayoutPolish() {
     if (!document.getElementById("rfl-global-fab-safe-style")) {
       const globalStyle = document.createElement("style");
@@ -2317,6 +2295,7 @@
       document.head.appendChild(globalStyle);
     }
     if (!isBrawlerPageContext() || document.getElementById("rfl-brawler-layout-style")) return;
+    removeFleetSurgeOverlayIfAny();
     const s = document.createElement("style");
     s.id = "rfl-brawler-layout-style";
     s.textContent = "html,body{height:auto !important;min-height:100% !important;overflow-y:auto !important;padding-bottom:calc(96px + env(safe-area-inset-bottom, 20px)) !important}";
@@ -2399,13 +2378,11 @@
       ".rfl-tab.active{background:#f59e0b;color:#090d16;border-color:#fbbf24}",
       ".rfl-up-stats{display:flex;gap:8px;flex-wrap:wrap;font-size:11px;font-weight:700;color:#38bdf8;background:#0f172a;padding:7px 10px;border-radius:8px;margin-bottom:10px}",
       ".rfl-up-card{background:#111827;border:1px solid #334155;border-radius:10px;padding:9px 10px;margin-bottom:8px;display:flex;align-items:center;justify-content:space-between;gap:10px}",
-      ".rfl-up-preview{width:48px;height:48px;background:#020617;border:1px solid #334155;border-radius:8px;display:flex;align-items:center;justify-content:center;flex-shrink:0;overflow:hidden}",
       ".rfl-up-btn{background:linear-gradient(180deg,#f59e0b,#b45309);color:#000;border:none;border-radius:7px;padding:6px 10px;font:800 10px/1.2 system-ui,sans-serif;cursor:pointer;white-space:nowrap}",
       ".rfl-up-btn.alt{background:#1e293b;color:#fbbf24;border:1px solid #f59e0b}",
       ".rfl-up-btn.pwr{background:linear-gradient(180deg,#38bdf8,#0284c7);color:#020617}",
       ".rfl-up-btn:disabled{background:#1e293b;color:#64748b;border-color:#334155;cursor:default}",
       ".rfl-forge-box{background:#111827;border:1px solid #334155;border-radius:10px;padding:10px;margin-bottom:10px}",
-      ".rfl-pwr-banner{background:#0f172a;border:1px solid #0284c7;border-radius:8px;padding:8px 9px;margin:8px 0;display:flex;align-items:center;justify-content:space-between;gap:8px}",
       ".rfl-field-lbl{display:block;font-size:10px;font-weight:800;color:#94a3b8;text-transform:uppercase;margin:8px 0 4px}",
       ".rfl-input,.rfl-select{width:100%;background:#020617;color:#f8fafc;border:1px solid #334155;border-radius:7px;padding:7px 9px;font-size:12px}"
     ].join("");
@@ -2483,6 +2460,7 @@
 
     function renderSkinsTab(bodyEl, bal, up) {
       const preset = ROSTER_PRESETS.find(function (p) { return p.id === selectedRosterId; }) || ROSTER_PRESETS[0];
+      const existingSkin = up.customSkins[preset.id] || { suitId: "tactical_striker", auraId: "none", paletteKey: "electric_violet" };
       const curPowerLv = getCharacterPowerLevel(preset.id);
       const nextPwrCost = getPowerLevelCost(curPowerLv);
       const rankTitle = POWER_RANK_TITLES[curPowerLv] || "Initiate";
@@ -2505,6 +2483,72 @@
       });
       heroSelect.onchange = function () { selectedRosterId = heroSelect.value; renderShop(); };
       box.appendChild(heroSelect);
+
+      const palLbl = document.createElement("span");
+      palLbl.className = "rfl-field-lbl";
+      palLbl.textContent = "Color Palette";
+      box.appendChild(palLbl);
+
+      const palSel = document.createElement("select");
+      palSel.className = "rfl-select";
+      Object.keys(PALETTES).forEach(function (pk) {
+        const opt = document.createElement("option");
+        opt.value = pk;
+        opt.textContent = PALETTES[pk].label;
+        if (pk === existingSkin.paletteKey) opt.selected = true;
+        palSel.appendChild(opt);
+      });
+      box.appendChild(palSel);
+
+      const suitLbl = document.createElement("span");
+      suitLbl.className = "rfl-field-lbl";
+      suitLbl.textContent = "Suit Style";
+      box.appendChild(suitLbl);
+
+      const suitSel = document.createElement("select");
+      suitSel.className = "rfl-select";
+      SUIT_STYLES.forEach(function (s) {
+        const opt = document.createElement("option");
+        opt.value = s.id;
+        opt.textContent = s.label + (s.costPts > 0 ? " (" + Math.round(s.costPts / 1000) + "K+" + s.costOre + "T)" : " (Free)");
+        if (s.id === existingSkin.suitId) opt.selected = true;
+        suitSel.appendChild(opt);
+      });
+      box.appendChild(suitSel);
+
+      const auraLbl = document.createElement("span");
+      auraLbl.className = "rfl-field-lbl";
+      auraLbl.textContent = "Aura Effect";
+      box.appendChild(auraLbl);
+
+      const auraSel = document.createElement("select");
+      auraSel.className = "rfl-select";
+      AURA_STYLES.forEach(function (a) {
+        const opt = document.createElement("option");
+        opt.value = a.id;
+        opt.textContent = a.label + (a.costPts > 0 ? " (" + Math.round(a.costPts / 1000) + "K+" + a.costOre + "T)" : " (Free)");
+        if (a.id === existingSkin.auraId) opt.selected = true;
+        auraSel.appendChild(opt);
+      });
+      box.appendChild(auraSel);
+
+      const applySkinBtn = document.createElement("button");
+      applySkinBtn.type = "button";
+      applySkinBtn.className = "rfl-up-btn alt";
+      applySkinBtn.style.marginTop = "8px";
+      applySkinBtn.style.width = "100%";
+      applySkinBtn.textContent = "SAVE SKIN LOADOUT";
+      applySkinBtn.onclick = function () {
+        const nextUp = loadUpgrades();
+        nextUp.customSkins[preset.id] = {
+          paletteKey: palSel.value,
+          suitId: suitSel.value,
+          auraId: auraSel.value
+        };
+        saveUpgrades(nextUp);
+        renderShop();
+      };
+      box.appendChild(applySkinBtn);
 
       const pwrBtn = document.createElement("button");
       pwrBtn.type = "button";
@@ -2538,10 +2582,47 @@
       const box = document.createElement("div");
       box.className = "rfl-forge-box";
 
+      const nameLbl = document.createElement("span");
+      nameLbl.className = "rfl-field-lbl";
+      nameLbl.textContent = "Fighter Name";
+      box.appendChild(nameLbl);
+
       const nameInput = document.createElement("input");
       nameInput.className = "rfl-input";
       nameInput.value = cf.name || "Sovereign Custom";
       box.appendChild(nameInput);
+
+      const palLbl = document.createElement("span");
+      palLbl.className = "rfl-field-lbl";
+      palLbl.textContent = "Color Palette";
+      box.appendChild(palLbl);
+
+      const palSel = document.createElement("select");
+      palSel.className = "rfl-select";
+      Object.keys(PALETTES).forEach(function (pk) {
+        const opt = document.createElement("option");
+        opt.value = pk;
+        opt.textContent = PALETTES[pk].label;
+        if (pk === cf.paletteKey) opt.selected = true;
+        palSel.appendChild(opt);
+      });
+      box.appendChild(palSel);
+
+      const pwrLbl = document.createElement("span");
+      pwrLbl.className = "rfl-field-lbl";
+      pwrLbl.textContent = "Power Stack";
+      box.appendChild(pwrLbl);
+
+      const pwrSel = document.createElement("select");
+      pwrSel.className = "rfl-select";
+      POWER_STACKS.forEach(function (ps) {
+        const opt = document.createElement("option");
+        opt.value = ps;
+        opt.textContent = ps;
+        if (ps === cf.powerStack) opt.selected = true;
+        pwrSel.appendChild(opt);
+      });
+      box.appendChild(pwrSel);
 
       const saveBtn = document.createElement("button");
       saveBtn.type = "button";
@@ -2554,6 +2635,8 @@
         nextUp.customFighter = Object.assign({}, DEFAULT_UPGRADES.customFighter, nextUp.customFighter || {}, {
           enabled: true,
           name: (nameInput.value || "Sovereign Custom").trim(),
+          paletteKey: palSel.value,
+          powerStack: pwrSel.value,
           updatedAt: Date.now()
         });
         saveUpgrades(nextUp);
@@ -2639,7 +2722,7 @@
 
   window.navigateHubRoute = navigateHubRoute;
   window.RFLBridge = {
-    version: "3.40.0",
+    version: "3.41.0",
     tweaks: window.RFLGameTweaks || null,
     getRootPrefix: getRootPrefix,
     navigate: navigateHubRoute,
@@ -2696,12 +2779,12 @@
     drawCraft: drawCraft
   };
 
-  // --- LOADER SNIPPET 1: GAME TWEAK BRIDGE (rfl-game-tweaks.js v4.9.14) ---
+  // --- LOADER SNIPPET 1: GAME TWEAK BRIDGE (rfl-game-tweaks.js v4.9.18) ---
   (function loadRFLGameTweaks() {
     if (document.getElementById("rfl-game-tweaks-script")) return;
     const s = document.createElement("script");
     s.id = "rfl-game-tweaks-script";
-    s.src = getRootPrefix() + "rfl-game-tweaks.js?v=4.9.14";
+    s.src = getRootPrefix() + "rfl-game-tweaks.js?v=4.9.18";
     s.defer = true;
     s.onload = function () {
       if (window.RFLGameTweaks && window.RFLBridge) {
@@ -2710,7 +2793,7 @@
     };
     s.onerror = function () {
       if (s.src.indexOf("../") !== -1) {
-        s.src = "./rfl-game-tweaks.js?v=4.9.14";
+        s.src = "./rfl-game-tweaks.js?v=4.9.18";
       }
     };
     (document.head || document.body || document.documentElement).appendChild(s);
