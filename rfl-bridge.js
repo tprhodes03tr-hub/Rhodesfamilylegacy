@@ -7,7 +7,7 @@
   const BRAWLER_DEPLOY_COST_PTS = 15000;
   const BRAWLER_DEPLOY_COST_ORE = 500;
   const SPRITE_SCALE_BOOST = 1.3;
-  const TWEAKS_CACHE_TAG = "4.9.24";
+  const TWEAKS_CACHE_TAG = "4.9.25";
 
   const GOLDEN_CLOCK_SPRITE_FILE = "1796235190972(9).png";
   const GOLDEN_CLOCK_COLS = 3;
@@ -1091,6 +1091,9 @@
     marcusShieldState.activeUntil = Math.max(marcusShieldState.activeUntil, now + (typeof customDurationMs === "number" ? customDurationMs : 3200 + tier * 350));
     marcusShieldState.shockwaveStartedAt = now;
     if (window.RFLGameTweaks && typeof window.RFLGameTweaks.handleKineticShieldButton === "function") window.RFLGameTweaks.handleKineticShieldButton();
+    if (window.RFLCampaigns && typeof window.RFLCampaigns.triggerCycleRescueWithLisaShield === "function") {
+      window.RFLCampaigns.state.lisaShieldActive = true;
+    }
     return { sector: "detroit", tier: tier, activeUntil: marcusShieldState.activeUntil };
   }
 
@@ -1135,6 +1138,9 @@
 
       if (label.indexOf("3-ship surge") !== -1 || label.indexOf("companion surge") !== -1 || label.indexOf("matriarch surge") !== -1 || label.indexOf("bloodline beam") !== -1 || label.indexOf("women") !== -1) {
         if (!isBrawlerPageContext()) triggerFleet3ShipSurge();
+        if (window.RFLCampaigns && typeof window.RFLCampaigns.triggerAminaShipRescue === "function") {
+          window.RFLCampaigns.triggerAminaShipRescue();
+        }
       }
       if (label.indexOf("bank left") !== -1) nudgeFleetShipPosition(-0.085);
       if (label.indexOf("bank right") !== -1) nudgeFleetShipPosition(0.085);
@@ -1147,8 +1153,18 @@
         triggerMarcusShield();
       }
       if (label.indexOf("aegis") !== -1) marcusShieldState.aegisUntil = Math.max(marcusShieldState.aegisUntil, Date.now() + 3600);
-      if (label.indexOf("turbo") !== -1 || label.indexOf("boost") !== -1) triggerTurboBoost(1600);
-      if (label.indexOf("torpedo") !== -1 || label.indexOf("sonar") !== -1) marcusShieldState.sonarPulseUntil = Math.max(marcusShieldState.sonarPulseUntil, Date.now() + 1800);
+      if (label.indexOf("turbo") !== -1 || label.indexOf("boost") !== -1) {
+        triggerTurboBoost(1600);
+        if (window.RFLCampaigns && typeof window.RFLCampaigns.triggerCycleRescueWithLisaShield === "function") {
+          window.RFLCampaigns.triggerCycleRescueWithLisaShield();
+        }
+      }
+      if (label.indexOf("torpedo") !== -1 || label.indexOf("sonar") !== -1) {
+        marcusShieldState.sonarPulseUntil = Math.max(marcusShieldState.sonarPulseUntil, Date.now() + 1800);
+        if (window.RFLCampaigns && typeof window.RFLCampaigns.triggerWakanWingmanSalvo === "function") {
+          window.RFLCampaigns.triggerWakanWingmanSalvo();
+        }
+      }
     }, true);
   }
 
@@ -1293,6 +1309,8 @@
 
   function drawCraft(ctx, sector, x, y, width, height, overrideTier) {
     if (!ctx || !SPRITE_ATLAS[sector]) return false;
+    marcusShieldState.lastX = x;
+    marcusShieldState.lastY = y;
     const upgrades = loadUpgrades();
     const tierKey = sector === "detroit" ? upgrades.detroitTier : sector === "wakan" ? upgrades.wakanTier : upgrades.fleetTier;
     const tier = Math.min(6, Math.max(1, overrideTier || tierKey || 1));
@@ -1315,6 +1333,195 @@
   SPRITE_ATLAS.drawGoldenClockSprite = drawGoldenClockSprite;
   SPRITE_ATLAS.drawGoldenClockSister = drawGoldenClockSister;
   window.RFLSprites = SPRITE_ATLAS;
+
+  // --- CAMPAIGN LAYER & WOODWARD SIDE BUILDINGS / APACHES / HOLOGRAMS BRIDGE HOOK ---
+  const campaignBridgeState = {
+    hooked: false,
+    buildingOffset: 0,
+    lastFrameTime: 0
+  };
+
+  function detectActiveCampaignSector() {
+    if (isBrawlerPageContext()) return null;
+    const bodyTxt = (document.body && document.body.innerText ? document.body.innerText : "").toLowerCase();
+    if (
+      bodyTxt.indexOf("wakan trench") !== -1 ||
+      bodyTxt.indexOf("abyssal drill") !== -1 ||
+      bodyTxt.indexOf("continental shelf") !== -1 ||
+      bodyTxt.indexOf("torpedo") !== -1
+    ) {
+      return "wakan";
+    }
+    if (
+      bodyTxt.indexOf("orbital relay") !== -1 ||
+      bodyTxt.indexOf("crimson star cluster") !== -1 ||
+      bodyTxt.indexOf("star fleet") !== -1 ||
+      bodyTxt.indexOf("vanguard fleet") !== -1 ||
+      bodyTxt.indexOf("sos defense") !== -1
+    ) {
+      return "fleet";
+    }
+    if (
+      bodyTxt.indexOf("woodward") !== -1 ||
+      bodyTxt.indexOf("detroit") !== -1 ||
+      bodyTxt.indexOf("313") !== -1 ||
+      bodyTxt.indexOf("fisher freeway") !== -1 ||
+      bodyTxt.indexOf("quisqueya freight") !== -1 ||
+      document.getElementById("skyCanvas")
+    ) {
+      return "detroit";
+    }
+    return null;
+  }
+
+  function parseCampaignProgressFromHUD() {
+    const bodyTxt = document.body && document.body.innerText ? document.body.innerText : "";
+    const lapMatch = bodyTxt.match(/lap\s*(\d+)/i);
+    const waveMatch = bodyTxt.match(/wave\s*(\d+)/i);
+    const cycleMatch = bodyTxt.match(/cycle\s*(\d+)/i);
+    return {
+      lap: lapMatch ? parseInt(lapMatch[1], 10) : null,
+      wave: waveMatch ? parseInt(waveMatch[1], 10) : null,
+      cycle: cycleMatch ? parseInt(cycleMatch[1], 10) : null
+    };
+  }
+
+  function renderWoodwardSideBuildings(ctx, width, height, perspective) {
+    if (!ctx || !width || !height) return;
+    campaignBridgeState.buildingOffset = (campaignBridgeState.buildingOffset + 2.6) % 120;
+    ctx.save();
+
+    if (perspective === "side-scroll") {
+      // Side-scrolling Fisher Freeway / Detroit skyline silhouettes along the upper horizon
+      const bWidth = 56;
+      for (let bx = -campaignBridgeState.buildingOffset; bx < width + bWidth; bx += 64) {
+        const idx = Math.floor((bx + campaignBridgeState.buildingOffset) / 64);
+        const bh = 44 + ((idx * 23) % 48);
+        const by = height * 0.44 - bh;
+        ctx.fillStyle = "rgba(15, 23, 42, 0.86)";
+        ctx.strokeStyle = "rgba(56, 189, 248, 0.42)";
+        ctx.lineWidth = 1.2;
+        ctx.fillRect(bx, by, bWidth, bh);
+        ctx.strokeRect(bx, by, bWidth, bh);
+
+        ctx.fillStyle = idx % 2 === 0 ? "rgba(250, 204, 21, 0.55)" : "rgba(56, 189, 248, 0.45)";
+        for (let wy = by + 8; wy < by + bh - 8; wy += 12) {
+          ctx.fillRect(bx + 10, wy, 7, 5);
+          ctx.fillRect(bx + 25, wy, 7, 5);
+          ctx.fillRect(bx + 40, wy, 7, 5);
+        }
+      }
+    } else {
+      // Top-down Woodward Avenue flanking side buildings on left & right edges
+      const sideW = Math.max(30, Math.round(width * 0.13));
+      const blockH = 54;
+      const gap = 10;
+      const step = blockH + gap;
+
+      for (let by = -step + (campaignBridgeState.buildingOffset % step); by < height + step; by += step) {
+        const blockIdx = Math.floor((by + campaignBridgeState.buildingOffset) / step);
+        const isGoldAccent = Math.abs(blockIdx) % 2 === 0;
+
+        // Left Woodward building block
+        ctx.fillStyle = "rgba(11, 17, 32, 0.9)";
+        ctx.strokeStyle = isGoldAccent ? "rgba(245, 158, 11, 0.55)" : "rgba(56, 189, 248, 0.45)";
+        ctx.lineWidth = 1.5;
+        ctx.fillRect(2, by, sideW, blockH);
+        ctx.strokeRect(2, by, sideW, blockH);
+
+        ctx.fillStyle = isGoldAccent ? "rgba(253, 224, 71, 0.5)" : "rgba(102, 252, 241, 0.45)";
+        ctx.fillRect(7, by + 10, sideW - 14, 5);
+        ctx.fillRect(7, by + 24, sideW - 14, 5);
+        ctx.fillRect(7, by + 38, sideW - 14, 5);
+
+        // Right Woodward building block
+        const rx = width - sideW - 2;
+        ctx.fillStyle = "rgba(11, 17, 32, 0.9)";
+        ctx.strokeStyle = !isGoldAccent ? "rgba(245, 158, 11, 0.55)" : "rgba(56, 189, 248, 0.45)";
+        ctx.fillRect(rx, by, sideW, blockH);
+        ctx.strokeRect(rx, by, sideW, blockH);
+
+        ctx.fillStyle = !isGoldAccent ? "rgba(253, 224, 71, 0.5)" : "rgba(102, 252, 241, 0.45)";
+        ctx.fillRect(rx + 7, by + 10, sideW - 14, 5);
+        ctx.fillRect(rx + 7, by + 24, sideW - 14, 5);
+        ctx.fillRect(rx + 7, by + 38, sideW - 14, 5);
+      }
+    }
+    ctx.restore();
+  }
+
+  function findActiveSectorCanvas() {
+    const sky = document.getElementById("skyCanvas");
+    if (sky && sky.getContext) return sky;
+    const canvases = Array.prototype.slice.call(document.querySelectorAll("canvas"));
+    let best = null;
+    let bestArea = 0;
+    for (let i = 0; i < canvases.length; i++) {
+      const c = canvases[i];
+      if (!c || c.id === "rfl-campaign-sync-canvas") continue;
+      const rect = c.getBoundingClientRect ? c.getBoundingClientRect() : { width: c.width, height: c.height };
+      if (rect.width < 160 || rect.height < 120) continue;
+      const area = rect.width * rect.height;
+      if (area > bestArea) {
+        bestArea = area;
+        best = c;
+      }
+    }
+    return best;
+  }
+
+  function installCampaignLayerHook() {
+    if (campaignBridgeState.hooked) return;
+    campaignBridgeState.hooked = true;
+
+    function tickCampaignBridge(now) {
+      requestAnimationFrame(tickCampaignBridge);
+      if (now - campaignBridgeState.lastFrameTime < 28) return;
+      campaignBridgeState.lastFrameTime = now;
+
+      if (!window.RFLCampaigns || typeof window.RFLCampaigns.updateAndRender !== "function") return;
+      const sector = detectActiveCampaignSector();
+      if (!sector) return;
+
+      const targetCanvas = findActiveSectorCanvas();
+      if (!targetCanvas || !targetCanvas.getContext) return;
+      const ctx = targetCanvas.getContext("2d");
+      if (!ctx) return;
+
+      const w = targetCanvas.width || 360;
+      const h = targetCanvas.height || 260;
+      const hud = parseCampaignProgressFromHUD();
+
+      if (sector === "detroit") {
+        const lap = hud.lap || window.RFLCampaigns.state.detroitLap || 1;
+        const persp = lap >= window.RFLCampaigns.config.detroit.sideScrollStartLap ? "side-scroll" : "top-down";
+        renderWoodwardSideBuildings(ctx, w, h, persp);
+      }
+
+      const px = typeof marcusShieldState.lastX === "number" ? marcusShieldState.lastX : w * 0.5;
+      const py = typeof marcusShieldState.lastY === "number" ? marcusShieldState.lastY : h * 0.78;
+
+      const opts = {
+        sector: sector,
+        playerRect: { x: px - 24, y: py - 24, w: 48, h: 48 }
+      };
+      if (typeof hud.lap === "number") opts.lap = hud.lap;
+      if (typeof hud.wave === "number") opts.wave = hud.wave;
+      if (typeof hud.cycle === "number") opts.cycle = hud.cycle;
+
+      if (sector === "fleet") {
+        opts.shipPositions = [
+          { x: w * 0.32 + fleetTargetBankOffsetPx * 0.5, y: h * 0.72 },
+          { x: w * 0.50 + fleetTargetBankOffsetPx,       y: h * 0.65 },
+          { x: w * 0.68 + fleetTargetBankOffsetPx * 0.5, y: h * 0.72 }
+        ];
+      }
+
+      window.RFLCampaigns.updateAndRender(ctx, opts);
+    }
+
+    requestAnimationFrame(tickCampaignBridge);
+  }
 
   function injectSlickBanterIntoWalkieBox(lineText) {
     const nodes = document.querySelectorAll("div,p,span");
@@ -1568,7 +1775,7 @@
     const parent = document.head || document.body || document.documentElement;
     if (!parent) return;
 
-    // 1. Load Game Tweaks (v4.9.24)
+    // 1. Load Game Tweaks (v4.9.25)
     if (!document.getElementById("rfl-game-tweaks-script")) {
       const s = document.createElement("script");
       s.id = "rfl-game-tweaks-script";
@@ -1591,10 +1798,15 @@
       v.id = "rfl-vanguard-campaigns-script";
       v.src = getRootPrefix() + "rfl-vanguard-campaigns.js?v=2.2";
       v.defer = true;
+      v.onload = function () {
+        installCampaignLayerHook();
+      };
       v.onerror = function () {
         if (v.src.indexOf("../") !== -1) v.src = "./rfl-vanguard-campaigns.js?v=2.2";
       };
       parent.appendChild(v);
+    } else if (window.RFLCampaigns) {
+      installCampaignLayerHook();
     }
   }
 
@@ -1613,6 +1825,7 @@
     installBridgeWalkieTalkieGuard();
     installDetroitAndShieldListeners();
     loadExtensionScripts();
+    installCampaignLayerHook();
   }
 
   if (document.readyState === "loading") {
@@ -1629,7 +1842,7 @@
 
   window.navigateHubRoute = navigateHubRoute;
   window.RFLBridge = {
-    version: "3.49.0",
+    version: "3.50.0",
     tweaks: window.RFLGameTweaks || null,
     getRootPrefix: getRootPrefix,
     navigate: navigateHubRoute,
