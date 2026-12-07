@@ -1,6 +1,6 @@
 /**
- * rfl-vanguard-campaigns.js (v2.9 - Campaign-Driven Fixes: Live-Tracking Fleet Beam & Damage,
- * Live-Tracking Kinetic Dome, Playable Bike Rescue, Green/Gold/Blue Orbs & Sweeping Apaches)
+ * rfl-vanguard-campaigns.js (v2.10 - True Side-Scroll Fisher Freeway Corridor, Custom '313 Interceptor,
+ * Green Hull Orbs, Gold Boost Orbs, Blue Charge Orbs, Sweeping Apaches & Live-Tracking Fleet Beam)
  */
 (function () {
   'use strict';
@@ -67,7 +67,7 @@
     detroit: [
       { lap: 1,  speaker: 'MARCUS PRIME (313)', text: 'Green = Hull Repair, Gold = Big Boost & Points, Blue = Kinetic Charge! Dome tracks your ride—absorb & fire!' },
       { lap: 2,  speaker: 'MARCUS PRIME (313)', text: 'LAP 2 MERGE: I-75 Fisher Freeway! Watch for green & blue Syndicate raiders shooting in the lanes!' },
-      { lap: 3,  speaker: 'MOTHER LUETTA',      text: 'LAP 3 VECTOR SHIFT: Fisher Freeway Side-Scroll Run! Weave lanes and fire missiles into low-flying Apaches!' },
+      { lap: 3,  speaker: 'MOTHER LUETTA',      text: 'LAP 3 VECTOR SHIFT: Fisher Freeway Side-Scroll Corridor! Weave lanes and fire missiles into low-flying Apaches!' },
       { lap: 4,  speaker: 'WAKAN (TRENCH)',     text: 'LAP 4 GRAND CIRCUS CIRCLE: Entering the curved highway loop—keep your dome up against cross-fire!' },
       { lap: 6,  speaker: 'MARCUS PRIME (313)', text: 'Back onto high-speed Fisher Freeway! If Zokito misses the pickup when your car blows, take the motorcycle!' },
       { lap: 15, speaker: 'MOTHER LUETTA',      text: 'LAP 15 SOVEREIGN FINALE: Full 313 overdrive—unleash everything on Dread Harmonic!' }
@@ -351,18 +351,20 @@
       const candY = typeof playerRect.y === 'number' && typeof playerRect.h === 'number'
         ? playerRect.y + playerRect.h * 0.5
         : py;
-      if (candX > 10 && candX < width - 10) px = candX;
-      if (candY > 10 && candY < height - 10) py = candY;
+      if (!isSide && candX > 10 && candX < width - 10) px = candX;
+      if (isSide && candY > height * 0.5 && candY < height * 0.85) py = candY;
     }
 
     const objs = [window.gameState, window.state, window.nexusState, window.RFLState];
     for (let i = 0; i < objs.length; i++) {
       const o = objs[i];
       if (!o || typeof o !== 'object') continue;
-      if (typeof o.playerX === 'number' && o.playerX > 10 && o.playerX < width - 10) px = o.playerX;
-      if (typeof o.carX === 'number' && o.carX > 10 && o.carX < width - 10) px = o.carX;
-      if (o.player && typeof o.player.x === 'number' && o.player.x > 10 && o.player.x < width - 10) px = o.player.x;
-      if (o.car && typeof o.car.x === 'number' && o.car.x > 10 && o.car.x < width - 10) px = o.car.x;
+      if (!isSide) {
+        if (typeof o.playerX === 'number' && o.playerX > 10 && o.playerX < width - 10) px = o.playerX;
+        if (typeof o.carX === 'number' && o.carX > 10 && o.carX < width - 10) px = o.carX;
+        if (o.player && typeof o.player.x === 'number' && o.player.x > 10 && o.player.x < width - 10) px = o.player.x;
+        if (o.car && typeof o.car.x === 'number' && o.car.x > 10 && o.car.x < width - 10) px = o.car.x;
+      }
     }
 
     state.currentCarX = px;
@@ -405,6 +407,49 @@
     if (hullNow !== null) state.lastHullValue = hullNow;
   }
 
+  // Distinct Marcus Prime '313 Interceptor profile (used in side-scroll & synced across modes)
+  function drawMarcus313Interceptor(ctx, px, py, now, isSideScroll) {
+    ctx.save();
+    ctx.translate(px, py);
+    if (!isSideScroll) ctx.rotate(-Math.PI / 2);
+
+    // Twin rear turbo/exhaust glow
+    const flame = 8 + Math.sin(now * 0.035) * 3;
+    ctx.fillStyle = '#38bdf8';
+    ctx.beginPath();
+    ctx.moveTo(-22, -6);
+    ctx.lineTo(-22 - flame, -4);
+    ctx.lineTo(-22, -2);
+    ctx.moveTo(-22, 2);
+    ctx.lineTo(-22 - flame, 4);
+    ctx.lineTo(-22, 6);
+    ctx.fill();
+
+    // Dark obsidian interceptor body with gold/cyan '313 trim
+    ctx.fillStyle = '#0f172a';
+    ctx.strokeStyle = '#facc15';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.roundRect(-22, -11, 44, 22, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    // Gold/cyan racing stripe & armored cockpit canopy
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(-18, -2, 36, 4);
+    ctx.fillStyle = '#38bdf8';
+    ctx.beginPath();
+    ctx.roundRect(-4, -7, 14, 14, 3);
+    ctx.fill();
+
+    // Front headlights
+    ctx.fillStyle = '#fef9c3';
+    ctx.fillRect(19, -8, 3, 4);
+    ctx.fillRect(19, 4, 3, 4);
+
+    ctx.restore();
+  }
+
   function drawActiveRiddenMotorcycle(ctx, px, py, now, isSideScroll) {
     if (now >= state.ridingMotorcycleUntil) return;
     const img = getCycleSprite();
@@ -427,6 +472,81 @@
       ctx.fill();
       ctx.stroke();
     }
+
+    ctx.restore();
+  }
+
+  // True horizontal side-scroll Fisher Freeway scene (replaces conflicting top-down grid overlay)
+  function drawTrueSideScrollFreeway(ctx, width, height, now) {
+    const horizonY = height * 0.44;
+    const roadTop = height * 0.48;
+    const roadBot = height * 0.90;
+    const skyScroll = (now * 0.08) % 180;
+    const roadScroll = (now * 0.45) % 120;
+
+    ctx.save();
+
+    // Night/twilight sky & distant Detroit skyline silhouettes
+    ctx.fillStyle = '#090d16';
+    ctx.fillRect(0, 0, width, horizonY);
+
+    ctx.fillStyle = 'rgba(30, 41, 59, 0.85)';
+    for (let bx = -180 + skyScroll; bx < width + 180; bx += 60) {
+      const bh = 16 + ((Math.abs(Math.floor(bx)) * 13) % 24);
+      ctx.fillRect(bx, horizonY - bh, 34, bh);
+    }
+
+    // Highway overpass arch scrolling across
+    const archX = width - ((now * 0.22) % (width + 140)) + 70;
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.45)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(archX - 24, roadTop);
+    ctx.lineTo(archX - 24, horizonY - 26);
+    ctx.lineTo(archX + 24, horizonY - 26);
+    ctx.lineTo(archX + 24, roadTop);
+    ctx.stroke();
+
+    // Freeway asphalt deck
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(0, roadTop, width, roadBot - roadTop);
+
+    // Top guardrail & bottom highway edge
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(0, roadTop - 3, width, 5);
+    ctx.strokeStyle = '#facc15';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, roadBot);
+    ctx.lineTo(width, roadBot);
+    ctx.stroke();
+
+    // Animated horizontal dashed lane dividers across the freeway
+    ctx.strokeStyle = 'rgba(250, 204, 21, 0.55)';
+    ctx.lineWidth = 1.6;
+    ctx.setLineDash([20, 16]);
+    ctx.lineDashOffset = roadScroll;
+    [0.62, 0.76].forEach(function (ratio) {
+      const ly = height * ratio;
+      ctx.beginPath();
+      ctx.moveTo(0, ly);
+      ctx.lineTo(width, ly);
+      ctx.stroke();
+    });
+    ctx.setLineDash([]);
+
+    // Freeway banner pill
+    ctx.fillStyle = 'rgba(6, 95, 70, 0.9)';
+    ctx.strokeStyle = '#fde047';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.roundRect(width * 0.5 - 92, 6, 184, 16, 4);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 8px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('I-75 FISHER FREEWAY • SIDE-SCROLL', width * 0.5, 17);
 
     ctx.restore();
   }
@@ -620,7 +740,7 @@
     const r = Math.random();
     const type = r < 0.25 ? 'gold' : (r < 0.58 ? 'green' : 'blue');
     const laneX = width * (0.28 + Math.floor(Math.random() * 3) * 0.22);
-    const sideY = height * (0.54 + Math.floor(Math.random() * 3) * 0.11);
+    const sideY = height * (0.54 + Math.floor(Math.random() * 3) * 0.14);
     state.orbs.push({
       type,
       x: state.perspective === 'top-down' ? laneX : width + 28,
@@ -637,7 +757,7 @@
       const isGreen = Math.random() < 0.5;
       state.droidCars.push({
         x: isSide ? width + 52 : width * (0.25 + Math.floor(Math.random() * 3) * 0.25),
-        y: isSide ? height * (0.54 + Math.floor(Math.random() * 2) * 0.16) : -52,
+        y: isSide ? height * (0.54 + Math.floor(Math.random() * 2) * 0.18) : -52,
         bodyColor: isGreen ? '#15803d' : '#1d4ed8',
         grilleColor: isGreen ? '#4ade80' : '#38bdf8',
         hp: 2,
@@ -806,34 +926,8 @@
     const isSideScroll = stageMode === 'sidescroll';
     state.perspective = isSideScroll ? 'side-scroll' : 'top-down';
 
-    if (stageMode === 'sidescroll') {
-      const roadTop = height * 0.44;
-      const roadBot = height * 0.86;
-      const scrollX = (now * 0.42) % 120;
-
-      ctx.save();
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
-      ctx.fillRect(0, roadTop, width, roadBot - roadTop);
-
-      ctx.strokeStyle = '#facc15';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(0, roadTop);
-      ctx.lineTo(width, roadTop);
-      ctx.moveTo(0, roadBot);
-      ctx.lineTo(width, roadBot);
-      ctx.stroke();
-
-      ctx.strokeStyle = 'rgba(253, 224, 71, 0.45)';
-      ctx.lineWidth = 1.6;
-      ctx.setLineDash([18, 18]);
-      ctx.lineDashOffset = scrollX;
-      ctx.beginPath();
-      ctx.moveTo(0, (roadTop + roadBot) * 0.5);
-      ctx.lineTo(width, (roadTop + roadBot) * 0.5);
-      ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.restore();
+    if (isSideScroll) {
+      drawTrueSideScrollFreeway(ctx, width, height, now);
     } else if (stageMode === 'freeway' || stageMode === 'finale') {
       ctx.save();
       ctx.strokeStyle = stageMode === 'finale' ? 'rgba(232, 121, 249, 0.45)' : 'rgba(250, 204, 21, 0.38)';
@@ -870,22 +964,11 @@
     const px = carPos.x;
     const py = carPos.y;
 
-    if (isSideScroll && now >= state.ridingMotorcycleUntil) {
-      ctx.save();
-      ctx.translate(px, py);
-      ctx.fillStyle = '#1e293b';
-      ctx.strokeStyle = '#fde047';
-      ctx.lineWidth = 1.8;
-      ctx.beginPath();
-      ctx.roundRect(-22, -10, 44, 20, 6);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = '#38bdf8';
-      ctx.fillRect(4, -6, 10, 12);
-      ctx.restore();
+    if (now >= state.ridingMotorcycleUntil) {
+      drawMarcus313Interceptor(ctx, px, py, now, isSideScroll);
+    } else {
+      drawActiveRiddenMotorcycle(ctx, px, py, now, isSideScroll);
     }
-
-    drawActiveRiddenMotorcycle(ctx, px, py, now, isSideScroll);
 
     for (let i = state.orbs.length - 1; i >= 0; i--) {
       const orb = state.orbs[i];
@@ -1205,7 +1288,7 @@
 
   function resolveLiveFleetShips(shipPositions, w, h) {
     if (Array.isArray(shipPositions) && shipPositions.length >= 3) {
-      return shipPositions.slice(0, 3).map(function (s, idx) {
+      return shipPositions.slice(0, 3).map(function (s) {
         return {
           x: Math.max(24, Math.min(w - 24, s.x + state.fleetBankOffsetPx)),
           y: s.y
@@ -1356,9 +1439,9 @@
       if (state.activeSector === 'detroit') {
         if (state.perspective === 'side-scroll') {
           if (ev.key === 'ArrowUp' || ev.key === 'w' || ev.key === 'W') {
-            state.sideScrollLaneYRatio = Math.max(0.50, state.sideScrollLaneYRatio - 0.06);
+            state.sideScrollLaneYRatio = Math.max(0.54, state.sideScrollLaneYRatio - 0.06);
           } else if (ev.key === 'ArrowDown' || ev.key === 's' || ev.key === 'S') {
-            state.sideScrollLaneYRatio = Math.min(0.80, state.sideScrollLaneYRatio + 0.06);
+            state.sideScrollLaneYRatio = Math.min(0.84, state.sideScrollLaneYRatio + 0.06);
           }
         } else if (typeof state.currentCarX === 'number') {
           if (ev.key === 'ArrowLeft' || ev.key === 'a' || ev.key === 'A') state.currentCarX = Math.max(48, state.currentCarX - 26);
@@ -1490,7 +1573,7 @@
   }
 
   window.RFLCampaigns = {
-    version: '2.9',
+    version: '2.10',
     config: CONFIG,
     comms: COMMS,
     bossIntros: BOSS_INTROS,
