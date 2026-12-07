@@ -2095,6 +2095,7 @@
     const DAILY_TARGET = 25000;
     const LOGICAL_W = 560;
     const LOGICAL_H = 290;
+    const FLOOR_Y = 236; // Ground deck baseline above bottom edge so feet & deck stay clearly visible
 
     // --- SMART TWO-WAY COMMAND DECK & HUB ROUTER (CASE-SENSITIVE Games.html) ---
     function navigateHubRoute(routeKey) {
@@ -2483,7 +2484,7 @@
         nenambiWaveWingActive = true;
         nenambiAmplifyStack = 1.65;
         playSound('sonic');
-        spawnFloatingText(leadX + 35, 148 - leadY, "2/3 NÉNAMBI WAVE WING (1.65x)!", "#66fcf1");
+        spawnFloatingText(leadX + 35, (FLOOR_Y - 107) - leadY, "2/3 NÉNAMBI WAVE WING (1.65x)!", "#66fcf1");
         logBrawler("〰️ BEAT 2/3 UNLOCKED: Nénambi Wave Wing amplifying strikes at 1.65x stack!");
       } else if (trinityCharge < 67) {
         nenambiWaveWingActive = false;
@@ -2818,7 +2819,7 @@
       currentRound = 1;
       selectedTargetIndex = null;
       renderClashArena();
-      document.getElementById('clash-status').innerHTML = `Tier ${clashTier} squad synced! Select an enemy target card or tap 📖 Dossier. <span class="round-indicator" id="round-display">Round 1</span>`;
+      document.getElementById('clash-status').innerHTML = `Tier ${clashTier} squad synced! Select an enemy target card or tap 📖 Dossier. <span class="round-indicator" id="round-display">Round ${currentRound}</span>`;
     }
 
     // --- AUDIO ENGINE ---
@@ -3023,7 +3024,7 @@
       timer: 0,
       maxTimer: 95,
       originX: 380,
-      originY: 175,
+      originY: 156,
       shattered: false,
       beamFired: false
     };
@@ -3065,10 +3066,10 @@
     };
 
     function computeAimedVelocity(originX, originY, speed) {
-      let tx = null, ty = 205;
+      let tx = null, ty = FLOOR_Y - 50;
       if (boss.active) {
         tx = boss.x + 36;
-        ty = 205 + boss.y;
+        ty = (FLOOR_Y - 50) + boss.y;
       } else {
         const nearest = getClosestTarget(originX);
         if (nearest) {
@@ -3280,7 +3281,7 @@
       const isHealth = Math.random() > 0.45;
       collectibleOrbs.push({
         x: Math.max(75, Math.min(340, x)),
-        y: Math.min(238, Math.max(195, y)),
+        y: Math.min(FLOOR_Y - 17, Math.max(FLOOR_Y - 60, y)),
         vy: -2.2,
         kind: isHealth ? "marrow" : "spark",
         life: 360
@@ -3304,13 +3305,13 @@
       trinityCollapseState.active = true;
       trinityCollapseState.timer = trinityCollapseState.maxTimer;
       trinityCollapseState.originX = bossObj.x;
-      trinityCollapseState.originY = 175 + (bossObj.y || 0);
+      trinityCollapseState.originY = FLOOR_Y - 80 + (bossObj.y || 0);
       trinityCollapseState.shattered = false;
       trinityCollapseState.beamFired = false;
 
       playSound("warp");
       screenShake = 14;
-      spawnFloatingText(bossObj.x + 35, 145 + (bossObj.y || 0), "TRINITY COLLAPSE!", "#f97316");
+      spawnFloatingText(bossObj.x + 35, FLOOR_Y - 110 + (bossObj.y || 0), "TRINITY COLLAPSE!", "#f97316");
       logBrawler("⚠️ NANAMI VOID MANIFESTS CORRUPTED PRIMES — TRINITY COLLAPSE CHARGING!");
     }
 
@@ -3319,7 +3320,7 @@
       const st = trinityCollapseState;
       const progress = 1 - st.timer / st.maxTimer;
       const bx = boss.active ? boss.x : st.originX;
-      const by = boss.active ? (175 + (boss.y || 0)) : st.originY;
+      const by = boss.active ? (FLOOR_Y - 80 + (boss.y || 0)) : st.originY;
       const dir = (leadX + 30) < (bx + 35) ? -1 : 1;
 
       const ghosts = [
@@ -3373,7 +3374,7 @@
           screenShake = 24;
           if (!lionWarActive && !isShieldActive) {
             playerHp = Math.max(0, playerHp - 18);
-            spawnFloatingText(leadX + 30, 165 - leadY, "-18 TRINITY COLLAPSE!", "#f97316");
+            spawnFloatingText(leadX + 30, FLOOR_Y - 90 - leadY, "-18 TRINITY COLLAPSE!", "#f97316");
             updateHUD();
             if (playerHp <= 0) handlePlayerDefeat();
           } else if (isShieldActive) {
@@ -3692,8 +3693,8 @@
         });
         if (boss.active && Math.abs(boss.x - leadX) > 35 && Math.random() > 0.2) {
           const speed = boss.phase === 2 ? 7.6 : 6.6;
-          const aim = computeAimedVelocity(boss.x + 25, 195 + boss.y, speed);
-          enemyBullets.push({ x: boss.x + 25, y: 195 + boss.y, vx: aim.vx, vy: aim.vy, dmg: boss.dmg || 12 });
+          const aim = computeAimedVelocity(boss.x + 25, (FLOOR_Y - 60) + boss.y, speed);
+          enemyBullets.push({ x: boss.x + 25, y: (FLOOR_Y - 60) + boss.y, vx: aim.vx, vy: aim.vy, dmg: boss.dmg || 12 });
         }
       }, 950);
     }
@@ -3853,36 +3854,36 @@
       for (let i = 0; i < count; i++) {
         if (pendingSpawns <= 0) break;
         pendingSpawns--;
-        let type = "drone", spawnY = 185, speed = 1.75, hp = 7, shielded = false;
+        let type = "drone", spawnY = FLOOR_Y - 70, speed = 1.75, hp = 7, shielded = false;
 
         if (profile === "swarm") {
           type = (pendingSpawns % 3 === 0) ? "enforcer" : "drone";
           hp = type === "enforcer" ? 11 : 7;
-          spawnY = type === "enforcer" ? 208 : (130 + (pendingSpawns % 3) * 26);
+          spawnY = type === "enforcer" ? (FLOOR_Y - 47) : ((FLOOR_Y - 125) + (pendingSpawns % 3) * 26);
           speed = type === "enforcer" ? 1.55 : 1.85;
         } else if (profile === "heavy") {
           type = (pendingSpawns % 2 === 0) ? "enforcer" : "drone";
           hp = type === "enforcer" ? 14 : 9;
           shielded = type === "enforcer" && (pendingSpawns % 4 === 0);
-          spawnY = type === "enforcer" ? 208 : (128 + (pendingSpawns % 2) * 35);
+          spawnY = type === "enforcer" ? (FLOOR_Y - 47) : ((FLOOR_Y - 127) + (pendingSpawns % 2) * 35);
           speed = type === "enforcer" ? 1.6 : 1.9;
         } else if (profile === "ouroboros" || profile === "vault") {
           type = (pendingSpawns % 2 === 0) ? "crawler" : "drone";
           hp = type === "crawler" ? 14 : 9;
-          spawnY = type === "crawler" ? 232 : 138;
+          spawnY = type === "crawler" ? (FLOOR_Y - 23) : (FLOOR_Y - 117);
           speed = 1.8;
         } else if (profile === "forge") {
           type = (pendingSpawns % 2 === 0) ? "enforcer" : "crawler";
           hp = 14;
           shielded = (pendingSpawns % 3 === 0);
-          spawnY = type === "enforcer" ? 208 : 232;
+          spawnY = type === "enforcer" ? (FLOOR_Y - 47) : (FLOOR_Y - 23);
           speed = 1.7;
         } else if (profile === "elite_mix") {
           const mod = pendingSpawns % 3;
           type = mod === 0 ? "enforcer" : (mod === 1 ? "crawler" : "drone");
           hp = type === "drone" ? 10 : 16;
           shielded = type === "enforcer";
-          spawnY = type === "enforcer" ? 208 : (type === "crawler" ? 232 : 132);
+          spawnY = type === "enforcer" ? (FLOOR_Y - 47) : (type === "crawler" ? (FLOOR_Y - 23) : (FLOOR_Y - 123));
           speed = 1.9;
         }
 
@@ -3936,7 +3937,7 @@
           boss.shieldActive = true;
           playSound('roar');
           screenShake = 18;
-          spawnFloatingText(boss.x + 35, 145, "⚠️ PHASE 2 OVERDRIVE!", "#ef4444");
+          spawnFloatingText(boss.x + 35, FLOOR_Y - 110, "⚠️ PHASE 2 OVERDRIVE!", "#ef4444");
           logBrawler(`🔥 ${boss.label.toUpperCase()} ENTERED PHASE 2 OVERDRIVE! Attack speed & multi-lane patterns active!`);
           setTimeout(() => { boss.shieldActive = false; }, 1800);
         }
@@ -3952,7 +3953,7 @@
         if (boss.phase === 2 && !boss.shieldActive && Math.random() > 0.72) {
           boss.shieldActive = true;
           playSound('shield');
-          spawnFloatingText(boss.x + 35, 162, "BOSS AEGIS!", "#f59e0b");
+          spawnFloatingText(boss.x + 35, FLOOR_Y - 93, "BOSS AEGIS!", "#f59e0b");
           setTimeout(() => { boss.shieldActive = false; }, 1400);
         }
 
@@ -3964,8 +3965,8 @@
           } else {
             playSound('zap');
             screenShake = 15;
-            enemyBullets.push({ x: boss.x, y: 186, vx: dir * 8.2, dmg: boss.dmg, color: "#f97316" });
-            enemyBullets.push({ x: boss.x, y: 214, vx: dir * 7.6, dmg: boss.dmg, color: "#14b8a6" });
+            enemyBullets.push({ x: boss.x, y: FLOOR_Y - 69, vx: dir * 8.2, dmg: boss.dmg, color: "#f97316" });
+            enemyBullets.push({ x: boss.x, y: FLOOR_Y - 41, vx: dir * 7.6, dmg: boss.dmg, color: "#14b8a6" });
           }
           return;
         }
@@ -3975,8 +3976,8 @@
             playSound('cannon');
             screenShake = 18;
             groundShockwaves.push({ id: nextProjId(), x: boss.x, vx: dir * 8.2, radius: 28, color: "#f59e0b", dmg: boss.dmg });
-            enemyBullets.push({ x: boss.x, y: 184, vx: dir * 7.8, dmg: boss.dmg, color: "#ef4444" });
-            enemyBullets.push({ x: boss.x, y: 212, vx: dir * 7.2, dmg: boss.dmg, color: "#f97316" });
+            enemyBullets.push({ x: boss.x, y: FLOOR_Y - 71, vx: dir * 7.8, dmg: boss.dmg, color: "#ef4444" });
+            enemyBullets.push({ x: boss.x, y: FLOOR_Y - 43, vx: dir * 7.2, dmg: boss.dmg, color: "#f97316" });
           });
           return;
         }
@@ -3988,15 +3989,15 @@
           const warpBehind = (chronoWarpCount % 2 === 1);
           if (warpBehind) {
             boss.x = Math.max(38, leadX - 78);
-            spawnFloatingText(boss.x + 35, 152, "⏳ BEHIND-SHIFT!", "#66fcf1");
+            spawnFloatingText(boss.x + 35, FLOOR_Y - 103, "⏳ BEHIND-SHIFT!", "#66fcf1");
             logBrawler("⚠️ Chrono-Lock time-shifted BEHIND you! Turn or shield!");
           } else {
             boss.x = Math.min(445, leadX + 115);
-            spawnFloatingText(boss.x + 35, 152, "⏳ FRONT-SHIFT!", "#38bdf8");
+            spawnFloatingText(boss.x + 35, FLOOR_Y - 103, "⏳ FRONT-SHIFT!", "#38bdf8");
           }
           const shotDir = boss.x > leadX ? -1 : 1;
-          enemyBullets.push({ x: boss.x + 30, y: 186, vx: shotDir * (boss.phase === 2 ? 8.2 : 7.0), dmg: boss.dmg, color: "#38bdf8" });
-          enemyBullets.push({ x: boss.x + 30, y: 214, vx: shotDir * (boss.phase === 2 ? 7.4 : 6.2), dmg: boss.dmg, color: "#f59e0b" });
+          enemyBullets.push({ x: boss.x + 30, y: FLOOR_Y - 69, vx: shotDir * (boss.phase === 2 ? 8.2 : 7.0), dmg: boss.dmg, color: "#38bdf8" });
+          enemyBullets.push({ x: boss.x + 30, y: FLOOR_Y - 41, vx: shotDir * (boss.phase === 2 ? 7.4 : 6.2), dmg: boss.dmg, color: "#f59e0b" });
           if (boss.phase === 2) {
             groundShockwaves.push({ id: nextProjId(), x: boss.x + 30, vx: shotDir * 7.2, radius: 22, color: "#38bdf8", dmg: boss.dmg });
           }
@@ -4009,9 +4010,9 @@
           boss.x = boss.x > leadX + 35 ? Math.max(40, leadX - 72) : Math.min(440, leadX + 135);
           setTimeout(() => { boss.alpha = 1; }, 650);
           const pDir = boss.x > leadX ? -1 : 1;
-          enemyBullets.push({ x: boss.x + 30, y: 192, vx: pDir * 8.0, dmg: boss.dmg, color: "#a855f7" });
+          enemyBullets.push({ x: boss.x + 30, y: FLOOR_Y - 63, vx: pDir * 8.0, dmg: boss.dmg, color: "#a855f7" });
           if (boss.phase === 2) {
-            enemyBullets.push({ x: boss.x + 30, y: 218, vx: pDir * 7.2, dmg: boss.dmg, color: "#e879f9" });
+            enemyBullets.push({ x: boss.x + 30, y: FLOOR_Y - 37, vx: pDir * 7.2, dmg: boss.dmg, color: "#e879f9" });
           }
           return;
         }
@@ -4021,50 +4022,50 @@
             playSound('cannon');
             screenShake = 17;
             groundShockwaves.push({ id: nextProjId(), x: boss.x, vx: dir * 8.2, radius: 28, color: "#ef4444", dmg: boss.dmg });
-            enemyBullets.push({ x: boss.x, y: 188, vx: dir * 7.6, dmg: boss.dmg, color: "#84cc16" });
+            enemyBullets.push({ x: boss.x, y: FLOOR_Y - 67, vx: dir * 7.6, dmg: boss.dmg, color: "#84cc16" });
             if (boss.phase === 2) {
-              lavaWaves.push({ id: nextProjId(), x: boss.x, y: 242, vx: dir * 6.8, width: 58, height: 28, dmg: boss.dmg, life: 85 });
+              lavaWaves.push({ id: nextProjId(), x: boss.x, y: FLOOR_Y - 13, vx: dir * 6.8, width: 58, height: 28, dmg: boss.dmg, life: 85 });
             }
           });
         } else if (bossType === "malakor") {
           playSound('zap');
           screenShake = 14;
-          enemyBullets.push({ x: boss.x, y: 184, vx: dir * 8.2, dmg: boss.dmg, color: "#ef4444" });
-          enemyBullets.push({ x: boss.x, y: 214, vx: dir * 7.4, dmg: boss.dmg, color: "#dc2626" });
+          enemyBullets.push({ x: boss.x, y: FLOOR_Y - 71, vx: dir * 8.2, dmg: boss.dmg, color: "#ef4444" });
+          enemyBullets.push({ x: boss.x, y: FLOOR_Y - 41, vx: dir * 7.4, dmg: boss.dmg, color: "#dc2626" });
           groundShockwaves.push({ id: nextProjId(), x: boss.x, vx: dir * 7.0, radius: 22, color: "#ef4444", dmg: boss.dmg });
         } else if (bossType === "kensei") {
           playSound('zap');
           screenShake = 13;
-          waveSurges.push({ id: nextProjId(), x: boss.x, y: 205, vx: dir * 8.8, width: 64, height: 50, life: 65, friendly: false });
-          enemyBullets.push({ x: boss.x, y: 196, vx: dir * 8.2, dmg: boss.dmg, color: "#e2e8f0" });
+          waveSurges.push({ id: nextProjId(), x: boss.x, y: FLOOR_Y - 50, vx: dir * 8.8, width: 64, height: 50, life: 65, friendly: false });
+          enemyBullets.push({ x: boss.x, y: FLOOR_Y - 59, vx: dir * 8.2, dmg: boss.dmg, color: "#e2e8f0" });
         } else if (bossType === "dread") {
           triggerBossTelegraph("⚠️ SUB-BASS OVERLOAD", () => {
             playSound('drum');
             screenShake = 17;
             groundShockwaves.push({ id: nextProjId(), x: boss.x, vx: dir * 8.0, radius: 30, color: "#a855f7", dmg: boss.dmg });
-            enemyBullets.push({ x: boss.x, y: 190, vx: dir * 7.6, dmg: boss.dmg, color: "#c084fc" });
+            enemyBullets.push({ x: boss.x, y: FLOOR_Y - 65, vx: dir * 7.6, dmg: boss.dmg, color: "#c084fc" });
           });
         } else if (bossType === "vipera") {
           playSound('zap');
           screenShake = 12;
-          enemyBullets.push({ x: boss.x, y: 186, vx: dir * 8.0, dmg: boss.dmg, color: "#22c55e" });
-          enemyBullets.push({ x: boss.x, y: 216, vx: dir * 7.2, dmg: boss.dmg, color: "#4ade80" });
+          enemyBullets.push({ x: boss.x, y: FLOOR_Y - 69, vx: dir * 8.0, dmg: boss.dmg, color: "#22c55e" });
+          enemyBullets.push({ x: boss.x, y: FLOOR_Y - 39, vx: dir * 7.2, dmg: boss.dmg, color: "#4ade80" });
         } else if (bossType === "magma") {
           triggerBossTelegraph("⚠️ MOLTEN LAVA ERUPTION", () => {
             playSound('cannon');
             screenShake = 16;
-            lavaWaves.push({ id: nextProjId(), x: boss.x, y: 242, vx: dir * 7.2, width: 64, height: 34, dmg: boss.dmg, life: 95 });
-            enemyBullets.push({ x: boss.x, y: 188, vx: dir * 7.4, dmg: boss.dmg, color: "#f97316" });
+            lavaWaves.push({ id: nextProjId(), x: boss.x, y: FLOOR_Y - 13, vx: dir * 7.2, width: 64, height: 34, dmg: boss.dmg, life: 95 });
+            enemyBullets.push({ x: boss.x, y: FLOOR_Y - 67, vx: dir * 7.4, dmg: boss.dmg, color: "#f97316" });
           });
         } else if (bossType === "nullbyte") {
           playSound('zap');
-          computerDiscs.push({ id: nextProjId(), x: boss.x, y: 182, vx: dir * 8.2, rot: 0, dmg: boss.dmg, life: 90 });
-          computerDiscs.push({ id: nextProjId(), x: boss.x, y: 216, vx: dir * 7.2, rot: 1.2, dmg: boss.dmg, life: 90 });
+          computerDiscs.push({ id: nextProjId(), x: boss.x, y: FLOOR_Y - 73, vx: dir * 8.2, rot: 0, dmg: boss.dmg, life: 90 });
+          computerDiscs.push({ id: nextProjId(), x: boss.x, y: FLOOR_Y - 39, vx: dir * 7.2, rot: 1.2, dmg: boss.dmg, life: 90 });
         } else if (bossType === "dreadnought") {
           triggerBossTelegraph("⚠️ SIEGE CANNON & QUAKE", () => {
             playSound('cannon');
             screenShake = 16;
-            enemyBullets.push({ x: boss.x, y: 192, vx: dir * 8.0, dmg: boss.dmg });
+            enemyBullets.push({ x: boss.x, y: FLOOR_Y - 63, vx: dir * 8.0, dmg: boss.dmg });
             groundShockwaves.push({ id: nextProjId(), x: boss.x, vx: dir * 7.6, radius: 26, color: "#f59e0b", dmg: boss.dmg });
           });
         } else if (bossType === "ironclad" || bossType === "krieg") {
@@ -4072,41 +4073,41 @@
             playSound('hit');
             screenShake = 16;
             groundShockwaves.push({ id: nextProjId(), x: boss.x, vx: dir * 7.8, radius: 28, color: "#f97316", dmg: boss.dmg });
-            enemyBullets.push({ x: boss.x, y: 190, vx: dir * 7.4, dmg: boss.dmg, color: "#fb923c" });
+            enemyBullets.push({ x: boss.x, y: FLOOR_Y - 65, vx: dir * 7.4, dmg: boss.dmg, color: "#fb923c" });
           });
         } else if (bossType === "apex") {
           playSound('zap');
           screenShake = 13;
-          enemyBullets.push({ x: boss.x, y: 186, vx: dir * 8.4, dmg: boss.dmg, color: "#38bdf8" });
-          enemyBullets.push({ x: boss.x, y: 218, vx: dir * 7.4, dmg: boss.dmg, color: "#66fcf1" });
+          enemyBullets.push({ x: boss.x, y: FLOOR_Y - 69, vx: dir * 8.4, dmg: boss.dmg, color: "#38bdf8" });
+          enemyBullets.push({ x: boss.x, y: FLOOR_Y - 37, vx: dir * 7.4, dmg: boss.dmg, color: "#66fcf1" });
         } else if (bossType === "wakan") {
           playSound('orb');
           groundShockwaves.push({ id: nextProjId(), x: boss.x, vx: dir * 7.4, radius: 28, color: "#06b6d4", dmg: boss.dmg });
-          enemyBullets.push({ x: boss.x, y: 192, vx: dir * 7.2, dmg: boss.dmg, color: "#38bdf8" });
+          enemyBullets.push({ x: boss.x, y: FLOOR_Y - 63, vx: dir * 7.2, dmg: boss.dmg, color: "#38bdf8" });
         } else if (bossType === "sundiata") {
           playSound('drum');
           screenShake = 15;
           groundShockwaves.push({ id: nextProjId(), x: boss.x, vx: dir * 7.8, radius: 28, color: "#f59e0b", dmg: boss.dmg });
-          enemyBullets.push({ x: boss.x, y: 192, vx: dir * 7.2, dmg: boss.dmg, color: "#facc15" });
+          enemyBullets.push({ x: boss.x, y: FLOOR_Y - 63, vx: dir * 7.2, dmg: boss.dmg, color: "#facc15" });
         } else if (bossType === "kofi") {
           playSound('cannon');
           screenShake = 15;
-          lavaWaves.push({ id: nextProjId(), x: boss.x, y: 242, vx: dir * 7.0, width: 64, height: 32, dmg: boss.dmg, life: 90, goldAlloy: true });
+          lavaWaves.push({ id: nextProjId(), x: boss.x, y: FLOOR_Y - 13, vx: dir * 7.0, width: 64, height: 32, dmg: boss.dmg, life: 90, goldAlloy: true });
         } else if (bossType === "nenambi") {
           playSound('sonic');
           groundShockwaves.push({ id: nextProjId(), x: boss.x, vx: dir * 7.8, radius: 26, color: "#66fcf1", dmg: boss.dmg });
-          enemyBullets.push({ x: boss.x, y: 188, vx: dir * 8.0, dmg: boss.dmg, color: "#f59e0b" });
+          enemyBullets.push({ x: boss.x, y: FLOOR_Y - 67, vx: dir * 8.0, dmg: boss.dmg, color: "#f59e0b" });
         } else if (bossType === "xochitl") {
           playSound('zap');
-          const aim = computeAimedVelocity(boss.x + 25, 185 + boss.y, 8.2);
-          enemyBullets.push({ x: boss.x + 25, y: 185 + boss.y, vx: aim.vx, vy: aim.vy, dmg: boss.dmg, color: "#f97316" });
+          const aim = computeAimedVelocity(boss.x + 25, FLOOR_Y - 70 + boss.y, 8.2);
+          enemyBullets.push({ x: boss.x + 25, y: FLOOR_Y - 70 + boss.y, vx: aim.vx, vy: aim.vy, dmg: boss.dmg, color: "#f97316" });
         } else if (bossType === "amina") {
           playSound('zap');
-          generateLightning(boss.x + 25, 18, leadX + 30, 215, 4);
-          enemyBullets.push({ x: boss.x, y: 196, vx: dir * 8.0, dmg: boss.dmg, color: "#66fcf1" });
+          generateLightning(boss.x + 25, 18, leadX + 30, FLOOR_Y - 40, 4);
+          enemyBullets.push({ x: boss.x, y: FLOOR_Y - 59, vx: dir * 8.0, dmg: boss.dmg, color: "#66fcf1" });
         } else {
           playSound('zap');
-          enemyBullets.push({ x: boss.x, y: 195, vx: dir * 7.6, dmg: boss.dmg, color: "#38bdf8" });
+          enemyBullets.push({ x: boss.x, y: FLOOR_Y - 60, vx: dir * 7.6, dmg: boss.dmg, color: "#38bdf8" });
         }
       }, intervalMs);
     }
@@ -4153,7 +4154,7 @@
       }
 
       if (defeatedType === "chrono") {
-        spawnChronoLockClockCascade(boss.x + 35, 195);
+        spawnChronoLockClockCascade(boss.x + 35, FLOOR_Y - 60);
         logBrawler("💥 Chrono-Lock shattered into watches and clock pieces across the canvas!");
       }
 
@@ -4391,7 +4392,7 @@
         aiPartner.grounded = false;
       }
       if (activeLead === "xochitl") {
-        createBurstParticles(leadX + 25, 230, "#f97316", 14);
+        createBurstParticles(leadX + 25, FLOOR_Y - 25, "#f97316", 14);
       }
     }
 
@@ -4426,7 +4427,7 @@
       updateControlsUI();
       leadVy = -8;
       isGrounded = false;
-      createBurstParticles(leadX + 30, 215, "#66fcf1", 16);
+      createBurstParticles(leadX + 30, FLOOR_Y - 40, "#66fcf1", 16);
       executeStrike();
       logBrawler(`⚡ TAG ASSIST ENTRY! ${activeLead.toUpperCase()} leaps in with a signature strike!`);
     }
@@ -4574,8 +4575,8 @@
         boss.hitFlash = 6;
         const suffix = lionWarActive ? " (LION WAR!)" : (nenambiWaveWingActive ? " (1.65x!)" : (comboCount >= 5 ? ` (${comboCount}x!)` : ""));
         const label = boss.shieldActive && !lionWarActive ? `-${totalDmg} (ARMOR)` : `-${totalDmg}${suffix}`;
-        createBurstParticles(boss.x + 30, 205 + boss.y, flashColor, 14);
-        spawnFloatingText(boss.x + 30, 175 + boss.y, label, flashColor);
+        createBurstParticles(boss.x + 30, (FLOOR_Y - 50) + boss.y, flashColor, 14);
+        spawnFloatingText(boss.x + 30, (FLOOR_Y - 80) + boss.y, label, flashColor);
         updateHUD();
         if (boss.hp <= 0) onBossDefeated();
       } else if (target.active) {
@@ -4600,7 +4601,7 @@
       initAudio();
       const target = getClosestTarget(leadX);
       const targetX = target ? target.x : (boss.active ? boss.x : leadX + 260);
-      const targetY = boss.active ? (205 + boss.y) : (target ? target.y : 205);
+      const targetY = boss.active ? ((FLOOR_Y - 50) + boss.y) : (target ? target.y : (FLOOR_Y - 50));
       const attackDir = targetX >= leadX ? 1 : -1;
       leadFacing = attackDir;
 
@@ -4608,18 +4609,18 @@
       if (shieldBonus > 0) absorbedCharge = 0;
 
       if (nenambiWaveWingActive) {
-        waveSurges.push({ id: nextProjId(), x: leadX + (attackDir * 35), y: 202 - leadY, vx: attackDir * 11.2, width: 66, height: 50, life: 45, color: "#66fcf1", friendly: true, dmg: 2 });
+        waveSurges.push({ id: nextProjId(), x: leadX + (attackDir * 35), y: (FLOOR_Y - 53) - leadY, vx: attackDir * 11.2, width: 66, height: 50, life: 45, color: "#66fcf1", friendly: true, dmg: 2 });
       }
 
       if (activeLead === "kensei") {
         playSound('zap');
         screenShake = 12;
-        waveSurges.push({ id: nextProjId(), x: leadX + (attackDir * 35), y: 205 - leadY, vx: attackDir * 10.6, width: 68, height: 52, life: 60, color: "#e2e8f0", friendly: true, dmg: 3 });
+        waveSurges.push({ id: nextProjId(), x: leadX + (attackDir * 35), y: (FLOOR_Y - 50) - leadY, vx: attackDir * 10.6, width: 68, height: 52, life: 60, color: "#e2e8f0", friendly: true, dmg: 3 });
         logBrawler("⚔️ Shadow Kensei unleashes a Spirit-Steel Katana Wind Slash!");
       } else if (activeLead === "nanami_void") {
         playSound('zap');
         screenShake = 14;
-        waveSurges.push({ id: nextProjId(), x: leadX + (attackDir * 35), y: 205 - leadY, vx: attackDir * 10.8, width: 70, height: 52, life: 60, color: "#f97316", friendly: true, dmg: 4 });
+        waveSurges.push({ id: nextProjId(), x: leadX + (attackDir * 35), y: (FLOOR_Y - 50) - leadY, vx: attackDir * 10.8, width: 70, height: 52, life: 60, color: "#f97316", friendly: true, dmg: 4 });
         logBrawler("🔥 Nanami Void lashes out with Corrupted Prime Flare!");
       } else if (activeLead === "riftborer") {
         playSound('cannon');
@@ -4629,13 +4630,13 @@
       } else if (activeLead === "nenambi") {
         playSound('sonic');
         screenShake = 12;
-        waveSurges.push({ id: nextProjId(), x: leadX + (attackDir * 35), y: 205 - leadY, vx: attackDir * 10.4, width: 70, height: 54, life: 62, color: "#f59e0b", friendly: true, dmg: 3 });
+        waveSurges.push({ id: nextProjId(), x: leadX + (attackDir * 35), y: (FLOOR_Y - 50) - leadY, vx: attackDir * 10.4, width: 70, height: 54, life: 62, color: "#f59e0b", friendly: true, dmg: 3 });
         logBrawler("🔊 Nénambi Prime channels 1,080 Hz Acoustic Shear through his bronze gauntlets!");
       } else if (activeLead === "xochitl") {
         playSound('zap');
         screenShake = 12;
         const originX = leadX + (attackDir * 34);
-        const originY = 198 - leadY;
+        const originY = (FLOOR_Y - 57) - leadY;
         const aim = computeAimedVelocity(originX, originY, 10.4);
         const baseAng = Math.atan2(aim.vy, aim.vx);
         [-0.14, 0, 0.14].forEach((offset, idx) => {
@@ -4660,20 +4661,20 @@
       } else if (activeLead === "malakor") {
         playSound('zap');
         screenShake = 12;
-        waveSurges.push({ id: nextProjId(), x: leadX + (attackDir * 35), y: 204 - leadY, vx: attackDir * 10.0, width: 64, height: 48, life: 55, color: "#ef4444", friendly: true, dmg: 3 });
+        waveSurges.push({ id: nextProjId(), x: leadX + (attackDir * 35), y: (FLOOR_Y - 51) - leadY, vx: attackDir * 10.0, width: 64, height: 48, life: 55, color: "#ef4444", friendly: true, dmg: 3 });
         logBrawler("🔱 Malakor lunges forward with a crimson glaive shock-arc!");
       } else if (activeLead === "kofi") {
         playSound('hit');
         screenShake = 15;
         kofiHammerSwing.active = true;
         kofiHammerSwing.timer = kofiHammerSwing.maxTimer;
-        createBurstParticles(leadX + (attackDir * 45), 225, "#fbbf24", 20);
+        createBurstParticles(leadX + (attackDir * 45), FLOOR_Y - 30, "#fbbf24", 20);
         groundShockwaves.push({ id: nextProjId(), x: leadX + (attackDir * 38), vx: attackDir * 7.8, radius: 22, color: "#fbbf24", dmg: 3, friendly: true });
         logBrawler("🔨 Kofi Osei slams his Kinetic Crucible Hammer, sending golden sparks flying!");
       } else if (activeLead === "wakan") {
         playSound('orb');
         screenShake = 13;
-        tsunamiWaves.push({ id: nextProjId(), x: leadX + (attackDir * 35), y: 244, vx: attackDir * 8.6, width: 76, height: 56, life: 78 });
+        tsunamiWaves.push({ id: nextProjId(), x: leadX + (attackDir * 35), y: FLOOR_Y - 11, vx: attackDir * 8.6, width: 76, height: 56, life: 78 });
         logBrawler("🌊 Wakan blows the Guamo conch horn—unleashing a crashing Caribbean Tsunami!");
       } else if (activeLead === "sundiata") {
         playSound('drum');
@@ -4697,16 +4698,16 @@
       } else if (activeLead === "vipera") {
         playSound('zap');
         screenShake = 11;
-        waveSurges.push({ id: nextProjId(), x: leadX + (attackDir * 35), y: 205 - leadY, vx: attackDir * 9.6, width: 62, height: 48, life: 55, color: "#22c55e", friendly: true, dmg: 3 });
+        waveSurges.push({ id: nextProjId(), x: leadX + (attackDir * 35), y: (FLOOR_Y - 50) - leadY, vx: attackDir * 9.6, width: 62, height: 48, life: 55, color: "#22c55e", friendly: true, dmg: 3 });
         logBrawler("🐍 Vipera strikes with an emerald bio-kinetic fang arc!");
       } else if (activeLead === "magma") {
         playSound('cannon');
         screenShake = 13;
-        lavaWaves.push({ id: nextProjId(), x: leadX + (attackDir * 35), y: 244, vx: attackDir * 7.5, width: 64, height: 32, dmg: 3, life: 85, friendly: true });
+        lavaWaves.push({ id: nextProjId(), x: leadX + (attackDir * 35), y: FLOOR_Y - 11, vx: attackDir * 7.5, width: 64, height: 32, dmg: 3, life: 85, friendly: true });
         logBrawler("🌋 Magma-Weaver sends a surging wave of molten lava across the arena!");
       } else if (activeLead === "nullbyte") {
         playSound('zap');
-        computerDiscs.push({ id: nextProjId(), x: leadX + (attackDir * 35), y: 198 - leadY, vx: attackDir * 9.0, rot: 0, dmg: 3, life: 80, friendly: true });
+        computerDiscs.push({ id: nextProjId(), x: leadX + (attackDir * 35), y: (FLOOR_Y - 57) - leadY, vx: attackDir * 9.0, rot: 0, dmg: 3, life: 80, friendly: true });
         logBrawler("💿 Null-Byte hurls a high-speed spinning computer disc!");
       } else if (activeLead === "prism") {
         playSound('warp');
@@ -4717,7 +4718,7 @@
       } else {
         playSound('zap');
         screenShake = shieldBonus > 0 ? 14 : 9;
-        generateLightning(leadX + 32, 205 - leadY, targetX + 15, targetY, 4 + shieldBonus * 3);
+        generateLightning(leadX + 32, (FLOOR_Y - 50) - leadY, targetX + 15, targetY, 4 + shieldBonus * 3);
         applyDamageToTarget(target, 2 + shieldBonus, "#38bdf8");
         logBrawler(shieldBonus > 0
           ? `⚡ Marcus Prime discharges a Shield-Charged Electric Bolt (+${shieldBonus} DMG)!`
@@ -4740,7 +4741,7 @@
       if (activeLead === "nanami_void") {
         playSound('orb');
         plasmaOrbs.push({
-          id: nextProjId(), x: leadX + (attackDir * 35), y: 200 - leadY, vx: attackDir * 8.2, vy: 0,
+          id: nextProjId(), x: leadX + (attackDir * 35), y: (FLOOR_Y - 55) - leadY, vx: attackDir * 8.2, vy: 0,
           radius: 16, life: 90, color: "#f97316", vortex: true
         });
         logBrawler("🌀 Nanami Void launches a corrupted orange-teal Shadow Mirror orb!");
@@ -4749,14 +4750,14 @@
 
       if (activeLead === "riftborer") {
         playSound('cannon');
-        lavaWaves.push({ id: nextProjId(), x: leadX + (attackDir * 35), y: 244, vx: attackDir * 7.8, width: 68, height: 32, dmg: 4, life: 85, friendly: true });
+        lavaWaves.push({ id: nextProjId(), x: leadX + (attackDir * 35), y: FLOOR_Y - 11, vx: attackDir * 7.8, width: 68, height: 32, dmg: 4, life: 85, friendly: true });
         logBrawler("💥 Rift-Borer fires a heavy siege shock-torrent!");
         return;
       }
 
       if (activeLead === "kensei") {
         playSound('zap');
-        spears.push({ id: nextProjId(), x: leadX + (attackDir * 35), y: 196 - leadY, vx: attackDir * 11.4, vy: 0, returning: false, hitOnce: false, life: 105, color: "#e2e8f0" });
+        spears.push({ id: nextProjId(), x: leadX + (attackDir * 35), y: (FLOOR_Y - 59) - leadY, vx: attackDir * 11.4, vy: 0, returning: false, hitOnce: false, life: 105, color: "#e2e8f0" });
         logBrawler("🌙 Shadow Kensei launches a boomerang IAI Spirit-Steel Crescent!");
         return;
       }
@@ -4764,7 +4765,7 @@
       if (activeLead === "nenambi") {
         playSound('sonic');
         screenShake = 13;
-        sonicRings.push({ id: nextProjId(), x: leadX + (attackDir * 38), y: 204 - leadY, vx: attackDir * 7.4, radius: 14, maxRadius: 42, life: 75 });
+        sonicRings.push({ id: nextProjId(), x: leadX + (attackDir * 38), y: (FLOOR_Y - 51) - leadY, vx: attackDir * 7.4, radius: 14, maxRadius: 42, life: 75 });
         logBrawler("〰️ Nénambi Prime plants both gauntlets—projecting a 2,160 Hz Concentric Wavefront!");
         return;
       }
@@ -4772,35 +4773,35 @@
       if (activeLead === "kofi") {
         playSound('cannon');
         screenShake = 14;
-        lavaWaves.push({ id: nextProjId(), x: leadX + (attackDir * 35), y: 244, vx: attackDir * 7.8, width: 68, height: 34, dmg: 4, life: 88, friendly: true, goldAlloy: true });
+        lavaWaves.push({ id: nextProjId(), x: leadX + (attackDir * 35), y: FLOOR_Y - 11, vx: attackDir * 7.8, width: 68, height: 34, dmg: 4, life: 88, friendly: true, goldAlloy: true });
         logBrawler("🔥 Kofi Osei pours a surging wave of liquid Akan Gold Alloy!");
         return;
       }
 
       if (activeLead === "tectonox") {
         playSound('cannon');
-        lavaWaves.push({ id: nextProjId(), x: leadX + (attackDir * 35), y: 244, vx: attackDir * 7.6, width: 66, height: 32, dmg: 4, life: 85, friendly: true });
+        lavaWaves.push({ id: nextProjId(), x: leadX + (attackDir * 35), y: FLOOR_Y - 11, vx: attackDir * 7.6, width: 66, height: 32, dmg: 4, life: 85, friendly: true });
         logBrawler("☣️ AS-TAC / Tectonox vents superheated Acidic Slag Torrents across the floor!");
         return;
       }
 
       if (activeLead === "malakor") {
         playSound('net');
-        waterNets.push({ id: nextProjId(), x: leadX + (attackDir * 35), y: 204 - leadY, vx: attackDir * 8.8, radius: 22, life: 75, color: "#ef4444" });
+        waterNets.push({ id: nextProjId(), x: leadX + (attackDir * 35), y: (FLOOR_Y - 51) - leadY, vx: attackDir * 8.8, radius: 22, life: 75, color: "#ef4444" });
         logBrawler("🩸 Malakor whips out crimson Oroboro tendrils to snare the target!");
         return;
       }
 
       if (activeLead === "wakan") {
         playSound('net');
-        waterNets.push({ id: nextProjId(), x: leadX + (attackDir * 35), y: 204 - leadY, vx: attackDir * 8.6, radius: 22, life: 75, color: "#66fcf1" });
+        waterNets.push({ id: nextProjId(), x: leadX + (attackDir * 35), y: (FLOOR_Y - 51) - leadY, vx: attackDir * 8.6, radius: 22, life: 75, color: "#66fcf1" });
         logBrawler("🕸️ Wakan casts a Hydro Water Net to snare and freeze the enemy!");
         return;
       }
 
       if (activeLead === "amina") {
         playSound('zap');
-        spears.push({ id: nextProjId(), x: leadX + (attackDir * 35), y: 196 - leadY, vx: attackDir * 10.8, vy: 0, returning: false, hitOnce: false, life: 110, color: "#66fcf1" });
+        spears.push({ id: nextProjId(), x: leadX + (attackDir * 35), y: (FLOOR_Y - 59) - leadY, vx: attackDir * 10.8, vy: 0, returning: false, hitOnce: false, life: 110, color: "#66fcf1" });
         logBrawler("🗡️ Amina Zazzau hurls her returning Lightning Spear!");
         return;
       }
@@ -4809,7 +4810,7 @@
         playSound('roar');
         screenShake = 15;
         lionRoars.push({
-          id: nextProjId(), x: leadX + (attackDir * 25), y: 195 - leadY, vx: attackDir * 9.0,
+          id: nextProjId(), x: leadX + (attackDir * 25), y: (FLOOR_Y - 60) - leadY, vx: attackDir * 9.0,
           width: 170, height: 120, scale: 0.78, alpha: 0.92, life: 80
         });
         logBrawler("🦁 Simeonic Prime unleashes a towering 20-foot Solar Lion Roar!");
@@ -4822,7 +4823,7 @@
           xochitlFlight.active = true;
           xochitlFlight.state = 'ASCENT';
           xochitlFlight.x = leadX;
-          xochitlFlight.y = 175 - leadY;
+          xochitlFlight.y = (FLOOR_Y - 80) - leadY;
           xochitlFlight.timer = 0;
           xochitlFlight.diveAngle = 0;
           logBrawler("🔥 Xochitl ignites her Fiery Wings and rains aimed obsidian daggers onto enemies!");
@@ -4836,8 +4837,8 @@
 
       if (activeLead === "nullbyte") {
         playSound('zap');
-        computerDiscs.push({ id: nextProjId(), x: leadX + (attackDir * 35), y: 186 - leadY, vx: attackDir * 9.2, rot: 0, dmg: 3, life: 80, friendly: true });
-        computerDiscs.push({ id: nextProjId(), x: leadX + (attackDir * 35), y: 214 - leadY, vx: attackDir * 8.2, rot: 1.5, dmg: 3, life: 80, friendly: true });
+        computerDiscs.push({ id: nextProjId(), x: leadX + (attackDir * 35), y: (FLOOR_Y - 69) - leadY, vx: attackDir * 9.2, rot: 0, dmg: 3, life: 80, friendly: true });
+        computerDiscs.push({ id: nextProjId(), x: leadX + (attackDir * 35), y: (FLOOR_Y - 41) - leadY, vx: attackDir * 8.2, rot: 1.5, dmg: 3, life: 80, friendly: true });
         logBrawler("💾 Null-Byte launches a twin computer disc volley!");
         return;
       }
@@ -4845,7 +4846,7 @@
       if (activeLead === "marcus") {
         playSound('orb');
         plasmaOrbs.push({
-          id: nextProjId(), x: leadX + (attackDir * 35), y: 200 - leadY, vx: attackDir * 7.6, vy: 0,
+          id: nextProjId(), x: leadX + (attackDir * 35), y: (FLOOR_Y - 55) - leadY, vx: attackDir * 7.6, vy: 0,
           radius: 15, life: 88, color: "#38bdf8", vortex: true
         });
         logBrawler("🌀 Marcus Prime launches a spinning Juracán Bio-Electric Vortex!");
@@ -4855,7 +4856,7 @@
       playSound('orb');
       const orbColor = activeLead === "vipera" ? "#22c55e" : (activeLead === "dread" ? "#c084fc" : (activeLead === "magma" ? "#ef4444" : "#38bdf8"));
       plasmaOrbs.push({
-        id: nextProjId(), x: leadX + (attackDir * 35), y: 200 - leadY, vx: attackDir * 7.2, vy: 0,
+        id: nextProjId(), x: leadX + (attackDir * 35), y: (FLOOR_Y - 55) - leadY, vx: attackDir * 7.2, vy: 0,
         radius: 13, life: 85, color: orbColor
       });
     }
@@ -4910,10 +4911,10 @@
         screenShake = 22;
         trinityCharge = Math.max(0, trinityCharge - 18);
         const baseX = Math.max(70, Math.min(200, leadX));
-        const baseY = 175 - leadY;
+        const baseY = (FLOOR_Y - 80) - leadY;
         const target = getClosestTarget(leadX);
         const tx = target ? target.x + 25 : 430;
-        const ty = boss.active ? (205 + boss.y) : 205;
+        const ty = boss.active ? ((FLOOR_Y - 50) + boss.y) : (FLOOR_Y - 50);
 
         generateLightning(baseX + 55, baseY + 26, tx, ty - 14, 16);
         generateLightning(baseX + 55, baseY + 44, tx, ty + 14, 16);
@@ -4968,10 +4969,10 @@
       screenShake = 26;
 
       const baseX = Math.max(70, Math.min(200, leadX));
-      const baseY = 175 - leadY;
+      const baseY = (FLOOR_Y - 80) - leadY;
       const target = getClosestTarget(leadX);
       const tx = target ? target.x + 25 : 430;
-      const ty = boss.active ? (205 + boss.y) : 205;
+      const ty = boss.active ? ((FLOOR_Y - 50) + boss.y) : (FLOOR_Y - 50);
 
       lionRoars.push({
         id: nextProjId(), x: baseX + 65, y: baseY + 26, vx: 10.2,
@@ -4985,7 +4986,7 @@
         const drain = Math.max(20, Math.round(boss.maxHp * 0.24));
         boss.hp -= drain;
         boss.hitFlash = 14;
-        spawnFloatingText(boss.x + 30, 165, `-${drain} LION WAR!`, "#66fcf1");
+        spawnFloatingText(boss.x + 30, FLOOR_Y - 90, `-${drain} LION WAR!`, "#66fcf1");
         if (boss.hp <= 0) onBossDefeated();
       } else {
         enemies.forEach(e => {
@@ -5016,7 +5017,7 @@
         particles.push({
           type: "spark",
           x: leadX + (Math.random() - 0.5) * 140,
-          y: 120 + Math.random() * 120,
+          y: 110 + Math.random() * 115,
           vx: (Math.random() - 0.5) * 6,
           vy: -(Math.random() * 4 + 1.5),
           color: "#fde047",
@@ -5028,7 +5029,7 @@
       if (boss.active) {
         boss.hp -= 14;
         boss.hitFlash = 10;
-        spawnFloatingText(boss.x + 30, 175, "-14 CODEX BEAM", "#fde047");
+        spawnFloatingText(boss.x + 30, FLOOR_Y - 80, "-14 CODEX BEAM", "#fde047");
         updateHUD();
         if (boss.hp <= 0) onBossDefeated();
       } else {
@@ -5207,15 +5208,15 @@
       ctx.save();
       ctx.translate(10, 12);
       ctx.rotate(0.25 + chopper.spotSweep);
-      const beamGrad = ctx.createLinearGradient(0, 0, 0, 225);
+      const beamGrad = ctx.createLinearGradient(0, 0, 0, FLOOR_Y - 30);
       beamGrad.addColorStop(0, "rgba(254, 249, 195, 0.42)");
       beamGrad.addColorStop(0.55, "rgba(102, 252, 241, 0.14)");
       beamGrad.addColorStop(1, "rgba(102, 252, 241, 0)");
       ctx.fillStyle = beamGrad;
       ctx.beginPath();
       ctx.moveTo(0, 0);
-      ctx.lineTo(-34, 225);
-      ctx.lineTo(34, 225);
+      ctx.lineTo(-34, FLOOR_Y - 30);
+      ctx.lineTo(34, FLOOR_Y - 30);
       ctx.closePath();
       ctx.fill();
       ctx.restore();
@@ -5254,9 +5255,9 @@
 
     function drawOuroborosBigMachine(ctx, b) {
       const t = Date.now();
-      drawDropShadow(ctx, b.x + 48, 256, 56, 12, 0.78);
+      drawDropShadow(ctx, b.x + 48, FLOOR_Y + 1, 56, 12, 0.78);
       ctx.save();
-      ctx.translate(b.x, 152 + b.y);
+      ctx.translate(b.x, (FLOOR_Y - 103) + b.y);
       if (b.hitFlash > 0) {
         ctx.filter = "brightness(2.2)";
         b.hitFlash--;
@@ -5389,7 +5390,7 @@
     function drawVolumetricDrone(ctx, e) {
       if (combatStarted && !isPaused && !countdownState.active && snareFreezeTimer <= 0) e.rotorPhase += 0.85;
       const bobY = e.y + (snareFreezeTimer <= 0 ? Math.sin(Date.now() / 140 + e.x) * 4 : 0);
-      drawDropShadow(ctx, e.x + 18, 256, 16, 5, 0.45);
+      drawDropShadow(ctx, e.x + 18, FLOOR_Y + 1, 16, 5, 0.45);
 
       ctx.save();
       ctx.translate(e.x, bobY);
@@ -5421,7 +5422,7 @@
     function drawHumanoidEnforcer(ctx, e) {
       if (combatStarted && !isPaused && !countdownState.active && snareFreezeTimer <= 0) e.walkCycle += 0.08;
       const swing = Math.sin(e.walkCycle) * 6;
-      drawDropShadow(ctx, e.x + 13, 256, 16, 5, 0.5);
+      drawDropShadow(ctx, e.x + 13, FLOOR_Y + 1, 16, 5, 0.5);
 
       ctx.save();
       ctx.translate(e.x, e.y);
@@ -5458,7 +5459,7 @@
 
     function drawSeismicCrawler(ctx, e) {
       const treadShift = (combatStarted && !isPaused && !countdownState.active && snareFreezeTimer <= 0) ? (Date.now() / 40) % 8 : 0;
-      drawDropShadow(ctx, e.x + 18, 256, 20, 5, 0.55);
+      drawDropShadow(ctx, e.x + 18, FLOOR_Y + 1, 20, 5, 0.55);
 
       ctx.save();
       ctx.translate(e.x, e.y);
@@ -5485,43 +5486,43 @@
     function drawEnvironment(ctx) {
       if (activeZone === "detroit") {
         if (ASSETS.bg.complete && ASSETS.bg.naturalWidth > 0) {
-          ctx.drawImage(ASSETS.bg, (bgScrollOffset % 30) - 15, 0, LOGICAL_W + 30, LOGICAL_H);
+          ctx.drawImage(ASSETS.bg, (bgScrollOffset % 30) - 15, 0, LOGICAL_W + 30, FLOOR_Y);
         } else {
           ctx.fillStyle = "#090d16";
-          ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+          ctx.fillRect(0, 0, LOGICAL_W, FLOOR_Y);
         }
         const weather = STAGE_WEATHER[currentWave] || STAGE_WEATHER[1];
         ctx.fillStyle = weather.skyTint;
-        ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+        ctx.fillRect(0, 0, LOGICAL_W, FLOOR_Y);
         drawDetroitHelicopter(ctx);
       } else if (activeZone === "sahel" || activeZone === "sahel_rift") {
-        const sahelGrad = ctx.createLinearGradient(0, 0, 0, 255);
+        const sahelGrad = ctx.createLinearGradient(0, 0, 0, FLOOR_Y);
         sahelGrad.addColorStop(0, activeZone === "sahel_rift" ? "#120624" : "#19072b");
         sahelGrad.addColorStop(0.65, activeZone === "sahel_rift" ? "#3b0d38" : "#4c152b");
         sahelGrad.addColorStop(1, "#0d0b14");
         ctx.fillStyle = sahelGrad;
-        ctx.fillRect(0, 0, LOGICAL_W, 255);
+        ctx.fillRect(0, 0, LOGICAL_W, FLOOR_Y);
 
         ctx.fillStyle = "rgba(15, 23, 42, 0.55)";
         ctx.beginPath();
-        ctx.moveTo(0, 255);
-        ctx.quadraticCurveTo(140, 195, 290, 225);
-        ctx.quadraticCurveTo(430, 250, LOGICAL_W, 205);
-        ctx.lineTo(LOGICAL_W, 255);
+        ctx.moveTo(0, FLOOR_Y);
+        ctx.quadraticCurveTo(140, FLOOR_Y - 60, 290, FLOOR_Y - 30);
+        ctx.quadraticCurveTo(430, FLOOR_Y - 5, LOGICAL_W, FLOOR_Y - 50);
+        ctx.lineTo(LOGICAL_W, FLOOR_Y);
         ctx.closePath();
         ctx.fill();
       } else {
         ctx.fillStyle = "#2b1106";
-        ctx.fillRect(0, 0, LOGICAL_W, 255);
+        ctx.fillRect(0, 0, LOGICAL_W, FLOOR_Y);
       }
 
       ctx.fillStyle = "#080d18";
-      ctx.fillRect(0, 255, LOGICAL_W, LOGICAL_H - 255);
+      ctx.fillRect(0, FLOOR_Y, LOGICAL_W, LOGICAL_H - FLOOR_Y);
       ctx.strokeStyle = activeZone === "detroit" ? "#38bdf8" : "#f59e0b";
       ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.moveTo(0, 255);
-      ctx.lineTo(LOGICAL_W, 255);
+      ctx.moveTo(0, FLOOR_Y);
+      ctx.lineTo(LOGICAL_W, FLOOR_Y);
       ctx.stroke();
     }
 
@@ -5568,10 +5569,10 @@
       }
 
       const cx = leadX + 45;
-      const topY = Math.max(8, 42 + luettaState.yOffset);
+      const topY = Math.max(8, 36 + luettaState.yOffset);
 
       ctx.save();
-      const beamGrad = ctx.createLinearGradient(cx, topY, cx, 255);
+      const beamGrad = ctx.createLinearGradient(cx, topY, cx, FLOOR_Y);
       beamGrad.addColorStop(0, "rgba(254, 240, 138, 0.85)");
       beamGrad.addColorStop(0.5, "rgba(245, 158, 11, 0.42)");
       beamGrad.addColorStop(1, "rgba(245, 158, 11, 0.04)");
@@ -5579,8 +5580,8 @@
       ctx.beginPath();
       ctx.moveTo(cx - 22, topY + 25);
       ctx.lineTo(cx + 22, topY + 25);
-      ctx.lineTo(cx + 75, 255);
-      ctx.lineTo(cx - 75, 255);
+      ctx.lineTo(cx + 75, FLOOR_Y);
+      ctx.lineTo(cx - 75, FLOOR_Y);
       ctx.closePath();
       ctx.fill();
 
@@ -5670,7 +5671,7 @@
         { img: ASSETS.nenambi, x: baseX + 94, y: baseY }
       ];
       trio.forEach(p => {
-        drawDropShadow(ctx, p.x + 28, 256, 20, 6, 0.65);
+        drawDropShadow(ctx, p.x + 28, FLOOR_Y + 1, 20, 6, 0.65);
         drawAnimatedCharacter(ctx, p.img, p.x, p.y, 58, 76, true, "rgba(250, 204, 21, 0.28)", 1);
       });
 
@@ -5821,15 +5822,15 @@
           if (aiPartner.cooldown >= 135) {
             aiPartner.cooldown = 0;
             if (partnerRole === "xochitl") {
-              const aim = computeAimedVelocity(aiPartner.x + 36, 198, 9.2);
-              daggers.push({ id: nextProjId(), x: aiPartner.x + 36, y: 198, vx: aim.vx, vy: aim.vy, length: 18, width: 3.5, color: "#f97316" });
+              const aim = computeAimedVelocity(aiPartner.x + 36, FLOOR_Y - 57, 9.2);
+              daggers.push({ id: nextProjId(), x: aiPartner.x + 36, y: FLOOR_Y - 57, vx: aim.vx, vy: aim.vy, length: 18, width: 3.5, color: "#f97316" });
             } else if (partnerRole === "wakan") {
-              tsunamiWaves.push({ id: nextProjId(), x: aiPartner.x + 36, y: 244, vx: 7.8, width: 52, height: 38, life: 60 });
+              tsunamiWaves.push({ id: nextProjId(), x: aiPartner.x + 36, y: FLOOR_Y - 11, vx: 7.8, width: 52, height: 38, life: 60 });
             } else if (partnerRole === "nenambi") {
-              sonicRings.push({ id: nextProjId(), x: aiPartner.x + 36, y: 202, vx: 7.2, radius: 11, maxRadius: 30, life: 55 });
+              sonicRings.push({ id: nextProjId(), x: aiPartner.x + 36, y: FLOOR_Y - 53, vx: 7.2, radius: 11, maxRadius: 30, life: 55 });
             } else {
               plasmaOrbs.push({
-                id: nextProjId(), x: aiPartner.x + 42, y: 196, vx: 7.8, vy: 0,
+                id: nextProjId(), x: aiPartner.x + 42, y: FLOOR_Y - 59, vx: 7.8, vy: 0,
                 radius: 8, life: 70, color: "#fbbf24"
               });
             }
@@ -5846,8 +5847,8 @@
         ctx.restore();
       }
 
-      const drawLeadY = (175 - leadY) + Math.sin(walkCadence) * 3;
-      const drawAiY = 175 - aiPartner.y;
+      const drawLeadY = ((FLOOR_Y - 80) - leadY) + Math.sin(walkCadence) * 3;
+      const drawAiY = (FLOOR_Y - 76) - aiPartner.y;
       const wingWave = Math.sin(Date.now() / 160) * 0.14;
       const isVillainPlayer = brawlerMode === "versus" && versusPlayerSide === "villain";
 
@@ -5855,14 +5856,14 @@
         drawThreePrimesFormation(ctx, Math.max(70, Math.min(200, leadX)), drawLeadY);
       } else {
         if (!isVillainPlayer) {
-          drawDropShadow(ctx, aiPartner.x + 28, 256, 20, 6, 0.5);
+          drawDropShadow(ctx, aiPartner.x + 28, FLOOR_Y + 1, 20, 6, 0.5);
           const partnerRole = unlockedRoster.find(r => r !== activeLead) || "xochitl";
           const aiImg = ASSETS[partnerRole];
           if (partnerRole === "xochitl") drawFieryWings(ctx, aiPartner.x - 3, drawAiY - 2, 0, wingWave * 0.6);
           drawAnimatedCharacter(ctx, aiImg, aiPartner.x, drawAiY, 58, 76, false, "rgba(102, 252, 241, 0.24)", 1);
         }
 
-        drawDropShadow(ctx, leadX + 32, 256, 24, 7, 0.6);
+        drawDropShadow(ctx, leadX + 32, FLOOR_Y + 1, 24, 7, 0.6);
 
         if (xochitlFlight.active) {
           if (combatStarted && !isPaused && !countdownState.active) {
@@ -6124,7 +6125,7 @@
         ctx.fillRect(-dg.length / 2, -dg.width / 2, dg.length, dg.width);
         ctx.restore();
 
-        if (boss.active && Math.abs(dg.x - (boss.x + 35)) < 45 && Math.abs(dg.y - (205 + boss.y)) < 55) {
+        if (boss.active && Math.abs(dg.x - (boss.x + 35)) < 45 && Math.abs(dg.y - ((FLOOR_Y - 50) + boss.y)) < 55) {
           applyDamageToTarget(boss, 2, dg.color || "#f97316");
           daggers.splice(d, 1);
           continue;
@@ -6135,7 +6136,7 @@
           daggers.splice(d, 1);
           continue;
         }
-        if (dg.x < -30 || dg.x > LOGICAL_W + 30 || dg.y > 260) daggers.splice(d, 1);
+        if (dg.x < -30 || dg.x > LOGICAL_W + 30 || dg.y > FLOOR_Y + 5) daggers.splice(d, 1);
       }
 
       for (let lw = lavaWaves.length - 1; lw >= 0; lw--) {
@@ -6324,7 +6325,7 @@
           ctx.lineWidth = chronoSlowActive ? 2.5 : 1.5;
           ctx.setLineDash([6, 4]);
           ctx.beginPath();
-          ctx.arc(boss.x + 38, 210 + boss.y, 105, 0, Math.PI * 2);
+          ctx.arc(boss.x + 38, (FLOOR_Y - 45) + boss.y, 105, 0, Math.PI * 2);
           ctx.fill();
           ctx.stroke();
           ctx.setLineDash([]);
@@ -6347,10 +6348,11 @@
           drawOuroborosBigMachine(ctx, boss);
         } else {
           if (boss.type === "malakor") {
-            drawMalakorWeavingTendrils(ctx, boss.x, 165 + boss.y, bossTelegraph.active || boss.phase === 2);
+            drawMalakorWeavingTendrils(ctx, boss.x, (FLOOR_Y - 90) + boss.y, bossTelegraph.active || boss.phase === 2);
           }
           const bossImg = ASSETS[boss.spriteKey] || ASSETS.boss;
-          drawAnimatedCharacter(ctx, bossImg, boss.x, 165 + boss.y, 76, 90, false, boss.phase === 2 ? "rgba(239, 68, 68, 0.35)" : "rgba(102, 252, 241, 0.2)", 1);
+          drawDropShadow(ctx, boss.x + 38, FLOOR_Y + 1, 26, 7, 0.65);
+          drawAnimatedCharacter(ctx, bossImg, boss.x, (FLOOR_Y - 90) + boss.y, 76, 90, false, boss.phase === 2 ? "rgba(239, 68, 68, 0.35)" : "rgba(102, 252, 241, 0.2)", 1);
         }
         ctx.restore();
 
@@ -6360,13 +6362,13 @@
           ctx.fillStyle = "rgba(245, 158, 11, 0.16)";
           ctx.lineWidth = 3;
           ctx.beginPath();
-          ctx.arc(boss.x + 38, 210 + boss.y, 50, 0, Math.PI * 2);
+          ctx.arc(boss.x + 38, (FLOOR_Y - 45) + boss.y, 50, 0, Math.PI * 2);
           ctx.fill();
           ctx.stroke();
           ctx.restore();
         }
 
-        drawWaterSnareCage(ctx, boss.x + 8, 172 + boss.y);
+        drawWaterSnareCage(ctx, boss.x + 8, (FLOOR_Y - 83) + boss.y);
 
         if (bossTelegraph.active) {
           ctx.save();
@@ -6375,7 +6377,7 @@
           ctx.fillStyle = "#fef08a";
           ctx.shadowColor = "#ef4444";
           ctx.shadowBlur = 10;
-          ctx.fillText(bossTelegraph.label, boss.x + 38, 150 + boss.y);
+          ctx.fillText(bossTelegraph.label, boss.x + 38, (FLOOR_Y - 105) + boss.y);
           ctx.restore();
         }
       }
@@ -6386,8 +6388,8 @@
           cp.x += cp.vx;
           cp.y += cp.vy;
           cp.vy += 0.36;
-          if (cp.y > 246) {
-            cp.y = 246;
+          if (cp.y > FLOOR_Y - 9) {
+            cp.y = FLOOR_Y - 9;
             cp.vy *= -0.58;
             cp.vx *= 0.82;
           }
@@ -6442,7 +6444,7 @@
         ctx.save();
         ctx.fillStyle = sw.color || "#f97316";
         ctx.beginPath();
-        ctx.arc(sw.x, 250, sw.radius, 0, Math.PI * 2);
+        ctx.arc(sw.x, FLOOR_Y - 5, sw.radius, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
 
@@ -6516,7 +6518,7 @@
       for (let o = collectibleOrbs.length - 1; o >= 0; o--) {
         const orb = collectibleOrbs[o];
         if (combatStarted && !isPaused && !countdownState.active) {
-          orb.y = Math.min(238, orb.y + orb.vy);
+          orb.y = Math.min(FLOOR_Y - 17, orb.y + orb.vy);
           orb.vy += 0.15;
           orb.life--;
           if (orb.x > leadX + 28) orb.x -= 0.7;
