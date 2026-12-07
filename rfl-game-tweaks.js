@@ -4,8 +4,8 @@
   // =========================================================================
   // [SECTION 0] CORE CONFIG, SPRITES, WEAPONS, CAMPAIGN LOADER & SHARED STATE
   // =========================================================================
-  const TWEAKS_VERSION = "4.9.23-APACHE-HOLO-ORBS-BRAWLER-FEET";
-  const SPRITE_RETRY_TAG = "?v=20261207d";
+  const TWEAKS_VERSION = "4.9.24-PURSUIT-LOCK";
+  const SPRITE_RETRY_TAG = "?v=20261207e";
   const GAUNTLET_STORAGE_KEY = "rfl_weekend_gauntlet_v1";
   const LEGACY_WALLET_KEY = "rhodes_legacy_wallet";
   const SHARED_SAVE_KEY = "rfl_legacy_save_v1";
@@ -997,11 +997,12 @@
     const scored = allCanvases.map(function (c) {
       let score = 0;
       let el = c.parentElement;
-      for (let depth = 0; depth < 6 && el; depth++) {
+      for (let depth = 0; depth < 7 && el; depth++) {
         const txt = (el.innerText || "").toUpperCase();
-        if (txt.indexOf("STEER LEFT") !== -1 || txt.indexOf("STEER RIGHT") !== -1) score += 50;
+        if (txt.indexOf("STEER LEFT") !== -1 || txt.indexOf("STEER RIGHT") !== -1) score += 60;
+        if (txt.indexOf("BANK LEFT") !== -1 || txt.indexOf("BANK RIGHT") !== -1) score += 50;
         if (txt.indexOf("WOODWARD") !== -1 || txt.indexOf("FISHER FREEWAY") !== -1 || txt.indexOf("313") !== -1) score += 30;
-        if (txt.indexOf("WAKAN") !== -1 || txt.indexOf("ORBITAL RELAY") !== -1) score += 20;
+        if (txt.indexOf("WAKAN") !== -1 || txt.indexOf("ORBITAL RELAY") !== -1) score += 25;
         el = el.parentElement;
       }
       return { canvas: c, score: score, area: c.width * c.height };
