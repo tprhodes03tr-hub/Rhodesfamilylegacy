@@ -7,7 +7,8 @@
   const BRAWLER_DEPLOY_COST_PTS = 15000;
   const BRAWLER_DEPLOY_COST_ORE = 500;
   const SPRITE_SCALE_BOOST = 1.3;
-  const TWEAKS_CACHE_TAG = "4.9.26";
+  const TWEAKS_CACHE_TAG = "4.9.27";
+  const CAMPAIGNS_CACHE_TAG = "2.5";
 
   const GOLDEN_CLOCK_SPRITE_FILE = "1796235190972(9).png";
   const GOLDEN_CLOCK_COLS = 3;
@@ -98,161 +99,38 @@
 
   // --- FANNIE MAY & HER BROTHERS LEAD ROSTER (STRICTLY NO T.P. MITCHELL IN PORTAL 3) ---
   const FANNIE_FULL_ROSTER = [
-    {
-      name: "Fannie May",
-      outfit: "#db2777",
-      role: "Lead Explorer",
-      line: "Fannie May: 'Stay sharp, brothers—together we keep the Mitchell & Wright trail strong!'"
-    },
-    {
-      name: "Aaron",
-      outfit: "#2563eb",
-      role: "Keeper of Maps",
-      line: "Uncle Aaron: 'I've got the landmarks mapped out, sister—let's gather these supplies steady and true!'"
-    },
-    {
-      name: "James",
-      outfit: "#059669",
-      role: "Big Brother & Builder",
-      line: "Uncle James: 'I'll take the lead on the trail and help you carry the heavy timber, Fannie May!'"
-    },
-    {
-      name: "Johnny",
-      outfit: "#d97706",
-      role: "Swift Scout",
-      line: "Uncle Johnny: 'I'll scout ahead along the creek and gather every bundle for the homestead!'"
-    },
-    {
-      name: "William",
-      outfit: "#7c3aed",
-      role: "Steady Trail Brother",
-      line: "Uncle William: 'Right behind you, sister—when family works together, no chore is too big!'"
-    },
-    {
-      name: "Little Bit",
-      outfit: "#db2777",
-      role: "Sharp-Eyed Scout",
-      line: "Little Bit: 'Nothing gets past my eyes—I'll help spot every supply along the path!'"
-    },
-    {
-      name: "Bear",
-      outfit: "#0284c7",
-      role: "Trail Protector",
-      line: "Uncle Bear: 'I've got the heavy lifting covered—lead the way and we'll get the barn stocked!'"
-    }
+    { name: "Fannie May", outfit: "#db2777", role: "Lead Explorer", line: "Fannie May: 'Stay sharp, brothers—together we keep the Mitchell & Wright trail strong!'" },
+    { name: "Aaron", outfit: "#2563eb", role: "Keeper of Maps", line: "Uncle Aaron: 'I've got the landmarks mapped out, sister—let's gather these supplies steady and true!'" },
+    { name: "James", outfit: "#059669", role: "Big Brother & Builder", line: "Uncle James: 'I'll take the lead on the trail and help you carry the heavy timber, Fannie May!'" },
+    { name: "Johnny", outfit: "#d97706", role: "Swift Scout", line: "Uncle Johnny: 'I'll scout ahead along the creek and gather every bundle for the homestead!'" },
+    { name: "William", outfit: "#7c3aed", role: "Steady Trail Brother", line: "Uncle William: 'Right behind you, sister—when family works together, no chore is too big!'" },
+    { name: "Little Bit", outfit: "#db2777", role: "Sharp-Eyed Scout", line: "Little Bit: 'Nothing gets past my eyes—I'll help spot every supply along the path!'" },
+    { name: "Bear", outfit: "#0284c7", role: "Trail Protector", line: "Uncle Bear: 'I've got the heavy lifting covered—lead the way and we'll get the barn stocked!'" }
   ];
 
   // --- FULL YAZOO CITY FAMILY REUNION CAST (PATERNAL + MATERNAL LINES UNITED) ---
   const YAZOO_REUNION_ROSTER = [
-    {
-      name: "T.P. Mitchell",
-      type: "family",
-      outfit: "#1e3a8a",
-      story: "T.P. Mitchell: 'Welcome home to Yazoo City! Whether you came from Arkansas, Michigan, Ohio, or California, this soil holds our whole family record.'"
-    },
-    {
-      name: "Fannie May",
-      type: "family",
-      outfit: "#db2777",
-      story: "Fannie May: 'My silver Magic Button and Luetta's Golden Clock brought our cousins right back to Tom Mitchell's land!'"
-    },
-    {
-      name: "Luetta",
-      type: "clock",
-      sisterKey: "louetta",
-      outfit: "#f59e0b",
-      story: "Little Luetta: 'From Minnie Johnson to Patience Johnson—our Mississippi and Arkansas branches are one unbroken circle!'"
-    },
-    {
-      name: "Anais",
-      type: "clock",
-      sisterKey: "inez",
-      outfit: "#6366f1",
-      story: "Aunt Anais (Inez): 'Let's pitch in at Lucius Timberland and Fred Hatton's Forge so the homestead shines across every era!'"
-    },
-    {
-      name: "Tweet Marie",
-      type: "clock",
-      sisterKey: "marie",
-      outfit: "#ec4899",
-      story: "Aunt Tweet Marie: 'When cousins gather at Chapel Hill and Aunt Zelma's table, every generation learns where they come from!'"
-    },
-    {
-      name: "Aaron",
-      type: "family",
-      outfit: "#2563eb",
-      story: "Uncle Aaron: 'From the Wright & Johnson survey lines to Detroit and California—we never lose our bearings!'"
-    },
-    {
-      name: "James",
-      type: "family",
-      outfit: "#059669",
-      story: "Uncle James: 'Ready to haul timber, work the farmland, and help every cousin build up Yazoo City!'"
-    },
-    {
-      name: "Johnny",
-      type: "family",
-      outfit: "#d97706",
-      story: "Uncle Johnny: 'Scouting the bayous and trails—keeping our brothers and cousins linked strong!'"
-    },
-    {
-      name: "Little Bit",
-      type: "family",
-      outfit: "#db2777",
-      story: "Little Bit: 'Sharp eyes on every clue from Cane River to Yazoo City!'"
-    },
-    {
-      name: "William",
-      type: "family",
-      outfit: "#7c3aed",
-      story: "Uncle William: 'Standing steady with our brothers and sisters across every chapter!'"
-    },
-    {
-      name: "Bear",
-      type: "family",
-      outfit: "#0284c7",
-      story: "Uncle Bear: 'Heavy lifting for the homestead and barns—family holds each other steady!'"
-    }
+    { name: "T.P. Mitchell", type: "family", outfit: "#1e3a8a", story: "T.P. Mitchell: 'Welcome home to Yazoo City! Whether you came from Arkansas, Michigan, Ohio, or California, this soil holds our whole family record.'" },
+    { name: "Fannie May", type: "family", outfit: "#db2777", story: "Fannie May: 'My silver Magic Button and Luetta's Golden Clock brought our cousins right back to Tom Mitchell's land!'" },
+    { name: "Luetta", type: "clock", sisterKey: "louetta", outfit: "#f59e0b", story: "Little Luetta: 'From Minnie Johnson to Patience Johnson—our Mississippi and Arkansas branches are one unbroken circle!'" },
+    { name: "Anais", type: "clock", sisterKey: "inez", outfit: "#6366f1", story: "Aunt Anais (Inez): 'Let's pitch in at Lucius Timberland and Fred Hatton's Forge so the homestead shines across every era!'" },
+    { name: "Tweet Marie", type: "clock", sisterKey: "marie", outfit: "#ec4899", story: "Aunt Tweet Marie: 'When cousins gather at Chapel Hill and Aunt Zelma's table, every generation learns where they come from!'" },
+    { name: "Aaron", type: "family", outfit: "#2563eb", story: "Uncle Aaron: 'From the Wright & Johnson survey lines to Detroit and California—we never lose our bearings!'" },
+    { name: "James", type: "family", outfit: "#059669", story: "Uncle James: 'Ready to haul timber, work the farmland, and help every cousin build up Yazoo City!'" },
+    { name: "Johnny", type: "family", outfit: "#d97706", story: "Uncle Johnny: 'Scouting the bayous and trails—keeping our brothers and cousins linked strong!'" },
+    { name: "Little Bit", type: "family", outfit: "#db2777", story: "Little Bit: 'Sharp eyes on every clue from Cane River to Yazoo City!'" },
+    { name: "William", type: "family", outfit: "#7c3aed", story: "Uncle William: 'Standing steady with our brothers and sisters across every chapter!'" },
+    { name: "Bear", type: "family", outfit: "#0284c7", story: "Uncle Bear: 'Heavy lifting for the homestead and barns—family holds each other steady!'" }
   ];
 
   // --- ENDLESS SEVEN RIVERS & CROSSOVER CHALKBOARD LESSONS ---
   const SEVEN_RIVERS_CHALKBOARD_LESSONS = [
-    {
-      q: "Seven Rivers Loop: Marie Thérèse Coincoin & Dupré connect into which two family lines?",
-      correct: "Mitchell & Johnson",
-      wrong: "Only Europe",
-      tip: "Yes! Through close-knit Southern endogamy, Coincoin & Dupré loop into both the Mitchells and the Johnsons!"
-    },
-    {
-      q: "Cousin Kinship: Patience Johnson (Fannie May's line) is whose aunt in Little Luetta's line?",
-      correct: "Minnie Johnson",
-      wrong: "Queen Victoria",
-      tip: "Spot on! Patience Johnson is Minnie Johnson's aunt—linking Fannie May and Little Luetta as Mississippi cousins!"
-    },
-    {
-      q: "Seven Rivers Braid: Which sovereign lines braid together with Mack, Mitchell & Johnson?",
-      correct: "Colbert & McIntosh",
-      wrong: "Romanov",
-      tip: "That's right! The Colbert and McIntosh lines braid directly into the Mack, Mitchell, and Johnson streams!"
-    },
-    {
-      q: "Crossover Lore: What heirloom did Little Luetta & her sisters teach Fannie May to use?",
-      correct: "Magic Button",
-      wrong: "Laser Sword",
-      tip: "Yes! Luetta carries the Golden Clock and taught Fannie May how to activate her hand-beaten Silver Magic Button!"
-    },
-    {
-      q: "Migration Trail: Which state did Little Luetta's Thomas branch move to from Mississippi?",
-      correct: "Arkansas",
-      wrong: "Alaska",
-      tip: "Correct! Both branches started in Mississippi, with the Thomas line moving up into Pine Bluff, Arkansas!"
-    },
-    {
-      q: "Great Migration: Where did Yazoo City cousins carry the Mitchell, Wright & Line names?",
-      correct: "MI, OH & CA",
-      wrong: "Mars",
-      tip: "True history! Cousins carried the family legacy from Yazoo City into Michigan, Ohio, and California!"
-    }
+    { q: "Seven Rivers Loop: Marie Thérèse Coincoin & Dupré connect into which two family lines?", correct: "Mitchell & Johnson", wrong: "Only Europe", tip: "Yes! Through close-knit Southern endogamy, Coincoin & Dupré loop into both the Mitchells and the Johnsons!" },
+    { q: "Cousin Kinship: Patience Johnson (Fannie May's line) is whose aunt in Little Luetta's line?", correct: "Minnie Johnson", wrong: "Queen Victoria", tip: "Spot on! Patience Johnson is Minnie Johnson's aunt—linking Fannie May and Little Luetta as Mississippi cousins!" },
+    { q: "Seven Rivers Braid: Which sovereign lines braid together with Mack, Mitchell & Johnson?", correct: "Colbert & McIntosh", wrong: "Romanov", tip: "That's right! The Colbert and McIntosh lines braid directly into the Mack, Mitchell, and Johnson streams!" },
+    { q: "Crossover Lore: What heirloom did Little Luetta & her sisters teach Fannie May to use?", correct: "Magic Button", wrong: "Laser Sword", tip: "Yes! Luetta carries the Golden Clock and taught Fannie May how to activate her hand-beaten Silver Magic Button!" },
+    { q: "Migration Trail: Which state did Little Luetta's Thomas branch move to from Mississippi?", correct: "Arkansas", wrong: "Alaska", tip: "Correct! Both branches started in Mississippi, with the Thomas line moving up into Pine Bluff, Arkansas!" },
+    { q: "Great Migration: Where did Yazoo City cousins carry the Mitchell, Wright & Line names?", correct: "MI, OH & CA", wrong: "Mars", tip: "True history! Cousins carried the family legacy from Yazoo City into Michigan, Ohio, and California!" }
   ];
 
   const fannieBridgeState = {
@@ -292,100 +170,19 @@
 
   const OUROBOROS_SYNDICATE_BOSSES = {
     detroit: [
-      {
-        id: "magma_weaver",
-        name: "MAGMA-WEAVER",
-        title: "Ouroboros Tectonic Pyromancer",
-        threat: "Molten Grid Slag, Apache Gunships & Chase Cars",
-        hull: "#2b0902",
-        trim: "#f97316",
-        core: "#fde047",
-        banter: "Marcus Prime (313): 'Magma-Weaver just rolled onto Fisher Freeway with Apache gunships overhead—watch them molten lanes, cousin!'"
-      },
-      {
-        id: "apex_volt",
-        name: "APEX VOLT",
-        title: "Ouroboros High-Voltage Enforcer",
-        threat: "Twin Arc-Lightning Pursuit & Apache Air Support",
-        hull: "#0f172a",
-        trim: "#eab308",
-        core: "#38bdf8",
-        banter: "Wakan (Trench): 'Haha, Apex Volt thinks his cars and choppers can box in the '313? Light him up, cousin!'"
-      },
-      {
-        id: "dread_harmonic",
-        name: "DREAD HARMONIC",
-        title: "Ouroboros Sonic Disruptor",
-        threat: "Sub-Bass Shockwave & Gunship Spotlight Lock",
-        hull: "#1e0936",
-        trim: "#c084fc",
-        core: "#f43f5e",
-        banter: "Marcus Prime (313): 'Dread Harmonic is jamming the grid frequency—hold steady and counter!'"
-      }
+      { id: "magma_weaver", name: "MAGMA-WEAVER", title: "Ouroboros Tectonic Pyromancer", threat: "Molten Grid Slag, Apache Gunships & Chase Cars", hull: "#2b0902", trim: "#f97316", core: "#fde047", banter: "Marcus Prime (313): 'Magma-Weaver just rolled onto Fisher Freeway with Apache gunships overhead—watch them molten lanes, cousin!'" },
+      { id: "apex_volt", name: "APEX VOLT", title: "Ouroboros High-Voltage Enforcer", threat: "Twin Arc-Lightning Pursuit & Apache Air Support", hull: "#0f172a", trim: "#eab308", core: "#38bdf8", banter: "Wakan (Trench): 'Haha, Apex Volt thinks his cars and choppers can box in the '313? Light him up, cousin!'" },
+      { id: "dread_harmonic", name: "DREAD HARMONIC", title: "Ouroboros Sonic Disruptor", threat: "Sub-Bass Shockwave & Gunship Spotlight Lock", hull: "#1e0936", trim: "#c084fc", core: "#f43f5e", banter: "Marcus Prime (313): 'Dread Harmonic is jamming the grid frequency—hold steady and counter!'" }
     ],
     wakan: [
-      {
-        id: "dread_harmonic",
-        name: "DREAD HARMONIC",
-        title: "Ouroboros Abyssal Sonic Dreadnought",
-        threat: "Deep-Trench Sonar Pulse & Hull Resonance",
-        hull: "#1e0936",
-        trim: "#c084fc",
-        core: "#f43f5e",
-        banter: "Wakan (Trench): 'Dread Harmonic just dropped into the trench—ping sonar and lock torpedoes!'"
-      },
-      {
-        id: "null_byte",
-        name: "NULL-BYTE",
-        title: "Ouroboros Signal Saboteur Sub",
-        threat: "Sensor Scramble & Abyssal Drill Overclock",
-        hull: "#041e26",
-        trim: "#22d3ee",
-        core: "#fb7185",
-        banter: "Marcus Prime (313): 'Null-Byte is hijacking your trench relays, cousin—shut his rig down!'"
-      },
-      {
-        id: "magma_weaver",
-        name: "MAGMA-WEAVER",
-        title: "Ouroboros Thermal Vent Leviathan",
-        threat: "Magma Plume Eruption & Toxicity Spike",
-        hull: "#2b0902",
-        trim: "#f97316",
-        core: "#fde047",
-        banter: "Wakan (Trench): 'Magma-Weaver is superheating the trench floor—stay out of the vents!'"
-      }
+      { id: "dread_harmonic", name: "DREAD HARMONIC", title: "Ouroboros Abyssal Sonic Dreadnought", threat: "Deep-Trench Sonar Pulse & Hull Resonance", hull: "#1e0936", trim: "#c084fc", core: "#f43f5e", banter: "Wakan (Trench): 'Dread Harmonic just dropped into the trench—ping sonar and lock torpedoes!'" },
+      { id: "null_byte", name: "NULL-BYTE", title: "Ouroboros Signal Saboteur Sub", threat: "Sensor Scramble & Abyssal Drill Overclock", hull: "#041e26", trim: "#22d3ee", core: "#fb7185", banter: "Marcus Prime (313): 'Null-Byte is hijacking your trench relays, cousin—shut his rig down!'" },
+      { id: "magma_weaver", name: "MAGMA-WEAVER", title: "Ouroboros Thermal Vent Leviathan", threat: "Magma Plume Eruption & Toxicity Spike", hull: "#2b0902", trim: "#f97316", core: "#fde047", banter: "Wakan (Trench): 'Magma-Weaver is superheating the trench floor—stay out of the vents!'" }
     ],
     fleet: [
-      {
-        id: "chrono_lock",
-        name: "CHRONO-LOCK",
-        title: "Ouroboros Temporal Citadel Warden",
-        threat: "Chrono-Stasis Field & Relay Station Barrage",
-        hull: "#1c1917",
-        trim: "#eab308",
-        core: "#38bdf8",
-        banter: "Amina Zazzau (Orbit): 'Chrono-Lock's flagship is locking onto the relay—form unified aura with Mother Luetta and Xochitl!'"
-      },
-      {
-        id: "prism_ghost",
-        name: "PRISM-GHOST",
-        title: "Ouroboros Refractive Flagship",
-        threat: "Phase Mirage & Split-Beam Volleys",
-        hull: "#0f172a",
-        trim: "#e2e8f0",
-        core: "#38bdf8",
-        banter: "Xochitl (Orbit): 'Prism-Ghost is refracting off scanners—trigger Women's United Trinity Surge for the Bloodline Beam!'"
-      },
-      {
-        id: "dread_harmonic",
-        name: "DREAD HARMONIC",
-        title: "Ouroboros Orbital Siege Flagship",
-        threat: "Full-Fleet Harmonic Barrage & Drone Swarm",
-        hull: "#1e0936",
-        trim: "#c084fc",
-        core: "#f43f5e",
-        banter: "Mother Luetta (Comms): 'Dread Harmonic brought the full siege fleet—channel the United Women's Bloodline Beam!'"
-      }
+      { id: "chrono_lock", name: "CHRONO-LOCK", title: "Ouroboros Temporal Citadel Warden", threat: "Chrono-Stasis Field & Relay Station Barrage", hull: "#1c1917", trim: "#eab308", core: "#38bdf8", banter: "Amina Zazzau (Orbit): 'Chrono-Lock's flagship is locking onto the relay—unify our ships and fire the Women's Trinity Beam!'" },
+      { id: "prism_ghost", name: "PRISM-GHOST", title: "Ouroboros Refractive Flagship", threat: "Phase Mirage & Split-Beam Volleys", hull: "#0f172a", trim: "#e2e8f0", core: "#38bdf8", banter: "Xochitl (Orbit): 'Prism-Ghost is refracting off scanners—trigger Women's United Trinity Surge for the Bloodline Beam!'" },
+      { id: "dread_harmonic", name: "DREAD HARMONIC", title: "Ouroboros Orbital Siege Flagship", threat: "Full-Fleet Harmonic Barrage & Drone Swarm", hull: "#1e0936", trim: "#c084fc", core: "#f43f5e", banter: "Amina Zazzau (Orbit): 'Dread Harmonic brought the full siege fleet—channel the United Women's Bloodline Beam!'" }
     ]
   };
 
@@ -413,20 +210,6 @@
     cyber_cyan: { label: "Cyber Cyan", primary: "#082f49", trim: "#0ea5e9", glow: "#7dd3fc" },
     obsidian_stealth: { label: "Stealth Obsidian", primary: "#090d16", trim: "#64748b", glow: "#cbd5e1" }
   };
-
-  const SUIT_STYLES = [
-    { id: "tactical_striker", label: "Tactical Striker Suit", costPts: 0, costOre: 0 },
-    { id: "vanguard_titan", label: "Vanguard Heavy Plate", costPts: 12000, costOre: 400 },
-    { id: "sovereign_mantle", label: "Sovereign Resonance Mantle", costPts: 25000, costOre: 900 },
-    { id: "syndicate_wraith", label: "Syndicate Wraith Armor", costPts: 25000, costOre: 900 }
-  ];
-
-  const AURA_STYLES = [
-    { id: "none", label: "Standard Pulse", costPts: 0, costOre: 0 },
-    { id: "arc_lightning", label: "Bio-Electric Arc", costPts: 10000, costOre: 300 },
-    { id: "solar_lion", label: "Solar Lion Halo (Symbiote Prime)", costPts: 22000, costOre: 800 },
-    { id: "void_rift", label: "Rift Distortion Ring", costPts: 22000, costOre: 800 }
-  ];
 
   const POWER_STACKS = [
     "Electric Bolt + Marrow Globe Convergence",
@@ -523,6 +306,7 @@
     turboUntil: 0,
     sonarPulseUntil: 0,
     aegisUntil: 0,
+    fleetTrinityUntil: 0,
     lastShieldClickAt: 0,
     lastX: null,
     lastY: null,
@@ -545,7 +329,13 @@
       return;
     }
     const now = Date.now();
-    marcusShieldState.aegisUntil = Math.max(marcusShieldState.aegisUntil, now + 3600);
+    const dur = (options && typeof options.durationMs === "number") ? options.durationMs : 3600;
+    marcusShieldState.aegisUntil = Math.max(marcusShieldState.aegisUntil, now + dur);
+    marcusShieldState.fleetTrinityUntil = Math.max(marcusShieldState.fleetTrinityUntil, now + dur);
+
+    if (window.RFLCampaigns && typeof window.RFLCampaigns.triggerWomenTrinitySurge === "function") {
+      window.RFLCampaigns.triggerWomenTrinitySurge(dur);
+    }
     if (window.RFLGameTweaks) {
       if (typeof window.RFLGameTweaks.triggerCompanionSurge === "function") {
         window.RFLGameTweaks.triggerCompanionSurge("fleet");
@@ -553,8 +343,9 @@
         window.RFLGameTweaks.triggerTrinitySurge("fleet");
       }
     }
+    injectSlickBanterIntoWalkieBox("✦ WOMEN'S UNITED TRINITY SURGE! Three ships pulsating—Golden Tree & Double-Helix beam firing from middle ship!");
     try {
-      window.dispatchEvent(new CustomEvent("rfl:fleet3ShipSurgeTriggered", { detail: { startedAt: now, durationMs: 3600 } }));
+      window.dispatchEvent(new CustomEvent("rfl:fleet3ShipSurgeTriggered", { detail: { startedAt: now, durationMs: dur } }));
     } catch (e) {}
   }
 
@@ -1039,10 +830,6 @@
     banner._hideTimer = setTimeout(function () { banner.style.opacity = "0"; }, 4600);
   }
 
-  function showTrueSpriteUnlockBanner(sector, newTier) {
-    showSyndicateBossBanner(sector, { name: TRUE_SPRITE_LABELS[sector] || "TRUE HELIX CRAFT", title: "Tier " + newTier + "/6 Upgraded", threat: "Custom Helix Hull & Systems Active", trim: "#fbbf24", core: "#fde047" });
-  }
-
   function announceSyndicateBoss(sector, specificBossId) {
     const sec = sector || "detroit";
     const list = OUROBOROS_SYNDICATE_BOSSES[sec] || OUROBOROS_SYNDICATE_BOSSES.detroit;
@@ -1091,13 +878,28 @@
     marcusShieldState.lastShieldClickAt = now;
     const up = loadUpgrades();
     const tier = Math.min(6, Math.max(1, up.detroitTier || 1));
-    marcusShieldState.activeUntil = Math.max(marcusShieldState.activeUntil, now + (typeof customDurationMs === "number" ? customDurationMs : 3200 + tier * 350));
+    marcusShieldState.activeUntil = Math.max(marcusShieldState.activeUntil, now + (typeof customDurationMs === "number" ? customDurationMs : 4200 + tier * 350));
     marcusShieldState.shockwaveStartedAt = now;
-    if (window.RFLGameTweaks && typeof window.RFLGameTweaks.handleKineticShieldButton === "function") window.RFLGameTweaks.handleKineticShieldButton();
-    if (window.RFLCampaigns) {
-      window.RFLCampaigns.state.lisaShieldActive = true;
+
+    if (window.RFLCampaigns && typeof window.RFLCampaigns.activateKineticDome === "function") {
+      window.RFLCampaigns.activateKineticDome(5500);
+    }
+    if (window.RFLGameTweaks && typeof window.RFLGameTweaks.handleKineticShieldButton === "function") {
+      window.RFLGameTweaks.handleKineticShieldButton();
     }
     return { sector: "detroit", tier: tier, activeUntil: marcusShieldState.activeUntil };
+  }
+
+  function triggerCampaignFireVolley() {
+    const c = document.getElementById("runnerCanvas") || document.querySelector("canvas");
+    const w = (c && c.width) || 360;
+    const h = (c && c.height) || 260;
+    const px = typeof marcusShieldState.lastX === "number" ? marcusShieldState.lastX : w * 0.5;
+    const py = typeof marcusShieldState.lastY === "number" ? marcusShieldState.lastY : h * 0.76;
+
+    if (window.RFLCampaigns && typeof window.RFLCampaigns.fireKineticMissilesAndProjectiles === "function") {
+      window.RFLCampaigns.fireKineticMissilesAndProjectiles(px, py, w, h);
+    }
   }
 
   function isMarcusShieldActive() { return Date.now() < marcusShieldState.activeUntil; }
@@ -1108,13 +910,13 @@
     const waveElapsed = now - marcusShieldState.shockwaveStartedAt;
     const waveActive = waveElapsed >= 0 && waveElapsed <= marcusShieldState.shockwaveDurationMs;
     if (!active && !waveActive) return;
-    const domeRx = Math.max(drawW, drawH) * (0.64 + (Math.min(6, Math.max(1, tier || 1))) * 0.025);
+    const domeRx = Math.max(drawW, drawH) * (0.52 + (Math.min(6, Math.max(1, tier || 1))) * 0.02);
     const domeRy = domeRx * 0.94;
     ctx.save();
     if (active) {
       ctx.fillStyle = "rgba(56, 189, 248, 0.14)";
       ctx.strokeStyle = "rgba(125, 211, 252, 0.85)";
-      ctx.lineWidth = 2.2;
+      ctx.lineWidth = 2.0;
       ctx.beginPath();
       ctx.ellipse(x, y, domeRx, domeRy, 0, 0, Math.PI * 2);
       ctx.fill();
@@ -1123,9 +925,9 @@
     if (waveActive) {
       const progress = waveElapsed / marcusShieldState.shockwaveDurationMs;
       ctx.strokeStyle = "rgba(251, 191, 36, " + (1 - progress).toFixed(2) + ")";
-      ctx.lineWidth = 2.5;
+      ctx.lineWidth = 2.2;
       ctx.beginPath();
-      ctx.arc(x, y, domeRx * (1 + progress * 1.4), 0, Math.PI * 2);
+      ctx.arc(x, y, domeRx * (1 + progress * 1.2), 0, Math.PI * 2);
       ctx.stroke();
     }
     ctx.restore();
@@ -1141,9 +943,6 @@
 
       if (label.indexOf("3-ship surge") !== -1 || label.indexOf("companion surge") !== -1 || label.indexOf("matriarch surge") !== -1 || label.indexOf("bloodline beam") !== -1 || label.indexOf("women") !== -1) {
         if (!isBrawlerPageContext()) triggerFleet3ShipSurge();
-        if (window.RFLCampaigns && typeof window.RFLCampaigns.triggerAminaShipRescue === "function") {
-          window.RFLCampaigns.triggerAminaShipRescue();
-        }
       }
       if (label.indexOf("bank left") !== -1) nudgeFleetShipPosition(-0.085);
       if (label.indexOf("bank right") !== -1) nudgeFleetShipPosition(0.085);
@@ -1152,21 +951,18 @@
         else triggerFleet3ShipSurge();
       }
       if (label.indexOf("juracán vortex") !== -1 || label.indexOf("juracan vortex") !== -1) triggerJuracanVortexBuildup(1600);
-      if ((label.indexOf("shockwave") !== -1 || label.indexOf("shield") !== -1) && !target.dataset.rflTweaksHandled) {
+      if ((label.indexOf("shockwave") !== -1 || label.indexOf("shield") !== -1 || label.indexOf("dome") !== -1) && !target.dataset.rflTweaksHandled) {
         triggerMarcusShield();
+      }
+      if (label.indexOf("fire") !== -1 || label.indexOf("missile") !== -1 || label.indexOf("seeker") !== -1 || label.indexOf("volt") !== -1) {
+        triggerCampaignFireVolley();
       }
       if (label.indexOf("aegis") !== -1) marcusShieldState.aegisUntil = Math.max(marcusShieldState.aegisUntil, Date.now() + 3600);
       if (label.indexOf("turbo") !== -1 || label.indexOf("boost") !== -1) {
         triggerTurboBoost(1600);
-        if (window.RFLCampaigns && typeof window.RFLCampaigns.triggerCycleRescueWithLisaShield === "function") {
-          window.RFLCampaigns.triggerCycleRescueWithLisaShield();
-        }
       }
       if (label.indexOf("torpedo") !== -1 || label.indexOf("sonar") !== -1) {
         marcusShieldState.sonarPulseUntil = Math.max(marcusShieldState.sonarPulseUntil, Date.now() + 1800);
-        if (window.RFLCampaigns && typeof window.RFLCampaigns.triggerWakanWingmanSalvo === "function") {
-          window.RFLCampaigns.triggerWakanWingmanSalvo();
-        }
       }
     }, true);
   }
@@ -1337,9 +1133,7 @@
   SPRITE_ATLAS.drawGoldenClockSister = drawGoldenClockSister;
   window.RFLSprites = SPRITE_ATLAS;
 
-  // --- IN-FRAME CAMPAIGN LAYER & WOODWARD SIDE BUILDINGS / APACHES / HOLOGRAMS HOOK ---
-  // Wraps Games.html's `updateAndDrawComboHUD(ctx, canvasWidth)` so RFLCampaigns renders
-  // INSIDE the exact same animation frame right after the background/road and never gets wiped.
+  // --- IN-FRAME CAMPAIGN LAYER & CLEAN SECTOR RENDERING ---
   const campaignBridgeState = {
     hooked: false,
     buildingOffset: 0
@@ -1351,63 +1145,138 @@
     ctx.save();
 
     if (perspective === "side-scroll") {
-      const bWidth = 64;
-      for (let bx = -campaignBridgeState.buildingOffset; bx < width + bWidth; bx += 72) {
-        const idx = Math.floor((bx + campaignBridgeState.buildingOffset) / 72);
-        const bh = 58 + ((idx * 29) % 64);
+      const bWidth = 54;
+      for (let bx = -campaignBridgeState.buildingOffset; bx < width + bWidth; bx += 76) {
+        const idx = Math.floor((bx + campaignBridgeState.buildingOffset) / 76);
+        const bh = 48 + ((idx * 29) % 48);
         const by = height * 0.42 - bh;
-        ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
-        ctx.strokeStyle = "rgba(56, 189, 248, 0.48)";
+        ctx.fillStyle = "rgba(15, 23, 42, 0.92)";
+        ctx.strokeStyle = "rgba(56, 189, 248, 0.55)";
         ctx.lineWidth = 1.4;
         ctx.fillRect(bx, by, bWidth, bh);
         ctx.strokeRect(bx, by, bWidth, bh);
 
-        ctx.fillStyle = idx % 2 === 0 ? "rgba(250, 204, 21, 0.62)" : "rgba(56, 189, 248, 0.52)";
+        ctx.fillStyle = idx % 2 === 0 ? "rgba(250, 204, 21, 0.65)" : "rgba(56, 189, 248, 0.55)";
         for (let wy = by + 10; wy < by + bh - 10; wy += 14) {
-          ctx.fillRect(bx + 10, wy, 9, 6);
-          ctx.fillRect(bx + 27, wy, 9, 6);
-          ctx.fillRect(bx + 44, wy, 9, 6);
+          ctx.fillRect(bx + 10, wy, 8, 5);
+          ctx.fillRect(bx + 24, wy, 8, 5);
+          ctx.fillRect(bx + 38, wy, 8, 5);
         }
       }
     } else {
-      // Top-down Woodward Avenue flanking skyscrapers along left & right edges (0..112px and 488..600px)
-      const sideW = 112;
-      const blockH = 74;
-      const gap = 14;
+      const sideW = 54;
+      const roofH = 9;
+      const blockH = 66;
+      const gap = 28;
       const step = blockH + gap;
+
+      ctx.fillStyle = "#060b16";
+      ctx.fillRect(0, 0, sideW + 6, height);
+      ctx.fillRect(width - sideW - 6, 0, sideW + 6, height);
 
       for (let by = -step + (campaignBridgeState.buildingOffset % step); by < height + step; by += step) {
         const blockIdx = Math.floor((by + campaignBridgeState.buildingOffset) / step);
         const isGoldAccent = Math.abs(blockIdx) % 2 === 0;
+        const borderCol = isGoldAccent ? "rgba(245, 158, 11, 0.72)" : "rgba(56, 189, 248, 0.65)";
+        const winCol = isGoldAccent ? "rgba(253, 224, 71, 0.65)" : "rgba(102, 252, 241, 0.58)";
 
-        // Left Woodward building
-        ctx.fillStyle = "rgba(11, 17, 32, 0.94)";
-        ctx.strokeStyle = isGoldAccent ? "rgba(245, 158, 11, 0.65)" : "rgba(56, 189, 248, 0.55)";
-        ctx.lineWidth = 1.8;
-        ctx.fillRect(6, by, sideW, blockH);
-        ctx.strokeRect(6, by, sideW, blockH);
+        [4, width - sideW - 4].forEach(function (bx) {
+          ctx.fillStyle = "#1e293b";
+          ctx.strokeStyle = borderCol;
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(bx - 1, by + roofH);
+          ctx.lineTo(bx + sideW * 0.5, by);
+          ctx.lineTo(bx + sideW + 1, by + roofH);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
 
-        ctx.fillStyle = isGoldAccent ? "rgba(253, 224, 71, 0.55)" : "rgba(102, 252, 241, 0.48)";
-        ctx.fillRect(14, by + 12, sideW - 16, 7);
-        ctx.fillRect(14, by + 28, sideW - 16, 7);
-        ctx.fillRect(14, by + 44, sideW - 16, 7);
-        ctx.fillRect(14, by + 60, sideW - 16, 6);
+          ctx.fillStyle = "rgba(11, 17, 32, 0.96)";
+          ctx.strokeStyle = borderCol;
+          ctx.lineWidth = 1.6;
+          ctx.fillRect(bx, by + roofH, sideW, blockH - roofH);
+          ctx.strokeRect(bx, by + roofH, sideW, blockH - roofH);
 
-        // Right Woodward building
-        const rx = width - sideW - 6;
-        ctx.fillStyle = "rgba(11, 17, 32, 0.94)";
-        ctx.strokeStyle = !isGoldAccent ? "rgba(245, 158, 11, 0.65)" : "rgba(56, 189, 248, 0.55)";
-        ctx.lineWidth = 1.8;
-        ctx.fillRect(rx, by, sideW, blockH);
-        ctx.strokeRect(rx, by, sideW, blockH);
-
-        ctx.fillStyle = !isGoldAccent ? "rgba(253, 224, 71, 0.55)" : "rgba(102, 252, 241, 0.48)";
-        ctx.fillRect(rx + 8, by + 12, sideW - 16, 7);
-        ctx.fillRect(rx + 8, by + 28, sideW - 16, 7);
-        ctx.fillRect(rx + 8, by + 44, sideW - 16, 7);
-        ctx.fillRect(rx + 8, by + 60, sideW - 16, 6);
+          ctx.fillStyle = winCol;
+          for (let wy = by + roofH + 7; wy < by + blockH - 10; wy += 12) {
+            ctx.fillRect(bx + 7, wy, 9, 5);
+            ctx.fillRect(bx + 22, wy, 9, 5);
+            ctx.fillRect(bx + 37, wy, 9, 5);
+          }
+        });
       }
     }
+    ctx.restore();
+  }
+
+  function cleanWakanTrenchArtifacts(ctx, width, height) {
+    if (!ctx || !width || !height) return;
+    ctx.save();
+    ctx.fillStyle = "#04121c";
+    ctx.beginPath();
+    ctx.arc(width * 0.21, height * 0.72, 16, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function renderFleetTrinitySurgeOverlay(ctx, width, height, ships) {
+    const now = Date.now();
+    if (now >= marcusShieldState.fleetTrinityUntil) return;
+
+    const list = Array.isArray(ships) && ships.length >= 3
+      ? ships.slice(0, 3)
+      : [
+          { x: width * 0.34, y: height * 0.74 },
+          { x: width * 0.50, y: height * 0.72 },
+          { x: width * 0.66, y: height * 0.74 }
+        ];
+
+    const mid = list[1];
+    const pulse = 0.85 + 0.25 * Math.sin(now * 0.025);
+
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+
+    list.forEach(function (sh, idx) {
+      const r = (idx === 1 ? 26 : 21) * pulse;
+      const g = ctx.createRadialGradient(sh.x, sh.y, 3, sh.x, sh.y, r);
+      g.addColorStop(0, "rgba(254, 240, 138, 0.78)");
+      g.addColorStop(0.55, "rgba(251, 146, 60, 0.38)");
+      g.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(sh.x, sh.y, r, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    const x1 = mid.x;
+    const y1 = mid.y - 20;
+    const y2 = 22;
+    const steps = 24;
+    const phase = now * 0.018;
+
+    ctx.strokeStyle = "rgba(253, 224, 71, 0.95)";
+    ctx.lineWidth = 5.5 * pulse;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x1, y2);
+    ctx.stroke();
+
+    [-1, 1].forEach(function (strand) {
+      ctx.strokeStyle = strand > 0 ? "rgba(251, 146, 60, 0.95)" : "rgba(244, 114, 182, 0.95)";
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const by = y1 + (y2 - y1) * t;
+        const wave = Math.sin(t * Math.PI * 6 + phase) * 11 * strand * pulse;
+        if (i === 0) ctx.moveTo(x1 + wave, by);
+        else ctx.lineTo(x1 + wave, by);
+      }
+      ctx.stroke();
+    });
+
     ctx.restore();
   }
 
@@ -1439,18 +1308,27 @@
       if (m) cycleNum = Math.min(5, Math.max(1, parseInt(m[1], 10)));
     }
 
+    const px = typeof marcusShieldState.lastX === "number" ? marcusShieldState.lastX : w * 0.5;
+    const py = typeof marcusShieldState.lastY === "number" ? marcusShieldState.lastY : h * 0.72;
+    const shipList = [
+      { x: w * 0.34 + fleetTargetBankOffsetPx * 0.5, y: h * 0.74 },
+      { x: w * 0.50 + fleetTargetBankOffsetPx,       y: h * 0.72 },
+      { x: w * 0.66 + fleetTargetBankOffsetPx * 0.5, y: h * 0.74 }
+    ];
+
     if (sector === "detroit") {
       const persp = lapNum >= 11 ? "side-scroll" : "top-down";
       renderWoodwardSideBuildings(ctx, w, h, persp);
       if (typeof marcusShieldState.lastX === "number" && typeof marcusShieldState.lastY === "number") {
         drawMarcusShieldDome(ctx, marcusShieldState.lastX, marcusShieldState.lastY, 68, 102, loadUpgrades().detroitTier || 1);
       }
+    } else if (sector === "wakan") {
+      cleanWakanTrenchArtifacts(ctx, w, h);
+    } else if (sector === "fleet") {
+      renderFleetTrinitySurgeOverlay(ctx, w, h, shipList);
     }
 
     if (window.RFLCampaigns && typeof window.RFLCampaigns.updateAndRender === "function") {
-      const px = typeof marcusShieldState.lastX === "number" ? marcusShieldState.lastX : w * 0.5;
-      const py = typeof marcusShieldState.lastY === "number" ? marcusShieldState.lastY : h * 0.72;
-
       const opts = {
         sector: sector,
         lap: lapNum,
@@ -1458,15 +1336,7 @@
         cycle: cycleNum,
         playerRect: { x: px - 24, y: py - 24, w: 48, h: 48 }
       };
-
-      if (sector === "fleet") {
-        opts.shipPositions = [
-          { x: w * 0.34 + fleetTargetBankOffsetPx * 0.5, y: h * 0.74 },
-          { x: w * 0.50 + fleetTargetBankOffsetPx,       y: h * 0.72 },
-          { x: w * 0.66 + fleetTargetBankOffsetPx * 0.5, y: h * 0.74 }
-        ];
-      }
-
+      if (sector === "fleet") opts.shipPositions = shipList;
       window.RFLCampaigns.updateAndRender(ctx, opts);
     }
   }
@@ -1739,20 +1609,36 @@
     document.getElementById("rfl-bridge-close").onclick = function () { document.getElementById("rfl-bridge-modal").style.display = "none"; };
   }
 
+  function linkUnifiedModules() {
+    if (!window.RFLBridge) return;
+    if (window.RFLGameTweaks) {
+      window.RFLBridge.tweaks = window.RFLGameTweaks;
+      window.RFLGameTweaks.bridge = window.RFLBridge;
+      if (window.RFLCampaigns) {
+        window.RFLGameTweaks.campaigns = window.RFLCampaigns;
+      }
+    }
+    if (window.RFLCampaigns) {
+      window.RFLBridge.campaigns = window.RFLCampaigns;
+      window.RFLCampaigns.bridge = window.RFLBridge;
+      if (window.RFLGameTweaks) {
+        window.RFLCampaigns.tweaks = window.RFLGameTweaks;
+      }
+      installCampaignLayerHook();
+    }
+  }
+
   function loadExtensionScripts() {
     const parent = document.head || document.body || document.documentElement;
     if (!parent) return;
 
-    // 1. Load Game Tweaks (v4.9.26)
     if (!document.getElementById("rfl-game-tweaks-script")) {
       const s = document.createElement("script");
       s.id = "rfl-game-tweaks-script";
       s.src = getRootPrefix() + "rfl-game-tweaks.js?v=" + TWEAKS_CACHE_TAG;
       s.defer = true;
       s.onload = function () {
-        if (window.RFLGameTweaks && window.RFLBridge) {
-          window.RFLBridge.tweaks = window.RFLGameTweaks;
-        }
+        linkUnifiedModules();
       };
       s.onerror = function () {
         if (s.src.indexOf("../") !== -1) s.src = "./rfl-game-tweaks.js?v=" + TWEAKS_CACHE_TAG;
@@ -1760,22 +1646,21 @@
       parent.appendChild(s);
     }
 
-    // 2. Load Vanguard Campaigns & Deeper Lore (v2.2)
     if (!document.getElementById("rfl-vanguard-campaigns-script")) {
       const v = document.createElement("script");
       v.id = "rfl-vanguard-campaigns-script";
-      v.src = getRootPrefix() + "rfl-vanguard-campaigns.js?v=2.2";
+      v.src = getRootPrefix() + "rfl-vanguard-campaigns.js?v=" + CAMPAIGNS_CACHE_TAG;
       v.defer = true;
       v.onload = function () {
-        installCampaignLayerHook();
+        linkUnifiedModules();
       };
       v.onerror = function () {
-        if (v.src.indexOf("../") !== -1) v.src = "./rfl-vanguard-campaigns.js?v=2.2";
+        if (v.src.indexOf("../") !== -1) v.src = "./rfl-vanguard-campaigns.js?v=" + CAMPAIGNS_CACHE_TAG;
       };
       parent.appendChild(v);
-    } else if (window.RFLCampaigns) {
-      installCampaignLayerHook();
     }
+
+    linkUnifiedModules();
   }
 
   function bootBridgeEnhancements() {
@@ -1794,6 +1679,8 @@
     installDetroitAndShieldListeners();
     installCampaignLayerHook();
     loadExtensionScripts();
+    setTimeout(linkUnifiedModules, 500);
+    setTimeout(linkUnifiedModules, 1500);
   }
 
   if (document.readyState === "loading") {
@@ -1810,8 +1697,10 @@
 
   window.navigateHubRoute = navigateHubRoute;
   window.RFLBridge = {
-    version: "3.51.0",
+    version: "3.53.0",
     tweaks: window.RFLGameTweaks || null,
+    campaigns: window.RFLCampaigns || null,
+    linkModules: linkUnifiedModules,
     getRootPrefix: getRootPrefix,
     navigate: navigateHubRoute,
     syncWallet: syncBridgeWallet,
@@ -1829,6 +1718,7 @@
     mountBrawlerHook: mountBrawlerFighterBar,
     renderFighterPortrait: renderFighterPortraitCanvas,
     triggerShield: triggerMarcusShield,
+    triggerFireVolley: triggerCampaignFireVolley,
     triggerTurbo: triggerTurboBoost,
     triggerFleetSurge: triggerFleet3ShipSurge,
     triggerWomensTrinitySurge: triggerFleet3ShipSurge,
