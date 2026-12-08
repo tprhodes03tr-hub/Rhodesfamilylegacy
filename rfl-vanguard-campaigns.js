@@ -1,6 +1,6 @@
 /**
- * rfl-vanguard-campaigns.js (v2.33 - Road-Clamped Perspective Chase, Clean Detroit Edges,
- * Anchored Shield Dome, Responsive Yellow & Red Beacons)
+ * rfl-vanguard-campaigns.js (v2.34 - Full Road-Clamped Vehicle Sprites, Clean Top Horizon,
+ * Smooth Turbo Speed, Anchored Zokito Shield, Reliable Yellow & Red Beacons)
  */
 (function () {
   'use strict';
@@ -145,11 +145,11 @@
   };
 
   function getRoadBoundsAtY(y, width, height) {
-    const horizonY = height * 0.24;
+    const horizonY = height * 0.22;
     const t = Math.max(0, Math.min(1, (y - horizonY) / Math.max(1, height - horizonY)));
-    const leftEdge = (width * 0.34) * (1 - t) + (width * 0.08) * t;
-    const rightEdge = (width * 0.66) * (1 - t) + (width * 0.92) * t;
-    const scale = 0.50 + t * 0.95;
+    const leftEdge = (width * 0.35) * (1 - t) + (width * 0.08) * t;
+    const rightEdge = (width * 0.65) * (1 - t) + (width * 0.92) * t;
+    const scale = 0.55 + t * 0.90;
     return { left: leftEdge, right: rightEdge, t, scale };
   }
 
@@ -534,7 +534,7 @@
       else if (state.activeSector === 'wakan') state.nextWakanWarpAtMeters += interval;
       else state.nextFleetWarpAtMeters += interval;
 
-      const startY = isSideScroll ? py : height * 0.28;
+      const startY = isSideScroll ? py : height * 0.30;
       state.warpBeacon = {
         x: isSideScroll ? width + 24 : clampToRoadX(px, startY, width, height, 24),
         y: isSideScroll ? py : startY,
@@ -655,39 +655,35 @@
   }
 
   function drawPseudo3DWoodwardChaseScene(ctx, width, height, now) {
-    const horizonY = height * 0.24;
+    const horizonY = height * 0.22;
     const isBoosting = state.turboMultiplier > 1.25;
 
     ctx.save();
-    const skyGrad = ctx.createLinearGradient(0, 0, 0, horizonY);
-    skyGrad.addColorStop(0, '#040814');
-    skyGrad.addColorStop(1, isBoosting ? '#0f294a' : '#111b33');
-    ctx.fillStyle = skyGrad;
+    // Smooth dark frame & horizon backdrop with no harsh seam at top
+    ctx.fillStyle = '#070c18';
     ctx.fillRect(0, 0, width, horizonY);
 
-    // Detroit Skyline Silhouette along the horizon
     const skyShift = (state.roadScrollPx * 0.22) % 140;
-    ctx.fillStyle = '#0b1326';
+    ctx.fillStyle = '#0c162b';
     for (let x = -140 - skyShift; x < width + 140; x += 140) {
-      ctx.fillRect(x + 12, horizonY - 34, 24, 34);
-      ctx.fillRect(x + 16, horizonY - 42, 16, 8);
-      ctx.fillRect(x + 54, horizonY - 46, 30, 46);
-      ctx.fillRect(x + 48, horizonY - 28, 10, 28);
-      ctx.fillRect(x + 80, horizonY - 28, 10, 28);
+      ctx.fillRect(x + 12, horizonY - 26, 22, 26);
+      ctx.fillRect(x + 16, horizonY - 32, 14, 6);
+      ctx.fillRect(x + 54, horizonY - 36, 28, 36);
+      ctx.fillRect(x + 48, horizonY - 22, 9, 22);
+      ctx.fillRect(x + 81, horizonY - 22, 9, 22);
       ctx.fillStyle = isBoosting ? '#38bdf8' : '#facc15';
-      ctx.fillRect(x + 20, horizonY - 30, 3, 3);
-      ctx.fillRect(x + 62, horizonY - 36, 3, 3);
-      ctx.fillRect(x + 71, horizonY - 24, 3, 3);
-      ctx.fillStyle = '#0b1326';
+      ctx.fillRect(x + 20, horizonY - 22, 2.5, 2.5);
+      ctx.fillRect(x + 62, horizonY - 28, 2.5, 2.5);
+      ctx.fillRect(x + 71, horizonY - 18, 2.5, 2.5);
+      ctx.fillStyle = '#0c162b';
     }
 
-    const topLeft = width * 0.34;
-    const topRight = width * 0.66;
+    const topLeft = width * 0.35;
+    const topRight = width * 0.65;
     const botLeft = width * 0.08;
     const botRight = width * 0.92;
 
-    // Perspective road surface
-    ctx.fillStyle = '#0c1220';
+    ctx.fillStyle = '#0d1424';
     ctx.beginPath();
     ctx.moveTo(topLeft, horizonY);
     ctx.lineTo(topRight, horizonY);
@@ -696,7 +692,6 @@
     ctx.closePath();
     ctx.fill();
 
-    // Glowing neon curbs
     ctx.strokeStyle = isBoosting ? '#38bdf8' : '#f59e0b';
     ctx.lineWidth = isBoosting ? 2.8 : 2.0;
     ctx.beginPath();
@@ -706,7 +701,6 @@
     ctx.lineTo(botRight, height);
     ctx.stroke();
 
-    // Perspective lane dividers
     [-0.25, 0.25].forEach(function (offset) {
       for (let seg = 0; seg < 6; seg++) {
         const rawT = ((seg / 6) + (state.roadScrollPx % 60) / 60) % 1;
@@ -714,8 +708,8 @@
         const t2 = Math.min(1, Math.pow(rawT + 0.09, 1.45));
         const y1 = horizonY + (height - horizonY) * t1;
         const y2 = horizonY + (height - horizonY) * t2;
-        const c1 = width * 0.5 + offset * width * (0.32 + 0.84 * t1);
-        const c2 = width * 0.5 + offset * width * (0.32 + 0.84 * t2);
+        const c1 = width * 0.5 + offset * width * (0.30 + 0.84 * t1);
+        const c2 = width * 0.5 + offset * width * (0.30 + 0.84 * t2);
 
         ctx.strokeStyle = isBoosting ? 'rgba(125, 211, 252, 0.75)' : 'rgba(250, 204, 21, 0.52)';
         ctx.lineWidth = 1.2 + t2 * 2.2;
@@ -726,15 +720,15 @@
       }
     });
 
-    // Side buildings placed cleanly outside the curbs
-    for (let b = 0; b < 4; b++) {
-      const t = ((b / 4) + (state.roadScrollPx % 80) / 80) % 1;
+    // Side buildings kept cleanly outside curbs and below top bar
+    for (let b = 0; b < 3; b++) {
+      const t = ((b / 3) + (state.roadScrollPx % 80) / 80) % 1;
       const pT = Math.pow(t, 1.35);
-      const by = horizonY - 8 + (height - horizonY + 16) * pT;
+      const by = horizonY + 12 + (height - horizonY - 16) * pT;
       const curbL = topLeft * (1 - pT) + botLeft * pT;
       const curbR = topRight * (1 - pT) + botRight * pT;
-      const bw = Math.max(10, Math.min(28, curbL - 8));
-      const bh = 18 + pT * 28;
+      const bw = Math.max(10, Math.min(26, curbL - 8));
+      const bh = 16 + pT * 24;
 
       ctx.fillStyle = '#0f1a30';
       ctx.strokeStyle = '#334155';
@@ -742,7 +736,7 @@
       ctx.fillRect(Math.max(2, curbL - bw - 4), by - bh * 0.5, bw, bh);
       ctx.strokeRect(Math.max(2, curbL - bw - 4), by - bh * 0.5, bw, bh);
 
-      const rw = Math.max(10, Math.min(28, width - curbR - 8));
+      const rw = Math.max(10, Math.min(26, width - curbR - 8));
       ctx.fillRect(Math.min(width - rw - 2, curbR + 4), by - bh * 0.5, rw, bh);
       ctx.strokeRect(Math.min(width - rw - 2, curbR + 4), by - bh * 0.5, rw, bh);
     }
@@ -766,31 +760,23 @@
   function drawMarcus313Interceptor(ctx, px, py, now, isSideScroll, hasHostPlayer) {
     if (state.carWrecked) return;
     const carImg = getCarHelixSprite();
+    const bScale = isSideScroll ? CONFIG.detroit.sideScrollScale : getRoadBoundsAtY(py, ctx.canvas.width, ctx.canvas.height).scale * 1.15;
 
-    if (!isSideScroll && hasHostPlayer) {
-      ctx.save();
-      ctx.strokeStyle = 'rgba(250, 204, 21, 0.65)';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.arc(px, py, 14, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
-      return;
-    }
-
-    const scale = isSideScroll ? CONFIG.detroit.sideScrollScale : CONFIG.detroit.topDownScale;
     ctx.save();
     ctx.translate(px, py);
-    ctx.scale(scale, scale);
+    ctx.scale(bScale, bScale);
     if (isSideScroll) ctx.rotate(Math.PI / 2);
 
     if (isSpriteReady(carImg)) {
       drawSpriteFitted(ctx, carImg, 0, 0, 42, 54);
     } else {
       ctx.fillStyle = '#1e293b';
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 1.8;
       ctx.beginPath();
       ctx.roundRect(-13, -21, 26, 42, 6);
       ctx.fill();
+      ctx.stroke();
     }
     ctx.restore();
   }
@@ -912,7 +898,7 @@
       const kind = DETROIT_DISPATCH_TYPES[state.dispatchIndex % DETROIT_DISPATCH_TYPES.length];
       state.dispatchIndex += 1;
       const laneRatio = CONFIG.detroit.sideScrollLanes[2];
-      const startY = isSideScroll ? height * laneRatio : height * 0.52;
+      const startY = isSideScroll ? height * laneRatio : height * 0.54;
       const rawX = isSideScroll ? width * 0.58 : width * 0.56;
       state.cityDispatch = {
         kind,
@@ -1224,7 +1210,7 @@
       const r = Math.random();
       const type = r < 0.25 ? 'gold' : (r < 0.58 ? 'green' : 'blue');
       const laneRatio = CONFIG.detroit.sideScrollLanes[Math.floor(Math.random() * CONFIG.detroit.sideScrollLanes.length)];
-      const spawnY = isSideScroll ? height * laneRatio : height * 0.26;
+      const spawnY = isSideScroll ? height * laneRatio : height * 0.28;
       const rawX = isSideScroll ? width + 24 : width * (0.36 + Math.random() * 0.28);
       state.orbs.push({
         type,
@@ -1236,7 +1222,7 @@
 
     if (!state.nightCruiseMode && state.droidCars.length < 2 && Math.random() < 0.014) {
       const laneRatio = CONFIG.detroit.sideScrollLanes[Math.floor(Math.random() * CONFIG.detroit.sideScrollLanes.length)];
-      const spawnY = isSideScroll ? height * laneRatio : height * 0.26;
+      const spawnY = isSideScroll ? height * laneRatio : height * 0.28;
       const rawX = isSideScroll ? width + 54 : width * (0.36 + Math.random() * 0.28);
       state.droidCars.push({
         x: isSideScroll ? rawX : clampToRoadX(rawX, spawnY, width, height, 22),
@@ -2064,7 +2050,7 @@
   }
 
   window.RFLCampaigns = {
-    version: '2.33',
+    version: '2.34',
     config: CONFIG,
     state,
     updateAndRender,
