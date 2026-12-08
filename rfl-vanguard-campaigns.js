@@ -1,11 +1,8 @@
 /**
- * rfl-vanguard-campaigns.js (v2.40 - Neon Wet-Street Woodward Avenue Visual Overhaul:
- * - Styled after Video 2 (25069.mp4): Rain-mist night sky & distant skyline silhouettes,
- *   towering perspective Detroit skyscrapers with glowing cyan/magenta/gold neon signs,
- *   wet reflective asphalt with vertical neon reflections, double-yellow center & white
- *   lane dividers, and glowing circular warp gate ahead
- * - Preserves v2.39 countdown unstick guard, solo car start, threat-triggered Cycle +
- *   Zokito wingmen, Zokito rear-blast extraction, Wakand Trench, and Amina Zazzau Starfleet)
+ * rfl-vanguard-campaigns.js (v2.41 - 26691.jpg Corridor & Red-Edge Silhouette Look:
+ * Restores the deep midnight corridor with scrolling perspective red/crimson edge
+ * silhouettes along both angled borders while keeping center lanes clear, countdown
+ * unstick guard active, and all v2.40 Detroit/Wakand/Starfleet features intact)
  */
 (function () {
   'use strict';
@@ -205,10 +202,10 @@
   }
 
   function getRoadBoundsAtY(y, width, height) {
-    const horizonY = height * 0.25;
+    const horizonY = height * 0.22;
     const t = Math.max(0, Math.min(1, (y - horizonY) / Math.max(1, height - horizonY)));
-    const leftEdge = (width * 0.36) * (1 - t) + (width * 0.04) * t;
-    const rightEdge = (width * 0.64) * (1 - t) + (width * 0.96) * t;
+    const leftEdge = (width * 0.34) * (1 - t) + (width * 0.08) * t;
+    const rightEdge = (width * 0.66) * (1 - t) + (width * 0.92) * t;
     const scale = 0.72 + t * 1.18;
     return { left: leftEdge, right: rightEdge, t, scale };
   }
@@ -508,7 +505,7 @@
           vy: 0
         });
       } else {
-        const startY = sector === 'detroit' ? height * 0.27 : 22;
+        const startY = sector === 'detroit' ? height * 0.24 : 22;
         const b = sector === 'detroit'
           ? getRoadBoundsAtY(startY + 12, width, height)
           : { left: width * 0.16, right: width * 0.84 };
@@ -526,7 +523,7 @@
     for (let i = list.length - 1; i >= 0; i--) {
       const orb = list[i];
       if (sector === 'detroit' && !isHorizontal) {
-        const progress = Math.max(0, Math.min(1, (orb.y - height * 0.25) / Math.max(1, height * 0.75)));
+        const progress = Math.max(0, Math.min(1, (orb.y - height * 0.22) / Math.max(1, height * 0.78)));
         orb.y += orb.vy * (0.7 + progress * 1.1) * state.turboMultiplier;
         orb.x = clampToRoadX(orb.x, orb.y, width, height, 18);
       } else {
@@ -593,7 +590,7 @@
   }
 
   // ============================================================================
-  // 1. DETROIT '313: NEON WET-STREET WOODWARD AVENUE (VIDEO 2 STYLE)
+  // 1. DETROIT '313: 26691.jpg CORRIDOR & RED-EDGE SILHOUETTES
   // ============================================================================
 
   function detectActiveThreats(opts) {
@@ -694,176 +691,83 @@
     }
   }
 
-  function drawNeonDetroitSkyline(ctx, width, height, horizonY, now) {
+  function draw26691EdgeSilhouettes(ctx, width, height, horizonY) {
+    const scroll = state.roadScrollPx % 52;
     ctx.save();
 
-    // Rain-mist cyberpunk night sky gradient
-    const skyGrad = ctx.createLinearGradient(0, 0, 0, horizonY + 8);
-    skyGrad.addColorStop(0, '#040812');
-    skyGrad.addColorStop(0.55, '#0b172a');
-    skyGrad.addColorStop(1, '#162844');
-    ctx.fillStyle = skyGrad;
-    ctx.fillRect(0, 0, width, horizonY + 8);
-
-    // Subtle rain streaks & distant stars in upper night sky
-    ctx.strokeStyle = 'rgba(186, 230, 253, 0.16)';
-    ctx.lineWidth = 1;
-    for (let r = 0; r < 14; r++) {
-      const rx = ((r * 37 + now * 0.04) % width);
-      const ry = ((r * 19 + now * 0.25) % Math.max(12, horizonY - 4));
-      ctx.beginPath();
-      ctx.moveTo(rx, ry);
-      ctx.lineTo(rx - 2, ry + 7);
-      ctx.stroke();
-    }
-
-    // Distant Detroit downtown skyline silhouettes at vanishing horizon
-    const towers = [
-      { x: 0.28, w: 0.045, h: 0.55 },
-      { x: 0.33, w: 0.055, h: 0.78 },
-      { x: 0.39, w: 0.040, h: 0.48 },
-      { x: 0.44, w: 0.050, h: 0.68 },
-      { x: 0.50, w: 0.045, h: 0.72 },
-      { x: 0.55, w: 0.055, h: 0.62 },
-      { x: 0.61, w: 0.048, h: 0.80 },
-      { x: 0.67, w: 0.042, h: 0.52 }
-    ];
-    towers.forEach(function (tw, idx) {
-      const bx = width * tw.x;
-      const bw = width * tw.w;
-      const bh = horizonY * tw.h;
-      const by = horizonY - bh + 2;
-      ctx.fillStyle = idx % 2 === 0 ? '#071020' : '#0a162b';
-      ctx.fillRect(bx, by, bw, bh);
-      ctx.strokeStyle = idx % 2 === 0 ? 'rgba(56, 189, 248, 0.24)' : 'rgba(244, 114, 182, 0.22)';
-      ctx.lineWidth = 1;
-      ctx.strokeRect(bx, by, bw, bh);
-    });
-
-    // Horizon mist bloom
-    const mistGrad = ctx.createRadialGradient(width * 0.5, horizonY, 6, width * 0.5, horizonY, width * 0.42);
-    mistGrad.addColorStop(0, 'rgba(125, 211, 252, 0.34)');
-    mistGrad.addColorStop(0.55, 'rgba(56, 189, 248, 0.12)');
-    mistGrad.addColorStop(1, 'rgba(15, 23, 42, 0)');
-    ctx.fillStyle = mistGrad;
-    ctx.fillRect(0, horizonY * 0.3, width, horizonY * 0.8);
-
-    // Towering perspective city skyscrapers + neon billboards lining both sides of Woodward Ave
-    const scroll = state.roadScrollPx % 84;
-    const neonSigns = [
-      { bg: 'rgba(56, 189, 248, 0.35)', border: '#38bdf8' },
-      { bg: 'rgba(236, 72, 153, 0.35)', border: '#f472b6' },
-      { bg: 'rgba(245, 158, 11, 0.35)', border: '#fbbf24' },
-      { bg: 'rgba(168, 85, 247, 0.35)', border: '#c084fc' }
-    ];
-
-    for (let i = 0; i < 6; i++) {
-      const rawT = ((i / 6) + scroll / 84) % 1;
-      const t = Math.pow(rawT, 1.38);
-      const yBase = horizonY + (height - horizonY) * t;
-      const b = getRoadBoundsAtY(yBase, width, height);
-
-      const bldgW = 14 + t * 44;
-      const bldgH = 26 + t * 88;
-      const signSpec = neonSigns[(i + Math.floor(state.roadScrollPx / 84)) % neonSigns.length];
-
-      // Left skyscraper tower
-      const lx = Math.max(0, b.left - bldgW - 3);
-      const ly = Math.max(2, yBase - bldgH);
-      const leftGrad = ctx.createLinearGradient(lx, ly, lx + bldgW, yBase);
-      leftGrad.addColorStop(0, '#091224');
-      leftGrad.addColorStop(1, '#111f38');
-      ctx.fillStyle = leftGrad;
-      ctx.fillRect(lx, ly, bldgW, yBase - ly);
-      ctx.strokeStyle = 'rgba(56, 189, 248, 0.32)';
-      ctx.lineWidth = 1.1;
-      ctx.strokeRect(lx, ly, bldgW, yBase - ly);
-
-      // Glowing neon billboard panel on left building
-      if (bldgW > 18) {
-        const sw = bldgW * 0.56;
-        const sh = Math.max(8, (yBase - ly) * 0.34);
-        ctx.fillStyle = signSpec.bg;
-        ctx.fillRect(lx + bldgW * 0.22, ly + 6, sw, sh);
-        ctx.strokeStyle = signSpec.border;
-        ctx.lineWidth = 1.2;
-        ctx.strokeRect(lx + bldgW * 0.22, ly + 6, sw, sh);
-      }
-
-      // Right skyscraper tower
-      const rx = Math.min(width - bldgW, b.right + 3);
-      const ry = Math.max(2, yBase - bldgH * 0.96);
-      const rightGrad = ctx.createLinearGradient(rx, ry, rx + bldgW, yBase);
-      rightGrad.addColorStop(0, '#111f38');
-      rightGrad.addColorStop(1, '#091224');
-      ctx.fillStyle = rightGrad;
-      ctx.fillRect(rx, ry, bldgW, yBase - ry);
-      ctx.strokeStyle = 'rgba(244, 114, 182, 0.30)';
-      ctx.lineWidth = 1.1;
-      ctx.strokeRect(rx, ry, bldgW, yBase - ry);
-
-      // Glowing neon billboard panel on right building
-      if (bldgW > 18) {
-        const altSign = neonSigns[(i + 2) % neonSigns.length];
-        const sw = bldgW * 0.56;
-        const sh = Math.max(8, (yBase - ry) * 0.34);
-        ctx.fillStyle = altSign.bg;
-        ctx.fillRect(rx + bldgW * 0.22, ry + 6, sw, sh);
-        ctx.strokeStyle = altSign.border;
-        ctx.lineWidth = 1.2;
-        ctx.strokeRect(rx + bldgW * 0.22, ry + 6, sw, sh);
-      }
-    }
-
-    // Glowing blue-white circular warp gate dead ahead on horizon (matching Video 2 0:07-0:09)
-    const warpProgress = (state.detroitMeters % CONFIG.detroit.warpTriggerMeters) / CONFIG.detroit.warpTriggerMeters;
-    const gatePulse = 0.88 + 0.14 * Math.sin(now * 0.016);
-    const gateX = width * 0.5;
-    const gateY = horizonY - 2;
-    const gateR = (warpProgress > 0.65 ? (14 + (warpProgress - 0.65) * 44) : 13) * gatePulse;
-
-    const gateGlow = ctx.createRadialGradient(gateX, gateY, 2, gateX, gateY, gateR * 1.45);
-    gateGlow.addColorStop(0, 'rgba(240, 249, 255, 0.95)');
-    gateGlow.addColorStop(0.45, 'rgba(56, 189, 248, 0.72)');
-    gateGlow.addColorStop(0.8, 'rgba(14, 165, 233, 0.28)');
-    gateGlow.addColorStop(1, 'rgba(14, 165, 233, 0)');
-    ctx.fillStyle = gateGlow;
+    // Subtle golden tree aura & colored orbital dots near center horizon
+    const cx = width * 0.5;
+    const cy = horizonY + Math.min(48, (height - horizonY) * 0.24);
+    const aura = ctx.createRadialGradient(cx, cy, 4, cx, cy, 42);
+    aura.addColorStop(0, 'rgba(250, 204, 21, 0.22)');
+    aura.addColorStop(1, 'rgba(250, 204, 21, 0)');
+    ctx.fillStyle = aura;
     ctx.beginPath();
-    ctx.arc(gateX, gateY, gateR * 1.45, 0, Math.PI * 2);
+    ctx.arc(cx, cy, 42, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.strokeStyle = 'rgba(186, 230, 253, 0.85)';
-    ctx.lineWidth = 1.8;
-    ctx.beginPath();
-    ctx.arc(gateX, gateY, gateR * 0.78, 0, Math.PI * 2);
-    ctx.stroke();
+    const ringColors = ['#facc15', '#38bdf8', '#f472b6', '#22c55e', '#c084fc'];
+    for (let d = 0; d < 10; d++) {
+      const ang = (d / 10) * Math.PI * 2 + state.helixPhase * 0.25;
+      const dx = cx + Math.cos(ang) * 26;
+      const dy = cy + Math.sin(ang) * 18;
+      ctx.fillStyle = ringColors[d % ringColors.length];
+      ctx.beginPath();
+      ctx.arc(dx, dy, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Repeating red/crimson silhouette pods marching along both angled outer borders (26691.jpg look)
+    for (let i = 0; i < 8; i++) {
+      const rawT = ((i / 8) + scroll / 52) % 1;
+      const t = Math.pow(rawT, 1.32);
+      const y = horizonY + (height - horizonY) * t;
+      const b = getRoadBoundsAtY(y, width, height);
+      const podW = 10 + t * 22;
+      const podH = 14 + t * 28;
+      const alpha = 0.28 + t * 0.55;
+
+      // Left edge red silhouette
+      const lx = Math.max(2, b.left - podW * 0.65);
+      ctx.fillStyle = 'rgba(127, 29, 29, ' + alpha.toFixed(2) + ')';
+      ctx.strokeStyle = 'rgba(239, 68, 68, ' + Math.min(0.95, alpha + 0.15).toFixed(2) + ')';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.roundRect(lx, y - podH * 0.5, podW, podH, 5);
+      ctx.fill();
+      ctx.stroke();
+
+      // Right edge red silhouette
+      const rx = Math.min(width - podW - 2, b.right - podW * 0.35);
+      ctx.beginPath();
+      ctx.roundRect(rx, y - podH * 0.5, podW, podH, 5);
+      ctx.fill();
+      ctx.stroke();
+    }
 
     ctx.restore();
   }
 
   function drawCleanWoodwardStreet(ctx, width, height, now) {
-    const horizonY = height * 0.25;
+    const horizonY = height * 0.22;
     const isBoosting = state.turboMultiplier > 1.25;
-    const topLeft = width * 0.36;
-    const topRight = width * 0.64;
-    const botLeft = width * 0.04;
-    const botRight = width * 0.96;
+    const topLeft = width * 0.34;
+    const topRight = width * 0.66;
+    const botLeft = width * 0.08;
+    const botRight = width * 0.92;
 
     ctx.save();
 
-    // Draw dark rain-slicked base & neon Detroit corridor
-    ctx.fillStyle = '#070d19';
+    // Deep midnight backdrop matching 26691.jpg
+    const bgGrad = ctx.createLinearGradient(0, 0, 0, height);
+    bgGrad.addColorStop(0, '#040914');
+    bgGrad.addColorStop(0.5, '#081122');
+    bgGrad.addColorStop(1, '#050b16');
+    ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, width, height);
-    drawNeonDetroitSkyline(ctx, width, height, horizonY, now);
 
-    // Wet reflective asphalt gradient (brighter blue-slate sheen near horizon mist, deep wet charcoal foreground)
-    const roadGrad = ctx.createLinearGradient(0, horizonY, 0, height);
-    roadGrad.addColorStop(0, '#1e334d');
-    roadGrad.addColorStop(0.28, '#132033');
-    roadGrad.addColorStop(0.68, '#0c1422');
-    roadGrad.addColorStop(1, '#080e18');
-
-    ctx.fillStyle = roadGrad;
+    // Asphalt corridor polygon
+    ctx.fillStyle = '#0a1222';
     ctx.beginPath();
     ctx.moveTo(topLeft, horizonY);
     ctx.lineTo(topRight, horizonY);
@@ -872,69 +776,12 @@
     ctx.closePath();
     ctx.fill();
 
-    // Wet-street neon vertical shimmer reflections on left & right lanes (Video 2 look)
-    ctx.save();
-    ctx.beginPath();
-    ctx.moveTo(topLeft, horizonY);
-    ctx.lineTo(topRight, horizonY);
-    ctx.lineTo(botRight, height);
-    ctx.lineTo(botLeft, height);
-    ctx.closePath();
-    ctx.clip();
+    // Perspective red-edge silhouettes & center emblem glow
+    draw26691EdgeSilhouettes(ctx, width, height, horizonY);
 
-    const reflectionStrips = [
-      { ratio: -0.34, col: 'rgba(56, 189, 248, 0.14)' },
-      { ratio: -0.14, col: 'rgba(244, 114, 182, 0.10)' },
-      { ratio: 0.14,  col: 'rgba(250, 204, 21, 0.10)' },
-      { ratio: 0.34,  col: 'rgba(56, 189, 248, 0.14)' }
-    ];
-    reflectionStrips.forEach(function (st) {
-      const xTop = width * 0.5 + st.ratio * (topRight - topLeft);
-      const xBot = width * 0.5 + st.ratio * (botRight - botLeft);
-      ctx.strokeStyle = st.col;
-      ctx.lineWidth = 10;
-      ctx.beginPath();
-      ctx.moveTo(xTop, horizonY);
-      ctx.lineTo(xBot, height);
-      ctx.stroke();
-    });
-
-    // Double yellow center divider lines (matching Video 2 0:02-0:04)
-    [-0.016, 0.016].forEach(function (centerOff) {
-      ctx.strokeStyle = isBoosting ? 'rgba(125, 211, 252, 0.85)' : 'rgba(250, 204, 21, 0.75)';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.moveTo(width * (0.5 + centerOff * 0.4), horizonY);
-      ctx.lineTo(width * (0.5 + centerOff * 1.4), height);
-      ctx.stroke();
-    });
-
-    // Crisp white dashed lane dividers for 4-lane Woodward Avenue
-    [-0.25, 0.25].forEach(function (offset) {
-      for (let seg = 0; seg < 7; seg++) {
-        const rawT = ((seg / 7) + (state.roadScrollPx % 56) / 56) % 1;
-        const t1 = Math.pow(rawT, 1.45);
-        const t2 = Math.min(1, Math.pow(rawT + 0.08, 1.45));
-        const y1 = horizonY + (height - horizonY) * t1;
-        const y2 = horizonY + (height - horizonY) * t2;
-        const b1 = getRoadBoundsAtY(y1, width, height);
-        const b2 = getRoadBoundsAtY(y2, width, height);
-        const c1 = width * 0.5 + offset * (b1.right - b1.left);
-        const c2 = width * 0.5 + offset * (b2.right - b2.left);
-
-        ctx.strokeStyle = isBoosting ? 'rgba(186, 230, 253, 0.90)' : 'rgba(226, 232, 240, 0.72)';
-        ctx.lineWidth = 1.2 + t2 * 2.1;
-        ctx.beginPath();
-        ctx.moveTo(c1, y1);
-        ctx.lineTo(c2, y2);
-        ctx.stroke();
-      }
-    });
-    ctx.restore();
-
-    // Glowing cyan/gold street curbs
-    ctx.strokeStyle = isBoosting ? '#7dd3fc' : '#38bdf8';
-    ctx.lineWidth = isBoosting ? 2.8 : 2.1;
+    // Crisp gold road borders
+    ctx.strokeStyle = isBoosting ? '#38bdf8' : '#d97706';
+    ctx.lineWidth = isBoosting ? 2.6 : 1.9;
     ctx.beginPath();
     ctx.moveTo(topLeft, horizonY);
     ctx.lineTo(botLeft, height);
@@ -942,15 +789,37 @@
     ctx.lineTo(botRight, height);
     ctx.stroke();
 
+    // Lane dividers
+    [-0.25, 0.25].forEach(function (offset) {
+      for (let seg = 0; seg < 6; seg++) {
+        const rawT = ((seg / 6) + (state.roadScrollPx % 60) / 60) % 1;
+        const t1 = Math.pow(rawT, 1.45);
+        const t2 = Math.min(1, Math.pow(rawT + 0.09, 1.45));
+        const y1 = horizonY + (height - horizonY) * t1;
+        const y2 = horizonY + (height - horizonY) * t2;
+        const b1 = getRoadBoundsAtY(y1, width, height);
+        const b2 = getRoadBoundsAtY(y2, width, height);
+        const c1 = width * 0.5 + offset * (b1.right - b1.left);
+        const c2 = width * 0.5 + offset * (b2.right - b2.left);
+
+        ctx.strokeStyle = isBoosting ? 'rgba(125, 211, 252, 0.78)' : 'rgba(250, 204, 21, 0.45)';
+        ctx.lineWidth = 1.1 + t2 * 2.0;
+        ctx.beginPath();
+        ctx.moveTo(c1, y1);
+        ctx.lineTo(c2, y2);
+        ctx.stroke();
+      }
+    });
+
     if (isBoosting) {
-      ctx.strokeStyle = 'rgba(125, 211, 252, 0.55)';
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
       ctx.lineWidth = 2;
-      for (let s = 0; s < 12; s++) {
-        const sx = s < 6 ? 6 + s * 8 : width - 6 - (s - 6) * 8;
-        const sy = ((now * 0.72 + s * 43) % height);
+      for (let s = 0; s < 10; s++) {
+        const sx = s < 5 ? 6 + s * 8 : width - 6 - (s - 5) * 8;
+        const sy = ((now * 0.65 + s * 47) % height);
         ctx.beginPath();
         ctx.moveTo(sx, sy);
-        ctx.lineTo(sx, Math.min(height, sy + 30));
+        ctx.lineTo(sx, Math.min(height, sy + 28));
         ctx.stroke();
       }
     }
@@ -1084,7 +953,7 @@
   function renderWingmenAndFireSupport(ctx, width, height, px, py, isSideScroll, now) {
     if (!state.threatsActive) return;
 
-    const horizonY = isSideScroll ? height * CONFIG.detroit.bridgeRoadTopRatio : height * 0.25;
+    const horizonY = isSideScroll ? height * CONFIG.detroit.bridgeRoadTopRatio : height * 0.22;
     const b = getRoadBoundsAtY(py, width, height);
     const wingScale = isSideScroll ? 1.15 : Math.max(0.62, b.scale * 0.88);
     const detroitTier = getSectorTier('detroit');
@@ -1140,8 +1009,8 @@
     const firingActive = now < state.playerShotUntil || (now % 1600 < 220);
     if (firingActive) {
       ctx.save();
-      ctx.strokeStyle = 'rgba(56, 189, 248, 0.92)';
-      ctx.lineWidth = 2.6;
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.88)';
+      ctx.lineWidth = 2.4;
       ctx.beginPath();
       if (isSideScroll) {
         ctx.moveTo(px + 22, py - 6);
@@ -1149,11 +1018,10 @@
         ctx.moveTo(cycleX + 18, cycleY);
         ctx.lineTo(width - 28, cycleY);
       } else {
-        // Cross-converging shoulder Volt Beams (Video 2 0:05 style)
-        ctx.moveTo(px - 12, py - 20);
-        ctx.lineTo(width * 0.5 + 10, horizonY + 18);
-        ctx.moveTo(px + 12, py - 20);
-        ctx.lineTo(width * 0.5 - 10, horizonY + 18);
+        ctx.moveTo(px - 10, py - 24);
+        ctx.lineTo(width * 0.5 - 12, horizonY + 14);
+        ctx.moveTo(px + 10, py - 24);
+        ctx.lineTo(width * 0.5 + 12, horizonY + 14);
         ctx.moveTo(zokitoX, zokitoY - 18);
         ctx.lineTo(zokitoX, horizonY + 18);
       }
@@ -1767,7 +1635,7 @@
   }
 
   window.RFLCampaigns = {
-    version: '2.40',
+    version: '2.41',
     config: CONFIG,
     state,
     updateAndRender,
