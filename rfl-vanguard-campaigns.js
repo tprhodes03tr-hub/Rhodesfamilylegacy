@@ -1,7 +1,7 @@
 /**
- * rfl-vanguard-campaigns.js (v2.36 - Step 1 Clean Layout Pass:
- * Clean Woodward Street & Expanded Bridge Freeway, Proportioned Chassis,
- * Anchored Shield Dome, Smooth Turbo Speed Feel)
+ * rfl-vanguard-campaigns.js (v2.37 - Marcus Prime 313 Grid Upgrades:
+ * Solo Car Start, Threat-Triggered Wingmen & Fire Support, Showcased Scale &
+ * Grounded Contact Shadows, Perspective City/Warp Gate, Zokito Rescue & Rear Detonation)
  */
 (function () {
   'use strict';
@@ -20,8 +20,10 @@
       bridgeHorizonRatio: 0.20,
       bridgeRoadTopRatio: 0.26,
       bridgeRoadBotRatio: 0.96,
-      topDownScale: 1.95,
-      sideScrollScale: 2.25
+      topDownScale: 1.62,
+      sideScrollScale: 1.95,
+      carBaselineYRatio: 0.72,
+      warpTriggerMeters: 650
     },
     wakan: {
       totalWaves: 15,
@@ -68,14 +70,30 @@
     currentCarY: null,
     carWrecked: false,
     preferredRig: 'car',
+    rescueMountType: 'zokito', // 'zokito' or 'cycle' during rescue extraction
     nightCruiseMode: false,
     radioAudioCtx: null,
     radioTimer: null,
+
+    // Squad & rescue state
+    threatsActive: false,
+    squadDeployedAt: 0,
+    lastWingmanShotAt: 0,
+    playerShotUntil: 0,
+    rearDetonationActive: false,
+    rearDetonationStartAt: 0,
+    rearDetonationX: null,
+    rearDetonationY: null,
 
     ridingMotorcycleUntil: 0,
     zokitoRescueGraceUntil: 0,
     lastZokitoRescueAt: 0,
     lastHullValue: 100,
+
+    // Touch swipe tracking
+    swipeStartX: null,
+    swipeStartY: null,
+    swipeHandled: false,
 
     wakanWave: 1,
     wakanDepthMeters: 200,
@@ -110,8 +128,8 @@
   function getRoadBoundsAtY(y, width, height) {
     const horizonY = height * 0.22;
     const t = Math.max(0, Math.min(1, (y - horizonY) / Math.max(1, height - horizonY)));
-    const leftEdge = (width * 0.34) * (1 - t) + (width * 0.06) * t;
-    const rightEdge = (width * 0.66) * (1 - t) + (width * 0.94) * t;
+    const leftEdge = (width * 0.34) * (1 - t) + (width * 0.05) * t;
+    const rightEdge = (width * 0.66) * (1 - t) + (width * 0.95) * t;
     const scale = 0.72 + t * 1.18;
     return { left: leftEdge, right: rightEdge, t, scale };
   }
@@ -170,12 +188,14 @@
   function triggerTurboBoost(durationMs) {
     state.turboUntil = Math.max(state.turboUntil, Date.now() + (durationMs || 1800));
     state.turboMultiplier = 2.45;
+    state.playerShotUntil = Math.max(state.playerShotUntil, Date.now() + 900);
     const c = document.getElementById('runnerCanvas') || document.querySelector('canvas');
-    addPopup(((c && c.width) || 360) * 0.5, ((c && c.height) || 260) * 0.52, '⚡ SUPERSONIC TURBO!', '#38bdf8');
+    addPopup(((c && c.width) || 360) * 0.5, ((c && c.height) || 260) * 0.48, '⚡ SUPERSONIC TURBO!', '#38bdf8');
   }
 
   function activateKineticDome(durationMs) {
     state.domeUntil = Math.max(state.domeUntil, Date.now() + (durationMs || 5500));
+    state.playerShotUntil = Math.max(state.playerShotUntil, Date.now() + 1000);
   }
 
   function setSideScrollLane(idx) {
@@ -359,12 +379,29 @@
   }
 
   // ============================================================================
-  // 1. DETROIT '313: CLEAN STREET & EXPANDED BRIDGE FREEWAY
+  // 1. DETROIT '313: CLEAN STREET, WINGMEN, RESCUE & WARP GATE
   // ============================================================================
+
+  function detectActiveThreats(opts) {
+    const o = opts || {};
+    if (typeof o.hasThreats === 'boolean') return o.hasThreats;
+    if (typeof o.threatCount === 'number') return o.threatCount > 0;
+    if (Array.isArray(o.enemies)) return o.enemies.length > 0;
+    if (typeof o.pursuitLeft === 'number') return o.pursuitLeft > 0;
+
+    // Fallback check on visible pursuit counter if provided in page text
+    try {
+      const txt = document.body ? document.body.innerText || '' : '';
+      const m = txt.match(/Pursuit\s*Left:\s*(\d+)/i);
+      if (m) return parseInt(m[1], 10) > 0;
+    } catch (_) {}
+    return false;
+  }
 
   function resolveLiveCarPosition(width, height, playerRect) {
     const isSide = state.perspective === 'side-scroll';
-    const targetY = isSide ? height * state.sideScrollLaneYRatio : height * 0.78;
+    const baseY = height * CONFIG.detroit.carBaselineYRatio;
+    const targetY = isSide ? height * state.sideScrollLaneYRatio : baseY;
     let px = typeof state.currentCarX === 'number' ? state.currentCarX : (isSide ? width * 0.26 : width * 0.5);
     let py = typeof state.currentCarY === 'number' ? state.currentCarY : targetY;
 
@@ -377,8 +414,9 @@
       py += (targetY - py) * 0.35;
       if (Math.abs(targetY - py) < 0.6) py = targetY;
     } else {
-      py = height * 0.78;
-      px = clampToRoadX(px, py, width, height, 26);
+      py += (baseY - py) * 0.35;
+      if (Math.abs(baseY - py) < 0.6) py = baseY;
+      px = clampToRoadX(px, py, width, height, 28);
     }
 
     state.currentCarX = px;
@@ -390,17 +428,29 @@
     return now < state.ridingMotorcycleUntil || now < state.zokitoRescueGraceUntil;
   }
 
-  function triggerZokitoRescueAssist(px, py, now) {
-    if (now - state.lastZokitoRescueAt < 5000) return;
-    state.lastZokitoRescueAt = now;
-    state.zokitoRescueGraceUntil = now + 5000;
-    state.domeUntil = Math.max(state.domeUntil, now + 5000);
-    applyHullHeal(18);
-    addSparks(px, py, '#38bdf8', 14);
-    addPopup(px, py - 18, 'ZOKITO RESCUE + SHIELD!', '#38bdf8');
+  function launchRearCarDetonation(px, py, width, height, now) {
+    state.rearDetonationActive = true;
+    state.rearDetonationStartAt = now;
+    state.rearDetonationX = clampToRoadX(px, Math.min(height * 0.90, py + 26), width, height, 24);
+    state.rearDetonationY = Math.min(height * 0.90, py + 24);
+    addSparks(state.rearDetonationX, state.rearDetonationY, '#fb923c', 22);
+    addSparks(state.rearDetonationX, state.rearDetonationY, '#38bdf8', 14);
+    addPopup(state.rearDetonationX, state.rearDetonationY - 14, '💥 313 REAR BLAST — DROIDS WIPED!', '#fb923c');
+    awardPoints(200, 10);
   }
 
-  function checkCarBlowUpAndMotorcyclePickup(now) {
+  function triggerZokitoRescueAssist(px, py, width, height, now) {
+    if (now - state.lastZokitoRescueAt < 5000) return;
+    state.lastZokitoRescueAt = now;
+    state.zokitoRescueGraceUntil = now + 6000;
+    state.domeUntil = Math.max(state.domeUntil, now + 6000);
+    state.rescueMountType = state.preferredRig === 'cycle' ? 'cycle' : 'zokito';
+    applyHullHeal(22);
+    launchRearCarDetonation(px, py, width, height, now);
+    addPopup(px, py - 24, '🚀 ZOKITO RESCUE PICKUP!', '#38bdf8');
+  }
+
+  function checkCarBlowUpAndMotorcyclePickup(px, py, width, height, now) {
     if (state.activeSector !== 'detroit') return;
     const bodyTxt = document.body ? document.body.innerText || '' : '';
     const hullMatch = bodyTxt.match(/Hull:\s*(\d+)%/i);
@@ -408,20 +458,72 @@
     const wrecked = bodyTxt.toUpperCase().indexOf('INTERCEPTOR DESTROYED') !== -1 || (hullNow !== null && hullNow <= 0);
 
     if (wrecked) {
+      if (!state.carWrecked) {
+        launchRearCarDetonation(px, py, width, height, now);
+        addPopup(px, py - 22, '🚀 ZOKITO EXTRACTION — SWITCHING RIG!', '#facc15');
+      }
       state.carWrecked = true;
-      state.domeUntil = Math.max(state.domeUntil, now + 5500);
+      state.domeUntil = Math.max(state.domeUntil, now + 6000);
       if (now >= state.ridingMotorcycleUntil) {
         state.ridingMotorcycleUntil = now + 15000;
-        addPopup(state.currentCarX || 180, (state.currentCarY || 200) - 16, '🏍 ZOKITO RESCUE RIG!', '#38bdf8');
+        state.rescueMountType = state.preferredRig === 'cycle' ? 'cycle' : 'zokito';
       }
       state.lastHullValue = 0;
     } else if (hullNow !== null && hullNow > 0) {
       if (hullNow <= 15 && state.lastHullValue > 15) {
-        triggerZokitoRescueAssist(state.currentCarX || 180, state.currentCarY || 200, now);
+        triggerZokitoRescueAssist(px, py, width, height, now);
       }
-      if (state.carWrecked && state.lastHullValue === 0) state.carWrecked = false;
+      if (state.carWrecked && state.lastHullValue === 0) {
+        state.carWrecked = false;
+        state.rearDetonationActive = false;
+      }
       state.lastHullValue = hullNow;
     }
+  }
+
+  function drawRecedingCityCorridor(ctx, width, height, horizonY, now) {
+    const scroll = state.roadScrollPx % 70;
+    ctx.save();
+    for (let i = 0; i < 6; i++) {
+      const rawT = ((i / 6) + scroll / 70) % 1;
+      const t = Math.pow(rawT, 1.35);
+      const yTop = horizonY * 0.35 + (height - horizonY * 0.35) * t;
+      const b = getRoadBoundsAtY(Math.max(horizonY, yTop), width, height);
+      const towerW = Math.max(8, (10 + t * 24));
+      const towerH = Math.max(14, (22 + t * 56));
+
+      // Left city block
+      const lx = Math.max(2, b.left - towerW - 4);
+      ctx.fillStyle = '#0a1222';
+      ctx.fillRect(lx, yTop - towerH * 0.45, towerW, towerH);
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.25)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(lx, yTop - towerH * 0.45, towerW, towerH);
+
+      // Right city block
+      const rx = Math.min(width - towerW - 2, b.right + 4);
+      ctx.fillStyle = '#0a1222';
+      ctx.fillRect(rx, yTop - towerH * 0.45, towerW, towerH);
+      ctx.strokeRect(rx, yTop - towerH * 0.45, towerW, towerH);
+    }
+
+    // Horizon warp portal when approaching end of sector
+    const warpProgress = (state.detroitMeters % CONFIG.detroit.warpTriggerMeters) / CONFIG.detroit.warpTriggerMeters;
+    if (warpProgress > 0.72) {
+      const pulse = 0.85 + 0.15 * Math.sin(now * 0.015);
+      const cx = width * 0.5;
+      const cy = horizonY + 12;
+      const r = (12 + (warpProgress - 0.72) * 58) * pulse;
+      const grad = ctx.createRadialGradient(cx, cy, 2, cx, cy, r);
+      grad.addColorStop(0, 'rgba(224, 242, 254, 0.95)');
+      grad.addColorStop(0.55, 'rgba(56, 189, 248, 0.65)');
+      grad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
   }
 
   function drawCleanWoodwardStreet(ctx, width, height, now) {
@@ -429,14 +531,16 @@
     const isBoosting = state.turboMultiplier > 1.25;
     const topLeft = width * 0.34;
     const topRight = width * 0.66;
-    const botLeft = width * 0.06;
-    const botRight = width * 0.94;
+    const botLeft = width * 0.05;
+    const botRight = width * 0.95;
 
     ctx.save();
     ctx.fillStyle = '#070c18';
     ctx.fillRect(0, 0, width, horizonY);
 
-    ctx.fillStyle = '#0d1424';
+    drawRecedingCityCorridor(ctx, width, height, horizonY, now);
+
+    ctx.fillStyle = '#0d1526';
     ctx.beginPath();
     ctx.moveTo(topLeft, horizonY);
     ctx.lineTo(topRight, horizonY);
@@ -454,18 +558,19 @@
     ctx.lineTo(botRight, height);
     ctx.stroke();
 
-    [-0.25, 0.25].forEach(function (offset) {
+    // 4-lane perspective dividers
+    [-0.50, 0, 0.50].forEach(function (offset) {
       for (let seg = 0; seg < 6; seg++) {
         const rawT = ((seg / 6) + (state.roadScrollPx % 60) / 60) % 1;
         const t1 = Math.pow(rawT, 1.45);
         const t2 = Math.min(1, Math.pow(rawT + 0.09, 1.45));
         const y1 = horizonY + (height - horizonY) * t1;
         const y2 = horizonY + (height - horizonY) * t2;
-        const c1 = width * 0.5 + offset * width * (0.28 + 0.88 * t1);
-        const c2 = width * 0.5 + offset * width * (0.28 + 0.88 * t2);
+        const c1 = width * 0.5 + offset * width * (0.28 + 0.90 * t1);
+        const c2 = width * 0.5 + offset * width * (0.28 + 0.90 * t2);
 
-        ctx.strokeStyle = isBoosting ? 'rgba(125, 211, 252, 0.78)' : 'rgba(250, 204, 21, 0.52)';
-        ctx.lineWidth = 1.2 + t2 * 2.2;
+        ctx.strokeStyle = isBoosting ? 'rgba(125, 211, 252, 0.78)' : 'rgba(250, 204, 21, 0.48)';
+        ctx.lineWidth = 1.1 + t2 * 2.0;
         ctx.beginPath();
         ctx.moveTo(c1, y1);
         ctx.lineTo(c2, y2);
@@ -539,37 +644,39 @@
     ctx.restore();
   }
 
-  function drawActiveVehicle(ctx, px, py, isSideScroll, rescueActive) {
-    const img = rescueActive || state.preferredRig === 'cycle'
-      ? state.sprites.marcusCycleHelix
-      : state.sprites.marcusCarHelix;
-    const scale = isSideScroll
-      ? CONFIG.detroit.sideScrollScale
-      : getRoadBoundsAtY(py, ctx.canvas.width, ctx.canvas.height).scale * CONFIG.detroit.topDownScale;
+  function drawGroundedSprite(ctx, img, cx, cy, scale, isSideScroll, maxW, maxH, shadowColor, fallbackColor, hoverLift) {
+    const suspensionBob = hoverLift ? Math.sin(state.helixPhase * 2.2) * 2.5 : Math.sin(state.helixPhase * 3.0) * 1.1;
 
+    // Grounded contact shadow on concrete
     ctx.save();
-    ctx.translate(px, py);
+    ctx.translate(cx, cy + (hoverLift ? 8 : 3));
+    ctx.scale(scale, scale);
+    if (isSideScroll) ctx.rotate(Math.PI / 2);
+    ctx.fillStyle = shadowColor || 'rgba(2, 6, 23, 0.58)';
+    ctx.beginPath();
+    ctx.ellipse(0, 4, hoverLift ? 23 : 20, hoverLift ? 15 : 28, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Vehicle or craft body
+    ctx.save();
+    ctx.translate(cx, cy - (hoverLift || 0) + suspensionBob);
     ctx.scale(scale, scale);
     if (isSideScroll) ctx.rotate(Math.PI / 2);
 
-    ctx.fillStyle = rescueActive ? 'rgba(250, 204, 21, 0.22)' : 'rgba(56, 189, 248, 0.22)';
-    ctx.beginPath();
-    ctx.ellipse(0, 2, 19, 27, 0, 0, Math.PI * 2);
-    ctx.fill();
-
     if (isSpriteReady(img)) {
-      drawSpriteFitted(ctx, img, 0, 0, 52, 66);
+      drawSpriteFitted(ctx, img, 0, 0, maxW || 50, maxH || 64);
     } else {
       ctx.fillStyle = '#0f172a';
-      ctx.strokeStyle = rescueActive ? '#facc15' : '#38bdf8';
+      ctx.strokeStyle = fallbackColor || '#38bdf8';
       ctx.lineWidth = 2.2;
       ctx.beginPath();
-      ctx.moveTo(-12, -24);
-      ctx.lineTo(12, -24);
-      ctx.lineTo(16, -6);
-      ctx.lineTo(15, 22);
-      ctx.lineTo(-15, 22);
-      ctx.lineTo(-16, -6);
+      ctx.moveTo(-11, -22);
+      ctx.lineTo(11, -22);
+      ctx.lineTo(14, -6);
+      ctx.lineTo(13, 20);
+      ctx.lineTo(-13, 20);
+      ctx.lineTo(-14, -6);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
@@ -577,12 +684,148 @@
     ctx.restore();
   }
 
-  function renderDetroitLayer(ctx, width, height, playerRect, now) {
+  function drawActiveVehicle(ctx, px, py, isSideScroll, rescueActive) {
+    const useCycle = rescueActive ? state.rescueMountType === 'cycle' : state.preferredRig === 'cycle';
+    const img = rescueActive && state.rescueMountType === 'zokito'
+      ? state.sprites.zokitoInterceptor
+      : (useCycle ? state.sprites.marcusCycleHelix : state.sprites.marcusCarHelix);
+
+    const scale = isSideScroll
+      ? CONFIG.detroit.sideScrollScale
+      : getRoadBoundsAtY(py, ctx.canvas.width, ctx.canvas.height).scale * CONFIG.detroit.topDownScale;
+
+    drawGroundedSprite(
+      ctx,
+      img,
+      px,
+      py,
+      scale,
+      isSideScroll,
+      rescueActive ? 54 : 50,
+      rescueActive ? 66 : 64,
+      rescueActive ? 'rgba(250, 204, 21, 0.28)' : 'rgba(15, 23, 42, 0.65)',
+      rescueActive ? '#facc15' : '#38bdf8',
+      rescueActive && state.rescueMountType === 'zokito' ? 4 : 0
+    );
+  }
+
+  function renderWingmenAndFireSupport(ctx, width, height, px, py, isSideScroll, now) {
+    if (!state.threatsActive) return;
+
+    const horizonY = isSideScroll ? height * CONFIG.detroit.bridgeRoadTopRatio : height * 0.22;
+    const b = getRoadBoundsAtY(py, width, height);
+    const wingScale = isSideScroll ? 1.15 : Math.max(0.62, b.scale * 0.88);
+
+    // Flanking lane positions for Volt Cycle (left flank) and Zokito craft (right flank)
+    const cycleX = isSideScroll
+      ? Math.max(28, px - 36)
+      : clampToRoadX(b.left + (b.right - b.left) * 0.22, py - 14, width, height, 18);
+    const cycleY = isSideScroll ? Math.max(horizonY + 18, py - 34) : py - 12;
+
+    const zokitoX = isSideScroll
+      ? Math.max(28, px - 20)
+      : clampToRoadX(b.right - (b.right - b.left) * 0.22, py - 22, width, height, 18);
+    const zokitoY = isSideScroll ? Math.min(height - 24, py + 34) : py - 20;
+
+    if (!isSideScroll || Math.abs(cycleY - py) > 14) {
+      drawGroundedSprite(
+        ctx,
+        state.sprites.marcusCycleHelix,
+        cycleX,
+        cycleY,
+        wingScale,
+        isSideScroll,
+        36,
+        46,
+        'rgba(2, 6, 23, 0.52)',
+        '#38bdf8',
+        0
+      );
+    }
+
+    drawGroundedSprite(
+      ctx,
+      state.sprites.zokitoInterceptor,
+      zokitoX,
+      zokitoY,
+      wingScale,
+      isSideScroll,
+      40,
+      48,
+      'rgba(56, 189, 248, 0.16)',
+      '#facc15',
+      5
+    );
+
+    // Periodic assist fire & player volt beams clearing threats ahead
+    if (now - state.lastWingmanShotAt > 1150) {
+      state.lastWingmanShotAt = now;
+      if (Math.random() < 0.45) {
+        addSparks(cycleX, cycleY - 18, '#38bdf8', 4);
+        addSparks(zokitoX, zokitoY - 22, '#facc15', 4);
+      }
+    }
+
+    const firingActive = now < state.playerShotUntil || (now % 1600 < 220);
+    if (firingActive) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.88)';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      if (isSideScroll) {
+        ctx.moveTo(px + 22, py - 6);
+        ctx.lineTo(width - 16, py - 6);
+        ctx.moveTo(cycleX + 18, cycleY);
+        ctx.lineTo(width - 28, cycleY);
+      } else {
+        ctx.moveTo(px - 10, py - 24);
+        ctx.lineTo(width * 0.5 - 12, horizonY + 14);
+        ctx.moveTo(px + 10, py - 24);
+        ctx.lineTo(width * 0.5 + 12, horizonY + 14);
+        ctx.moveTo(zokitoX, zokitoY - 18);
+        ctx.lineTo(zokitoX, horizonY + 18);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  function renderRearCarDetonation(ctx, now) {
+    if (!state.rearDetonationActive || state.rearDetonationX === null || state.rearDetonationY === null) return;
+    const elapsed = now - state.rearDetonationStartAt;
+    if (elapsed > 1500) {
+      state.rearDetonationActive = false;
+      return;
+    }
+    const progress = elapsed / 1500;
+    const r = 10 + progress * 46;
+    const alpha = Math.max(0, 1 - progress);
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    const grad = ctx.createRadialGradient(state.rearDetonationX, state.rearDetonationY, 2, state.rearDetonationX, state.rearDetonationY, r);
+    grad.addColorStop(0, '#fef08a');
+    grad.addColorStop(0.5, '#fb923c');
+    grad.addColorStop(1, 'rgba(239, 68, 68, 0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(state.rearDetonationX, state.rearDetonationY, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function renderDetroitLayer(ctx, width, height, playerRect, now, opts) {
     preloadCampaignSprites();
     syncFleetButtonLabels(false);
-    checkCarBlowUpAndMotorcyclePickup(now);
 
     if (now >= state.turboUntil) state.turboMultiplier = 1.0;
+
+    const threatsNow = detectActiveThreats(opts);
+    if (threatsNow && !state.threatsActive) {
+      state.squadDeployedAt = now;
+      addPopup(width * 0.5, height * 0.34, '🛡 CYCLE & ZOKITO ASSIST ONLINE!', '#38bdf8');
+    }
+    state.threatsActive = threatsNow;
 
     const stepScroll = (state.nightCruiseMode ? 2.2 : 4.2) * state.turboMultiplier;
     state.roadScrollPx += stepScroll;
@@ -597,20 +840,29 @@
     const carPos = resolveLiveCarPosition(width, height, playerRect);
     const px = carPos.x;
     const py = carPos.y;
+
+    checkCarBlowUpAndMotorcyclePickup(px, py, width, height, now);
     const rescueActive = isZokitoRescueActive(now);
 
+    // Draw wingmen & assist fire once threats appear
+    renderWingmenAndFireSupport(ctx, width, height, px, py, isSideScroll, now);
+
+    // Draw primary car or rescue rig
     if (!state.carWrecked || rescueActive) {
       drawActiveVehicle(ctx, px, py, isSideScroll, rescueActive);
     }
 
+    // Draw rear blast from damaged 313 car wiping trailing droids
+    renderRearCarDetonation(ctx, now);
+
     if (now < state.domeUntil) {
-      const r = 46 * (0.94 + 0.06 * Math.sin(now * 0.022));
+      const r = 44 * (0.94 + 0.06 * Math.sin(now * 0.022));
       ctx.save();
       ctx.strokeStyle = rescueActive ? '#facc15' : '#38bdf8';
       ctx.fillStyle = rescueActive ? 'rgba(250, 204, 21, 0.16)' : 'rgba(56, 189, 248, 0.15)';
       ctx.lineWidth = 2.4;
       ctx.beginPath();
-      ctx.arc(px, py, r, 0, Math.PI * 2);
+      ctx.arc(px, py - (rescueActive && state.rescueMountType === 'zokito' ? 4 : 0), r, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
       ctx.restore();
@@ -820,9 +1072,9 @@
           else if (ev.key === 'ArrowDown' || ev.key === 's' || ev.key === 'S') stepSideScrollLane(1);
         } else if (typeof state.currentCarX === 'number') {
           if (ev.key === 'ArrowLeft' || ev.key === 'a' || ev.key === 'A') {
-            state.currentCarX = clampToRoadX(state.currentCarX - 26, state.currentCarY || h * 0.78, w, h, 26);
+            state.currentCarX = clampToRoadX(state.currentCarX - 28, state.currentCarY || h * CONFIG.detroit.carBaselineYRatio, w, h, 28);
           } else if (ev.key === 'ArrowRight' || ev.key === 'd' || ev.key === 'D') {
-            state.currentCarX = clampToRoadX(state.currentCarX + 26, state.currentCarY || h * 0.78, w, h, 26);
+            state.currentCarX = clampToRoadX(state.currentCarX + 28, state.currentCarY || h * CONFIG.detroit.carBaselineYRatio, w, h, 28);
           }
         }
       } else if (state.activeSector === 'wakan') {
@@ -846,8 +1098,12 @@
       const relX = ((ev.clientX - rect.left) / Math.max(1, rect.width)) * w;
       const relY = (ev.clientY - rect.top) / Math.max(1, rect.height);
 
+      state.swipeStartX = ev.clientX;
+      state.swipeStartY = ev.clientY;
+      state.swipeHandled = false;
+
       if (state.activeSector === 'detroit' && state.perspective !== 'side-scroll') {
-        state.currentCarX = clampToRoadX(relX, h * 0.78, w, h, 26);
+        state.currentCarX = clampToRoadX(relX, h * CONFIG.detroit.carBaselineYRatio, w, h, 28);
       } else if (state.activeSector === 'wakan' && relY <= 0.14) {
         equalizeWakanHullPressure('HULL PRESSURE EQUALIZED +150');
       } else if (state.activeSector === 'detroit' && state.perspective === 'side-scroll') {
@@ -862,6 +1118,36 @@
           setSideScrollLane(bestIdx);
         }
       }
+    }, true);
+
+    document.addEventListener('pointermove', function (ev) {
+      if (state.swipeStartX === null || state.swipeHandled) return;
+      const c = document.getElementById('runnerCanvas') || document.querySelector('canvas');
+      if (!c) return;
+      const dx = ev.clientX - state.swipeStartX;
+      const dy = ev.clientY - state.swipeStartY;
+      if (Math.abs(dx) < 22 && Math.abs(dy) < 22) return;
+
+      const w = c.width || 360;
+      const h = c.height || 260;
+      if (state.activeSector === 'detroit') {
+        if (state.perspective === 'side-scroll') {
+          if (Math.abs(dy) >= Math.abs(dx)) {
+            stepSideScrollLane(dy < 0 ? -1 : 1);
+            state.swipeHandled = true;
+          }
+        } else if (Math.abs(dx) >= Math.abs(dy)) {
+          const curX = typeof state.currentCarX === 'number' ? state.currentCarX : w * 0.5;
+          state.currentCarX = clampToRoadX(curX + (dx > 0 ? 36 : -36), h * CONFIG.detroit.carBaselineYRatio, w, h, 28);
+          state.swipeStartX = ev.clientX;
+        }
+      }
+    }, true);
+
+    document.addEventListener('pointerup', function () {
+      state.swipeStartX = null;
+      state.swipeStartY = null;
+      state.swipeHandled = false;
     }, true);
 
     document.addEventListener('click', function (ev) {
@@ -881,14 +1167,18 @@
           else if (lbl.indexOf('down') !== -1 || lbl.indexOf('steer right') !== -1) stepSideScrollLane(1);
         } else if (typeof state.currentCarX === 'number') {
           if (lbl.indexOf('steer left') !== -1) {
-            state.currentCarX = clampToRoadX(state.currentCarX - 26, state.currentCarY || h * 0.78, w, h, 26);
+            state.currentCarX = clampToRoadX(state.currentCarX - 28, state.currentCarY || h * CONFIG.detroit.carBaselineYRatio, w, h, 28);
           } else if (lbl.indexOf('steer right') !== -1) {
-            state.currentCarX = clampToRoadX(state.currentCarX + 26, state.currentCarY || h * 0.78, w, h, 26);
+            state.currentCarX = clampToRoadX(state.currentCarX + 28, state.currentCarY || h * CONFIG.detroit.carBaselineYRatio, w, h, 28);
           }
         }
         if (lbl.indexOf('turbo') !== -1 || lbl.indexOf('boost') !== -1) triggerTurboBoost(1800);
         if (lbl.indexOf('shockwave') !== -1 || lbl.indexOf('shield') !== -1 || lbl.indexOf('dome') !== -1) {
           activateKineticDome(5000);
+        }
+        if (lbl.indexOf('beam') !== -1 || lbl.indexOf('seeker') !== -1 || lbl.indexOf('fire') !== -1 || lbl.indexOf('volt') !== -1) {
+          state.playerShotUntil = Math.max(state.playerShotUntil, Date.now() + 900);
+          state.threatsActive = true;
         }
       }
 
@@ -937,7 +1227,7 @@
     state.helixPhase += 0.06;
 
     if (state.activeSector === 'detroit') {
-      renderDetroitLayer(ctx, width, height, o.playerRect, now);
+      renderDetroitLayer(ctx, width, height, o.playerRect, now, o);
     } else if (state.activeSector === 'wakan') {
       renderWakanLayer(ctx, width, height, o.playerRect, now);
     } else if (state.activeSector === 'fleet') {
@@ -957,7 +1247,7 @@
   }
 
   window.RFLCampaigns = {
-    version: '2.36',
+    version: '2.37',
     config: CONFIG,
     state,
     updateAndRender,
@@ -982,6 +1272,8 @@
       state.popups = [];
       state.sparks = [];
       state.hullPressure = 50;
+      state.threatsActive = false;
+      state.rearDetonationActive = false;
     }
   };
 
