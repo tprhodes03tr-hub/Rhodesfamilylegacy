@@ -1,7 +1,8 @@
 /**
- * rfl-vanguard-campaigns.js (v2.18 - Bridge Squad & Artwork Match, Bigger Bridge Scale,
+ * rfl-vanguard-campaigns.js (v2.20 - Bridge Squad & Artwork Match, Bigger Bridge Scale,
  * Top-Down Red-Box Coverage with Marcus Prime Helix Car, Yellow Upgrade Trim,
- * 12s Timed Apaches, Green/Gold/Blue Orbs & Live-Tracking Fleet Beam)
+ * 12s Timed Apaches, Green/Gold/Blue Orbs, Alternating Top-Down/Side-Scroll Fleet
+ * with Up/Down Lane Controls, Live-Tracking Fleet Beam & Heavy Chronolock Damage)
  */
 (function () {
   'use strict';
@@ -15,6 +16,7 @@
       freewayStartLap: 2,
       apacheRespawnMs: 12000,
       sideScrollLanes: [0.50, 0.58, 0.66, 0.74, 0.82],
+      helixGlowOffsetY: 14,
       orbs: {
         green: { pts: 200, ore: 6,  healPct: 18, charge: 12, fill: '#22c55e', core: '#dcfce7', ring: '#86efac' },
         gold:  { pts: 500, ore: 15, healPct: 0,  charge: 35, fill: '#facc15', core: '#fef9c3', ring: '#fef08a' },
@@ -22,13 +24,25 @@
       }
     },
     wakan: { totalWaves: 15 },
-    fleet: { totalCycles: 5, sideScrollStartCycle: 2 }
+    fleet: {
+      totalCycles: 5,
+      sideScrollStartCycle: 2,
+      sideScrollLanes: [0.24, 0.42, 0.60, 0.78],
+      beamBaseDmg: 68,
+      beamSurgeDmg: 135,
+      chronolockMultiplier: 1.65
+    }
   };
 
   function getDetroitStageMode(lap) {
     const l = Math.max(1, Math.min(15, Number(lap || 1)));
     if (l === 15) return 'finale';
     return l % 2 === 0 ? 'freeway' : 'topdown';
+  }
+
+  function getFleetStageMode(indexOrCycle) {
+    const idx = Math.max(1, Number(indexOrCycle || 1));
+    return idx % 2 === 0 ? 'side-scroll' : 'top-down';
   }
 
   const state = {
@@ -47,8 +61,12 @@
     lastHullValue: 100,
     wakanWave: 1,
     fleetCycle: 1,
+    fleetEnemyIndex: 1,
     fleetBankOffsetPx: 0,
+    fleetSideLaneIdx: 1,
+    fleetSideLaneYRatio: 0.42,
     trinityBeamUntil: 0,
+    trinityBeamIsSurge: false,
     lastFleetHitAt: 0,
     orbs: [],
     popups: [],
@@ -73,6 +91,39 @@
 
   function stepSideScrollLane(delta) {
     setSideScrollLane(state.sideScrollLaneIdx + delta);
+  }
+
+  function setFleetSideLane(idx) {
+    const lanes = CONFIG.fleet.sideScrollLanes;
+    const clamped = Math.max(0, Math.min(lanes.length - 1, idx));
+    state.fleetSideLaneIdx = clamped;
+    state.fleetSideLaneYRatio = lanes[clamped];
+  }
+
+  function stepFleetSideLane(delta) {
+    setFleetSideLane(state.fleetSideLaneIdx + delta);
+  }
+
+  function syncFleetButtonLabels(isSideScroll) {
+    const btns = document.querySelectorAll('button,[role="button"],.btn');
+    btns.forEach(function (btn) {
+      const raw = (btn.textContent || '').trim();
+      const upper = raw.toUpperCase();
+      if (!btn.dataset.rflOrigLabel && (upper.indexOf('BANK LEFT') !== -1 || upper.indexOf('BANK RIGHT') !== -1)) {
+        btn.dataset.rflOrigLabel = raw;
+      }
+      if (!btn.dataset.rflOrigLabel) return;
+
+      if (isSideScroll) {
+        if (btn.dataset.rflOrigLabel.toUpperCase().indexOf('BANK LEFT') !== -1) {
+          btn.textContent = '▲ UP LANE';
+        } else if (btn.dataset.rflOrigLabel.toUpperCase().indexOf('BANK RIGHT') !== -1) {
+          btn.textContent = '▼ DOWN LANE';
+        }
+      } else {
+        btn.textContent = btn.dataset.rflOrigLabel;
+      }
+    });
   }
 
   function getCycleSprite() {
@@ -215,17 +266,30 @@
     }
   }
 
-  // Marcus Prime Helix interceptor: bigger on bridge (1.58x) & top-down (1.38x) to cover underlying red box cleanly
+  // Marcus Prime Helix interceptor: pulled slightly down over glow/indicator dot & sized to cover underlying box
   function drawMarcus313Interceptor(ctx, px, py, now, isSideScroll) {
     if (state.carWrecked || now < state.ridingMotorcycleUntil) return;
 
     const scale = isSideScroll ? 1.58 : 1.38;
+    const glowOffsetY = CONFIG.detroit.helixGlowOffsetY;
+
     ctx.save();
-    ctx.translate(px, py);
+    const glowY = py + glowOffsetY;
+    const grad = ctx.createRadialGradient(px, glowY, 2, px, glowY, 24);
+    grad.addColorStop(0, 'rgba(250, 204, 21, 0.72)');
+    grad.addColorStop(0.55, 'rgba(239, 68, 68, 0.28)');
+    grad.addColorStop(1, 'rgba(239, 68, 68, 0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(px, glowY, 24, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.save();
+    ctx.translate(px, py + glowOffsetY * 0.45);
     ctx.scale(scale, scale);
     if (isSideScroll) ctx.rotate(Math.PI / 2);
 
-    // Exhaust streaks while intact
     const flame = 10 + Math.sin(now * 0.035) * 3;
     ctx.strokeStyle = '#38bdf8';
     ctx.lineWidth = 2.2;
@@ -236,7 +300,6 @@
     ctx.lineTo(7, 22 + flame);
     ctx.stroke();
 
-    // Yellow upgrade aura around vehicle (no outer box)
     if (state.upgradeTierActive) {
       ctx.fillStyle = 'rgba(250, 204, 21, 0.22)';
       ctx.beginPath();
@@ -244,7 +307,6 @@
       ctx.fill();
     }
 
-    // Wide chassis cover over underlying red box
     ctx.fillStyle = '#0f172a';
     ctx.beginPath();
     ctx.roundRect(-15, -23, 30, 46, 7);
@@ -255,7 +317,6 @@
     ctx.roundRect(-12, -19, 24, 38, 5);
     ctx.fill();
 
-    // Gold twin racing/helix trim
     ctx.strokeStyle = '#facc15';
     ctx.lineWidth = 1.6;
     ctx.beginPath();
@@ -265,7 +326,6 @@
     ctx.lineTo(5, 17);
     ctx.stroke();
 
-    // Tinted canopy & headlights
     ctx.fillStyle = '#020617';
     ctx.beginPath();
     ctx.roundRect(-8, -7, 16, 13, 3);
@@ -303,7 +363,6 @@
     ctx.restore();
   }
 
-  // Armored side escort vehicle on the bridge
   function drawBridgeSideEscort(ctx, x, y, now, isSideScroll) {
     ctx.save();
     ctx.translate(x, y);
@@ -337,7 +396,6 @@
     ctx.restore();
   }
 
-  // 5-lane Ambassador Bridge crossing Detroit River with Renaissance Center & bridge wires
   function drawAmbassadorBridgeScene(ctx, width, height, now) {
     const horizonY = height * 0.36;
     const riverTop = height * 0.36;
@@ -515,6 +573,7 @@
   }
 
   function renderDetroitLayer(ctx, width, height, playerRect, now) {
+    syncFleetButtonLabels(false);
     checkCarBlowUpAndMotorcyclePickup(now);
 
     const stageMode = getDetroitStageMode(state.detroitLap);
@@ -553,7 +612,6 @@
     const px = carPos.x;
     const py = carPos.y;
 
-    // On bridge runs, render motorcycle above, Marcus Prime Helix car in center, and armored escort below
     if (isSideScroll) {
       const bikeLaneIdx = Math.max(0, state.sideScrollLaneIdx - 1);
       const escortLaneIdx = Math.min(CONFIG.detroit.sideScrollLanes.length - 1, state.sideScrollLaneIdx + 1);
@@ -733,17 +791,74 @@
     stepAndDrawEffects(ctx);
   }
 
-  function findFleetTarget(w, h) {
+  function renderFleetSquadron(ctx, shipPositions, width, height, now) {
+    const isSideScroll = state.perspective === 'side-scroll';
+    syncFleetButtonLabels(isSideScroll);
+
+    let ships;
+    if (isSideScroll) {
+      const baseX = Math.max(30, width * 0.14);
+      const centerY = height * state.fleetSideLaneYRatio;
+      const bankX = Math.max(18, Math.min(width * 0.42, baseX + state.fleetBankOffsetPx * 0.5));
+      ships = [
+        { x: bankX - 6, y: Math.max(24, centerY - 42), main: false },
+        { x: bankX + 8, y: centerY, main: true },
+        { x: bankX - 6, y: Math.min(height - 24, centerY + 42), main: false }
+      ];
+    } else if (Array.isArray(shipPositions) && shipPositions.length >= 3) {
+      ships = shipPositions.slice(0, 3).map(function (s, idx) {
+        return {
+          x: Math.max(24, Math.min(width - 24, s.x + state.fleetBankOffsetPx)),
+          y: s.y,
+          main: idx === 1
+        };
+      });
+    } else {
+      ships = [
+        { x: Math.max(24, Math.min(width - 24, width * 0.34 + state.fleetBankOffsetPx)), y: height * 0.74, main: false },
+        { x: Math.max(24, Math.min(width - 24, width * 0.50 + state.fleetBankOffsetPx)), y: height * 0.72, main: true },
+        { x: Math.max(24, Math.min(width - 24, width * 0.66 + state.fleetBankOffsetPx)), y: height * 0.74, main: false }
+      ];
+    }
+
+    ships.forEach(function (ship) {
+      ctx.save();
+      ctx.translate(ship.x, ship.y);
+      if (isSideScroll) ctx.rotate(Math.PI / 2);
+
+      ctx.fillStyle = ship.main ? '#facc15' : '#38bdf8';
+      ctx.beginPath();
+      ctx.moveTo(0, -14);
+      ctx.lineTo(12, 11);
+      ctx.lineTo(0, 6);
+      ctx.lineTo(-12, 11);
+      ctx.closePath();
+      ctx.fill();
+
+      const pulse = 5 + Math.sin(now * 0.03) * 2;
+      ctx.fillStyle = '#fb923c';
+      ctx.beginPath();
+      ctx.arc(0, 12 + pulse * 0.4, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    });
+
+    return ships;
+  }
+
+  function findFleetTarget(w, h, isSideScroll) {
     const objs = [window.gameState, window.state, window.nexusState, window.RFLState, window];
     for (let i = 0; i < objs.length; i++) {
       const o = objs[i];
       if (!o || typeof o !== 'object') continue;
-      for (const bKey of ['boss', 'activeBoss', 'currentBoss', 'flagship', 'chronoLock']) {
+      for (const bKey of ['boss', 'activeBoss', 'currentBoss', 'flagship', 'chronoLock', 'chronolock']) {
         const bObj = o[bKey];
         if (bObj && typeof bObj === 'object' && bObj.alive !== false && bObj.destroyed !== true) {
           const bx = typeof bObj.x === 'number' ? bObj.x : typeof bObj.cx === 'number' ? bObj.cx : null;
           const by = typeof bObj.y === 'number' ? bObj.y : typeof bObj.cy === 'number' ? bObj.cy : null;
-          if (bx !== null && by !== null) return { x: bx, y: by };
+          if (bx !== null && by !== null) {
+            return { x: bx, y: by, targetObj: bObj, isChronolock: true };
+          }
         }
       }
       for (const key of ['enemies', 'raiders', 'hostiles', 'fleetEnemies', 'bosses', 'targets']) {
@@ -753,11 +868,78 @@
         if (e && typeof e === 'object' && e.alive !== false && e.destroyed !== true) {
           const ex = typeof e.x === 'number' ? e.x : typeof e.cx === 'number' ? e.cx : null;
           const ey = typeof e.y === 'number' ? e.y : typeof e.cy === 'number' ? e.cy : null;
-          if (ex !== null && ey !== null) return { x: ex, y: ey };
+          if (ex !== null && ey !== null) {
+            const label = String(e.name || e.id || e.type || '');
+            return { x: ex, y: ey, targetObj: e, isChronolock: /chrono/i.test(label) };
+          }
         }
       }
     }
-    return { x: w * 0.5, y: 36 };
+
+    return {
+      x: isSideScroll ? w * 0.78 : w * 0.5,
+      y: isSideScroll ? h * 0.5 : h * 0.22,
+      targetObj: null,
+      isChronolock: true
+    };
+  }
+
+  function applyFleetBeamDamage(targetInfo, x1, y1, x2, y2) {
+    const isSurge = !!state.trinityBeamIsSurge;
+    const baseHit = isSurge ? CONFIG.fleet.beamSurgeDmg : CONFIG.fleet.beamBaseDmg;
+    const mult = targetInfo.isChronolock ? CONFIG.fleet.chronolockMultiplier : 1.0;
+    const dmg = Math.round(baseHit * mult);
+
+    addSparks(x2, y2, '#fde047', isSurge ? 16 : 11);
+
+    const tObj = targetInfo.targetObj;
+    if (tObj && typeof tObj === 'object') {
+      for (const hpProp of ['hp', 'bossHp', 'health', 'hull']) {
+        if (typeof tObj[hpProp] === 'number' && tObj[hpProp] > 0) {
+          tObj[hpProp] = Math.max(0, tObj[hpProp] - dmg);
+          if (tObj[hpProp] <= 0) {
+            tObj.alive = false;
+            tObj.destroyed = true;
+            awardPoints(900, 40);
+            addPopup(x2, y2 - 10, 'CHRONO-LOCK DESTROYED! +900', '#fde047');
+          } else {
+            addPopup(x2, y2 - 8, '-' + dmg, '#facc15');
+          }
+          return;
+        }
+      }
+    }
+
+    const objs = [window.gameState, window.state, window.nexusState, window.RFLState, window];
+    for (let oIdx = 0; oIdx < objs.length; oIdx++) {
+      const o = objs[oIdx];
+      if (!o || typeof o !== 'object') continue;
+      for (const key of ['enemies', 'raiders', 'hostiles', 'fleetEnemies', 'bosses', 'targets']) {
+        const arr = o[key];
+        if (!Array.isArray(arr)) continue;
+        for (let j = arr.length - 1; j >= 0; j--) {
+          const e = arr[j];
+          if (!e || typeof e !== 'object' || typeof e.x !== 'number') continue;
+          const ey = typeof e.y === 'number' ? e.y : y2;
+          if (Math.hypot(e.x - x2, ey - y2) < 76 || Math.abs(e.x - x2) < 64) {
+            addSparks(e.x, ey, '#fde047', 12);
+            if (typeof e.hp === 'number') {
+              e.hp = Math.max(0, e.hp - dmg);
+              if (e.hp <= 0) {
+                arr.splice(j, 1);
+                awardPoints(450, 20);
+                addPopup(e.x, ey - 8, 'TARGET DOWN! +450', '#fde047');
+              } else {
+                addPopup(e.x, ey - 8, '-' + dmg, '#facc15');
+              }
+            } else {
+              arr.splice(j, 1);
+              awardPoints(450, 20);
+            }
+          }
+        }
+      }
+    }
   }
 
   function renderUnitedBloodlineBeam(ctx, shipPositions, width, height, now) {
@@ -766,26 +948,41 @@
 
     const w = width || (ctx.canvas && ctx.canvas.width) || 360;
     const h = height || (ctx.canvas && ctx.canvas.height) || 260;
+    const isSideScroll = state.perspective === 'side-scroll';
 
-    let ships = Array.isArray(shipPositions) && shipPositions.length >= 3
-      ? shipPositions.slice(0, 3).map(function (s) {
-          return { x: Math.max(24, Math.min(w - 24, s.x + state.fleetBankOffsetPx)), y: s.y };
-        })
-      : [
-          { x: Math.max(24, Math.min(w - 24, w * 0.34 + state.fleetBankOffsetPx)), y: h * 0.74 },
-          { x: Math.max(24, Math.min(w - 24, w * 0.50 + state.fleetBankOffsetPx)), y: h * 0.72 },
-          { x: Math.max(24, Math.min(w - 24, w * 0.66 + state.fleetBankOffsetPx)), y: h * 0.74 }
-        ];
+    let ships;
+    if (isSideScroll) {
+      const baseX = Math.max(30, w * 0.14);
+      const centerY = h * state.fleetSideLaneYRatio;
+      const bankX = Math.max(18, Math.min(w * 0.42, baseX + state.fleetBankOffsetPx * 0.5));
+      ships = [
+        { x: bankX - 6, y: Math.max(24, centerY - 42) },
+        { x: bankX + 8, y: centerY },
+        { x: bankX - 6, y: Math.min(height - 24, centerY + 42) }
+      ];
+    } else if (Array.isArray(shipPositions) && shipPositions.length >= 3) {
+      ships = shipPositions.slice(0, 3).map(function (s) {
+        return { x: Math.max(24, Math.min(w - 24, s.x + state.fleetBankOffsetPx)), y: s.y };
+      }).sort(function (a, b) { return a.x - b.x; });
+    } else {
+      ships = [
+        { x: Math.max(24, Math.min(w - 24, w * 0.34 + state.fleetBankOffsetPx)), y: h * 0.74 },
+        { x: Math.max(24, Math.min(w - 24, w * 0.50 + state.fleetBankOffsetPx)), y: h * 0.72 },
+        { x: Math.max(24, Math.min(w - 24, w * 0.66 + state.fleetBankOffsetPx)), y: h * 0.74 }
+      ];
+    }
 
-    ships = ships.slice().sort(function (a, b) { return a.x - b.x; });
     const mid = ships[1];
-    const target = findFleetTarget(w, h);
-    state.helixPhase += 0.14;
+    const targetInfo = findFleetTarget(w, h, isSideScroll);
+    state.helixPhase += 0.16;
 
-    const x1 = mid.x;
-    const y1 = mid.y - 18;
-    const x2 = Math.max(20, Math.min(w - 20, target.x));
-    const y2 = Math.max(16, Math.min(y1 - 12, target.y));
+    const x1 = isSideScroll ? mid.x + 18 : mid.x;
+    const y1 = isSideScroll ? mid.y : mid.y - 18;
+    const x2 = Math.max(20, Math.min(w - 20, targetInfo.x));
+    const y2 = isSideScroll
+      ? Math.max(20, Math.min(h - 20, targetInfo.y))
+      : Math.max(16, Math.min(y1 - 12, targetInfo.y));
+
     const dx = x2 - x1;
     const dy = y2 - y1;
     const len = Math.hypot(dx, dy) || 1;
@@ -793,8 +990,8 @@
     const ny = dx / len;
 
     ctx.save();
-    ctx.strokeStyle = 'rgba(253, 224, 71, 0.95)';
-    ctx.lineWidth = 4.5;
+    ctx.strokeStyle = 'rgba(253, 224, 71, 0.96)';
+    ctx.lineWidth = state.trinityBeamIsSurge ? 5.5 : 4.2;
     ctx.beginPath();
     ctx.moveTo(x1, y1);
     ctx.lineTo(x2, y2);
@@ -802,68 +999,31 @@
 
     [-1, 1].forEach(function (strand) {
       ctx.beginPath();
-      for (let s = 0; s <= 20; s++) {
-        const t = s / 20;
+      for (let s = 0; s <= 22; s++) {
+        const t = s / 22;
         const bx = x1 + dx * t;
         const by = y1 + dy * t;
-        const wave = Math.sin(state.helixPhase + s * 0.65) * 9 * strand;
+        const wave = Math.sin(state.helixPhase + s * 0.65) * 9.5 * strand;
         const px = bx + nx * wave;
         const py = by + ny * wave;
         if (s === 0) ctx.moveTo(px, py);
         else ctx.lineTo(px, py);
       }
       ctx.strokeStyle = strand > 0 ? '#ffd54f' : '#ff80ab';
-      ctx.lineWidth = 2.2;
+      ctx.lineWidth = 2.4;
       ctx.stroke();
     });
+
+    ctx.strokeStyle = '#fde047';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(x2, y2, 12 + Math.sin(state.helixPhase) * 2.5, 0, Math.PI * 2);
+    ctx.stroke();
     ctx.restore();
 
-    if (ts - state.lastFleetHitAt >= 180) {
+    if (ts - state.lastFleetHitAt >= 150) {
       state.lastFleetHitAt = ts;
-      const objs = [window.gameState, window.state, window.nexusState, window.RFLState, window];
-      for (let oIdx = 0; oIdx < objs.length; oIdx++) {
-        const o = objs[oIdx];
-        if (!o || typeof o !== 'object') continue;
-        for (const bKey of ['boss', 'activeBoss', 'currentBoss', 'flagship', 'chronoLock']) {
-          const bObj = o[bKey];
-          if (bObj && typeof bObj === 'object') {
-            const bx = typeof bObj.x === 'number' ? bObj.x : typeof bObj.cx === 'number' ? bObj.cx : x2;
-            const by = typeof bObj.y === 'number' ? bObj.y : typeof bObj.cy === 'number' ? bObj.cy : y2;
-            if (Math.abs(bx - x2) < 64 || Math.abs(bx - x1) < 64) {
-              addSparks(bx, by, '#fde047', 12);
-              for (const hpProp of ['hp', 'bossHp', 'health', 'hull']) {
-                if (typeof bObj[hpProp] === 'number' && bObj[hpProp] > 0) {
-                  bObj[hpProp] = Math.max(0, bObj[hpProp] - 32);
-                  if (bObj[hpProp] <= 0) {
-                    bObj.alive = false;
-                    bObj.destroyed = true;
-                    awardPoints(800, 35);
-                    addPopup(bx, by, 'CHRONO-LOCK DOWN! +800', '#fde047');
-                  }
-                }
-              }
-            }
-          }
-        }
-        for (const key of ['enemies', 'raiders', 'hostiles', 'fleetEnemies', 'bosses', 'targets']) {
-          const arr = o[key];
-          if (!Array.isArray(arr)) continue;
-          for (let j = arr.length - 1; j >= 0; j--) {
-            const e = arr[j];
-            if (!e || typeof e !== 'object' || typeof e.x !== 'number') continue;
-            if (Math.abs(e.x - x2) < 52 || Math.abs(e.x - x1) < 52) {
-              addSparks(e.x, e.y || y2, '#fde047', 10);
-              if (typeof e.hp === 'number') {
-                e.hp -= 35;
-                if (e.hp <= 0) { arr.splice(j, 1); awardPoints(400, 18); }
-              } else {
-                arr.splice(j, 1);
-                awardPoints(400, 18);
-              }
-            }
-          }
-        }
-      }
+      applyFleetBeamDamage(targetInfo, x1, y1, x2, y2);
     }
   }
 
@@ -884,6 +1044,10 @@
           else if (ev.key === 'ArrowRight' || ev.key === 'd' || ev.key === 'D') state.currentCarX = Math.min(312, state.currentCarX + 26);
         }
       } else if (state.activeSector === 'fleet') {
+        if (state.perspective === 'side-scroll') {
+          if (ev.key === 'ArrowUp' || ev.key === 'w' || ev.key === 'W') stepFleetSideLane(-1);
+          else if (ev.key === 'ArrowDown' || ev.key === 's' || ev.key === 'S') stepFleetSideLane(1);
+        }
         if (ev.key === 'ArrowLeft' || ev.key === 'a' || ev.key === 'A') state.fleetBankOffsetPx = Math.max(-96, state.fleetBankOffsetPx - 24);
         else if (ev.key === 'ArrowRight' || ev.key === 'd' || ev.key === 'D') state.fleetBankOffsetPx = Math.min(96, state.fleetBankOffsetPx + 24);
       }
@@ -927,10 +1091,20 @@
       }
 
       if (state.activeSector === 'fleet') {
-        if (lbl.indexOf('bank left') !== -1) state.fleetBankOffsetPx = Math.max(-96, state.fleetBankOffsetPx - 24);
-        else if (lbl.indexOf('bank right') !== -1) state.fleetBankOffsetPx = Math.min(96, state.fleetBankOffsetPx + 24);
-        if (lbl.indexOf('3-ship surge') !== -1 || lbl.indexOf('companion surge') !== -1 || lbl.indexOf('trinity surge') !== -1 || lbl.indexOf('fire weapons') !== -1) {
-          state.trinityBeamUntil = Date.now() + 3600;
+        if (state.perspective === 'side-scroll') {
+          if (lbl.indexOf('up lane') !== -1 || lbl.indexOf('bank left') !== -1) stepFleetSideLane(-1);
+          else if (lbl.indexOf('down lane') !== -1 || lbl.indexOf('bank right') !== -1) stepFleetSideLane(1);
+        } else {
+          if (lbl.indexOf('bank left') !== -1) state.fleetBankOffsetPx = Math.max(-96, state.fleetBankOffsetPx - 24);
+          else if (lbl.indexOf('bank right') !== -1) state.fleetBankOffsetPx = Math.min(96, state.fleetBankOffsetPx + 24);
+        }
+        if (lbl.indexOf('3-ship surge') !== -1 || lbl.indexOf('companion surge') !== -1 || lbl.indexOf('trinity surge') !== -1) {
+          state.trinityBeamIsSurge = true;
+          state.trinityBeamUntil = Date.now() + 3800;
+          state.lastFleetHitAt = 0;
+        } else if (lbl.indexOf('fire weapons') !== -1) {
+          state.trinityBeamIsSurge = false;
+          state.trinityBeamUntil = Date.now() + 2800;
           state.lastFleetHitAt = 0;
         }
       }
@@ -949,34 +1123,43 @@
     if (o.sector) state.activeSector = o.sector;
     if (typeof o.lap === 'number') state.detroitLap = Math.max(1, Math.min(CONFIG.detroit.totalLaps, o.lap));
     if (typeof o.cycle === 'number') state.fleetCycle = Math.max(1, Math.min(CONFIG.fleet.totalCycles, o.cycle));
+    if (typeof o.enemyIndex === 'number') state.fleetEnemyIndex = Math.max(1, o.enemyIndex);
     if (typeof o.wave === 'number') state.wakanWave = Math.max(1, Math.min(CONFIG.wakan.totalWaves, o.wave));
     state.helixPhase += 0.06;
 
     if (state.activeSector === 'detroit') {
       renderDetroitLayer(ctx, width, height, o.playerRect, now);
     } else if (state.activeSector === 'fleet') {
-      state.perspective = state.fleetCycle >= CONFIG.fleet.sideScrollStartCycle ? 'side-scroll' : 'top-down';
-      renderUnitedBloodlineBeam(ctx, o.shipPositions, width, height, now);
+      const fleetStageNum = typeof o.enemyIndex === 'number'
+        ? o.enemyIndex
+        : (typeof o.lap === 'number' ? o.lap : state.fleetCycle);
+      state.perspective = getFleetStageMode(fleetStageNum);
+      const activeShips = renderFleetSquadron(ctx, o.shipPositions, width, height, now);
+      renderUnitedBloodlineBeam(ctx, activeShips, width, height, now);
       stepAndDrawEffects(ctx);
     }
   }
 
   window.RFLCampaigns = {
-    version: '2.18',
+    version: '2.20',
     config: CONFIG,
     state,
     updateAndRender,
     renderUnitedBloodlineBeam,
     setSideScrollLane,
     stepSideScrollLane,
+    setFleetSideLane,
+    stepFleetSideLane,
     triggerWomenTrinitySurge: function (ms) {
-      state.trinityBeamUntil = Date.now() + (ms || 3600);
+      state.trinityBeamIsSurge = true;
+      state.trinityBeamUntil = Date.now() + (ms || 3800);
       state.lastFleetHitAt = 0;
     },
     activateKineticDome,
     fireKineticMissilesAndProjectiles,
     setSector: function (sector) {
       state.activeSector = sector;
+      syncFleetButtonLabels(false);
       state.orbs = [];
       state.popups = [];
       state.apaches = [];
