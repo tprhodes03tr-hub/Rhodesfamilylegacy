@@ -1,6 +1,6 @@
 /**
- * rfl-vanguard-campaigns.js (v2.34 - Full Road-Clamped Vehicle Sprites, Clean Top Horizon,
- * Smooth Turbo Speed, Anchored Zokito Shield, Reliable Yellow & Red Beacons)
+ * rfl-vanguard-campaigns.js (v2.35 - Enlarged Distinct Vehicle Chassis Pass on Detroit '313,
+ * Clean Road Clamping, Anchored Zokito Shield, Working Yellow & Red Beacons)
  */
 (function () {
   'use strict';
@@ -24,8 +24,8 @@
       bridgeRoadTopRatio: 0.30,
       bridgeRoadBotRatio: 0.94,
       helixGlowRadius: 14,
-      topDownScale: 1.45,
-      sideScrollScale: 1.80,
+      topDownScale: 1.95,
+      sideScrollScale: 2.25,
       orbs: {
         green: { pts: 200, ore: 6,  healPct: 18, charge: 12, fill: '#22c55e', ring: '#86efac' },
         gold:  { pts: 500, ore: 15, healPct: 0,  charge: 35, fill: '#facc15', ring: '#fef08a' },
@@ -149,13 +149,13 @@
     const t = Math.max(0, Math.min(1, (y - horizonY) / Math.max(1, height - horizonY)));
     const leftEdge = (width * 0.35) * (1 - t) + (width * 0.08) * t;
     const rightEdge = (width * 0.65) * (1 - t) + (width * 0.92) * t;
-    const scale = 0.55 + t * 0.90;
+    const scale = 0.72 + t * 1.18;
     return { left: leftEdge, right: rightEdge, t, scale };
   }
 
   function clampToRoadX(x, y, width, height, pad) {
     const b = getRoadBoundsAtY(y, width, height);
-    const margin = (pad || 18) * b.scale;
+    const margin = (pad || 22) * Math.min(1.25, b.scale);
     const minX = b.left + margin;
     const maxX = b.right - margin;
     if (maxX <= minX) return width * 0.5;
@@ -555,7 +555,7 @@
     }
 
     const bScale = isSideScroll ? 1 : getRoadBoundsAtY(wb.y, width, height).scale;
-    const pulse = (20 + Math.sin(now * 0.015) * 3.5) * Math.max(0.75, bScale);
+    const pulse = (20 + Math.sin(now * 0.015) * 3.5) * Math.max(0.8, bScale);
     ctx.save();
     ctx.strokeStyle = '#ef4444';
     ctx.fillStyle = 'rgba(239, 68, 68, 0.30)';
@@ -567,7 +567,7 @@
 
     ctx.fillStyle = '#dc2626';
     ctx.beginPath();
-    ctx.arc(wb.x, wb.y, Math.max(6, 10 * bScale), 0, Math.PI * 2);
+    ctx.arc(wb.x, wb.y, Math.max(7, 10 * bScale), 0, Math.PI * 2);
     ctx.fill();
 
     ctx.fillStyle = '#fecaca';
@@ -576,7 +576,7 @@
     ctx.fillText(wb.label, wb.x, wb.y - pulse - 6);
     ctx.restore();
 
-    if (Math.hypot(wb.x - px, wb.y - py) < pulse + 34) {
+    if (Math.hypot(wb.x - px, wb.y - py) < pulse + 36) {
       triggerSectorJump(wb.nextSector, wb.label, wb.x, wb.y);
       return;
     }
@@ -588,7 +588,7 @@
   }
 
   // ============================================================================
-  // 1. DETROIT '313: ROAD-CLAMPED CHASE, DETROIT SKYLINE, ZOKITO & BOSS
+  // 1. DETROIT '313: BIGGER CHASSIS SILHOUETTES, CLEAN ROAD & ZOKITO SHIELD
   // ============================================================================
 
   function resolveLiveCarPosition(width, height, playerRect) {
@@ -607,7 +607,7 @@
       if (Math.abs(targetY - py) < 0.6) py = targetY;
     } else {
       py = height * 0.78;
-      px = clampToRoadX(px, py, width, height, 24);
+      px = clampToRoadX(px, py, width, height, 26);
     }
 
     state.currentCarX = px;
@@ -659,7 +659,6 @@
     const isBoosting = state.turboMultiplier > 1.25;
 
     ctx.save();
-    // Smooth dark frame & horizon backdrop with no harsh seam at top
     ctx.fillStyle = '#070c18';
     ctx.fillRect(0, 0, width, horizonY);
 
@@ -720,7 +719,6 @@
       }
     });
 
-    // Side buildings kept cleanly outside curbs and below top bar
     for (let b = 0; b < 3; b++) {
       const t = ((b / 3) + (state.roadScrollPx % 80) / 80) % 1;
       const pT = Math.pow(t, 1.35);
@@ -757,45 +755,72 @@
     ctx.restore();
   }
 
-  function drawMarcus313Interceptor(ctx, px, py, now, isSideScroll, hasHostPlayer) {
+  function drawMarcus313Interceptor(ctx, px, py, now, isSideScroll) {
     if (state.carWrecked) return;
     const carImg = getCarHelixSprite();
-    const bScale = isSideScroll ? CONFIG.detroit.sideScrollScale : getRoadBoundsAtY(py, ctx.canvas.width, ctx.canvas.height).scale * 1.15;
+    const roadScale = isSideScroll ? CONFIG.detroit.sideScrollScale : getRoadBoundsAtY(py, ctx.canvas.width, ctx.canvas.height).scale * CONFIG.detroit.topDownScale;
 
     ctx.save();
     ctx.translate(px, py);
-    ctx.scale(bScale, bScale);
+    ctx.scale(roadScale, roadScale);
     if (isSideScroll) ctx.rotate(Math.PI / 2);
 
+    // Underglow & sculpted muscle/interceptor chassis silhouette so lines read clearly
+    ctx.fillStyle = 'rgba(56, 189, 248, 0.22)';
+    ctx.beginPath();
+    ctx.ellipse(0, 2, 19, 27, 0, 0, Math.PI * 2);
+    ctx.fill();
+
     if (isSpriteReady(carImg)) {
-      drawSpriteFitted(ctx, carImg, 0, 0, 42, 54);
+      drawSpriteFitted(ctx, carImg, 0, 0, 52, 66);
     } else {
-      ctx.fillStyle = '#1e293b';
+      ctx.fillStyle = '#0f172a';
       ctx.strokeStyle = '#38bdf8';
-      ctx.lineWidth = 1.8;
+      ctx.lineWidth = 2.2;
       ctx.beginPath();
-      ctx.roundRect(-13, -21, 26, 42, 6);
+      ctx.moveTo(-12, -24);
+      ctx.lineTo(12, -24);
+      ctx.lineTo(16, -6);
+      ctx.lineTo(15, 22);
+      ctx.lineTo(-15, 22);
+      ctx.lineTo(-16, -6);
+      ctx.closePath();
       ctx.fill();
       ctx.stroke();
+
+      // Windshield, hood vents & dual rear thruster accents
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(-10, -10, 20, 8);
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(-11, 18, 6, 4);
+      ctx.fillRect(5, 18, 6, 4);
     }
     ctx.restore();
   }
 
   function drawScoutMotorcyclePatrol(ctx, x, y, now, isSideScroll, scaleMul) {
     const img = getCycleSprite();
-    const sc = scaleMul || 1.85;
+    const sc = scaleMul || 2.35;
     ctx.save();
     ctx.translate(x, y);
     ctx.scale(sc, sc);
     if (isSideScroll) ctx.rotate(Math.PI / 2);
 
+    ctx.fillStyle = 'rgba(250, 204, 21, 0.20)';
+    ctx.beginPath();
+    ctx.ellipse(0, 1, 14, 23, 0, 0, Math.PI * 2);
+    ctx.fill();
+
     if (isSpriteReady(img)) {
-      drawSpriteFitted(ctx, img, 0, 0, 40, 52);
+      drawSpriteFitted(ctx, img, 0, 0, 48, 60);
     } else {
-      ctx.fillStyle = '#38bdf8';
+      ctx.fillStyle = '#0284c7';
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.roundRect(-8, -17, 16, 34, 5);
+      ctx.roundRect(-9, -20, 18, 40, 7);
       ctx.fill();
+      ctx.stroke();
     }
     ctx.restore();
   }
@@ -923,7 +948,7 @@
 
     if (d.stage === 'pickup') {
       const bScale = isSideScroll ? 1 : getRoadBoundsAtY(d.y, width, height).scale;
-      const ringR = (20 + Math.sin(now * 0.012) * 3.5) * Math.max(0.75, bScale);
+      const ringR = (20 + Math.sin(now * 0.012) * 3.5) * Math.max(0.8, bScale);
       ctx.save();
       ctx.strokeStyle = '#facc15';
       ctx.fillStyle = 'rgba(250, 204, 21, 0.28)';
@@ -962,7 +987,7 @@
       d.progress = Math.min(1, d.progress + 0.014);
     }
 
-    const escScale = isSideScroll ? 1 : getRoadBoundsAtY(d.y, width, height).scale;
+    const escScale = isSideScroll ? 1.45 : getRoadBoundsAtY(d.y, width, height).scale * 1.25;
     ctx.save();
     ctx.translate(d.x, d.y);
     ctx.scale(escScale, escScale);
@@ -971,15 +996,15 @@
     if (d.kind === 'school') {
       ctx.fillStyle = '#facc15';
       ctx.beginPath();
-      ctx.roundRect(-22, -11, 44, 22, 5);
+      ctx.roundRect(-24, -12, 48, 24, 5);
       ctx.fill();
       ctx.stroke();
       ctx.fillStyle = '#1e293b';
-      ctx.fillRect(-14, -6, 28, 5);
+      ctx.fillRect(-16, -7, 32, 6);
     } else if (d.kind === 'hospital') {
       ctx.fillStyle = '#f8fafc';
       ctx.beginPath();
-      ctx.roundRect(-17, -10, 34, 20, 4);
+      ctx.roundRect(-19, -11, 38, 22, 4);
       ctx.fill();
       ctx.stroke();
       ctx.fillStyle = '#ef4444';
@@ -988,7 +1013,7 @@
     } else {
       ctx.fillStyle = '#38bdf8';
       ctx.beginPath();
-      ctx.roundRect(-16, -9, 32, 18, 4);
+      ctx.roundRect(-18, -10, 36, 20, 4);
       ctx.fill();
       ctx.stroke();
     }
@@ -1013,7 +1038,7 @@
 
     if (!state.woodwardBoss && state.detroitMeters >= state.nextDetroitBossAtMeters) {
       state.nextDetroitBossAtMeters += 1400;
-      const bossY = isSideScroll ? height * 0.58 : height * 0.36;
+      const bossY = isSideScroll ? height * 0.58 : height * 0.38;
       state.woodwardBoss = {
         name: getBossForStage(state.detroitLap),
         x: isSideScroll ? width * 0.78 : clampToRoadX(width * 0.5, bossY, width, height, 26),
@@ -1043,7 +1068,7 @@
       state.enemyShots.push({ x: boss.x, y: boss.y, vx: Math.cos(ang) * 3.8, vy: Math.sin(ang) * 3.8, color: '#facc15' });
     }
 
-    const bScale = isSideScroll ? 1 : getRoadBoundsAtY(boss.y, width, height).scale;
+    const bScale = isSideScroll ? 1.45 : getRoadBoundsAtY(boss.y, width, height).scale * 1.25;
     ctx.save();
     ctx.translate(boss.x, boss.y);
     ctx.scale(bScale, bScale);
@@ -1051,20 +1076,26 @@
     ctx.strokeStyle = '#facc15';
     ctx.lineWidth = 2.4;
     ctx.beginPath();
-    ctx.roundRect(-22, -14, 44, 28, 6);
+    ctx.moveTo(-14, -18);
+    ctx.lineTo(14, -18);
+    ctx.lineTo(19, 0);
+    ctx.lineTo(16, 18);
+    ctx.lineTo(-16, 18);
+    ctx.lineTo(-19, 0);
+    ctx.closePath();
     ctx.fill();
     ctx.stroke();
 
     ctx.fillStyle = '#fde047';
     ctx.font = '900 8px system-ui, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(boss.name.toUpperCase(), 0, -19);
+    ctx.fillText(boss.name.toUpperCase(), 0, -22);
 
     const bw = 44;
     ctx.fillStyle = '#1e293b';
-    ctx.fillRect(-bw * 0.5, 17, bw, 5);
+    ctx.fillRect(-bw * 0.5, 21, bw, 5);
     ctx.fillStyle = '#ef4444';
-    ctx.fillRect(-bw * 0.5, 17, bw * Math.max(0, boss.hp / boss.maxHp), 5);
+    ctx.fillRect(-bw * 0.5, 21, bw * Math.max(0, boss.hp / boss.maxHp), 5);
     ctx.restore();
 
     if (boss.hp <= 0) {
@@ -1152,19 +1183,32 @@
   }
 
   function drawRaiderCar(ctx, car, width, height, isSideScroll) {
-    const sc = isSideScroll ? 1.55 : getRoadBoundsAtY(car.y, width, height).scale * 1.15;
+    const sc = isSideScroll ? 2.05 : getRoadBoundsAtY(car.y, width, height).scale * 1.55;
     ctx.save();
     ctx.translate(car.x, car.y);
     ctx.scale(sc, sc);
     if (isSideScroll) ctx.rotate(Math.PI / 2);
 
-    ctx.fillStyle = '#dc2626';
+    // Distinct raider/muscle chassis with hood cowl & dark cabin glass
+    ctx.fillStyle = '#b91c1c';
+    ctx.strokeStyle = '#fca5a5';
+    ctx.lineWidth = 1.6;
     ctx.beginPath();
-    ctx.roundRect(-13, -22, 26, 44, 5);
+    ctx.moveTo(-11, -22);
+    ctx.lineTo(11, -22);
+    ctx.lineTo(15, -6);
+    ctx.lineTo(14, 22);
+    ctx.lineTo(-14, 22);
+    ctx.lineTo(-15, -6);
+    ctx.closePath();
     ctx.fill();
+    ctx.stroke();
 
     ctx.fillStyle = '#090d16';
-    ctx.fillRect(-8, -8, 16, 10);
+    ctx.fillRect(-9, -9, 18, 11);
+    ctx.fillStyle = '#ef4444';
+    ctx.fillRect(-10, 17, 5, 4);
+    ctx.fillRect(5, 17, 5, 4);
     ctx.restore();
   }
 
@@ -1197,7 +1241,6 @@
     const stageMode = getDetroitStageMode(state.detroitLap);
     const isSideScroll = stageMode === 'freeway';
     state.perspective = isSideScroll ? 'side-scroll' : 'top-down';
-    const hasHostPlayer = !!(playerRect && typeof playerRect.x === 'number' && typeof playerRect.w === 'number');
 
     if (isSideScroll) {
       drawAmbassadorBridgeScene(ctx, width, height, now);
@@ -1239,13 +1282,13 @@
     const py = carPos.y;
 
     if (isZokitoRescueActive(now) || state.preferredRig === 'cycle') {
-      drawScoutMotorcyclePatrol(ctx, px, py, now, isSideScroll, 1.9);
+      drawScoutMotorcyclePatrol(ctx, px, py, now, isSideScroll, 2.35);
     } else if (!state.carWrecked) {
-      drawMarcus313Interceptor(ctx, px, py, now, isSideScroll, hasHostPlayer);
+      drawMarcus313Interceptor(ctx, px, py, now, isSideScroll);
     }
 
     if (now < state.domeUntil) {
-      const r = 44 * (0.94 + 0.06 * Math.sin(now * 0.022));
+      const r = 46 * (0.94 + 0.06 * Math.sin(now * 0.022));
       ctx.save();
       ctx.strokeStyle = isZokitoRescueActive(now) ? '#facc15' : '#38bdf8';
       ctx.fillStyle = isZokitoRescueActive(now) ? 'rgba(250, 204, 21, 0.16)' : 'rgba(56, 189, 248, 0.15)';
@@ -1898,9 +1941,9 @@
           else if (ev.key === 'ArrowDown' || ev.key === 's' || ev.key === 'S') stepSideScrollLane(1);
         } else if (typeof state.currentCarX === 'number') {
           if (ev.key === 'ArrowLeft' || ev.key === 'a' || ev.key === 'A') {
-            state.currentCarX = clampToRoadX(state.currentCarX - 26, state.currentCarY || h * 0.78, w, h, 24);
+            state.currentCarX = clampToRoadX(state.currentCarX - 26, state.currentCarY || h * 0.78, w, h, 26);
           } else if (ev.key === 'ArrowRight' || ev.key === 'd' || ev.key === 'D') {
-            state.currentCarX = clampToRoadX(state.currentCarX + 26, state.currentCarY || h * 0.78, w, h, 24);
+            state.currentCarX = clampToRoadX(state.currentCarX + 26, state.currentCarY || h * 0.78, w, h, 26);
           }
         }
       } else if (state.activeSector === 'wakan') {
@@ -1925,7 +1968,7 @@
       const relY = (ev.clientY - rect.top) / Math.max(1, rect.height);
 
       if (state.activeSector === 'detroit' && state.perspective !== 'side-scroll') {
-        state.currentCarX = clampToRoadX(relX, h * 0.78, w, h, 24);
+        state.currentCarX = clampToRoadX(relX, h * 0.78, w, h, 26);
       }
 
       if (state.activeSector === 'wakan' && relY <= 0.14) {
@@ -1964,9 +2007,9 @@
           else if (lbl.indexOf('down') !== -1 || lbl.indexOf('steer right') !== -1) stepSideScrollLane(1);
         } else if (typeof state.currentCarX === 'number') {
           if (lbl.indexOf('steer left') !== -1) {
-            state.currentCarX = clampToRoadX(state.currentCarX - 26, state.currentCarY || h * 0.78, w, h, 24);
+            state.currentCarX = clampToRoadX(state.currentCarX - 26, state.currentCarY || h * 0.78, w, h, 26);
           } else if (lbl.indexOf('steer right') !== -1) {
-            state.currentCarX = clampToRoadX(state.currentCarX + 26, state.currentCarY || h * 0.78, w, h, 24);
+            state.currentCarX = clampToRoadX(state.currentCarX + 26, state.currentCarY || h * 0.78, w, h, 26);
           }
         }
         if (lbl.indexOf('turbo') !== -1 || lbl.indexOf('boost') !== -1) triggerTurboBoost(1800);
@@ -2050,7 +2093,7 @@
   }
 
   window.RFLCampaigns = {
-    version: '2.34',
+    version: '2.35',
     config: CONFIG,
     state,
     updateAndRender,
