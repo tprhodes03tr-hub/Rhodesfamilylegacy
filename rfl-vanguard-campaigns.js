@@ -1,6 +1,6 @@
 /**
- * rfl-vanguard-campaigns.js (v2.25 - Main Helix Car Lead, Forward Scout Bike Patrol,
- * and Zokito Rescue Flanker across Detroit '313 & Freeway)
+ * rfl-vanguard-campaigns.js (v2.26 - Bigger Freeway Band, Larger Distinct Vehicle Sprites,
+ * Main Helix Car Lead, Forward Scout Bike Patrol, and Zokito Rescue Flanker)
  */
 (function () {
   'use strict';
@@ -15,12 +15,16 @@
       totalLaps: 15,
       freewayStartLap: 2,
       apacheRespawnMs: 12000,
-      sideScrollLanes: [0.50, 0.58, 0.66, 0.74, 0.82],
-      helixGlowRadius: 12,
-      topDownScale: 1.18,
-      sideScrollScale: 1.42,
-      scoutLeadOffset: 48,
-      flankerTrailOffset: 28,
+      // Expanded 5-lane freeway across taller road band (0.34 -> 0.90)
+      sideScrollLanes: [0.38, 0.50, 0.62, 0.74, 0.86],
+      bridgeHorizonRatio: 0.24,
+      bridgeRoadTopRatio: 0.30,
+      bridgeRoadBotRatio: 0.94,
+      helixGlowRadius: 16,
+      topDownScale: 1.55,
+      sideScrollScale: 1.95,
+      scoutLeadOffset: 62,
+      flankerTrailOffset: 38,
       orbs: {
         green: { pts: 200, ore: 6,  healPct: 18, charge: 12, fill: '#22c55e', core: '#dcfce7', ring: '#86efac' },
         gold:  { pts: 500, ore: 15, healPct: 0,  charge: 35, fill: '#facc15', core: '#fef9c3', ring: '#fef08a' },
@@ -55,7 +59,7 @@
     perspective: 'top-down',
     detroitLap: 1,
     sideScrollLaneIdx: 2,
-    sideScrollLaneYRatio: 0.66,
+    sideScrollLaneYRatio: 0.62,
     currentCarX: null,
     currentCarY: null,
     carWrecked: false,
@@ -261,11 +265,11 @@
       ctx.globalAlpha = Math.max(0, p.life);
       ctx.fillStyle = p.color;
       ctx.beginPath();
-      ctx.arc(p.x, p.y, 2.4, 0, Math.PI * 2);
+      ctx.arc(p.x, p.y, 2.6, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.globalAlpha = 1;
-    ctx.font = '900 9.5px system-ui, sans-serif';
+    ctx.font = '900 10px system-ui, sans-serif';
     ctx.textAlign = 'center';
     for (let j = state.popups.length - 1; j >= 0; j--) {
       const pop = state.popups[j];
@@ -284,12 +288,12 @@
   function resolveLiveCarPosition(width, height, playerRect) {
     const isSide = state.perspective === 'side-scroll';
     const targetY = isSide ? height * state.sideScrollLaneYRatio : height * 0.78;
-    let px = typeof state.currentCarX === 'number' ? state.currentCarX : (isSide ? width * 0.25 : width * 0.5);
+    let px = typeof state.currentCarX === 'number' ? state.currentCarX : (isSide ? width * 0.28 : width * 0.5);
     let py = typeof state.currentCarY === 'number' ? state.currentCarY : targetY;
 
     if (playerRect && typeof playerRect.x === 'number' && typeof playerRect.w === 'number') {
       const candX = playerRect.x + playerRect.w * 0.5;
-      if (candX > 24 && candX < width - 24) px = candX;
+      if (candX > 32 && candX < width - 32) px = candX;
     }
 
     if (isSide) {
@@ -342,7 +346,7 @@
     }
   }
 
-  // Main vehicle: Marcus Prime Helix Car (compact glow + car sprite, no lingering boxes)
+  // Main vehicle: Marcus Prime Helix Car (larger, distinct silhouette + golden tree-helix emblem)
   function drawMarcus313Interceptor(ctx, px, py, now, isSideScroll) {
     if (state.carWrecked || now < state.ridingMotorcycleUntil) return;
 
@@ -353,7 +357,7 @@
     ctx.save();
     const grad = ctx.createRadialGradient(px, py, 2, px, py, glowR);
     grad.addColorStop(0, 'rgba(250, 204, 21, 0.85)');
-    grad.addColorStop(0.65, 'rgba(56, 189, 248, 0.32)');
+    grad.addColorStop(0.65, 'rgba(56, 189, 248, 0.34)');
     grad.addColorStop(1, 'rgba(56, 189, 248, 0)');
     ctx.fillStyle = grad;
     ctx.beginPath();
@@ -366,9 +370,9 @@
     ctx.scale(scale, scale);
     if (isSideScroll) ctx.rotate(Math.PI / 2);
 
-    const flame = 9 + Math.sin(now * 0.035) * 3;
+    const flame = 10 + Math.sin(now * 0.035) * 3.5;
     ctx.strokeStyle = '#38bdf8';
-    ctx.lineWidth = 2.2;
+    ctx.lineWidth = 2.4;
     ctx.beginPath();
     ctx.moveTo(-6, 20);
     ctx.lineTo(-6, 20 + flame);
@@ -377,35 +381,12 @@
     ctx.stroke();
 
     if (isSpriteReady(carImg)) {
-      drawSpriteFitted(ctx, carImg, 0, 0, 34, 48);
+      drawSpriteFitted(ctx, carImg, 0, 0, 44, 58);
     } else {
       ctx.fillStyle = '#0f172a';
       ctx.beginPath();
       ctx.roundRect(-14, -22, 28, 44, 6);
       ctx.fill();
-
-      ctx.fillStyle = '#1e293b';
-      ctx.beginPath();
-      ctx.roundRect(-11, -18, 22, 36, 5);
-      ctx.fill();
-
-      ctx.strokeStyle = '#facc15';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.moveTo(-5, -16);
-      ctx.lineTo(-5, 16);
-      ctx.moveTo(5, -16);
-      ctx.lineTo(5, 16);
-      ctx.stroke();
-
-      ctx.fillStyle = '#020617';
-      ctx.beginPath();
-      ctx.roundRect(-7, -7, 14, 12, 3);
-      ctx.fill();
-
-      ctx.fillStyle = '#fef9c3';
-      ctx.fillRect(-8, -20, 4, 3);
-      ctx.fillRect(4, -20, 4, 3);
     }
     ctx.restore();
   }
@@ -413,7 +394,7 @@
   // Forward scout patrol: Marcus Prime Cycle scouting ahead of the main car
   function drawScoutMotorcyclePatrol(ctx, x, y, now, isSideScroll, scaleMul) {
     const img = getCycleSprite();
-    const sc = scaleMul || 1.28;
+    const sc = scaleMul || 1.72;
     const bob = Math.sin(now * 0.012) * 2.5;
     ctx.save();
     ctx.translate(x, y + (isSideScroll ? bob : 0));
@@ -421,14 +402,14 @@
     if (isSideScroll) ctx.rotate(Math.PI / 2);
 
     ctx.strokeStyle = '#a855f7';
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 2.2;
     ctx.beginPath();
     ctx.moveTo(0, 18);
     ctx.lineTo(0, 28);
     ctx.stroke();
 
     if (isSpriteReady(img)) {
-      drawSpriteFitted(ctx, img, 0, 0, 32, 46);
+      drawSpriteFitted(ctx, img, 0, 0, 42, 56);
     } else {
       ctx.fillStyle = '#7e22ce';
       ctx.beginPath();
@@ -448,7 +429,7 @@
     if (isSideScroll) ctx.rotate(Math.PI / 2);
 
     ctx.strokeStyle = tint || '#38bdf8';
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 2.2;
     ctx.beginPath();
     ctx.moveTo(-6, 18);
     ctx.lineTo(-6, 27);
@@ -457,7 +438,7 @@
     ctx.stroke();
 
     if (isSpriteReady(flankerImg)) {
-      drawSpriteFitted(ctx, flankerImg, 0, 0, 30, 44);
+      drawSpriteFitted(ctx, flankerImg, 0, 0, 40, 54);
     } else {
       ctx.fillStyle = '#1e293b';
       ctx.beginPath();
@@ -469,24 +450,15 @@
       ctx.lineTo(-14, 0);
       ctx.closePath();
       ctx.fill();
-
-      ctx.strokeStyle = tint || '#38bdf8';
-      ctx.lineWidth = 1.4;
-      ctx.strokeRect(-7, -14, 14, 28);
-
-      ctx.fillStyle = '#090d16';
-      ctx.beginPath();
-      ctx.roundRect(-7, -8, 14, 12, 3);
-      ctx.fill();
     }
     ctx.restore();
   }
 
   function drawAmbassadorBridgeScene(ctx, width, height, now) {
-    const horizonY = height * 0.36;
-    const riverTop = height * 0.36;
-    const roadTop = height * 0.45;
-    const roadBot = height * 0.90;
+    const horizonY = height * CONFIG.detroit.bridgeHorizonRatio;
+    const riverTop = horizonY;
+    const roadTop = height * CONFIG.detroit.bridgeRoadTopRatio;
+    const roadBot = height * CONFIG.detroit.bridgeRoadBotRatio;
     const roadScroll = (now * 0.45) % 120;
     const waterScroll = (now * 0.14) % 90;
 
@@ -496,12 +468,12 @@
     ctx.fillRect(0, 0, width, horizonY);
 
     const towers = [
-      { x: width * 0.14, w: 22, h: 34 },
-      { x: width * 0.22, w: 28, h: 46 },
-      { x: width * 0.30, w: 22, h: 36 },
-      { x: width * 0.68, w: 20, h: 30 },
-      { x: width * 0.76, w: 26, h: 42 },
-      { x: width * 0.84, w: 20, h: 28 }
+      { x: width * 0.14, w: 22, h: 24 },
+      { x: width * 0.22, w: 28, h: 32 },
+      { x: width * 0.30, w: 22, h: 26 },
+      { x: width * 0.68, w: 20, h: 22 },
+      { x: width * 0.76, w: 26, h: 30 },
+      { x: width * 0.84, w: 20, h: 20 }
     ];
     towers.forEach(function (tw, idx) {
       ctx.fillStyle = '#1e293b';
@@ -511,10 +483,10 @@
     });
 
     const towerXs = [width * 0.34, width * 0.66];
-    const peakY = 14;
+    const peakY = 8;
     towerXs.forEach(function (tx) {
       ctx.strokeStyle = '#94a3b8';
-      ctx.lineWidth = 3;
+      ctx.lineWidth = 2.6;
       ctx.beginPath();
       ctx.moveTo(tx - 6, roadTop);
       ctx.lineTo(tx - 4, peakY);
@@ -522,11 +494,11 @@
       ctx.lineTo(tx + 4, peakY);
       ctx.stroke();
 
-      ctx.strokeStyle = 'rgba(226, 232, 240, 0.28)';
+      ctx.strokeStyle = 'rgba(226, 232, 240, 0.25)';
       ctx.lineWidth = 1;
       for (let c = -3; c <= 3; c++) {
         ctx.beginPath();
-        ctx.moveTo(tx, peakY + 4);
+        ctx.moveTo(tx, peakY + 3);
         ctx.lineTo(tx + c * 28, roadTop);
         ctx.stroke();
       }
@@ -538,10 +510,10 @@
     ctx.lineWidth = 1.2;
     for (let wx = -90 + waterScroll; wx < width + 90; wx += 45) {
       ctx.beginPath();
-      ctx.moveTo(wx, riverTop + 8);
-      ctx.lineTo(wx + 22, riverTop + 8);
-      ctx.moveTo(wx + 12, riverTop + 16);
-      ctx.lineTo(wx + 34, riverTop + 16);
+      ctx.moveTo(wx, riverTop + 5);
+      ctx.lineTo(wx + 22, riverTop + 5);
+      ctx.moveTo(wx + 12, riverTop + 11);
+      ctx.lineTo(wx + 34, riverTop + 11);
       ctx.stroke();
     }
 
@@ -549,7 +521,7 @@
     ctx.fillRect(0, roadTop, width, height - roadTop);
 
     ctx.strokeStyle = '#38bdf8';
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 2.2;
     ctx.beginPath();
     ctx.moveTo(0, roadTop);
     ctx.lineTo(width, roadTop);
@@ -557,11 +529,11 @@
     ctx.lineTo(width, roadBot);
     ctx.stroke();
 
-    ctx.strokeStyle = 'rgba(250, 204, 21, 0.48)';
-    ctx.lineWidth = 1.4;
-    ctx.setLineDash([18, 14]);
+    ctx.strokeStyle = 'rgba(250, 204, 21, 0.52)';
+    ctx.lineWidth = 1.6;
+    ctx.setLineDash([20, 14]);
     ctx.lineDashOffset = roadScroll;
-    const laneDividers = [0.54, 0.62, 0.70, 0.78];
+    const laneDividers = [0.44, 0.56, 0.68, 0.80];
     laneDividers.forEach(function (ratio) {
       const y = height * ratio;
       ctx.beginPath();
@@ -585,7 +557,7 @@
     const w = (c && c.width) || 360;
     const h = (c && c.height) || 260;
     const isSide = state.perspective === 'side-scroll';
-    const px = typeof originX === 'number' ? originX : (state.currentCarX || (isSide ? w * 0.25 : w * 0.5));
+    const px = typeof originX === 'number' ? originX : (state.currentCarX || (isSide ? w * 0.28 : w * 0.5));
     const py = typeof originY === 'number' ? originY : (state.currentCarY || (isSide ? h * state.sideScrollLaneYRatio : h * 0.78));
 
     if (isSide) {
@@ -593,13 +565,13 @@
       const topIdx = Math.max(0, state.sideScrollLaneIdx - 1);
       const botIdx = Math.min(lanes.length - 1, state.sideScrollLaneIdx + 1);
       [h * lanes[topIdx], py, h * lanes[botIdx]].forEach(function (ly) {
-        state.bolts.push({ x: px + 24, y: ly, vx: 8.2, vy: 0, life: 65 });
+        state.bolts.push({ x: px + 28, y: ly, vx: 8.2, vy: 0, life: 65 });
       });
     } else {
       [-1, 1].forEach(function (side) {
         state.bolts.push({
-          x: px + side * 10,
-          y: py - 14,
+          x: px + side * 12,
+          y: py - 16,
           vx: side * 2.0,
           vy: -8.0,
           life: 65
@@ -613,15 +585,15 @@
     if (now < state.nextApacheSpawnAt) return;
 
     state.apaches = [
-      { x: width * 0.28, y: 34, vx: 1.9, hp: 3, rotor: 0, lastShotAt: now + 700, crashing: false, spin: 0 },
-      { x: width * 0.72, y: 46, vx: -1.9, hp: 3, rotor: 1.5, lastShotAt: now + 1300, crashing: false, spin: 0 }
+      { x: width * 0.28, y: 24, vx: 1.9, hp: 3, rotor: 0, lastShotAt: now + 700, crashing: false, spin: 0 },
+      { x: width * 0.72, y: 34, vx: -1.9, hp: 3, rotor: 1.5, lastShotAt: now + 1300, crashing: false, spin: 0 }
     ];
   }
 
   function drawApache(ctx, heli, now) {
     ctx.save();
     ctx.translate(heli.x, heli.y);
-    ctx.scale(1.32, 1.32);
+    ctx.scale(1.45, 1.45);
     if (heli.crashing) ctx.rotate(heli.spin);
     if (heli.vx < 0) ctx.scale(-1, 1);
 
@@ -650,7 +622,7 @@
   }
 
   function drawRaiderCar(ctx, car, isSideScroll) {
-    const sc = isSideScroll ? CONFIG.detroit.sideScrollScale : 1.42;
+    const sc = isSideScroll ? CONFIG.detroit.sideScrollScale : 1.65;
     ctx.save();
     ctx.translate(car.x, car.y);
     ctx.scale(sc, sc);
@@ -658,13 +630,13 @@
 
     ctx.fillStyle = car.bodyColor;
     ctx.beginPath();
-    ctx.roundRect(-13, -22, 26, 44, 5);
+    ctx.roundRect(-14, -23, 28, 46, 5);
     ctx.fill();
 
     ctx.fillStyle = '#090d16';
     ctx.fillRect(-9, -9, 18, 12);
     ctx.fillStyle = '#ef4444';
-    ctx.fillRect(-7, -22, 14, 3);
+    ctx.fillRect(-7, -23, 14, 3);
     ctx.restore();
   }
 
@@ -675,7 +647,7 @@
       const idx = state.droidCars.length;
       const laneRatio = CONFIG.detroit.sideScrollLanes[(idx + 1) % CONFIG.detroit.sideScrollLanes.length];
       state.droidCars.push({
-        x: width + 40 + idx * 78,
+        x: width + 48 + idx * 84,
         y: height * laneRatio,
         bodyColor: palette[idx % palette.length],
         hp: 2,
@@ -706,7 +678,7 @@
         type,
         x: isSideScroll ? width + 24 : width * (0.28 + Math.floor(Math.random() * 3) * 0.22),
         y: isSideScroll ? height * laneRatio : -22,
-        r: type === 'gold' ? 10.5 : 8.5
+        r: type === 'gold' ? 11.5 : 9.5
       });
     }
 
@@ -715,7 +687,7 @@
       const color = palette[Math.floor(Math.random() * palette.length)];
       const laneRatio = CONFIG.detroit.sideScrollLanes[Math.floor(Math.random() * CONFIG.detroit.sideScrollLanes.length)];
       state.droidCars.push({
-        x: isSideScroll ? width + 52 : width * (0.25 + Math.floor(Math.random() * 3) * 0.25),
+        x: isSideScroll ? width + 56 : width * (0.25 + Math.floor(Math.random() * 3) * 0.25),
         y: isSideScroll ? height * laneRatio : -48,
         bodyColor: color,
         hp: 2,
@@ -729,41 +701,40 @@
     const px = carPos.x;
     const py = carPos.y;
 
-    // Position scout bike ahead of Marcus Prime's Helix car and Zokito on flank rescue
     const lanes = CONFIG.detroit.sideScrollLanes;
     const flankLaneIdx = state.sideScrollLaneIdx > 0 ? state.sideScrollLaneIdx - 1 : 1;
     const scoutLaneIdx = state.sideScrollLaneIdx < lanes.length - 1 ? state.sideScrollLaneIdx + 1 : lanes.length - 2;
 
     const scoutX = isSideScroll
-      ? Math.min(width - 28, px + CONFIG.detroit.scoutLeadOffset)
+      ? Math.min(width - 34, px + CONFIG.detroit.scoutLeadOffset)
       : px;
     const scoutY = isSideScroll
       ? height * lanes[scoutLaneIdx]
       : Math.max(58, py - CONFIG.detroit.scoutLeadOffset);
 
     const flankerX = isSideScroll
-      ? Math.max(28, px - CONFIG.detroit.flankerTrailOffset)
-      : Math.min(width - 28, px + 34);
+      ? Math.max(34, px - CONFIG.detroit.flankerTrailOffset)
+      : Math.min(width - 34, px + 42);
     const flankerY = isSideScroll
       ? height * lanes[flankLaneIdx]
-      : py + 8;
+      : py + 10;
 
     drawZokitoRescueFlanker(ctx, flankerX, flankerY, now, isSideScroll, '#38bdf8');
     if (now < state.ridingMotorcycleUntil) {
-      drawScoutMotorcyclePatrol(ctx, px, py, now, isSideScroll, 1.48);
+      drawScoutMotorcyclePatrol(ctx, px, py, now, isSideScroll, 2.05);
     } else {
-      drawScoutMotorcyclePatrol(ctx, scoutX, scoutY, now, isSideScroll, 1.18);
+      drawScoutMotorcyclePatrol(ctx, scoutX, scoutY, now, isSideScroll, 1.72);
       if (!state.carWrecked) {
         drawMarcus313Interceptor(ctx, px, py, now, isSideScroll);
       }
     }
 
     if ((!state.carWrecked || now < state.ridingMotorcycleUntil) && now < state.domeUntil) {
-      const r = 38 * (0.94 + 0.06 * Math.sin(now * 0.022));
+      const r = 46 * (0.94 + 0.06 * Math.sin(now * 0.022));
       ctx.save();
       ctx.strokeStyle = '#38bdf8';
       ctx.fillStyle = 'rgba(56, 189, 248, 0.14)';
-      ctx.lineWidth = 2.2;
+      ctx.lineWidth = 2.4;
       ctx.beginPath();
       ctx.arc(px, py, r, 0, Math.PI * 2);
       ctx.fill();
@@ -792,10 +763,10 @@
       ctx.restore();
 
       const hitMain = isSideScroll
-        ? (Math.abs(orb.x - px) < orb.r + 28 && Math.abs(orb.y - py) < 28)
-        : (Math.hypot(orb.x - px, orb.y - py) < orb.r + 26);
-      const hitScout = Math.hypot(orb.x - scoutX, orb.y - scoutY) < orb.r + 24;
-      const hitFlanker = Math.hypot(orb.x - flankerX, orb.y - flankerY) < orb.r + 24;
+        ? (Math.abs(orb.x - px) < orb.r + 32 && Math.abs(orb.y - py) < 32)
+        : (Math.hypot(orb.x - px, orb.y - py) < orb.r + 30);
+      const hitScout = Math.hypot(orb.x - scoutX, orb.y - scoutY) < orb.r + 28;
+      const hitFlanker = Math.hypot(orb.x - flankerX, orb.y - flankerY) < orb.r + 28;
 
       if (hitMain || hitScout || hitFlanker) {
         if (spec.healPct > 0) {
@@ -849,7 +820,7 @@
 
       heli.x += heli.vx;
       if (heli.x < 54 || heli.x > width - 54) heli.vx *= -1;
-      heli.y = (i === 0 ? 34 : 46) + Math.sin(now * 0.004 + i) * 3;
+      heli.y = (i === 0 ? 24 : 34) + Math.sin(now * 0.004 + i) * 3;
 
       if (now - heli.lastShotAt > 1750) {
         heli.lastShotAt = now;
@@ -867,7 +838,7 @@
 
       ctx.save();
       ctx.strokeStyle = '#38bdf8';
-      ctx.lineWidth = 2.6;
+      ctx.lineWidth = 2.8;
       ctx.beginPath();
       ctx.moveTo(bolt.x, bolt.y);
       ctx.lineTo(bolt.x - bolt.vx * 1.8, bolt.y - bolt.vy * 1.8);
@@ -877,7 +848,7 @@
       let hit = false;
       for (let a = 0; a < state.apaches.length; a++) {
         const heli = state.apaches[a];
-        if (!heli.crashing && Math.hypot(bolt.x - heli.x, bolt.y - heli.y) < 30) {
+        if (!heli.crashing && Math.hypot(bolt.x - heli.x, bolt.y - heli.y) < 34) {
           heli.hp -= 1;
           addSparks(heli.x, heli.y, '#fde047', 10);
           if (heli.hp <= 0) {
@@ -892,7 +863,7 @@
       if (!hit) {
         for (let c = state.droidCars.length - 1; c >= 0; c--) {
           const car = state.droidCars[c];
-          if (Math.hypot(bolt.x - car.x, bolt.y - car.y) < 30) {
+          if (Math.hypot(bolt.x - car.x, bolt.y - car.y) < 34) {
             car.hp -= 1;
             addSparks(car.x, car.y, '#fb923c', 8);
             if (car.hp <= 0) {
@@ -914,15 +885,14 @@
       shot.x += shot.vx;
       shot.y += shot.vy;
 
-      // Zokito flanker intercepts incoming shots near flank or rescues main vehicle
-      if (Math.hypot(shot.x - flankerX, shot.y - flankerY) < 24) {
+      if (Math.hypot(shot.x - flankerX, shot.y - flankerY) < 28) {
         addSparks(shot.x, shot.y, '#38bdf8', 7);
         addPopup(flankerX, flankerY - 12, 'ZOKITO INTERCEPT', '#38bdf8');
         state.enemyShots.splice(s, 1);
         continue;
       }
 
-      if (Math.hypot(shot.x - px, shot.y - py) < (now < state.domeUntil ? 42 : 24)) {
+      if (Math.hypot(shot.x - px, shot.y - py) < (now < state.domeUntil ? 46 : 28)) {
         if (now < state.domeUntil) {
           state.kineticEnergy = Math.min(100, state.kineticEnergy + 20);
         } else {
@@ -935,7 +905,7 @@
       ctx.save();
       ctx.fillStyle = shot.color;
       ctx.beginPath();
-      ctx.arc(shot.x, shot.y, 3.5, 0, Math.PI * 2);
+      ctx.arc(shot.x, shot.y, 3.8, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
       if (shot.y > height + 20 || shot.x < 0 || shot.x > width) state.enemyShots.splice(s, 1);
@@ -1162,7 +1132,7 @@
       if (!c || ev.target !== c) return;
       const rect = c.getBoundingClientRect();
       const relY = (ev.clientY - rect.top) / Math.max(1, rect.height);
-      if (relY >= 0.45 && relY <= 0.90) {
+      if (relY >= CONFIG.detroit.bridgeRoadTopRatio && relY <= CONFIG.detroit.bridgeRoadBotRatio) {
         const lanes = CONFIG.detroit.sideScrollLanes;
         let bestIdx = 0;
         let bestDist = Infinity;
@@ -1244,7 +1214,7 @@
   }
 
   window.RFLCampaigns = {
-    version: '2.25',
+    version: '2.26',
     config: CONFIG,
     state,
     updateAndRender,
