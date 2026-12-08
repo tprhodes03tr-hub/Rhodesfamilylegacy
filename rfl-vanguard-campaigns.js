@@ -1,12 +1,14 @@
 /**
- * rfl-vanguard-campaigns.js (v2.23 - Compact Helix Car Glow, Full 3-Car Freeway Squad
- * with Top-Down Parity, and Straight Vertical Star Fleet Beam with Heavy Chronolock Damage)
+ * rfl-vanguard-campaigns.js (v2.25 - Main Helix Car Lead, Forward Scout Bike Patrol,
+ * and Zokito Rescue Flanker across Detroit '313 & Freeway)
  */
 (function () {
   'use strict';
 
   if (window.RFLCampaignsLoaded) return;
   window.RFLCampaignsLoaded = true;
+
+  const REPO_PAGES_BASE = 'https://tprhodes03tr-hub.github.io/Rhodesfamilylegacy/';
 
   const CONFIG = {
     detroit: {
@@ -17,6 +19,8 @@
       helixGlowRadius: 12,
       topDownScale: 1.18,
       sideScrollScale: 1.42,
+      scoutLeadOffset: 48,
+      flankerTrailOffset: 28,
       orbs: {
         green: { pts: 200, ore: 6,  healPct: 18, charge: 12, fill: '#22c55e', core: '#dcfce7', ring: '#86efac' },
         gold:  { pts: 500, ore: 15, healPct: 0,  charge: 35, fill: '#facc15', core: '#fef9c3', ring: '#fef08a' },
@@ -58,6 +62,7 @@
     upgradeTierActive: true,
     ridingMotorcycleUntil: 0,
     zokitoRescueGraceUntil: 0,
+    lastZokitoRescueAt: 0,
     lastHullValue: 100,
     wakanWave: 1,
     fleetCycle: 1,
@@ -78,9 +83,80 @@
     kineticEnergy: 40,
     bolts: [],
     sparks: [],
-    cycleSprite: null,
+    sprites: {},
     helixPhase: 0
   };
+
+  function getSpriteCandidates(fileName) {
+    const prefix = (window.RFLBridge && typeof window.RFLBridge.getRootPrefix === 'function')
+      ? window.RFLBridge.getRootPrefix()
+      : './';
+    const list = [
+      REPO_PAGES_BASE + fileName,
+      prefix + fileName,
+      './' + fileName
+    ];
+    return Array.from(new Set(list));
+  }
+
+  function loadSprite(key, primaryFile, fallbackFile) {
+    if (state.sprites[key]) return state.sprites[key];
+    const candidates = getSpriteCandidates(primaryFile);
+    if (fallbackFile) {
+      candidates.push.apply(candidates, getSpriteCandidates(fallbackFile));
+    }
+
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    let idx = 0;
+
+    img.onload = function () {
+      img._rflLoaded = true;
+    };
+    img.onerror = function () {
+      idx += 1;
+      if (idx < candidates.length) {
+        img.src = candidates[idx];
+      } else {
+        img._rflFailed = true;
+      }
+    };
+
+    img.src = candidates[0];
+    state.sprites[key] = img;
+    return img;
+  }
+
+  function isSpriteReady(img) {
+    return !!(img && img.complete && img.naturalWidth > 0 && img.naturalHeight > 0 && !img._rflFailed);
+  }
+
+  function drawSpriteFitted(ctx, img, cx, cy, maxW, maxH) {
+    const natW = img.naturalWidth || 1;
+    const natH = img.naturalHeight || 1;
+    const ratio = Math.min(maxW / natW, maxH / natH);
+    const drawW = natW * ratio;
+    const drawH = natH * ratio;
+    ctx.drawImage(img, cx - drawW * 0.5, cy - drawH * 0.5, drawW, drawH);
+  }
+
+  function getCarHelixSprite() {
+    return loadSprite('marcusCarHelix', 'marcus-prime-313-helix.png');
+  }
+
+  function getCycleSprite() {
+    return loadSprite('marcusCycleHelix', 'marcus-prime-313-cycle-helix.png', '25749.png');
+  }
+
+  function getZokitoFlankerSprite() {
+    return loadSprite('zokitoInterceptor', 'zokito-star-interceptor-helix.png');
+  }
+
+  function preloadCampaignSprites() {
+    getCarHelixSprite();
+    getCycleSprite();
+    getZokitoFlankerSprite();
+  }
 
   function setSideScrollLane(idx) {
     const lanes = CONFIG.detroit.sideScrollLanes;
@@ -124,20 +200,6 @@
         btn.textContent = btn.dataset.rflOrigLabel;
       }
     });
-  }
-
-  function getCycleSprite() {
-    if (state.cycleSprite) return state.cycleSprite;
-    const prefix = (window.RFLBridge && typeof window.RFLBridge.getRootPrefix === 'function')
-      ? window.RFLBridge.getRootPrefix()
-      : './';
-    const img = new Image();
-    img.onerror = function () {
-      if (img.src.indexOf('25749.png') === -1) img.src = prefix + '25749.png';
-    };
-    img.src = prefix + 'marcus-prime-313-cycle-helix.png';
-    state.cycleSprite = img;
-    return img;
   }
 
   function applyHullHeal(healPct) {
@@ -242,6 +304,16 @@
     return { x: px, y: py };
   }
 
+  function triggerZokitoRescueAssist(px, py, now) {
+    if (now - state.lastZokitoRescueAt < 5500) return;
+    state.lastZokitoRescueAt = now;
+    state.zokitoRescueGraceUntil = now + 4500;
+    state.domeUntil = Math.max(state.domeUntil, now + 4500);
+    applyHullHeal(15);
+    addSparks(px, py, '#38bdf8', 14);
+    addPopup(px, py - 18, 'ZOKITO FLANK RESCUE!', '#38bdf8');
+  }
+
   function checkCarBlowUpAndMotorcyclePickup(now) {
     if (state.activeSector !== 'detroit') return;
     const bodyTxt = document.body ? document.body.innerText || '' : '';
@@ -252,26 +324,31 @@
     if (wrecked) {
       state.carWrecked = true;
       state.domeUntil = 0;
+      triggerZokitoRescueAssist(state.currentCarX || 180, state.currentCarY || 200, now);
       if (now >= state.ridingMotorcycleUntil && now >= state.zokitoRescueGraceUntil) {
         state.ridingMotorcycleUntil = now + 15000;
         state.domeUntil = now + 8000;
         addSparks(state.currentCarX || 180, state.currentCarY || 200, '#38bdf8', 16);
-        addPopup(state.currentCarX || 180, (state.currentCarY || 200) - 16, '🏍 BIKE PICKUP!', '#38bdf8');
+        addPopup(state.currentCarX || 180, (state.currentCarY || 200) - 16, '🏍 SCOUT BIKE ACTIVE!', '#38bdf8');
         awardPoints(350, 15);
       }
       state.lastHullValue = 0;
     } else if (hullNow !== null && hullNow > 0) {
+      if (hullNow <= 25 && state.lastHullValue > 25) {
+        triggerZokitoRescueAssist(state.currentCarX || 180, state.currentCarY || 200, now);
+      }
       if (state.carWrecked && state.lastHullValue === 0) state.carWrecked = false;
       state.lastHullValue = hullNow;
     }
   }
 
-  // Compact under-car glow (smaller than car footprint) + crisp Helix interceptor
+  // Main vehicle: Marcus Prime Helix Car (compact glow + car sprite, no lingering boxes)
   function drawMarcus313Interceptor(ctx, px, py, now, isSideScroll) {
     if (state.carWrecked || now < state.ridingMotorcycleUntil) return;
 
     const scale = isSideScroll ? CONFIG.detroit.sideScrollScale : CONFIG.detroit.topDownScale;
     const glowR = CONFIG.detroit.helixGlowRadius;
+    const carImg = getCarHelixSprite();
 
     ctx.save();
     const grad = ctx.createRadialGradient(px, py, 2, px, py, glowR);
@@ -299,41 +376,47 @@
     ctx.lineTo(6, 20 + flame);
     ctx.stroke();
 
-    ctx.fillStyle = '#0f172a';
-    ctx.beginPath();
-    ctx.roundRect(-14, -22, 28, 44, 6);
-    ctx.fill();
+    if (isSpriteReady(carImg)) {
+      drawSpriteFitted(ctx, carImg, 0, 0, 34, 48);
+    } else {
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.roundRect(-14, -22, 28, 44, 6);
+      ctx.fill();
 
-    ctx.fillStyle = '#1e293b';
-    ctx.beginPath();
-    ctx.roundRect(-11, -18, 22, 36, 5);
-    ctx.fill();
+      ctx.fillStyle = '#1e293b';
+      ctx.beginPath();
+      ctx.roundRect(-11, -18, 22, 36, 5);
+      ctx.fill();
 
-    ctx.strokeStyle = '#facc15';
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.moveTo(-5, -16);
-    ctx.lineTo(-5, 16);
-    ctx.moveTo(5, -16);
-    ctx.lineTo(5, 16);
-    ctx.stroke();
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(-5, -16);
+      ctx.lineTo(-5, 16);
+      ctx.moveTo(5, -16);
+      ctx.lineTo(5, 16);
+      ctx.stroke();
 
-    ctx.fillStyle = '#020617';
-    ctx.beginPath();
-    ctx.roundRect(-7, -7, 14, 12, 3);
-    ctx.fill();
+      ctx.fillStyle = '#020617';
+      ctx.beginPath();
+      ctx.roundRect(-7, -7, 14, 12, 3);
+      ctx.fill();
 
-    ctx.fillStyle = '#fef9c3';
-    ctx.fillRect(-8, -20, 4, 3);
-    ctx.fillRect(4, -20, 4, 3);
+      ctx.fillStyle = '#fef9c3';
+      ctx.fillRect(-8, -20, 4, 3);
+      ctx.fillRect(4, -20, 4, 3);
+    }
     ctx.restore();
   }
 
-  function drawMotorcycleCraft(ctx, x, y, now, isSideScroll, scaleMul) {
+  // Forward scout patrol: Marcus Prime Cycle scouting ahead of the main car
+  function drawScoutMotorcyclePatrol(ctx, x, y, now, isSideScroll, scaleMul) {
     const img = getCycleSprite();
-    const sc = scaleMul || 1.35;
+    const sc = scaleMul || 1.28;
+    const bob = Math.sin(now * 0.012) * 2.5;
     ctx.save();
-    ctx.translate(x, y);
+    ctx.translate(x, y + (isSideScroll ? bob : 0));
     ctx.scale(sc, sc);
     if (isSideScroll) ctx.rotate(Math.PI / 2);
 
@@ -344,8 +427,8 @@
     ctx.lineTo(0, 28);
     ctx.stroke();
 
-    if (img && img.complete && img.naturalWidth > 0) {
-      ctx.drawImage(img, -16, -24, 32, 48);
+    if (isSpriteReady(img)) {
+      drawSpriteFitted(ctx, img, 0, 0, 32, 46);
     } else {
       ctx.fillStyle = '#7e22ce';
       ctx.beginPath();
@@ -355,9 +438,12 @@
     ctx.restore();
   }
 
-  function drawBridgeSideEscort(ctx, x, y, now, isSideScroll, tint) {
+  // Rescue flanker: Zokito riding flank to intercept threats & rescue
+  function drawZokitoRescueFlanker(ctx, x, y, now, isSideScroll, tint) {
+    const flankerImg = getZokitoFlankerSprite();
+    const bob = Math.cos(now * 0.011) * 2.5;
     ctx.save();
-    ctx.translate(x, y);
+    ctx.translate(x, y + (isSideScroll ? bob : 0));
     ctx.scale(CONFIG.detroit.sideScrollScale, CONFIG.detroit.sideScrollScale);
     if (isSideScroll) ctx.rotate(Math.PI / 2);
 
@@ -370,25 +456,29 @@
     ctx.lineTo(6, 27);
     ctx.stroke();
 
-    ctx.fillStyle = '#1e293b';
-    ctx.beginPath();
-    ctx.moveTo(-11, -20);
-    ctx.lineTo(11, -20);
-    ctx.lineTo(14, 0);
-    ctx.lineTo(10, 19);
-    ctx.lineTo(-10, 19);
-    ctx.lineTo(-14, 0);
-    ctx.closePath();
-    ctx.fill();
+    if (isSpriteReady(flankerImg)) {
+      drawSpriteFitted(ctx, flankerImg, 0, 0, 30, 44);
+    } else {
+      ctx.fillStyle = '#1e293b';
+      ctx.beginPath();
+      ctx.moveTo(-11, -20);
+      ctx.lineTo(11, -20);
+      ctx.lineTo(14, 0);
+      ctx.lineTo(10, 19);
+      ctx.lineTo(-10, 19);
+      ctx.lineTo(-14, 0);
+      ctx.closePath();
+      ctx.fill();
 
-    ctx.strokeStyle = tint || '#38bdf8';
-    ctx.lineWidth = 1.4;
-    ctx.strokeRect(-7, -14, 14, 28);
+      ctx.strokeStyle = tint || '#38bdf8';
+      ctx.lineWidth = 1.4;
+      ctx.strokeRect(-7, -14, 14, 28);
 
-    ctx.fillStyle = '#090d16';
-    ctx.beginPath();
-    ctx.roundRect(-7, -8, 14, 12, 3);
-    ctx.fill();
+      ctx.fillStyle = '#090d16';
+      ctx.beginPath();
+      ctx.roundRect(-7, -8, 14, 12, 3);
+      ctx.fill();
+    }
     ctx.restore();
   }
 
@@ -503,7 +593,7 @@
       const topIdx = Math.max(0, state.sideScrollLaneIdx - 1);
       const botIdx = Math.min(lanes.length - 1, state.sideScrollLaneIdx + 1);
       [h * lanes[topIdx], py, h * lanes[botIdx]].forEach(function (ly) {
-        state.bolts.push({ x: px + 16, y: ly, vx: 8.2, vy: 0, life: 65 });
+        state.bolts.push({ x: px + 24, y: ly, vx: 8.2, vy: 0, life: 65 });
       });
     } else {
       [-1, 1].forEach(function (side) {
@@ -595,6 +685,7 @@
   }
 
   function renderDetroitLayer(ctx, width, height, playerRect, now) {
+    preloadCampaignSprites();
     syncFleetButtonLabels(false);
     checkCarBlowUpAndMotorcyclePickup(now);
 
@@ -638,19 +729,34 @@
     const px = carPos.x;
     const py = carPos.y;
 
-    // Render all 3 Vanguard vehicles together on the freeway (upper escort, Marcus Helix center, lower escort)
-    if (isSideScroll) {
-      const lanes = CONFIG.detroit.sideScrollLanes;
-      const topLaneIdx = state.sideScrollLaneIdx > 0 ? state.sideScrollLaneIdx - 1 : 1;
-      const botLaneIdx = state.sideScrollLaneIdx < lanes.length - 1 ? state.sideScrollLaneIdx + 1 : lanes.length - 2;
-      const topY = height * lanes[topLaneIdx];
-      const botY = height * lanes[botLaneIdx];
-      drawBridgeSideEscort(ctx, px - 12, topY, now, true, '#38bdf8');
-      drawBridgeSideEscort(ctx, px - 12, botY, now, true, '#facc15');
-    }
+    // Position scout bike ahead of Marcus Prime's Helix car and Zokito on flank rescue
+    const lanes = CONFIG.detroit.sideScrollLanes;
+    const flankLaneIdx = state.sideScrollLaneIdx > 0 ? state.sideScrollLaneIdx - 1 : 1;
+    const scoutLaneIdx = state.sideScrollLaneIdx < lanes.length - 1 ? state.sideScrollLaneIdx + 1 : lanes.length - 2;
 
-    if (now < state.ridingMotorcycleUntil) drawMotorcycleCraft(ctx, px, py, now, isSideScroll, 1.5);
-    else if (!state.carWrecked) drawMarcus313Interceptor(ctx, px, py, now, isSideScroll);
+    const scoutX = isSideScroll
+      ? Math.min(width - 28, px + CONFIG.detroit.scoutLeadOffset)
+      : px;
+    const scoutY = isSideScroll
+      ? height * lanes[scoutLaneIdx]
+      : Math.max(58, py - CONFIG.detroit.scoutLeadOffset);
+
+    const flankerX = isSideScroll
+      ? Math.max(28, px - CONFIG.detroit.flankerTrailOffset)
+      : Math.min(width - 28, px + 34);
+    const flankerY = isSideScroll
+      ? height * lanes[flankLaneIdx]
+      : py + 8;
+
+    drawZokitoRescueFlanker(ctx, flankerX, flankerY, now, isSideScroll, '#38bdf8');
+    if (now < state.ridingMotorcycleUntil) {
+      drawScoutMotorcyclePatrol(ctx, px, py, now, isSideScroll, 1.48);
+    } else {
+      drawScoutMotorcyclePatrol(ctx, scoutX, scoutY, now, isSideScroll, 1.18);
+      if (!state.carWrecked) {
+        drawMarcus313Interceptor(ctx, px, py, now, isSideScroll);
+      }
+    }
 
     if ((!state.carWrecked || now < state.ridingMotorcycleUntil) && now < state.domeUntil) {
       const r = 38 * (0.94 + 0.06 * Math.sin(now * 0.022));
@@ -685,11 +791,13 @@
       }
       ctx.restore();
 
-      const hitSquad = isSideScroll
-        ? (Math.abs(orb.x - px) < orb.r + 30 && Math.abs(orb.y - py) < 62)
-        : (Math.hypot(orb.x - px, orb.y - py) < orb.r + 28);
+      const hitMain = isSideScroll
+        ? (Math.abs(orb.x - px) < orb.r + 28 && Math.abs(orb.y - py) < 28)
+        : (Math.hypot(orb.x - px, orb.y - py) < orb.r + 26);
+      const hitScout = Math.hypot(orb.x - scoutX, orb.y - scoutY) < orb.r + 24;
+      const hitFlanker = Math.hypot(orb.x - flankerX, orb.y - flankerY) < orb.r + 24;
 
-      if (hitSquad) {
+      if (hitMain || hitScout || hitFlanker) {
         if (spec.healPct > 0) {
           applyHullHeal(spec.healPct);
           addPopup(orb.x, orb.y - 12, '+' + spec.healPct + '% HULL', '#4ade80');
@@ -699,7 +807,7 @@
           addPopup(orb.x, orb.y - 12, '★ GOLD +' + spec.pts, '#fde047');
         } else {
           state.kineticEnergy = Math.min(100, state.kineticEnergy + spec.charge);
-          addPopup(orb.x, orb.y - 12, '⚡ +' + spec.charge + '%', '#38bdf8');
+          addPopup(orb.x, orb.y - 12, (hitScout ? '🏍 SCOUT ' : '⚡ ') + '+' + spec.charge + '%', '#38bdf8');
         }
         awardPoints(spec.pts, spec.ore);
         state.orbs.splice(i, 1);
@@ -805,8 +913,21 @@
       const shot = state.enemyShots[s];
       shot.x += shot.vx;
       shot.y += shot.vy;
+
+      // Zokito flanker intercepts incoming shots near flank or rescues main vehicle
+      if (Math.hypot(shot.x - flankerX, shot.y - flankerY) < 24) {
+        addSparks(shot.x, shot.y, '#38bdf8', 7);
+        addPopup(flankerX, flankerY - 12, 'ZOKITO INTERCEPT', '#38bdf8');
+        state.enemyShots.splice(s, 1);
+        continue;
+      }
+
       if (Math.hypot(shot.x - px, shot.y - py) < (now < state.domeUntil ? 42 : 24)) {
-        if (now < state.domeUntil) state.kineticEnergy = Math.min(100, state.kineticEnergy + 20);
+        if (now < state.domeUntil) {
+          state.kineticEnergy = Math.min(100, state.kineticEnergy + 20);
+        } else {
+          triggerZokitoRescueAssist(px, py, now);
+        }
         addSparks(shot.x, shot.y, now < state.domeUntil ? '#fde047' : '#ef4444', 8);
         state.enemyShots.splice(s, 1);
         continue;
@@ -823,7 +944,6 @@
     stepAndDrawEffects(ctx);
   }
 
-  // Read live player ship coordinates from host state or shipPositions so straight vertical beam tracks ship movement
   function resolveLiveFleetShipNose(shipPositions, w, h, isSideScroll) {
     if (Array.isArray(shipPositions) && shipPositions.length >= 1) {
       const sorted = shipPositions.slice().sort(function (a, b) { return a.x - b.x; });
@@ -963,7 +1083,6 @@
     }
   }
 
-  // Straight vertical double-helix beam anchored directly to live middle ship X
   function renderUnitedBloodlineBeam(ctx, shipPositions, width, height, now) {
     const ts = now || Date.now();
     if (ts >= state.trinityBeamUntil) return;
@@ -1097,6 +1216,7 @@
 
   function updateAndRender(ctx, opts) {
     if (!state.enabled || !ctx) return;
+    preloadCampaignSprites();
     bindCampaignControlsOnce();
 
     const now = Date.now();
@@ -1124,11 +1244,12 @@
   }
 
   window.RFLCampaigns = {
-    version: '2.23',
+    version: '2.25',
     config: CONFIG,
     state,
     updateAndRender,
     renderUnitedBloodlineBeam,
+    preloadCampaignSprites,
     setSideScrollLane,
     stepSideScrollLane,
     setFleetSideLane,
