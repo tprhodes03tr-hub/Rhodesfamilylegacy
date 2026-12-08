@@ -1,11 +1,8 @@
 (function initRFLGameTweaks() {
   "use strict";
 
-  // =========================================================================
-  // [SECTION 0] CORE CONFIG, SPRITES, WEAPONS, CAMPAIGN LOADER & SHARED STATE
-  // =========================================================================
-  const TWEAKS_VERSION = "4.9.28-CAMPAIGN-SYNC";
-  const SPRITE_RETRY_TAG = "?v=20261207i";
+  const TWEAKS_VERSION = "4.9.29-NO-HTML-EDIT";
+  const SPRITE_RETRY_TAG = "?v=20261207j";
   const GAUNTLET_STORAGE_KEY = "rfl_weekend_gauntlet_v1";
   const LEGACY_WALLET_KEY = "rhodes_legacy_wallet";
   const SHARED_SAVE_KEY = "rfl_legacy_save_v1";
@@ -80,14 +77,14 @@
     if (window.RFLCampaigns || document.getElementById("rfl-vanguard-campaigns-script")) return;
     const tag = document.createElement("script");
     tag.id = "rfl-vanguard-campaigns-script";
-    tag.src = getRootPrefix() + "rfl-vanguard-campaigns.js?v=2.22";
+    tag.src = getRootPrefix() + "rfl-vanguard-campaigns.js?v=2.23";
     tag.defer = true;
     tag.onload = function () {
       linkWithBridgeAndCampaigns();
     };
     tag.onerror = function () {
       if (tag.src.indexOf("../") !== -1) {
-        tag.src = "./rfl-vanguard-campaigns.js?v=2.22";
+        tag.src = "./rfl-vanguard-campaigns.js?v=2.23";
       }
     };
     (document.head || document.body || document.documentElement).appendChild(tag);
@@ -109,9 +106,6 @@
     return CAMPAIGN_DEPTH.wakan.zones[idx];
   }
 
-  // =========================================================================
-  // [SECTION 1] MARCUS PRIME '313 GRID STATE & CONTROLS
-  // =========================================================================
   const ORB_VALUES = {
     yellow: { pts: 100, ore: 3, charge: 8, fill: "#fde047", label: "Yellow Orb" },
     lightBlue: { pts: 200, ore: 8, charge: 20, fill: "#38bdf8", label: "Light-Blue Orb" },
@@ -146,132 +140,6 @@
     rescueDone: "Volt Cycle: 'Nanobots restored your 313!'"
   };
 
-  const detroitRoadState = {
-    currentLane: 1,
-    lastSteerAt: 0,
-    smoothCarX: null,
-    holoAnnounced: false
-  };
-
-  let lastDistanceTickAt = 0;
-  let lastSalvoHeliHitAt = 0;
-
-  function syncLiveLapFromDom() {
-    const st = state && state.sectors ? state.sectors.detroit : null;
-    if (!st) return 1;
-    const hudNodes = document.querySelectorAll("header, nav, [class*='hud'], [class*='status'], [class*='bar'], [id*='hud'], [id*='status']");
-    for (let i = 0; i < hudNodes.length; i++) {
-      const el = hudNodes[i];
-      if (!el || el.children.length > 8) continue;
-      const txt = el.textContent || "";
-      const match = txt.match(/\bLap\s*[:#]?\s*(\d+)\s*(?:\/\s*\d+)?/i);
-      if (match) {
-        const parsed = parseInt(match[1], 10);
-        if (parsed >= 1 && parsed <= CAMPAIGN_DEPTH.detroit.maxLaps && parsed > (st.lapNumber || 1)) {
-          advanceDetroitLap(parsed);
-        }
-        break;
-      }
-    }
-    return st.lapNumber || 1;
-  }
-
-  function isDetroitFreewayStage() {
-    const st = state && state.sectors ? state.sectors.detroit : null;
-    const lap = syncLiveLapFromDom();
-    return lap >= CAMPAIGN_DEPTH.detroit.freewayStartLap || Boolean(st && st.bossesCleared > 0);
-  }
-
-  function getDetroitLaneCount() {
-    return isDetroitFreewayStage() ? 5 : 3;
-  }
-
-  function getDetroitLaneX(canvas, laneIdx) {
-    const w = (canvas && canvas.width) || 360;
-    const count = getDetroitLaneCount();
-    const isFwy = isDetroitFreewayStage();
-    const margin = Math.max(36, Math.floor(w * (isFwy ? 0.14 : 0.14)));
-    const usableW = Math.max(150, w - margin * 2);
-    const clamped = Math.max(0, Math.min(count - 1, laneIdx));
-    return margin + (usableW / (count - 1)) * clamped;
-  }
-
-  function syncDetroitCarPosition(targetX, laneIdx) {
-    const objs = [window.gameState, window.state, window.nexusState, window.RFLState];
-    for (let i = 0; i < objs.length; i++) {
-      const o = objs[i];
-      if (!o || typeof o !== "object") continue;
-      if (typeof o.playerX === "number") o.playerX = targetX;
-      if (typeof o.carX === "number") o.carX = targetX;
-      if (typeof o.lane === "number") o.lane = laneIdx;
-      if (o.player && typeof o.player.x === "number") o.player.x = targetX;
-      if (o.car && typeof o.car.x === "number") o.car.x = targetX;
-    }
-    if (window.RFLCampaigns && window.RFLCampaigns.state) {
-      window.RFLCampaigns.state.currentCarX = targetX;
-    }
-  }
-
-  function stepDetroitLane(dir) {
-    const now = Date.now();
-    if (now - detroitRoadState.lastSteerAt < 110) return;
-    detroitRoadState.lastSteerAt = now;
-
-    const c = getPrimaryCanvas();
-    if (!c) return;
-
-    const maxLane = getDetroitLaneCount() - 1;
-    detroitRoadState.currentLane = Math.max(0, Math.min(maxLane, detroitRoadState.currentLane + dir));
-    const goalX = getDetroitLaneX(c, detroitRoadState.currentLane);
-    if (detroitRoadState.smoothCarX === null) {
-      detroitRoadState.smoothCarX = getDetroitLaneX(c, Math.floor(maxLane / 2));
-    }
-    syncDetroitCarPosition(goalX, detroitRoadState.currentLane);
-    syncSectorHudBar("detroit");
-  }
-
-  function updateDetroitLaneGlide(canvas) {
-    if (!canvas || state.activeSector !== "detroit") return null;
-    const maxLane = getDetroitLaneCount() - 1;
-    detroitRoadState.currentLane = Math.max(0, Math.min(maxLane, detroitRoadState.currentLane));
-    const goalX = getDetroitLaneX(canvas, detroitRoadState.currentLane);
-    if (detroitRoadState.smoothCarX === null) detroitRoadState.smoothCarX = goalX;
-    detroitRoadState.smoothCarX += (goalX - detroitRoadState.smoothCarX) * 0.35;
-    if (Math.abs(goalX - detroitRoadState.smoothCarX) < 0.75) {
-      detroitRoadState.smoothCarX = goalX;
-    }
-    syncDetroitCarPosition(detroitRoadState.smoothCarX, detroitRoadState.currentLane);
-    return detroitRoadState.smoothCarX;
-  }
-
-  function stepDetroitMilesAndMilestones(now) {
-    const st = state.sectors.detroit;
-    if (!st) return;
-    if (!lastDistanceTickAt) lastDistanceTickAt = now;
-    const dt = now - lastDistanceTickAt;
-    if (dt < 250) return;
-    lastDistanceTickAt = now;
-
-    const isSlowed = (st.slowdownUntil || 0) > now;
-    const isBoosted = (st.speedBoostUntil || 0) > now || st.boostUntil > now;
-    let milesPerSec = isDetroitFreewayStage() ? 2.4 : 1.7;
-    if (isSlowed) milesPerSec *= 0.45;
-    else if (isBoosted) milesPerSec *= 1.45;
-
-    st.distanceMeters = (st.distanceMeters || 0) + (dt / 1000) * milesPerSec;
-
-    if (
-      !detroitRoadState.holoAnnounced &&
-      (st.distanceMeters >= CAMPAIGN_DEPTH.detroit.holoUnlockMiles || st.orbs.total >= CAMPAIGN_DEPTH.detroit.holoUnlockOrbs)
-    ) {
-      detroitRoadState.holoAnnounced = true;
-      st.fastInterceptUntil = Math.max(st.fastInterceptUntil, now + 14000);
-    }
-  }
-
-  // =========================================================================
-  // [SECTION 2] WAKAN TRENCH SUB
-  // =========================================================================
   const WAKAN_CONFIG = {
     id: "wakan",
     radarUnit: "10 FATHOMS",
@@ -297,9 +165,6 @@
     rescueDone: "Symbiote Prime: 'Nanobots rebuilding Wakan Sub!'"
   };
 
-  // =========================================================================
-  // [SECTION 3] VANGUARD STAR FLEET (STRAIGHT VERTICAL BEAM SYNC)
-  // =========================================================================
   const FLEET_CONFIG = {
     id: "fleet",
     radarUnit: "10 CLICKS",
@@ -332,9 +197,16 @@
     fleet: FLEET_CONFIG
   };
 
-  // =========================================================================
-  // [SECTION 4] SHARED SQUAD, SURGE, RESCUE, GAUNTLET & HUD LOOP
-  // =========================================================================
+  const detroitRoadState = {
+    currentLane: 1,
+    lastSteerAt: 0,
+    smoothCarX: null,
+    holoAnnounced: false
+  };
+
+  let lastDistanceTickAt = 0;
+  let lastSalvoHeliHitAt = 0;
+
   function createSectorState(secId) {
     const initialRigs = secId === "wakan" ? getWakanRigsForWave(1) : 0;
     return {
@@ -742,6 +614,118 @@
     syncSectorHudBar("detroit");
   }
 
+  function syncLiveLapFromDom() {
+    const st = state && state.sectors ? state.sectors.detroit : null;
+    if (!st) return 1;
+    const hudNodes = document.querySelectorAll("header, nav, [class*='hud'], [class*='status'], [class*='bar'], [id*='hud'], [id*='status']");
+    for (let i = 0; i < hudNodes.length; i++) {
+      const el = hudNodes[i];
+      if (!el || el.children.length > 8) continue;
+      const txt = el.textContent || "";
+      const match = txt.match(/\bLap\s*[:#]?\s*(\d+)\s*(?:\/\s*\d+)?/i);
+      if (match) {
+        const parsed = parseInt(match[1], 10);
+        if (parsed >= 1 && parsed <= CAMPAIGN_DEPTH.detroit.maxLaps && parsed > (st.lapNumber || 1)) {
+          advanceDetroitLap(parsed);
+        }
+        break;
+      }
+    }
+    return st.lapNumber || 1;
+  }
+
+  function isDetroitFreewayStage() {
+    const st = state && state.sectors ? state.sectors.detroit : null;
+    const lap = syncLiveLapFromDom();
+    return lap >= CAMPAIGN_DEPTH.detroit.freewayStartLap || Boolean(st && st.bossesCleared > 0);
+  }
+
+  function getDetroitLaneCount() {
+    return isDetroitFreewayStage() ? 5 : 3;
+  }
+
+  function getDetroitLaneX(canvas, laneIdx) {
+    const w = (canvas && canvas.width) || 360;
+    const count = getDetroitLaneCount();
+    const margin = Math.max(36, Math.floor(w * 0.14));
+    const usableW = Math.max(150, w - margin * 2);
+    const clamped = Math.max(0, Math.min(count - 1, laneIdx));
+    return margin + (usableW / (count - 1)) * clamped;
+  }
+
+  function syncDetroitCarPosition(targetX, laneIdx) {
+    const objs = [window.gameState, window.state, window.nexusState, window.RFLState];
+    for (let i = 0; i < objs.length; i++) {
+      const o = objs[i];
+      if (!o || typeof o !== "object") continue;
+      if (typeof o.playerX === "number") o.playerX = targetX;
+      if (typeof o.carX === "number") o.carX = targetX;
+      if (typeof o.lane === "number") o.lane = laneIdx;
+      if (o.player && typeof o.player.x === "number") o.player.x = targetX;
+      if (o.car && typeof o.car.x === "number") o.car.x = targetX;
+    }
+    if (window.RFLCampaigns && window.RFLCampaigns.state) {
+      window.RFLCampaigns.state.currentCarX = targetX;
+    }
+  }
+
+  function stepDetroitLane(dir) {
+    const now = Date.now();
+    if (now - detroitRoadState.lastSteerAt < 110) return;
+    detroitRoadState.lastSteerAt = now;
+
+    const c = getPrimaryCanvas();
+    if (!c) return;
+
+    const maxLane = getDetroitLaneCount() - 1;
+    detroitRoadState.currentLane = Math.max(0, Math.min(maxLane, detroitRoadState.currentLane + dir));
+    const goalX = getDetroitLaneX(c, detroitRoadState.currentLane);
+    if (detroitRoadState.smoothCarX === null) {
+      detroitRoadState.smoothCarX = getDetroitLaneX(c, Math.floor(maxLane / 2));
+    }
+    syncDetroitCarPosition(goalX, detroitRoadState.currentLane);
+    syncSectorHudBar("detroit");
+  }
+
+  function updateDetroitLaneGlide(canvas) {
+    if (!canvas || state.activeSector !== "detroit") return null;
+    const maxLane = getDetroitLaneCount() - 1;
+    detroitRoadState.currentLane = Math.max(0, Math.min(maxLane, detroitRoadState.currentLane));
+    const goalX = getDetroitLaneX(canvas, detroitRoadState.currentLane);
+    if (detroitRoadState.smoothCarX === null) detroitRoadState.smoothCarX = goalX;
+    detroitRoadState.smoothCarX += (goalX - detroitRoadState.smoothCarX) * 0.35;
+    if (Math.abs(goalX - detroitRoadState.smoothCarX) < 0.75) {
+      detroitRoadState.smoothCarX = goalX;
+    }
+    syncDetroitCarPosition(detroitRoadState.smoothCarX, detroitRoadState.currentLane);
+    return detroitRoadState.smoothCarX;
+  }
+
+  function stepDetroitMilesAndMilestones(now) {
+    const st = state.sectors.detroit;
+    if (!st) return;
+    if (!lastDistanceTickAt) lastDistanceTickAt = now;
+    const dt = now - lastDistanceTickAt;
+    if (dt < 250) return;
+    lastDistanceTickAt = now;
+
+    const isSlowed = (st.slowdownUntil || 0) > now;
+    const isBoosted = (st.speedBoostUntil || 0) > now || st.boostUntil > now;
+    let milesPerSec = isDetroitFreewayStage() ? 2.4 : 1.7;
+    if (isSlowed) milesPerSec *= 0.45;
+    else if (isBoosted) milesPerSec *= 1.45;
+
+    st.distanceMeters = (st.distanceMeters || 0) + (dt / 1000) * milesPerSec;
+
+    if (
+      !detroitRoadState.holoAnnounced &&
+      (st.distanceMeters >= CAMPAIGN_DEPTH.detroit.holoUnlockMiles || st.orbs.total >= CAMPAIGN_DEPTH.detroit.holoUnlockOrbs)
+    ) {
+      detroitRoadState.holoAnnounced = true;
+      st.fastInterceptUntil = Math.max(st.fastInterceptUntil, now + 14000);
+    }
+  }
+
   function advanceDetroitLap(targetLap) {
     const st = state.sectors.detroit;
     if (!st) return 1;
@@ -946,35 +930,6 @@
     ctx.restore();
   }
 
-  function findLiveTargetPosition(canvasW, canvasH) {
-    const objs = [window.gameState, window.state, window.nexusState, window.RFLState, window];
-    let best = null;
-    let bestScore = -1;
-    for (let i = 0; i < objs.length; i++) {
-      const o = objs[i];
-      if (!o || typeof o !== "object") continue;
-      for (const key of ["bosses", "enemies", "raiders", "hostiles", "fleetEnemies", "miniStarships", "targets"]) {
-        const arr = o[key];
-        if (!Array.isArray(arr)) continue;
-        for (let j = 0; j < arr.length; j++) {
-          const e = arr[j];
-          if (!e || typeof e !== "object") continue;
-          if (e.alive === false || e.destroyed === true) continue;
-          const ex = typeof e.x === "number" ? e.x : typeof e.cx === "number" ? e.cx : null;
-          const ey = typeof e.y === "number" ? e.y : typeof e.cy === "number" ? e.cy : null;
-          if (ex === null || ey === null) continue;
-          const isBoss = key === "bosses" || Boolean(e.isBoss || e.boss);
-          const score = (isBoss ? 1000 : 100) - ey;
-          if (score > bestScore) {
-            bestScore = score;
-            best = { x: ex, y: ey };
-          }
-        }
-      }
-    }
-    return best || state.lastKnownTarget || { x: canvasW * 0.5, y: Math.max(24, canvasH * 0.16) };
-  }
-
   function applyUnifiedBlastDamageAndKnockback(centerX, beamHalfWidth, canvasHeight, st, knockbackOnly) {
     const pools = [];
     const seenArrays = new Set();
@@ -1082,7 +1037,6 @@
     ctx.restore();
   }
 
-  // Straight vertical double-helix beam anchored directly to live middle ship X
   function drawStraightVerticalHelixBeam(ctx, x, yBottom, yTop, now, pulse) {
     const steps = 26;
     const amp = (10 + Math.sin(now * 0.03) * 2) * pulse;
@@ -1208,7 +1162,7 @@
 
     ensureSpritesLoaded();
     const now = Date.now();
-    const surgeMs = 3600;
+    const surgeMs = 3800;
     st.formationMode = "surge";
     st.companionSurgeUntil = now + surgeMs;
     st.trinitySolarUntil = now + surgeMs;
@@ -1218,10 +1172,14 @@
     st.trinityStrikeApplied = false;
     lastSurgeDamageAt = 0;
 
-    if (window.RFLCampaigns && window.RFLCampaigns.state) {
-      window.RFLCampaigns.state.trinityBeamIsSurge = true;
-      window.RFLCampaigns.state.trinityBeamUntil = now + surgeMs;
-      window.RFLCampaigns.state.lastFleetHitAt = 0;
+    if (window.RFLCampaigns) {
+      if (typeof window.RFLCampaigns.triggerWomenTrinitySurge === "function") {
+        window.RFLCampaigns.triggerWomenTrinitySurge(surgeMs);
+      } else if (window.RFLCampaigns.state) {
+        window.RFLCampaigns.state.trinityBeamIsSurge = true;
+        window.RFLCampaigns.state.trinityBeamUntil = now + surgeMs;
+        window.RFLCampaigns.state.lastFleetHitAt = 0;
+      }
     }
 
     playMatriarchSurgeAudio(surgeMs / 1000);
@@ -1280,7 +1238,6 @@
     ctx.restore();
   }
 
-  // Hand Detroit & Fleet visuals cleanly to RFLCampaigns so there are no duplicate boxes or competing beams
   function renderCampaignOverlay(ctx, opts) {
     if (!ctx || isBrawlerActiveScreen() || !window.RFLCampaigns || typeof window.RFLCampaigns.updateAndRender !== "function") return;
     const sec = state.activeSector || "detroit";
@@ -1409,6 +1366,55 @@
         }
       }
     } catch (e) {}
+  }
+
+  // Wrap inline Games.html global functions without touching Games.html
+  function installHostFunctionWrappers() {
+    if (typeof window.triggerFleetCompanionSurge === "function" && !window.triggerFleetCompanionSurge._rflWrapped) {
+      const origSurge = window.triggerFleetCompanionSurge;
+      window.triggerFleetCompanionSurge = function () {
+        const res = origSurge.apply(this, arguments);
+        triggerCompanionSurge("fleet");
+        return res;
+      };
+      window.triggerFleetCompanionSurge._rflWrapped = true;
+    }
+
+    if (typeof window.moveSpaceShip === "function" && !window.moveSpaceShip._rflWrapped) {
+      const origMoveShip = window.moveSpaceShip;
+      window.moveSpaceShip = function (dir) {
+        const res = origMoveShip.apply(this, arguments);
+        const c = document.getElementById("spaceCanvas") || getPrimaryCanvas();
+        const w = (c && c.width) || 360;
+        const h = (c && c.height) || 260;
+        const delta = dir === "left" ? -24 : dir === "right" ? 24 : 0;
+        if (window.RFLCampaigns && window.RFLCampaigns.state) {
+          window.RFLCampaigns.state.fleetBankOffsetPx = Math.max(
+            -110,
+            Math.min(110, (window.RFLCampaigns.state.fleetBankOffsetPx || 0) + delta)
+          );
+          const midX = Math.max(32, Math.min(w - 32, w * 0.5 + window.RFLCampaigns.state.fleetBankOffsetPx));
+          state.lastKnownShips = [
+            { x: midX - 42, y: h * 0.74 },
+            { x: midX, y: h * 0.72 },
+            { x: midX + 42, y: h * 0.74 }
+          ];
+        }
+        return res;
+      };
+      window.moveSpaceShip._rflWrapped = true;
+    }
+
+    if (typeof window.moveRunner === "function" && !window.moveRunner._rflWrapped) {
+      const origMoveRunner = window.moveRunner;
+      window.moveRunner = function (dir) {
+        const res = origMoveRunner.apply(this, arguments);
+        if (dir === "left") stepDetroitLane(-1);
+        else if (dir === "right") stepDetroitLane(1);
+        return res;
+      };
+      window.moveRunner._rflWrapped = true;
+    }
   }
 
   function setLeadPilot(sectorId, pilotKey) {
@@ -1714,9 +1720,6 @@
     );
   }
 
-  // =========================================================================
-  // [SECTION 5] LIVE SYNC WITH RFL VANGUARD CAMPAIGNS & BRIDGE HOOK
-  // =========================================================================
   function linkWithBridgeAndCampaigns() {
     if (window.RFLGameTweaks && window.RFLBridge) {
       window.RFLGameTweaks.bridge = window.RFLBridge;
@@ -1730,6 +1733,7 @@
 
   function syncWithVanguardCampaigns() {
     if (isBrawlerActiveScreen()) return;
+    installHostFunctionWrappers();
     linkWithBridgeAndCampaigns();
     const campaigns = window.RFLCampaigns;
     if (!campaigns || !campaigns.state) return;
@@ -1757,6 +1761,7 @@
   function bootTweaks() {
     ensureCampaignLayerLoaded();
     ensureSpritesLoaded(false);
+    installHostFunctionWrappers();
     installLaneSteerListeners();
     startAutoSolarCanvasHook();
     setInterval(function () {
@@ -1765,6 +1770,7 @@
         syncSectorHudBar(null);
         return;
       }
+      installHostFunctionWrappers();
       const sec = detectSectorFromPageText();
       if (sec) {
         if (state.activeSector === "fleet" && sec !== "fleet") clearFleetSurgeState();
