@@ -1,8 +1,9 @@
 (function initRFLGameTweaks() {
   "use strict";
 
-  const TWEAKS_VERSION = "4.9.29-NO-HTML-EDIT";
-  const SPRITE_RETRY_TAG = "?v=20261207j";
+  const TWEAKS_VERSION = "4.9.30-NO-HTML-EDIT";
+  const CAMPAIGNS_VERSION = "2.38";
+  const SPRITE_RETRY_TAG = "?v=20261208a";
   const GAUNTLET_STORAGE_KEY = "rfl_weekend_gauntlet_v1";
   const LEGACY_WALLET_KEY = "rhodes_legacy_wallet";
   const SHARED_SAVE_KEY = "rfl_legacy_save_v1";
@@ -77,14 +78,14 @@
     if (window.RFLCampaigns || document.getElementById("rfl-vanguard-campaigns-script")) return;
     const tag = document.createElement("script");
     tag.id = "rfl-vanguard-campaigns-script";
-    tag.src = getRootPrefix() + "rfl-vanguard-campaigns.js?v=2.23";
+    tag.src = getRootPrefix() + "rfl-vanguard-campaigns.js?v=" + CAMPAIGNS_VERSION;
     tag.defer = true;
     tag.onload = function () {
       linkWithBridgeAndCampaigns();
     };
     tag.onerror = function () {
       if (tag.src.indexOf("../") !== -1) {
-        tag.src = "./rfl-vanguard-campaigns.js?v=2.23";
+        tag.src = "./rfl-vanguard-campaigns.js?v=" + CAMPAIGNS_VERSION;
       }
     };
     (document.head || document.body || document.documentElement).appendChild(tag);
@@ -201,7 +202,8 @@
     currentLane: 1,
     lastSteerAt: 0,
     smoothCarX: null,
-    holoAnnounced: false
+    holoAnnounced: false,
+    stuckCountdownSince: 0
   };
 
   let lastDistanceTickAt = 0;
@@ -468,6 +470,40 @@
     }
   }
 
+  // Helps unstick a frozen countdown ("3") if Games.html holds it without advancing
+  function checkAndUnstickDetroitCountdown(now) {
+    if (state.activeSector !== "detroit" || isBrawlerActiveScreen()) return;
+    const objs = [window.gameState, window.state, window.nexusState, window.RFLState, window.game];
+    let foundCountdownState = false;
+
+    for (let i = 0; i < objs.length; i++) {
+      const o = objs[i];
+      if (!o || typeof o !== "object") continue;
+      if (typeof o.countdown === "number" && o.countdown > 0) {
+        foundCountdownState = true;
+        if (!detroitRoadState.stuckCountdownSince) detroitRoadState.stuckCountdownSince = now;
+        if (now - detroitRoadState.stuckCountdownSince > 2200) {
+          o.countdown = Math.max(0, o.countdown - 1);
+          detroitRoadState.stuckCountdownSince = now - 1400;
+          if (o.countdown === 0 && typeof o.running === "boolean") o.running = true;
+          if (o.countdown === 0 && typeof o.paused === "boolean") o.paused = false;
+        }
+      }
+      if (typeof o.startCountdown === "number" && o.startCountdown > 0) {
+        foundCountdownState = true;
+        if (!detroitRoadState.stuckCountdownSince) detroitRoadState.stuckCountdownSince = now;
+        if (now - detroitRoadState.stuckCountdownSince > 2200) {
+          o.startCountdown = Math.max(0, o.startCountdown - 1);
+          detroitRoadState.stuckCountdownSince = now - 1400;
+        }
+      }
+    }
+
+    if (!foundCountdownState) {
+      detroitRoadState.stuckCountdownSince = 0;
+    }
+  }
+
   function detectSectorFromPageText() {
     if (isBrawlerActiveScreen()) {
       clearFleetSurgeState();
@@ -541,6 +577,7 @@
     const st = state.sectors.detroit;
     if (!st) return;
     const now = Date.now();
+    detroitRoadState.stuckCountdownSince = 0;
 
     if (window.RFLCampaigns && typeof window.RFLCampaigns.activateKineticDome === "function") {
       window.RFLCampaigns.activateKineticDome(5500);
@@ -673,6 +710,7 @@
     const now = Date.now();
     if (now - detroitRoadState.lastSteerAt < 110) return;
     detroitRoadState.lastSteerAt = now;
+    detroitRoadState.stuckCountdownSince = 0;
 
     const c = getPrimaryCanvas();
     if (!c) return;
@@ -838,7 +876,7 @@
     const w = (activeCanvas && activeCanvas.width) || 360;
     const h = (activeCanvas && activeCanvas.height) || 260;
     const anchor = resolveMiddleShipAnchor(null, w, h);
-    spawnSurgeSparks(anchor.x, anchor.y - 28, 20);
+    spawnSurgeSparks(anchor.x, anchor.y - 28, 22);
     applyUnifiedBlastDamageAndKnockback(anchor.x, 96, h, st, false);
   }
 
@@ -993,8 +1031,11 @@
   }
 
   function resolveMiddleShipAnchor(fleetShips, canvasW, canvasH) {
-    const fallbackX = canvasW * 0.5;
-    const fallbackY = canvasH * 0.74;
+    const bankPx = (window.RFLCampaigns && window.RFLCampaigns.state && typeof window.RFLCampaigns.state.fleetBankOffsetPx === "number")
+      ? window.RFLCampaigns.state.fleetBankOffsetPx
+      : 0;
+    const fallbackX = Math.max(32, Math.min(canvasW - 32, canvasW * 0.5 + bankPx));
+    const fallbackY = canvasH * 0.72;
 
     if (Array.isArray(fleetShips) && fleetShips.length > 0) {
       const valid = fleetShips.filter(function (s) {
@@ -1037,24 +1078,35 @@
     ctx.restore();
   }
 
+  // Wide, high-punch surge beam locked directly to live flagship X position (no Solar Lion)
   function drawStraightVerticalHelixBeam(ctx, x, yBottom, yTop, now, pulse) {
-    const steps = 26;
-    const amp = (10 + Math.sin(now * 0.03) * 2) * pulse;
-    const phase = now * 0.018;
+    const steps = 28;
+    const amp = (13 + Math.sin(now * 0.03) * 2.5) * pulse;
+    const phase = now * 0.02;
 
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
 
-    ctx.strokeStyle = "rgba(253, 224, 71, 0.98)";
-    ctx.lineWidth = 6 * pulse;
+    // Outer wide energy column
+    ctx.strokeStyle = "rgba(251, 146, 60, 0.35)";
+    ctx.lineWidth = 18 * pulse;
     ctx.beginPath();
     ctx.moveTo(x, yBottom);
     ctx.lineTo(x, yTop);
     ctx.stroke();
 
+    // Bright gold core beam
+    ctx.strokeStyle = "rgba(254, 240, 138, 0.98)";
+    ctx.lineWidth = 8 * pulse;
+    ctx.beginPath();
+    ctx.moveTo(x, yBottom);
+    ctx.lineTo(x, yTop);
+    ctx.stroke();
+
+    // Twin converging matriarch helix strands
     [-1, 1].forEach(function (strand) {
-      ctx.strokeStyle = strand > 0 ? "rgba(251, 146, 60, 0.96)" : "rgba(244, 114, 182, 0.96)";
-      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = strand > 0 ? "rgba(56, 189, 248, 0.96)" : "rgba(244, 114, 182, 0.96)";
+      ctx.lineWidth = 3.2;
       ctx.beginPath();
       for (let i = 0; i <= steps; i++) {
         const t = i / steps;
@@ -1065,6 +1117,26 @@
       }
       ctx.stroke();
     });
+
+    // Nose muzzle flare & impact flare at target
+    const flareR = 16 * pulse;
+    const noseGrad = ctx.createRadialGradient(x, yBottom, 2, x, yBottom, flareR);
+    noseGrad.addColorStop(0, "rgba(255, 255, 255, 0.95)");
+    noseGrad.addColorStop(0.5, "rgba(250, 204, 21, 0.65)");
+    noseGrad.addColorStop(1, "rgba(250, 204, 21, 0)");
+    ctx.fillStyle = noseGrad;
+    ctx.beginPath();
+    ctx.arc(x, yBottom, flareR, 0, Math.PI * 2);
+    ctx.fill();
+
+    const hitGrad = ctx.createRadialGradient(x, yTop + 14, 2, x, yTop + 14, flareR * 1.35);
+    hitGrad.addColorStop(0, "rgba(254, 240, 138, 0.95)");
+    hitGrad.addColorStop(0.5, "rgba(251, 146, 60, 0.65)");
+    hitGrad.addColorStop(1, "rgba(239, 68, 68, 0)");
+    ctx.fillStyle = hitGrad;
+    ctx.beginPath();
+    ctx.arc(x, yTop + 14, flareR * 1.35, 0, Math.PI * 2);
+    ctx.fill();
 
     ctx.restore();
   }
@@ -1090,16 +1162,16 @@
 
     if (ts % 260 < 40) {
       setFleetIntercomAndBanner(
-        "✦ WOMEN'S UNITED TRINITY SURGE! Straight vertical double-helix beam locked to middle ship!"
+        "✦ SISTERS TRI-BEAM SURGE! High-impact beam locked to live flagship position!"
       );
     }
 
-    const pulse = 0.88 + 0.22 * Math.sin(ts * 0.024);
+    const pulse = 0.90 + 0.24 * Math.sin(ts * 0.025);
     const canvasW = (ctx.canvas && ctx.canvas.width) || 360;
     const canvasH = (ctx.canvas && ctx.canvas.height) || 260;
 
     const anchor = resolveMiddleShipAnchor(fleetShips, canvasW, canvasH);
-    const beamX = Math.max(32, Math.min(canvasW - 32, anchor.x));
+    const beamX = Math.max(28, Math.min(canvasW - 28, anchor.x));
     const yBottom = Math.max(48, Math.min(canvasH - 24, anchor.y - 20));
     const yTop = 16;
 
@@ -1107,8 +1179,8 @@
 
     if (ts - lastSurgeDamageAt > 110) {
       lastSurgeDamageAt = ts;
-      applyUnifiedBlastDamageAndKnockback(beamX, 42, canvasH, st, false);
-      spawnSurgeSparks(beamX, yTop + 18, 7);
+      applyUnifiedBlastDamageAndKnockback(beamX, 46, canvasH, st, false);
+      spawnSurgeSparks(beamX, yTop + 18, 9);
     }
 
     drawAndStepSurgeSparks(ctx);
@@ -1188,7 +1260,7 @@
       state.activeSector = "fleet";
       executeWomenTrinityImpact(st);
       setFleetIntercomAndBanner(
-        "✦ WOMEN'S UNITED TRINITY SURGE! Straight vertical double-helix beam locked to middle ship!"
+        "✦ SISTERS TRI-BEAM SURGE! High-impact beam locked to live flagship position!"
       );
     }
 
@@ -1244,7 +1316,7 @@
     const st = getSectorState(sec);
     const o = opts || {};
     const carX = sec === "detroit" ? updateDetroitLaneGlide(ctx.canvas) : null;
-    const carY = (ctx.canvas.height || 260) * 0.78;
+    const carY = (ctx.canvas.height || 260) * 0.72;
 
     window.RFLCampaigns.updateAndRender(ctx, {
       sector: o.sector || sec,
@@ -1270,12 +1342,12 @@
       syncLiveLapFromDom();
       stepDetroitMilesAndMilestones(now);
       updateDetroitLaneGlide(ctx.canvas);
+      checkAndUnstickDetroitCountdown(now);
     }
     if (state.activeSector === "fleet") {
       drawFleetMatriarchSolar(ctx, null, null, now);
     }
     drawUpgradedWeaponSalvos(ctx, state.activeSector || (fleetSt && fleetSt.solarWipeoutActive ? "fleet" : "detroit"), now);
-    renderCampaignOverlay(ctx);
   }
 
   function getOrCreateTweaksOverlayCanvas(primaryCanvas) {
@@ -1293,7 +1365,7 @@
       parent.appendChild(overlay);
     }
     overlay.style.cssText =
-      "position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:30;";
+      "position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:25;";
     if (overlay.width !== primaryCanvas.width) overlay.width = primaryCanvas.width;
     if (overlay.height !== primaryCanvas.height) overlay.height = primaryCanvas.height;
     return overlay;
@@ -1388,18 +1460,18 @@
         const w = (c && c.width) || 360;
         const h = (c && c.height) || 260;
         const delta = dir === "left" ? -24 : dir === "right" ? 24 : 0;
+        const nextBank = window.RFLCampaigns && window.RFLCampaigns.state
+          ? Math.max(-110, Math.min(110, (window.RFLCampaigns.state.fleetBankOffsetPx || 0) + delta))
+          : 0;
         if (window.RFLCampaigns && window.RFLCampaigns.state) {
-          window.RFLCampaigns.state.fleetBankOffsetPx = Math.max(
-            -110,
-            Math.min(110, (window.RFLCampaigns.state.fleetBankOffsetPx || 0) + delta)
-          );
-          const midX = Math.max(32, Math.min(w - 32, w * 0.5 + window.RFLCampaigns.state.fleetBankOffsetPx));
-          state.lastKnownShips = [
-            { x: midX - 42, y: h * 0.74 },
-            { x: midX, y: h * 0.72 },
-            { x: midX + 42, y: h * 0.74 }
-          ];
+          window.RFLCampaigns.state.fleetBankOffsetPx = nextBank;
         }
+        const midX = Math.max(32, Math.min(w - 32, w * 0.5 + nextBank));
+        state.lastKnownShips = [
+          { x: midX - 42, y: h * 0.74 },
+          { x: midX, y: h * 0.72 },
+          { x: midX + 42, y: h * 0.74 }
+        ];
         return res;
       };
       window.moveSpaceShip._rflWrapped = true;
@@ -1548,6 +1620,7 @@
         detroitRoadState.currentLane = 1;
         detroitRoadState.smoothCarX = null;
         detroitRoadState.holoAnnounced = false;
+        detroitRoadState.stuckCountdownSince = 0;
         st.orbs = { yellow: 0, lightBlue: 0, gold: 0, larimarViolet: 0, total: 0, upgradeMeter: 0 };
         st.carTier = 1;
         st.weaponTier = 1;
@@ -1627,7 +1700,7 @@
       const showHudSurgeBtn = !(sec === "fleet" && hasExternalSurgeButton());
       const hudSurgeLabel =
         sec === "fleet"
-          ? "United Trinity Surge"
+          ? "Sisters Tri-Beam Surge"
           : state.matchedSurgeLabel || "3-Craft Surge";
 
       const detroitRoadTag = isDetroitFreewayStage()
@@ -1781,7 +1854,7 @@
         const fleetSt = getSectorState("fleet");
         if (fleetSt && fleetSt.solarWipeoutActive && Date.now() < fleetSt.trinitySolarUntil) {
           setFleetIntercomAndBanner(
-            "✦ WOMEN'S UNITED TRINITY SURGE! Straight vertical double-helix beam locked to middle ship!"
+            "✦ SISTERS TRI-BEAM SURGE! High-impact beam locked to live flagship position!"
           );
         }
       }
