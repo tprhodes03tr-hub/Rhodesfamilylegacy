@@ -1,7 +1,11 @@
 /**
- * rfl-vanguard-campaigns.js (v2.37 - Marcus Prime 313 Grid Upgrades:
- * Solo Car Start, Threat-Triggered Wingmen & Fire Support, Showcased Scale &
- * Grounded Contact Shadows, Perspective City/Warp Gate, Zokito Rescue & Rear Detonation)
+ * rfl-vanguard-campaigns.js (v2.38 - Unified Multi-Chapter Overhaul:
+ * - Detroit '313: Solo Car Start, Threat-Triggered Wingmen, Tier 1-6 Underglow,
+ *   Color-Coded Orbs, Perspective City & Warp Gate, Zokito Rescue + Rear Blast
+ * - Wakand Trench (Storm Titan): Shallow-to-Deep Visibility, Boros Synod Rigs &
+ *   Hydro-Pumps, Pressure Balancing & Repair/Pressure Orbs
+ * - Amina Zazzau Starfleet: Top-Down -> Deep-Space Warp -> Side-Scroll Dogfight,
+ *   United Matriarchs / Sisters Tri-Beam & Smoking/Falling Crippled Flagship)
  */
 (function () {
   'use strict';
@@ -12,6 +16,22 @@
   const REPO_PAGES_BASE = 'https://tprhodes03tr-hub.github.io/Rhodesfamilylegacy/';
   const BOSS_ROSTER = ['Chrono Lock', 'Apex Volt', 'Magma Weaver', 'Prism Ghost'];
 
+  const TIER_UNDERGLOW = {
+    1: { core: 'rgba(125, 211, 252, 0.34)', ring: '#7dd3fc', label: 'ICE CYAN' },
+    2: { core: 'rgba(59, 130, 246, 0.38)', ring: '#3b82f6', label: 'COBALT GRID' },
+    3: { core: 'rgba(168, 85, 247, 0.42)', ring: '#c084fc', label: 'BIO-VIOLET' },
+    4: { core: 'rgba(16, 185, 129, 0.44)', ring: '#34d399', label: 'MARROW EMERALD' },
+    5: { core: 'rgba(245, 158, 11, 0.46)', ring: '#fbbf24', label: 'SOLAR AMBER' },
+    6: { core: 'rgba(253, 224, 71, 0.52)', ring: '#fde047', label: 'LIVING NEXUS' }
+  };
+
+  const ORB_TYPES = {
+    marrow: { color: '#facc15', glow: 'rgba(250, 204, 21, 0.45)', tag: '+250 MARROW & ORE' },
+    hull:   { color: '#22c55e', glow: 'rgba(34, 197, 94, 0.45)',  tag: '+18% HULL REPAIR' },
+    shield: { color: '#38bdf8', glow: 'rgba(56, 189, 248, 0.45)', tag: 'SHIELD / PRESSURE SYNC' },
+    nano:   { color: '#c084fc', glow: 'rgba(192, 132, 252, 0.45)', tag: 'NANOBOT SQUAD BOOST' }
+  };
+
   const CONFIG = {
     detroit: {
       totalLaps: 15,
@@ -20,8 +40,8 @@
       bridgeHorizonRatio: 0.20,
       bridgeRoadTopRatio: 0.26,
       bridgeRoadBotRatio: 0.96,
-      topDownScale: 1.62,
-      sideScrollScale: 1.95,
+      topDownScale: 1.58,
+      sideScrollScale: 1.92,
       carBaselineYRatio: 0.72,
       warpTriggerMeters: 650
     },
@@ -55,6 +75,15 @@
     return BOSS_ROSTER[(Math.max(1, Number(stageNum || 1)) - 1) % BOSS_ROSTER.length];
   }
 
+  function getSectorTier(sector) {
+    try {
+      if (window.RFLBridge && typeof window.RFLBridge.getTier === 'function') {
+        return Math.min(6, Math.max(1, Number(window.RFLBridge.getTier(sector) || 1)));
+      }
+    } catch (_) {}
+    return 1;
+  }
+
   const state = {
     enabled: true,
     activeSector: 'detroit',
@@ -70,12 +99,12 @@
     currentCarY: null,
     carWrecked: false,
     preferredRig: 'car',
-    rescueMountType: 'zokito', // 'zokito' or 'cycle' during rescue extraction
+    rescueMountType: 'zokito',
     nightCruiseMode: false,
     radioAudioCtx: null,
     radioTimer: null,
 
-    // Squad & rescue state
+    // Squad, orbs & rescue state
     threatsActive: false,
     squadDeployedAt: 0,
     lastWingmanShotAt: 0,
@@ -84,17 +113,19 @@
     rearDetonationStartAt: 0,
     rearDetonationX: null,
     rearDetonationY: null,
+    sectorOrbs: { detroit: [], wakan: [], fleet: [] },
+    lastOrbSpawnAt: { detroit: 0, wakan: 0, fleet: 0 },
 
     ridingMotorcycleUntil: 0,
     zokitoRescueGraceUntil: 0,
     lastZokitoRescueAt: 0,
     lastHullValue: 100,
 
-    // Touch swipe tracking
     swipeStartX: null,
     swipeStartY: null,
     swipeHandled: false,
 
+    // Wakand (Storm Titan) Trench state
     wakanWave: 1,
     wakanDepthMeters: 200,
     hullPressure: 50,
@@ -104,7 +135,9 @@
     sonarPulseActive: false,
     wakanBubbles: [],
     wakanHydroPumps: [],
+    wakanDrillRigs: [],
 
+    // Amina Zazzau Starfleet & Crippled Flagship Blowback state
     fleetCycle: 1,
     fleetEnemyIndex: 1,
     lastFleetStageNum: 1,
@@ -117,10 +150,13 @@
     trinityBeamUntil: 0,
     trinityBeamIsSurge: false,
     lastFleetHitAt: 0,
+    fleetSurgeAccumMs: 0,
+    crippledFlagship: null,
 
     domeUntil: 0,
     popups: [],
     sparks: [],
+    smokePuffs: [],
     sprites: {},
     helixPhase: 0
   };
@@ -183,6 +219,8 @@
     loadSprite('marcusCarHelix', 'marcus-prime-313-helix.png');
     loadSprite('marcusCycleHelix', 'marcus-prime-313-cycle-helix.png', '25749.png');
     loadSprite('zokitoInterceptor', 'zokito-star-interceptor-helix.png');
+    loadSprite('wakanSub', 'wakan-sub-side-helix.png');
+    loadSprite('vanguardShip', 'vanguard-starship-top-helix.png');
   }
 
   function triggerTurboBoost(durationMs) {
@@ -347,8 +385,35 @@
     }
   }
 
+  function addSmoke(x, y, count) {
+    for (let i = 0; i < (count || 3); i++) {
+      state.smokePuffs.push({
+        x: x + (Math.random() - 0.5) * 18,
+        y: y + (Math.random() - 0.5) * 14,
+        vx: (Math.random() - 0.5) * 0.9,
+        vy: -0.7 - Math.random() * 1.1,
+        r: 5 + Math.random() * 6,
+        life: 1
+      });
+    }
+  }
+
   function stepAndDrawEffects(ctx) {
     ctx.save();
+    for (let s = state.smokePuffs.length - 1; s >= 0; s--) {
+      const sm = state.smokePuffs[s];
+      sm.x += sm.vx;
+      sm.y += sm.vy;
+      sm.r += 0.28;
+      sm.life -= 0.025;
+      if (sm.life <= 0) { state.smokePuffs.splice(s, 1); continue; }
+      ctx.globalAlpha = Math.max(0, sm.life * 0.55);
+      ctx.fillStyle = '#334155';
+      ctx.beginPath();
+      ctx.arc(sm.x, sm.y, sm.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
     for (let i = state.sparks.length - 1; i >= 0; i--) {
       const p = state.sparks[i];
       p.x += p.vx;
@@ -379,7 +444,117 @@
   }
 
   // ============================================================================
-  // 1. DETROIT '313: CLEAN STREET, WINGMEN, RESCUE & WARP GATE
+  // SHARED COLOR-CODED ORB SYSTEM (MARROW, HULL, SHIELD/PRESSURE, NANOBOTS)
+  // ============================================================================
+
+  function stepAndRenderSectorOrbs(ctx, sector, width, height, px, py, now) {
+    const list = state.sectorOrbs[sector] || (state.sectorOrbs[sector] = []);
+    const isHorizontal = (sector === 'detroit' && state.perspective === 'side-scroll') ||
+                         (sector === 'fleet' && state.perspective === 'side-scroll');
+
+    if (now - (state.lastOrbSpawnAt[sector] || 0) > 2600 && list.length < 3) {
+      state.lastOrbSpawnAt[sector] = now;
+      const keys = ['marrow', 'hull', 'shield', 'nano'];
+      const typeKey = keys[Math.floor(Math.random() * keys.length)];
+      if (isHorizontal) {
+        const yMin = sector === 'detroit' ? height * 0.34 : height * 0.22;
+        const yMax = sector === 'detroit' ? height * 0.88 : height * 0.80;
+        list.push({
+          type: typeKey,
+          x: width + 14,
+          y: yMin + Math.random() * (yMax - yMin),
+          vx: -2.4,
+          vy: 0
+        });
+      } else {
+        const startY = sector === 'detroit' ? height * 0.25 : 22;
+        const b = sector === 'detroit'
+          ? getRoadBoundsAtY(startY + 12, width, height)
+          : { left: width * 0.16, right: width * 0.84 };
+        list.push({
+          type: typeKey,
+          x: b.left + 16 + Math.random() * Math.max(20, (b.right - b.left) - 32),
+          y: startY,
+          vx: 0,
+          vy: sector === 'detroit' ? 2.5 : 2.1
+        });
+      }
+    }
+
+    ctx.save();
+    for (let i = list.length - 1; i >= 0; i--) {
+      const orb = list[i];
+      if (sector === 'detroit' && !isHorizontal) {
+        const progress = Math.max(0, Math.min(1, (orb.y - height * 0.22) / Math.max(1, height * 0.78)));
+        orb.y += orb.vy * (0.7 + progress * 1.1) * state.turboMultiplier;
+        orb.x = clampToRoadX(orb.x, orb.y, width, height, 18);
+      } else {
+        orb.x += orb.vx;
+        orb.y += orb.vy;
+      }
+
+      if (orb.y > height + 16 || orb.x < -16) {
+        list.splice(i, 1);
+        continue;
+      }
+
+      const spec = ORB_TYPES[orb.type] || ORB_TYPES.marrow;
+      const pulse = 0.88 + 0.14 * Math.sin(now * 0.015 + i);
+
+      // Outer aura + inner core
+      ctx.fillStyle = spec.glow;
+      ctx.beginPath();
+      ctx.arc(orb.x, orb.y, 11 * pulse, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = spec.color;
+      ctx.beginPath();
+      ctx.arc(orb.x, orb.y, 5.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(orb.x - 1.5, orb.y - 1.5, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Pickup collision check
+      if (Math.hypot(orb.x - px, orb.y - py) < 34) {
+        list.splice(i, 1);
+        addSparks(orb.x, orb.y, spec.color, 10);
+        if (orb.type === 'marrow') {
+          awardPoints(250, 14);
+          addPopup(px, py - 24, '+250 MARROW & 14T ORE!', spec.color);
+        } else if (orb.type === 'hull') {
+          applyHullHeal(18);
+          awardPoints(90, 4);
+          addPopup(px, py - 24, '+18% HULL RESTORED!', spec.color);
+        } else if (orb.type === 'shield') {
+          if (sector === 'wakan') {
+            equalizeWakanHullPressure('PRESSURE & SONAR SYNC +150');
+          } else if (sector === 'fleet') {
+            state.trinityBeamUntil = Math.max(state.trinityBeamUntil, now + 2600);
+            awardPoints(120, 6);
+            addPopup(px, py - 24, 'TRI-BEAM & SHIELD CHARGED!', spec.color);
+          } else {
+            activateKineticDome(4500);
+            awardPoints(110, 5);
+            addPopup(px, py - 24, 'KINETIC DOME CHARGED!', spec.color);
+          }
+        } else if (orb.type === 'nano') {
+          applyHullHeal(10);
+          state.threatsActive = true;
+          state.squadDeployedAt = now;
+          state.wakanHydroPumps.forEach(function (p) { p.sabotaged = false; });
+          awardPoints(140, 8);
+          addPopup(px, py - 24, 'NANOBOT SQUAD & REPAIR!', spec.color);
+        }
+      }
+    }
+    ctx.restore();
+  }
+
+  // ============================================================================
+  // 1. DETROIT '313: CLEAN STREET, TIER UNDERGLOW, WINGMEN, RESCUE & WARP GATE
   // ============================================================================
 
   function detectActiveThreats(opts) {
@@ -389,7 +564,6 @@
     if (Array.isArray(o.enemies)) return o.enemies.length > 0;
     if (typeof o.pursuitLeft === 'number') return o.pursuitLeft > 0;
 
-    // Fallback check on visible pursuit counter if provided in page text
     try {
       const txt = document.body ? document.body.innerText || '' : '';
       const m = txt.match(/Pursuit\s*Left:\s*(\d+)/i);
@@ -407,7 +581,7 @@
 
     if (playerRect && typeof playerRect.x === 'number' && typeof playerRect.w === 'number') {
       const candX = playerRect.x + playerRect.w * 0.5;
-      if (candX > 24 && candX < width - 24) px = candX;
+      if (candX > 24 && candX < width - 24 && Math.abs(candX - px) > 36) px = candX;
     }
 
     if (isSide) {
@@ -492,7 +666,6 @@
       const towerW = Math.max(8, (10 + t * 24));
       const towerH = Math.max(14, (22 + t * 56));
 
-      // Left city block
       const lx = Math.max(2, b.left - towerW - 4);
       ctx.fillStyle = '#0a1222';
       ctx.fillRect(lx, yTop - towerH * 0.45, towerW, towerH);
@@ -500,14 +673,12 @@
       ctx.lineWidth = 1;
       ctx.strokeRect(lx, yTop - towerH * 0.45, towerW, towerH);
 
-      // Right city block
       const rx = Math.min(width - towerW - 2, b.right + 4);
       ctx.fillStyle = '#0a1222';
       ctx.fillRect(rx, yTop - towerH * 0.45, towerW, towerH);
       ctx.strokeRect(rx, yTop - towerH * 0.45, towerW, towerH);
     }
 
-    // Horizon warp portal when approaching end of sector
     const warpProgress = (state.detroitMeters % CONFIG.detroit.warpTriggerMeters) / CONFIG.detroit.warpTriggerMeters;
     if (warpProgress > 0.72) {
       const pulse = 0.85 + 0.15 * Math.sin(now * 0.015);
@@ -558,7 +729,6 @@
     ctx.lineTo(botRight, height);
     ctx.stroke();
 
-    // 4-lane perspective dividers
     [-0.50, 0, 0.50].forEach(function (offset) {
       for (let seg = 0; seg < 6; seg++) {
         const rawT = ((seg / 6) + (state.roadScrollPx % 60) / 60) % 1;
@@ -644,21 +814,31 @@
     ctx.restore();
   }
 
-  function drawGroundedSprite(ctx, img, cx, cy, scale, isSideScroll, maxW, maxH, shadowColor, fallbackColor, hoverLift) {
+  function drawGroundedSprite(ctx, img, cx, cy, scale, isSideScroll, maxW, maxH, tierNum, fallbackColor, hoverLift) {
     const suspensionBob = hoverLift ? Math.sin(state.helixPhase * 2.2) * 2.5 : Math.sin(state.helixPhase * 3.0) * 1.1;
+    const glowSpec = TIER_UNDERGLOW[tierNum] || TIER_UNDERGLOW[1];
 
-    // Grounded contact shadow on concrete
+    // Tier-based underglow + grounded contact shadow on concrete
     ctx.save();
     ctx.translate(cx, cy + (hoverLift ? 8 : 3));
     ctx.scale(scale, scale);
     if (isSideScroll) ctx.rotate(Math.PI / 2);
-    ctx.fillStyle = shadowColor || 'rgba(2, 6, 23, 0.58)';
+
+    ctx.fillStyle = 'rgba(2, 6, 23, 0.62)';
     ctx.beginPath();
     ctx.ellipse(0, 4, hoverLift ? 23 : 20, hoverLift ? 15 : 28, 0, 0, Math.PI * 2);
     ctx.fill();
+
+    ctx.fillStyle = glowSpec.core;
+    ctx.strokeStyle = glowSpec.ring;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.ellipse(0, 2, hoverLift ? 20 : 17, hoverLift ? 12 : 24, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
     ctx.restore();
 
-    // Vehicle or craft body
+    // Real PNG sprite body
     ctx.save();
     ctx.translate(cx, cy - (hoverLift || 0) + suspensionBob);
     ctx.scale(scale, scale);
@@ -668,7 +848,7 @@
       drawSpriteFitted(ctx, img, 0, 0, maxW || 50, maxH || 64);
     } else {
       ctx.fillStyle = '#0f172a';
-      ctx.strokeStyle = fallbackColor || '#38bdf8';
+      ctx.strokeStyle = fallbackColor || glowSpec.ring;
       ctx.lineWidth = 2.2;
       ctx.beginPath();
       ctx.moveTo(-11, -22);
@@ -703,7 +883,7 @@
       isSideScroll,
       rescueActive ? 54 : 50,
       rescueActive ? 66 : 64,
-      rescueActive ? 'rgba(250, 204, 21, 0.28)' : 'rgba(15, 23, 42, 0.65)',
+      getSectorTier('detroit'),
       rescueActive ? '#facc15' : '#38bdf8',
       rescueActive && state.rescueMountType === 'zokito' ? 4 : 0
     );
@@ -715,8 +895,8 @@
     const horizonY = isSideScroll ? height * CONFIG.detroit.bridgeRoadTopRatio : height * 0.22;
     const b = getRoadBoundsAtY(py, width, height);
     const wingScale = isSideScroll ? 1.15 : Math.max(0.62, b.scale * 0.88);
+    const detroitTier = getSectorTier('detroit');
 
-    // Flanking lane positions for Volt Cycle (left flank) and Zokito craft (right flank)
     const cycleX = isSideScroll
       ? Math.max(28, px - 36)
       : clampToRoadX(b.left + (b.right - b.left) * 0.22, py - 14, width, height, 18);
@@ -737,7 +917,7 @@
         isSideScroll,
         36,
         46,
-        'rgba(2, 6, 23, 0.52)',
+        detroitTier,
         '#38bdf8',
         0
       );
@@ -752,12 +932,11 @@
       isSideScroll,
       40,
       48,
-      'rgba(56, 189, 248, 0.16)',
+      detroitTier,
       '#facc15',
       5
     );
 
-    // Periodic assist fire & player volt beams clearing threats ahead
     if (now - state.lastWingmanShotAt > 1150) {
       state.lastWingmanShotAt = now;
       if (Math.random() < 0.45) {
@@ -844,15 +1023,13 @@
     checkCarBlowUpAndMotorcyclePickup(px, py, width, height, now);
     const rescueActive = isZokitoRescueActive(now);
 
-    // Draw wingmen & assist fire once threats appear
+    stepAndRenderSectorOrbs(ctx, 'detroit', width, height, px, py, now);
     renderWingmenAndFireSupport(ctx, width, height, px, py, isSideScroll, now);
 
-    // Draw primary car or rescue rig
     if (!state.carWrecked || rescueActive) {
       drawActiveVehicle(ctx, px, py, isSideScroll, rescueActive);
     }
 
-    // Draw rear blast from damaged 313 car wiping trailing droids
     renderRearCarDetonation(ctx, now);
 
     if (now < state.domeUntil) {
@@ -872,7 +1049,7 @@
   }
 
   // ============================================================================
-  // 2. WAKAN TRENCH: SHALLOW-TO-DEEP & HULL PRESSURE
+  // 2. WAKAND TRENCH (STORM TITAN): CLEAR SHALLOWS-TO-DEEP, BOROS RIGS & PUMPS
   // ============================================================================
 
   function equalizeWakanHullPressure(reasonLabel) {
@@ -883,19 +1060,21 @@
     state.sonarPulseRadius = 16;
     state.wakanHydroPumps.forEach(function (p) { p.sabotaged = false; });
 
-    const c = document.getElementById('runnerCanvas') || document.querySelector('canvas');
+    const c = document.getElementById('subCanvas') || document.querySelector('canvas');
     const w = (c && c.width) || 360;
     const h = (c && c.height) || 260;
     if (Math.abs(prev - 50) > 14) {
       awardPoints(150, 8);
-      addPopup(w * 0.5, h * 0.56, reasonLabel || 'HULL EQUALIZED +150', '#38bdf8');
+      addPopup(w * 0.5, h * 0.56, reasonLabel || 'STORM BALLAST EQUALIZED +150', '#38bdf8');
     } else {
-      addPopup(w * 0.5, h * 0.56, 'SONAR & HYDRO STABILIZED', '#7dd3fc');
+      addPopup(w * 0.5, h * 0.56, 'SONAR & HYDRO GRID STABILIZED', '#7dd3fc');
     }
   }
 
   function renderWakanLayer(ctx, width, height, playerRect, now) {
+    preloadCampaignSprites();
     syncFleetButtonLabels(false);
+
     if (state.wakanBubbles.length < 14) {
       for (let i = state.wakanBubbles.length; i < 14; i++) {
         state.wakanBubbles.push({
@@ -912,6 +1091,13 @@
         { side: 'right', y: height * 0.64, sabotaged: false }
       ];
     }
+    if (state.wakanDrillRigs.length < 3) {
+      state.wakanDrillRigs = [
+        { x: width * 0.24, y: height - 20, active: true },
+        { x: width * 0.50, y: height - 18, active: true },
+        { x: width * 0.76, y: height - 20, active: true }
+      ];
+    }
 
     const wave = Math.max(1, Math.min(CONFIG.wakan.totalWaves, state.wakanWave));
     const progress = (wave - 1) / (CONFIG.wakan.totalWaves - 1);
@@ -919,25 +1105,57 @@
     state.wakanDepthMeters += (targetDepth - state.wakanDepthMeters) * 0.08;
 
     const subX = (playerRect && typeof playerRect.x === 'number') ? playerRect.x + (playerRect.w || 36) * 0.5 : width * 0.5;
-    const subY = (playerRect && typeof playerRect.y === 'number') ? playerRect.y + (playerRect.h || 36) * 0.5 : height * 0.68;
+    const subY = (playerRect && typeof playerRect.y === 'number') ? playerRect.y + (playerRect.h || 36) * 0.5 : height * 0.62;
 
-    if (now - state.lastPressureTickAt > 200) {
+    if (now - state.lastPressureTickAt > 240) {
       state.lastPressureTickAt = now;
-      state.hullPressure = Math.min(100, Math.max(0, state.hullPressure + (0.2 + progress * 0.65)));
+      state.hullPressure = Math.min(100, Math.max(0, state.hullPressure + (0.16 + progress * 0.52)));
     }
 
     const isCriticalPressure = state.hullPressure >= 88 || state.hullPressure <= 12;
-    if (isCriticalPressure && now - state.lastPressureStressDmgAt > 2600) {
+    if (isCriticalPressure && now - state.lastPressureStressDmgAt > 2800) {
       state.lastPressureStressDmgAt = now;
       applyHullDamage(4);
-      addPopup(subX, subY - 22, '⚠ HULL STRESS — EQUALIZE!', '#f87171');
+      addPopup(subX, subY - 22, '⚠ TRENCH PRESSURE — EQUALIZE!', '#f87171');
     }
 
     ctx.save();
-    if (progress >= 0.30) {
-      ctx.fillStyle = 'rgba(2, 12, 27, ' + Math.min(0.68, 0.14 + (progress - 0.30) * 0.75).toFixed(2) + ')';
+    // Keep shallows clear (progress < 0.32), darken smoothly only in deeper trench layers
+    if (progress >= 0.32) {
+      ctx.fillStyle = 'rgba(2, 12, 27, ' + Math.min(0.62, 0.12 + (progress - 0.32) * 0.68).toFixed(2) + ')';
       ctx.fillRect(0, 0, width, height);
     }
+
+    // Boros Synod ocean-floor drill rigs poisoning the seabed
+    state.wakanDrillRigs.forEach(function (rig, idx) {
+      const pulse = 0.75 + 0.25 * Math.sin(now * 0.01 + idx);
+      ctx.fillStyle = 'rgba(239, 68, 68, ' + (0.24 * pulse).toFixed(2) + ')';
+      ctx.beginPath();
+      ctx.arc(rig.x, rig.y - 6, 16, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#1e293b';
+      ctx.strokeStyle = '#f87171';
+      ctx.lineWidth = 1.5;
+      ctx.fillRect(rig.x - 10, rig.y - 12, 20, 12);
+      ctx.strokeRect(rig.x - 10, rig.y - 12, 20, 12);
+    });
+
+    // Underwater city hydro-pumps & light grid nodes
+    state.wakanHydroPumps.forEach(function (pump) {
+      const px = pump.side === 'left' ? 16 : width - 16;
+      ctx.fillStyle = pump.sabotaged ? 'rgba(248, 113, 113, 0.85)' : 'rgba(56, 189, 248, 0.85)';
+      ctx.beginPath();
+      ctx.arc(px, pump.y, 7, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    // Tier underglow beneath Wakand Storm Titan submersible
+    const wakanGlow = TIER_UNDERGLOW[getSectorTier('wakan')] || TIER_UNDERGLOW[1];
+    ctx.fillStyle = wakanGlow.core;
+    ctx.beginPath();
+    ctx.ellipse(subX, subY + 8, 30, 10, 0, 0, Math.PI * 2);
+    ctx.fill();
 
     ctx.fillStyle = 'rgba(186, 230, 253, 0.45)';
     state.wakanBubbles.forEach(function (b) {
@@ -948,16 +1166,16 @@
       ctx.fill();
     });
 
-    if (progress >= 0.25) {
-      const coneGrad = ctx.createLinearGradient(subX, subY - 10, subX, Math.max(12, subY - 120));
-      coneGrad.addColorStop(0, 'rgba(125, 211, 252, 0.30)');
+    if (progress >= 0.28) {
+      const coneGrad = ctx.createLinearGradient(subX, subY - 10, subX, Math.max(12, subY - 125));
+      coneGrad.addColorStop(0, 'rgba(125, 211, 252, 0.34)');
       coneGrad.addColorStop(1, 'rgba(125, 211, 252, 0)');
       ctx.fillStyle = coneGrad;
       ctx.beginPath();
       ctx.moveTo(subX - 10, subY - 12);
       ctx.lineTo(subX + 10, subY - 12);
-      ctx.lineTo(subX + 50, Math.max(12, subY - 120));
-      ctx.lineTo(subX - 50, Math.max(12, subY - 120));
+      ctx.lineTo(subX + 54, Math.max(12, subY - 125));
+      ctx.lineTo(subX - 54, Math.max(12, subY - 125));
       ctx.closePath();
       ctx.fill();
     }
@@ -973,7 +1191,7 @@
       if (alpha <= 0.02) state.sonarPulseActive = false;
     }
 
-    const zoneName = progress < 0.30 ? 'CLEAR REEF' : (progress < 0.70 ? 'MIDNIGHT TRENCH' : 'DEEP ABYSS');
+    const zoneName = progress < 0.32 ? 'CLEAR STORM SHALLOWS' : (progress < 0.70 ? 'WAKAND TRENCH' : 'ABYSSAL CORE');
     const barW = 104;
     const barH = 6;
     const barX = width - barW - 10;
@@ -994,12 +1212,78 @@
     ctx.fillRect(barX + (state.hullPressure / 100) * barW - 2, barY - 2, 4, barH + 4);
     ctx.restore();
 
+    stepAndRenderSectorOrbs(ctx, 'wakan', width, height, subX, subY, now);
     stepAndDrawEffects(ctx);
   }
 
   // ============================================================================
-  // 3. STAR FLEET: BLOODLINE BEAM & TRANSWARP
+  // 3. AMINA ZAZZAU & STARFLEET: SISTERS TRI-BEAM & CRIPPLED FLAGSHIP FALL-OUT
   // ============================================================================
+
+  function triggerCrippledFlagshipFall(originX, originY, isSideScroll, now) {
+    if (state.crippledFlagship && state.crippledFlagship.active) return;
+    state.crippledFlagship = {
+      active: true,
+      startedAt: now,
+      x: isSideScroll ? originX : originX,
+      y: isSideScroll ? originY : 44,
+      vx: isSideScroll ? -0.45 : (Math.random() > 0.5 ? 0.55 : -0.55),
+      vy: 0.75,
+      angle: 0,
+      spin: (Math.random() > 0.5 ? 1 : -1) * 0.022,
+      lastSparkAt: 0
+    };
+    awardPoints(450, 25);
+    addPopup(originX, isSideScroll ? originY - 18 : 66, '💥 FLAGSHIP CRIPPLED — FALLING OUT OF ORBIT!', '#fb923c');
+  }
+
+  function renderCrippledFlagshipFallout(ctx, width, height, now) {
+    const ship = state.crippledFlagship;
+    if (!ship || !ship.active) return;
+
+    ship.x += ship.vx;
+    ship.y += ship.vy;
+    ship.vy += 0.032; // Accelerating fall out of battle lane
+    ship.angle += ship.spin;
+
+    if (now - ship.lastSparkAt > 110) {
+      ship.lastSparkAt = now;
+      addSmoke(ship.x, ship.y, 2);
+      addSparks(ship.x, ship.y, Math.random() > 0.5 ? '#fb923c' : '#fde047', 5);
+    }
+
+    if (ship.y > height + 44) {
+      ship.active = false;
+      addSparks(Math.max(30, Math.min(width - 30, ship.x)), height - 12, '#facc15', 16);
+      return;
+    }
+
+    ctx.save();
+    ctx.translate(ship.x, ship.y);
+    ctx.rotate(ship.angle);
+
+    // Smoking, sparking Syndicate flagship hull
+    ctx.fillStyle = '#1c1917';
+    ctx.strokeStyle = '#ef4444';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(0, -24);
+    ctx.lineTo(24, 6);
+    ctx.lineTo(14, 22);
+    ctx.lineTo(-14, 22);
+    ctx.lineTo(-24, 6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Glowing hull breaches
+    ctx.fillStyle = '#fb923c';
+    ctx.beginPath();
+    ctx.arc(-6, 4, 4.5, 0, Math.PI * 2);
+    ctx.arc(8, -4, 3.8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
 
   function renderUnitedBloodlineBeam(ctx, shipPositions, width, height, now) {
     const ts = now || Date.now();
@@ -1008,43 +1292,94 @@
     const isSideScroll = state.perspective === 'side-scroll';
     syncFleetButtonLabels(isSideScroll);
 
-    if (ts >= state.trinityBeamUntil) return;
-
-    const originX = isSideScroll ? Math.max(36, w * 0.18) : Math.max(24, Math.min(w - 24, w * 0.50 + state.fleetBankOffsetPx));
+    const originX = isSideScroll
+      ? Math.max(36, w * 0.18)
+      : Math.max(24, Math.min(w - 24, w * 0.50 + state.fleetBankOffsetPx));
     const originY = isSideScroll ? h * state.fleetSideLaneYRatio : h * 0.72;
-    state.helixPhase += 0.18;
+
+    // Tier underglow beneath Amina Zazzau flagship
+    const fleetGlow = TIER_UNDERGLOW[getSectorTier('fleet')] || TIER_UNDERGLOW[1];
+    ctx.save();
+    ctx.fillStyle = fleetGlow.core;
+    ctx.beginPath();
+    ctx.arc(originX, originY + 4, 26, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    renderCrippledFlagshipFallout(ctx, w, h, ts);
+    stepAndRenderSectorOrbs(ctx, 'fleet', w, h, originX, originY, ts);
+
+    if (ts >= state.trinityBeamUntil) {
+      state.fleetSurgeAccumMs = 0;
+      return;
+    }
+
+    state.helixPhase += 0.22;
+    state.fleetSurgeAccumMs += 16;
+
+    // United Matriarchs / Sisters Tri-Beam (3 converging streams, no Solar Lion)
+    const wingA = isSideScroll ? { x: originX - 8, y: originY - 28 } : { x: originX - 34, y: originY + 12 };
+    const wingB = isSideScroll ? { x: originX - 8, y: originY + 28 } : { x: originX + 34, y: originY + 12 };
+    const targetX = isSideScroll ? w - 34 : originX;
+    const targetY = isSideScroll ? originY : 36;
 
     ctx.save();
-    ctx.strokeStyle = 'rgba(253, 224, 71, 0.98)';
-    ctx.lineWidth = state.trinityBeamIsSurge ? 6.5 : 5.0;
+    ctx.globalCompositeOperation = 'lighter';
+
+    // Three converging matriarch energy strands
+    [
+      { sx: wingA.x, sy: wingA.y, col: '#f472b6' },
+      { sx: originX, sy: originY, col: '#fde047' },
+      { sx: wingB.x, sy: wingB.y, col: '#38bdf8' }
+    ].forEach(function (strand) {
+      ctx.strokeStyle = strand.col;
+      ctx.lineWidth = state.trinityBeamIsSurge ? 3.2 : 2.2;
+      ctx.beginPath();
+      ctx.moveTo(strand.sx, strand.sy);
+      ctx.lineTo(targetX, targetY);
+      ctx.stroke();
+    });
+
+    // Core high-punch Tri-Beam
+    ctx.strokeStyle = 'rgba(254, 240, 138, 0.96)';
+    ctx.lineWidth = state.trinityBeamIsSurge ? 7.0 : 5.0;
     ctx.beginPath();
-    if (isSideScroll) {
-      ctx.moveTo(originX + 22, originY);
-      ctx.lineTo(w - 20, originY);
-    } else {
-      ctx.moveTo(originX, originY);
-      ctx.lineTo(originX, 14);
-    }
+    ctx.moveTo(originX, originY);
+    ctx.lineTo(targetX, targetY);
     ctx.stroke();
+
+    // Impact flare at flagship target
+    ctx.fillStyle = 'rgba(251, 146, 60, 0.72)';
+    ctx.beginPath();
+    ctx.arc(targetX, targetY, state.trinityBeamIsSurge ? 16 : 11, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
 
     if (ts - state.lastFleetHitAt >= 180) {
       state.lastFleetHitAt = ts;
-      awardPoints(state.trinityBeamIsSurge ? 120 : 70, 5);
+      awardPoints(state.trinityBeamIsSurge ? 135 : 75, 6);
+      addSparks(targetX, targetY, '#fde047', 6);
     }
-    ctx.restore();
+
+    // Trigger smoking, falling crippled flagship after sustained Tri-Beam hit
+    if (state.trinityBeamIsSurge && state.fleetSurgeAccumMs >= 950) {
+      triggerCrippledFlagshipFall(targetX, targetY, isSideScroll, ts);
+    }
   }
 
   function renderTranswarpEffect(ctx, width, height, now) {
     if (now >= state.transwarpUntil) return;
     const remain = (state.transwarpUntil - now) / 1600;
     ctx.save();
-    ctx.fillStyle = 'rgba(6, 12, 28, ' + (0.45 * remain).toFixed(2) + ')';
+    ctx.fillStyle = 'rgba(6, 12, 28, ' + (0.48 * remain).toFixed(2) + ')';
     ctx.fillRect(0, 0, width, height);
     ctx.font = '900 10px system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.fillStyle = '#fde047';
     ctx.fillText(
-      state.transwarpTargetMode === 'side-scroll' ? '⚡ TRANSWARP -> SIDE-BRAWLER' : '⚡ TRANSWARP -> ORBITAL FLEET',
+      state.transwarpTargetMode === 'side-scroll'
+        ? '⚡ DEEP-SPACE WARP -> SIDE-BRAWLER DOGFIGHT'
+        : '⚡ DEEP-SPACE WARP -> ORBITAL COMMAND',
       width * 0.5,
       height * 0.5
     );
@@ -1078,7 +1413,7 @@
           }
         }
       } else if (state.activeSector === 'wakan') {
-        if (ev.key === 'e' || ev.key === 'E' || ev.key === ' ') equalizeWakanHullPressure('BALLAST EQUALIZED +150');
+        if (ev.key === 'e' || ev.key === 'E' || ev.key === ' ') equalizeWakanHullPressure('STORM BALLAST EQUALIZED +150');
       } else if (state.activeSector === 'fleet') {
         if (state.perspective === 'side-scroll') {
           if (ev.key === 'ArrowUp' || ev.key === 'w' || ev.key === 'W') stepFleetSideLane(-1);
@@ -1105,7 +1440,7 @@
       if (state.activeSector === 'detroit' && state.perspective !== 'side-scroll') {
         state.currentCarX = clampToRoadX(relX, h * CONFIG.detroit.carBaselineYRatio, w, h, 28);
       } else if (state.activeSector === 'wakan' && relY <= 0.14) {
-        equalizeWakanHullPressure('HULL PRESSURE EQUALIZED +150');
+        equalizeWakanHullPressure('TRENCH PRESSURE EQUALIZED +150');
       } else if (state.activeSector === 'detroit' && state.perspective === 'side-scroll') {
         if (relY >= CONFIG.detroit.bridgeRoadTopRatio && relY <= CONFIG.detroit.bridgeRoadBotRatio) {
           const lanes = CONFIG.detroit.sideScrollLanes;
@@ -1184,7 +1519,7 @@
 
       if (state.activeSector === 'wakan') {
         if (lbl.indexOf('sonar') !== -1 || lbl.indexOf('pulse') !== -1 || lbl.indexOf('shield') !== -1 || lbl.indexOf('equaliz') !== -1 || lbl.indexOf('ballast') !== -1) {
-          equalizeWakanHullPressure('BALLAST EQUALIZED +150');
+          equalizeWakanHullPressure('STORM BALLAST EQUALIZED +150');
         }
       }
 
@@ -1196,7 +1531,7 @@
           if (lbl.indexOf('bank left') !== -1) state.fleetBankOffsetPx = Math.max(-110, state.fleetBankOffsetPx - 26);
           else if (lbl.indexOf('bank right') !== -1) state.fleetBankOffsetPx = Math.min(110, state.fleetBankOffsetPx + 26);
         }
-        if (lbl.indexOf('3-ship surge') !== -1 || lbl.indexOf('companion surge') !== -1 || lbl.indexOf('trinity surge') !== -1) {
+        if (lbl.indexOf('3-ship surge') !== -1 || lbl.indexOf('companion surge') !== -1 || lbl.indexOf('trinity surge') !== -1 || lbl.indexOf('matriarch') !== -1) {
           state.trinityBeamIsSurge = true;
           state.trinityBeamUntil = Date.now() + 3800;
           state.lastFleetHitAt = 0;
@@ -1247,7 +1582,7 @@
   }
 
   window.RFLCampaigns = {
-    version: '2.37',
+    version: '2.38',
     config: CONFIG,
     state,
     updateAndRender,
@@ -1271,9 +1606,11 @@
       syncFleetButtonLabels(false);
       state.popups = [];
       state.sparks = [];
+      state.smokePuffs = [];
       state.hullPressure = 50;
       state.threatsActive = false;
       state.rearDetonationActive = false;
+      state.crippledFlagship = null;
     }
   };
 
