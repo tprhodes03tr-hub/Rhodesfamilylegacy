@@ -4,8 +4,8 @@
   // =========================================================================
   // [SECTION 0] CORE CONFIG, SPRITES, WEAPONS, CAMPAIGN LOADER & SHARED STATE
   // =========================================================================
-  const TWEAKS_VERSION = "4.9.27-CAMPAIGN-LINKED";
-  const SPRITE_RETRY_TAG = "?v=20261207h";
+  const TWEAKS_VERSION = "4.9.28-CAMPAIGN-SYNC";
+  const SPRITE_RETRY_TAG = "?v=20261207i";
   const GAUNTLET_STORAGE_KEY = "rfl_weekend_gauntlet_v1";
   const LEGACY_WALLET_KEY = "rhodes_legacy_wallet";
   const SHARED_SAVE_KEY = "rfl_legacy_save_v1";
@@ -46,22 +46,8 @@
         { zone: 5, depth: "2,400m", name: "Sovereign Abyssal Vault", baseRigs: 8, lore: "Deepest trench sanctum—8 heavy drill rigs & leviathan guardians." }
       ]
     },
-    fleet: { maxCycles: 5, sideScrollStartCycle: 4 }
+    fleet: { maxCycles: 5, sideScrollStartCycle: 2 }
   };
-
-  const DETROIT_WOODWARD_BLOCKS = [
-    { label: "WOODWARD", accent: "#38bdf8", hScale: 0.66, roofStyle: "pitched" },
-    { label: "DETROIT", accent: "#facc15", hScale: 0.72, roofStyle: "parapet" },
-    { label: "313 GRID", accent: "#a855f7", hScale: 0.64, roofStyle: "pitched" },
-    { label: "FOX DIST", accent: "#38bdf8", hScale: 0.68, roofStyle: "parapet" }
-  ];
-
-  const DETROIT_FREEWAY_BLOCKS = [
-    { label: "I-75 FWY", accent: "#34d399", hScale: 0.68, roofStyle: "parapet" },
-    { label: "FISHER", accent: "#facc15", hScale: 0.74, roofStyle: "pitched" },
-    { label: "VANGUARD", accent: "#f472b6", hScale: 0.72, roofStyle: "parapet" },
-    { label: "CITADEL", accent: "#38bdf8", hScale: 0.66, roofStyle: "pitched" }
-  ];
 
   function getRootPrefix() {
     if (window.RFLBridge && typeof window.RFLBridge.getRootPrefix === "function") {
@@ -94,14 +80,14 @@
     if (window.RFLCampaigns || document.getElementById("rfl-vanguard-campaigns-script")) return;
     const tag = document.createElement("script");
     tag.id = "rfl-vanguard-campaigns-script";
-    tag.src = getRootPrefix() + "rfl-vanguard-campaigns.js?v=2.5";
+    tag.src = getRootPrefix() + "rfl-vanguard-campaigns.js?v=2.22";
     tag.defer = true;
     tag.onload = function () {
       linkWithBridgeAndCampaigns();
     };
     tag.onerror = function () {
       if (tag.src.indexOf("../") !== -1) {
-        tag.src = "./rfl-vanguard-campaigns.js?v=2.5";
+        tag.src = "./rfl-vanguard-campaigns.js?v=2.22";
       }
     };
     (document.head || document.body || document.documentElement).appendChild(tag);
@@ -124,55 +110,19 @@
   }
 
   // =========================================================================
-  // [SECTION 1] MARCUS PRIME '313 GRID (WOODWARD -> LAP 2 FISHER FWY, HOLO-CYCLES,
-  //             APACHE GUNSHIPS, GROUND ROAD ORBS & SHOCK BEAM)
+  // [SECTION 1] MARCUS PRIME '313 GRID STATE & CONTROLS
   // =========================================================================
   const ORB_VALUES = {
-    yellow: {
-      pts: 100,
-      ore: 3,
-      charge: 8,
-      fill: "#fde047",
-      powerTag: "SPEED SURGE + PURGE",
-      label: "Yellow Orb (Speed Boost & Slowdown Purge)"
-    },
-    lightBlue: {
-      pts: 200,
-      ore: 8,
-      charge: 20,
-      fill: "#38bdf8",
-      powerTag: "HOLO DECOY + VOLT",
-      label: "Light-Blue Orb (Holo-Cycle Extension & Shock Charge)"
-    },
-    gold: {
-      pts: 450,
-      ore: 20,
-      charge: 35,
-      fill: "#f59e0b",
-      powerTag: "CAR TIER + MAGNET",
-      label: "Gold Orb (Car Tier Upgrade & Orb Magnet)"
-    },
-    larimarViolet: {
-      pts: 600,
-      ore: 25,
-      charge: 45,
-      fill: "#c084fc",
-      powerTag: "SHIELD + AA VOLLEY",
-      label: "Larimar-Violet Orb (Lisa/Kinetic Shield + Anti-Apache Volley)"
-    }
+    yellow: { pts: 100, ore: 3, charge: 8, fill: "#fde047", label: "Yellow Orb" },
+    lightBlue: { pts: 200, ore: 8, charge: 20, fill: "#38bdf8", label: "Light-Blue Orb" },
+    gold: { pts: 450, ore: 20, charge: 35, fill: "#f59e0b", label: "Gold Orb" },
+    larimarViolet: { pts: 600, ore: 25, charge: 45, fill: "#c084fc", label: "Larimar-Violet Orb" }
   };
-
-  const roadOrbs = [];
-  const floatingPopups = [];
-  let lastRoadOrbSpawnAt = 0;
-  let lastHoloOrbTickAt = 0;
-  let lastDistanceTickAt = 0;
-  let lastSalvoHeliHitAt = 0;
 
   const DETROIT_CONFIG = {
     id: "detroit",
     radarUnit: "10 MI",
-    radarLabel: "⚠ 2 SYNDICATE APACHE GUNSHIPS AT FRONT • VOLT CYCLE HOLO-DECOYS ACTIVE",
+    radarLabel: "⚠ SYNDICATE PURSUIT & APACHE GUNSHIPS ON GRID",
     interceptBtn: "Cycle Holo-Decoy",
     rescueBtn: "Cycle Rescue",
     formationOffsets: {
@@ -181,25 +131,20 @@
       surge: { primary: { dx: 12, dy: 0 }, fast: { dx: 24, dy: -30 }, heavy1: { dx: 24, dy: 30 }, heavy2: { dx: -18, dy: 0 } }
     },
     pilots: {
-      primary: { id: "primary", short: "313 Car", spriteKey: null, steerStep: 0.075, radio: "Marcus Prime (313): 'Kinetic dome & Volt Cycle holo-decoys online—absorbing impacts to charge missiles & projectiles!'" },
-      fast: { id: "fast", short: "Volt Cycle", spriteKey: "cycle", steerStep: 0.095, radio: "Volt Cycle: 'Faded hologram cycles projected left & right—detouring front Apaches while rolling over road balls!'" },
-      heavy1: { id: "heavy1", short: "Zokito", spriteKey: "zokitoStar", steerStep: 0.074, radio: "Zokito: 'Coming up on your flank—locking onto Syndicate gunships and enemy cars!'" },
-      heavy2: { id: "heavy2", short: "Zokito Escort", spriteKey: "xochitl", steerStep: 0.074, radio: "Zokito: 'Volt Cycle picked you up while nanobots rebuild your 313!'" }
+      primary: { id: "primary", short: "313 Car", spriteKey: null, steerStep: 0.075, radio: "Marcus Prime (313): 'Kinetic dome & 313 Helix interceptor locked in!'" },
+      fast: { id: "fast", short: "Volt Cycle", spriteKey: "cycle", steerStep: 0.095, radio: "Volt Cycle: 'Hologram cycles & flank cover active on the grid!'" },
+      heavy1: { id: "heavy1", short: "Zokito", spriteKey: "zokitoStar", steerStep: 0.074, radio: "Zokito: 'Flanking in to back you up against Syndicate raiders!'" },
+      heavy2: { id: "heavy2", short: "Zokito Escort", spriteKey: "xochitl", steerStep: 0.074, radio: "Zokito: 'Nanobots & escort standing by!'" }
     },
     bosses: [
-      { id: "chrono_lock", name: "CHRONO-LOCK", pts: 1800, ore: 90, highThreat: true, intro: "Marcus Prime (313): 'Front Apache gunships down—CHRONO-LOCK has entered Fisher Freeway!'" },
-      { id: "magma_weaver", name: "MAGMA-WEAVER", pts: 3200, ore: 160, highThreat: true, intro: "Marcus Prime (313): 'Next wave down—MAGMA-WEAVER ahead on Fisher Freeway!'" },
-      { id: "apex_volt", name: "APEX VOLT", pts: 4800, ore: 240, highThreat: true, intro: "Zokito: 'APEX VOLT boxing the 5-lane freeway—flanking in to help!'" },
-      { id: "dread_harmonic", name: "DREAD HARMONIC", pts: 6500, ore: 350, highThreat: true, intro: "Marcus Prime (313): 'HIGH-THREAT SHOWDOWN! DREAD HARMONIC on the 313!'" }
+      { id: "chrono_lock", name: "CHRONO-LOCK", pts: 1800, ore: 90, highThreat: true, intro: "Marcus Prime (313): 'CHRONO-LOCK has entered the grid!'" },
+      { id: "magma_weaver", name: "MAGMA-WEAVER", pts: 3200, ore: 160, highThreat: true, intro: "Marcus Prime (313): 'MAGMA-WEAVER ahead on the route!'" },
+      { id: "apex_volt", name: "APEX VOLT", pts: 4800, ore: 240, highThreat: true, intro: "Zokito: 'APEX VOLT inbound—flanking in to help!'" },
+      { id: "dread_harmonic", name: "DREAD HARMONIC", pts: 6500, ore: 350, highThreat: true, intro: "Marcus Prime (313): 'HIGH-THREAT SHOWDOWN! DREAD HARMONIC on radar!'" }
     ],
-    rescueCall: "Volt Cycle: 'Zokito's out of range—hopping onto the motorcycle! Your 313 detonates into raiders while nanobots rebuild it!'",
-    rescueDone: "Volt Cycle: '313 blast cleared nearby raiders! Nanobots rebuilt your car & secondary unit!'"
+    rescueCall: "Volt Cycle: 'Hopping onto the cycle while nanobots rebuild your 313!'",
+    rescueDone: "Volt Cycle: 'Nanobots restored your 313!'"
   };
-
-  const kineticBurstBolts = [];
-  const apacheGunships = [];
-  const apacheFlakShots = [];
-  const fallingCrashSmoke = [];
 
   const detroitRoadState = {
     currentLane: 1,
@@ -208,38 +153,8 @@
     holoAnnounced: false
   };
 
-  function spawnFloatingPopup(x, y, text, color) {
-    floatingPopups.push({
-      x: x,
-      y: y,
-      vy: -1.1,
-      text: text,
-      color: color || "#fde047",
-      alpha: 1.0
-    });
-  }
-
-  function drawAndStepFloatingPopups(ctx) {
-    if (!ctx || floatingPopups.length === 0) return;
-    ctx.save();
-    ctx.font = "900 9.5px system-ui, sans-serif";
-    ctx.textAlign = "center";
-    for (let i = floatingPopups.length - 1; i >= 0; i--) {
-      const p = floatingPopups[i];
-      p.y += p.vy;
-      p.alpha -= 0.026;
-      if (p.alpha <= 0) {
-        floatingPopups.splice(i, 1);
-        continue;
-      }
-      ctx.globalAlpha = Math.max(0, p.alpha);
-      ctx.fillStyle = "#090d16";
-      ctx.fillText(p.text, p.x + 1, p.y + 1);
-      ctx.fillStyle = p.color;
-      ctx.fillText(p.text, p.x, p.y);
-    }
-    ctx.restore();
-  }
+  let lastDistanceTickAt = 0;
+  let lastSalvoHeliHitAt = 0;
 
   function syncLiveLapFromDom() {
     const st = state && state.sectors ? state.sectors.detroit : null;
@@ -271,16 +186,11 @@
     return isDetroitFreewayStage() ? 5 : 3;
   }
 
-  function getDetroitShoulderWidth(w, isFreeway) {
-    return Math.max(26, Math.floor(w * (isFreeway ? 0.125 : 0.105)));
-  }
-
   function getDetroitLaneX(canvas, laneIdx) {
     const w = (canvas && canvas.width) || 360;
     const count = getDetroitLaneCount();
     const isFwy = isDetroitFreewayStage();
-    const shoulderW = getDetroitShoulderWidth(w, isFwy);
-    const margin = shoulderW + 14;
+    const margin = Math.max(36, Math.floor(w * (isFwy ? 0.14 : 0.14)));
     const usableW = Math.max(150, w - margin * 2);
     const clamped = Math.max(0, Math.min(count - 1, laneIdx));
     return margin + (usableW / (count - 1)) * clamped;
@@ -296,6 +206,9 @@
       if (typeof o.lane === "number") o.lane = laneIdx;
       if (o.player && typeof o.player.x === "number") o.player.x = targetX;
       if (o.car && typeof o.car.x === "number") o.car.x = targetX;
+    }
+    if (window.RFLCampaigns && window.RFLCampaigns.state) {
+      window.RFLCampaigns.state.currentCarX = targetX;
     }
   }
 
@@ -353,500 +266,11 @@
     ) {
       detroitRoadState.holoAnnounced = true;
       st.fastInterceptUntil = Math.max(st.fastInterceptUntil, now + 14000);
-      injectWalkieLine("🏍 VOLT CYCLE HOLO-DECOYS DEPLOYED! Faded left & right motorcycles detouring front Apaches!");
     }
-
-    if (apacheGunships.length === 0 && st.helicoptersCleared < st.helicoptersRequired) {
-      spawnSyndicateApacheGunship();
-    }
-  }
-
-  function spawnSyndicateApacheGunship() {
-    const st = state.sectors.detroit;
-    if (!st) return;
-    const c = getPrimaryCanvas();
-    const w = (c && c.width) || 360;
-    st.helicopterActive = true;
-    const baseHp = isDetroitFreewayStage() ? 4 : 3;
-    apacheGunships.push({
-      id: "apache_left",
-      x: w * 0.32,
-      y: 32,
-      vx: isDetroitFreewayStage() ? 1.8 : 1.35,
-      hp: baseHp,
-      maxHp: baseHp,
-      lastShotAt: Date.now() + 650,
-      crashing: false,
-      spinAngle: 0
-    });
-    apacheGunships.push({
-      id: "apache_right",
-      x: w * 0.68,
-      y: 38,
-      vx: isDetroitFreewayStage() ? -1.8 : -1.35,
-      hp: baseHp,
-      maxHp: baseHp,
-      lastShotAt: Date.now() + 1150,
-      crashing: false,
-      spinAngle: 0
-    });
-    st.fastInterceptUntil = Math.max(st.fastInterceptUntil, Date.now() + 10000);
-    injectWalkieLine("🚁 RED SYNDICATE APACHE GUNSHIPS OVERHEAD (" + (st.helicoptersCleared + 1) + "/" + st.helicoptersRequired + ")! Firing down—shoot them down or tap/fire to hit!");
-  }
-
-  function drawAndStepApacheGunships(ctx, carX, carY, now) {
-    if (!ctx || state.activeSector !== "detroit" || isBrawlerActiveScreen()) return;
-    const st = getSectorState("detroit");
-    const w = (ctx.canvas && ctx.canvas.width) || 360;
-    const h = (ctx.canvas && ctx.canvas.height) || 260;
-
-    if (st && st.helicopterActive && apacheGunships.length === 0 && st.helicoptersCleared < st.helicoptersRequired) {
-      spawnSyndicateApacheGunship();
-    }
-
-    const px = typeof carX === "number" ? carX : w * 0.5;
-    const py = typeof carY === "number" ? carY : h * 0.78;
-    const holoUp = isVoltHoloActive(now);
-    const spreadPx = isDetroitFreewayStage() ? 66 : 48;
-    const leftHoloX = Math.max(36, px - spreadPx);
-    const rightHoloX = Math.min(w - 36, px + spreadPx);
-    const holoY = Math.max(66, py - 56);
-
-    ctx.save();
-    for (let i = apacheGunships.length - 1; i >= 0; i--) {
-      const heli = apacheGunships[i];
-      if (heli.crashing) {
-        heli.y += 3.8;
-        heli.x += heli.vx * 1.4;
-        heli.spinAngle += 0.3;
-        if (Math.random() < 0.7) {
-          fallingCrashSmoke.push({
-            x: heli.x + (Math.random() - 0.5) * 14,
-            y: heli.y,
-            r: 4.5 + Math.random() * 4.5,
-            alpha: 0.85
-          });
-        }
-        if (heli.y > h + 30) {
-          apacheGunships.splice(i, 1);
-          continue;
-        }
-      } else {
-        const desiredX = px + (i === 0 ? -44 : 44) + Math.sin(now * 0.0032 + i * 2.2) * 32;
-        heli.x += (Math.max(42, Math.min(w - 42, desiredX)) - heli.x) * 0.05;
-        heli.y = 28 + i * 10 + Math.sin(now * 0.0045 + i) * 4;
-
-        const fireCd = isDetroitFreewayStage() ? 1450 : 1850;
-        if (now - heli.lastShotAt > fireCd) {
-          heli.lastShotAt = now;
-          const decoyX = i === 0 ? leftHoloX : rightHoloX;
-          const aimX = holoUp ? decoyX : px;
-          const aimY = holoUp ? holoY : py;
-          const ang = Math.atan2(aimY - heli.y, aimX - heli.x);
-          apacheFlakShots.push({
-            x: heli.x,
-            y: heli.y + 10,
-            vx: Math.cos(ang) * 3.7,
-            vy: Math.sin(ang) * 3.7,
-            baitedByHolo: holoUp
-          });
-        }
-      }
-
-      ctx.save();
-      ctx.translate(heli.x, heli.y);
-      if (heli.crashing) ctx.rotate(heli.spinAngle);
-
-      ctx.fillStyle = "#991b1b";
-      ctx.fillRect(-4, -22, 8, 12);
-      ctx.strokeStyle = "#fde047";
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.moveTo(-10, -21);
-      ctx.lineTo(10, -21);
-      ctx.stroke();
-
-      ctx.fillStyle = "#dc2626";
-      ctx.strokeStyle = "#fef08a";
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.roundRect(-18, -8, 36, 16, 5);
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.fillStyle = "#991b1b";
-      ctx.fillRect(-24, -2, 48, 5);
-      ctx.fillStyle = "#f97316";
-      ctx.fillRect(-21, 3, 4, 5);
-      ctx.fillRect(17, 3, 4, 5);
-
-      ctx.fillStyle = "#38bdf8";
-      ctx.beginPath();
-      ctx.arc(0, 4, 4.5, 0, Math.PI * 2);
-      ctx.fill();
-
-      const bladeSpan = 26 + Math.sin(now * 0.11) * 12;
-      ctx.strokeStyle = "#ffffff";
-      ctx.lineWidth = 2.2;
-      ctx.beginPath();
-      ctx.moveTo(-bladeSpan, -2);
-      ctx.lineTo(bladeSpan, 2);
-      ctx.stroke();
-
-      if (!heli.crashing) {
-        ctx.strokeStyle = "rgba(239, 68, 68, 0.75)";
-        ctx.lineWidth = 1.2;
-        ctx.setLineDash([4, 3]);
-        ctx.beginPath();
-        ctx.arc(0, 0, 25, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.setLineDash([]);
-
-        for (let p = 0; p < heli.maxHp; p++) {
-          ctx.fillStyle = p < heli.hp ? "#ef4444" : "#334155";
-          ctx.fillRect(-12 + p * 6.5, -28, 5, 3);
-        }
-      }
-      ctx.restore();
-    }
-
-    for (let f = apacheFlakShots.length - 1; f >= 0; f--) {
-      const s = apacheFlakShots[f];
-      s.x += s.vx;
-      s.y += s.vy;
-
-      ctx.fillStyle = s.baitedByHolo ? "#38bdf8" : "#ef4444";
-      ctx.strokeStyle = "#fef08a";
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.arc(s.x, s.y, 4, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-
-      if (s.baitedByHolo && holoUp) {
-        const hitLeftHolo = Math.hypot(s.x - leftHoloX, s.y - holoY) < 18;
-        const hitRightHolo = Math.hypot(s.x - rightHoloX, s.y - holoY) < 18;
-        if (hitLeftHolo || hitRightHolo) {
-          spawnSurgeSparks(s.x, s.y, 6);
-          spawnFloatingPopup(s.x, s.y - 8, "HOLO DECOYED!", "#38bdf8");
-          apacheFlakShots.splice(f, 1);
-          continue;
-        }
-      }
-
-      if (!s.baitedByHolo && Math.hypot(s.x - px, s.y - py) < 22) {
-        const shielded = absorbIncomingKineticImpact(24);
-        if (!shielded && st) {
-          st.slowdownUntil = Math.max(st.slowdownUntil || 0, now + 2800);
-          spawnFloatingPopup(px, py - 24, "⚠ APACHE HIT • SLOWED!", "#f97316");
-          injectWalkieLine("⚠ APACHE FLAK HIT! Engine drag slowing the '313—drive over a Yellow Orb or shoot the Apache down!");
-          syncSectorHudBar("detroit");
-        }
-        spawnSurgeSparks(s.x, s.y, 8);
-        apacheFlakShots.splice(f, 1);
-        continue;
-      }
-
-      if (s.y > h + 20 || s.x < 0 || s.x > w) {
-        apacheFlakShots.splice(f, 1);
-      }
-    }
-
-    if (st && (st.slowdownUntil || 0) > now) {
-      ctx.strokeStyle = "rgba(249, 115, 22, 0.85)";
-      ctx.lineWidth = 2;
-      ctx.setLineDash([4, 4]);
-      ctx.beginPath();
-      ctx.arc(px, py, 28, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.setLineDash([]);
-    }
-
-    for (let sm = fallingCrashSmoke.length - 1; sm >= 0; sm--) {
-      const p = fallingCrashSmoke[sm];
-      p.y -= 0.8;
-      p.r += 0.25;
-      p.alpha -= 0.03;
-      if (p.alpha <= 0) {
-        fallingCrashSmoke.splice(sm, 1);
-        continue;
-      }
-      ctx.fillStyle = "rgba(148, 163, 184, " + p.alpha.toFixed(2) + ")";
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    ctx.restore();
-  }
-
-  function pickRoadOrbColor() {
-    const r = Math.random();
-    if (r < 0.18) return "larimarViolet";
-    if (r < 0.45) return "gold";
-    if (r < 0.72) return "lightBlue";
-    return "yellow";
-  }
-
-  function drawAndStepRoadOrbs(ctx, carX, carY, now) {
-    if (!ctx || state.activeSector !== "detroit" || isBrawlerActiveScreen()) return;
-    const st = getSectorState("detroit");
-    const w = (ctx.canvas && ctx.canvas.width) || 360;
-    const h = (ctx.canvas && ctx.canvas.height) || 260;
-    const isFwy = isDetroitFreewayStage();
-    const laneCount = getDetroitLaneCount();
-
-    const spawnIntervalMs = isFwy ? 1400 : 1700;
-    if (now - lastRoadOrbSpawnAt > spawnIntervalMs && roadOrbs.length < 2) {
-      lastRoadOrbSpawnAt = now;
-      const laneIdx = Math.floor(Math.random() * laneCount);
-      const colorKey = pickRoadOrbColor();
-      roadOrbs.push({
-        colorKey: colorKey,
-        laneIdx: laneIdx,
-        x: getDetroitLaneX(ctx.canvas, laneIdx),
-        y: -12,
-        r: 7,
-        vy: isFwy ? 3.8 : 2.9
-      });
-    }
-
-    const px = typeof carX === "number" ? carX : w * 0.5;
-    const py = typeof carY === "number" ? carY : h * 0.78;
-    const holoUp = isVoltHoloActive(now);
-    const magnetUp = Boolean(st && (st.orbMagnetUntil || 0) > now);
-    const spreadPx = isFwy ? 66 : 48;
-    const leftHoloX = Math.max(36, px - spreadPx);
-    const rightHoloX = Math.min(w - 36, px + spreadPx);
-    const holoY = Math.max(66, py - 56);
-
-    ctx.save();
-    for (let i = roadOrbs.length - 1; i >= 0; i--) {
-      const orb = roadOrbs[i];
-      orb.y += orb.vy;
-
-      if (magnetUp && orb.y > 20) {
-        orb.x += (px - orb.x) * 0.14;
-      } else {
-        orb.x = getDetroitLaneX(ctx.canvas, orb.laneIdx);
-      }
-
-      const spec = ORB_VALUES[orb.colorKey] || ORB_VALUES.yellow;
-
-      ctx.fillStyle = "rgba(2, 6, 23, 0.72)";
-      ctx.beginPath();
-      ctx.ellipse(orb.x, orb.y + 3.5, orb.r * 1.15, orb.r * 0.55, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = spec.fill;
-      ctx.strokeStyle = "#0f172a";
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.ellipse(orb.x, orb.y, orb.r * 0.95, orb.r * 0.65, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-
-      const hitCar = Math.hypot(orb.x - px, orb.y - py) < orb.r + 24;
-      const hitHolo =
-        holoUp &&
-        (Math.hypot(orb.x - leftHoloX, orb.y - holoY) < orb.r + 20 ||
-          Math.hypot(orb.x - rightHoloX, orb.y - holoY) < orb.r + 20);
-
-      if (hitCar || hitHolo) {
-        spawnSurgeSparks(orb.x, orb.y, 7);
-        spawnFloatingPopup(orb.x, orb.y - 10, "+" + spec.pts + " PTS", spec.fill);
-        recordGridOrb(orb.colorKey, 1);
-        roadOrbs.splice(i, 1);
-      } else if (orb.y > h + 24) {
-        roadOrbs.splice(i, 1);
-      }
-    }
-    ctx.restore();
-  }
-
-  function updateFisherFreewayDomHeader() {
-    if (!isDetroitFreewayStage() || isBrawlerActiveScreen()) return;
-    try {
-      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-      let node;
-      while ((node = walker.nextNode())) {
-        const val = node.nodeValue;
-        if (!val) continue;
-        if (/WOODWARD AVENUE SUPERSONIC PURSUIT/i.test(val)) {
-          node.nodeValue = val.replace(/WOODWARD AVENUE SUPERSONIC PURSUIT/gi, "I-75 FISHER FREEWAY SUPERSONIC PURSUIT");
-        } else if (/WOODWARD AVENUE/i.test(val)) {
-          node.nodeValue = val.replace(/WOODWARD AVENUE/gi, "I-75 FISHER FREEWAY");
-        }
-      }
-    } catch (e) {}
-  }
-
-  function drawSingleBuilding(ctx, x, y, w, h, b, isNeonLap) {
-    const roofH = Math.max(5, Math.min(9, Math.floor(h * 0.16)));
-    const bodyTop = y + roofH;
-    const bodyH = Math.max(14, h - roofH);
-    const borderCol = isNeonLap ? "#e879f9" : b.accent;
-
-    ctx.save();
-
-    if (b.roofStyle === "pitched") {
-      ctx.fillStyle = isNeonLap ? "#3b0764" : "#1e293b";
-      ctx.strokeStyle = borderCol;
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.moveTo(x - 1, bodyTop);
-      ctx.lineTo(x + w * 0.5, y);
-      ctx.lineTo(x + w + 1, bodyTop);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-    } else {
-      ctx.fillStyle = isNeonLap ? "#3b0764" : "#1e293b";
-      ctx.strokeStyle = borderCol;
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.roundRect(x, y, w, roofH + 1, [2, 2, 0, 0]);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = borderCol;
-      ctx.fillRect(x + 2, y + 1, w - 4, 1.5);
-    }
-
-    ctx.fillStyle = isNeonLap ? "rgba(24, 14, 54, 0.95)" : "rgba(15, 23, 42, 0.95)";
-    ctx.strokeStyle = borderCol;
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.roundRect(x, bodyTop, w, bodyH, [0, 0, 2, 2]);
-    ctx.fill();
-    ctx.stroke();
-
-    const padX = 3;
-    const winGapX = 2;
-    const winW = Math.max(3, Math.floor((w - padX * 2 - winGapX) / 2));
-    const winH = 3.5;
-    const stepY = 8;
-    const maxWinY = bodyTop + bodyH - 11;
-
-    ctx.fillStyle = isNeonLap ? "rgba(56, 189, 248, 0.75)" : "rgba(253, 224, 71, 0.65)";
-    for (let wy = bodyTop + 4; wy < maxWinY; wy += stepY) {
-      ctx.fillRect(x + padX, wy, winW, winH);
-      ctx.fillRect(x + padX + winW + winGapX, wy, winW, winH);
-    }
-
-    ctx.fillStyle = "#090d16";
-    ctx.fillRect(x + 1.5, bodyTop + bodyH - 8, w - 3, 6.5);
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "800 5.5px system-ui, sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText(b.label, x + w * 0.5, bodyTop + bodyH - 3);
-
-    ctx.restore();
-  }
-
-  function drawDetroitShoulderBuildings(ctx, now, isFreeway) {
-    if (!ctx) return;
-    const st = state.sectors.detroit;
-    const isNeonLap = Boolean(st && (st.lapNumber || 1) >= CAMPAIGN_DEPTH.detroit.neonShiftLap);
-    const w = (ctx.canvas && ctx.canvas.width) || 360;
-    const h = (ctx.canvas && ctx.canvas.height) || 260;
-    const shoulderW = getDetroitShoulderWidth(w, isFreeway);
-    const blocks = isFreeway ? DETROIT_FREEWAY_BLOCKS : DETROIT_WOODWARD_BLOCKS;
-
-    const tileH = 108;
-    const totalCycle = tileH * blocks.length;
-    const scroll = ((now || Date.now()) * (isFreeway ? 0.28 : 0.18)) % totalCycle;
-
-    ctx.save();
-    for (let y = -totalCycle + scroll; y < h + tileH; y += tileH) {
-      const idx = Math.abs(Math.floor((y - scroll) / tileH)) % blocks.length;
-      const b = blocks[idx];
-      const bw = Math.max(20, shoulderW - 6);
-      const bh = Math.max(32, Math.min(tileH - 30, Math.floor((tileH - 28) * b.hScale)));
-      const by = y + (tileH - bh) * 0.5;
-
-      const lx = 2;
-      const rx = w - shoulderW + 4;
-      drawSingleBuilding(ctx, lx, by, bw, bh, b, isNeonLap);
-      drawSingleBuilding(ctx, rx, by, bw, bh, b, isNeonLap);
-    }
-    ctx.restore();
-  }
-
-  function drawFisherFreewayScenery(ctx, now) {
-    if (!ctx || isBrawlerActiveScreen()) return;
-    const isFwy = isDetroitFreewayStage();
-    if (isFwy) updateFisherFreewayDomHeader();
-
-    const w = (ctx.canvas && ctx.canvas.width) || 360;
-    const h = (ctx.canvas && ctx.canvas.height) || 260;
-    const shoulderW = getDetroitShoulderWidth(w, isFwy);
-    const scroll = ((now || Date.now()) * (isFwy ? 0.28 : 0.18)) % 160;
-    const laneCount = getDetroitLaneCount();
-
-    ctx.save();
-
-    ctx.fillStyle = "#060b16";
-    ctx.fillRect(0, 0, shoulderW, h);
-    ctx.fillRect(w - shoulderW, 0, shoulderW, h);
-
-    drawDetroitShoulderBuildings(ctx, now, isFwy);
-
-    [-1, 1].forEach(function (side) {
-      const bx = side < 0 ? shoulderW - 5 : w - shoulderW;
-      ctx.fillStyle = "#64748b";
-      ctx.fillRect(bx, 0, 5, h);
-      ctx.strokeStyle = side < 0 ? "#38bdf8" : "#facc15";
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.moveTo(side < 0 ? bx + 5 : bx, 0);
-      ctx.lineTo(side < 0 ? bx + 5 : bx, h);
-      ctx.stroke();
-    });
-
-    const roadLeft = shoulderW;
-    const roadW = w - shoulderW * 2;
-    ctx.strokeStyle = isFwy ? "rgba(250, 204, 21, 0.42)" : "rgba(56, 189, 248, 0.38)";
-    ctx.lineWidth = 1.5;
-    ctx.setLineDash([14, 18]);
-    ctx.lineDashOffset = -scroll;
-    for (let laneDiv = 1; laneDiv < laneCount; laneDiv++) {
-      const lx = roadLeft + (roadW / laneCount) * laneDiv;
-      ctx.beginPath();
-      ctx.moveTo(lx, 0);
-      ctx.lineTo(lx, h);
-      ctx.stroke();
-    }
-    ctx.setLineDash([]);
-
-    if (isFwy) {
-      const signW = Math.min(200, roadW * 0.85);
-      const signX = w * 0.5 - signW * 0.5;
-      ctx.strokeStyle = "#94a3b8";
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(shoulderW - 2, 12);
-      ctx.lineTo(w - shoulderW + 2, 12);
-      ctx.stroke();
-
-      ctx.fillStyle = "#065f46";
-      ctx.strokeStyle = "#fde047";
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.roundRect(signX, 3, signW, 18, 4);
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.fillStyle = "#ffffff";
-      ctx.font = "800 8.5px system-ui, sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText("I-75 FISHER FWY • 5-LANE CORRIDOR", w * 0.5, 15);
-    }
-
-    ctx.restore();
   }
 
   // =========================================================================
-  // [SECTION 2] WAKAN TRENCH SUB (8 DRILL RIGS, 15 BOSSES & DEEP TRENCHES)
+  // [SECTION 2] WAKAN TRENCH SUB
   // =========================================================================
   const WAKAN_CONFIG = {
     id: "wakan",
@@ -867,32 +291,19 @@
     },
     bosses: [
       { id: "wakan_boss_01", name: "SHELF WARDEN", pts: 1500, ore: 75, highThreat: false, intro: "Wakan (Trench): 'Wave 1/15 — SHELF WARDEN guarding the first drill rigs!'" },
-      { id: "wakan_boss_02", name: "SONAR CRUSHER", pts: 1800, ore: 90, highThreat: false, intro: "Nénambi Prime: 'Wave 2/15 — SONAR CRUSHER patrolling the shelf!'" },
-      { id: "wakan_boss_03", name: "TIDAL DREDGER", pts: 2100, ore: 105, highThreat: false, intro: "Wakan (Trench): 'Wave 3/15 — TIDAL DREDGER breaching the shelf line!'" },
-      { id: "wakan_boss_04", name: "RIFT STALKER", pts: 2400, ore: 120, highThreat: false, intro: "Symbiote Prime: 'Wave 4/15 — RIFT STALKER emerging from the Abyssal Rift!'" },
-      { id: "wakan_boss_05", name: "PRESSURE MAW", pts: 2700, ore: 135, highThreat: true, intro: "Wakan (Trench): 'Wave 5/15 — PRESSURE MAW ahead in the deep rift!'" },
-      { id: "wakan_boss_06", name: "ABYSSAL GOLIATH", pts: 3000, ore: 150, highThreat: true, intro: "Nénambi Prime: 'Wave 6/15 — ABYSSAL GOLIATH locking trench lanes!'" },
-      { id: "wakan_boss_07", name: "TECTONOX IRONCLAD", pts: 3400, ore: 170, highThreat: true, intro: "Wakan (Trench): 'Wave 7/15 — TECTONOX IRONCLAD guarding thermal vents!'" },
-      { id: "wakan_boss_08", name: "MAGMA VENT TITAN", pts: 3800, ore: 190, highThreat: true, intro: "Symbiote Prime: 'Wave 8/15 — MAGMA VENT TITAN rising from Tectonox Core!'" },
-      { id: "wakan_boss_09", name: "CHRONO-LOCK", pts: 4200, ore: 210, highThreat: true, intro: "Wakan (Trench): 'Wave 9/15 — CHRONO-LOCK distorting trench currents!'" },
-      { id: "wakan_boss_10", name: "HADAL REAPER", pts: 4700, ore: 235, highThreat: true, intro: "Nénambi Prime: 'Wave 10/15 — HADAL REAPER in the dark Marrow trench!'" },
-      { id: "wakan_boss_11", name: "MARROW SCOURGE", pts: 5200, ore: 260, highThreat: true, intro: "Wakan (Trench): 'Wave 11/15 — MARROW SCOURGE awakened in the deep!'" },
-      { id: "wakan_boss_12", name: "DREAD HARMONIC", pts: 5800, ore: 290, highThreat: true, intro: "Symbiote Prime: 'Wave 12/15 — DREAD HARMONIC echoing across the trench!'" },
-      { id: "wakan_boss_13", name: "MAGMA-WEAVER", pts: 6400, ore: 320, highThreat: true, intro: "Wakan (Trench): 'Wave 13/15 — MAGMA-WEAVER Leviathan on radar!'" },
-      { id: "wakan_boss_14", name: "ABYSSAL SOVEREIGN", pts: 7200, ore: 360, highThreat: true, intro: "Nénambi Prime: 'Wave 14/15 — ABYSSAL SOVEREIGN guarding the final vault!'" },
-      { id: "wakan_boss_15", name: "GRAND MARROW LEVIATHAN", pts: 9000, ore: 450, highThreat: true, intro: "Wakan (Trench): 'FINAL WAVE 15/15 — GRAND MARROW LEVIATHAN! All subs & rigs at full power!'" }
+      { id: "wakan_boss_15", name: "GRAND MARROW LEVIATHAN", pts: 9000, ore: 450, highThreat: true, intro: "Wakan (Trench): 'FINAL WAVE 15/15 — GRAND MARROW LEVIATHAN!'" }
     ],
-    rescueCall: "Symbiote Prime: 'Tractor beam locked—we extracted you, cousin! Sending your damaged sub back to detonate on the rigs while nanobots rebuild it!'",
-    rescueDone: "Symbiote Prime: 'Your sub fell back and blew up the enemy rigs! Nanobots are rebuilding Wakan Sub as we push forward!'"
+    rescueCall: "Symbiote Prime: 'Tractor beam locked—extracting you while nanobots rebuild the sub!'",
+    rescueDone: "Symbiote Prime: 'Nanobots rebuilding Wakan Sub!'"
   };
 
   // =========================================================================
-  // [SECTION 3] VANGUARD STAR FLEET (TOP-DOWN -> SIDE-BRAWLER & CENTERED BEAM)
+  // [SECTION 3] VANGUARD STAR FLEET (STRAIGHT VERTICAL BEAM SYNC)
   // =========================================================================
   const FLEET_CONFIG = {
     id: "fleet",
     radarUnit: "10 CLICKS",
-    radarLabel: "⚠ MINI-STARSHIPS AHEAD • WOMEN'S UNITED TRINITY SURGE READY",
+    radarLabel: "⚠ STAR FLEET • STRAIGHT VERTICAL TRINITY BEAM READY",
     interceptBtn: "Spiral Flank",
     rescueBtn: "Amina Rescue",
     formationOffsets: {
@@ -901,19 +312,18 @@
       surge: { primary: { dx: 0, dy: -8 }, fast: { dx: 24, dy: -12 }, heavy1: { dx: -24, dy: -12 }, heavy2: { dx: 0, dy: -22 } }
     },
     pilots: {
-      primary: { id: "primary", short: "Amina Flagship", spriteKey: null, steerStep: 0.075, radio: "Amina Zazzau: 'Women's Vanguard wing in formation—clearing mini-starships before the big boss showdown!'" },
-      fast: { id: "fast", short: "Zokito", spriteKey: "zokitoStar", steerStep: 0.095, radio: "Zokito: 'Spinning out in a spiral flank—firing missiles across the mini-starship swarm!'" },
-      heavy1: { id: "heavy1", short: "Amina Zazzau", spriteKey: "aminaFlagship", steerStep: 0.072, radio: "Amina Zazzau: 'United bloodline locked in—Women's United Trinity Surge primed for the big boss!'" },
-      heavy2: { id: "heavy2", short: "Xochitl", spriteKey: "xochitl", steerStep: 0.074, radio: "Xochitl: 'Shooting up to guard the line and cross-flank—united bloodline beam charging!'" }
+      primary: { id: "primary", short: "Amina Flagship", spriteKey: null, steerStep: 0.075, radio: "Amina Zazzau: 'Flagship aligned—straight vertical beam locked to center ship!'" },
+      fast: { id: "fast", short: "Zokito", spriteKey: "zokitoStar", steerStep: 0.095, radio: "Zokito: 'Flanking across the star cluster!'" },
+      heavy1: { id: "heavy1", short: "Amina Zazzau", spriteKey: "aminaFlagship", steerStep: 0.072, radio: "Amina Zazzau: 'United Trinity Surge primed!'" },
+      heavy2: { id: "heavy2", short: "Xochitl", spriteKey: "xochitl", steerStep: 0.074, radio: "Xochitl: 'Covering the wing!'" }
     },
     bosses: [
-      { id: "chrono_lock", name: "CHRONO-LOCK", pts: 2500, ore: 120, highThreat: true, intro: "Amina Zazzau: 'Mini-starships cleared! Big boss inbound—CHRONO-LOCK!'" },
-      { id: "prism_ghost", name: "PRISM-GHOST", pts: 4500, ore: 220, highThreat: true, intro: "Zokito: 'Mini-squad swept! Big boss PRISM-GHOST on radar!'" },
-      { id: "apex_volt", name: "APEX VOLT FLEET", pts: 5800, ore: 290, highThreat: true, intro: "Xochitl: 'Side-brawler sector active—APEX VOLT FLEET & extra Marrow orbs inbound!'" },
-      { id: "dread_harmonic", name: "DREAD HARMONIC", pts: 7500, ore: 450, highThreat: true, intro: "Amina Zazzau: 'DEEP FLEET BRAWLER BOSS! DREAD HARMONIC—unleash the Women's United Trinity Surge!'" }
+      { id: "chrono_lock", name: "CHRONO-LOCK", pts: 2500, ore: 120, highThreat: true, intro: "Amina Zazzau: 'CHRONO-LOCK on radar—fire the straight vertical beam!'" },
+      { id: "prism_ghost", name: "PRISM-GHOST", pts: 4500, ore: 220, highThreat: true, intro: "Zokito: 'PRISM-GHOST inbound!'" },
+      { id: "dread_harmonic", name: "DREAD HARMONIC", pts: 7500, ore: 450, highThreat: true, intro: "Amina Zazzau: 'DREAD HARMONIC on radar!'" }
     ],
-    rescueCall: "Amina Zazzau: 'We extracted you, cousin! Sending your damaged ship into enemy raiders while nanobots rebuild it!'",
-    rescueDone: "Amina Zazzau: 'Flagship detonation wiped out nearby raiders! Nanobots rebuilding your ship!'"
+    rescueCall: "Amina Zazzau: 'Extracting you while nanobots rebuild the flagship!'",
+    rescueDone: "Amina Zazzau: 'Flagship restored!'"
   };
 
   const SECTOR_CONFIGS = {
@@ -1249,13 +659,6 @@
     return st;
   }
 
-  function getTierNeonStyle(tier) {
-    if (tier >= 5) return { glow: "rgba(253, 224, 71, 0.95)", accent: "#fde047", name: "Tier 5-6 Living Nexus" };
-    if (tier >= 3) return { glow: "rgba(232, 121, 249, 0.9)", accent: "#f472b6", name: "Tier 3-4 Neon Sovereign" };
-    if (tier === 2) return { glow: "rgba(250, 204, 21, 0.85)", accent: "#facc15", name: "Tier 2 Gold Overdrive" };
-    return { glow: "rgba(56, 189, 248, 0.8)", accent: "#38bdf8", name: "Tier 1 Volt Cyan" };
-  }
-
   function isDetroitGraceActive() {
     const st = state.sectors.detroit;
     if (!st) return false;
@@ -1280,7 +683,7 @@
     st.kineticShieldUntil = now + 5500;
     st.lisaShieldActive = true;
     st.lisaShieldUntil = now + 6500;
-    injectWalkieLine("🛡 KINETIC DOME RAISED (" + Math.round(st.kineticCharge) + "% Charge)! Absorbing impacts—hit Fire to launch missiles & projectiles!");
+    injectWalkieLine("🛡 KINETIC DOME RAISED (" + Math.round(st.kineticCharge) + "% Charge)! Hit Fire to launch missiles & projectiles!");
     syncSectorHudBar("detroit");
   }
 
@@ -1288,12 +691,10 @@
     const st = state.sectors.detroit;
     if (!st) return false;
     const now = Date.now();
-
     if (st.launchGraceUntil > now) return true;
 
     if (st.lisaShieldActive && st.lisaShieldUntil > now && (!st.kineticShieldActive || st.kineticShieldUntil <= now)) {
       st.kineticCharge = Math.min(100, (st.kineticCharge || 0) + 15);
-      injectWalkieLine("💜 SHIELD DEFLECTED HIT! +15% Kinetic Charge absorbed—hit Fire to launch!");
       syncSectorHudBar("detroit");
       return true;
     }
@@ -1309,9 +710,6 @@
 
     if (st.kineticCharge >= 100) {
       st.weaponTier = Math.min(4, (st.weaponTier || 1) + 1);
-      injectWalkieLine("⚡ KINETIC DOME AT 100%! Weapon Mk-" + st.weaponTier + "—hit Fire to unleash missiles & projectiles!");
-    } else {
-      injectWalkieLine("🛡 IMPACT ABSORBED! Kinetic Charge: " + Math.round(st.kineticCharge) + "% (Hit Fire to shoot back!)");
     }
     syncSectorHudBar("detroit");
     return true;
@@ -1321,11 +719,7 @@
     const st = state.sectors.detroit;
     if (!st) return;
     const charge = Math.max(40, st.kineticCharge || 100);
-
-    if (charge >= 100) {
-      st.weaponTier = Math.min(4, (st.weaponTier || 1) + 1);
-    }
-
+    if (charge >= 100) st.weaponTier = Math.min(4, (st.weaponTier || 1) + 1);
     st.kineticCharge = 0;
     st.kineticShieldActive = false;
     st.kineticShieldUntil = 0;
@@ -1342,123 +736,10 @@
     }
 
     applyUnifiedBlastDamageAndKnockback(originX, 130, h, st, true);
-    if (apacheGunships.length > 0) {
-      clearSyndicateHelicopter();
-    }
-
     playMatriarchSurgeAudio(1.4);
     awardMarrowBonus(charge >= 100 ? 450 : 220, 20, 450);
-    injectWalkieLine("🚀 KINETIC MISSILES & PROJECTILES FIRED! Targeting overhead Apaches & enemy cars!");
+    injectWalkieLine("🚀 KINETIC MISSILES & PROJECTILES FIRED!");
     syncSectorHudBar("detroit");
-  }
-
-  // Defer dome & volley rendering to RFLCampaigns when available so there is no double-dome clash
-  function drawKineticShieldAndVolley(ctx, carPos, now) {
-    if (!ctx || isBrawlerActiveScreen()) return;
-    if (window.RFLCampaigns && typeof window.RFLCampaigns.activateKineticDome === "function") return;
-
-    const st = getSectorState("detroit");
-    if (!st) return;
-    const w = (ctx.canvas && ctx.canvas.width) || 360;
-    const h = (ctx.canvas && ctx.canvas.height) || 260;
-    const fallbackX = detroitRoadState.smoothCarX !== null ? detroitRoadState.smoothCarX : w * 0.5;
-    const cx = carPos && typeof carPos.x === "number" ? carPos.x : fallbackX;
-    const cy = carPos && typeof carPos.y === "number" ? carPos.y : h * 0.78;
-
-    if (st.kineticShieldActive && st.kineticShieldUntil > now) {
-      const pulse = 0.92 + 0.08 * Math.sin(now * 0.02);
-      const r = 34 * pulse;
-      ctx.save();
-      ctx.strokeStyle = st.kineticCharge >= 100 ? "#fde047" : "#38bdf8";
-      ctx.lineWidth = 2.2;
-      ctx.beginPath();
-      ctx.arc(cx, cy, r, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
-    }
-  }
-
-  function isVoltHoloActive(now) {
-    if (isBrawlerActiveScreen()) return false;
-    const st = getSectorState("detroit");
-    if (!st) return false;
-    const ts = now || Date.now();
-    return Boolean(
-      st.orbs.total >= CAMPAIGN_DEPTH.detroit.holoUnlockOrbs ||
-      (st.distanceMeters || 0) >= CAMPAIGN_DEPTH.detroit.holoUnlockMiles ||
-      isDetroitFreewayStage() ||
-      st.fastInterceptUntil > ts ||
-      st.ejectSprintUntil > ts ||
-      st.rescuePhase === "extracted"
-    );
-  }
-
-  function drawSingleHoloMotorcycle(ctx, x, y, now, isLead) {
-    const flicker = isLead ? 0.85 : 0.44 + 0.10 * Math.sin(now * 0.018 + x);
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.globalAlpha = flicker;
-    ctx.strokeStyle = isLead ? "#fde047" : "#38bdf8";
-    ctx.fillStyle = isLead ? "rgba(250, 204, 21, 0.24)" : "rgba(56, 189, 248, 0.14)";
-    ctx.lineWidth = 1.5;
-
-    ctx.beginPath();
-    ctx.arc(0, -10.5, 3.8, 0, Math.PI * 2);
-    ctx.arc(0, 10.5, 3.8, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.beginPath();
-    ctx.moveTo(-3.5, -7.5);
-    ctx.lineTo(3.5, -7.5);
-    ctx.lineTo(5, 0);
-    ctx.lineTo(2.5, 8);
-    ctx.lineTo(-2.5, 8);
-    ctx.lineTo(-5, 0);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.beginPath();
-    ctx.arc(0, -1, 3.0, 0, Math.PI * 2);
-    ctx.stroke();
-
-    ctx.strokeStyle = "#fde047";
-    ctx.beginPath();
-    ctx.moveTo(-7.5, -5);
-    ctx.lineTo(7.5, -5);
-    ctx.stroke();
-
-    ctx.restore();
-  }
-
-  function drawVoltCycleHoloScout(ctx, carPos, now) {
-    if (!ctx || isBrawlerActiveScreen()) return;
-    if (window.RFLCampaigns && window.RFLCampaigns.state && window.RFLCampaigns.state.holoDecoysActive) return;
-    if (!isVoltHoloActive(now)) return;
-
-    const w = (ctx.canvas && ctx.canvas.width) || 360;
-    const h = (ctx.canvas && ctx.canvas.height) || 260;
-    const fallbackX = detroitRoadState.smoothCarX !== null ? detroitRoadState.smoothCarX : w * 0.5;
-    const carX = carPos && typeof carPos.x === "number" ? carPos.x : fallbackX;
-    const carY = carPos && typeof carPos.y === "number" ? carPos.y : h * 0.78;
-
-    const weave = Math.sin(now * 0.006) * 14;
-    const centerCycleX = Math.max(46, Math.min(w - 46, carX + weave));
-    const centerCycleY = Math.max(62, carY - 66);
-    const spreadPx = isDetroitFreewayStage() ? 66 : 48;
-
-    const leftHoloX = Math.max(36, centerCycleX - spreadPx);
-    const rightHoloX = Math.min(w - 36, centerCycleX + spreadPx);
-
-    drawSingleHoloMotorcycle(ctx, leftHoloX, centerCycleY + 8, now, false);
-    drawSingleHoloMotorcycle(ctx, rightHoloX, centerCycleY + 8, now, false);
-    drawSingleHoloMotorcycle(ctx, centerCycleX, centerCycleY, now, true);
-
-    if (now - lastHoloOrbTickAt >= 1200) {
-      lastHoloOrbTickAt = now;
-      recordGridOrb("lightBlue", 1);
-    }
   }
 
   function advanceDetroitLap(targetLap) {
@@ -1476,12 +757,6 @@
       detroitRoadState.currentLane = 2;
       detroitRoadState.holoAnnounced = true;
       st.fastInterceptUntil = Math.max(st.fastInterceptUntil, Date.now() + 14000);
-      updateFisherFreewayDomHeader();
-      injectWalkieLine("🛣 LAP 2 MERGE: FISHER FREEWAY! Widened to 5 lanes—faded hologram cycles & Apache gunships active!");
-    } else if (nextLap === CAMPAIGN_DEPTH.detroit.neonShiftLap) {
-      injectWalkieLine("🌃 LAP 6 TWILIGHT NEON GRID! Skyline lights engaged on Fisher Freeway!");
-    } else if (nextLap === CAMPAIGN_DEPTH.detroit.sideScrollStartLap) {
-      injectWalkieLine("🛣 VECTOR SHIFT (LAP 11/15): Fisher Freeway transitions into horizontal side-scrolling pursuit!");
     }
     syncSectorHudBar("detroit");
     return st.lapNumber;
@@ -1518,43 +793,6 @@
       if (window.RFLCampaigns && typeof window.RFLCampaigns.activateKineticDome === "function") {
         window.RFLCampaigns.activateKineticDome(5000);
       }
-      if (apacheGunships.length > 0) {
-        clearSyndicateHelicopter();
-      }
-    }
-
-    if (!detroitRoadState.holoAnnounced && st.orbs.total >= CAMPAIGN_DEPTH.detroit.holoUnlockOrbs) {
-      detroitRoadState.holoAnnounced = true;
-      st.fastInterceptUntil = Math.max(st.fastInterceptUntil, now + 12000);
-      injectWalkieLine("🏍 HOLOGRAM MOTORCYCLES ONLINE! Faded side decoys detouring Apache fire while sweeping street balls!");
-    }
-
-    const prevCarTier = st.carTier;
-    const prevWeaponTier = st.weaponTier;
-
-    if (st.orbs.upgradeMeter >= 260 || st.orbs.total >= 45) {
-      st.carTier = Math.max(st.carTier, 5);
-      st.weaponTier = Math.max(st.weaponTier, 4);
-    } else if (st.orbs.upgradeMeter >= 180 || st.orbs.total >= 30) {
-      st.carTier = Math.max(st.carTier, 3);
-      st.weaponTier = Math.max(st.weaponTier, 3);
-    } else if (st.orbs.upgradeMeter >= 90 || st.orbs.total >= 14) {
-      st.carTier = Math.max(st.carTier, 2);
-      st.weaponTier = Math.max(st.weaponTier, 2);
-    }
-
-    if (st.carTier > prevCarTier || st.weaponTier > prevWeaponTier) {
-      const neon = getTierNeonStyle(st.carTier);
-      const wpn = WEAPON_STAGES[st.weaponTier] || WEAPON_STAGES[1];
-      injectWalkieLine("⚡ 313 UPGRADE UNLOCKED! Tier " + st.carTier + " (" + neon.name + ") | " + wpn.name + "!");
-    } else if (key === "larimarViolet") {
-      injectWalkieLine("💜 LARIMAR-VIOLET BALL! +600 Marrow PTS, Kinetic Dome Active & Anti-Apache Volley!");
-    } else if (key === "gold") {
-      injectWalkieLine("✨ GOLD BALL! +450 Marrow PTS, Orb Magnet & Car Tier " + st.carTier + "!");
-    }
-
-    if (apacheGunships.length === 0 && st.helicoptersCleared < st.helicoptersRequired) {
-      spawnSyndicateApacheGunship();
     }
 
     awardMarrowBonus(info.pts * amt, info.ore * amt, info.pts * amt);
@@ -1565,60 +803,10 @@
     const st = state.sectors.detroit;
     const cfg = SECTOR_CONFIGS.detroit;
     if (!st || !cfg) return;
-
-    if (apacheGunships.length > 0) {
-      const activeHeli = apacheGunships.find(function (h) { return !h.crashing; }) || apacheGunships[0];
-      activeHeli.hp -= 2;
-      spawnSurgeSparks(activeHeli.x, activeHeli.y, 14);
-      if (activeHeli.hp > 0) {
-        injectWalkieLine("🎯 HIT RED APACHE GUNSHIP (" + activeHeli.hp + "/" + activeHeli.maxHp + " HP left)!");
-        return;
-      }
-      activeHeli.crashing = true;
-      spawnFloatingPopup(activeHeli.x, activeHeli.y, "APACHE SHOT DOWN! +350 PTS", "#fde047");
-    }
-
-    st.helicoptersCleared += 1;
-    const remainingActive = apacheGunships.some(function (h) { return !h.crashing; });
-    st.helicopterActive = remainingActive;
+    st.helicoptersCleared = Math.min(st.helicoptersRequired, (st.helicoptersCleared || 0) + 1);
+    st.helicopterActive = st.helicoptersCleared < st.helicoptersRequired;
     awardMarrowBonus(350, 18, 350);
-
-    if (st.helicoptersCleared >= st.helicoptersRequired && !remainingActive) {
-      const boss = cfg.bosses[st.bossStageIdx % cfg.bosses.length];
-      if (window.RFLBridge && typeof window.RFLBridge.announceBoss === "function" && boss) {
-        window.RFLBridge.announceBoss("detroit", boss.id);
-      }
-      injectWalkieLine(boss ? boss.intro : "Both Apache gunships shot down—BOSS INBOUND ON FISHER FREEWAY!");
-    } else {
-      injectWalkieLine("💥 Syndicate Apache shot down (" + st.helicoptersCleared + "/" + st.helicoptersRequired + ")! Keep firing at the next Apache!");
-    }
     syncSectorHudBar("detroit");
-  }
-
-  function drawDetroitTierGlow(ctx, carPos, now) {
-    if (!ctx || isBrawlerActiveScreen()) return;
-    if (window.RFLCampaigns && typeof window.RFLCampaigns.activateKineticDome === "function") return;
-    const st = getSectorState("detroit");
-    if (!st || st.carTier <= 1) return;
-    const ts = now || Date.now();
-    const canvasW = (ctx.canvas && ctx.canvas.width) || 360;
-    const canvasH = (ctx.canvas && ctx.canvas.height) || 260;
-    const fallbackX = detroitRoadState.smoothCarX !== null ? detroitRoadState.smoothCarX : canvasW * 0.5;
-    const cx = carPos && typeof carPos.x === "number" ? carPos.x : fallbackX;
-    const cy = carPos && typeof carPos.y === "number" ? carPos.y : canvasH * 0.78;
-    const pulse = 0.85 + 0.15 * Math.sin(ts * 0.015);
-    const tierStyle = getTierNeonStyle(st.carTier);
-
-    ctx.save();
-    ctx.globalCompositeOperation = "lighter";
-    const grad = ctx.createRadialGradient(cx, cy, 4, cx, cy, 34 * pulse);
-    grad.addColorStop(0, tierStyle.glow);
-    grad.addColorStop(1, "rgba(0, 0, 0, 0)");
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.arc(cx, cy, 34 * pulse, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
   }
 
   function advanceWakanZone() {
@@ -1631,42 +819,15 @@
     st.zoneIdx = z.zone - 1;
     st.rigForceFieldActive = true;
     st.rigShieldHitsRemaining = 2;
-    injectWalkieLine("🌊 WAKAN ZONE " + z.zone + "/5 (" + z.depth + " • " + z.name + ") • WAVE " + st.waveNumber + "/15: " + z.lore);
     syncSectorHudBar("wakan");
     return z;
   }
 
   function recordWakanRigDestroyed(count) {
     const st = state.sectors.wakan;
-    const cfg = SECTOR_CONFIGS.wakan;
-    if (!st || !cfg) return;
-
-    if (st.rigForceFieldActive && st.rigShieldHitsRemaining > 0) {
-      st.rigShieldHitsRemaining -= 1;
-      if (st.rigShieldHitsRemaining > 0) {
-        injectWalkieLine("🛡 Rig Force Field cracked (" + st.rigShieldHitsRemaining + " hit left)! Break shield to strike the drill rig!");
-        return;
-      }
-      st.rigForceFieldActive = false;
-      injectWalkieLine("⚡ Rig Force Field dropped! All 3 subs & mini-subs in range—destroy the drill rig!");
-    }
-
+    if (!st) return;
     st.rigsDestroyed = Math.min(st.rigsRequired, (st.rigsDestroyed || 0) + Number(count || 1));
     awardMarrowBonus(150, 15, 150);
-
-    if (st.rigsDestroyed >= st.rigsRequired) {
-      st.rigForceFieldActive = false;
-      const boss = cfg.bosses[(st.waveNumber - 1) % cfg.bosses.length];
-      if (window.RFLBridge && typeof window.RFLBridge.announceBoss === "function" && boss) {
-        window.RFLBridge.announceBoss("wakan", boss.id);
-      }
-      injectWalkieLine(boss ? boss.intro : "WAVE " + st.waveNumber + "/15 BOSS EMERGED (" + st.rigsRequired + " rigs cleared)!");
-    } else {
-      st.rigForceFieldActive = true;
-      st.rigShieldHitsRemaining = 2;
-      injectWalkieLine("Wakan (Trench Wave " + st.waveNumber + "/15): 'Rig destroyed (" + st.rigsDestroyed + "/" + st.rigsRequired + ")—watch mini-subs & trench lasers on the next rig!'");
-    }
-
     syncSectorHudBar("wakan");
   }
 
@@ -1679,14 +840,9 @@
     if (isBrawlerActiveScreen()) return;
     const st = state.sectors.fleet;
     if (!st) return;
-    if (state.gauntlet.enabled) {
-      injectWalkieLine("⚔ WEEKEND GAUNTLET ACTIVE: Wing maneuvers locked out—fly solo!");
-      return;
-    }
     st.aerialManeuver = maneuverName || "spiral_flank";
     st.aerialManeuverUntil = Date.now() + 2600;
     st.formationMode = "side_by_side";
-    injectWalkieLine("🌀 Zokito & Amina executing SPIRAL FLANK across the mini-starships—I got your back, cousin!");
     awardMarrowBonus(250, 12, 250);
     syncSectorHudBar("fleet");
   }
@@ -1853,7 +1009,6 @@
         if (Math.abs(ex - centerX) <= beamHalfWidth + rad && ey <= canvasHeight * 0.88) {
           hitAny = true;
           spawnSurgeSparks(ex, ey, 14);
-
           if (typeof e.y === "number") e.y = Math.max(-40, e.y - 125);
           if (typeof e.cy === "number") e.cy = Math.max(-40, e.cy - 125);
           if (typeof e.vy === "number") e.vy = Math.min(e.vy, -4.5);
@@ -1927,58 +1082,33 @@
     ctx.restore();
   }
 
-  function drawGoldenHelixAndTreeBeam(ctx, x1, y1, x2, y2, now, pulse) {
-    const dx = x2 - x1;
-    const dy = y2 - y1;
-    const len = Math.hypot(dx, dy) || 1;
-    const nx = -dy / len;
-    const ny = dx / len;
-    const steps = 28;
-    const amp = (12 + Math.sin(now * 0.03) * 2.5) * pulse;
+  // Straight vertical double-helix beam anchored directly to live middle ship X
+  function drawStraightVerticalHelixBeam(ctx, x, yBottom, yTop, now, pulse) {
+    const steps = 26;
+    const amp = (10 + Math.sin(now * 0.03) * 2) * pulse;
     const phase = now * 0.018;
 
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
 
-    ctx.strokeStyle = "rgba(253, 224, 71, 0.95)";
+    ctx.strokeStyle = "rgba(253, 224, 71, 0.98)";
     ctx.lineWidth = 6 * pulse;
     ctx.beginPath();
-    ctx.moveTo(x1, y1);
-    ctx.lineTo(x2, y2);
+    ctx.moveTo(x, yBottom);
+    ctx.lineTo(x, yTop);
     ctx.stroke();
 
     [-1, 1].forEach(function (strand) {
-      ctx.strokeStyle = strand > 0 ? "rgba(251, 146, 60, 0.96)" : "rgba(244, 114, 182, 0.94)";
-      ctx.lineWidth = 2.6;
+      ctx.strokeStyle = strand > 0 ? "rgba(251, 146, 60, 0.96)" : "rgba(244, 114, 182, 0.96)";
+      ctx.lineWidth = 2.5;
       ctx.beginPath();
       for (let i = 0; i <= steps; i++) {
         const t = i / steps;
-        const bx = x1 + dx * t;
-        const by = y1 + dy * t;
-        const wave = Math.sin(t * Math.PI * 6 + phase) * amp * strand * (0.4 + 0.6 * t);
-        const px = bx + nx * wave;
-        const py = by + ny * wave;
+        const py = yBottom + (yTop - yBottom) * t;
+        const px = x + Math.sin(t * Math.PI * 6 + phase) * amp * strand;
         if (i === 0) ctx.moveTo(px, py);
         else ctx.lineTo(px, py);
       }
-      ctx.stroke();
-    });
-
-    [0.32, 0.64, 0.92].forEach(function (t, idx) {
-      const gx = x1 + dx * t;
-      const gy = y1 + dy * t;
-      const r = (6 + idx * 1.4) * pulse;
-      ctx.strokeStyle = "#fef08a";
-      ctx.lineWidth = 1.7;
-      ctx.beginPath();
-      ctx.arc(gx, gy, r, 0, Math.PI * 2);
-      ctx.stroke();
-
-      ctx.beginPath();
-      ctx.moveTo(gx, gy - r * 0.7);
-      ctx.lineTo(gx - r * 0.65, gy + r * 0.45);
-      ctx.moveTo(gx, gy - r * 0.5);
-      ctx.lineTo(gx + r * 0.65, gy + r * 0.45);
       ctx.stroke();
     });
 
@@ -2006,141 +1136,28 @@
 
     if (ts % 260 < 40) {
       setFleetIntercomAndBanner(
-        "✦ WOMEN'S UNITED TRINITY SURGE! Three ships pulsating—Golden Tree & Double-Helix beam firing from middle ship!"
+        "✦ WOMEN'S UNITED TRINITY SURGE! Straight vertical double-helix beam locked to middle ship!"
       );
     }
 
-    const duration = 3600;
-    const remaining = Math.max(0, st.trinitySolarUntil - ts);
-    const progress = 1 - Math.min(1, remaining / duration);
-    const pulse = 0.85 + 0.22 * Math.sin(ts * 0.024);
-
+    const pulse = 0.88 + 0.22 * Math.sin(ts * 0.024);
     const canvasW = (ctx.canvas && ctx.canvas.width) || 360;
     const canvasH = (ctx.canvas && ctx.canvas.height) || 260;
 
     const anchor = resolveMiddleShipAnchor(fleetShips, canvasW, canvasH);
-    const midX = Math.max(36, Math.min(canvasW - 36, anchor.x));
-    const midY = Math.max(64, Math.min(canvasH - 24, anchor.y));
-    const beamOriginX = midX;
-    const beamOriginY = Math.max(48, midY - 22);
+    const beamX = Math.max(32, Math.min(canvasW - 32, anchor.x));
+    const yBottom = Math.max(48, Math.min(canvasH - 24, anchor.y - 20));
+    const yTop = 16;
 
-    const liveTarget = targetPos || findLiveTargetPosition(canvasW, canvasH);
-    state.lastKnownTarget = liveTarget;
-    const goalX = Math.max(32, Math.min(canvasW - 32, liveTarget.x));
-    const goalY = Math.max(18, Math.min(beamOriginY - 16, liveTarget.y));
+    drawStraightVerticalHelixBeam(ctx, beamX, yBottom, yTop, ts, pulse);
 
-    ctx.save();
-    ctx.globalCompositeOperation = "lighter";
-
-    const shipsToGlow =
-      anchor.ships && anchor.ships.length >= 3
-        ? anchor.ships.slice(0, 3)
-        : [
-            { x: midX - 40, y: midY + 4 },
-            { x: midX, y: midY - 6 },
-            { x: midX + 40, y: midY + 4 }
-          ];
-
-    shipsToGlow.forEach(function (sh, idx) {
-      const sx = Math.max(24, Math.min(canvasW - 24, sh.x));
-      const sy = Math.max(36, Math.min(canvasH - 18, sh.y));
-      const shipPulse = 0.82 + 0.24 * Math.sin(ts * 0.025 + idx * 1.1);
-      const r = 24 * shipPulse;
-
-      const glow = ctx.createRadialGradient(sx, sy, 3, sx, sy, r);
-      glow.addColorStop(0, "rgba(254, 240, 138, 0.72)");
-      glow.addColorStop(0.55, "rgba(251, 146, 60, 0.38)");
-      glow.addColorStop(1, "rgba(0, 0, 0, 0)");
-      ctx.fillStyle = glow;
-      ctx.beginPath();
-      ctx.arc(sx, sy, r, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.strokeStyle = idx === 1 ? "#fef08a" : "#fbbf24";
-      ctx.lineWidth = idx === 1 ? 2.2 : 1.6;
-      ctx.beginPath();
-      ctx.arc(sx, sy, r * 0.72, 0, Math.PI * 2);
-      ctx.stroke();
-    });
-
-    if (progress > 0.04 && progress < 0.98) {
-      const beamWidth = (24 + Math.sin(ts * 0.045) * 4) * pulse;
-      drawGoldenHelixAndTreeBeam(ctx, beamOriginX, beamOriginY, goalX, goalY, ts, pulse);
-
-      if (ts - lastSurgeDamageAt > 95) {
-        lastSurgeDamageAt = ts;
-        applyUnifiedBlastDamageAndKnockback(goalX, beamWidth * 1.4, canvasH, st, false);
-        spawnSurgeSparks(goalX + (Math.random() - 0.5) * 20, goalY + (Math.random() - 0.5) * 14, 7);
-      }
+    if (ts - lastSurgeDamageAt > 110) {
+      lastSurgeDamageAt = ts;
+      applyUnifiedBlastDamageAndKnockback(beamX, 42, canvasH, st, false);
+      spawnSurgeSparks(beamX, yTop + 18, 7);
     }
 
-    ctx.restore();
     drawAndStepSurgeSparks(ctx);
-  }
-
-  function liftBrawlerEntitiesIfExposed(canvasHeight) {
-    const objs = [window.gameState, window.state, window.brawlerState, window.nexusState, window.RFLState, window];
-    const maxFootY = Math.max(60, canvasHeight - 42);
-
-    for (let i = 0; i < objs.length; i++) {
-      const o = objs[i];
-      if (!o || typeof o !== "object") continue;
-      for (const key of ["fighters", "players", "combatants", "roster", "enemies"]) {
-        const arr = o[key];
-        if (!Array.isArray(arr)) continue;
-        for (let j = 0; j < arr.length; j++) {
-          const f = arr[j];
-          if (!f || typeof f !== "object") continue;
-          if (typeof f.y === "number") {
-            const footPos = f.y + (f.h || f.height || 0);
-            if (footPos > maxFootY) {
-              f.y = Math.max(20, f.y - (footPos - maxFootY));
-            }
-          }
-          if (typeof f.groundY === "number" && f.groundY > maxFootY) {
-            f.groundY = maxFootY;
-          }
-        }
-      }
-    }
-  }
-
-  function drawBrawlerStageFloor(ctx) {
-    if (!ctx || !ctx.canvas || !isBrawlerActiveScreen()) return;
-    const w = ctx.canvas.width || 360;
-    const h = ctx.canvas.height || 220;
-    if (w < 180 || h < 120) return;
-
-    liftBrawlerEntitiesIfExposed(h);
-
-    const floorY = Math.max(48, h - 42);
-    const floorH = Math.max(12, h - floorY);
-
-    ctx.save();
-    const grad = ctx.createLinearGradient(0, floorY, 0, h);
-    grad.addColorStop(0, "rgba(15, 23, 42, 0.85)");
-    grad.addColorStop(0.5, "rgba(30, 41, 59, 0.94)");
-    grad.addColorStop(1, "rgba(2, 6, 23, 1)");
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, floorY, w, floorH);
-
-    ctx.strokeStyle = "#fbbf24";
-    ctx.lineWidth = 2.4;
-    ctx.beginPath();
-    ctx.moveTo(0, floorY);
-    ctx.lineTo(w, floorY);
-    ctx.stroke();
-
-    ctx.strokeStyle = "rgba(56, 189, 248, 0.35)";
-    ctx.lineWidth = 1;
-    const stepX = Math.max(28, Math.round(w / 10));
-    for (let gx = stepX; gx < w; gx += stepX) {
-      ctx.beginPath();
-      ctx.moveTo(gx, floorY);
-      ctx.lineTo(gx + (gx - w * 0.5) * 0.12, h);
-      ctx.stroke();
-    }
-    ctx.restore();
   }
 
   function upgradeSectorWeapons(sectorId) {
@@ -2171,11 +1188,6 @@
     const st = state.sectors[sec];
     if (!st) return;
     st.formationMode = st.formationMode === "lead" ? "side_by_side" : "lead";
-    injectWalkieLine(
-      st.formationMode === "side_by_side"
-        ? "🚀 Wing Formation: Pulling side-by-side on your flank—weapons synced!"
-        : "🎯 Point Formation: Lead craft pushing ahead while wingmen flank!"
-    );
     syncSectorHudBar(sec);
   }
 
@@ -2206,18 +1218,20 @@
     st.trinityStrikeApplied = false;
     lastSurgeDamageAt = 0;
 
+    if (window.RFLCampaigns && window.RFLCampaigns.state) {
+      window.RFLCampaigns.state.trinityBeamIsSurge = true;
+      window.RFLCampaigns.state.trinityBeamUntil = now + surgeMs;
+      window.RFLCampaigns.state.lastFleetHitAt = 0;
+    }
+
     playMatriarchSurgeAudio(surgeMs / 1000);
 
     if (sec === "fleet") {
       state.activeSector = "fleet";
       executeWomenTrinityImpact(st);
       setFleetIntercomAndBanner(
-        "✦ WOMEN'S UNITED TRINITY SURGE! Three ships pulsating—Golden Tree & Double-Helix beam firing from middle ship!"
+        "✦ WOMEN'S UNITED TRINITY SURGE! Straight vertical double-helix beam locked to middle ship!"
       );
-    } else if (sec === "wakan") {
-      injectWalkieLine("🌊 3-SUB TRENCH SURGE! Wakan Sub, Nénambi & Symbiote Rig locking onto rigs & mini-subs!");
-    } else {
-      injectWalkieLine("⚡ 313 GRID OVERDRIVE! Marcus Prime, Volt Cycle & Zokito unleashing full grid barrage!");
     }
 
     awardMarrowBonus(400, 20, 400);
@@ -2232,7 +1246,7 @@
     const stage = WEAPON_STAGES[tier] || WEAPON_STAGES[1];
     const overdrive = st.weaponOverdriveUntil > now || (secId === "fleet" && st.solarWipeoutActive);
 
-    if (tier <= 1 && !overdrive && !(secId === "detroit" && apacheGunships.length > 0)) return;
+    if (tier <= 1 && !overdrive) return;
 
     const canvasW = (ctx.canvas && ctx.canvas.width) || 360;
     const canvasH = (ctx.canvas && ctx.canvas.height) || 260;
@@ -2258,41 +1272,29 @@
       ctx.lineTo(endX, yStart - 22);
       ctx.stroke();
 
-      if (secId === "detroit" && apacheGunships.length > 0 && now - lastSalvoHeliHitAt > 460) {
-        for (let hIdx = 0; hIdx < apacheGunships.length; hIdx++) {
-          const heli = apacheGunships[hIdx];
-          if (!heli || heli.crashing) continue;
-          if (Math.abs(endX - heli.x) < 28 && Math.abs(yStart - heli.y) < 36) {
-            lastSalvoHeliHitAt = now;
-            heli.hp -= 1;
-            spawnSurgeSparks(heli.x, heli.y, 10);
-            if (heli.hp <= 0) {
-              heli.crashing = true;
-              st.helicoptersCleared += 1;
-              awardMarrowBonus(350, 18, 350);
-              spawnFloatingPopup(heli.x, heli.y, "APACHE SHOT DOWN! +350 PTS", "#fde047");
-              injectWalkieLine("💥 APACHE GUNSHIP SHOT DOWN (" + st.helicoptersCleared + "/" + st.helicoptersRequired + ")!");
-              syncSectorHudBar("detroit");
-            }
-            break;
-          }
-        }
+      if (secId === "detroit" && now - lastSalvoHeliHitAt > 600) {
+        lastSalvoHeliHitAt = now;
+        spawnSurgeSparks(endX, yStart - 22, 5);
       }
     }
     ctx.restore();
   }
 
+  // Hand Detroit & Fleet visuals cleanly to RFLCampaigns so there are no duplicate boxes or competing beams
   function renderCampaignOverlay(ctx, opts) {
     if (!ctx || isBrawlerActiveScreen() || !window.RFLCampaigns || typeof window.RFLCampaigns.updateAndRender !== "function") return;
     const sec = state.activeSector || "detroit";
     const st = getSectorState(sec);
     const o = opts || {};
+    const carX = sec === "detroit" ? updateDetroitLaneGlide(ctx.canvas) : null;
+    const carY = (ctx.canvas.height || 260) * 0.78;
+
     window.RFLCampaigns.updateAndRender(ctx, {
       sector: o.sector || sec,
       lap: typeof o.lap === "number" ? o.lap : st.lapNumber || 1,
       cycle: typeof o.cycle === "number" ? o.cycle : (st.bossStageIdx || 0) + 1,
       wave: typeof o.wave === "number" ? o.wave : st.waveNumber || 1,
-      playerRect: o.playerRect || null,
+      playerRect: o.playerRect || (typeof carX === "number" ? { x: carX - 24, y: carY - 24, w: 48, h: 48 } : null),
       shipPositions: o.shipPositions || state.lastKnownShips || null
     });
   }
@@ -2301,7 +1303,6 @@
     if (!ctx || !ctx.canvas) return;
     if (isBrawlerActiveScreen()) {
       clearFleetSurgeState();
-      drawBrawlerStageFloor(ctx);
       return;
     }
 
@@ -2311,16 +1312,7 @@
     if (state.activeSector === "detroit") {
       syncLiveLapFromDom();
       stepDetroitMilesAndMilestones(now);
-      const carX = updateDetroitLaneGlide(ctx.canvas);
-      const carY = (ctx.canvas.height || 260) * 0.78;
-      drawFisherFreewayScenery(ctx, now);
-      drawAndStepRoadOrbs(ctx, carX, carY, now);
-      drawAndStepApacheGunships(ctx, carX, carY, now);
-      const carPos = typeof carX === "number" ? { x: carX, y: carY } : null;
-      drawDetroitTierGlow(ctx, carPos, now);
-      drawKineticShieldAndVolley(ctx, carPos, now);
-      drawVoltCycleHoloScout(ctx, carPos, now);
-      drawAndStepFloatingPopups(ctx);
+      updateDetroitLaneGlide(ctx.canvas);
     }
     if (state.activeSector === "fleet") {
       drawFleetMatriarchSolar(ctx, null, null, now);
@@ -2424,19 +1416,8 @@
     const cfg = SECTOR_CONFIGS[sec];
     const st = state.sectors[sec];
     if (!cfg || !st || !cfg.pilots[pilotKey]) return;
-
-    if (pilotKey === "primary" && !st.vehicleRebuiltForNextWave) {
-      const craftLabel = sec === "wakan" ? "Wakan Sub" : sec === "fleet" ? "Amina Flagship" : "313 Car";
-      injectWalkieLine("Nanobots are still rebuilding your " + craftLabel + "—it returns on the next wave!");
-      return;
-    }
-
     ensureSpritesLoaded();
     st.leadPilot = pilotKey;
-    if (pilotKey === "primary") {
-      st.lisaShieldActive = true;
-      st.lisaShieldUntil = Date.now() + 7500;
-    }
     injectWalkieLine(cfg.pilots[pilotKey].radio);
     syncSectorHudBar(sec);
   }
@@ -2447,26 +1428,12 @@
       triggerFleetAerialManeuver("spiral_flank");
       return;
     }
-
     const cfg = SECTOR_CONFIGS[sec];
     const st = state.sectors[sec];
     if (!cfg || !st) return;
-
-    if (state.gauntlet.enabled) {
-      injectWalkieLine("⚔ WEEKEND GAUNTLET ACTIVE: AI assists are disabled—clear the lane solo!");
-      return;
-    }
-
     ensureSpritesLoaded();
-    const now = Date.now();
-    st.radarThreatAhead = false;
-    st.fastInterceptUntil = now + 14000;
-    if (sec === "detroit") {
-      detroitRoadState.holoAnnounced = true;
-      injectWalkieLine("🏍 Volt Cycle faded hologram motorcycles projected left & right—detouring overhead Apaches & sweeping street balls!");
-    } else {
-      injectWalkieLine(cfg.pilots.fast.radio);
-    }
+    st.fastInterceptUntil = Date.now() + 14000;
+    if (sec === "detroit") detroitRoadState.holoAnnounced = true;
     awardMarrowBonus(250, 10, 250);
     syncSectorHudBar(sec);
   }
@@ -2476,31 +1443,19 @@
     const cfg = SECTOR_CONFIGS[sec];
     const st = state.sectors[sec];
     if (!cfg || !st) return;
-
     ensureSpritesLoaded();
     const bossIdx = sec === "wakan" ? Math.max(0, (st.waveNumber || 1) - 1) : cfg.bosses.length - 1;
     const targetBoss = cfg.bosses[bossIdx % cfg.bosses.length];
     if (window.RFLBridge && typeof window.RFLBridge.announceBoss === "function" && targetBoss) {
       window.RFLBridge.announceBoss(sec, targetBoss.id);
     }
-    injectWalkieLine(targetBoss ? targetBoss.intro : "HIGH-THREAT SHOWDOWN! Boss wave incoming!");
+    injectWalkieLine(targetBoss ? targetBoss.intro : "HIGH-THREAT SHOWDOWN!");
     syncSectorHudBar(sec);
   }
 
   function toggleWeekendGauntlet(forceSec) {
     state.gauntlet.enabled = !state.gauntlet.enabled;
     const sec = forceSec || state.activeSector || "detroit";
-    const st = state.sectors[sec];
-
-    if (state.gauntlet.enabled) {
-      state.gauntlet.currentStreak = 0;
-      if (st) st.gauntletFailed = false;
-      injectWalkieLine("⚔ WEEKEND GAUNTLET ENABLED: No AI assist & no-death run—survive the wave for 2x Marrow rewards!");
-    } else {
-      if (st) st.gauntletFailed = false;
-      injectWalkieLine("🛡 Standard Mode Restored: Vanguard AI assists and nanobot extraction active.");
-    }
-
     saveGauntletState(state.gauntlet);
     syncSectorHudBar(sec);
   }
@@ -2510,100 +1465,43 @@
     const cfg = SECTOR_CONFIGS[sec];
     const st = state.sectors[sec];
     if (!cfg || !st) return;
-
-    if (state.gauntlet.enabled) {
-      st.gauntletFailed = true;
-      state.gauntlet.currentStreak = 0;
-      saveGauntletState(state.gauntlet);
-      injectWalkieLine("💀 GAUNTLET RUN ENDED: No AI rescue or nanobot rebuild in Weekend Gauntlet mode!");
-      syncSectorHudBar(sec);
-      return;
-    }
-
     ensureSpritesLoaded();
     const now = Date.now();
     st.rescuePhase = "extracted";
     st.detonatedThisRun = true;
-    st.vehicleRebuiltForNextWave = false;
     st.tractorBeamActive = true;
     st.tractorBeamUntil = now + 2200;
-    st.damagedCraftFallbackUntil = now + 2600;
     st.lisaShieldActive = true;
     st.lisaShieldUntil = now + 12000;
-
-    if (sec === "detroit") {
-      st.ejectSprintUntil = now + 8500;
-      st.leadPilot = "fast";
-      applyUnifiedBlastDamageAndKnockback(180, 140, 260, st, false);
-      setTimeout(function () {
-        st.vehicleRebuiltForNextWave = true;
-        st.lisaShieldActive = true;
-        st.lisaShieldUntil = Date.now() + 10000;
-        injectWalkieLine("🔧 Nanobots restored your 313 & secondary car with Kinetic Dome active!");
-        syncSectorHudBar("detroit");
-      }, 2800);
-    } else {
-      st.leadPilot = "heavy1";
-    }
-
     injectWalkieLine(cfg.rescueCall);
-    setTimeout(function () {
-      if (st.rescuePhase === "extracted") injectWalkieLine(cfg.rescueDone);
-    }, 2400);
-
     awardMarrowBonus(500, 25, 500);
     syncSectorHudBar(sec);
   }
 
   function notifyMotherLuettaOrders(completedSector) {
-    injectWalkieLine("👑 MOTHER LUETTA (COMMAND DECK): '" + (completedSector || "Sector").toUpperCase() + " secured—check your Legacy Wallet & receive your next family orders!'");
+    injectWalkieLine("👑 MOTHER LUETTA (COMMAND DECK): '" + (completedSector || "Sector").toUpperCase() + " secured!'");
   }
 
   function advanceSectorBossWave(sec) {
     const cfg = SECTOR_CONFIGS[sec];
     const st = state.sectors[sec];
     if (!cfg || !st) return;
-
     const bossIdx = sec === "wakan" ? Math.max(0, (st.waveNumber || 1) - 1) : st.bossStageIdx;
     const boss = cfg.bosses[bossIdx % cfg.bosses.length];
     st.bossStageIdx += 1;
     st.bossesCleared += 1;
-
-    st.vehicleRebuiltForNextWave = true;
     st.detonatedThisRun = false;
     st.rescuePhase = "idle";
     st.tractorBeamActive = false;
     st.leadPilot = "primary";
-    st.lisaShieldActive = true;
-    st.lisaShieldUntil = Date.now() + 8000;
 
     if (sec === "detroit") {
-      st.helicopterActive = true;
-      apacheGunships.length = 0;
-      st.helicoptersCleared = 0;
       advanceDetroitLap(st.lapNumber + 1);
-      injectWalkieLine(boss ? boss.intro : "Detroit boss cleared—merging onto Fisher Freeway!");
     } else if (sec === "wakan") {
       st.waveNumber = (st.waveNumber % CAMPAIGN_DEPTH.wakan.maxWaves) + 1;
       st.lapNumber = st.waveNumber;
       st.rigsRequired = getWakanRigsForWave(st.waveNumber);
       st.rigsDestroyed = 0;
-      st.rigForceFieldActive = true;
-      st.rigShieldHitsRemaining = 2;
-      const z = getWakanZoneForWave(st.waveNumber);
-      st.zoneIdx = z.zone - 1;
-      injectWalkieLine("🌊 WAKAN WAVE " + st.waveNumber + "/15 (" + z.name + " • " + z.depth + "): " + st.rigsRequired + " Drill Rigs ahead!");
-    } else if (sec === "fleet") {
-      st.miniStarshipsCleared = 0;
-      st.bigBossReady = false;
-      const cyc = (st.bossStageIdx % CAMPAIGN_DEPTH.fleet.maxCycles) + 1;
-      st.perspective = cyc >= CAMPAIGN_DEPTH.fleet.sideScrollStartCycle ? "side-scroll" : "top-down";
-      if (cyc === CAMPAIGN_DEPTH.fleet.sideScrollStartCycle) {
-        injectWalkieLine("🚀 VECTOR SHIFT (CYCLE 4/5): Fleet converted into Side-Brawler space run with extra orbs & bosses!");
-      } else {
-        injectWalkieLine(boss ? boss.intro : "Star Fleet boss down—ready for next sector!");
-      }
-      if (st.bossesCleared >= cfg.bosses.length) notifyMotherLuettaOrders("fleet");
     }
 
     if (window.RFLBridge && typeof window.RFLBridge.announceBoss === "function" && boss) {
@@ -2632,7 +1530,6 @@
       st.detonatedThisRun = false;
       st.rescuePhase = "idle";
       st.tractorBeamActive = false;
-      st.tractorBeamUntil = 0;
       st.formationMode = "lead";
       st.companionSurgeUntil = 0;
       st.trinitySolarUntil = 0;
@@ -2641,41 +1538,14 @@
       st.solarWipeoutActive = false;
       st.leadPilot = "primary";
       st.gauntletFailed = false;
-      st.lisaShieldActive = true;
-      st.lisaShieldUntil = now + 9000;
       if (sec === "detroit") {
         detroitRoadState.currentLane = 1;
         detroitRoadState.smoothCarX = null;
         detroitRoadState.holoAnnounced = false;
-        roadOrbs.length = 0;
-        floatingPopups.length = 0;
-        apacheGunships.length = 0;
-        apacheFlakShots.length = 0;
-        fallingCrashSmoke.length = 0;
-        st.slowdownUntil = 0;
-        st.speedBoostUntil = 0;
-        st.orbMagnetUntil = 0;
         st.orbs = { yellow: 0, lightBlue: 0, gold: 0, larimarViolet: 0, total: 0, upgradeMeter: 0 };
         st.carTier = 1;
         st.weaponTier = 1;
-        st.helicoptersCleared = 0;
-        st.helicopterActive = true;
-        st.kineticShieldActive = false;
-        st.kineticShieldUntil = 0;
         st.kineticCharge = 0;
-        st.kineticAbsorbedHits = 0;
-        st.ejectSprintUntil = 0;
-      } else if (sec === "wakan") {
-        st.waveStage = "rigs";
-        st.rigsRequired = getWakanRigsForWave(1);
-        st.rigsDestroyed = 0;
-        st.rigForceFieldActive = true;
-        st.rigShieldHitsRemaining = 2;
-        st.droidsClearedForWave = false;
-      } else if (sec === "fleet") {
-        st.miniStarshipsCleared = 0;
-        st.bigBossReady = false;
-        st.aerialManeuver = "idle";
       }
     }
     st.boostUntil = Math.max(st.boostUntil, now + 1300);
@@ -2755,7 +1625,7 @@
           : state.matchedSurgeLabel || "3-Craft Surge";
 
       const detroitRoadTag = isDetroitFreewayStage()
-        ? "FISHER FWY 5-LN (L" + (detroitRoadState.currentLane + 1) + "/5)"
+        ? "FREEWAY 5-LN (L" + (detroitRoadState.currentLane + 1) + "/5)"
         : "WOODWARD 3-LN (L" + (detroitRoadState.currentLane + 1) + "/3)";
 
       const stageBadge =
@@ -2828,39 +1698,6 @@
     );
 
     document.addEventListener(
-      "pointerdown",
-      function (ev) {
-        if (isBrawlerActiveScreen() || state.activeSector !== "detroit") return;
-        const c = getPrimaryCanvas();
-        if (!c || ev.target !== c) return;
-        const rect = c.getBoundingClientRect();
-        const clickX = ev.clientX - rect.left;
-        const clickY = ev.clientY - rect.top;
-        const scaleX = c.width / Math.max(1, rect.width);
-        const scaleY = c.height / Math.max(1, rect.height);
-        const cx = clickX * scaleX;
-        const cy = clickY * scaleY;
-
-        for (let i = 0; i < apacheGunships.length; i++) {
-          const heli = apacheGunships[i];
-          if (heli && !heli.crashing && Math.hypot(cx - heli.x, cy - heli.y) < 34) {
-            clearSyndicateHelicopter();
-            return;
-          }
-        }
-
-        const relX = (ev.clientX - rect.left) / Math.max(1, rect.width);
-        const lanes = getDetroitLaneCount();
-        const pickedLane = Math.max(0, Math.min(lanes - 1, Math.floor(relX * lanes)));
-        detroitRoadState.currentLane = pickedLane;
-        const goalX = getDetroitLaneX(c, pickedLane);
-        syncDetroitCarPosition(goalX, pickedLane);
-        syncSectorHudBar("detroit");
-      },
-      true
-    );
-
-    document.addEventListener(
       "click",
       function (ev) {
         if (isBrawlerActiveScreen() || state.activeSector !== "detroit") return;
@@ -2871,7 +1708,6 @@
         else if (lbl.indexOf("steer right") !== -1 || lbl === "right" || lbl.indexOf("▶") !== -1) stepDetroitLane(1);
         else if (lbl.indexOf("grid shockwave") !== -1 || lbl.indexOf("volt beams") !== -1) {
           handleKineticShieldButton();
-          if (apacheGunships.length > 0) clearSyndicateHelicopter();
         }
       },
       true
@@ -2906,7 +1742,7 @@
     if (sec === "detroit") {
       campaigns.state.detroitLap = st.lapNumber || 1;
       campaigns.state.lisaShieldActive = Boolean(st.lisaShieldActive);
-      campaigns.state.holoDecoysActive = isVoltHoloActive(Date.now());
+      campaigns.state.holoDecoysActive = Boolean(st.fastInterceptUntil > Date.now() || st.orbs.total >= CAMPAIGN_DEPTH.detroit.holoUnlockOrbs);
       campaigns.state.perspective = (st.lapNumber || 1) >= CAMPAIGN_DEPTH.detroit.sideScrollStartLap ? "side-scroll" : "top-down";
     } else if (sec === "fleet") {
       campaigns.state.fleetCycle = (st.bossStageIdx || 0) + 1;
@@ -2939,7 +1775,7 @@
         const fleetSt = getSectorState("fleet");
         if (fleetSt && fleetSt.solarWipeoutActive && Date.now() < fleetSt.trinitySolarUntil) {
           setFleetIntercomAndBanner(
-            "✦ WOMEN'S UNITED TRINITY SURGE! Three ships pulsating—Golden Tree & Double-Helix beam firing from middle ship!"
+            "✦ WOMEN'S UNITED TRINITY SURGE! Straight vertical double-helix beam locked to middle ship!"
           );
         }
       }
