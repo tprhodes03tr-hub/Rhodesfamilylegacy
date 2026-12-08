@@ -8,7 +8,7 @@
   const BRAWLER_DEPLOY_COST_ORE = 500;
   const SPRITE_SCALE_BOOST = 1.3;
   const TWEAKS_CACHE_TAG = "4.9.28";
-  const CAMPAIGNS_CACHE_TAG = "2.22";
+  const CAMPAIGNS_CACHE_TAG = "2.38";
 
   const GOLDEN_CLOCK_SPRITE_FILE = "1796235190972(9).png";
   const GOLDEN_CLOCK_COLS = 3;
@@ -156,8 +156,8 @@
 
   const TRUE_SPRITE_LABELS = {
     detroit: "MARCUS PRIME '313 HELIX INTERCEPTOR",
-    wakan: "WAKAN TRENCH HELIX SUBMERSIBLE",
-    fleet: "VANGUARD STARFLEET HELIX FLAGSHIP"
+    wakan: "WAKAND STORM TITAN SUBMERSIBLE",
+    fleet: "AMINA ZAZZAU STARFLEET FLAGSHIP"
   };
 
   const POWER_RANK_TITLES = {
@@ -170,19 +170,19 @@
 
   const OUROBOROS_SYNDICATE_BOSSES = {
     detroit: [
-      { id: "magma_weaver", name: "MAGMA-WEAVER", title: "Ouroboros Tectonic Pyromancer", threat: "Molten Grid Slag, Apache Gunships & Chase Cars", hull: "#2b0902", trim: "#f97316", core: "#fde047", banter: "Marcus Prime (313): 'Magma-Weaver just rolled onto Fisher Freeway with Apache gunships overhead—watch them molten lanes, cousin!'" },
-      { id: "apex_volt", name: "APEX VOLT", title: "Ouroboros High-Voltage Enforcer", threat: "Twin Arc-Lightning Pursuit & Apache Air Support", hull: "#0f172a", trim: "#eab308", core: "#38bdf8", banter: "Wakan (Trench): 'Haha, Apex Volt thinks his cars and choppers can box in the '313? Light him up, cousin!'" },
-      { id: "dread_harmonic", name: "DREAD HARMONIC", title: "Ouroboros Sonic Disruptor", threat: "Sub-Bass Shockwave & Gunship Spotlight Lock", hull: "#1e0936", trim: "#c084fc", core: "#f43f5e", banter: "Marcus Prime (313): 'Dread Harmonic is jamming the grid frequency—hold steady and counter!'" }
+      { id: "magma_weaver", name: "MAGMA-WEAVER", title: "Ouroboros Tectonic Pyromancer", threat: "Molten Grid Slag, Apache Gunships & Chase Cars", hull: "#2b0902", trim: "#f97316", core: "#fde047", banter: "Marcus Prime (313): 'Magma-Weaver just rolled onto Fisher Freeway—watch them molten lanes, cousin!'" },
+      { id: "apex_volt", name: "APEX VOLT", title: "Ouroboros High-Voltage Enforcer", threat: "Twin Arc-Lightning Pursuit & Barrier Locks", hull: "#0f172a", trim: "#eab308", core: "#38bdf8", banter: "Wakand (Trench): 'Haha, Apex Volt thinks his cars can box in the '313? Light him up, cousin!'" },
+      { id: "dread_harmonic", name: "DREAD HARMONIC", title: "Ouroboros Sonic Disruptor", threat: "Sub-Bass Shockwave & Holographic Barricades", hull: "#1e0936", trim: "#c084fc", core: "#f43f5e", banter: "Marcus Prime (313): 'Dread Harmonic is jamming the grid frequency—hold steady and counter!'" }
     ],
     wakan: [
-      { id: "dread_harmonic", name: "DREAD HARMONIC", title: "Ouroboros Abyssal Sonic Dreadnought", threat: "Deep-Trench Sonar Pulse & Hull Resonance", hull: "#1e0936", trim: "#c084fc", core: "#f43f5e", banter: "Wakan (Trench): 'Dread Harmonic just dropped into the trench—ping sonar and lock torpedoes!'" },
-      { id: "null_byte", name: "NULL-BYTE", title: "Ouroboros Signal Saboteur Sub", threat: "Sensor Scramble & Abyssal Drill Overclock", hull: "#041e26", trim: "#22d3ee", core: "#fb7185", banter: "Marcus Prime (313): 'Null-Byte is hijacking your trench relays, cousin—shut his rig down!'" },
-      { id: "magma_weaver", name: "MAGMA-WEAVER", title: "Ouroboros Thermal Vent Leviathan", threat: "Magma Plume Eruption & Toxicity Spike", hull: "#2b0902", trim: "#f97316", core: "#fde047", banter: "Wakan (Trench): 'Magma-Weaver is superheating the trench floor—stay out of the vents!'" }
+      { id: "dread_harmonic", name: "DREAD HARMONIC", title: "Boros Synod Abyssal Sonic Dreadnought", threat: "Deep-Trench Sonar Pulse & Hull Resonance", hull: "#1e0936", trim: "#c084fc", core: "#f43f5e", banter: "Wakand (Storm Titan): 'Dread Harmonic dropped into the trench—ping storm sonar and protect the hydro-pumps!'" },
+      { id: "null_byte", name: "NULL-BYTE", title: "Boros Synod Signal Saboteur Sub", threat: "Sensor Scramble & Seabed Drill Overclock", hull: "#041e26", trim: "#22d3ee", core: "#fb7185", banter: "Marcus Prime (313): 'Null-Byte is poisoning the seabed rigs, cousin—shut his drill grid down!'" },
+      { id: "magma_weaver", name: "MAGMA-WEAVER", title: "Boros Synod Thermal Vent Leviathan", threat: "Magma Plume Eruption & Trench Pressure Spike", hull: "#2b0902", trim: "#f97316", core: "#fde047", banter: "Wakand (Storm Titan): 'Magma-Weaver is superheating the trench floor—balance ballast and strike back!'" }
     ],
     fleet: [
-      { id: "chrono_lock", name: "CHRONO-LOCK", title: "Ouroboros Temporal Citadel Warden", threat: "Chrono-Stasis Field & Relay Station Barrage", hull: "#1c1917", trim: "#eab308", core: "#38bdf8", banter: "Amina Zazzau (Orbit): 'Chrono-Lock's flagship is locking onto the relay—unify our ships and fire the Women's Trinity Beam!'" },
-      { id: "prism_ghost", name: "PRISM-GHOST", title: "Ouroboros Refractive Flagship", threat: "Phase Mirage & Split-Beam Volleys", hull: "#0f172a", trim: "#e2e8f0", core: "#38bdf8", banter: "Xochitl (Orbit): 'Prism-Ghost is refracting off scanners—trigger Women's United Trinity Surge for the Bloodline Beam!'" },
-      { id: "dread_harmonic", name: "DREAD HARMONIC", title: "Ouroboros Orbital Siege Flagship", threat: "Full-Fleet Harmonic Barrage & Drone Swarm", hull: "#1e0936", trim: "#c084fc", core: "#f43f5e", banter: "Amina Zazzau (Orbit): 'Dread Harmonic brought the full siege fleet—channel the United Women's Bloodline Beam!'" }
+      { id: "chrono_lock", name: "CHRONO-LOCK", title: "Ouroboros Temporal Citadel Warden", threat: "Chrono-Stasis Field & Relay Station Barrage", hull: "#1c1917", trim: "#eab308", core: "#38bdf8", banter: "Amina Zazzau (Orbit): 'Chrono-Lock's flagship is locking onto the relay—unify our ships and fire the Sisters Tri-Beam!'" },
+      { id: "prism_ghost", name: "PRISM-GHOST", title: "Ouroboros Refractive Flagship", threat: "Phase Mirage & Deep-Space Dogfight Volleys", hull: "#0f172a", trim: "#e2e8f0", core: "#38bdf8", banter: "Xochitl (Orbit): 'Prism-Ghost is shifting into deep space—trigger the United Matriarchs Tri-Beam!'" },
+      { id: "dread_harmonic", name: "DREAD HARMONIC", title: "Ouroboros Orbital Siege Flagship", threat: "Full-Fleet Harmonic Barrage & Drone Swarm", hull: "#1e0936", trim: "#c084fc", core: "#f43f5e", banter: "Amina Zazzau (Orbit): 'Dread Harmonic brought the full siege fleet—channel the Sisters Tri-Beam and send them falling out of orbit!'" }
     ]
   };
 
@@ -190,9 +190,9 @@
     { id: "marcus_prime", name: "Marcus Prime", faction: "Vanguard", role: "Living Nexus • Bio-Electric Dynamo", accent: "#a855f7", power: "Electric Bolt & Marrow Globe Convergence" },
     { id: "nenambi_prime", name: "Nénambi Prime", faction: "Vanguard", role: "Frequency Sovereign • Bronze Bell Strategist", accent: "#f59e0b", power: "Solar Sovereign Resonance (Marrow Flash)" },
     { id: "simeonic_prime", name: "Simeonic Prime", faction: "Vanguard", role: "Sovereign Vanguard • Heavy Tactician", accent: "#38bdf8", power: "Solar Lion Surge & Kinetic Overdrive" },
-    { id: "wakan", name: "Wakan", faction: "Vanguard", role: "Trench & Orbital Commander", accent: "#2dd4bf", power: "Abyssal Sonar & Interceptor Grid" },
-    { id: "zokito", name: "Zokito", faction: "Vanguard", role: "Orbital Interceptor & Extraction Ace", accent: "#38bdf8", power: "Orbital Rail-Cannon & Wingman Triad" },
-    { id: "amina_zazzau", name: "Amina Zazzau", faction: "Vanguard", role: "Sovereign Warrior Queen • Orbital Wing", accent: "#f43f5e", power: "United Vanguard Women's Bloodline Beam" },
+    { id: "wakan", name: "Wakand", faction: "Vanguard", role: "The Storm Titan • Trench Commander", accent: "#2dd4bf", power: "Tempest Sonar & Hydro-Grid Defense" },
+    { id: "zokito", name: "Zokito", faction: "Vanguard", role: "Orbital Interceptor & Extraction Ace", accent: "#38bdf8", power: "Orbital Rail-Cannon & Rear-Blast Extraction" },
+    { id: "amina_zazzau", name: "Amina Zazzau", faction: "Vanguard", role: "Sovereign Warrior Queen • Orbital Wing", accent: "#f43f5e", power: "United Matriarchs / Sisters Tri-Beam" },
     { id: "mother_luetta", name: "Mother Luetta", faction: "Vanguard", role: "Ancestral Matriarch • Restoration Conduit", accent: "#fbbf24", power: "Golden Tree Renewal & Bloodline Sanctum" },
     { id: "xochitl", name: "Xochitl", faction: "Vanguard", role: "Solar Flame Operative", accent: "#fb7185", power: "Solar Flare Barrage" },
     { id: "chrono_lock", name: "Chrono-Lock", faction: "Syndicate", role: "Temporal Citadel Warden", accent: "#eab308", power: "Temporal Stasis & Phase Shift" },
@@ -216,8 +216,8 @@
     "Solar Sovereign Resonance + Sonic Bell Pulse",
     "Temporal Stasis + Phase Strike",
     "Molten Conduit + Kinetic Shield",
-    "Abyssal Sonar + Twin Rail Burst",
-    "United Vanguard Bloodline Beam + Golden Helix"
+    "Storm Titan Sonar + Twin Rail Burst",
+    "United Matriarchs Tri-Beam + Golden Helix"
   ];
 
   const DEFAULT_UPGRADES = {
@@ -246,12 +246,12 @@
   };
 
   const COUSIN_JOKE_EXCHANGES = [
-    ["Wakan (Trench): 'Checking in on you, cousin.'", "Marcus Prime (313): 'Yeah, cousin, you know it's Detroit versus everybody—and we still got time to crack jokes while we do it!'"],
-    ["Marcus Prime (313): 'Aye Wakan, why don't the Syndicate bots ever win a race down Woodward?'", "Wakan (Trench): 'Haha, I don't know, cousin—why?'", "Marcus Prime (313): 'Because they keep trying to drift on square tires!'"],
-    ["Wakan (Trench): 'Checking in on you, cousin! How's the heat up on the grid?'", "Marcus Prime (313): 'Hotter than Aunt Zelma's Sunday skillet—don't drop no cornbread on my hood!'"],
-    ["Marcus Prime (313): 'Yo Wakan, what did the submarine say to the deep ocean trench?'", "Wakan (Trench): 'Man, here we go... what did it say, cousin?'", "Marcus Prime (313): 'Nothing, it just gave it a wave!'"],
-    ["Wakan (Trench): 'Checking in on you, cousin! Man they chasing ghosts down Woodward—stay out of danger, we got your back.'", "Marcus Prime (313): 'Always, cousin—let 'em try to box the '313 in, that dome hits different!'"],
-    ["Marcus Prime (313): 'Hey Wakan, why did Chrono-Lock bring a ladder to the Citadel?'", "Wakan (Trench): 'Haha, why, cousin?'", "Marcus Prime (313): 'Because he heard the Marrow points were going through the roof!'"]
+    ["Wakand (Storm Titan): 'Checking in on you, cousin.'", "Marcus Prime (313): 'Yeah, cousin, you know it's Detroit versus everybody—and we still got time to crack jokes while we do it!'"],
+    ["Marcus Prime (313): 'Aye Wakand, why don't the Syndicate bots ever win a race down Woodward?'", "Wakand (Storm Titan): 'Haha, I don't know, cousin—why?'", "Marcus Prime (313): 'Because they keep trying to drift on square tires!'"],
+    ["Wakand (Storm Titan): 'Checking in on you, cousin! How's the heat up on the grid?'", "Marcus Prime (313): 'Hotter than Aunt Zelma's Sunday skillet—don't drop no cornbread on my hood!'"],
+    ["Marcus Prime (313): 'Yo Wakand, what did the submarine say to the deep ocean trench?'", "Wakand (Storm Titan): 'Man, here we go... what did it say, cousin?'", "Marcus Prime (313): 'Nothing, it just gave it a wave!'"],
+    ["Wakand (Storm Titan): 'Checking in on you, cousin! Stay out of danger, we got your back.'", "Marcus Prime (313): 'Always, cousin—let 'em try to box the '313 in, that dome hits different!'"],
+    ["Marcus Prime (313): 'Hey Wakand, why did Chrono-Lock bring a ladder to the Citadel?'", "Wakand (Storm Titan): 'Haha, why, cousin?'", "Marcus Prime (313): 'Because he heard the Marrow points were going through the roof!'"]
   ];
 
   const SLICK_BANTER_LINES = COUSIN_JOKE_EXCHANGES.reduce(function (acc, pair) { return acc.concat(pair); }, []);
@@ -331,7 +331,7 @@
       return;
     }
     const now = Date.now();
-    const dur = (options && typeof options.durationMs === "number") ? options.durationMs : 3600;
+    const dur = (options && typeof options.durationMs === "number") ? options.durationMs : 3800;
     marcusShieldState.aegisUntil = Math.max(marcusShieldState.aegisUntil, now + dur);
     marcusShieldState.fleetTrinityUntil = Math.max(marcusShieldState.fleetTrinityUntil, now + dur);
 
@@ -345,7 +345,7 @@
         window.RFLGameTweaks.triggerTrinitySurge("fleet");
       }
     }
-    injectSlickBanterIntoWalkieBox("✦ WOMEN'S UNITED TRINITY SURGE! Straight vertical double-helix beam locked to flagship nose—destroying Chrono-Lock!");
+    injectSlickBanterIntoWalkieBox("✦ UNITED MATRIARCHS / SISTERS TRI-BEAM! Three bloodline streams converged on the flagship—crippling their hull!");
     try {
       window.dispatchEvent(new CustomEvent("rfl:fleet3ShipSurgeTriggered", { detail: { startedAt: now, durationMs: dur } }));
     } catch (e) {}
@@ -803,8 +803,8 @@
     const order = ["rigs_1", "raider_swarms", "rigs_2", "boss_ship"];
     const next = order[(order.indexOf(marcusShieldState.wakanStage) + 1) % order.length];
     marcusShieldState.wakanStage = next;
-    if (next === "raider_swarms") injectSlickBanterIntoWalkieBox("Wakan (Trench): 'Three rigs down—small Syndicate subs swarming in!'");
-    else if (next === "rigs_2") injectSlickBanterIntoWalkieBox("Marcus Prime (313): 'Three more heavy rigs incoming in the trench, cousin!'");
+    if (next === "raider_swarms") injectSlickBanterIntoWalkieBox("Wakand (Storm Titan): 'Three Boros drill rigs down—small raider subs swarming the trench!'");
+    else if (next === "rigs_2") injectSlickBanterIntoWalkieBox("Marcus Prime (313): 'Three more heavy seabed rigs incoming, cousin—protect the hydro-pumps!'");
     else if (next === "boss_ship") announceSyndicateBoss("wakan");
     return next;
   }
@@ -826,7 +826,7 @@
       document.body.appendChild(banner);
     }
     banner.style.borderColor = bossObj.trim || "#ef4444";
-    banner.innerHTML = '<div style="font-size:9px;font-weight:800;letter-spacing:1.1px;color:#f87171;text-transform:uppercase">⚠ OUROBOROS SYNDICATE INTERCEPT • ' + sector.toUpperCase() + '</div><div style="font-size:13px;font-weight:900;color:' + (bossObj.core || "#fde047") + '">' + bossObj.name + ' HAS APPEARED!</div><div style="font-size:10px;color:#cbd5e1">' + bossObj.title + ' • ' + bossObj.threat + "</div>";
+    banner.innerHTML = '<div style="font-size:9px;font-weight:800;letter-spacing:1.1px;color:#f87171;text-transform:uppercase">⚠ BOROS / SYNDICATE INTERCEPT • ' + sector.toUpperCase() + '</div><div style="font-size:13px;font-weight:900;color:' + (bossObj.core || "#fde047") + '">' + bossObj.name + ' HAS APPEARED!</div><div style="font-size:10px;color:#cbd5e1">' + bossObj.title + ' • ' + bossObj.threat + "</div>";
     banner.style.opacity = "1";
     clearTimeout(banner._hideTimer);
     banner._hideTimer = setTimeout(function () { banner.style.opacity = "0"; }, 4600);
@@ -943,7 +943,7 @@
       if (!target) return;
       const label = ((target.textContent || "") + " " + (target.id || "")).toLowerCase();
 
-      if (label.indexOf("3-ship surge") !== -1 || label.indexOf("companion surge") !== -1 || label.indexOf("matriarch surge") !== -1 || label.indexOf("bloodline beam") !== -1 || label.indexOf("women") !== -1) {
+      if (label.indexOf("3-ship surge") !== -1 || label.indexOf("companion surge") !== -1 || label.indexOf("matriarch") !== -1 || label.indexOf("bloodline beam") !== -1 || label.indexOf("women") !== -1) {
         if (!isBrawlerPageContext()) triggerFleet3ShipSurge();
       }
       if (label.indexOf("bank left") !== -1) nudgeFleetShipPosition(-0.085);
@@ -1122,8 +1122,7 @@
     const tier = Math.min(6, Math.max(1, overrideTier || tierKey || 1));
     const customImg = CUSTOM_SPRITES[sector];
 
-    // Boost Detroit car sprite slightly so it covers any underlying indicator dot cleanly
-    const scaleBoost = sector === "detroit" ? 1.24 : 1.0;
+    const scaleBoost = sector === "detroit" ? 1.15 : 1.0;
     const drawW = (width || 68) * scaleBoost;
     const drawH = (height || 68) * scaleBoost;
 
@@ -1144,82 +1143,247 @@
   SPRITE_ATLAS.drawGoldenClockSister = drawGoldenClockSister;
   window.RFLSprites = SPRITE_ATLAS;
 
-  // --- IN-FRAME CAMPAIGN LAYER & CLEAN SECTOR RENDERING ---
-  const campaignBridgeState = {
-    hooked: false,
-    buildingOffset: 0
+  // --- DETROIT '313 UNDER-LAYER ENTITY & BEAM MIRROR (EXPOSES HIDDEN THREATS & BEAMS ON TOP CANVAS) ---
+  const detroitMirrorState = {
+    spied: false,
+    rects: [],
+    arcs: [],
+    lines: [],
+    threats: [],
+    beams: []
   };
 
-  function renderWoodwardSideBuildings(ctx, width, height, perspective) {
-    if (!ctx || !width || !height) return;
-    campaignBridgeState.buildingOffset = (campaignBridgeState.buildingOffset + 2.8) % 128;
-    ctx.save();
+  function installDetroitRunnerCanvasSpy() {
+    if (detroitMirrorState.spied) return true;
+    const canvas = document.getElementById("runnerCanvas");
+    if (!canvas) return false;
+    const ctx = canvas.getContext("2d");
+    if (!ctx || ctx._rflDetroitSpied) {
+      detroitMirrorState.spied = true;
+      return true;
+    }
 
-    if (perspective === "side-scroll") {
-      const bWidth = 54;
-      for (let bx = -campaignBridgeState.buildingOffset; bx < width + bWidth; bx += 76) {
-        const idx = Math.floor((bx + campaignBridgeState.buildingOffset) / 76);
-        const bh = 48 + ((idx * 29) % 48);
-        const by = height * 0.42 - bh;
-        ctx.fillStyle = "rgba(15, 23, 42, 0.92)";
-        ctx.strokeStyle = "rgba(56, 189, 248, 0.55)";
-        ctx.lineWidth = 1.4;
-        ctx.fillRect(bx, by, bWidth, bh);
-        ctx.strokeRect(bx, by, bWidth, bh);
+    const origClearRect = ctx.clearRect;
+    const origFillRect = ctx.fillRect;
+    const origStrokeRect = ctx.strokeRect;
+    const origArc = ctx.arc;
+    const origMoveTo = ctx.moveTo;
+    const origLineTo = ctx.lineTo;
+    const origStroke = ctx.stroke;
+    let curPathPts = [];
 
-        ctx.fillStyle = idx % 2 === 0 ? "rgba(250, 204, 21, 0.65)" : "rgba(56, 189, 248, 0.55)";
-        for (let wy = by + 10; wy < by + bh - 10; wy += 14) {
-          ctx.fillRect(bx + 10, wy, 8, 5);
-          ctx.fillRect(bx + 24, wy, 8, 5);
-          ctx.fillRect(bx + 38, wy, 8, 5);
+    ctx.clearRect = function (x, y, w, h) {
+      if (x <= 4 && y <= 4 && w >= canvas.width - 8 && h >= canvas.height - 8) {
+        detroitMirrorState.rects = [];
+        detroitMirrorState.arcs = [];
+        detroitMirrorState.lines = [];
+      }
+      return origClearRect.apply(this, arguments);
+    };
+
+    ctx.fillRect = function (x, y, w, h) {
+      if (w >= 6 && h >= 6 && w < canvas.width * 0.85 && h < canvas.height * 0.85) {
+        detroitMirrorState.rects.push({ x: x, y: y, w: w, h: h, fill: String(ctx.fillStyle || "") });
+      }
+      return origFillRect.apply(this, arguments);
+    };
+
+    ctx.strokeRect = function (x, y, w, h) {
+      if (w >= 6 && h >= 6 && w < canvas.width * 0.85 && h < canvas.height * 0.85) {
+        detroitMirrorState.rects.push({ x: x, y: y, w: w, h: h, fill: String(ctx.strokeStyle || "") });
+      }
+      return origStrokeRect.apply(this, arguments);
+    };
+
+    ctx.arc = function (x, y, r) {
+      if (r >= 3 && r <= 48) {
+        detroitMirrorState.arcs.push({ x: x, y: y, r: r, fill: String(ctx.fillStyle || ""), stroke: String(ctx.strokeStyle || "") });
+      }
+      return origArc.apply(this, arguments);
+    };
+
+    ctx.moveTo = function (x, y) {
+      curPathPts = [{ x: x, y: y }];
+      return origMoveTo.apply(this, arguments);
+    };
+
+    ctx.lineTo = function (x, y) {
+      curPathPts.push({ x: x, y: y });
+      return origLineTo.apply(this, arguments);
+    };
+
+    ctx.stroke = function () {
+      if (curPathPts.length >= 2) {
+        const p0 = curPathPts[0];
+        const p1 = curPathPts[curPathPts.length - 1];
+        const dy = Math.abs(p1.y - p0.y);
+        if (dy > 28) {
+          detroitMirrorState.lines.push({ x1: p0.x, y1: p0.y, x2: p1.x, y2: p1.y, color: String(ctx.strokeStyle || "") });
         }
       }
-    } else {
-      const sideW = 54;
-      const roofH = 9;
-      const blockH = 66;
-      const gap = 28;
-      const step = blockH + gap;
+      curPathPts = [];
+      return origStroke.apply(this, arguments);
+    };
 
-      ctx.fillStyle = "#060b16";
-      ctx.fillRect(0, 0, sideW + 6, height);
-      ctx.fillRect(width - sideW - 6, 0, sideW + 6, height);
+    ctx._rflDetroitSpied = true;
+    detroitMirrorState.spied = true;
+    return true;
+  }
 
-      for (let by = -step + (campaignBridgeState.buildingOffset % step); by < height + step; by += step) {
-        const blockIdx = Math.floor((by + campaignBridgeState.buildingOffset) / step);
-        const isGoldAccent = Math.abs(blockIdx) % 2 === 0;
-        const borderCol = isGoldAccent ? "rgba(245, 158, 11, 0.72)" : "rgba(56, 189, 248, 0.65)";
-        const winCol = isGoldAccent ? "rgba(253, 224, 71, 0.65)" : "rgba(102, 252, 241, 0.58)";
+  function extractLiveDetroitEntities(width, height, px, py) {
+    const threats = [];
+    const beams = [];
+    const seen = {};
 
-        [4, width - sideW - 4].forEach(function (bx) {
-          ctx.fillStyle = "#1e293b";
-          ctx.strokeStyle = borderCol;
-          ctx.lineWidth = 1.5;
-          ctx.beginPath();
-          ctx.moveTo(bx - 1, by + roofH);
-          ctx.lineTo(bx + sideW * 0.5, by);
-          ctx.lineTo(bx + sideW + 1, by + roofH);
-          ctx.closePath();
-          ctx.fill();
-          ctx.stroke();
-
-          ctx.fillStyle = "rgba(11, 17, 32, 0.96)";
-          ctx.strokeStyle = borderCol;
-          ctx.lineWidth = 1.6;
-          ctx.fillRect(bx, by + roofH, sideW, blockH - roofH);
-          ctx.strokeRect(bx, by + roofH, sideW, blockH - roofH);
-
-          ctx.fillStyle = winCol;
-          for (let wy = by + roofH + 7; wy < by + blockH - 10; wy += 12) {
-            ctx.fillRect(bx + 7, wy, 9, 5);
-            ctx.fillRect(bx + 22, wy, 9, 5);
-            ctx.fillRect(bx + 37, wy, 9, 5);
-          }
+    const globalCandidates = [
+      window.runnerEnemies, window.enemies, window.obstacles,
+      window.runnerObstacles, window.droids, window.trafficCars,
+      window.game && window.game.enemies, window.game && window.game.obstacles
+    ];
+    globalCandidates.forEach(function (arr) {
+      if (!Array.isArray(arr)) return;
+      arr.forEach(function (item) {
+        if (!item || typeof item.x !== "number" || typeof item.y !== "number") return;
+        const cx = item.x + (item.w || item.width || 0) * 0.5;
+        const cy = item.y + (item.h || item.height || 0) * 0.5;
+        if (cy < 12 || cy > height - 8) return;
+        const key = Math.round(cx / 12) + ":" + Math.round(cy / 12);
+        if (seen[key]) return;
+        seen[key] = true;
+        threats.push({
+          x: cx,
+          y: cy,
+          w: item.w || item.width || 28,
+          h: item.h || item.height || 34,
+          kind: String(item.type || item.kind || "syndicate").toLowerCase()
         });
+      });
+    });
+
+    detroitMirrorState.rects.forEach(function (r) {
+      const cx = r.x + r.w * 0.5;
+      const cy = r.y + r.h * 0.5;
+      if (cy < 20 || cy > height - 10) return;
+      if (Math.hypot(cx - px, cy - py) < 30) return;
+      if (r.w <= 12 && r.h >= 18) {
+        beams.push({ x1: cx, y1: r.y + r.h, x2: cx, y2: r.y, color: r.fill || "#38bdf8" });
+        return;
       }
-    }
+      const key = Math.round(cx / 14) + ":" + Math.round(cy / 14);
+      if (seen[key]) return;
+      seen[key] = true;
+      const isBarrier = r.w > r.h * 1.35;
+      threats.push({
+        x: cx,
+        y: cy,
+        w: r.w,
+        h: r.h,
+        kind: isBarrier ? "barrier" : "syndicate"
+      });
+    });
+
+    detroitMirrorState.arcs.forEach(function (a) {
+      if (a.y < 20 || a.y > height - 10) return;
+      if (Math.hypot(a.x - px, a.y - py) < 34) return;
+      const key = Math.round(a.x / 14) + ":" + Math.round(a.y / 14);
+      if (seen[key]) return;
+      seen[key] = true;
+      threats.push({
+        x: a.x,
+        y: a.y,
+        w: a.r * 2.2,
+        h: a.r * 2.2,
+        kind: "droid"
+      });
+    });
+
+    detroitMirrorState.lines.forEach(function (ln) {
+      const col = ln.color.toLowerCase();
+      if (col.indexOf("250") !== -1 || col.indexOf("f59e0b") !== -1 || col.indexOf("facc15") !== -1) return;
+      beams.push(ln);
+    });
+
+    detroitMirrorState.threats = threats;
+    detroitMirrorState.beams = beams;
+    return { threats: threats, beams: beams };
+  }
+
+  function renderMirroredDetroitThreatsAndBeams(ctx, width, height, px, py, threats, beams) {
+    if (!ctx) return;
+    const horizonY = height * 0.22;
+
+    ctx.save();
+    beams.forEach(function (b) {
+      ctx.strokeStyle = b.color && b.color !== "#000000" ? b.color : "#38bdf8";
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(b.x1, b.y1);
+      ctx.lineTo(b.x2, b.y2);
+      ctx.stroke();
+    });
+
+    threats.forEach(function (t) {
+      const progress = Math.max(0, Math.min(1, (t.y - horizonY) / Math.max(1, height - horizonY)));
+      const scale = 0.68 + progress * 0.72;
+      const w = Math.max(20, Math.min(48, (t.w || 28) * scale));
+      const h = Math.max(22, Math.min(54, (t.h || 32) * scale));
+
+      ctx.save();
+      ctx.translate(t.x, t.y);
+
+      ctx.fillStyle = "rgba(2, 6, 23, 0.55)";
+      ctx.beginPath();
+      ctx.ellipse(0, h * 0.42, w * 0.55, h * 0.22, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (t.kind === "barrier") {
+        ctx.fillStyle = "rgba(239, 68, 68, 0.34)";
+        ctx.strokeStyle = "#f87171";
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.roundRect(-w * 0.55, -h * 0.28, w * 1.1, h * 0.56, 5);
+        ctx.fill();
+        ctx.stroke();
+      } else if (t.kind === "droid") {
+        ctx.fillStyle = "#450a0a";
+        ctx.strokeStyle = "#fb7185";
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.arc(0, 0, w * 0.42, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#fef08a";
+        ctx.beginPath();
+        ctx.arc(0, 0, w * 0.16, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.fillStyle = "#1f0912";
+        ctx.strokeStyle = "#ef4444";
+        ctx.lineWidth = 2.1;
+        ctx.beginPath();
+        ctx.moveTo(-w * 0.38, -h * 0.46);
+        ctx.lineTo(w * 0.38, -h * 0.46);
+        ctx.lineTo(w * 0.48, -h * 0.12);
+        ctx.lineTo(w * 0.46, h * 0.44);
+        ctx.lineTo(-w * 0.46, h * 0.44);
+        ctx.lineTo(-w * 0.48, -h * 0.12);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = "#fca5a5";
+        ctx.fillRect(-w * 0.32, h * 0.28, w * 0.18, h * 0.10);
+        ctx.fillRect(w * 0.14, h * 0.28, w * 0.18, h * 0.10);
+      }
+      ctx.restore();
+    });
     ctx.restore();
   }
+
+  // --- IN-FRAME CAMPAIGN LAYER & CLEAN SECTOR RENDERING ---
+  const campaignBridgeState = {
+    hooked: false
+  };
 
   function cleanWakanTrenchArtifacts(ctx, width, height) {
     if (!ctx || !width || !height) return;
@@ -1228,67 +1392,6 @@
     ctx.beginPath();
     ctx.arc(width * 0.21, height * 0.72, 16, 0, Math.PI * 2);
     ctx.fill();
-    ctx.restore();
-  }
-
-  // Single straight vertical double-helix beam anchored directly to live flagship nose
-  function renderFleetTrinitySurgeOverlay(ctx, width, height, ships) {
-    const now = Date.now();
-    if (now >= marcusShieldState.fleetTrinityUntil) return;
-
-    const list = Array.isArray(ships) && ships.length >= 3
-      ? ships.slice(0, 3)
-      : [
-          { x: width * 0.34 + fleetTargetBankOffsetPx * 0.5, y: height * 0.74 },
-          { x: (typeof marcusShieldState.lastFleetShipX === "number" ? marcusShieldState.lastFleetShipX : width * 0.50 + fleetTargetBankOffsetPx), y: (typeof marcusShieldState.lastFleetShipY === "number" ? marcusShieldState.lastFleetShipY : height * 0.72) },
-          { x: width * 0.66 + fleetTargetBankOffsetPx * 0.5, y: height * 0.74 }
-        ];
-
-    const mid = list[1];
-    const pulse = 0.88 + 0.22 * Math.sin(now * 0.025);
-
-    ctx.save();
-    ctx.globalCompositeOperation = "lighter";
-
-    list.forEach(function (sh, idx) {
-      const r = (idx === 1 ? 26 : 21) * pulse;
-      const g = ctx.createRadialGradient(sh.x, sh.y, 3, sh.x, sh.y, r);
-      g.addColorStop(0, "rgba(254, 240, 138, 0.78)");
-      g.addColorStop(0.55, "rgba(251, 146, 60, 0.38)");
-      g.addColorStop(1, "rgba(0, 0, 0, 0)");
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(sh.x, sh.y, r, 0, Math.PI * 2);
-      ctx.fill();
-    });
-
-    const x1 = Math.max(24, Math.min(width - 24, mid.x));
-    const y1 = Math.max(24, Math.min(height - 24, mid.y - 22));
-    const y2 = 16;
-    const steps = 24;
-    const phase = now * 0.018;
-
-    ctx.strokeStyle = "rgba(253, 224, 71, 0.98)";
-    ctx.lineWidth = 6.0 * pulse;
-    ctx.beginPath();
-    ctx.moveTo(x1, y1);
-    ctx.lineTo(x1, y2);
-    ctx.stroke();
-
-    [-1, 1].forEach(function (strand) {
-      ctx.strokeStyle = strand > 0 ? "rgba(251, 146, 60, 0.96)" : "rgba(244, 114, 182, 0.96)";
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      for (let i = 0; i <= steps; i++) {
-        const t = i / steps;
-        const by = y1 + (y2 - y1) * t;
-        const wave = Math.sin(t * Math.PI * 6 + phase) * 10 * strand * pulse;
-        if (i === 0) ctx.moveTo(x1 + wave, by);
-        else ctx.lineTo(x1 + wave, by);
-      }
-      ctx.stroke();
-    });
-
     ctx.restore();
   }
 
@@ -1335,36 +1438,34 @@
       { x: liveMidX + w * 0.16, y: liveMidY + 6 }
     ];
 
+    let liveDetroitData = { threats: [], beams: [] };
     if (sector === "detroit") {
-      // Alternate top-down (odd laps) and freeway side-scroll (even laps)
-      const persp = (lapNum % 2 === 0) ? "side-scroll" : "top-down";
-      if (persp === "top-down") {
-        renderWoodwardSideBuildings(ctx, w, h, persp);
-      }
-      if (typeof marcusShieldState.lastX === "number" && typeof marcusShieldState.lastY === "number") {
-        drawMarcusShieldDome(ctx, marcusShieldState.lastX, marcusShieldState.lastY, 76, 110, loadUpgrades().detroitTier || 1);
-      }
+      installDetroitRunnerCanvasSpy();
+      liveDetroitData = extractLiveDetroitEntities(w, h, px, py);
     } else if (sector === "wakan") {
       cleanWakanTrenchArtifacts(ctx, w, h);
-    } else if (sector === "fleet") {
-      // Render single straight vertical beam here and prevent duplicate second beam in RFLCampaigns
-      renderFleetTrinitySurgeOverlay(ctx, w, h, shipList);
     }
 
     if (window.RFLCampaigns && typeof window.RFLCampaigns.updateAndRender === "function") {
-      if (sector === "fleet" && window.RFLCampaigns.state) {
-        // Keep damage ticking in RFLCampaigns without drawing a second cross/diagonal beam
-        window.RFLCampaigns.state.trinityBeamUntil = 0;
-      }
       const opts = {
         sector: sector,
         lap: lapNum,
         wave: waveNum,
         cycle: cycleNum,
+        hasThreats: liveDetroitData.threats.length > 0,
+        threatCount: liveDetroitData.threats.length,
+        enemies: liveDetroitData.threats,
         playerRect: { x: px - 24, y: py - 24, w: 48, h: 48 }
       };
       if (sector === "fleet") opts.shipPositions = shipList;
       window.RFLCampaigns.updateAndRender(ctx, opts);
+    }
+
+    if (sector === "detroit") {
+      renderMirroredDetroitThreatsAndBeams(ctx, w, h, px, py, liveDetroitData.threats, liveDetroitData.beams);
+      if (typeof marcusShieldState.lastX === "number" && typeof marcusShieldState.lastY === "number") {
+        drawMarcusShieldDome(ctx, marcusShieldState.lastX, marcusShieldState.lastY, 72, 104, loadUpgrades().detroitTier || 1);
+      }
     }
   }
 
@@ -1392,7 +1493,7 @@
     const nodes = document.querySelectorAll("div,p,span");
     for (let i = 0; i < nodes.length; i++) {
       const el = nodes[i];
-      if (el.children.length === 0 && el.textContent && (el.textContent.indexOf("WALKIE-TALKIE") !== -1 || el.textContent.indexOf("SOS Relay & Intercom") !== -1 || el.textContent.indexOf("Marcus Prime (313):") !== -1 || el.textContent.indexOf("Wakan (Trench):") !== -1 || el.textContent.indexOf("Amina Zazzau") !== -1)) {
+      if (el.children.length === 0 && el.textContent && (el.textContent.indexOf("WALKIE-TALKIE") !== -1 || el.textContent.indexOf("SOS Relay & Intercom") !== -1 || el.textContent.indexOf("Marcus Prime (313):") !== -1 || el.textContent.indexOf("Wakand (Storm Titan):") !== -1 || el.textContent.indexOf("Wakan (Trench):") !== -1 || el.textContent.indexOf("Amina Zazzau") !== -1)) {
         el.textContent = lineText;
         break;
       }
@@ -1411,7 +1512,7 @@
           if (mood === "chatter" && now - lastAutoAt < 45000) return;
           if (mood === "lowHull" && now - lastLowHullAt < 50000) return;
           if (mood === "chatter") { lastAutoAt = now; getNextCousinJokeLine(); }
-          if (mood === "lowHull") { lastLowHullAt = now; injectSlickBanterIntoWalkieBox("Wakan (Trench): 'Haha, hull's taking heat, cousin—stay out of danger! We got your back.'"); }
+          if (mood === "lowHull") { lastLowHullAt = now; injectSlickBanterIntoWalkieBox("Wakand (Storm Titan): 'Hull's taking heat, cousin—stay out of danger! We got your back.'"); }
         } else { getNextCousinJokeLine(); }
         return origTransmit.call(window.RFLWalkieTalkie, sector, mood, speakNow);
       };
@@ -1573,8 +1674,8 @@
         const cFleet = getCraftTierCost("fleet", up.fleetTier);
         [
           { key: "detroitTier", sector: "detroit", title: "Marcus Prime '313 Interceptor", sub: "Tier " + up.detroitTier + "/6", cur: up.detroitTier, max: 6, ptsCost: cDetroit.pts, oreCost: cDetroit.ore },
-          { key: "wakanTier", sector: "wakan", title: "Wakan Sub • Trench Rig", sub: "Tier " + up.wakanTier + "/6", cur: up.wakanTier, max: 6, ptsCost: cWakan.pts, oreCost: cWakan.ore },
-          { key: "fleetTier", sector: "fleet", title: "Vanguard Starfleet Wing", sub: "Tier " + up.fleetTier + "/6", cur: up.fleetTier, max: 6, ptsCost: cFleet.pts, oreCost: cFleet.ore }
+          { key: "wakanTier", sector: "wakan", title: "Wakand Storm Titan • Trench Sub", sub: "Tier " + up.wakanTier + "/6", cur: up.wakanTier, max: 6, ptsCost: cWakan.pts, oreCost: cWakan.ore },
+          { key: "fleetTier", sector: "fleet", title: "Amina Zazzau • Starfleet Wing", sub: "Tier " + up.fleetTier + "/6", cur: up.fleetTier, max: 6, ptsCost: cFleet.pts, oreCost: cFleet.ore }
         ].forEach(function (item) {
           const maxed = item.cur >= item.max;
           const canAfford = bal.hubPoints >= item.ptsCost && bal.larimarOre >= item.oreCost;
@@ -1704,6 +1805,7 @@
     applyBrawlerLayoutPolish();
     installBridgeWalkieTalkieGuard();
     installDetroitAndShieldListeners();
+    installDetroitRunnerCanvasSpy();
     installCampaignLayerHook();
     loadExtensionScripts();
     setTimeout(linkUnifiedModules, 500);
@@ -1724,7 +1826,7 @@
 
   window.navigateHubRoute = navigateHubRoute;
   window.RFLBridge = {
-    version: "3.54.0",
+    version: "3.56.0",
     tweaks: window.RFLGameTweaks || null,
     campaigns: window.RFLCampaigns || null,
     linkModules: linkUnifiedModules,
