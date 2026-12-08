@@ -1,11 +1,7 @@
 /**
- * rfl-vanguard-campaigns.js (v2.38 - Unified Multi-Chapter Overhaul:
- * - Detroit '313: Solo Car Start, Threat-Triggered Wingmen, Tier 1-6 Underglow,
- *   Color-Coded Orbs, Perspective City & Warp Gate, Zokito Rescue + Rear Blast
- * - Wakand Trench (Storm Titan): Shallow-to-Deep Visibility, Boros Synod Rigs &
- *   Hydro-Pumps, Pressure Balancing & Repair/Pressure Orbs
- * - Amina Zazzau Starfleet: Top-Down -> Deep-Space Warp -> Side-Scroll Dogfight,
- *   United Matriarchs / Sisters Tri-Beam & Smoking/Falling Crippled Flagship)
+ * rfl-vanguard-campaigns.js (v2.39 - Countdown Unstick & Start Guard for Detroit '313:
+ * Keeps all v2.38 features across Detroit '313, Wakand Trench (Storm Titan), and
+ * Amina Zazzau Starfleet while preventing stalled countdowns on Marcus Prime's run)
  */
 (function () {
   'use strict';
@@ -104,6 +100,10 @@
     radioAudioCtx: null,
     radioTimer: null,
 
+    // Countdown guard for Detroit '313
+    countdownStallSince: 0,
+    lastCountdownTickAt: 0,
+
     // Squad, orbs & rescue state
     threatsActive: false,
     squadDeployedAt: 0,
@@ -160,6 +160,50 @@
     sprites: {},
     helixPhase: 0
   };
+
+  // Unsticks a frozen pre-race countdown (e.g. stuck on "3") so Detroit '313 starts cleanly
+  function unstickDetroitCountdownIfStalled(now) {
+    if (state.activeSector !== 'detroit') return;
+    const targets = [window.gameState, window.state, window.nexusState, window.RFLState, window.game];
+    let hasActiveCountdown = false;
+
+    for (let i = 0; i < targets.length; i++) {
+      const obj = targets[i];
+      if (!obj || typeof obj !== 'object') continue;
+
+      ['countdown', 'startCountdown', 'prepCountdown', 'raceCountdown'].forEach(function (key) {
+        if (typeof obj[key] === 'number' && obj[key] > 0) {
+          hasActiveCountdown = true;
+          if (!state.countdownStallSince) state.countdownStallSince = now;
+          if (now - state.countdownStallSince > 1800 && now - state.lastCountdownTickAt > 950) {
+            state.lastCountdownTickAt = now;
+            obj[key] = Math.max(0, obj[key] - 1);
+            if (obj[key] === 0) {
+              if (typeof obj.paused === 'boolean') obj.paused = false;
+              if (typeof obj.running === 'boolean') obj.running = true;
+              if (typeof obj.started === 'boolean') obj.started = true;
+              if (typeof obj.phase === 'string' && obj.phase.toLowerCase().indexOf('count') !== -1) {
+                obj.phase = 'active';
+              }
+            }
+          }
+        }
+      });
+
+      if (typeof obj.paused === 'boolean' && obj.paused && !document.querySelector('[data-paused="manual"]')) {
+        hasActiveCountdown = true;
+        if (!state.countdownStallSince) state.countdownStallSince = now;
+        if (now - state.countdownStallSince > 2200) {
+          obj.paused = false;
+          if (typeof obj.running === 'boolean') obj.running = true;
+        }
+      }
+    }
+
+    if (!hasActiveCountdown) {
+      state.countdownStallSince = 0;
+    }
+  }
 
   function getRoadBoundsAtY(y, width, height) {
     const horizonY = height * 0.22;
@@ -224,6 +268,7 @@
   }
 
   function triggerTurboBoost(durationMs) {
+    state.countdownStallSince = 0;
     state.turboUntil = Math.max(state.turboUntil, Date.now() + (durationMs || 1800));
     state.turboMultiplier = 2.45;
     state.playerShotUntil = Math.max(state.playerShotUntil, Date.now() + 900);
@@ -232,6 +277,7 @@
   }
 
   function activateKineticDome(durationMs) {
+    state.countdownStallSince = 0;
     state.domeUntil = Math.max(state.domeUntil, Date.now() + (durationMs || 5500));
     state.playerShotUntil = Math.max(state.playerShotUntil, Date.now() + 1000);
   }
@@ -443,10 +489,6 @@
     ctx.restore();
   }
 
-  // ============================================================================
-  // SHARED COLOR-CODED ORB SYSTEM (MARROW, HULL, SHIELD/PRESSURE, NANOBOTS)
-  // ============================================================================
-
   function stepAndRenderSectorOrbs(ctx, sector, width, height, px, py, now) {
     const list = state.sectorOrbs[sector] || (state.sectorOrbs[sector] = []);
     const isHorizontal = (sector === 'detroit' && state.perspective === 'side-scroll') ||
@@ -501,7 +543,6 @@
       const spec = ORB_TYPES[orb.type] || ORB_TYPES.marrow;
       const pulse = 0.88 + 0.14 * Math.sin(now * 0.015 + i);
 
-      // Outer aura + inner core
       ctx.fillStyle = spec.glow;
       ctx.beginPath();
       ctx.arc(orb.x, orb.y, 11 * pulse, 0, Math.PI * 2);
@@ -517,7 +558,6 @@
       ctx.arc(orb.x - 1.5, orb.y - 1.5, 1.8, 0, Math.PI * 2);
       ctx.fill();
 
-      // Pickup collision check
       if (Math.hypot(orb.x - px, orb.y - py) < 34) {
         list.splice(i, 1);
         addSparks(orb.x, orb.y, spec.color, 10);
@@ -818,7 +858,6 @@
     const suspensionBob = hoverLift ? Math.sin(state.helixPhase * 2.2) * 2.5 : Math.sin(state.helixPhase * 3.0) * 1.1;
     const glowSpec = TIER_UNDERGLOW[tierNum] || TIER_UNDERGLOW[1];
 
-    // Tier-based underglow + grounded contact shadow on concrete
     ctx.save();
     ctx.translate(cx, cy + (hoverLift ? 8 : 3));
     ctx.scale(scale, scale);
@@ -838,7 +877,6 @@
     ctx.stroke();
     ctx.restore();
 
-    // Real PNG sprite body
     ctx.save();
     ctx.translate(cx, cy - (hoverLift || 0) + suspensionBob);
     ctx.scale(scale, scale);
@@ -996,6 +1034,7 @@
   function renderDetroitLayer(ctx, width, height, playerRect, now, opts) {
     preloadCampaignSprites();
     syncFleetButtonLabels(false);
+    unstickDetroitCountdownIfStalled(now);
 
     if (now >= state.turboUntil) state.turboMultiplier = 1.0;
 
@@ -1120,13 +1159,11 @@
     }
 
     ctx.save();
-    // Keep shallows clear (progress < 0.32), darken smoothly only in deeper trench layers
     if (progress >= 0.32) {
       ctx.fillStyle = 'rgba(2, 12, 27, ' + Math.min(0.62, 0.12 + (progress - 0.32) * 0.68).toFixed(2) + ')';
       ctx.fillRect(0, 0, width, height);
     }
 
-    // Boros Synod ocean-floor drill rigs poisoning the seabed
     state.wakanDrillRigs.forEach(function (rig, idx) {
       const pulse = 0.75 + 0.25 * Math.sin(now * 0.01 + idx);
       ctx.fillStyle = 'rgba(239, 68, 68, ' + (0.24 * pulse).toFixed(2) + ')';
@@ -1141,7 +1178,6 @@
       ctx.strokeRect(rig.x - 10, rig.y - 12, 20, 12);
     });
 
-    // Underwater city hydro-pumps & light grid nodes
     state.wakanHydroPumps.forEach(function (pump) {
       const px = pump.side === 'left' ? 16 : width - 16;
       ctx.fillStyle = pump.sabotaged ? 'rgba(248, 113, 113, 0.85)' : 'rgba(56, 189, 248, 0.85)';
@@ -1150,7 +1186,6 @@
       ctx.fill();
     });
 
-    // Tier underglow beneath Wakand Storm Titan submersible
     const wakanGlow = TIER_UNDERGLOW[getSectorTier('wakan')] || TIER_UNDERGLOW[1];
     ctx.fillStyle = wakanGlow.core;
     ctx.beginPath();
@@ -1243,7 +1278,7 @@
 
     ship.x += ship.vx;
     ship.y += ship.vy;
-    ship.vy += 0.032; // Accelerating fall out of battle lane
+    ship.vy += 0.032;
     ship.angle += ship.spin;
 
     if (now - ship.lastSparkAt > 110) {
@@ -1262,7 +1297,6 @@
     ctx.translate(ship.x, ship.y);
     ctx.rotate(ship.angle);
 
-    // Smoking, sparking Syndicate flagship hull
     ctx.fillStyle = '#1c1917';
     ctx.strokeStyle = '#ef4444';
     ctx.lineWidth = 2.2;
@@ -1276,7 +1310,6 @@
     ctx.fill();
     ctx.stroke();
 
-    // Glowing hull breaches
     ctx.fillStyle = '#fb923c';
     ctx.beginPath();
     ctx.arc(-6, 4, 4.5, 0, Math.PI * 2);
@@ -1297,7 +1330,6 @@
       : Math.max(24, Math.min(w - 24, w * 0.50 + state.fleetBankOffsetPx));
     const originY = isSideScroll ? h * state.fleetSideLaneYRatio : h * 0.72;
 
-    // Tier underglow beneath Amina Zazzau flagship
     const fleetGlow = TIER_UNDERGLOW[getSectorTier('fleet')] || TIER_UNDERGLOW[1];
     ctx.save();
     ctx.fillStyle = fleetGlow.core;
@@ -1317,7 +1349,6 @@
     state.helixPhase += 0.22;
     state.fleetSurgeAccumMs += 16;
 
-    // United Matriarchs / Sisters Tri-Beam (3 converging streams, no Solar Lion)
     const wingA = isSideScroll ? { x: originX - 8, y: originY - 28 } : { x: originX - 34, y: originY + 12 };
     const wingB = isSideScroll ? { x: originX - 8, y: originY + 28 } : { x: originX + 34, y: originY + 12 };
     const targetX = isSideScroll ? w - 34 : originX;
@@ -1326,7 +1357,6 @@
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
 
-    // Three converging matriarch energy strands
     [
       { sx: wingA.x, sy: wingA.y, col: '#f472b6' },
       { sx: originX, sy: originY, col: '#fde047' },
@@ -1340,7 +1370,6 @@
       ctx.stroke();
     });
 
-    // Core high-punch Tri-Beam
     ctx.strokeStyle = 'rgba(254, 240, 138, 0.96)';
     ctx.lineWidth = state.trinityBeamIsSurge ? 7.0 : 5.0;
     ctx.beginPath();
@@ -1348,7 +1377,6 @@
     ctx.lineTo(targetX, targetY);
     ctx.stroke();
 
-    // Impact flare at flagship target
     ctx.fillStyle = 'rgba(251, 146, 60, 0.72)';
     ctx.beginPath();
     ctx.arc(targetX, targetY, state.trinityBeamIsSurge ? 16 : 11, 0, Math.PI * 2);
@@ -1361,7 +1389,6 @@
       addSparks(targetX, targetY, '#fde047', 6);
     }
 
-    // Trigger smoking, falling crippled flagship after sustained Tri-Beam hit
     if (state.trinityBeamIsSurge && state.fleetSurgeAccumMs >= 950) {
       triggerCrippledFlagshipFall(targetX, targetY, isSideScroll, ts);
     }
@@ -1395,6 +1422,7 @@
     window._rflCampaignInputBound = true;
 
     window.addEventListener('keydown', function (ev) {
+      state.countdownStallSince = 0;
       if (ev.key === 'v' || ev.key === 'V') { togglePreferredRig(); return; }
       if (ev.key === 'm' || ev.key === 'M') { toggleNightCruiseRadio(); return; }
 
@@ -1425,6 +1453,7 @@
     }, true);
 
     document.addEventListener('pointerdown', function (ev) {
+      state.countdownStallSince = 0;
       const c = document.getElementById('runnerCanvas') || document.querySelector('canvas');
       if (!c || ev.target !== c) return;
       const rect = c.getBoundingClientRect();
@@ -1486,6 +1515,7 @@
     }, true);
 
     document.addEventListener('click', function (ev) {
+      state.countdownStallSince = 0;
       const btn = ev.target && ev.target.closest ? ev.target.closest('button,[role="button"],.btn') : null;
       if (!btn) return;
       const lbl = ((btn.textContent || '') + ' ' + (btn.id || '')).toLowerCase();
@@ -1582,7 +1612,7 @@
   }
 
   window.RFLCampaigns = {
-    version: '2.38',
+    version: '2.39',
     config: CONFIG,
     state,
     updateAndRender,
@@ -1611,6 +1641,7 @@
       state.threatsActive = false;
       state.rearDetonationActive = false;
       state.crippledFlagship = null;
+      state.countdownStallSince = 0;
     }
   };
 
