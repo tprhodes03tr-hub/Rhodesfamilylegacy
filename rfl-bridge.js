@@ -7,8 +7,8 @@
   const BRAWLER_DEPLOY_COST_PTS = 15000;
   const BRAWLER_DEPLOY_COST_ORE = 500;
   const SPRITE_SCALE_BOOST = 1.3;
-  const TWEAKS_CACHE_TAG = "4.9.28";
-  const CAMPAIGNS_CACHE_TAG = "2.38";
+  const TWEAKS_CACHE_TAG = "4.9.30";
+  const CAMPAIGNS_CACHE_TAG = "2.39";
 
   const GOLDEN_CLOCK_SPRITE_FILE = "1796235190972(9).png";
   const GOLDEN_CLOCK_COLS = 3;
@@ -1143,98 +1143,9 @@
   SPRITE_ATLAS.drawGoldenClockSister = drawGoldenClockSister;
   window.RFLSprites = SPRITE_ATLAS;
 
-  // --- DETROIT '313 UNDER-LAYER ENTITY & BEAM MIRROR (EXPOSES HIDDEN THREATS & BEAMS ON TOP CANVAS) ---
-  const detroitMirrorState = {
-    spied: false,
-    rects: [],
-    arcs: [],
-    lines: [],
-    threats: [],
-    beams: []
-  };
-
-  function installDetroitRunnerCanvasSpy() {
-    if (detroitMirrorState.spied) return true;
-    const canvas = document.getElementById("runnerCanvas");
-    if (!canvas) return false;
-    const ctx = canvas.getContext("2d");
-    if (!ctx || ctx._rflDetroitSpied) {
-      detroitMirrorState.spied = true;
-      return true;
-    }
-
-    const origClearRect = ctx.clearRect;
-    const origFillRect = ctx.fillRect;
-    const origStrokeRect = ctx.strokeRect;
-    const origArc = ctx.arc;
-    const origMoveTo = ctx.moveTo;
-    const origLineTo = ctx.lineTo;
-    const origStroke = ctx.stroke;
-    let curPathPts = [];
-
-    ctx.clearRect = function (x, y, w, h) {
-      if (x <= 4 && y <= 4 && w >= canvas.width - 8 && h >= canvas.height - 8) {
-        detroitMirrorState.rects = [];
-        detroitMirrorState.arcs = [];
-        detroitMirrorState.lines = [];
-      }
-      return origClearRect.apply(this, arguments);
-    };
-
-    ctx.fillRect = function (x, y, w, h) {
-      if (w >= 6 && h >= 6 && w < canvas.width * 0.85 && h < canvas.height * 0.85) {
-        detroitMirrorState.rects.push({ x: x, y: y, w: w, h: h, fill: String(ctx.fillStyle || "") });
-      }
-      return origFillRect.apply(this, arguments);
-    };
-
-    ctx.strokeRect = function (x, y, w, h) {
-      if (w >= 6 && h >= 6 && w < canvas.width * 0.85 && h < canvas.height * 0.85) {
-        detroitMirrorState.rects.push({ x: x, y: y, w: w, h: h, fill: String(ctx.strokeStyle || "") });
-      }
-      return origStrokeRect.apply(this, arguments);
-    };
-
-    ctx.arc = function (x, y, r) {
-      if (r >= 3 && r <= 48) {
-        detroitMirrorState.arcs.push({ x: x, y: y, r: r, fill: String(ctx.fillStyle || ""), stroke: String(ctx.strokeStyle || "") });
-      }
-      return origArc.apply(this, arguments);
-    };
-
-    ctx.moveTo = function (x, y) {
-      curPathPts = [{ x: x, y: y }];
-      return origMoveTo.apply(this, arguments);
-    };
-
-    ctx.lineTo = function (x, y) {
-      curPathPts.push({ x: x, y: y });
-      return origLineTo.apply(this, arguments);
-    };
-
-    ctx.stroke = function () {
-      if (curPathPts.length >= 2) {
-        const p0 = curPathPts[0];
-        const p1 = curPathPts[curPathPts.length - 1];
-        const dy = Math.abs(p1.y - p0.y);
-        if (dy > 28) {
-          detroitMirrorState.lines.push({ x1: p0.x, y1: p0.y, x2: p1.x, y2: p1.y, color: String(ctx.strokeStyle || "") });
-        }
-      }
-      curPathPts = [];
-      return origStroke.apply(this, arguments);
-    };
-
-    ctx._rflDetroitSpied = true;
-    detroitMirrorState.spied = true;
-    return true;
-  }
-
-  function extractLiveDetroitEntities(width, height, px, py) {
+  // --- READ LIVE DETROIT THREATS WITHOUT HIJACKING CANVAS CONTEXT ---
+  function getLiveDetroitThreats(height) {
     const threats = [];
-    const beams = [];
-    const seen = {};
-
     const globalCandidates = [
       window.runnerEnemies, window.enemies, window.obstacles,
       window.runnerObstacles, window.droids, window.trafficCars,
@@ -1247,9 +1158,6 @@
         const cx = item.x + (item.w || item.width || 0) * 0.5;
         const cy = item.y + (item.h || item.height || 0) * 0.5;
         if (cy < 12 || cy > height - 8) return;
-        const key = Math.round(cx / 12) + ":" + Math.round(cy / 12);
-        if (seen[key]) return;
-        seen[key] = true;
         threats.push({
           x: cx,
           y: cy,
@@ -1259,69 +1167,13 @@
         });
       });
     });
-
-    detroitMirrorState.rects.forEach(function (r) {
-      const cx = r.x + r.w * 0.5;
-      const cy = r.y + r.h * 0.5;
-      if (cy < 20 || cy > height - 10) return;
-      if (Math.hypot(cx - px, cy - py) < 30) return;
-      if (r.w <= 12 && r.h >= 18) {
-        beams.push({ x1: cx, y1: r.y + r.h, x2: cx, y2: r.y, color: r.fill || "#38bdf8" });
-        return;
-      }
-      const key = Math.round(cx / 14) + ":" + Math.round(cy / 14);
-      if (seen[key]) return;
-      seen[key] = true;
-      const isBarrier = r.w > r.h * 1.35;
-      threats.push({
-        x: cx,
-        y: cy,
-        w: r.w,
-        h: r.h,
-        kind: isBarrier ? "barrier" : "syndicate"
-      });
-    });
-
-    detroitMirrorState.arcs.forEach(function (a) {
-      if (a.y < 20 || a.y > height - 10) return;
-      if (Math.hypot(a.x - px, a.y - py) < 34) return;
-      const key = Math.round(a.x / 14) + ":" + Math.round(a.y / 14);
-      if (seen[key]) return;
-      seen[key] = true;
-      threats.push({
-        x: a.x,
-        y: a.y,
-        w: a.r * 2.2,
-        h: a.r * 2.2,
-        kind: "droid"
-      });
-    });
-
-    detroitMirrorState.lines.forEach(function (ln) {
-      const col = ln.color.toLowerCase();
-      if (col.indexOf("250") !== -1 || col.indexOf("f59e0b") !== -1 || col.indexOf("facc15") !== -1) return;
-      beams.push(ln);
-    });
-
-    detroitMirrorState.threats = threats;
-    detroitMirrorState.beams = beams;
-    return { threats: threats, beams: beams };
+    return threats;
   }
 
-  function renderMirroredDetroitThreatsAndBeams(ctx, width, height, px, py, threats, beams) {
-    if (!ctx) return;
+  function renderDetroitThreatsOnTop(ctx, width, height, threats) {
+    if (!ctx || !threats || threats.length === 0) return;
     const horizonY = height * 0.22;
-
     ctx.save();
-    beams.forEach(function (b) {
-      ctx.strokeStyle = b.color && b.color !== "#000000" ? b.color : "#38bdf8";
-      ctx.lineWidth = 2.6;
-      ctx.beginPath();
-      ctx.moveTo(b.x1, b.y1);
-      ctx.lineTo(b.x2, b.y2);
-      ctx.stroke();
-    });
-
     threats.forEach(function (t) {
       const progress = Math.max(0, Math.min(1, (t.y - horizonY) / Math.max(1, height - horizonY)));
       const scale = 0.68 + progress * 0.72;
@@ -1330,51 +1182,28 @@
 
       ctx.save();
       ctx.translate(t.x, t.y);
-
       ctx.fillStyle = "rgba(2, 6, 23, 0.55)";
       ctx.beginPath();
       ctx.ellipse(0, h * 0.42, w * 0.55, h * 0.22, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      if (t.kind === "barrier") {
-        ctx.fillStyle = "rgba(239, 68, 68, 0.34)";
-        ctx.strokeStyle = "#f87171";
-        ctx.lineWidth = 2.2;
-        ctx.beginPath();
-        ctx.roundRect(-w * 0.55, -h * 0.28, w * 1.1, h * 0.56, 5);
-        ctx.fill();
-        ctx.stroke();
-      } else if (t.kind === "droid") {
-        ctx.fillStyle = "#450a0a";
-        ctx.strokeStyle = "#fb7185";
-        ctx.lineWidth = 2.0;
-        ctx.beginPath();
-        ctx.arc(0, 0, w * 0.42, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-        ctx.fillStyle = "#fef08a";
-        ctx.beginPath();
-        ctx.arc(0, 0, w * 0.16, 0, Math.PI * 2);
-        ctx.fill();
-      } else {
-        ctx.fillStyle = "#1f0912";
-        ctx.strokeStyle = "#ef4444";
-        ctx.lineWidth = 2.1;
-        ctx.beginPath();
-        ctx.moveTo(-w * 0.38, -h * 0.46);
-        ctx.lineTo(w * 0.38, -h * 0.46);
-        ctx.lineTo(w * 0.48, -h * 0.12);
-        ctx.lineTo(w * 0.46, h * 0.44);
-        ctx.lineTo(-w * 0.46, h * 0.44);
-        ctx.lineTo(-w * 0.48, -h * 0.12);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
+      ctx.fillStyle = "#1f0912";
+      ctx.strokeStyle = "#ef4444";
+      ctx.lineWidth = 2.1;
+      ctx.beginPath();
+      ctx.moveTo(-w * 0.38, -h * 0.46);
+      ctx.lineTo(w * 0.38, -h * 0.46);
+      ctx.lineTo(w * 0.48, -h * 0.12);
+      ctx.lineTo(w * 0.46, h * 0.44);
+      ctx.lineTo(-w * 0.46, h * 0.44);
+      ctx.lineTo(-w * 0.48, -h * 0.12);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
 
-        ctx.fillStyle = "#fca5a5";
-        ctx.fillRect(-w * 0.32, h * 0.28, w * 0.18, h * 0.10);
-        ctx.fillRect(w * 0.14, h * 0.28, w * 0.18, h * 0.10);
-      }
+      ctx.fillStyle = "#fca5a5";
+      ctx.fillRect(-w * 0.32, h * 0.28, w * 0.18, h * 0.10);
+      ctx.fillRect(w * 0.14, h * 0.28, w * 0.18, h * 0.10);
       ctx.restore();
     });
     ctx.restore();
@@ -1438,10 +1267,9 @@
       { x: liveMidX + w * 0.16, y: liveMidY + 6 }
     ];
 
-    let liveDetroitData = { threats: [], beams: [] };
+    let liveThreats = [];
     if (sector === "detroit") {
-      installDetroitRunnerCanvasSpy();
-      liveDetroitData = extractLiveDetroitEntities(w, h, px, py);
+      liveThreats = getLiveDetroitThreats(h);
     } else if (sector === "wakan") {
       cleanWakanTrenchArtifacts(ctx, w, h);
     }
@@ -1452,9 +1280,9 @@
         lap: lapNum,
         wave: waveNum,
         cycle: cycleNum,
-        hasThreats: liveDetroitData.threats.length > 0,
-        threatCount: liveDetroitData.threats.length,
-        enemies: liveDetroitData.threats,
+        hasThreats: liveThreats.length > 0,
+        threatCount: liveThreats.length,
+        enemies: liveThreats,
         playerRect: { x: px - 24, y: py - 24, w: 48, h: 48 }
       };
       if (sector === "fleet") opts.shipPositions = shipList;
@@ -1462,7 +1290,7 @@
     }
 
     if (sector === "detroit") {
-      renderMirroredDetroitThreatsAndBeams(ctx, w, h, px, py, liveDetroitData.threats, liveDetroitData.beams);
+      renderDetroitThreatsOnTop(ctx, w, h, liveThreats);
       if (typeof marcusShieldState.lastX === "number" && typeof marcusShieldState.lastY === "number") {
         drawMarcusShieldDome(ctx, marcusShieldState.lastX, marcusShieldState.lastY, 72, 104, loadUpgrades().detroitTier || 1);
       }
@@ -1805,7 +1633,6 @@
     applyBrawlerLayoutPolish();
     installBridgeWalkieTalkieGuard();
     installDetroitAndShieldListeners();
-    installDetroitRunnerCanvasSpy();
     installCampaignLayerHook();
     loadExtensionScripts();
     setTimeout(linkUnifiedModules, 500);
@@ -1826,7 +1653,7 @@
 
   window.navigateHubRoute = navigateHubRoute;
   window.RFLBridge = {
-    version: "3.56.0",
+    version: "3.57.0",
     tweaks: window.RFLGameTweaks || null,
     campaigns: window.RFLCampaigns || null,
     linkModules: linkUnifiedModules,
