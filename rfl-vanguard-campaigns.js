@@ -1,7 +1,6 @@
 /**
- * rfl-vanguard-campaigns.js (v2.22 - Compact Helix Car & Glow Alignment,
- * Full 3-Car Freeway Squad with Top-Down Gameplay Parity,
- * and Live Ship-Nose Tracking Star Fleet Beam)
+ * rfl-vanguard-campaigns.js (v2.23 - Compact Helix Car Glow, Full 3-Car Freeway Squad
+ * with Top-Down Parity, and Straight Vertical Star Fleet Beam with Heavy Chronolock Damage)
  */
 (function () {
   'use strict';
@@ -15,7 +14,7 @@
       freewayStartLap: 2,
       apacheRespawnMs: 12000,
       sideScrollLanes: [0.50, 0.58, 0.66, 0.74, 0.82],
-      helixGlowRadius: 15,
+      helixGlowRadius: 12,
       topDownScale: 1.18,
       sideScrollScale: 1.42,
       orbs: {
@@ -29,9 +28,9 @@
       totalCycles: 5,
       sideScrollStartCycle: 2,
       sideScrollLanes: [0.24, 0.42, 0.60, 0.78],
-      beamBaseDmg: 85,
-      beamSurgeDmg: 165,
-      chronolockMultiplier: 1.85
+      beamBaseDmg: 95,
+      beamSurgeDmg: 185,
+      chronolockMultiplier: 1.9
     }
   };
 
@@ -274,7 +273,6 @@
     const scale = isSideScroll ? CONFIG.detroit.sideScrollScale : CONFIG.detroit.topDownScale;
     const glowR = CONFIG.detroit.helixGlowRadius;
 
-    // Small centered under-glow smaller than the car body
     ctx.save();
     const grad = ctx.createRadialGradient(px, py, 2, px, py, glowR);
     grad.addColorStop(0, 'rgba(250, 204, 21, 0.85)');
@@ -500,7 +498,6 @@
     const px = typeof originX === 'number' ? originX : (state.currentCarX || (isSide ? w * 0.25 : w * 0.5));
     const py = typeof originY === 'number' ? originY : (state.currentCarY || (isSide ? h * state.sideScrollLaneYRatio : h * 0.78));
 
-    // Fire from all 3 squad vehicles on the freeway, or twin rails in top-down
     if (isSide) {
       const lanes = CONFIG.detroit.sideScrollLanes;
       const topIdx = Math.max(0, state.sideScrollLaneIdx - 1);
@@ -826,7 +823,7 @@
     stepAndDrawEffects(ctx);
   }
 
-  // Read live player ship coordinates from host state or shipPositions so beam tracks ship movement
+  // Read live player ship coordinates from host state or shipPositions so straight vertical beam tracks ship movement
   function resolveLiveFleetShipNose(shipPositions, w, h, isSideScroll) {
     if (Array.isArray(shipPositions) && shipPositions.length >= 1) {
       const sorted = shipPositions.slice().sort(function (a, b) { return a.x - b.x; });
@@ -835,7 +832,7 @@
         x: Math.max(24, Math.min(w - 24, mid.x)),
         y: isSideScroll
           ? Math.max(24, Math.min(h - 24, h * state.fleetSideLaneYRatio))
-          : Math.max(24, Math.min(h - 24, mid.y - 22))
+          : Math.max(24, Math.min(h - 24, mid.y - 20))
       };
     }
 
@@ -850,8 +847,8 @@
           const py = typeof pObj.y === 'number' ? pObj.y : typeof pObj.cy === 'number' ? pObj.cy : null;
           if (px !== null && py !== null && px > 10 && px < w - 10) {
             return {
-              x: px + (isSideScroll ? 18 : 0),
-              y: isSideScroll ? h * state.fleetSideLaneYRatio : py - 22
+              x: px,
+              y: isSideScroll ? h * state.fleetSideLaneYRatio : py - 20
             };
           }
         }
@@ -859,7 +856,7 @@
       if (typeof o.playerX === 'number' && o.playerX > 10 && o.playerX < w - 10) {
         return {
           x: o.playerX,
-          y: isSideScroll ? h * state.fleetSideLaneYRatio : (typeof o.playerY === 'number' ? o.playerY - 22 : h * 0.72)
+          y: isSideScroll ? h * state.fleetSideLaneYRatio : (typeof o.playerY === 'number' ? o.playerY - 20 : h * 0.72)
         };
       }
     }
@@ -901,20 +898,20 @@
     }
 
     return {
-      x: isSideScroll ? w * 0.78 : w * 0.42,
-      y: isSideScroll ? h * state.fleetSideLaneYRatio : h * 0.24,
+      x: isSideScroll ? w * 0.78 : w * 0.5,
+      y: isSideScroll ? h * state.fleetSideLaneYRatio : h * 0.22,
       targetObj: null,
       isChronolock: true
     };
   }
 
-  function applyFleetBeamDamage(targetInfo, x2, y2) {
+  function applyFleetBeamDamage(targetInfo, beamX, yTop) {
     const isSurge = !!state.trinityBeamIsSurge;
     const baseHit = isSurge ? CONFIG.fleet.beamSurgeDmg : CONFIG.fleet.beamBaseDmg;
     const mult = targetInfo.isChronolock ? CONFIG.fleet.chronolockMultiplier : 1.0;
     const dmg = Math.round(baseHit * mult);
 
-    addSparks(x2, y2, '#fde047', isSurge ? 16 : 11);
+    addSparks(beamX, yTop + 14, '#fde047', isSurge ? 16 : 11);
 
     const tObj = targetInfo.targetObj;
     if (tObj && typeof tObj === 'object') {
@@ -925,9 +922,9 @@
             tObj.alive = false;
             tObj.destroyed = true;
             awardPoints(900, 40);
-            addPopup(x2, y2 - 10, 'CHRONO-LOCK DESTROYED! +900', '#fde047');
+            addPopup(beamX, yTop + 8, 'CHRONO-LOCK DESTROYED! +900', '#fde047');
           } else {
-            addPopup(x2, y2 - 8, '-' + dmg, '#facc15');
+            addPopup(beamX, yTop + 8, '-' + dmg, '#facc15');
           }
           return;
         }
@@ -944,8 +941,8 @@
         for (let j = arr.length - 1; j >= 0; j--) {
           const e = arr[j];
           if (!e || typeof e !== 'object' || typeof e.x !== 'number') continue;
-          const ey = typeof e.y === 'number' ? e.y : y2;
-          if (Math.hypot(e.x - x2, ey - y2) < 88 || Math.abs(e.x - x2) < 74) {
+          const ey = typeof e.y === 'number' ? e.y : yTop + 14;
+          if (Math.abs(e.x - beamX) < 76) {
             addSparks(e.x, ey, '#fde047', 12);
             if (typeof e.hp === 'number') {
               e.hp = Math.max(0, e.hp - dmg);
@@ -966,6 +963,7 @@
     }
   }
 
+  // Straight vertical double-helix beam anchored directly to live middle ship X
   function renderUnitedBloodlineBeam(ctx, shipPositions, width, height, now) {
     const ts = now || Date.now();
     if (ts >= state.trinityBeamUntil) return;
@@ -977,38 +975,27 @@
 
     const origin = resolveLiveFleetShipNose(shipPositions, w, h, isSideScroll);
     const targetInfo = findFleetTarget(w, h, isSideScroll);
-    state.helixPhase += 0.16;
+    state.helixPhase += 0.18;
 
-    const x1 = origin.x;
-    const y1 = origin.y;
-    const x2 = Math.max(20, Math.min(w - 20, targetInfo.x));
-    const y2 = isSideScroll
-      ? Math.max(20, Math.min(h - 20, targetInfo.y))
-      : Math.max(16, Math.min(y1 - 12, targetInfo.y));
-
-    const dx = x2 - x1;
-    const dy = y2 - y1;
-    const len = Math.hypot(dx, dy) || 1;
-    const nx = -dy / len;
-    const ny = dx / len;
+    const beamX = Math.max(24, Math.min(w - 24, origin.x));
+    const yBottom = Math.max(24, Math.min(h - 24, origin.y));
+    const yTop = 14;
 
     ctx.save();
-    ctx.strokeStyle = 'rgba(253, 224, 71, 0.96)';
-    ctx.lineWidth = state.trinityBeamIsSurge ? 5.5 : 4.2;
+    ctx.strokeStyle = 'rgba(253, 224, 71, 0.98)';
+    ctx.lineWidth = state.trinityBeamIsSurge ? 6.5 : 5.0;
     ctx.beginPath();
-    ctx.moveTo(x1, y1);
-    ctx.lineTo(x2, y2);
+    ctx.moveTo(beamX, yBottom);
+    ctx.lineTo(beamX, yTop);
     ctx.stroke();
 
     [-1, 1].forEach(function (strand) {
       ctx.beginPath();
-      for (let s = 0; s <= 22; s++) {
-        const t = s / 22;
-        const bx = x1 + dx * t;
-        const by = y1 + dy * t;
-        const wave = Math.sin(state.helixPhase + s * 0.65) * 9.5 * strand;
-        const px = bx + nx * wave;
-        const py = by + ny * wave;
+      const steps = 22;
+      for (let s = 0; s <= steps; s++) {
+        const t = s / steps;
+        const py = yBottom + (yTop - yBottom) * t;
+        const px = beamX + Math.sin(state.helixPhase + s * 0.65) * 8.5 * strand;
         if (s === 0) ctx.moveTo(px, py);
         else ctx.lineTo(px, py);
       }
@@ -1016,17 +1003,11 @@
       ctx.lineWidth = 2.4;
       ctx.stroke();
     });
-
-    ctx.strokeStyle = '#fde047';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(x2, y2, 12 + Math.sin(state.helixPhase) * 2.5, 0, Math.PI * 2);
-    ctx.stroke();
     ctx.restore();
 
-    if (ts - state.lastFleetHitAt >= 150) {
+    if (ts - state.lastFleetHitAt >= 140) {
       state.lastFleetHitAt = ts;
-      applyFleetBeamDamage(targetInfo, x2, y2);
+      applyFleetBeamDamage(targetInfo, beamX, yTop);
     }
   }
 
@@ -1143,7 +1124,7 @@
   }
 
   window.RFLCampaigns = {
-    version: '2.22',
+    version: '2.23',
     config: CONFIG,
     state,
     updateAndRender,
