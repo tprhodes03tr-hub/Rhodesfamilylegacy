@@ -1,8 +1,6 @@
 /**
- * rfl-vanguard-campaigns.js (v2.20 - Bridge Squad & Artwork Match, Bigger Bridge Scale,
- * Top-Down Red-Box Coverage with Marcus Prime Helix Car, Yellow Upgrade Trim,
- * 12s Timed Apaches, Green/Gold/Blue Orbs, Alternating Top-Down/Side-Scroll Fleet
- * with Up/Down Lane Controls, Live-Tracking Fleet Beam & Heavy Chronolock Damage)
+ * rfl-vanguard-campaigns.js (v2.21 - Oversized Marcus Prime Car Covering Base Block,
+ * Bigger Bridge Cars & Full Side-Scroll Traffic, Clean Star Fleet Beam Without Extra Triangles)
  */
 (function () {
   'use strict';
@@ -16,7 +14,9 @@
       freewayStartLap: 2,
       apacheRespawnMs: 12000,
       sideScrollLanes: [0.50, 0.58, 0.66, 0.74, 0.82],
-      helixGlowOffsetY: 14,
+      helixGlowOffsetY: 10,
+      topDownScale: 1.75,
+      sideScrollScale: 1.95,
       orbs: {
         green: { pts: 200, ore: 6,  healPct: 18, charge: 12, fill: '#22c55e', core: '#dcfce7', ring: '#86efac' },
         gold:  { pts: 500, ore: 15, healPct: 0,  charge: 35, fill: '#facc15', core: '#fef9c3', ring: '#fef08a' },
@@ -28,9 +28,9 @@
       totalCycles: 5,
       sideScrollStartCycle: 2,
       sideScrollLanes: [0.24, 0.42, 0.60, 0.78],
-      beamBaseDmg: 68,
-      beamSurgeDmg: 135,
-      chronolockMultiplier: 1.65
+      beamBaseDmg: 75,
+      beamSurgeDmg: 150,
+      chronolockMultiplier: 1.75
     }
   };
 
@@ -266,33 +266,33 @@
     }
   }
 
-  // Marcus Prime Helix interceptor: pulled slightly down over glow/indicator dot & sized to cover underlying box
+  // Oversized Marcus Prime Helix interceptor so it covers the underlying block in both top-down & side-scroll
   function drawMarcus313Interceptor(ctx, px, py, now, isSideScroll) {
     if (state.carWrecked || now < state.ridingMotorcycleUntil) return;
 
-    const scale = isSideScroll ? 1.58 : 1.38;
+    const scale = isSideScroll ? CONFIG.detroit.sideScrollScale : CONFIG.detroit.topDownScale;
     const glowOffsetY = CONFIG.detroit.helixGlowOffsetY;
 
     ctx.save();
     const glowY = py + glowOffsetY;
-    const grad = ctx.createRadialGradient(px, glowY, 2, px, glowY, 24);
-    grad.addColorStop(0, 'rgba(250, 204, 21, 0.72)');
-    grad.addColorStop(0.55, 'rgba(239, 68, 68, 0.28)');
-    grad.addColorStop(1, 'rgba(239, 68, 68, 0)');
+    const grad = ctx.createRadialGradient(px, glowY, 2, px, glowY, 26);
+    grad.addColorStop(0, 'rgba(250, 204, 21, 0.75)');
+    grad.addColorStop(0.55, 'rgba(56, 189, 248, 0.25)');
+    grad.addColorStop(1, 'rgba(56, 189, 248, 0)');
     ctx.fillStyle = grad;
     ctx.beginPath();
-    ctx.arc(px, glowY, 24, 0, Math.PI * 2);
+    ctx.arc(px, glowY, 26, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
 
     ctx.save();
-    ctx.translate(px, py + glowOffsetY * 0.45);
+    ctx.translate(px, py + glowOffsetY * 0.4);
     ctx.scale(scale, scale);
     if (isSideScroll) ctx.rotate(Math.PI / 2);
 
-    const flame = 10 + Math.sin(now * 0.035) * 3;
+    const flame = 11 + Math.sin(now * 0.035) * 3;
     ctx.strokeStyle = '#38bdf8';
-    ctx.lineWidth = 2.2;
+    ctx.lineWidth = 2.4;
     ctx.beginPath();
     ctx.moveTo(-7, 22);
     ctx.lineTo(-7, 22 + flame);
@@ -303,22 +303,22 @@
     if (state.upgradeTierActive) {
       ctx.fillStyle = 'rgba(250, 204, 21, 0.22)';
       ctx.beginPath();
-      ctx.ellipse(0, 0, 17, 26, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 0, 18, 27, 0, 0, Math.PI * 2);
       ctx.fill();
     }
 
     ctx.fillStyle = '#0f172a';
     ctx.beginPath();
-    ctx.roundRect(-15, -23, 30, 46, 7);
+    ctx.roundRect(-16, -24, 32, 48, 7);
     ctx.fill();
 
     ctx.fillStyle = '#1e293b';
     ctx.beginPath();
-    ctx.roundRect(-12, -19, 24, 38, 5);
+    ctx.roundRect(-13, -20, 26, 40, 5);
     ctx.fill();
 
     ctx.strokeStyle = '#facc15';
-    ctx.lineWidth = 1.6;
+    ctx.lineWidth = 1.7;
     ctx.beginPath();
     ctx.moveTo(-5, -17);
     ctx.lineTo(-5, 17);
@@ -332,14 +332,14 @@
     ctx.fill();
 
     ctx.fillStyle = '#fef9c3';
-    ctx.fillRect(-9, -21, 5, 3);
-    ctx.fillRect(4, -21, 5, 3);
+    ctx.fillRect(-9, -22, 5, 3);
+    ctx.fillRect(4, -22, 5, 3);
     ctx.restore();
   }
 
   function drawMotorcycleCraft(ctx, x, y, now, isSideScroll, scaleMul) {
     const img = getCycleSprite();
-    const sc = scaleMul || 1.3;
+    const sc = scaleMul || 1.7;
     ctx.save();
     ctx.translate(x, y);
     ctx.scale(sc, sc);
@@ -366,11 +366,11 @@
   function drawBridgeSideEscort(ctx, x, y, now, isSideScroll) {
     ctx.save();
     ctx.translate(x, y);
-    ctx.scale(1.38, 1.38);
+    ctx.scale(CONFIG.detroit.sideScrollScale, CONFIG.detroit.sideScrollScale);
     if (isSideScroll) ctx.rotate(Math.PI / 2);
 
     ctx.strokeStyle = '#38bdf8';
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 2.2;
     ctx.beginPath();
     ctx.moveTo(-6, 20);
     ctx.lineTo(-6, 29);
@@ -504,10 +504,10 @@
 
     [-1, 1].forEach(function (side) {
       state.bolts.push({
-        x: px + side * 10,
-        y: py - (isSide ? 0 : 14),
-        vx: isSide ? 7.2 : side * 2.2,
-        vy: isSide ? side * 1.4 : -7.6,
+        x: px + side * 12,
+        y: py - (isSide ? 0 : 16),
+        vx: isSide ? 7.6 : side * 2.2,
+        vy: isSide ? side * 1.4 : -8.0,
         life: 65
       });
     });
@@ -526,7 +526,7 @@
   function drawApache(ctx, heli, now) {
     ctx.save();
     ctx.translate(heli.x, heli.y);
-    ctx.scale(1.28, 1.28);
+    ctx.scale(1.38, 1.38);
     if (heli.crashing) ctx.rotate(heli.spin);
     if (heli.vx < 0) ctx.scale(-1, 1);
 
@@ -555,21 +555,39 @@
   }
 
   function drawRaiderCar(ctx, car, isSideScroll) {
+    const sc = isSideScroll ? CONFIG.detroit.sideScrollScale : 1.55;
     ctx.save();
     ctx.translate(car.x, car.y);
-    ctx.scale(1.32, 1.32);
+    ctx.scale(sc, sc);
     if (isSideScroll) ctx.rotate(Math.PI / 2);
 
     ctx.fillStyle = car.bodyColor;
     ctx.beginPath();
-    ctx.roundRect(-13, -22, 26, 44, 5);
+    ctx.roundRect(-14, -23, 28, 46, 5);
     ctx.fill();
 
     ctx.fillStyle = '#090d16';
     ctx.fillRect(-10, -9, 20, 12);
     ctx.fillStyle = '#ef4444';
-    ctx.fillRect(-8, -22, 16, 3);
+    ctx.fillRect(-8, -23, 16, 3);
     ctx.restore();
+  }
+
+  function ensureBridgeTraffic(width, height, isSideScroll) {
+    if (!isSideScroll) return;
+    // Keep multiple pursuit & escort cars active across bridge lanes so all cars render on side-scroller
+    if (state.droidCars.length < 3) {
+      const palette = ['#dc2626', '#15803d', '#1d4ed8'];
+      const idx = state.droidCars.length;
+      const laneRatio = CONFIG.detroit.sideScrollLanes[(idx + 1) % CONFIG.detroit.sideScrollLanes.length];
+      state.droidCars.push({
+        x: width + 40 + idx * 78,
+        y: height * laneRatio,
+        bodyColor: palette[idx % palette.length],
+        hp: 2,
+        lastShotAt: Date.now() + 900
+      });
+    }
   }
 
   function renderDetroitLayer(ctx, width, height, playerRect, now) {
@@ -580,7 +598,10 @@
     const isSideScroll = stageMode === 'freeway';
     state.perspective = isSideScroll ? 'side-scroll' : 'top-down';
 
-    if (isSideScroll) drawAmbassadorBridgeScene(ctx, width, height, now);
+    if (isSideScroll) {
+      drawAmbassadorBridgeScene(ctx, width, height, now);
+      ensureBridgeTraffic(width, height, isSideScroll);
+    }
 
     if (Math.random() < 0.015 && state.orbs.length < 2) {
       const r = Math.random();
@@ -590,17 +611,18 @@
         type,
         x: isSideScroll ? width + 24 : width * (0.28 + Math.floor(Math.random() * 3) * 0.22),
         y: isSideScroll ? height * laneRatio : -22,
-        r: type === 'gold' ? 10.5 : 8.5
+        r: type === 'gold' ? 11.5 : 9.5
       });
     }
 
-    if (state.droidCars.length < 2 && Math.random() < 0.014) {
-      const isGreen = Math.random() < 0.5;
+    if (state.droidCars.length < 2 && Math.random() < 0.016) {
+      const palette = ['#dc2626', '#15803d', '#1d4ed8'];
+      const color = palette[Math.floor(Math.random() * palette.length)];
       const laneRatio = CONFIG.detroit.sideScrollLanes[Math.floor(Math.random() * CONFIG.detroit.sideScrollLanes.length)];
       state.droidCars.push({
-        x: isSideScroll ? width + 48 : width * (0.25 + Math.floor(Math.random() * 3) * 0.25),
+        x: isSideScroll ? width + 52 : width * (0.25 + Math.floor(Math.random() * 3) * 0.25),
         y: isSideScroll ? height * laneRatio : -48,
-        bodyColor: isGreen ? '#15803d' : '#1d4ed8',
+        bodyColor: color,
         hp: 2,
         lastShotAt: now + 900
       });
@@ -617,19 +639,19 @@
       const escortLaneIdx = Math.min(CONFIG.detroit.sideScrollLanes.length - 1, state.sideScrollLaneIdx + 1);
       const bikeY = height * CONFIG.detroit.sideScrollLanes[bikeLaneIdx];
       const escortY = height * CONFIG.detroit.sideScrollLanes[escortLaneIdx];
-      if (Math.abs(bikeY - py) > 8) drawMotorcycleCraft(ctx, px - 14, bikeY, now, true, 1.35);
-      if (Math.abs(escortY - py) > 8) drawBridgeSideEscort(ctx, px - 6, escortY, now, true);
+      if (Math.abs(bikeY - py) > 8) drawMotorcycleCraft(ctx, px - 18, bikeY, now, true, 1.75);
+      if (Math.abs(escortY - py) > 8) drawBridgeSideEscort(ctx, px - 10, escortY, now, true);
     }
 
-    if (now < state.ridingMotorcycleUntil) drawMotorcycleCraft(ctx, px, py, now, isSideScroll, 1.4);
+    if (now < state.ridingMotorcycleUntil) drawMotorcycleCraft(ctx, px, py, now, isSideScroll, 1.85);
     else if (!state.carWrecked) drawMarcus313Interceptor(ctx, px, py, now, isSideScroll);
 
     if ((!state.carWrecked || now < state.ridingMotorcycleUntil) && now < state.domeUntil) {
-      const r = 40 * (0.94 + 0.06 * Math.sin(now * 0.022));
+      const r = 46 * (0.94 + 0.06 * Math.sin(now * 0.022));
       ctx.save();
       ctx.strokeStyle = '#38bdf8';
       ctx.fillStyle = 'rgba(56, 189, 248, 0.14)';
-      ctx.lineWidth = 2.2;
+      ctx.lineWidth = 2.4;
       ctx.beginPath();
       ctx.arc(px, py, r, 0, Math.PI * 2);
       ctx.fill();
@@ -657,7 +679,7 @@
       }
       ctx.restore();
 
-      if (Math.hypot(orb.x - px, orb.y - py) < orb.r + 28) {
+      if (Math.hypot(orb.x - px, orb.y - py) < orb.r + 32) {
         if (spec.healPct > 0) {
           applyHullHeal(spec.healPct);
           addPopup(orb.x, orb.y - 12, '+' + spec.healPct + '% HULL', '#4ade80');
@@ -687,7 +709,7 @@
         state.enemyShots.push({ x: car.x, y: car.y, vx: Math.cos(ang) * 3.5, vy: Math.sin(ang) * 3.5, color: '#ef4444' });
       }
       drawRaiderCar(ctx, car, isSideScroll);
-      if (car.y > height + 48 || car.x < -48) state.droidCars.splice(i, 1);
+      if (car.y > height + 54 || car.x < -54) state.droidCars.splice(i, 1);
     }
 
     for (let i = state.apaches.length - 1; i >= 0; i--) {
@@ -737,7 +759,7 @@
       let hit = false;
       for (let a = 0; a < state.apaches.length; a++) {
         const heli = state.apaches[a];
-        if (!heli.crashing && Math.hypot(bolt.x - heli.x, bolt.y - heli.y) < 28) {
+        if (!heli.crashing && Math.hypot(bolt.x - heli.x, bolt.y - heli.y) < 30) {
           heli.hp -= 1;
           addSparks(heli.x, heli.y, '#fde047', 10);
           if (heli.hp <= 0) {
@@ -752,7 +774,7 @@
       if (!hit) {
         for (let c = state.droidCars.length - 1; c >= 0; c--) {
           const car = state.droidCars[c];
-          if (Math.hypot(bolt.x - car.x, bolt.y - car.y) < 26) {
+          if (Math.hypot(bolt.x - car.x, bolt.y - car.y) < 30) {
             car.hp -= 1;
             addSparks(car.x, car.y, '#fb923c', 8);
             if (car.hp <= 0) {
@@ -773,7 +795,7 @@
       const shot = state.enemyShots[s];
       shot.x += shot.vx;
       shot.y += shot.vy;
-      if (Math.hypot(shot.x - px, shot.y - py) < (now < state.domeUntil ? 40 : 24)) {
+      if (Math.hypot(shot.x - px, shot.y - py) < (now < state.domeUntil ? 46 : 28)) {
         if (now < state.domeUntil) state.kineticEnergy = Math.min(100, state.kineticEnergy + 20);
         addSparks(shot.x, shot.y, now < state.domeUntil ? '#fde047' : '#ef4444', 8);
         state.enemyShots.splice(s, 1);
@@ -789,61 +811,6 @@
     }
 
     stepAndDrawEffects(ctx);
-  }
-
-  function renderFleetSquadron(ctx, shipPositions, width, height, now) {
-    const isSideScroll = state.perspective === 'side-scroll';
-    syncFleetButtonLabels(isSideScroll);
-
-    let ships;
-    if (isSideScroll) {
-      const baseX = Math.max(30, width * 0.14);
-      const centerY = height * state.fleetSideLaneYRatio;
-      const bankX = Math.max(18, Math.min(width * 0.42, baseX + state.fleetBankOffsetPx * 0.5));
-      ships = [
-        { x: bankX - 6, y: Math.max(24, centerY - 42), main: false },
-        { x: bankX + 8, y: centerY, main: true },
-        { x: bankX - 6, y: Math.min(height - 24, centerY + 42), main: false }
-      ];
-    } else if (Array.isArray(shipPositions) && shipPositions.length >= 3) {
-      ships = shipPositions.slice(0, 3).map(function (s, idx) {
-        return {
-          x: Math.max(24, Math.min(width - 24, s.x + state.fleetBankOffsetPx)),
-          y: s.y,
-          main: idx === 1
-        };
-      });
-    } else {
-      ships = [
-        { x: Math.max(24, Math.min(width - 24, width * 0.34 + state.fleetBankOffsetPx)), y: height * 0.74, main: false },
-        { x: Math.max(24, Math.min(width - 24, width * 0.50 + state.fleetBankOffsetPx)), y: height * 0.72, main: true },
-        { x: Math.max(24, Math.min(width - 24, width * 0.66 + state.fleetBankOffsetPx)), y: height * 0.74, main: false }
-      ];
-    }
-
-    ships.forEach(function (ship) {
-      ctx.save();
-      ctx.translate(ship.x, ship.y);
-      if (isSideScroll) ctx.rotate(Math.PI / 2);
-
-      ctx.fillStyle = ship.main ? '#facc15' : '#38bdf8';
-      ctx.beginPath();
-      ctx.moveTo(0, -14);
-      ctx.lineTo(12, 11);
-      ctx.lineTo(0, 6);
-      ctx.lineTo(-12, 11);
-      ctx.closePath();
-      ctx.fill();
-
-      const pulse = 5 + Math.sin(now * 0.03) * 2;
-      ctx.fillStyle = '#fb923c';
-      ctx.beginPath();
-      ctx.arc(0, 12 + pulse * 0.4, 3.2, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    });
-
-    return ships;
   }
 
   function findFleetTarget(w, h, isSideScroll) {
@@ -878,13 +845,13 @@
 
     return {
       x: isSideScroll ? w * 0.78 : w * 0.5,
-      y: isSideScroll ? h * 0.5 : h * 0.22,
+      y: isSideScroll ? h * state.fleetSideLaneYRatio : h * 0.22,
       targetObj: null,
       isChronolock: true
     };
   }
 
-  function applyFleetBeamDamage(targetInfo, x1, y1, x2, y2) {
+  function applyFleetBeamDamage(targetInfo, x2, y2) {
     const isSurge = !!state.trinityBeamIsSurge;
     const baseHit = isSurge ? CONFIG.fleet.beamSurgeDmg : CONFIG.fleet.beamBaseDmg;
     const mult = targetInfo.isChronolock ? CONFIG.fleet.chronolockMultiplier : 1.0;
@@ -921,7 +888,7 @@
           const e = arr[j];
           if (!e || typeof e !== 'object' || typeof e.x !== 'number') continue;
           const ey = typeof e.y === 'number' ? e.y : y2;
-          if (Math.hypot(e.x - x2, ey - y2) < 76 || Math.abs(e.x - x2) < 64) {
+          if (Math.hypot(e.x - x2, ey - y2) < 82 || Math.abs(e.x - x2) < 68) {
             addSparks(e.x, ey, '#fde047', 12);
             if (typeof e.hp === 'number') {
               e.hp = Math.max(0, e.hp - dmg);
@@ -949,35 +916,29 @@
     const w = width || (ctx.canvas && ctx.canvas.width) || 360;
     const h = height || (ctx.canvas && ctx.canvas.height) || 260;
     const isSideScroll = state.perspective === 'side-scroll';
+    syncFleetButtonLabels(isSideScroll);
 
-    let ships;
-    if (isSideScroll) {
-      const baseX = Math.max(30, w * 0.14);
-      const centerY = h * state.fleetSideLaneYRatio;
-      const bankX = Math.max(18, Math.min(w * 0.42, baseX + state.fleetBankOffsetPx * 0.5));
-      ships = [
-        { x: bankX - 6, y: Math.max(24, centerY - 42) },
-        { x: bankX + 8, y: centerY },
-        { x: bankX - 6, y: Math.min(height - 24, centerY + 42) }
-      ];
-    } else if (Array.isArray(shipPositions) && shipPositions.length >= 3) {
-      ships = shipPositions.slice(0, 3).map(function (s) {
-        return { x: Math.max(24, Math.min(w - 24, s.x + state.fleetBankOffsetPx)), y: s.y };
-      }).sort(function (a, b) { return a.x - b.x; });
+    // Anchor beam cleanly to the flagship/middle ship without drawing extra triangle overlays
+    let x1;
+    let y1;
+    if (Array.isArray(shipPositions) && shipPositions.length >= 1) {
+      const sorted = shipPositions.slice().sort(function (a, b) { return a.x - b.x; });
+      const mid = sorted[Math.floor(sorted.length / 2)];
+      x1 = Math.max(24, Math.min(w - 24, mid.x + (isSideScroll ? 16 : state.fleetBankOffsetPx)));
+      y1 = isSideScroll
+        ? Math.max(24, Math.min(h - 24, h * state.fleetSideLaneYRatio))
+        : Math.max(24, Math.min(h - 24, mid.y - 18));
+    } else if (isSideScroll) {
+      x1 = Math.max(36, w * 0.18);
+      y1 = Math.max(24, Math.min(h - 24, h * state.fleetSideLaneYRatio));
     } else {
-      ships = [
-        { x: Math.max(24, Math.min(w - 24, w * 0.34 + state.fleetBankOffsetPx)), y: h * 0.74 },
-        { x: Math.max(24, Math.min(w - 24, w * 0.50 + state.fleetBankOffsetPx)), y: h * 0.72 },
-        { x: Math.max(24, Math.min(w - 24, w * 0.66 + state.fleetBankOffsetPx)), y: h * 0.74 }
-      ];
+      x1 = Math.max(24, Math.min(w - 24, w * 0.50 + state.fleetBankOffsetPx));
+      y1 = h * 0.72;
     }
 
-    const mid = ships[1];
     const targetInfo = findFleetTarget(w, h, isSideScroll);
     state.helixPhase += 0.16;
 
-    const x1 = isSideScroll ? mid.x + 18 : mid.x;
-    const y1 = isSideScroll ? mid.y : mid.y - 18;
     const x2 = Math.max(20, Math.min(w - 20, targetInfo.x));
     const y2 = isSideScroll
       ? Math.max(20, Math.min(h - 20, targetInfo.y))
@@ -1023,7 +984,7 @@
 
     if (ts - state.lastFleetHitAt >= 150) {
       state.lastFleetHitAt = ts;
-      applyFleetBeamDamage(targetInfo, x1, y1, x2, y2);
+      applyFleetBeamDamage(targetInfo, x2, y2);
     }
   }
 
@@ -1134,14 +1095,13 @@
         ? o.enemyIndex
         : (typeof o.lap === 'number' ? o.lap : state.fleetCycle);
       state.perspective = getFleetStageMode(fleetStageNum);
-      const activeShips = renderFleetSquadron(ctx, o.shipPositions, width, height, now);
-      renderUnitedBloodlineBeam(ctx, activeShips, width, height, now);
+      renderUnitedBloodlineBeam(ctx, o.shipPositions, width, height, now);
       stepAndDrawEffects(ctx);
     }
   }
 
   window.RFLCampaigns = {
-    version: '2.20',
+    version: '2.21',
     config: CONFIG,
     state,
     updateAndRender,
