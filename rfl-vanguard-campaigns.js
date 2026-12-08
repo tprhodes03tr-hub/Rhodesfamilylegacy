@@ -1,8 +1,8 @@
 /**
- * rfl-vanguard-campaigns.js (v2.41 - 26691.jpg Corridor & Red-Edge Silhouette Look:
- * Restores the deep midnight corridor with scrolling perspective red/crimson edge
- * silhouettes along both angled borders while keeping center lanes clear, countdown
- * unstick guard active, and all v2.40 Detroit/Wakand/Starfleet features intact)
+ * rfl-vanguard-campaigns.js (v2.42 - Clean Center Corridor & Primary 313 Car:
+ * Removes the center horizon dot ring while keeping the midnight corridor and
+ * red-edge silhouettes intact; locks Marcus Prime's 313 Helix car as the primary
+ * vehicle with Cycle & Zokito ship deploying as wingmen and emergency rescue)
  */
 (function () {
   'use strict';
@@ -590,7 +590,7 @@
   }
 
   // ============================================================================
-  // 1. DETROIT '313: 26691.jpg CORRIDOR & RED-EDGE SILHOUETTES
+  // 1. DETROIT '313: CLEAN CORRIDOR, MARCUS PRIME CAR FIRST, CYCLE & ZOKITO ASSIST
   // ============================================================================
 
   function detectActiveThreats(opts) {
@@ -635,7 +635,7 @@
   }
 
   function isZokitoRescueActive(now) {
-    return now < state.ridingMotorcycleUntil || now < state.zokitoRescueGraceUntil;
+    return state.carWrecked && (now < state.ridingMotorcycleUntil || now < state.zokitoRescueGraceUntil);
   }
 
   function launchRearCarDetonation(px, py, width, height, now) {
@@ -654,10 +654,11 @@
     state.lastZokitoRescueAt = now;
     state.zokitoRescueGraceUntil = now + 6000;
     state.domeUntil = Math.max(state.domeUntil, now + 6000);
-    state.rescueMountType = state.preferredRig === 'cycle' ? 'cycle' : 'zokito';
+    state.threatsActive = true;
+    state.squadDeployedAt = now;
     applyHullHeal(22);
     launchRearCarDetonation(px, py, width, height, now);
-    addPopup(px, py - 24, '🚀 ZOKITO RESCUE PICKUP!', '#38bdf8');
+    addPopup(px, py - 24, '🚀 ZOKITO & CYCLE RESCUE COVER!', '#38bdf8');
   }
 
   function checkCarBlowUpAndMotorcyclePickup(px, py, width, height, now) {
@@ -683,8 +684,10 @@
       if (hullNow <= 15 && state.lastHullValue > 15) {
         triggerZokitoRescueAssist(px, py, width, height, now);
       }
-      if (state.carWrecked && state.lastHullValue === 0) {
+      if (state.carWrecked) {
         state.carWrecked = false;
+        state.ridingMotorcycleUntil = 0;
+        state.zokitoRescueGraceUntil = 0;
         state.rearDetonationActive = false;
       }
       state.lastHullValue = hullNow;
@@ -695,29 +698,7 @@
     const scroll = state.roadScrollPx % 52;
     ctx.save();
 
-    // Subtle golden tree aura & colored orbital dots near center horizon
-    const cx = width * 0.5;
-    const cy = horizonY + Math.min(48, (height - horizonY) * 0.24);
-    const aura = ctx.createRadialGradient(cx, cy, 4, cx, cy, 42);
-    aura.addColorStop(0, 'rgba(250, 204, 21, 0.22)');
-    aura.addColorStop(1, 'rgba(250, 204, 21, 0)');
-    ctx.fillStyle = aura;
-    ctx.beginPath();
-    ctx.arc(cx, cy, 42, 0, Math.PI * 2);
-    ctx.fill();
-
-    const ringColors = ['#facc15', '#38bdf8', '#f472b6', '#22c55e', '#c084fc'];
-    for (let d = 0; d < 10; d++) {
-      const ang = (d / 10) * Math.PI * 2 + state.helixPhase * 0.25;
-      const dx = cx + Math.cos(ang) * 26;
-      const dy = cy + Math.sin(ang) * 18;
-      ctx.fillStyle = ringColors[d % ringColors.length];
-      ctx.beginPath();
-      ctx.arc(dx, dy, 2.2, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    // Repeating red/crimson silhouette pods marching along both angled outer borders (26691.jpg look)
+    // Repeating red/crimson silhouette pods marching along both angled outer borders (center kept completely clear)
     for (let i = 0; i < 8; i++) {
       const rawT = ((i / 8) + scroll / 52) % 1;
       const t = Math.pow(rawT, 1.32);
@@ -758,7 +739,7 @@
 
     ctx.save();
 
-    // Deep midnight backdrop matching 26691.jpg
+    // Deep midnight backdrop
     const bgGrad = ctx.createLinearGradient(0, 0, 0, height);
     bgGrad.addColorStop(0, '#040914');
     bgGrad.addColorStop(0.5, '#081122');
@@ -776,7 +757,7 @@
     ctx.closePath();
     ctx.fill();
 
-    // Perspective red-edge silhouettes & center emblem glow
+    // Perspective red-edge silhouettes along outer borders
     draw26691EdgeSilhouettes(ctx, width, height, horizonY);
 
     // Crisp gold road borders
@@ -927,8 +908,8 @@
 
   function drawActiveVehicle(ctx, px, py, isSideScroll, rescueActive) {
     const useCycle = rescueActive ? state.rescueMountType === 'cycle' : state.preferredRig === 'cycle';
-    const img = rescueActive && state.rescueMountType === 'zokito'
-      ? state.sprites.zokitoInterceptor
+    const img = rescueActive
+      ? (state.rescueMountType === 'zokito' ? state.sprites.zokitoInterceptor : state.sprites.marcusCycleHelix)
       : (useCycle ? state.sprites.marcusCycleHelix : state.sprites.marcusCarHelix);
 
     const scale = isSideScroll
@@ -942,8 +923,8 @@
       py,
       scale,
       isSideScroll,
-      rescueActive ? 54 : 50,
-      rescueActive ? 66 : 64,
+      rescueActive ? 54 : 52,
+      rescueActive ? 66 : 66,
       getSectorTier('detroit'),
       rescueActive ? '#facc15' : '#38bdf8',
       rescueActive && state.rescueMountType === 'zokito' ? 4 : 0
@@ -960,12 +941,12 @@
 
     const cycleX = isSideScroll
       ? Math.max(28, px - 36)
-      : clampToRoadX(b.left + (b.right - b.left) * 0.22, py - 14, width, height, 18);
+      : clampToRoadX(b.left + (b.right - b.left) * 0.20, py - 14, width, height, 18);
     const cycleY = isSideScroll ? Math.max(horizonY + 18, py - 34) : py - 12;
 
     const zokitoX = isSideScroll
       ? Math.max(28, px - 20)
-      : clampToRoadX(b.right - (b.right - b.left) * 0.22, py - 22, width, height, 18);
+      : clampToRoadX(b.right - (b.right - b.left) * 0.20, py - 22, width, height, 18);
     const zokitoY = isSideScroll ? Math.min(height - 24, py + 34) : py - 20;
 
     if (!isSideScroll || Math.abs(cycleY - py) > 14) {
@@ -1635,7 +1616,7 @@
   }
 
   window.RFLCampaigns = {
-    version: '2.41',
+    version: '2.42',
     config: CONFIG,
     state,
     updateAndRender,
