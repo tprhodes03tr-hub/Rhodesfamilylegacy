@@ -1,7 +1,8 @@
 /**
- * rfl-vanguard-campaigns.js (v2.47 - Option 1 Woodward Avenue on Lap 1 +
- * Chapter 2 Freeway Overdrive starting right after Lap 1 on Lap 2+, while
- * keeping Games.html's native road/car/steering loop clean and unblocked)
+ * rfl-vanguard-campaigns.js (v2.50 - Option 1 Woodward on Lap 1, Side-Scroll
+ * Freeway + Ambassador Bridge on Lap 2+, Flying Droids & Monster Trucks, and
+ * Motorcycle sidekick shooting beams, sprinting ahead out of view, and looping
+ * back from behind)
  */
 (function () {
   'use strict';
@@ -25,10 +26,10 @@
     detroit: {
       totalLaps: 15,
       freewayStartLap: 2,
-      sideScrollLanes: [0.36, 0.49, 0.62, 0.75, 0.88],
-      bridgeHorizonRatio: 0.20,
-      bridgeRoadTopRatio: 0.26,
-      bridgeRoadBotRatio: 0.96,
+      sideScrollLanes: [0.36, 0.52, 0.68, 0.84],
+      bridgeHorizonRatio: 0.22,
+      bridgeRoadTopRatio: 0.28,
+      bridgeRoadBotRatio: 0.86,
       topDownScale: 1.62,
       sideScrollScale: 1.92,
       carBaselineYRatio: 0.74
@@ -51,7 +52,7 @@
   function getDetroitStageMode(lap) {
     const l = Math.max(1, Math.min(15, Number(lap || 1)));
     if (l === 15) return 'finale';
-    return l >= CONFIG.detroit.freewayStartLap ? 'freeway' : 'topdown';
+    return l >= CONFIG.detroit.freewayStartLap ? 'side-scroll' : 'top-down';
   }
 
   function getFleetStageMode(indexOrCycle) {
@@ -78,13 +79,14 @@
     perspective: 'top-down',
     detroitLap: 1,
     detroitMeters: 0,
+    freewayForced: false,
     lastAnnouncedFreewayLap: 0,
 
     turboUntil: 0,
     turboMultiplier: 1.0,
     roadScrollPx: 0,
-    sideScrollLaneIdx: 2,
-    sideScrollLaneYRatio: 0.62,
+    sideScrollLaneIdx: 1,
+    sideScrollLaneYRatio: 0.52,
     currentCarX: null,
     currentCarY: null,
     carWrecked: false,
@@ -102,6 +104,14 @@
     lastWingmanShotAt: 0,
     playerShotUntil: 0,
     syndicateCars: [],
+    droids: [],
+    monsterTrucks: [],
+    beams: [],
+    lastHazardSpawnAt: 0,
+    lastBikeShotAt: 0,
+    shakeUntil: 0,
+    shakeMag: 2.5,
+
     lastEnemySpawnAt: 0,
     lastEnemyHitAt: 0,
     rearDetonationActive: false,
@@ -110,6 +120,16 @@
     rearDetonationY: null,
     sectorOrbs: { detroit: [], wakan: [], fleet: [] },
     lastOrbSpawnAt: { detroit: 0, wakan: 0, fleet: 0 },
+
+    // Motorcycle sidekick state: 'scout' -> 'sprint_out' -> 'away' -> 'flank_back'
+    bikeSidekick: {
+      phase: 'scout',
+      phaseStartedAt: 0,
+      x: 110,
+      y: 160,
+      laneOffset: -1,
+      sweepBeamUntil: 0
+    },
 
     ridingMotorcycleUntil: 0,
     zokitoRescueGraceUntil: 0,
@@ -154,49 +174,6 @@
     helixPhase: 0
   };
 
-  function unstickDetroitCountdownIfStalled(now) {
-    if (state.activeSector !== 'detroit') return;
-    const targets = [window.gameState, window.state, window.nexusState, window.RFLState, window.game];
-    let hasActiveCountdown = false;
-
-    for (let i = 0; i < targets.length; i++) {
-      const obj = targets[i];
-      if (!obj || typeof obj !== 'object') continue;
-
-      ['countdown', 'startCountdown', 'prepCountdown', 'raceCountdown'].forEach(function (key) {
-        if (typeof obj[key] === 'number' && obj[key] > 0) {
-          hasActiveCountdown = true;
-          if (!state.countdownStallSince) state.countdownStallSince = now;
-          if (now - state.countdownStallSince > 1800 && now - state.lastCountdownTickAt > 950) {
-            state.lastCountdownTickAt = now;
-            obj[key] = Math.max(0, obj[key] - 1);
-            if (obj[key] === 0) {
-              if (typeof obj.paused === 'boolean') obj.paused = false;
-              if (typeof obj.running === 'boolean') obj.running = true;
-              if (typeof obj.started === 'boolean') obj.started = true;
-              if (typeof obj.phase === 'string' && obj.phase.toLowerCase().indexOf('count') !== -1) {
-                obj.phase = 'active';
-              }
-            }
-          }
-        }
-      });
-
-      if (typeof obj.paused === 'boolean' && obj.paused && !document.querySelector('[data-paused="manual"]')) {
-        hasActiveCountdown = true;
-        if (!state.countdownStallSince) state.countdownStallSince = now;
-        if (now - state.countdownStallSince > 2200) {
-          obj.paused = false;
-          if (typeof obj.running === 'boolean') obj.running = true;
-        }
-      }
-    }
-
-    if (!hasActiveCountdown) {
-      state.countdownStallSince = 0;
-    }
-  }
-
   function getSpriteCandidates(fileName) {
     const prefix = (window.RFLBridge && typeof window.RFLBridge.getRootPrefix === 'function')
       ? window.RFLBridge.getRootPrefix()
@@ -230,11 +207,86 @@
     loadSprite('vanguardShip', 'vanguard-starship-top-helix.png');
   }
 
+  function triggerShake(ms, mag) {
+    state.shakeUntil = Math.max(state.shakeUntil, Date.now() + (ms || 140));
+    state.shakeMag = mag || 2.5;
+  }
+
+  function launchBikeSupersonicLoop(now) {
+    const bk = state.bikeSidekick;
+    if (!bk || bk.phase === 'sprint_out' || bk.phase === 'away' || bk.phase === 'flank_back') return;
+    bk.phase = 'sprint_out';
+    bk.phaseStartedAt = now;
+  }
+
+  function fireVolleyAtRoadThreats(now) {
+    state.playerShotUntil = Math.max(state.playerShotUntil, now + 900);
+    state.threatsActive = true;
+    const isSide = state.perspective === 'side-scroll';
+    const sx = state.currentCarX || 180;
+    const sy = state.currentCarY || 170;
+
+    // Player volt/seeker beam
+    state.beams.push({
+      x1: sx,
+      y1: sy,
+      x2: isSide ? sx + 140 : sx,
+      y2: isSide ? sy : Math.max(24, sy - 135),
+      color: '#38bdf8',
+      life: 1,
+      width: 2.6
+    });
+
+    // Bike sidekick sweep/pulse beam
+    const bk = state.bikeSidekick;
+    if (bk && bk.phase !== 'away') {
+      bk.sweepBeamUntil = now + 450;
+      state.beams.push({
+        x1: bk.x,
+        y1: bk.y,
+        x2: isSide ? bk.x + 125 : bk.x + (bk.laneOffset * 18),
+        y2: isSide ? bk.y - 12 : Math.max(28, bk.y - 120),
+        color: '#fde047',
+        life: 1,
+        width: 2.2
+      });
+    }
+
+    // Hit flying droids first
+    for (let d = state.droids.length - 1; d >= 0; d--) {
+      const dr = state.droids[d];
+      addSparks(dr.x, dr.y, '#38bdf8', 9);
+      awardPoints(90, 4);
+      addPopup(dr.x, dr.y - 10, 'DROID DOWN +90', '#7dd3fc');
+      state.droids.splice(d, 1);
+      break;
+    }
+
+    // Damage or clear nearest monster truck
+    for (let t = state.monsterTrucks.length - 1; t >= 0; t--) {
+      const mt = state.monsterTrucks[t];
+      mt.hp -= 1;
+      addSparks(mt.x, mt.y, '#fbbf24', 10);
+      if (mt.hp <= 0) {
+        triggerShake(150, 2.8);
+        addSmoke(mt.x, mt.y, 4);
+        awardPoints(220, 10);
+        addPopup(mt.x, mt.y - 14, 'TRUCK CLEARED +220', '#fde047');
+        state.monsterTrucks.splice(t, 1);
+      } else {
+        addPopup(mt.x, mt.y - 12, 'ARMOR HIT (' + mt.hp + ')', '#f97316');
+      }
+      break;
+    }
+  }
+
   function triggerTurboBoost(durationMs) {
+    const now = Date.now();
     state.countdownStallSince = 0;
-    state.turboUntil = Math.max(state.turboUntil, Date.now() + (durationMs || 1800));
+    state.turboUntil = Math.max(state.turboUntil, now + (durationMs || 1800));
     state.turboMultiplier = 2.45;
-    state.playerShotUntil = Math.max(state.playerShotUntil, Date.now() + 900);
+    state.playerShotUntil = Math.max(state.playerShotUntil, now + 900);
+    launchBikeSupersonicLoop(now);
     const c = document.getElementById('runnerCanvas') || document.querySelector('canvas');
     addPopup(((c && c.width) || 360) * 0.5, ((c && c.height) || 260) * 0.48, '⚡ SUPERSONIC TURBO!', '#38bdf8');
   }
@@ -243,11 +295,13 @@
     state.countdownStallSince = 0;
     state.domeUntil = Math.max(state.domeUntil, Date.now() + (durationMs || 5500));
     state.playerShotUntil = Math.max(state.playerShotUntil, Date.now() + 1000);
-    for (let i = state.syndicateCars.length - 1; i >= 0; i--) {
-      const sc = state.syndicateCars[i];
-      addSparks(sc.x, sc.y, '#38bdf8', 12);
-      awardPoints(85, 4);
-      state.syndicateCars.splice(i, 1);
+    triggerShake(140, 2.2);
+    state.droids = [];
+    for (let t = state.monsterTrucks.length - 1; t >= 0; t--) {
+      const mt = state.monsterTrucks[t];
+      addSparks(mt.x, mt.y, '#38bdf8', 12);
+      awardPoints(140, 6);
+      state.monsterTrucks.splice(t, 1);
     }
   }
 
@@ -276,6 +330,50 @@
   function togglePreferredRig() {
     state.preferredRig = state.preferredRig === 'car' ? 'cycle' : 'car';
     addPopup(180, 120, state.preferredRig === 'cycle' ? '🏍 VOLT CYCLE ACTIVE' : '🚗 313 HELIX CAR ACTIVE', '#38bdf8');
+  }
+
+  function isFreewayChapter2Active() {
+    return state.freewayForced || state.detroitLap >= CONFIG.detroit.freewayStartLap;
+  }
+
+  function syncFreewayButtonLabel() {
+    const btn = document.getElementById('rfl-freeway-ch2-btn');
+    if (!btn) return;
+    const active = isFreewayChapter2Active();
+    btn.textContent = active ? '🛣️ BRIDGE FREEWAY CH.2: ON' : '🛣️ FREEWAY CH.2';
+    btn.style.background = active ? '#d97706' : '#1e293b';
+    btn.style.color = active ? '#090d16' : '#fde047';
+  }
+
+  function toggleFreewayMode() {
+    state.freewayForced = !state.freewayForced;
+    const active = isFreewayChapter2Active();
+    announceWalkieDispatch(
+      active
+        ? "Marcus Prime (313): 'Ambassador Bridge & Freeway Ch.2 engaged—watch for monster trucks and flying droids!'"
+        : "Marcus Prime (313): 'Back to Woodward Avenue street patrol.'"
+    );
+    syncFreewayButtonLabel();
+  }
+
+  function ensureFreewayButton() {
+    if (document.getElementById('rfl-freeway-ch2-btn')) {
+      syncFreewayButtonLabel();
+      return;
+    }
+    const runnerCanvas = document.getElementById('runnerCanvas') || document.querySelector('canvas');
+    if (!runnerCanvas || !runnerCanvas.parentElement) return;
+    const bar = document.createElement('div');
+    bar.id = 'rfl-freeway-quick-bar';
+    bar.style.cssText = 'display:flex;justify-content:flex-end;gap:6px;margin:4px 0 4px';
+    const btn = document.createElement('button');
+    btn.id = 'rfl-freeway-ch2-btn';
+    btn.type = 'button';
+    btn.style.cssText = 'border:1px solid #f59e0b;border-radius:7px;padding:4px 9px;font:800 9.5px/1.1 system-ui,sans-serif;cursor:pointer';
+    btn.onclick = toggleFreewayMode;
+    bar.appendChild(btn);
+    runnerCanvas.parentElement.insertBefore(bar, runnerCanvas);
+    syncFreewayButtonLabel();
   }
 
   function toggleNightCruiseRadio() {
@@ -462,6 +560,20 @@
       ctx.arc(p.x, p.y, 2.6, 0, Math.PI * 2);
       ctx.fill();
     }
+
+    for (let b = state.beams.length - 1; b >= 0; b--) {
+      const bm = state.beams[b];
+      bm.life -= 0.12;
+      if (bm.life <= 0) { state.beams.splice(b, 1); continue; }
+      ctx.globalAlpha = Math.max(0, bm.life);
+      ctx.strokeStyle = bm.color || '#38bdf8';
+      ctx.lineWidth = bm.width || 2.2;
+      ctx.beginPath();
+      ctx.moveTo(bm.x1, bm.y1);
+      ctx.lineTo(bm.x2, bm.y2);
+      ctx.stroke();
+    }
+
     ctx.globalAlpha = 1;
     ctx.font = '900 10px system-ui, sans-serif';
     ctx.textAlign = 'center';
@@ -480,7 +592,7 @@
   }
 
   // ============================================================================
-  // 1. DETROIT '313: OPTION 1 WOODWARD (LAP 1) + FREEWAY CHAPTER 2 (LAP 2+)
+  // 1. DETROIT '313: DROIDS, MONSTER TRUCKS, BIKE BLOCK-LOOP & AMBASSADOR BRIDGE
   // ============================================================================
 
   function checkCarBlowUpAndMotorcyclePickup(now) {
@@ -516,8 +628,222 @@
     }
   }
 
+  function updateRoadHazards(width, height, isSideScroll, isFreeway, now) {
+    const interval = isFreeway ? 2600 : 3400;
+    if (now - state.lastHazardSpawnAt > interval && (state.droids.length + state.monsterTrucks.length) < 3) {
+      state.lastHazardSpawnAt = now;
+      const laneCols = [0.28, 0.50, 0.72];
+      const colRatio = laneCols[Math.floor(Math.random() * laneCols.length)];
+      const ssLanes = CONFIG.detroit.sideScrollLanes;
+      const rowRatio = ssLanes[Math.floor(Math.random() * ssLanes.length)];
+
+      if (Math.random() < 0.55) {
+        state.droids.push({
+          x: isSideScroll ? width + 18 : width * colRatio,
+          y: isSideScroll ? height * rowRatio : 16,
+          vx: isSideScroll ? -(isFreeway ? 3.2 : 2.3) : (Math.random() - 0.5) * 1.1,
+          vy: isSideScroll ? Math.sin(now * 0.005) * 0.6 : (isFreeway ? 2.8 : 2.1),
+          phase: Math.random() * Math.PI * 2
+        });
+      } else {
+        state.monsterTrucks.push({
+          x: isSideScroll ? width + 24 : width * colRatio,
+          y: isSideScroll ? height * rowRatio : 10,
+          vx: isSideScroll ? -(isFreeway ? 2.2 : 1.6) : 0,
+          vy: isSideScroll ? 0 : (isFreeway ? 1.9 : 1.4),
+          hp: isFreeway ? 3 : 2
+        });
+      }
+    }
+
+    for (let d = state.droids.length - 1; d >= 0; d--) {
+      const dr = state.droids[d];
+      dr.phase += 0.12;
+      dr.x += dr.vx;
+      dr.y += dr.vy + (isSideScroll ? Math.sin(dr.phase) * 0.65 : 0);
+      if (dr.x < -24 || dr.x > width + 24 || dr.y < -24 || dr.y > height + 24) {
+        state.droids.splice(d, 1);
+      }
+    }
+
+    for (let t = state.monsterTrucks.length - 1; t >= 0; t--) {
+      const mt = state.monsterTrucks[t];
+      mt.x += mt.vx;
+      mt.y += mt.vy;
+      if (mt.x < -36 || mt.x > width + 36 || mt.y < -36 || mt.y > height + 36) {
+        state.monsterTrucks.splice(t, 1);
+      }
+    }
+  }
+
+  function drawRoadHazards(ctx, isSideScroll) {
+    ctx.save();
+    // Flying Syndicate Droids
+    state.droids.forEach(function (dr) {
+      ctx.fillStyle = 'rgba(239, 68, 68, 0.25)';
+      ctx.beginPath();
+      ctx.ellipse(dr.x, dr.y + 10, 10, 4, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#1e293b';
+      ctx.strokeStyle = '#f87171';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(dr.x, dr.y, 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.arc(dr.x, dr.y, 3, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    // Big Monster Trucks (shoot to clear lane)
+    state.monsterTrucks.forEach(function (mt) {
+      const w = isSideScroll ? 38 : 30;
+      const h = isSideScroll ? 22 : 34;
+
+      // Chunky monster tires
+      ctx.fillStyle = '#090d16';
+      if (isSideScroll) {
+        ctx.fillRect(mt.x - w * 0.35, mt.y + h * 0.25, 10, 7);
+        ctx.fillRect(mt.x + w * 0.12, mt.y + h * 0.25, 10, 7);
+      } else {
+        ctx.fillRect(mt.x - w * 0.52, mt.y - h * 0.30, 6, 10);
+        ctx.fillRect(mt.x + w * 0.28, mt.y - h * 0.30, 6, 10);
+        ctx.fillRect(mt.x - w * 0.52, mt.y + h * 0.12, 6, 10);
+        ctx.fillRect(mt.x + w * 0.28, mt.y + h * 0.12, 6, 10);
+      }
+
+      // Armored truck body
+      ctx.fillStyle = '#450a0a';
+      ctx.strokeStyle = '#f97316';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.roundRect(mt.x - w * 0.42, mt.y - h * 0.42, w * 0.84, h * 0.84, 5);
+      ctx.fill();
+      ctx.stroke();
+
+      // Tiny HP pips above truck
+      for (let p = 0; p < mt.hp; p++) {
+        ctx.fillStyle = '#fde047';
+        ctx.fillRect(mt.x - 8 + p * 6, mt.y - h * 0.56, 4, 3);
+      }
+    });
+    ctx.restore();
+  }
+
+  // Motorcycle sidekick: shoots beams, speeds ahead out of view at supersonic speed,
+  // then loops back from behind to flank Marcus Prime.
+  function updateAndDrawBikeSidekick(ctx, width, height, carX, carY, isSideScroll, now) {
+    const bk = state.bikeSidekick;
+    if (!bk || !ctx) return;
+
+    const elapsed = now - bk.phaseStartedAt;
+    if (bk.phase === 'scout') {
+      const targetX = isSideScroll ? Math.min(width - 54, carX + 58) : Math.max(44, carX - 48);
+      const targetY = isSideScroll ? Math.max(height * 0.34, carY - 26) : Math.max(44, carY - 28);
+      bk.x += (targetX - bk.x) * 0.12;
+      bk.y += (targetY - bk.y) * 0.12;
+
+      if (now - state.lastBikeShotAt > 1550 && (state.droids.length > 0 || state.monsterTrucks.length > 0)) {
+        state.lastBikeShotAt = now;
+        state.beams.push({
+          x1: bk.x,
+          y1: bk.y,
+          x2: isSideScroll ? Math.min(width - 12, bk.x + 95) : bk.x,
+          y2: isSideScroll ? bk.y : Math.max(18, bk.y - 95),
+          color: '#7dd3fc',
+          life: 1,
+          width: 1.8
+        });
+      }
+
+      if (elapsed > 5200) {
+        bk.phase = 'sprint_out';
+        bk.phaseStartedAt = now;
+        addPopup(bk.x, bk.y - 12, '⚡ SUPERSONIC SPRINT!', '#7dd3fc');
+      }
+    } else if (bk.phase === 'sprint_out') {
+      if (isSideScroll) bk.x += 12;
+      else bk.y -= 11;
+
+      // Supersonic trail
+      ctx.save();
+      ctx.strokeStyle = 'rgba(125, 211, 252, 0.65)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      if (isSideScroll) {
+        ctx.moveTo(bk.x, bk.y);
+        ctx.lineTo(bk.x - 42, bk.y);
+      } else {
+        ctx.moveTo(bk.x, bk.y);
+        ctx.lineTo(bk.x, bk.y + 42);
+      }
+      ctx.stroke();
+      ctx.restore();
+
+      if (bk.x > width + 36 || bk.y < -36) {
+        bk.phase = 'away';
+        bk.phaseStartedAt = now;
+      }
+    } else if (bk.phase === 'away') {
+      if (elapsed > 1500) {
+        bk.phase = 'flank_back';
+        bk.phaseStartedAt = now;
+        bk.x = isSideScroll ? 18 : Math.min(width - 44, carX + 46);
+        bk.y = isSideScroll ? Math.min(height * 0.84, carY + 28) : height + 24;
+        bk.sweepBeamUntil = now + 500;
+        addPopup(isSideScroll ? 64 : bk.x, isSideScroll ? bk.y - 12 : height - 24, '🏍 BACK FROM THE BLOCK!', '#fde047');
+      }
+      return;
+    } else if (bk.phase === 'flank_back') {
+      const flankX = isSideScroll ? Math.max(48, carX - 44) : Math.min(width - 44, carX + 46);
+      const flankY = isSideScroll ? Math.min(height * 0.84, carY + 26) : Math.min(height - 34, carY + 14);
+      bk.x += (flankX - bk.x) * 0.14;
+      bk.y += (flankY - bk.y) * 0.14;
+
+      if (now < bk.sweepBeamUntil && Math.random() < 0.35) {
+        state.beams.push({
+          x1: bk.x,
+          y1: bk.y,
+          x2: isSideScroll ? bk.x + 85 : bk.x,
+          y2: isSideScroll ? bk.y : Math.max(24, bk.y - 85),
+          color: '#fde047',
+          life: 1,
+          width: 2.0
+        });
+      }
+
+      if (elapsed > 1400) {
+        bk.phase = 'scout';
+        bk.phaseStartedAt = now;
+      }
+    }
+
+    const bikeSprite = state.sprites.marcusCycleHelix;
+    ctx.save();
+    if (bikeSprite && bikeSprite.complete && bikeSprite.naturalWidth > 0 && !bikeSprite._rflFailed) {
+      ctx.drawImage(bikeSprite, bk.x - 16, bk.y - 16, 32, 32);
+    } else {
+      ctx.fillStyle = '#0f172a';
+      ctx.strokeStyle = '#7dd3fc';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.roundRect(bk.x - 14, bk.y - 8, 28, 16, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.arc(bk.x, bk.y, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
   // Option 1 (Lap 1): Slim sidewalk curbs + warm-lit Detroit storefronts & streetlamps
-  // kept strictly on the outer edges (~8% each side) so the 3 lanes stay wide & crisp.
   function renderWoodwardOption1Edges(ctx, width, height, scrollPx) {
     const curbW = Math.max(16, Math.min(26, Math.round(width * 0.08)));
     const blockH = 54;
@@ -525,13 +851,10 @@
     const step = blockH + gap;
 
     ctx.save();
-
-    // Outer sidewalk strips
     ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
     ctx.fillRect(0, 0, curbW, height);
     ctx.fillRect(width - curbW, 0, curbW, height);
 
-    // Low-profile Detroit storefronts & warm window glow along outer edge
     for (let y = -step + (scrollPx % step); y < height + step; y += step) {
       const idx = Math.floor((y + scrollPx) / step);
       const warmGlow = idx % 2 === 0 ? 'rgba(251, 191, 36, 0.45)' : 'rgba(56, 189, 248, 0.35)';
@@ -546,7 +869,6 @@
         ctx.fillRect(sx + 5, y + 36, Math.max(4, curbW - 10), 5);
       });
 
-      // Streetlamp warm light pool on outer curb lip
       ctx.fillStyle = 'rgba(253, 224, 71, 0.16)';
       ctx.beginPath();
       ctx.arc(curbW, y + blockH * 0.5, 11, 0, Math.PI * 2);
@@ -554,7 +876,6 @@
       ctx.fill();
     }
 
-    // Crisp curb border lines framing the road
     ctx.strokeStyle = 'rgba(148, 163, 184, 0.65)';
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -563,70 +884,169 @@
     ctx.moveTo(width - curbW, 0);
     ctx.lineTo(width - curbW, height);
     ctx.stroke();
-
     ctx.restore();
   }
 
-  // Chapter 2 Freeway (Lap 2+): Highway barriers, amber reflectors, speed streaks & badge
-  function renderFreewayChapter2Layer(ctx, width, height, scrollPx, lapNum, now) {
-    const railW = Math.max(12, Math.min(20, Math.round(width * 0.06)));
+  // Side-Scrolling Freeway + Ambassador Bridge (Lap 2+ or forced ON)
+  function renderSideScrollFreewayStage(ctx, width, height, scrollPx, lapNum, now) {
+    const horizonY = Math.round(height * CONFIG.detroit.bridgeHorizonRatio);
+    const roadTopY = Math.round(height * CONFIG.detroit.bridgeRoadTopRatio);
+    const roadBotY = Math.round(height * CONFIG.detroit.bridgeRoadBotRatio);
+    const roadH = Math.max(54, roadBotY - roadTopY);
+    const waterTopY = roadBotY + 2;
+    const waterH = Math.max(12, height - waterTopY);
     const isTurbo = now < state.turboUntil;
-    const streakStep = 44;
+    const speed = isTurbo ? 14 : 6.5;
+    const hScroll = (scrollPx * speed * 0.35) % 96;
 
     ctx.save();
 
-    // Express shoulder & concrete jersey barrier edges
-    ctx.fillStyle = 'rgba(10, 16, 30, 0.85)';
-    ctx.fillRect(0, 0, railW, height);
-    ctx.fillRect(width - railW, 0, railW, height);
+    // Twilight sky & Detroit Renaissance Center silhouette along horizon
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, roadTopY);
+    skyGrad.addColorStop(0, '#070d1f');
+    skyGrad.addColorStop(0.65, '#13213f');
+    skyGrad.addColorStop(1, '#1e293b');
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(0, 0, width, roadTopY);
 
-    ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
+    // Distant Detroit skyline / RenCen towers
+    const skylineX = width * 0.62 - (hScroll * 0.25);
+    ctx.fillStyle = 'rgba(30, 41, 59, 0.78)';
+    ctx.fillRect(skylineX, horizonY - 14, 10, 26);
+    ctx.fillRect(skylineX + 13, horizonY - 22, 12, 34);
+    ctx.fillRect(skylineX + 28, horizonY - 16, 10, 28);
+
+    // Twin Ambassador Bridge suspension towers & sweeping main cables
+    const towerSpacing = 170;
+    for (let tx = -towerSpacing - (hScroll % towerSpacing); tx < width + towerSpacing; tx += towerSpacing) {
+      const towerTop = Math.max(12, horizonY - 28);
+      ctx.fillStyle = '#1e293b';
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 1.4;
+      ctx.fillRect(tx, towerTop, 8, roadTopY - towerTop);
+      ctx.strokeRect(tx, towerTop, 8, roadTopY - towerTop);
+      ctx.fillRect(tx + 22, towerTop, 8, roadTopY - towerTop);
+      ctx.strokeRect(tx + 22, towerTop, 8, roadTopY - towerTop);
+
+      // Sweeping main cable arc
+      ctx.strokeStyle = 'rgba(125, 211, 252, 0.42)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(tx - 58, roadTopY);
+      ctx.quadraticCurveTo(tx + 15, towerTop + 6, tx + 88, roadTopY);
+      ctx.stroke();
+
+      // Vertical suspender cables
+      ctx.strokeStyle = 'rgba(125, 211, 252, 0.18)';
+      ctx.lineWidth = 1;
+      for (let cx = tx - 36; cx <= tx + 66; cx += 14) {
+        ctx.beginPath();
+        ctx.moveTo(cx, roadTopY);
+        ctx.lineTo(cx, towerTop + 14);
+        ctx.stroke();
+      }
+    }
+
+    // Bridge roadway deck
+    const roadGrad = ctx.createLinearGradient(0, roadTopY, 0, roadBotY);
+    roadGrad.addColorStop(0, '#111827');
+    roadGrad.addColorStop(0.5, '#1e293b');
+    roadGrad.addColorStop(1, '#0f172a');
+    ctx.fillStyle = roadGrad;
+    ctx.fillRect(0, roadTopY, width, roadH);
+
+    // Top bridge rail & bottom deck curb with amber reflectors
+    ctx.strokeStyle = '#38bdf8';
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(railW, 0);
-    ctx.lineTo(railW, height);
-    ctx.moveTo(width - railW, 0);
-    ctx.lineTo(width - railW, height);
+    ctx.moveTo(0, roadTopY);
+    ctx.lineTo(width, roadTopY);
+    ctx.moveTo(0, roadBotY);
+    ctx.lineTo(width, roadBotY);
     ctx.stroke();
 
-    // Amber highway reflector studs scrolling along barrier
-    for (let y = -streakStep + (scrollPx % streakStep); y < height + streakStep; y += streakStep) {
-      ctx.fillStyle = isTurbo ? '#fde047' : '#f59e0b';
-      ctx.fillRect(railW - 5, y + 6, 3, 10);
-      ctx.fillRect(width - railW + 2, y + 20, 3, 10);
-
-      // Subtle high-speed shoulder lines
-      ctx.strokeStyle = isTurbo ? 'rgba(253, 224, 71, 0.28)' : 'rgba(125, 211, 252, 0.14)';
+    const lanes = CONFIG.detroit.sideScrollLanes;
+    for (let i = 1; i < lanes.length; i++) {
+      const ly = Math.round(height * lanes[i]);
+      if (ly >= roadBotY - 4) continue;
+      ctx.strokeStyle = 'rgba(250, 204, 21, 0.55)';
       ctx.lineWidth = 1.5;
+      ctx.setLineDash([18, 14]);
+      ctx.lineDashOffset = hScroll;
       ctx.beginPath();
-      ctx.moveTo(railW + 8, y);
-      ctx.lineTo(railW + 8, y + 18);
-      ctx.moveTo(width - railW - 8, y + 14);
-      ctx.lineTo(width - railW - 8, y + 32);
+      ctx.moveTo(0, ly);
+      ctx.lineTo(width, ly);
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+
+    // Deep blue Detroit River water beneath the bridge deck
+    const waterGrad = ctx.createLinearGradient(0, waterTopY, 0, height);
+    waterGrad.addColorStop(0, '#07294a');
+    waterGrad.addColorStop(1, '#031224');
+    ctx.fillStyle = waterGrad;
+    ctx.fillRect(0, waterTopY, width, waterH);
+
+    ctx.strokeStyle = 'rgba(125, 211, 252, 0.30)';
+    ctx.lineWidth = 1.2;
+    for (let wIdx = 0; wIdx < 6; wIdx++) {
+      const wx = width - (((hScroll * 1.4 + wIdx * 68) % (width + 40)) - 20);
+      const wy = waterTopY + 5 + ((wIdx * 7) % Math.max(8, waterH - 6));
+      ctx.beginPath();
+      ctx.moveTo(wx, wy);
+      ctx.lineTo(wx + 16, wy);
       ctx.stroke();
     }
 
-    // Compact Chapter 2 Freeway pill in top-left corner
-    ctx.fillStyle = 'rgba(9, 13, 22, 0.84)';
-    ctx.strokeStyle = 'rgba(251, 191, 36, 0.65)';
-    ctx.lineWidth = 1;
+    // Side-scrolling Marcus Prime '313 Interceptor in active lane
+    const carX = Math.round(width * 0.22);
+    const carY = Math.round(height * state.sideScrollLaneYRatio);
+    state.currentCarX = carX;
+    state.currentCarY = carY;
+
+    const glow = TIER_UNDERGLOW[getSectorTier('detroit')] || TIER_UNDERGLOW[1];
+    ctx.fillStyle = glow.core;
     ctx.beginPath();
-    ctx.roundRect(railW + 6, 8, 128, 17, 5);
+    ctx.ellipse(carX, carY + 8, 28, 9, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    const rigSprite = state.preferredRig === 'cycle' ? state.sprites.marcusCycleHelix : state.sprites.marcusCarHelix;
+    if (rigSprite && rigSprite.complete && rigSprite.naturalWidth > 0 && !rigSprite._rflFailed) {
+      ctx.save();
+      ctx.translate(carX, carY);
+      ctx.rotate(Math.PI * 0.5);
+      ctx.drawImage(rigSprite, -24, -32, 48, 64);
+      ctx.restore();
+    } else {
+      ctx.fillStyle = '#0f172a';
+      ctx.strokeStyle = glow.ring;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(carX - 26, carY - 12, 52, 24, 7);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // Top-left Ambassador Bridge / Freeway Ch.2 pill
+    ctx.fillStyle = 'rgba(9, 13, 22, 0.86)';
+    ctx.strokeStyle = '#fbbf24';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.roundRect(10, 8, 178, 18, 6);
     ctx.fill();
     ctx.stroke();
 
-    ctx.font = '800 8.5px system-ui, sans-serif';
+    ctx.font = '900 8.5px system-ui, sans-serif';
     ctx.textAlign = 'left';
     ctx.fillStyle = '#fde047';
-    ctx.fillText('CH.2 FREEWAY • LAP ' + lapNum, railW + 12, 19.5);
+    ctx.fillText('AMBASSADOR BRIDGE CH.2 • LAP ' + lapNum, 16, 20);
 
     ctx.restore();
   }
 
   function renderDetroitLayer(ctx, width, height, playerRect, now, opts) {
     preloadCampaignSprites();
-    syncFleetButtonLabels(false);
-    unstickDetroitCountdownIfStalled(now);
+    ensureFreewayButton();
     if (now >= state.turboUntil) state.turboMultiplier = 1.0;
 
     if (typeof opts?.lap === 'number') state.detroitLap = Math.max(1, Math.min(CONFIG.detroit.totalLaps, opts.lap));
@@ -634,29 +1054,45 @@
     checkCarBlowUpAndMotorcyclePickup(now);
 
     const isTurbo = now < state.turboUntil;
-    state.roadScrollPx = (state.roadScrollPx + (isTurbo ? 11 : 4.5)) % 128;
+    state.roadScrollPx = (state.roadScrollPx + (isTurbo ? 12 : 5)) % 256;
 
-    const isFreewayCh2 = Boolean(opts && opts.freewayChapter2) || state.detroitLap >= CONFIG.detroit.freewayStartLap;
-    state.perspective = getDetroitStageMode(state.detroitLap);
+    const isFreewayCh2 = Boolean(opts && opts.freewayChapter2) || isFreewayChapter2Active();
+    state.perspective = isFreewayCh2 ? 'side-scroll' : 'top-down';
+    syncFleetButtonLabels(state.perspective === 'side-scroll');
+    syncFreewayButtonLabel();
+
+    updateRoadHazards(width, height, state.perspective === 'side-scroll', isFreewayCh2, now);
 
     if (ctx) {
+      ctx.save();
+      if (now < state.shakeUntil) {
+        const dx = (Math.random() - 0.5) * state.shakeMag * 2;
+        const dy = (Math.random() - 0.5) * state.shakeMag * 2;
+        ctx.translate(dx, dy);
+      }
+
       if (isFreewayCh2) {
         if (state.lastAnnouncedFreewayLap !== state.detroitLap) {
           state.lastAnnouncedFreewayLap = state.detroitLap;
           announceWalkieDispatch(
-            "Marcus Prime (313): 'Chapter 2 Freeway active on Lap " +
+            "Marcus Prime (313): 'Crossing the Ambassador Bridge on Lap " +
               state.detroitLap +
-              "—expressway barriers locked, watch the pursuit lanes!'"
+              "—blast monster trucks and flying droids to clear lanes!'"
           );
         }
-        renderFreewayChapter2Layer(ctx, width, height, state.roadScrollPx, state.detroitLap, now);
+        renderSideScrollFreewayStage(ctx, width, height, state.roadScrollPx, state.detroitLap, now);
       } else {
         renderWoodwardOption1Edges(ctx, width, height, state.roadScrollPx);
       }
 
-      if (state.popups.length || state.sparks.length || state.smokePuffs.length) {
-        stepAndDrawEffects(ctx);
-      }
+      drawRoadHazards(ctx, state.perspective === 'side-scroll');
+
+      const anchorX = state.currentCarX || ((playerRect && typeof playerRect.x === 'number') ? playerRect.x + (playerRect.w || 36) * 0.5 : width * 0.5);
+      const anchorY = state.currentCarY || ((playerRect && typeof playerRect.y === 'number') ? playerRect.y + (playerRect.h || 36) * 0.5 : height * 0.72);
+      updateAndDrawBikeSidekick(ctx, width, height, anchorX, anchorY, state.perspective === 'side-scroll', now);
+
+      stepAndDrawEffects(ctx);
+      ctx.restore();
     }
   }
 
@@ -997,7 +1433,10 @@
       if (ev.key === 'v' || ev.key === 'V') { togglePreferredRig(); return; }
       if (ev.key === 'm' || ev.key === 'M') { toggleNightCruiseRadio(); return; }
 
-      if (state.activeSector === 'wakan') {
+      if (state.activeSector === 'detroit' && state.perspective === 'side-scroll') {
+        if (ev.key === 'ArrowUp' || ev.key === 'w' || ev.key === 'W') stepSideScrollLane(-1);
+        else if (ev.key === 'ArrowDown' || ev.key === 's' || ev.key === 'S') stepSideScrollLane(1);
+      } else if (state.activeSector === 'wakan') {
         if (ev.key === 'e' || ev.key === 'E' || ev.key === ' ') equalizeWakanHullPressure('STORM BALLAST EQUALIZED +150');
       } else if (state.activeSector === 'fleet') {
         if (state.perspective === 'side-scroll') {
@@ -1033,6 +1472,7 @@
     }, true);
 
     document.addEventListener('click', function (ev) {
+      const now = Date.now();
       state.countdownStallSince = 0;
       const btn = ev.target && ev.target.closest ? ev.target.closest('button,[role="button"],.btn') : null;
       if (!btn) return;
@@ -1042,13 +1482,16 @@
       if (lbl.indexOf('cruise') !== -1 || lbl.indexOf('radio') !== -1) toggleNightCruiseRadio();
 
       if (state.activeSector === 'detroit') {
+        if (state.perspective === 'side-scroll') {
+          if (lbl.indexOf('steer left') !== -1) stepSideScrollLane(-1);
+          else if (lbl.indexOf('steer right') !== -1) stepSideScrollLane(1);
+        }
         if (lbl.indexOf('turbo') !== -1 || lbl.indexOf('boost') !== -1) triggerTurboBoost(1800);
         if (lbl.indexOf('shockwave') !== -1 || lbl.indexOf('shield') !== -1 || lbl.indexOf('dome') !== -1) {
           activateKineticDome(5000);
         }
         if (lbl.indexOf('beam') !== -1 || lbl.indexOf('seeker') !== -1 || lbl.indexOf('fire') !== -1 || lbl.indexOf('volt') !== -1) {
-          state.playerShotUntil = Math.max(state.playerShotUntil, Date.now() + 900);
-          state.threatsActive = true;
+          fireVolleyAtRoadThreats(now);
         }
       }
 
@@ -1068,11 +1511,11 @@
         }
         if (lbl.indexOf('3-ship surge') !== -1 || lbl.indexOf('companion surge') !== -1 || lbl.indexOf('trinity surge') !== -1 || lbl.indexOf('matriarch') !== -1) {
           state.trinityBeamIsSurge = true;
-          state.trinityBeamUntil = Date.now() + 3800;
+          state.trinityBeamUntil = now + 3800;
           state.lastFleetHitAt = 0;
         } else if (lbl.indexOf('fire weapons') !== -1) {
           state.trinityBeamIsSurge = false;
-          state.trinityBeamUntil = Date.now() + 2800;
+          state.trinityBeamUntil = now + 2800;
           state.lastFleetHitAt = 0;
         }
       }
@@ -1117,7 +1560,7 @@
   }
 
   window.RFLCampaigns = {
-    version: '2.47',
+    version: '2.50',
     config: CONFIG,
     state,
     updateAndRender,
@@ -1129,6 +1572,7 @@
     setFleetSideLane,
     stepFleetSideLane,
     togglePreferredRig,
+    toggleFreewayMode,
     toggleNightCruiseRadio,
     triggerWomenTrinitySurge: function (ms) {
       state.trinityBeamIsSurge = true;
@@ -1143,11 +1587,15 @@
       state.sparks = [];
       state.smokePuffs = [];
       state.syndicateCars = [];
+      state.droids = [];
+      state.monsterTrucks = [];
+      state.beams = [];
       state.hullPressure = 50;
       state.threatsActive = false;
       state.rearDetonationActive = false;
       state.crippledFlagship = null;
       state.countdownStallSince = 0;
+      syncFreewayButtonLabel();
     }
   };
 
