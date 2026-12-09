@@ -1,7 +1,7 @@
 /**
- * rfl-vanguard-campaigns.js (v2.58 - Self-contained Fleet Trinity Surge beam
- * from middle ship with no lion, weakened Chrono-Lock + falling sparks, larger
- * Marcus Prime car/bike/Zokito sprites, and rotating distinct Wakan bosses)
+ * rfl-vanguard-campaigns.js (v2.59 - Star Trek slow-to-fast Transwarp portal
+ * into Chrono-Lock side-scroller, alternating 3-pass Amina & Zokito aerial
+ * maneuvers, middle-ship Trinity Prime beam with no lion, and crippled fall)
  */
 (function () {
   'use strict';
@@ -77,7 +77,9 @@
       beamSurgeDmg: 680,
       chronolockMultiplier: 2.35,
       chronolockPowerScale: 0.65,
-      fallTriggerMs: 750
+      chronolockMaxHp: 2400,
+      fallTriggerMs: 750,
+      transwarpDurationMs: 1650
     }
   };
 
@@ -88,6 +90,7 @@
   }
 
   function getFleetStageMode(indexOrCycle) {
+    if (state.fleetSideScrollForced) return 'side-scroll';
     const idx = Math.max(1, Number(indexOrCycle || 1));
     return idx % 2 === 0 ? 'side-scroll' : 'top-down';
   }
@@ -193,8 +196,12 @@
     fleetEnemyIndex: 1,
     lastFleetStageNum: 1,
     activeBossName: 'Chrono Lock',
+    fleetSideScrollForced: false,
+    transwarpStartedAt: 0,
     transwarpUntil: 0,
     transwarpTargetMode: 'side-scroll',
+    warpStars: [],
+    fleetStars: [],
     fleetBankOffsetPx: 0,
     fleetSideLaneIdx: 1,
     fleetSideLaneYRatio: 0.42,
@@ -204,6 +211,30 @@
     lastFleetFrameAt: 0,
     fleetSurgeAccumMs: 0,
     crippledFlagship: null,
+
+    // Chrono-Lock side-scroller boss state
+    chronoBoss: {
+      active: false,
+      hp: 2400,
+      maxHp: 2400,
+      xRatio: 0.78,
+      yRatio: 0.44,
+      phase: 0,
+      lastBoltAt: 0,
+      bolts: []
+    },
+
+    // Alternating 3-pass Sister-Cousin Aerial Triad (Amina Zazzau & Zokito)
+    wingmanAerial: {
+      active: false,
+      startedAt: 0,
+      durationMs: 2400,
+      maneuverIndex: 0,
+      nextManeuverIndex: 0,
+      volleyFired: false,
+      aminaTrail: [],
+      zokitoTrail: []
+    },
 
     domeUntil: 0,
     popups: [],
@@ -250,7 +281,7 @@
     const byId = document.getElementById('spaceCanvas') || document.getElementById('fleetCanvas');
     if (byId) return byId;
     const bodyText = (document.body && document.body.innerText) || '';
-    if (!/ORBITAL RELAY STATION|VANGUARD FLEET|3-SHIP SURGE/i.test(bodyText)) return null;
+    if (!/ORBITAL RELAY STATION|VANGUARD FLEET|3-SHIP SURGE|TRANSWARP/i.test(bodyText)) return null;
     const canvases = Array.from(document.querySelectorAll('canvas'));
     return canvases.find(function (c) {
       const r = c.getBoundingClientRect();
@@ -271,6 +302,19 @@
   }
 
   function findNearestTarget(x, y, isSide) {
+    if (state.activeSector === 'fleet' && state.chronoBoss.active && state.chronoBoss.hp > 0) {
+      const c = getActiveFleetCanvas();
+      const cw = (c && c.width) || 360;
+      const ch = (c && c.height) || 260;
+      return {
+        kind: 'chronoBoss',
+        ref: {
+          x: cw * state.chronoBoss.xRatio,
+          y: ch * state.chronoBoss.yRatio
+        }
+      };
+    }
+
     let best = null;
     let bestDist = Infinity;
     state.monsterTrucks.forEach(function (mt) {
@@ -303,8 +347,8 @@
       state.missiles.push({
         x: sx,
         y: sy,
-        vx: isSide ? 6.8 : spread * 0.14,
-        vy: isSide ? spread * 0.14 : -6.8,
+        vx: isSide ? 7.2 : spread * 0.14,
+        vy: isSide ? spread * 0.14 : -7.2,
         target: target,
         trail: [],
         life: 1.0,
@@ -435,6 +479,76 @@
     syncFreewayButtonLabel();
   }
 
+  // --- TRANSWARP PORTAL BUTTON & STAR-TREK WARP JUMP ---
+  function syncTranswarpButtonLabel() {
+    const btn = document.getElementById('rfl-fleet-transwarp-btn');
+    if (!btn) return;
+    const inSide = state.fleetSideScrollForced || state.perspective === 'side-scroll';
+    btn.textContent = inSide ? '🌀 CHRONO-LOCK DOGFIGHT: ON' : '🌀 TRANSWARP → CHRONO-LOCK';
+    btn.style.background = inSide ? '#7c3aed' : '#0f172a';
+    btn.style.color = inSide ? '#fde047' : '#38bdf8';
+  }
+
+  function triggerTranswarpJump(forceToSideScroll) {
+    const now = Date.now();
+    state.activeSector = 'fleet';
+    const nextSide = typeof forceToSideScroll === 'boolean'
+      ? forceToSideScroll
+      : !(state.fleetSideScrollForced || state.perspective === 'side-scroll');
+
+    state.fleetSideScrollForced = nextSide;
+    state.transwarpTargetMode = nextSide ? 'side-scroll' : 'top-down';
+    state.transwarpStartedAt = now;
+    state.transwarpUntil = now + CONFIG.fleet.transwarpDurationMs;
+    state.crippledFlagship = null;
+
+    if (nextSide) {
+      state.chronoBoss.active = true;
+      state.chronoBoss.maxHp = CONFIG.fleet.chronolockMaxHp;
+      state.chronoBoss.hp = CONFIG.fleet.chronolockMaxHp;
+      state.chronoBoss.xRatio = 0.78;
+      state.chronoBoss.yRatio = 0.44;
+      state.chronoBoss.bolts = [];
+      announceWalkieDispatch("Amina Zazzau (Orbit): 'Engaging Transwarp! Locking onto Chrono-Lock's sector—prepare for side-scroll intercept!'");
+    } else {
+      state.chronoBoss.active = false;
+      announceWalkieDispatch("Zokito (Orbit): 'Warping back to Orbital Relay Station perimeter!'");
+    }
+
+    syncTranswarpButtonLabel();
+    syncFleetButtonLabels(nextSide);
+  }
+
+  function ensureFleetTranswarpButton() {
+    if (document.getElementById('rfl-fleet-transwarp-btn')) {
+      syncTranswarpButtonLabel();
+      return;
+    }
+    const fleetCanvas = getActiveFleetCanvas();
+    if (!fleetCanvas || !fleetCanvas.parentElement) return;
+    const bar = document.createElement('div');
+    bar.id = 'rfl-fleet-transwarp-bar';
+    bar.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:6px;margin:4px 0 4px';
+
+    const triadBtn = document.createElement('button');
+    triadBtn.id = 'rfl-fleet-triad-btn';
+    triadBtn.type = 'button';
+    triadBtn.textContent = '✈️ SISTER TRIAD RAID';
+    triadBtn.style.cssText = 'border:1px solid #fbbf24;background:#1e1b4b;color:#fde047;border-radius:7px;padding:4px 9px;font:800 9.5px/1.1 system-ui,sans-serif;cursor:pointer';
+    triadBtn.onclick = function () { triggerWingmanAerialTriad(Date.now()); };
+
+    const btn = document.createElement('button');
+    btn.id = 'rfl-fleet-transwarp-btn';
+    btn.type = 'button';
+    btn.style.cssText = 'border:1px solid #38bdf8;border-radius:7px;padding:4px 9px;font:800 9.5px/1.1 system-ui,sans-serif;cursor:pointer';
+    btn.onclick = function () { triggerTranswarpJump(); };
+
+    bar.appendChild(triadBtn);
+    bar.appendChild(btn);
+    fleetCanvas.parentElement.insertBefore(bar, fleetCanvas);
+    syncTranswarpButtonLabel();
+  }
+
   function toggleNightCruiseRadio() {
     state.nightCruiseMode = !state.nightCruiseMode;
     if (state.nightCruiseMode) {
@@ -505,10 +619,10 @@
       const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
       let node;
       while ((node = walker.nextNode())) {
-        const m = (node.nodeValue || '').match(/Hull:\s*(\d+)%/i);
+        const m = (node.nodeValue || '').match(/(?:Hull|Ship):\s*(\d+)%/i);
         if (m) {
           const next = Math.min(100, parseInt(m[1], 10) + healPct);
-          node.nodeValue = node.nodeValue.replace(/Hull:\s*\d+%/i, 'Hull: ' + next + '%');
+          node.nodeValue = node.nodeValue.replace(/(Hull|Ship):\s*\d+%/i, '$1: ' + next + '%');
           state.lastHullValue = next;
           break;
         }
@@ -522,10 +636,10 @@
       const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
       let node;
       while ((node = walker.nextNode())) {
-        const m = (node.nodeValue || '').match(/Hull:\s*(\d+)%/i);
+        const m = (node.nodeValue || '').match(/(?:Hull|Ship):\s*(\d+)%/i);
         if (m) {
           const next = Math.max(5, parseInt(m[1], 10) - dmgPct);
-          node.nodeValue = node.nodeValue.replace(/Hull:\s*\d+%/i, 'Hull: ' + next + '%');
+          node.nodeValue = node.nodeValue.replace(/(Hull|Ship):\s*\d+%/i, '$1: ' + next + '%');
           state.lastHullValue = next;
           break;
         }
@@ -558,7 +672,8 @@
             el.textContent.indexOf('SOS Relay & Intercom') !== -1 ||
             el.textContent.indexOf('Marcus Prime (313):') !== -1 ||
             el.textContent.indexOf('Wakan (Trench):') !== -1 ||
-            el.textContent.indexOf('Amina Zazzau') !== -1)
+            el.textContent.indexOf('Amina Zazzau') !== -1 ||
+            el.textContent.indexOf('Zokito (Orbit):') !== -1)
         ) {
           el.textContent = text;
           break;
@@ -603,6 +718,11 @@
         continue;
       }
 
+      if (m.target && m.target.kind === 'chronoBoss' && state.chronoBoss.active) {
+        m.target.ref.x = width * state.chronoBoss.xRatio;
+        m.target.ref.y = height * state.chronoBoss.yRatio;
+      }
+
       const tgt = m.target && m.target.ref;
       if (tgt && typeof tgt.x === 'number' && typeof tgt.y === 'number') {
         const dx = tgt.x - m.x;
@@ -612,7 +732,7 @@
           m.vx += (dx / dist) * 0.55;
           m.vy += (dy / dist) * 0.55;
           const spd = Math.hypot(m.vx, m.vy);
-          if (spd > 7.5) { m.vx = (m.vx / spd) * 7.5; m.vy = (m.vy / spd) * 7.5; }
+          if (spd > 7.8) { m.vx = (m.vx / spd) * 7.8; m.vy = (m.vy / spd) * 7.8; }
         }
       }
 
@@ -644,15 +764,30 @@
       ctx.restore();
 
       let detonated = false;
-      for (let d = state.droids.length - 1; d >= 0; d--) {
-        const dr = state.droids[d];
-        if (Math.hypot(dr.x - m.x, dr.y - m.y) < 22) {
-          addSparks(dr.x, dr.y, '#38bdf8', 10);
-          awardPoints(100, 5);
-          addPopup(dr.x, dr.y - 12, 'MISSILE HIT +100', '#7dd3fc');
-          state.droids.splice(d, 1);
+
+      if (state.activeSector === 'fleet' && state.chronoBoss.active && state.chronoBoss.hp > 0) {
+        const bx = width * state.chronoBoss.xRatio;
+        const by = height * state.chronoBoss.yRatio;
+        if (Math.hypot(bx - m.x, by - m.y) < 34) {
+          addSparks(m.x, m.y, '#38bdf8', 10);
+          applyRealFleetBossDamage(260, false, Date.now());
+          awardPoints(140, 7);
+          addPopup(bx, by - 22, 'TRIAD MISSILE +140', '#7dd3fc');
           detonated = true;
-          break;
+        }
+      }
+
+      if (!detonated) {
+        for (let d = state.droids.length - 1; d >= 0; d--) {
+          const dr = state.droids[d];
+          if (Math.hypot(dr.x - m.x, dr.y - m.y) < 22) {
+            addSparks(dr.x, dr.y, '#38bdf8', 10);
+            awardPoints(100, 5);
+            addPopup(dr.x, dr.y - 12, 'MISSILE HIT +100', '#7dd3fc');
+            state.droids.splice(d, 1);
+            detonated = true;
+            break;
+          }
         }
       }
 
@@ -881,7 +1016,6 @@
     ctx.restore();
   }
 
-  // Enlarged Zokito wing ship sprite (86x86)
   function drawZokitoFlanker(ctx, width, height, carX, carY, isSideScroll, now) {
     if (!ctx || !isSideScroll) return;
     const zokitoSprite = state.sprites.zokitoInterceptor;
@@ -918,7 +1052,6 @@
     ctx.restore();
   }
 
-  // Enlarged motorcycle sprite (88x88)
   function drawEnlargedBikeGraphic(ctx, x, y, isSideScroll, isHoloPhase) {
     const bikeSprite = state.sprites.marcusCycleHelix;
     const size = CONFIG.detroit.bikeSpriteSize;
@@ -1187,7 +1320,6 @@
     ctx.ellipse(carX, carY + 15, 52, 16, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Enlarged Marcus Prime Helix car / cycle (92x122)
     const cw = CONFIG.detroit.carSpriteW;
     const ch = CONFIG.detroit.carSpriteH;
     const rigSprite = state.preferredRig === 'cycle' ? state.sprites.marcusCycleHelix : state.sprites.marcusCarHelix;
@@ -1288,7 +1420,6 @@
     ctx.lineWidth = 2.2;
 
     if (boss.shape === 'hex_saboteur') {
-      // Hexagonal signal saboteur rig
       ctx.beginPath();
       ctx.moveTo(-w * 0.48, 0);
       ctx.lineTo(-w * 0.24, -h * 0.46);
@@ -1305,7 +1436,6 @@
       ctx.arc(0, 0, 8, 0, Math.PI * 2);
       ctx.stroke();
     } else if (boss.shape === 'saw_driller') {
-      // Jagged thermal drill leviathan
       ctx.beginPath();
       ctx.moveTo(-w * 0.54, 0);
       ctx.lineTo(-w * 0.20, -h * 0.48);
@@ -1321,7 +1451,6 @@
       ctx.fillStyle = boss.core || '#fde047';
       ctx.fillRect(-6, -5, 12, 10);
     } else {
-      // Twin-fin sonic dreadnought
       ctx.beginPath();
       ctx.moveTo(-w * 0.52, -h * 0.34);
       ctx.lineTo(w * 0.16, -h * 0.46);
@@ -1429,7 +1558,6 @@
       ctx.fillRect(0, 0, width, height);
     }
 
-    // Draw distinct rotating Syndicate boss silhouette in the upper trench
     drawWakanBossVariant(ctx, currentBoss, width * 0.74, Math.max(46, height * 0.24), now);
 
     state.wakanDrillRigs.forEach(function (rig, idx) {
@@ -1518,8 +1646,422 @@
     stepAndDrawEffects(ctx);
   }
 
+  // --- ALTERNATING 3-PASS SISTER-COUSIN AERIAL TRIAD (AMINA ZAZZAU & ZOKITO) ---
+  function triggerWingmanAerialTriad(now) {
+    const ts = now || Date.now();
+    const wa = state.wingmanAerial;
+    wa.maneuverIndex = wa.nextManeuverIndex % 3;
+    wa.nextManeuverIndex = (wa.maneuverIndex + 1) % 3;
+    wa.active = true;
+    wa.startedAt = ts;
+    wa.volleyFired = false;
+    wa.aminaTrail = [];
+    wa.zokitoTrail = [];
+
+    const names = [
+      'PASS 1: THUNDERBIRD CROSS-OVER & PINCER LOCK!',
+      'PASS 2: BARREL-ROLL HELIX & MISSILE BROADSIDE!',
+      'PASS 3: SLINGSHOT REAR-FLANK & DIVE-BOMB!'
+    ];
+    const quotes = [
+      "Amina Zazzau (Orbit): 'Thunderbird cross-over with Zokito—locking Chrono-Lock in a pincer!'",
+      "Zokito (Orbit): 'Double-helix barrel roll engaged—unloading micro-missiles across his bow!'",
+      "Amina & Zokito: 'High-low slingshot ambush—hitting Chrono-Lock from both blind spots!'"
+    ];
+    const c = getActiveFleetCanvas();
+    addPopup(((c && c.width) || 360) * 0.5, 48, '✈️ ' + names[wa.maneuverIndex], '#fde047');
+    announceWalkieDispatch(quotes[wa.maneuverIndex]);
+  }
+
+  function drawWingmanCraft(ctx, x, y, angleRad, size, spriteKey, primaryColor, trimColor) {
+    const spr = state.sprites[spriteKey];
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angleRad);
+    if (spr && spr.complete && spr.naturalWidth > 0 && !spr._rflFailed) {
+      ctx.rotate(Math.PI * 0.5);
+      ctx.drawImage(spr, -size * 0.5, -size * 0.5, size, size);
+    } else {
+      ctx.fillStyle = primaryColor;
+      ctx.strokeStyle = trimColor;
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.moveTo(size * 0.45, 0);
+      ctx.lineTo(-size * 0.36, size * 0.34);
+      ctx.lineTo(-size * 0.16, 0);
+      ctx.lineTo(-size * 0.36, -size * 0.34);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function renderWingmanAerialTriad(ctx, width, height, shipX, shipY, targetX, targetY, now) {
+    const wa = state.wingmanAerial;
+    const isSideScroll = state.perspective === 'side-scroll';
+    const wingSize = 54;
+
+    if (!wa.active) {
+      // Standard wingman escort formation flanking the Flagship
+      const ax = isSideScroll ? shipX - 18 : shipX - width * 0.16;
+      const ay = isSideScroll ? Math.max(30, shipY - 40) : shipY + 6;
+      const zx = isSideScroll ? shipX - 18 : shipX + width * 0.16;
+      const zy = isSideScroll ? Math.min(height - 30, shipY + 40) : shipY + 6;
+      const baseAng = isSideScroll ? 0 : -Math.PI * 0.5;
+      drawWingmanCraft(ctx, ax, ay, baseAng, wingSize, 'vanguardShip', '#1e1b4b', '#fbbf24');
+      drawWingmanCraft(ctx, zx, zy, baseAng, wingSize, 'zokitoInterceptor', '#082f49', '#38bdf8');
+      return;
+    }
+
+    const t = Math.min(1, Math.max(0, (now - wa.startedAt) / wa.durationMs));
+    if (t >= 1) {
+      wa.active = false;
+      wa.aminaTrail = [];
+      wa.zokitoTrail = [];
+      return;
+    }
+
+    let ax, ay, zx, zy, aAng, zAng;
+    const mIdx = wa.maneuverIndex;
+
+    if (mIdx === 0) {
+      // PASS 1: Thunderbird Cross-Over & Pincer Lock (criss-cross X, bracket target from top & bottom)
+      const arcX = shipX + Math.sin(t * Math.PI) * (width * 0.42);
+      const crossOffset = Math.cos(t * Math.PI) * 58;
+      ax = arcX;
+      ay = Math.max(26, Math.min(height - 26, shipY - crossOffset));
+      zx = arcX;
+      zy = Math.max(26, Math.min(height - 26, shipY + crossOffset));
+      aAng = Math.atan2(targetY - ay, targetX - ax);
+      zAng = Math.atan2(targetY - zy, targetX - zx);
+
+      if (t >= 0.42 && !wa.volleyFired) {
+        wa.volleyFired = true;
+        state.beams.push({ x1: ax, y1: ay, x2: targetX, y2: targetY, color: '#fbbf24', life: 1, width: 3.0 });
+        state.beams.push({ x1: zx, y1: zy, x2: targetX, y2: targetY, color: '#38bdf8', life: 1, width: 3.0 });
+        applyRealFleetBossDamage(320, false, now);
+        addSparks(targetX, targetY, '#fde047', 12);
+      }
+    } else if (mIdx === 1) {
+      // PASS 2: Barrel-Roll Helix & Micro-Missile Broadside
+      const surgeX = shipX + Math.sin(t * Math.PI) * (width * 0.36);
+      const spinAngle = t * Math.PI * 4;
+      const radiusY = Math.sin(t * Math.PI) * 52;
+      ax = surgeX;
+      ay = Math.max(26, Math.min(height - 26, shipY + Math.sin(spinAngle) * radiusY));
+      zx = surgeX;
+      zy = Math.max(26, Math.min(height - 26, shipY - Math.sin(spinAngle) * radiusY));
+      aAng = Math.cos(spinAngle) * 0.35;
+      zAng = -Math.cos(spinAngle) * 0.35;
+
+      if (t >= 0.35 && !wa.volleyFired) {
+        wa.volleyFired = true;
+        spawnMicroMissileSalvo(ax, ay, true, 2);
+        spawnMicroMissileSalvo(zx, zy, true, 2);
+      }
+    } else {
+      // PASS 3: Slingshot Rear-Flank & High Dive-Bomb
+      // Amina climbs high and dives down; Zokito boosts past right edge and flanks from behind
+      ax = shipX + t * (width * 0.52);
+      ay = Math.max(24, shipY - Math.sin(t * Math.PI) * (height * 0.36));
+      aAng = Math.atan2(targetY - ay, targetX - ax);
+
+      if (t < 0.48) {
+        zx = shipX + (t / 0.48) * (width * 0.92);
+        zy = Math.min(height - 26, shipY + 38);
+        zAng = 0;
+      } else {
+        const backT = (t - 0.48) / 0.52;
+        zx = 14 + backT * (shipX - 24);
+        zy = Math.min(height - 26, shipY + 34);
+        zAng = Math.atan2(targetY - zy, targetX - zx);
+      }
+
+      if (t >= 0.55 && !wa.volleyFired) {
+        wa.volleyFired = true;
+        state.beams.push({ x1: ax, y1: ay, x2: targetX, y2: targetY, color: '#f43f5e', life: 1, width: 3.2 });
+        spawnMicroMissileSalvo(zx, zy, true, 2);
+        applyRealFleetBossDamage(360, false, now);
+        addSparks(targetX, targetY, '#fb923c', 12);
+      }
+    }
+
+    wa.aminaTrail.push({ x: ax, y: ay });
+    wa.zokitoTrail.push({ x: zx, y: zy });
+    if (wa.aminaTrail.length > 12) wa.aminaTrail.shift();
+    if (wa.zokitoTrail.length > 12) wa.zokitoTrail.shift();
+
+    ctx.save();
+    if (wa.aminaTrail.length > 1) {
+      ctx.strokeStyle = 'rgba(251, 191, 36, 0.58)';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(wa.aminaTrail[0].x, wa.aminaTrail[0].y);
+      for (let i = 1; i < wa.aminaTrail.length; i++) ctx.lineTo(wa.aminaTrail[i].x, wa.aminaTrail[i].y);
+      ctx.stroke();
+    }
+    if (wa.zokitoTrail.length > 1) {
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.58)';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(wa.zokitoTrail[0].x, wa.zokitoTrail[0].y);
+      for (let i = 1; i < wa.zokitoTrail.length; i++) ctx.lineTo(wa.zokitoTrail[i].x, wa.zokitoTrail[i].y);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    drawWingmanCraft(ctx, ax, ay, aAng, wingSize + 6, 'vanguardShip', '#1e1b4b', '#fbbf24');
+    drawWingmanCraft(ctx, zx, zy, zAng, wingSize + 6, 'zokitoInterceptor', '#082f49', '#38bdf8');
+  }
+
+  // --- STAR-TREK SLOW-TO-FAST TRANSWARP PORTAL SEQUENCE ---
+  function renderTranswarpEffect(ctx, width, height, now) {
+    if (now >= state.transwarpUntil) return;
+    const total = CONFIG.fleet.transwarpDurationMs;
+    const elapsed = Math.max(0, total - (state.transwarpUntil - now));
+    const progress = Math.min(1, elapsed / total);
+
+    if (state.warpStars.length < 36) {
+      state.warpStars = [];
+      for (let i = 0; i < 36; i++) {
+        state.warpStars.push({
+          angle: (i / 36) * Math.PI * 2 + Math.random() * 0.2,
+          dist: 8 + Math.random() * (width * 0.48),
+          color: i % 3 === 0 ? '#fde047' : (i % 2 === 0 ? '#38bdf8' : '#f8fafc')
+        });
+      }
+    }
+
+    const cx = width * 0.5;
+    const cy = height * 0.5;
+    // Slow build-up first 25%, then exponential Star-Trek warp acceleration
+    const speedCurve = progress < 0.25 ? (progress / 0.25) * 0.15 : Math.pow((progress - 0.25) / 0.75, 2.1);
+    const streakLen = 4 + speedCurve * 95;
+
+    ctx.save();
+    ctx.fillStyle = 'rgba(4, 9, 22, ' + Math.min(0.86, 0.42 + speedCurve * 0.44).toFixed(2) + ')';
+    ctx.fillRect(0, 0, width, height);
+
+    state.warpStars.forEach(function (st) {
+      st.dist += (1.2 + speedCurve * 16);
+      if (st.dist > Math.max(width, height) * 0.65) st.dist = 8 + Math.random() * 24;
+      const x1 = cx + Math.cos(st.angle) * st.dist;
+      const y1 = cy + Math.sin(st.angle) * st.dist;
+      const x2 = cx + Math.cos(st.angle) * (st.dist + streakLen);
+      const y2 = cy + Math.sin(st.angle) * (st.dist + streakLen);
+
+      ctx.strokeStyle = st.color;
+      ctx.lineWidth = 1.4 + speedCurve * 2.2;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+    });
+
+    // Portal gate ring opening in the final stage (progress >= 0.62)
+    if (progress >= 0.62) {
+      const portalT = (progress - 0.62) / 0.38;
+      const portalR = 14 + portalT * 88;
+      const grad = ctx.createRadialGradient(cx, cy, 4, cx, cy, portalR);
+      grad.addColorStop(0, 'rgba(255, 255, 255, ' + (0.85 * (1 - portalT * 0.4)).toFixed(2) + ')');
+      grad.addColorStop(0.5, 'rgba(56, 189, 248, 0.62)');
+      grad.addColorStop(1, 'rgba(168, 85, 247, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(cx, cy, portalR, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.arc(cx, cy, portalR * 0.72, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    ctx.font = '900 10.5px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#fde047';
+    const label = progress < 0.28
+      ? '⚡ LOCKING WARP VECTOR...'
+      : (progress < 0.70 ? '🚀 TRANSWARP ENGAGED — ENTERING PORTAL!' : '🌀 BREACHING CHRONO-LOCK SECTOR!');
+    ctx.fillText(label, cx, height * 0.16);
+    ctx.restore();
+  }
+
+  // --- CHRONO-LOCK SIDE-SCROLLER STAGE & BOSS ---
+  function renderSideScrollChronoLockStage(ctx, width, height, now) {
+    if (state.fleetStars.length < 28) {
+      state.fleetStars = [];
+      for (let i = 0; i < 28; i++) {
+        state.fleetStars.push({
+          x: Math.random() * width,
+          y: Math.random() * height,
+          r: 1 + Math.random() * 1.6,
+          vx: 1.8 + Math.random() * 3.4
+        });
+      }
+    }
+
+    ctx.save();
+    const bgGrad = ctx.createLinearGradient(0, 0, width, height);
+    bgGrad.addColorStop(0, '#040816');
+    bgGrad.addColorStop(0.55, '#0b1530');
+    bgGrad.addColorStop(1, '#1a1033');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, width, height);
+
+    // Scrolling side-scroller stars
+    ctx.fillStyle = 'rgba(186, 230, 253, 0.75)';
+    state.fleetStars.forEach(function (s) {
+      s.x -= s.vx;
+      if (s.x < -6) { s.x = width + 6; s.y = Math.random() * height; }
+      ctx.fillRect(s.x, s.y, s.r * 2.2, s.r);
+    });
+
+    // Subtle flight lane guides
+    const lanes = CONFIG.fleet.sideScrollLanes;
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.14)';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([10, 12]);
+    lanes.forEach(function (lyRatio) {
+      const ly = height * lyRatio;
+      ctx.beginPath();
+      ctx.moveTo(16, ly);
+      ctx.lineTo(width - 16, ly);
+      ctx.stroke();
+    });
+    ctx.setLineDash([]);
+
+    // Draw Vanguard middle Flagship on left side
+    const shipX = Math.max(44, width * 0.20);
+    const shipY = height * state.fleetSideLaneYRatio;
+    const shipSpr = state.sprites.vanguardShip;
+    ctx.save();
+    ctx.translate(shipX, shipY);
+    if (shipSpr && shipSpr.complete && shipSpr.naturalWidth > 0 && !shipSpr._rflFailed) {
+      ctx.rotate(Math.PI * 0.5);
+      ctx.drawImage(shipSpr, -38, -38, 76, 76);
+    } else {
+      ctx.fillStyle = '#1e1b4b';
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(34, 0);
+      ctx.lineTo(-26, 24);
+      ctx.lineTo(-14, 0);
+      ctx.lineTo(-26, -24);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Draw Chrono-Lock flagship on right side if active & alive
+    const cb = state.chronoBoss;
+    if (cb.active && cb.hp > 0) {
+      cb.phase += 0.032;
+      cb.yRatio = 0.46 + Math.sin(cb.phase) * 0.22;
+      const bx = width * cb.xRatio;
+      const by = height * cb.yRatio;
+
+      // Chrono-Lock temporal aura ring
+      ctx.strokeStyle = 'rgba(250, 204, 21, 0.42)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(bx, by, 44, 26, Math.sin(cb.phase) * 0.18, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Chrono-Lock hull
+      ctx.fillStyle = '#1c1917';
+      ctx.strokeStyle = '#ef4444';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(bx - 36, by);
+      ctx.lineTo(bx + 12, by - 26);
+      ctx.lineTo(bx + 34, by - 14);
+      ctx.lineTo(bx + 22, by);
+      ctx.lineTo(bx + 34, by + 14);
+      ctx.lineTo(bx + 12, by + 26);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.arc(bx - 8, by, 7, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Chrono-Lock HP bar above hull
+      const barW = 86;
+      const barH = 7;
+      const pct = Math.max(0, Math.min(1, cb.hp / cb.maxHp));
+      ctx.fillStyle = '#090d16';
+      ctx.fillRect(bx - barW * 0.5, by - 42, barW, barH);
+      ctx.fillStyle = pct > 0.35 ? '#f59e0b' : '#ef4444';
+      ctx.fillRect(bx - barW * 0.5, by - 42, barW * pct, barH);
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(bx - barW * 0.5, by - 42, barW, barH);
+
+      ctx.font = '900 8px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#fde047';
+      ctx.fillText('CHRONO-LOCK ' + Math.round(pct * 100) + '%', bx, by - 46);
+
+      // Weakened Chrono-Lock return bolts (spaced out so he's fair & fun to fight)
+      if (now - cb.lastBoltAt > 2400 && now >= state.transwarpUntil) {
+        cb.lastBoltAt = now;
+        cb.bolts.push({ x: bx - 32, y: by, vx: -4.2 });
+      }
+      for (let i = cb.bolts.length - 1; i >= 0; i--) {
+        const bt = cb.bolts[i];
+        bt.x += bt.vx;
+        ctx.fillStyle = '#f87171';
+        ctx.beginPath();
+        ctx.arc(bt.x, bt.y, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+        if (Math.hypot(bt.x - shipX, bt.y - shipY) < 24) {
+          cb.bolts.splice(i, 1);
+          addSparks(shipX, shipY, '#f87171', 8);
+          applyHullDamage(Math.round(6 * CONFIG.fleet.chronolockPowerScale));
+        } else if (bt.x < -12) {
+          cb.bolts.splice(i, 1);
+        }
+      }
+    }
+
+    // Header badge
+    ctx.fillStyle = 'rgba(9, 13, 22, 0.86)';
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.roundRect(10, 8, 212, 18, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.font = '900 8.5px system-ui, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#7dd3fc';
+    ctx.fillText('SIDE-SCROLL INTERCEPT • CHRONO-LOCK', 16, 20);
+
+    ctx.restore();
+  }
+
   function applyRealFleetBossDamage(dmgAmount, isSurge, ts) {
     const dmg = Math.max(15, Math.round(Number(dmgAmount || 0)));
+
+    if (state.chronoBoss.active && state.chronoBoss.hp > 0) {
+      state.chronoBoss.hp = Math.max(0, state.chronoBoss.hp - dmg);
+      if (state.chronoBoss.hp === 0) {
+        const c = getActiveFleetCanvas();
+        const cw = (c && c.width) || 360;
+        const ch = (c && c.height) || 260;
+        state.chronoBoss.active = false;
+        triggerCrippledFlagshipFall(cw * state.chronoBoss.xRatio, ch * state.chronoBoss.yRatio, true, ts || Date.now());
+      }
+    }
+
     const targets = [
       window.spaceBoss,
       window.boss,
@@ -1586,6 +2128,7 @@
 
   function triggerCrippledFlagshipFall(originX, originY, isSideScroll, now) {
     if (state.crippledFlagship && state.crippledFlagship.active) return;
+    state.chronoBoss.active = false;
     state.crippledFlagship = {
       active: true,
       startedAt: now,
@@ -1599,7 +2142,6 @@
     };
     triggerShake(220, 3.2);
     addSparks(originX, isSideScroll ? originY : 44, '#fb923c', 18);
-    applyRealFleetBossDamage(Math.round(CONFIG.fleet.beamSurgeDmg * CONFIG.fleet.chronolockMultiplier), true, now);
     awardPoints(450, 25);
     addPopup(originX, isSideScroll ? originY - 18 : 66, '💥 CHRONO-LOCK CRIPPLED — FALLING OUT OF ORBIT!', '#fb923c');
   }
@@ -1662,13 +2204,28 @@
     const isSideScroll = state.perspective === 'side-scroll';
     syncFleetButtonLabels(isSideScroll);
 
+    if (isSideScroll) {
+      renderSideScrollChronoLockStage(ctx, w, h, ts);
+    }
+
     const midShip = Array.isArray(shipPositions) && shipPositions.length >= 2 ? shipPositions[1] : null;
     const originX = isSideScroll
-      ? Math.max(40, w * 0.22)
+      ? Math.max(54, w * 0.20 + 26)
       : Math.max(28, Math.min(w - 28, (midShip && typeof midShip.x === 'number' ? midShip.x : (w * 0.50 + state.fleetBankOffsetPx))));
     const originY = isSideScroll
       ? h * state.fleetSideLaneYRatio
       : (midShip && typeof midShip.y === 'number' ? midShip.y - 24 : h * 0.68);
+
+    const targetX = isSideScroll
+      ? (state.chronoBoss.active ? w * state.chronoBoss.xRatio : Math.min(w - 24, originX + 210))
+      : originX;
+    const targetY = isSideScroll
+      ? (state.chronoBoss.active ? h * state.chronoBoss.yRatio : originY)
+      : 32;
+
+    if (isSideScroll) {
+      renderWingmanAerialTriad(ctx, w, h, Math.max(44, w * 0.20), originY, targetX, targetY, ts);
+    }
 
     const fleetGlow = TIER_UNDERGLOW[getSectorTier('fleet')] || TIER_UNDERGLOW[1];
     ctx.save();
@@ -1687,8 +2244,6 @@
 
     state.fleetSurgeAccumMs += dt;
 
-    const targetX = isSideScroll ? Math.min(w - 20, originX + 210) : originX;
-    const targetY = isSideScroll ? originY : 32;
     const dx = targetX - originX;
     const dy = targetY - originY;
     const len = Math.max(12, Math.hypot(dx, dy));
@@ -1757,40 +2312,30 @@
     }
   }
 
-  function renderTranswarpEffect(ctx, width, height, now) {
-    if (now >= state.transwarpUntil) return;
-    const remain = (state.transwarpUntil - now) / 1600;
-    ctx.save();
-    ctx.fillStyle = 'rgba(6, 12, 28, ' + (0.48 * remain).toFixed(2) + ')';
-    ctx.fillRect(0, 0, width, height);
-    ctx.font = '900 10px system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#fde047';
-    ctx.fillText(
-      state.transwarpTargetMode === 'side-scroll'
-        ? '⚡ DEEP-SPACE WARP -> SIDE-BRAWLER DOGFIGHT'
-        : '⚡ DEEP-SPACE WARP -> ORBITAL COMMAND',
-      width * 0.5,
-      height * 0.5
-    );
-    ctx.restore();
-  }
-
   function installFleetRenderPulseOnce() {
     if (window._rflCampaignFleetPulseInstalled) return;
     window._rflCampaignFleetPulseInstalled = true;
     window.setInterval(function () {
       const now = Date.now();
+      const isSideScroll = state.fleetSideScrollForced || state.perspective === 'side-scroll';
+      const hasWarp = now < state.transwarpUntil;
       const hasSurge = now < state.trinityBeamUntil;
+      const hasTriad = state.wingmanAerial.active;
       const hasFall = Boolean(state.crippledFlagship && state.crippledFlagship.active);
-      const hasSparks = state.sparks.length > 0 || state.smokePuffs.length > 0;
-      if (!hasSurge && !hasFall && !hasSparks) return;
+      const hasSparks = state.sparks.length > 0 || state.smokePuffs.length > 0 || state.missiles.length > 0;
+      if (!isSideScroll && !hasWarp && !hasSurge && !hasTriad && !hasFall && !hasSparks) return;
+
       const canvas = getActiveFleetCanvas();
       if (!canvas || typeof canvas.getContext !== 'function') return;
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
+
       state.activeSector = 'fleet';
+      if (isSideScroll) state.perspective = 'side-scroll';
+      ensureFleetTranswarpButton();
       renderUnitedBloodlineBeam(ctx, null, canvas.width || 360, canvas.height || 240, now);
+      stepAndDrawMissiles(ctx, canvas.width || 360, canvas.height || 240);
+      renderTranswarpEffect(ctx, canvas.width || 360, canvas.height || 240, now);
       stepAndDrawEffects(ctx);
     }, 40);
   }
@@ -1810,6 +2355,7 @@
       } else if (state.activeSector === 'wakan') {
         if (ev.key === 'e' || ev.key === 'E' || ev.key === ' ') equalizeWakanHullPressure('STORM BALLAST EQUALIZED +150');
       } else if (state.activeSector === 'fleet') {
+        if (ev.key === 't' || ev.key === 'T') { triggerTranswarpJump(); return; }
         if (state.perspective === 'side-scroll') {
           if (ev.key === 'ArrowUp' || ev.key === 'w' || ev.key === 'W') stepFleetSideLane(-1);
           else if (ev.key === 'ArrowDown' || ev.key === 's' || ev.key === 'S') stepFleetSideLane(1);
@@ -1821,7 +2367,7 @@
 
     document.addEventListener('pointerdown', function (ev) {
       state.countdownStallSince = 0;
-      const c = document.getElementById('runnerCanvas') || document.querySelector('canvas');
+      const c = document.getElementById('runnerCanvas') || getActiveFleetCanvas() || document.querySelector('canvas');
       if (!c || ev.target !== c) return;
       const rect = c.getBoundingClientRect();
       const relY = (ev.clientY - rect.top) / Math.max(1, rect.height);
@@ -1839,6 +2385,15 @@
           }
           setSideScrollLane(bestIdx);
         }
+      } else if (state.activeSector === 'fleet' && state.perspective === 'side-scroll') {
+        const lanes = CONFIG.fleet.sideScrollLanes;
+        let bestIdx = 0;
+        let bestDist = Infinity;
+        for (let i = 0; i < lanes.length; i++) {
+          const d = Math.abs(relY - lanes[i]);
+          if (d < bestDist) { bestDist = d; bestIdx = i; }
+        }
+        setFleetSideLane(bestIdx);
       }
     }, true);
 
@@ -1873,6 +2428,10 @@
       }
 
       if (state.activeSector === 'fleet' || getActiveFleetCanvas()) {
+        if (lbl.indexOf('transwarp') !== -1 || lbl.indexOf('quantum warp') !== -1) {
+          triggerTranswarpJump();
+          return;
+        }
         if (state.perspective === 'side-scroll') {
           if (lbl.indexOf('up lane') !== -1 || lbl.indexOf('bank left') !== -1) stepFleetSideLane(-1);
           else if (lbl.indexOf('down lane') !== -1 || lbl.indexOf('bank right') !== -1) stepFleetSideLane(1);
@@ -1887,6 +2446,7 @@
           state.fleetSurgeAccumMs = 0;
           state.lastFleetFrameAt = now;
           state.lastFleetHitAt = 0;
+          triggerWingmanAerialTriad(now);
           applyRealFleetBossDamage(Math.round(CONFIG.fleet.beamSurgeDmg * CONFIG.fleet.chronolockMultiplier), true, now);
         } else if (lbl.indexOf('fire weapons') !== -1) {
           state.activeSector = 'fleet';
@@ -1895,6 +2455,7 @@
           state.fleetSurgeAccumMs = 0;
           state.lastFleetFrameAt = now;
           state.lastFleetHitAt = 0;
+          triggerWingmanAerialTriad(now);
         }
       }
     }, true);
@@ -1923,16 +2484,20 @@
     } else if (state.activeSector === 'wakan') {
       renderWakanLayer(ctx, width, height, o.playerRect, now);
     } else if (state.activeSector === 'fleet') {
+      ensureFleetTranswarpButton();
       const fleetStageNum = typeof o.enemyIndex === 'number' ? o.enemyIndex : (typeof o.lap === 'number' ? o.lap : state.fleetCycle);
       const nextMode = getFleetStageMode(fleetStageNum);
       if (fleetStageNum !== state.lastFleetStageNum) {
         state.lastFleetStageNum = fleetStageNum;
         state.activeBossName = getBossForStage(fleetStageNum);
         state.transwarpTargetMode = nextMode;
-        state.transwarpUntil = now + 1600;
+        state.transwarpStartedAt = now;
+        state.transwarpUntil = now + CONFIG.fleet.transwarpDurationMs;
       }
       state.perspective = nextMode;
+      syncTranswarpButtonLabel();
       renderUnitedBloodlineBeam(ctx, o.shipPositions, width, height, now);
+      stepAndDrawMissiles(ctx, width, height);
       renderTranswarpEffect(ctx, width, height, now);
       stepAndDrawEffects(ctx);
     }
@@ -1942,7 +2507,7 @@
   installFleetRenderPulseOnce();
 
   window.RFLCampaigns = {
-    version: '2.58',
+    version: '2.59',
     config: CONFIG,
     state,
     updateAndRender,
@@ -1956,6 +2521,8 @@
     togglePreferredRig,
     toggleFreewayMode,
     toggleNightCruiseRadio,
+    triggerTranswarpJump,
+    triggerWingmanAerialTriad,
     triggerWomenTrinitySurge: function (ms) {
       const now = Date.now();
       state.activeSector = 'fleet';
@@ -1964,6 +2531,7 @@
       state.fleetSurgeAccumMs = 0;
       state.lastFleetFrameAt = now;
       state.lastFleetHitAt = 0;
+      triggerWingmanAerialTriad(now);
     },
     activateKineticDome,
     setSector: function (sector) {
