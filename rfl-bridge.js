@@ -7,8 +7,8 @@
   const BRAWLER_DEPLOY_COST_PTS = 15000;
   const BRAWLER_DEPLOY_COST_ORE = 500;
   const SPRITE_SCALE_BOOST = 1.3;
-  const TWEAKS_CACHE_TAG = "4.9.30";
-  const CAMPAIGNS_CACHE_TAG = "2.39";
+  const TWEAKS_CACHE_TAG = "4.9.28";
+  const CAMPAIGNS_CACHE_TAG = "2.22";
 
   const GOLDEN_CLOCK_SPRITE_FILE = "1796235190972(9).png";
   const GOLDEN_CLOCK_COLS = 3;
@@ -19,7 +19,6 @@
     { id: "tweeetMarie", label: "Tweeet Marie", row: 2, baseRatio: 0.78 }
   ];
 
-  // --- DUAL-CHARACTER SPRITE SHEET LOCK (1796254253193.png / .jpg: Row 0 = T.P. Mitchell, Row 1 = Uncle James Wright) ---
   const TP_JAMES_SHEET_FILE = "1796254253193.png";
   const TP_JAMES_SHEET_FALLBACK = "1796254253193.jpg";
   const FAMILY_SHEET_OVERRIDES = {
@@ -97,7 +96,6 @@
     }
   };
 
-  // --- FANNIE MAY & HER BROTHERS LEAD ROSTER (STRICTLY NO T.P. MITCHELL IN PORTAL 3) ---
   const FANNIE_FULL_ROSTER = [
     { name: "Fannie May", outfit: "#db2777", role: "Lead Explorer", line: "Fannie May: 'Stay sharp, brothers—together we keep the Mitchell & Wright trail strong!'" },
     { name: "Aaron", outfit: "#2563eb", role: "Keeper of Maps", line: "Uncle Aaron: 'I've got the landmarks mapped out, sister—let's gather these supplies steady and true!'" },
@@ -108,7 +106,6 @@
     { name: "Bear", outfit: "#0284c7", role: "Trail Protector", line: "Uncle Bear: 'I've got the heavy lifting covered—lead the way and we'll get the barn stocked!'" }
   ];
 
-  // --- FULL YAZOO CITY FAMILY REUNION CAST (PATERNAL + MATERNAL LINES UNITED) ---
   const YAZOO_REUNION_ROSTER = [
     { name: "T.P. Mitchell", type: "family", outfit: "#1e3a8a", story: "T.P. Mitchell: 'Welcome home to Yazoo City! Whether you came from Arkansas, Michigan, Ohio, or California, this soil holds our whole family record.'" },
     { name: "Fannie May", type: "family", outfit: "#db2777", story: "Fannie May: 'My silver Magic Button and Luetta's Golden Clock brought our cousins right back to Tom Mitchell's land!'" },
@@ -123,7 +120,6 @@
     { name: "Bear", type: "family", outfit: "#0284c7", story: "Uncle Bear: 'Heavy lifting for the homestead and barns—family holds each other steady!'" }
   ];
 
-  // --- ENDLESS SEVEN RIVERS & CROSSOVER CHALKBOARD LESSONS ---
   const SEVEN_RIVERS_CHALKBOARD_LESSONS = [
     { q: "Seven Rivers Loop: Marie Thérèse Coincoin & Dupré connect into which two family lines?", correct: "Mitchell & Johnson", wrong: "Only Europe", tip: "Yes! Through close-knit Southern endogamy, Coincoin & Dupré loop into both the Mitchells and the Johnsons!" },
     { q: "Cousin Kinship: Patience Johnson (Fannie May's line) is whose aunt in Little Luetta's line?", correct: "Minnie Johnson", wrong: "Queen Victoria", tip: "Spot on! Patience Johnson is Minnie Johnson's aunt—linking Fannie May and Little Luetta as Mississippi cousins!" },
@@ -154,12 +150,6 @@
     fleet: "vanguard-starship-top-helix.png"
   };
 
-  const TRUE_SPRITE_LABELS = {
-    detroit: "MARCUS PRIME '313 HELIX INTERCEPTOR",
-    wakan: "WAKAND STORM TITAN SUBMERSIBLE",
-    fleet: "AMINA ZAZZAU STARFLEET FLAGSHIP"
-  };
-
   const POWER_RANK_TITLES = {
     1: "Initiate",
     2: "Grid Operative",
@@ -170,19 +160,19 @@
 
   const OUROBOROS_SYNDICATE_BOSSES = {
     detroit: [
-      { id: "magma_weaver", name: "MAGMA-WEAVER", title: "Ouroboros Tectonic Pyromancer", threat: "Molten Grid Slag, Apache Gunships & Chase Cars", hull: "#2b0902", trim: "#f97316", core: "#fde047", banter: "Marcus Prime (313): 'Magma-Weaver just rolled onto Fisher Freeway—watch them molten lanes, cousin!'" },
-      { id: "apex_volt", name: "APEX VOLT", title: "Ouroboros High-Voltage Enforcer", threat: "Twin Arc-Lightning Pursuit & Barrier Locks", hull: "#0f172a", trim: "#eab308", core: "#38bdf8", banter: "Wakand (Trench): 'Haha, Apex Volt thinks his cars can box in the '313? Light him up, cousin!'" },
-      { id: "dread_harmonic", name: "DREAD HARMONIC", title: "Ouroboros Sonic Disruptor", threat: "Sub-Bass Shockwave & Holographic Barricades", hull: "#1e0936", trim: "#c084fc", core: "#f43f5e", banter: "Marcus Prime (313): 'Dread Harmonic is jamming the grid frequency—hold steady and counter!'" }
+      { id: "magma_weaver", name: "MAGMA-WEAVER", title: "Ouroboros Tectonic Pyromancer", threat: "Molten Grid Slag, Apache Gunships & Chase Cars", hull: "#2b0902", trim: "#f97316", core: "#fde047", banter: "Marcus Prime (313): 'Magma-Weaver just rolled onto Fisher Freeway with Apache gunships overhead—watch them molten lanes, cousin!'" },
+      { id: "apex_volt", name: "APEX VOLT", title: "Ouroboros High-Voltage Enforcer", threat: "Twin Arc-Lightning Pursuit & Apache Air Support", hull: "#0f172a", trim: "#eab308", core: "#38bdf8", banter: "Wakan (Trench): 'Haha, Apex Volt thinks his cars and choppers can box in the '313? Light him up, cousin!'" },
+      { id: "dread_harmonic", name: "DREAD HARMONIC", title: "Ouroboros Sonic Disruptor", threat: "Sub-Bass Shockwave & Gunship Spotlight Lock", hull: "#1e0936", trim: "#c084fc", core: "#f43f5e", banter: "Marcus Prime (313): 'Dread Harmonic is jamming the grid frequency—hold steady and counter!'" }
     ],
     wakan: [
-      { id: "dread_harmonic", name: "DREAD HARMONIC", title: "Boros Synod Abyssal Sonic Dreadnought", threat: "Deep-Trench Sonar Pulse & Hull Resonance", hull: "#1e0936", trim: "#c084fc", core: "#f43f5e", banter: "Wakand (Storm Titan): 'Dread Harmonic dropped into the trench—ping storm sonar and protect the hydro-pumps!'" },
-      { id: "null_byte", name: "NULL-BYTE", title: "Boros Synod Signal Saboteur Sub", threat: "Sensor Scramble & Seabed Drill Overclock", hull: "#041e26", trim: "#22d3ee", core: "#fb7185", banter: "Marcus Prime (313): 'Null-Byte is poisoning the seabed rigs, cousin—shut his drill grid down!'" },
-      { id: "magma_weaver", name: "MAGMA-WEAVER", title: "Boros Synod Thermal Vent Leviathan", threat: "Magma Plume Eruption & Trench Pressure Spike", hull: "#2b0902", trim: "#f97316", core: "#fde047", banter: "Wakand (Storm Titan): 'Magma-Weaver is superheating the trench floor—balance ballast and strike back!'" }
+      { id: "dread_harmonic", name: "DREAD HARMONIC", title: "Ouroboros Abyssal Sonic Dreadnought", threat: "Deep-Trench Sonar Pulse & Hull Resonance", hull: "#1e0936", trim: "#c084fc", core: "#f43f5e", banter: "Wakan (Trench): 'Dread Harmonic just dropped into the trench—ping sonar and lock torpedoes!'" },
+      { id: "null_byte", name: "NULL-BYTE", title: "Ouroboros Signal Saboteur Sub", threat: "Sensor Scramble & Abyssal Drill Overclock", hull: "#041e26", trim: "#22d3ee", core: "#fb7185", banter: "Marcus Prime (313): 'Null-Byte is hijacking your trench relays, cousin—shut his rig down!'" },
+      { id: "magma_weaver", name: "MAGMA-WEAVER", title: "Ouroboros Thermal Vent Leviathan", threat: "Magma Plume Eruption & Toxicity Spike", hull: "#2b0902", trim: "#f97316", core: "#fde047", banter: "Wakan (Trench): 'Magma-Weaver is superheating the trench floor—stay out of the vents!'" }
     ],
     fleet: [
-      { id: "chrono_lock", name: "CHRONO-LOCK", title: "Ouroboros Temporal Citadel Warden", threat: "Chrono-Stasis Field & Relay Station Barrage", hull: "#1c1917", trim: "#eab308", core: "#38bdf8", banter: "Amina Zazzau (Orbit): 'Chrono-Lock's flagship is locking onto the relay—unify our ships and fire the Sisters Tri-Beam!'" },
-      { id: "prism_ghost", name: "PRISM-GHOST", title: "Ouroboros Refractive Flagship", threat: "Phase Mirage & Deep-Space Dogfight Volleys", hull: "#0f172a", trim: "#e2e8f0", core: "#38bdf8", banter: "Xochitl (Orbit): 'Prism-Ghost is shifting into deep space—trigger the United Matriarchs Tri-Beam!'" },
-      { id: "dread_harmonic", name: "DREAD HARMONIC", title: "Ouroboros Orbital Siege Flagship", threat: "Full-Fleet Harmonic Barrage & Drone Swarm", hull: "#1e0936", trim: "#c084fc", core: "#f43f5e", banter: "Amina Zazzau (Orbit): 'Dread Harmonic brought the full siege fleet—channel the Sisters Tri-Beam and send them falling out of orbit!'" }
+      { id: "chrono_lock", name: "CHRONO-LOCK", title: "Ouroboros Temporal Citadel Warden", threat: "Chrono-Stasis Field & Relay Station Barrage", hull: "#1c1917", trim: "#eab308", core: "#38bdf8", banter: "Amina Zazzau (Orbit): 'Chrono-Lock's flagship is locking onto the relay—unify our ships and fire the Women's Trinity Beam!'" },
+      { id: "prism_ghost", name: "PRISM-GHOST", title: "Ouroboros Refractive Flagship", threat: "Phase Mirage & Split-Beam Volleys", hull: "#0f172a", trim: "#e2e8f0", core: "#38bdf8", banter: "Xochitl (Orbit): 'Prism-Ghost is refracting off scanners—trigger Women's United Trinity Surge for the Bloodline Beam!'" },
+      { id: "dread_harmonic", name: "DREAD HARMONIC", title: "Ouroboros Orbital Siege Flagship", threat: "Full-Fleet Harmonic Barrage & Drone Swarm", hull: "#1e0936", trim: "#c084fc", core: "#f43f5e", banter: "Amina Zazzau (Orbit): 'Dread Harmonic brought the full siege fleet—channel the United Women's Bloodline Beam!'" }
     ]
   };
 
@@ -190,9 +180,9 @@
     { id: "marcus_prime", name: "Marcus Prime", faction: "Vanguard", role: "Living Nexus • Bio-Electric Dynamo", accent: "#a855f7", power: "Electric Bolt & Marrow Globe Convergence" },
     { id: "nenambi_prime", name: "Nénambi Prime", faction: "Vanguard", role: "Frequency Sovereign • Bronze Bell Strategist", accent: "#f59e0b", power: "Solar Sovereign Resonance (Marrow Flash)" },
     { id: "simeonic_prime", name: "Simeonic Prime", faction: "Vanguard", role: "Sovereign Vanguard • Heavy Tactician", accent: "#38bdf8", power: "Solar Lion Surge & Kinetic Overdrive" },
-    { id: "wakan", name: "Wakand", faction: "Vanguard", role: "The Storm Titan • Trench Commander", accent: "#2dd4bf", power: "Tempest Sonar & Hydro-Grid Defense" },
-    { id: "zokito", name: "Zokito", faction: "Vanguard", role: "Orbital Interceptor & Extraction Ace", accent: "#38bdf8", power: "Orbital Rail-Cannon & Rear-Blast Extraction" },
-    { id: "amina_zazzau", name: "Amina Zazzau", faction: "Vanguard", role: "Sovereign Warrior Queen • Orbital Wing", accent: "#f43f5e", power: "United Matriarchs / Sisters Tri-Beam" },
+    { id: "wakan", name: "Wakan", faction: "Vanguard", role: "Trench & Orbital Commander", accent: "#2dd4bf", power: "Abyssal Sonar & Interceptor Grid" },
+    { id: "zokito", name: "Zokito", faction: "Vanguard", role: "Orbital Interceptor & Extraction Ace", accent: "#38bdf8", power: "Orbital Rail-Cannon & Wingman Triad" },
+    { id: "amina_zazzau", name: "Amina Zazzau", faction: "Vanguard", role: "Sovereign Warrior Queen • Orbital Wing", accent: "#f43f5e", power: "United Vanguard Women's Bloodline Beam" },
     { id: "mother_luetta", name: "Mother Luetta", faction: "Vanguard", role: "Ancestral Matriarch • Restoration Conduit", accent: "#fbbf24", power: "Golden Tree Renewal & Bloodline Sanctum" },
     { id: "xochitl", name: "Xochitl", faction: "Vanguard", role: "Solar Flame Operative", accent: "#fb7185", power: "Solar Flare Barrage" },
     { id: "chrono_lock", name: "Chrono-Lock", faction: "Syndicate", role: "Temporal Citadel Warden", accent: "#eab308", power: "Temporal Stasis & Phase Shift" },
@@ -216,8 +206,8 @@
     "Solar Sovereign Resonance + Sonic Bell Pulse",
     "Temporal Stasis + Phase Strike",
     "Molten Conduit + Kinetic Shield",
-    "Storm Titan Sonar + Twin Rail Burst",
-    "United Matriarchs Tri-Beam + Golden Helix"
+    "Abyssal Sonar + Twin Rail Burst",
+    "United Vanguard Bloodline Beam + Golden Helix"
   ];
 
   const DEFAULT_UPGRADES = {
@@ -246,12 +236,12 @@
   };
 
   const COUSIN_JOKE_EXCHANGES = [
-    ["Wakand (Storm Titan): 'Checking in on you, cousin.'", "Marcus Prime (313): 'Yeah, cousin, you know it's Detroit versus everybody—and we still got time to crack jokes while we do it!'"],
-    ["Marcus Prime (313): 'Aye Wakand, why don't the Syndicate bots ever win a race down Woodward?'", "Wakand (Storm Titan): 'Haha, I don't know, cousin—why?'", "Marcus Prime (313): 'Because they keep trying to drift on square tires!'"],
-    ["Wakand (Storm Titan): 'Checking in on you, cousin! How's the heat up on the grid?'", "Marcus Prime (313): 'Hotter than Aunt Zelma's Sunday skillet—don't drop no cornbread on my hood!'"],
-    ["Marcus Prime (313): 'Yo Wakand, what did the submarine say to the deep ocean trench?'", "Wakand (Storm Titan): 'Man, here we go... what did it say, cousin?'", "Marcus Prime (313): 'Nothing, it just gave it a wave!'"],
-    ["Wakand (Storm Titan): 'Checking in on you, cousin! Stay out of danger, we got your back.'", "Marcus Prime (313): 'Always, cousin—let 'em try to box the '313 in, that dome hits different!'"],
-    ["Marcus Prime (313): 'Hey Wakand, why did Chrono-Lock bring a ladder to the Citadel?'", "Wakand (Storm Titan): 'Haha, why, cousin?'", "Marcus Prime (313): 'Because he heard the Marrow points were going through the roof!'"]
+    ["Wakan (Trench): 'Checking in on you, cousin.'", "Marcus Prime (313): 'Yeah, cousin, you know it's Detroit versus everybody—and we still got time to crack jokes while we do it!'"],
+    ["Marcus Prime (313): 'Aye Wakan, why don't the Syndicate bots ever win a race down Woodward?'", "Wakan (Trench): 'Haha, I don't know, cousin—why?'", "Marcus Prime (313): 'Because they keep trying to drift on square tires!'"],
+    ["Wakan (Trench): 'Checking in on you, cousin! How's the heat up on the grid?'", "Marcus Prime (313): 'Hotter than Aunt Zelma's Sunday skillet—don't drop no cornbread on my hood!'"],
+    ["Marcus Prime (313): 'Yo Wakan, what did the submarine say to the deep ocean trench?'", "Wakan (Trench): 'Man, here we go... what did it say, cousin?'", "Marcus Prime (313): 'Nothing, it just gave it a wave!'"],
+    ["Wakan (Trench): 'Checking in on you, cousin! Man they chasing ghosts down Woodward—stay out of danger, we got your back.'", "Marcus Prime (313): 'Always, cousin—let 'em try to box the '313 in, that dome hits different!'"],
+    ["Marcus Prime (313): 'Hey Wakan, why did Chrono-Lock bring a ladder to the Citadel?'", "Wakan (Trench): 'Haha, why, cousin?'", "Marcus Prime (313): 'Because he heard the Marrow points were going through the roof!'"]
   ];
 
   const SLICK_BANTER_LINES = COUSIN_JOKE_EXCHANGES.reduce(function (acc, pair) { return acc.concat(pair); }, []);
@@ -331,7 +321,7 @@
       return;
     }
     const now = Date.now();
-    const dur = (options && typeof options.durationMs === "number") ? options.durationMs : 3800;
+    const dur = (options && typeof options.durationMs === "number") ? options.durationMs : 3600;
     marcusShieldState.aegisUntil = Math.max(marcusShieldState.aegisUntil, now + dur);
     marcusShieldState.fleetTrinityUntil = Math.max(marcusShieldState.fleetTrinityUntil, now + dur);
 
@@ -345,7 +335,7 @@
         window.RFLGameTweaks.triggerTrinitySurge("fleet");
       }
     }
-    injectSlickBanterIntoWalkieBox("✦ UNITED MATRIARCHS / SISTERS TRI-BEAM! Three bloodline streams converged on the flagship—crippling their hull!");
+    injectSlickBanterIntoWalkieBox("✦ WOMEN'S UNITED TRINITY SURGE! Double-helix beam active.");
     try {
       window.dispatchEvent(new CustomEvent("rfl:fleet3ShipSurgeTriggered", { detail: { startedAt: now, durationMs: dur } }));
     } catch (e) {}
@@ -803,8 +793,8 @@
     const order = ["rigs_1", "raider_swarms", "rigs_2", "boss_ship"];
     const next = order[(order.indexOf(marcusShieldState.wakanStage) + 1) % order.length];
     marcusShieldState.wakanStage = next;
-    if (next === "raider_swarms") injectSlickBanterIntoWalkieBox("Wakand (Storm Titan): 'Three Boros drill rigs down—small raider subs swarming the trench!'");
-    else if (next === "rigs_2") injectSlickBanterIntoWalkieBox("Marcus Prime (313): 'Three more heavy seabed rigs incoming, cousin—protect the hydro-pumps!'");
+    if (next === "raider_swarms") injectSlickBanterIntoWalkieBox("Wakan (Trench): 'Three rigs down—small Syndicate subs swarming in!'");
+    else if (next === "rigs_2") injectSlickBanterIntoWalkieBox("Marcus Prime (313): 'Three more heavy rigs incoming in the trench, cousin!'");
     else if (next === "boss_ship") announceSyndicateBoss("wakan");
     return next;
   }
@@ -826,7 +816,7 @@
       document.body.appendChild(banner);
     }
     banner.style.borderColor = bossObj.trim || "#ef4444";
-    banner.innerHTML = '<div style="font-size:9px;font-weight:800;letter-spacing:1.1px;color:#f87171;text-transform:uppercase">⚠ BOROS / SYNDICATE INTERCEPT • ' + sector.toUpperCase() + '</div><div style="font-size:13px;font-weight:900;color:' + (bossObj.core || "#fde047") + '">' + bossObj.name + ' HAS APPEARED!</div><div style="font-size:10px;color:#cbd5e1">' + bossObj.title + ' • ' + bossObj.threat + "</div>";
+    banner.innerHTML = '<div style="font-size:9px;font-weight:800;letter-spacing:1.1px;color:#f87171;text-transform:uppercase">⚠ OUROBOROS SYNDICATE INTERCEPT • ' + sector.toUpperCase() + '</div><div style="font-size:13px;font-weight:900;color:' + (bossObj.core || "#fde047") + '">' + bossObj.name + ' HAS APPEARED!</div><div style="font-size:10px;color:#cbd5e1">' + bossObj.title + ' • ' + bossObj.threat + "</div>";
     banner.style.opacity = "1";
     clearTimeout(banner._hideTimer);
     banner._hideTimer = setTimeout(function () { banner.style.opacity = "0"; }, 4600);
@@ -943,7 +933,7 @@
       if (!target) return;
       const label = ((target.textContent || "") + " " + (target.id || "")).toLowerCase();
 
-      if (label.indexOf("3-ship surge") !== -1 || label.indexOf("companion surge") !== -1 || label.indexOf("matriarch") !== -1 || label.indexOf("bloodline beam") !== -1 || label.indexOf("women") !== -1) {
+      if (label.indexOf("3-ship surge") !== -1 || label.indexOf("companion surge") !== -1 || label.indexOf("matriarch surge") !== -1 || label.indexOf("bloodline beam") !== -1 || label.indexOf("women") !== -1) {
         if (!isBrawlerPageContext()) triggerFleet3ShipSurge();
       }
       if (label.indexOf("bank left") !== -1) nudgeFleetShipPosition(-0.085);
@@ -1122,9 +1112,8 @@
     const tier = Math.min(6, Math.max(1, overrideTier || tierKey || 1));
     const customImg = CUSTOM_SPRITES[sector];
 
-    const scaleBoost = sector === "detroit" ? 1.15 : 1.0;
-    const drawW = (width || 68) * scaleBoost;
-    const drawH = (height || 68) * scaleBoost;
+    const drawW = width || 68;
+    const drawH = height || 68;
 
     if (customImg && customImg.complete && customImg.naturalWidth > 0) {
       ctx.save();
@@ -1143,86 +1132,10 @@
   SPRITE_ATLAS.drawGoldenClockSister = drawGoldenClockSister;
   window.RFLSprites = SPRITE_ATLAS;
 
-  // --- READ LIVE DETROIT THREATS WITHOUT HIJACKING CANVAS CONTEXT ---
-  function getLiveDetroitThreats(height) {
-    const threats = [];
-    const globalCandidates = [
-      window.runnerEnemies, window.enemies, window.obstacles,
-      window.runnerObstacles, window.droids, window.trafficCars,
-      window.game && window.game.enemies, window.game && window.game.obstacles
-    ];
-    globalCandidates.forEach(function (arr) {
-      if (!Array.isArray(arr)) return;
-      arr.forEach(function (item) {
-        if (!item || typeof item.x !== "number" || typeof item.y !== "number") return;
-        const cx = item.x + (item.w || item.width || 0) * 0.5;
-        const cy = item.y + (item.h || item.height || 0) * 0.5;
-        if (cy < 12 || cy > height - 8) return;
-        threats.push({
-          x: cx,
-          y: cy,
-          w: item.w || item.width || 28,
-          h: item.h || item.height || 34,
-          kind: String(item.type || item.kind || "syndicate").toLowerCase()
-        });
-      });
-    });
-    return threats;
-  }
-
-  function renderDetroitThreatsOnTop(ctx, width, height, threats) {
-    if (!ctx || !threats || threats.length === 0) return;
-    const horizonY = height * 0.22;
-    ctx.save();
-    threats.forEach(function (t) {
-      const progress = Math.max(0, Math.min(1, (t.y - horizonY) / Math.max(1, height - horizonY)));
-      const scale = 0.68 + progress * 0.72;
-      const w = Math.max(20, Math.min(48, (t.w || 28) * scale));
-      const h = Math.max(22, Math.min(54, (t.h || 32) * scale));
-
-      ctx.save();
-      ctx.translate(t.x, t.y);
-      ctx.fillStyle = "rgba(2, 6, 23, 0.55)";
-      ctx.beginPath();
-      ctx.ellipse(0, h * 0.42, w * 0.55, h * 0.22, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = "#1f0912";
-      ctx.strokeStyle = "#ef4444";
-      ctx.lineWidth = 2.1;
-      ctx.beginPath();
-      ctx.moveTo(-w * 0.38, -h * 0.46);
-      ctx.lineTo(w * 0.38, -h * 0.46);
-      ctx.lineTo(w * 0.48, -h * 0.12);
-      ctx.lineTo(w * 0.46, h * 0.44);
-      ctx.lineTo(-w * 0.46, h * 0.44);
-      ctx.lineTo(-w * 0.48, -h * 0.12);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.fillStyle = "#fca5a5";
-      ctx.fillRect(-w * 0.32, h * 0.28, w * 0.18, h * 0.10);
-      ctx.fillRect(w * 0.14, h * 0.28, w * 0.18, h * 0.10);
-      ctx.restore();
-    });
-    ctx.restore();
-  }
-
-  // --- IN-FRAME CAMPAIGN LAYER & CLEAN SECTOR RENDERING ---
+  // --- CLEAN SECOND-CHAPTER FREEWAY & CAMPAIGN BRIDGE ---
   const campaignBridgeState = {
     hooked: false
   };
-
-  function cleanWakanTrenchArtifacts(ctx, width, height) {
-    if (!ctx || !width || !height) return;
-    ctx.save();
-    ctx.fillStyle = "#04121c";
-    ctx.beginPath();
-    ctx.arc(width * 0.21, height * 0.72, 16, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-  }
 
   function renderCampaignOverlayInFrame(ctx, canvasWidth) {
     if (!ctx || !ctx.canvas) return;
@@ -1267,11 +1180,8 @@
       { x: liveMidX + w * 0.16, y: liveMidY + 6 }
     ];
 
-    let liveThreats = [];
-    if (sector === "detroit") {
-      liveThreats = getLiveDetroitThreats(h);
-    } else if (sector === "wakan") {
-      cleanWakanTrenchArtifacts(ctx, w, h);
+    if (sector === "detroit" && typeof marcusShieldState.lastX === "number" && typeof marcusShieldState.lastY === "number") {
+      drawMarcusShieldDome(ctx, marcusShieldState.lastX, marcusShieldState.lastY, 68, 102, loadUpgrades().detroitTier || 1);
     }
 
     if (window.RFLCampaigns && typeof window.RFLCampaigns.updateAndRender === "function") {
@@ -1280,20 +1190,11 @@
         lap: lapNum,
         wave: waveNum,
         cycle: cycleNum,
-        hasThreats: liveThreats.length > 0,
-        threatCount: liveThreats.length,
-        enemies: liveThreats,
+        freewayChapter2: lapNum >= 2,
         playerRect: { x: px - 24, y: py - 24, w: 48, h: 48 }
       };
       if (sector === "fleet") opts.shipPositions = shipList;
       window.RFLCampaigns.updateAndRender(ctx, opts);
-    }
-
-    if (sector === "detroit") {
-      renderDetroitThreatsOnTop(ctx, w, h, liveThreats);
-      if (typeof marcusShieldState.lastX === "number" && typeof marcusShieldState.lastY === "number") {
-        drawMarcusShieldDome(ctx, marcusShieldState.lastX, marcusShieldState.lastY, 72, 104, loadUpgrades().detroitTier || 1);
-      }
     }
   }
 
@@ -1321,7 +1222,7 @@
     const nodes = document.querySelectorAll("div,p,span");
     for (let i = 0; i < nodes.length; i++) {
       const el = nodes[i];
-      if (el.children.length === 0 && el.textContent && (el.textContent.indexOf("WALKIE-TALKIE") !== -1 || el.textContent.indexOf("SOS Relay & Intercom") !== -1 || el.textContent.indexOf("Marcus Prime (313):") !== -1 || el.textContent.indexOf("Wakand (Storm Titan):") !== -1 || el.textContent.indexOf("Wakan (Trench):") !== -1 || el.textContent.indexOf("Amina Zazzau") !== -1)) {
+      if (el.children.length === 0 && el.textContent && (el.textContent.indexOf("WALKIE-TALKIE") !== -1 || el.textContent.indexOf("SOS Relay & Intercom") !== -1 || el.textContent.indexOf("Marcus Prime (313):") !== -1 || el.textContent.indexOf("Wakan (Trench):") !== -1 || el.textContent.indexOf("Amina Zazzau") !== -1)) {
         el.textContent = lineText;
         break;
       }
@@ -1340,7 +1241,7 @@
           if (mood === "chatter" && now - lastAutoAt < 45000) return;
           if (mood === "lowHull" && now - lastLowHullAt < 50000) return;
           if (mood === "chatter") { lastAutoAt = now; getNextCousinJokeLine(); }
-          if (mood === "lowHull") { lastLowHullAt = now; injectSlickBanterIntoWalkieBox("Wakand (Storm Titan): 'Hull's taking heat, cousin—stay out of danger! We got your back.'"); }
+          if (mood === "lowHull") { lastLowHullAt = now; injectSlickBanterIntoWalkieBox("Wakan (Trench): 'Haha, hull's taking heat, cousin—stay out of danger! We got your back.'"); }
         } else { getNextCousinJokeLine(); }
         return origTransmit.call(window.RFLWalkieTalkie, sector, mood, speakNow);
       };
@@ -1502,8 +1403,8 @@
         const cFleet = getCraftTierCost("fleet", up.fleetTier);
         [
           { key: "detroitTier", sector: "detroit", title: "Marcus Prime '313 Interceptor", sub: "Tier " + up.detroitTier + "/6", cur: up.detroitTier, max: 6, ptsCost: cDetroit.pts, oreCost: cDetroit.ore },
-          { key: "wakanTier", sector: "wakan", title: "Wakand Storm Titan • Trench Sub", sub: "Tier " + up.wakanTier + "/6", cur: up.wakanTier, max: 6, ptsCost: cWakan.pts, oreCost: cWakan.ore },
-          { key: "fleetTier", sector: "fleet", title: "Amina Zazzau • Starfleet Wing", sub: "Tier " + up.fleetTier + "/6", cur: up.fleetTier, max: 6, ptsCost: cFleet.pts, oreCost: cFleet.ore }
+          { key: "wakanTier", sector: "wakan", title: "Wakan Sub • Trench Rig", sub: "Tier " + up.wakanTier + "/6", cur: up.wakanTier, max: 6, ptsCost: cWakan.pts, oreCost: cWakan.ore },
+          { key: "fleetTier", sector: "fleet", title: "Vanguard Starfleet Wing", sub: "Tier " + up.fleetTier + "/6", cur: up.fleetTier, max: 6, ptsCost: cFleet.pts, oreCost: cFleet.ore }
         ].forEach(function (item) {
           const maxed = item.cur >= item.max;
           const canAfford = bal.hubPoints >= item.ptsCost && bal.larimarOre >= item.oreCost;
@@ -1593,9 +1494,7 @@
       s.id = "rfl-game-tweaks-script";
       s.src = getRootPrefix() + "rfl-game-tweaks.js?v=" + TWEAKS_CACHE_TAG;
       s.defer = true;
-      s.onload = function () {
-        linkUnifiedModules();
-      };
+      s.onload = linkUnifiedModules;
       s.onerror = function () {
         if (s.src.indexOf("../") !== -1) s.src = "./rfl-game-tweaks.js?v=" + TWEAKS_CACHE_TAG;
       };
@@ -1607,9 +1506,7 @@
       v.id = "rfl-vanguard-campaigns-script";
       v.src = getRootPrefix() + "rfl-vanguard-campaigns.js?v=" + CAMPAIGNS_CACHE_TAG;
       v.defer = true;
-      v.onload = function () {
-        linkUnifiedModules();
-      };
+      v.onload = linkUnifiedModules;
       v.onerror = function () {
         if (v.src.indexOf("../") !== -1) v.src = "./rfl-vanguard-campaigns.js?v=" + CAMPAIGNS_CACHE_TAG;
       };
@@ -1653,7 +1550,7 @@
 
   window.navigateHubRoute = navigateHubRoute;
   window.RFLBridge = {
-    version: "3.57.0",
+    version: "3.54.0",
     tweaks: window.RFLGameTweaks || null,
     campaigns: window.RFLCampaigns || null,
     linkModules: linkUnifiedModules,
