@@ -8,7 +8,13 @@
   const BRAWLER_DEPLOY_COST_ORE = 500;
   const SPRITE_SCALE_BOOST = 1.3;
   const TWEAKS_CACHE_TAG = "4.9.28";
-  const CAMPAIGNS_CACHE_TAG = "2.22";
+  const CAMPAIGNS_CACHE_TAG = "2.57";
+
+  // Star Fleet Chrono-Lock tuning: tone down his power & increase Vanguard surge takedown damage
+  const CHRONOLOCK_STARFLEET_POWER_SCALE = 0.65;
+  const FLEET_BEAM_DMG = 340;
+  const FLEET_SURGE_DMG = 680;
+  const CHRONOLOCK_VULNERABILITY_MULT = 1.65;
 
   const GOLDEN_CLOCK_SPRITE_FILE = "1796235190972(9).png";
   const GOLDEN_CLOCK_COLS = 3;
@@ -160,19 +166,19 @@
 
   const OUROBOROS_SYNDICATE_BOSSES = {
     detroit: [
-      { id: "magma_weaver", name: "MAGMA-WEAVER", title: "Ouroboros Tectonic Pyromancer", threat: "Freeway Chapter 2 Slag Lanes & Pursuit Cars", hull: "#2b0902", trim: "#f97316", core: "#fde047", banter: "Marcus Prime (313): 'Chapter 2 Freeway is live—Magma-Weaver's crew is pushing heat on the expressway, cousin!'" },
-      { id: "apex_volt", name: "APEX VOLT", title: "Ouroboros High-Voltage Enforcer", threat: "Twin Arc-Lightning Pursuit on the Freeway", hull: "#0f172a", trim: "#eab308", core: "#38bdf8", banter: "Wakan (Trench): 'Haha, Apex Volt thinks he can lock down the Freeway? Light him up, cousin!'" },
-      { id: "dread_harmonic", name: "DREAD HARMONIC", title: "Ouroboros Sonic Disruptor", threat: "Sub-Bass Shockwave & Pursuit Lock", hull: "#1e0936", trim: "#c084fc", core: "#f43f5e", banter: "Marcus Prime (313): 'Dread Harmonic is hitting the Freeway frequency—hold your line and counter!'" }
+      { id: "magma_weaver", name: "MAGMA-WEAVER", shape: "saw_driller", title: "Ouroboros Tectonic Pyromancer", threat: "Freeway Chapter 2 Slag Lanes & Pursuit Cars", hull: "#2b0902", trim: "#f97316", core: "#fde047", banter: "Marcus Prime (313): 'Chapter 2 Freeway is live—Magma-Weaver's crew is pushing heat on the expressway, cousin!'" },
+      { id: "apex_volt", name: "APEX VOLT", shape: "twin_arc", title: "Ouroboros High-Voltage Enforcer", threat: "Twin Arc-Lightning Pursuit on the Freeway", hull: "#0f172a", trim: "#eab308", core: "#38bdf8", banter: "Wakan (Trench): 'Haha, Apex Volt thinks he can lock down the Freeway? Light him up, cousin!'" },
+      { id: "dread_harmonic", name: "DREAD HARMONIC", shape: "sonic_wings", title: "Ouroboros Sonic Disruptor", threat: "Sub-Bass Shockwave & Pursuit Lock", hull: "#1e0936", trim: "#c084fc", core: "#f43f5e", banter: "Marcus Prime (313): 'Dread Harmonic is hitting the Freeway frequency—hold your line and counter!'" }
     ],
     wakan: [
-      { id: "dread_harmonic", name: "DREAD HARMONIC", title: "Ouroboros Abyssal Sonic Dreadnought", threat: "Deep-Trench Sonar Pulse & Hull Resonance", hull: "#1e0936", trim: "#c084fc", core: "#f43f5e", banter: "Wakan (Trench): 'Dread Harmonic just dropped into the trench—ping sonar and lock torpedoes!'" },
-      { id: "null_byte", name: "NULL-BYTE", title: "Ouroboros Signal Saboteur Sub", threat: "Sensor Scramble & Abyssal Drill Overclock", hull: "#041e26", trim: "#22d3ee", core: "#fb7185", banter: "Marcus Prime (313): 'Null-Byte is hijacking your trench relays, cousin—shut his rig down!'" },
-      { id: "magma_weaver", name: "MAGMA-WEAVER", title: "Ouroboros Thermal Vent Leviathan", threat: "Magma Plume Eruption & Toxicity Spike", hull: "#2b0902", trim: "#f97316", core: "#fde047", banter: "Wakan (Trench): 'Magma-Weaver is superheating the trench floor—stay out of the vents!'" }
+      { id: "dread_harmonic", name: "DREAD HARMONIC", shape: "sonic_wings", title: "Ouroboros Abyssal Sonic Dreadnought", threat: "Twin Sonic Fins & Resonance Wave", hull: "#1e0936", trim: "#c084fc", core: "#f43f5e", banter: "Wakan (Trench): 'Dread Harmonic just dropped into the trench—new sonic hull on radar, ping sonar!'" },
+      { id: "null_byte", name: "NULL-BYTE", shape: "hex_saboteur", title: "Ouroboros Signal Saboteur Sub", threat: "Hex Signal Core & Trench Relay Scramble", hull: "#041e26", trim: "#22d3ee", core: "#fb7185", banter: "Marcus Prime (313): 'Null-Byte brought a hex-core sub into the trench, cousin—watch his signal bursts!'" },
+      { id: "magma_weaver", name: "MAGMA-WEAVER", shape: "saw_driller", title: "Ouroboros Thermal Vent Leviathan", threat: "Jagged Thermal Prow & Abyssal Magma Vent", hull: "#2b0902", trim: "#f97316", core: "#fde047", banter: "Wakan (Trench): 'Magma-Weaver is running a jagged thermal rig on the trench floor—stay sharp!'" }
     ],
     fleet: [
-      { id: "chrono_lock", name: "CHRONO-LOCK", title: "Ouroboros Temporal Citadel Warden", threat: "Chrono-Stasis Field & Relay Station Barrage", hull: "#1c1917", trim: "#eab308", core: "#38bdf8", banter: "Amina Zazzau (Orbit): 'Chrono-Lock's flagship is locking onto the relay—unify our ships and fire the Women's Trinity Beam!'" },
-      { id: "prism_ghost", name: "PRISM-GHOST", title: "Ouroboros Refractive Flagship", threat: "Phase Mirage & Split-Beam Volleys", hull: "#0f172a", trim: "#e2e8f0", core: "#38bdf8", banter: "Xochitl (Orbit): 'Prism-Ghost is refracting off scanners—trigger Women's United Trinity Surge for the Bloodline Beam!'" },
-      { id: "dread_harmonic", name: "DREAD HARMONIC", title: "Ouroboros Orbital Siege Flagship", threat: "Full-Fleet Harmonic Barrage & Drone Swarm", hull: "#1e0936", trim: "#c084fc", core: "#f43f5e", banter: "Amina Zazzau (Orbit): 'Dread Harmonic brought the full siege fleet—channel the United Women's Bloodline Beam!'" }
+      { id: "chrono_lock", name: "CHRONO-LOCK", shape: "chrono_ring", title: "Ouroboros Temporal Citadel Warden (Weakened Stasis)", threat: "Chrono-Stasis Field & Relay Station Barrage", powerScale: CHRONOLOCK_STARFLEET_POWER_SCALE, hull: "#1c1917", trim: "#eab308", core: "#38bdf8", banter: "Amina Zazzau (Orbit): 'Chrono-Lock's power is cracked—unify our ships and fire the Bloodline Surge to drop him!'" },
+      { id: "prism_ghost", name: "PRISM-GHOST", shape: "hex_saboteur", title: "Ouroboros Refractive Flagship", threat: "Phase Mirage & Split-Beam Volleys", powerScale: 0.78, hull: "#0f172a", trim: "#e2e8f0", core: "#38bdf8", banter: "Xochitl (Orbit): 'Prism-Ghost is refracting off scanners—trigger United Bloodline Surge for the vertical beam!'" },
+      { id: "dread_harmonic", name: "DREAD HARMONIC", shape: "sonic_wings", title: "Ouroboros Orbital Siege Flagship", threat: "Full-Fleet Harmonic Barrage & Drone Swarm", powerScale: 0.80, hull: "#1e0936", trim: "#c084fc", core: "#f43f5e", banter: "Amina Zazzau (Orbit): 'Dread Harmonic brought the siege fleet—channel the middle-ship Bloodline Surge!'" }
     ]
   };
 
@@ -182,7 +188,7 @@
     { id: "simeonic_prime", name: "Simeonic Prime", faction: "Vanguard", role: "Sovereign Vanguard • Heavy Tactician", accent: "#38bdf8", power: "Solar Lion Surge & Kinetic Overdrive" },
     { id: "wakan", name: "Wakan", faction: "Vanguard", role: "Trench & Orbital Commander", accent: "#2dd4bf", power: "Abyssal Sonar & Interceptor Grid" },
     { id: "zokito", name: "Zokito", faction: "Vanguard", role: "Orbital Interceptor & Extraction Ace", accent: "#38bdf8", power: "Orbital Rail-Cannon & Wingman Triad" },
-    { id: "amina_zazzau", name: "Amina Zazzau", faction: "Vanguard", role: "Sovereign Warrior Queen • Orbital Wing", accent: "#f43f5e", power: "United Vanguard Women's Bloodline Beam" },
+    { id: "amina_zazzau", name: "Amina Zazzau", faction: "Vanguard", role: "Sovereign Warrior Queen • Orbital Wing", accent: "#f43f5e", power: "United Vanguard Bloodline Beam" },
     { id: "mother_luetta", name: "Mother Luetta", faction: "Vanguard", role: "Ancestral Matriarch • Restoration Conduit", accent: "#fbbf24", power: "Golden Tree Renewal & Bloodline Sanctum" },
     { id: "xochitl", name: "Xochitl", faction: "Vanguard", role: "Solar Flame Operative", accent: "#fb7185", power: "Solar Flare Barrage" },
     { id: "chrono_lock", name: "Chrono-Lock", faction: "Syndicate", role: "Temporal Citadel Warden", accent: "#eab308", power: "Temporal Stasis & Phase Shift" },
@@ -297,6 +303,11 @@
     sonarPulseUntil: 0,
     aegisUntil: 0,
     fleetTrinityUntil: 0,
+    fleetSurgeIsHeavy: false,
+    fleetSurgeStartedAt: 0,
+    lastFleetDamageAt: 0,
+    fallingShip: null,
+    sparks: [],
     lastShieldClickAt: 0,
     lastX: null,
     lastY: null,
@@ -306,6 +317,7 @@
     bossIndexBySector: { detroit: 0, wakan: 0, fleet: 0 },
     lastBossAnnounceAt: { detroit: 0, wakan: 0, fleet: 0 },
     lastFreewayCh2LapAnnounced: 0,
+    lastWakanWaveSeen: 0,
     wakanStage: "rigs_1"
   };
 
@@ -315,6 +327,224 @@
     fleetTargetBankOffsetPx = Math.max(-110, Math.min(110, fleetTargetBankOffsetPx + deltaRatio * 240));
   }
 
+  function spawnFleetSparks(x, y, count) {
+    for (let i = 0; i < (count || 10); i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = 1.6 + Math.random() * 4.2;
+      marcusShieldState.sparks.push({
+        x: x,
+        y: y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        life: 1,
+        color: i % 2 === 0 ? "#fde047" : "#fb923c"
+      });
+    }
+  }
+
+  function drainChronolockAndBossTargets(dmgAmount, isSurge, ts) {
+    const dmg = Math.max(15, Math.round(Number(dmgAmount || 0)));
+    const bossTargets = [
+      window.spaceBoss,
+      window.boss,
+      window.activeBoss,
+      window.fleetBoss,
+      window.gameState && window.gameState.boss,
+      window.gameState && window.gameState.spaceBoss,
+      window.state && window.state.boss,
+      window.nexusState && window.nexusState.boss
+    ];
+
+    bossTargets.forEach(function (b) {
+      if (!b || typeof b !== "object") return;
+      ["hp", "health", "currentHp", "hull", "shield"].forEach(function (k) {
+        if (typeof b[k] === "number" && b[k] > 0) {
+          b[k] = Math.max(0, b[k] - dmg);
+        }
+      });
+    });
+
+    const pools = [window.spaceEnemies, window.enemies, window.gameState && window.gameState.enemies];
+    pools.forEach(function (list) {
+      if (!Array.isArray(list)) return;
+      for (let i = list.length - 1; i >= 0; i--) {
+        const e = list[i];
+        if (!e || typeof e !== "object") continue;
+        if (typeof e.hp === "number" && e.hp > 0) {
+          e.hp = Math.max(0, e.hp - dmg);
+        } else if (typeof e.health === "number" && e.health > 0) {
+          e.health = Math.max(0, e.health - dmg);
+        }
+      }
+    });
+
+    try {
+      const dropPct = isSurge ? 28 : 14;
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      let node;
+      while ((node = walker.nextNode())) {
+        const val = node.nodeValue || "";
+        if (/CHRONO-?LOCK/i.test(val) && /(\d+)%/.test(val)) {
+          node.nodeValue = val.replace(/(\d+)%/, function (_, pct) {
+            return Math.max(0, parseInt(pct, 10) - dropPct) + "%";
+          });
+        }
+      }
+    } catch (_) {}
+
+    try {
+      window.dispatchEvent(new CustomEvent("rfl:fleetBossDamaged", {
+        detail: {
+          damage: dmg,
+          isSurge: Boolean(isSurge),
+          chronolockScale: CHRONOLOCK_STARFLEET_POWER_SCALE,
+          timestamp: ts || Date.now()
+        }
+      }));
+    } catch (_) {}
+  }
+
+  function launchFallingDamagedFlagship(x, y) {
+    if (marcusShieldState.fallingShip && marcusShieldState.fallingShip.active) return;
+    marcusShieldState.fallingShip = {
+      active: true,
+      x: x || 180,
+      y: y || 52,
+      vx: (Math.random() > 0.5 ? 0.5 : -0.5),
+      vy: 0.9,
+      angle: 0,
+      spin: (Math.random() > 0.5 ? 1 : -1) * 0.026,
+      lastSparkAt: 0
+    };
+    spawnFleetSparks(x || 180, y || 52, 16);
+  }
+
+  function renderBridgeFleetBeamAndFall(ctx, w, h, now) {
+    const ts = now || Date.now();
+    const midX = typeof marcusShieldState.lastFleetShipX === "number"
+      ? marcusShieldState.lastFleetShipX
+      : (w * 0.50 + fleetTargetBankOffsetPx);
+    const midY = typeof marcusShieldState.lastFleetShipY === "number"
+      ? marcusShieldState.lastFleetShipY - 24
+      : (h * 0.68);
+    const targetX = midX;
+    const targetY = 34;
+
+    const fs = marcusShieldState.fallingShip;
+    if (fs && fs.active) {
+      fs.x += fs.vx;
+      fs.y += fs.vy;
+      fs.vy += 0.036;
+      fs.angle += fs.spin;
+
+      if (ts - fs.lastSparkAt > 95) {
+        fs.lastSparkAt = ts;
+        spawnFleetSparks(fs.x, fs.y, 5);
+      }
+
+      if (fs.y > h + 46) {
+        fs.active = false;
+        spawnFleetSparks(fs.x, h - 10, 14);
+      } else {
+        ctx.save();
+        ctx.translate(fs.x, fs.y);
+        ctx.rotate(fs.angle);
+        ctx.fillStyle = "#1c1917";
+        ctx.strokeStyle = "#ef4444";
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(0, -22);
+        ctx.lineTo(22, 6);
+        ctx.lineTo(13, 20);
+        ctx.lineTo(-13, 20);
+        ctx.lineTo(-22, 6);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = "#fb923c";
+        ctx.beginPath();
+        ctx.arc(-5, 4, 4, 0, Math.PI * 2);
+        ctx.arc(7, -3, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    for (let i = marcusShieldState.sparks.length - 1; i >= 0; i--) {
+      const sp = marcusShieldState.sparks[i];
+      sp.x += sp.vx;
+      sp.y += sp.vy;
+      sp.life -= 0.045;
+      if (sp.life <= 0) {
+        marcusShieldState.sparks.splice(i, 1);
+        continue;
+      }
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, sp.life);
+      ctx.fillStyle = sp.color;
+      ctx.beginPath();
+      ctx.arc(sp.x, sp.y, 2.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    if (ts >= marcusShieldState.fleetTrinityUntil) return;
+
+    const isHeavy = marcusShieldState.fleetSurgeIsHeavy;
+    const baseHalfW = isHeavy ? 20 : 14;
+    const tipHalfW = isHeavy ? 13 : 9;
+
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+
+    ctx.strokeStyle = "rgba(56, 189, 248, 0.26)";
+    ctx.lineWidth = baseHalfW * 2.5;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(midX, midY);
+    ctx.lineTo(targetX, targetY);
+    ctx.stroke();
+
+    const bands = [
+      { offset: -0.58, color: "rgba(251, 191, 36, 0.80)", width: 6.0 },
+      { offset: 0.00,  color: "rgba(56, 189, 248, 0.78)",  width: 7.0 },
+      { offset: 0.58,  color: "rgba(192, 132, 252, 0.80)", width: 6.0 }
+    ];
+
+    bands.forEach(function (b) {
+      ctx.strokeStyle = b.color;
+      ctx.lineWidth = b.width * (isHeavy ? 1.3 : 1.0);
+      ctx.beginPath();
+      ctx.moveTo(midX + baseHalfW * b.offset, midY);
+      ctx.lineTo(targetX + tipHalfW * b.offset, targetY);
+      ctx.stroke();
+    });
+
+    const flareR = (isHeavy ? 24 : 17) + Math.sin(ts * 0.025) * 3;
+    const grad = ctx.createRadialGradient(targetX, targetY, 2, targetX, targetY, flareR);
+    grad.addColorStop(0, "rgba(255, 255, 255, 0.88)");
+    grad.addColorStop(0.45, "rgba(56, 189, 248, 0.58)");
+    grad.addColorStop(1, "rgba(168, 85, 247, 0)");
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(targetX, targetY, flareR, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    if (ts - marcusShieldState.lastFleetDamageAt >= 180) {
+      marcusShieldState.lastFleetDamageAt = ts;
+      const tierMult = 1 + (Math.min(6, Math.max(1, loadUpgrades().fleetTier || 1)) - 1) * 0.25;
+      const rawDmg = (isHeavy ? FLEET_SURGE_DMG : FLEET_BEAM_DMG) * tierMult * CHRONOLOCK_VULNERABILITY_MULT;
+      drainChronolockAndBossTargets(rawDmg, isHeavy, ts);
+      spawnFleetSparks(targetX, targetY, 6);
+    }
+
+    if (isHeavy && (ts - marcusShieldState.fleetSurgeStartedAt) >= 750) {
+      launchFallingDamagedFlagship(targetX, targetY);
+    }
+  }
+
   function triggerFleet3ShipSurge(options) {
     removeFleetSurgeOverlayIfAny();
     if (isBrawlerPageContext()) {
@@ -322,9 +552,18 @@
       return;
     }
     const now = Date.now();
-    const dur = (options && typeof options.durationMs === "number") ? options.durationMs : 3600;
+    const dur = (options && typeof options.durationMs === "number") ? options.durationMs : 4200;
     marcusShieldState.aegisUntil = Math.max(marcusShieldState.aegisUntil, now + dur);
     marcusShieldState.fleetTrinityUntil = Math.max(marcusShieldState.fleetTrinityUntil, now + dur);
+    marcusShieldState.fleetSurgeIsHeavy = true;
+    marcusShieldState.fleetSurgeStartedAt = now;
+    marcusShieldState.lastFleetDamageAt = 0;
+
+    drainChronolockAndBossTargets(
+      Math.round(FLEET_SURGE_DMG * CHRONOLOCK_VULNERABILITY_MULT),
+      true,
+      now
+    );
 
     if (window.RFLCampaigns && typeof window.RFLCampaigns.triggerWomenTrinitySurge === "function") {
       window.RFLCampaigns.triggerWomenTrinitySurge(dur);
@@ -336,7 +575,7 @@
         window.RFLGameTweaks.triggerTrinitySurge("fleet");
       }
     }
-    injectSlickBanterIntoWalkieBox("✦ WOMEN'S UNITED TRINITY SURGE! Double-helix beam active.");
+    injectSlickBanterIntoWalkieBox("✦ TRINITY PRIME BLOODLINE SURGE! Chrono-Lock weakened & taking heavy hit!");
     try {
       window.dispatchEvent(new CustomEvent("rfl:fleet3ShipSurgeTriggered", { detail: { startedAt: now, durationMs: dur } }));
     } catch (e) {}
@@ -796,7 +1035,7 @@
     marcusShieldState.wakanStage = next;
     if (next === "raider_swarms") injectSlickBanterIntoWalkieBox("Wakan (Trench): 'Three rigs down—small Syndicate subs swarming in!'");
     else if (next === "rigs_2") injectSlickBanterIntoWalkieBox("Marcus Prime (313): 'Three more heavy rigs incoming in the trench, cousin!'");
-    else if (next === "boss_ship") announceSyndicateBoss("wakan");
+    else if (next === "boss_ship") rotateSyndicateBoss("wakan", true);
     return next;
   }
 
@@ -805,6 +1044,23 @@
     const list = OUROBOROS_SYNDICATE_BOSSES[sec] || OUROBOROS_SYNDICATE_BOSSES.detroit;
     if (!marcusShieldState.activeBossBySector[sec]) marcusShieldState.activeBossBySector[sec] = list[0];
     return marcusShieldState.activeBossBySector[sec];
+  }
+
+  function rotateSyndicateBoss(sector, forceAnnounce) {
+    const sec = sector || "detroit";
+    const list = OUROBOROS_SYNDICATE_BOSSES[sec] || OUROBOROS_SYNDICATE_BOSSES.detroit;
+    const curIdx = typeof marcusShieldState.bossIndexBySector[sec] === "number" ? marcusShieldState.bossIndexBySector[sec] : 0;
+    const nextIdx = (curIdx + 1) % list.length;
+    marcusShieldState.bossIndexBySector[sec] = nextIdx;
+    const chosen = list[nextIdx];
+    marcusShieldState.activeBossBySector[sec] = chosen;
+    const now = Date.now();
+    if (forceAnnounce || now - (marcusShieldState.lastBossAnnounceAt[sec] || 0) > 2500) {
+      marcusShieldState.lastBossAnnounceAt[sec] = now;
+      showSyndicateBossBanner(sec, chosen);
+      if (chosen && chosen.banter) injectSlickBanterIntoWalkieBox(chosen.banter);
+    }
+    return chosen;
   }
 
   function showSyndicateBossBanner(sector, bossObj) {
@@ -830,7 +1086,7 @@
     if (!chosen) {
       const idx = marcusShieldState.bossIndexBySector[sec] || 0;
       chosen = list[idx % list.length];
-      marcusShieldState.bossIndexBySector[sec] = idx + 1;
+      marcusShieldState.bossIndexBySector[sec] = (idx + 1) % list.length;
     }
     marcusShieldState.activeBossBySector[sec] = chosen;
     marcusShieldState.lastBossAnnounceAt[sec] = Date.now();
@@ -839,19 +1095,90 @@
     return chosen;
   }
 
+  // Distinct shape silhouettes for different bosses so consecutive bosses never look like the same craft
   function drawSyndicateBossCraft(ctx, sector, bossIdOrObj, x, y, width, height) {
     if (!ctx) return false;
     const boss = (bossIdOrObj && typeof bossIdOrObj === "object") ? bossIdOrObj : getActiveSyndicateBoss(sector || "detroit");
-    const w = Math.min(54, Math.max(34, width || 42));
-    const h = Math.min(72, Math.max(52, height || 62));
+    const w = Math.min(56, Math.max(36, width || 44));
+    const h = Math.min(72, Math.max(50, height || 58));
+    const shape = boss.shape || "sonic_wings";
+
     ctx.save();
+    ctx.translate(x, y);
     ctx.fillStyle = boss.hull || "#1e1b4b";
     ctx.strokeStyle = boss.trim || "#f87171";
     ctx.lineWidth = 2.2;
-    ctx.beginPath();
-    ctx.roundRect(x - w * 0.45, y - h * 0.45, w * 0.9, h * 0.9, 8);
-    ctx.fill();
-    ctx.stroke();
+
+    if (shape === "hex_saboteur") {
+      // Angular hexagonal / diamond saboteur rig with side signal prongs
+      ctx.beginPath();
+      ctx.moveTo(0, -h * 0.48);
+      ctx.lineTo(w * 0.54, -h * 0.12);
+      ctx.lineTo(w * 0.36, h * 0.46);
+      ctx.lineTo(-w * 0.36, h * 0.46);
+      ctx.lineTo(-w * 0.54, -h * 0.12);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.strokeStyle = boss.core || "#22d3ee";
+      ctx.beginPath();
+      ctx.arc(0, 0, Math.min(w, h) * 0.22, 0, Math.PI * 2);
+      ctx.stroke();
+    } else if (shape === "saw_driller") {
+      // Broad jagged thermal/driller prow with twin rear thrusters
+      ctx.beginPath();
+      ctx.moveTo(0, -h * 0.50);
+      ctx.lineTo(w * 0.26, -h * 0.22);
+      ctx.lineTo(w * 0.56, -h * 0.34);
+      ctx.lineTo(w * 0.42, h * 0.44);
+      ctx.lineTo(0, h * 0.28);
+      ctx.lineTo(-w * 0.42, h * 0.44);
+      ctx.lineTo(-w * 0.56, -h * 0.34);
+      ctx.lineTo(-w * 0.26, -h * 0.22);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = boss.core || "#fde047";
+      ctx.fillRect(-5, -h * 0.14, 10, 12);
+    } else if (shape === "twin_arc") {
+      // Twin-prong arc striker hull
+      ctx.beginPath();
+      ctx.moveTo(-w * 0.34, -h * 0.48);
+      ctx.lineTo(-w * 0.14, -h * 0.10);
+      ctx.lineTo(w * 0.14, -h * 0.10);
+      ctx.lineTo(w * 0.34, -h * 0.48);
+      ctx.lineTo(w * 0.50, h * 0.38);
+      ctx.lineTo(0, h * 0.20);
+      ctx.lineTo(-w * 0.50, h * 0.38);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = boss.core || "#38bdf8";
+      ctx.beginPath();
+      ctx.arc(0, 4, 6, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      // Swept sonic-wing dreadnought silhouette
+      ctx.beginPath();
+      ctx.moveTo(0, -h * 0.46);
+      ctx.lineTo(w * 0.56, h * 0.14);
+      ctx.lineTo(w * 0.26, h * 0.46);
+      ctx.lineTo(0, h * 0.28);
+      ctx.lineTo(-w * 0.26, h * 0.46);
+      ctx.lineTo(-w * 0.56, h * 0.14);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.strokeStyle = boss.core || "#f43f5e";
+      ctx.beginPath();
+      ctx.ellipse(0, 0, w * 0.28, h * 0.14, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
     ctx.restore();
     return true;
   }
@@ -1144,7 +1471,6 @@
     campaignBridgeState.speedLineScroll = (campaignBridgeState.speedLineScroll + (isTurbo ? 14 : 7)) % 48;
 
     ctx.save();
-    // Subtle expressway edge rails & speed streaks on Lap 2+ without blocking road lanes or cars
     ctx.strokeStyle = "rgba(56, 189, 248, 0.28)";
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -1207,6 +1533,15 @@
       if (m) cycleNum = Math.min(5, Math.max(1, parseInt(m[1], 10)));
     }
 
+    if (sector === "wakan" && waveNum !== marcusShieldState.lastWakanWaveSeen) {
+      marcusShieldState.lastWakanWaveSeen = waveNum;
+      const wakanBosses = OUROBOROS_SYNDICATE_BOSSES.wakan;
+      const nextBoss = wakanBosses[(waveNum - 1) % wakanBosses.length];
+      marcusShieldState.bossIndexBySector.wakan = waveNum % wakanBosses.length;
+      marcusShieldState.activeBossBySector.wakan = nextBoss;
+      if (waveNum > 1) showSyndicateBossBanner("wakan", nextBoss);
+    }
+
     const px = typeof marcusShieldState.lastX === "number" ? marcusShieldState.lastX : w * 0.5;
     const py = typeof marcusShieldState.lastY === "number" ? marcusShieldState.lastY : h * 0.72;
     const liveMidX = typeof marcusShieldState.lastFleetShipX === "number"
@@ -1233,6 +1568,10 @@
       if (typeof marcusShieldState.lastX === "number" && typeof marcusShieldState.lastY === "number") {
         drawMarcusShieldDome(ctx, marcusShieldState.lastX, marcusShieldState.lastY, 68, 102, loadUpgrades().detroitTier || 1);
       }
+    }
+
+    if (sector === "fleet") {
+      renderBridgeFleetBeamAndFall(ctx, w, h, Date.now());
     }
 
     if (window.RFLCampaigns && typeof window.RFLCampaigns.updateAndRender === "function") {
@@ -1601,7 +1940,7 @@
 
   window.navigateHubRoute = navigateHubRoute;
   window.RFLBridge = {
-    version: "3.54.1",
+    version: "3.56.0",
     tweaks: window.RFLGameTweaks || null,
     campaigns: window.RFLCampaigns || null,
     linkModules: linkUnifiedModules,
@@ -1633,6 +1972,7 @@
     isTurboActive: isTurboActive,
     drawShieldDome: drawMarcusShieldDome,
     announceBoss: announceSyndicateBoss,
+    rotateBoss: rotateSyndicateBoss,
     getActiveBoss: getActiveSyndicateBoss,
     drawSyndicateBoss: drawSyndicateBossCraft,
     getWakanStage: getWakanEscalationStage,
