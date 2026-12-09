@@ -1,9 +1,9 @@
 /**
- * rfl-vanguard-campaigns.js (v2.64 - Preloads and draws committed
- * chronolock-ship-*, ouroboros-*, dread-harmonic-sub.png, and gnawbite-sub.png
- * sprites in their matching modes/orientations, adds distinct villain counter-attack
- * powers, active orbs & pickups, spaced 3-ship side-scroll formation + time-warp
- * portal + paced freeway combat)
+ * rfl-vanguard-campaigns.js (v2.65 - Preloads and draws committed
+ * chronolock-ship-*, ouroboros-*, dread-harmonic-sub.png, gnawbite-sub.png,
+ * magma-weaver.png, and ironclad.png sprites with scaled-up sub hulls,
+ * freeway buildup before Ironclad, Wakan drill-rig defense & signature powers,
+ * and Star Fleet escort/boss logic)
  */
 (function () {
   'use strict';
@@ -25,23 +25,11 @@
       trim: '#c084fc',
       core: '#f43f5e',
       boltColor: '#e879f9',
-      banter: "Wakan (Trench): 'Dread Harmonic dropped in with dread-harmonic-sub—twin sonic fins & ring pulses on sonar!'"
+      banter: "Wakan (Trench): 'Dread Harmonic is guarding the drill rigs—twin sonic fins & ring pulses incoming!'"
     },
     {
-      id: 'null_byte',
-      name: 'NULL-BYTE',
-      spriteKey: null,
-      shape: 'hex_saboteur',
-      powerName: 'HEX SIGNAL JAM',
-      hull: '#041e26',
-      trim: '#22d3ee',
-      core: '#fb7185',
-      boltColor: '#22d3ee',
-      banter: "Marcus Prime (313): 'Null-Byte brought a hex-core sub into the trench, cousin—watch his signal bursts!'"
-    },
-    {
-      id: 'gnawbite_magma',
-      name: 'GNAWBITE • MAGMA-WEAVER',
+      id: 'gnawbite_saw',
+      name: 'GNAWBITE',
       spriteKey: 'gnawbiteSub',
       shape: 'saw_driller',
       powerName: 'MAGMA SAW-SURGE',
@@ -49,7 +37,19 @@
       trim: '#f97316',
       core: '#fde047',
       boltColor: '#fb923c',
-      banter: "Wakan (Trench): 'Gnawbite's magma-saw sub is tearing up the trench floor—stay sharp!'"
+      banter: "Wakan (Trench): 'Gnawbite's magma-saw sub is defending the trench pumps—hit the rigs and watch his saw-surge!'"
+    },
+    {
+      id: 'magma_weaver',
+      name: 'MAGMA WEAVER',
+      spriteKey: 'magmaWeaver',
+      shape: 'hex_saboteur',
+      powerName: 'MOLTEN WEAVE VOLLEY',
+      hull: '#2a0818',
+      trim: '#fb7185',
+      core: '#fbbf24',
+      boltColor: '#fb7185',
+      banter: "Marcus Prime (313): 'Magma Weaver is weaving molten volleys around the rigs—keep pressure balanced, Wakan!'"
     }
   ];
 
@@ -66,15 +66,16 @@
     detroit: {
       totalLaps: 15,
       freewayStartLap: 2,
-      sideScrollLanes: [0.33, 0.51, 0.69, 0.85],
-      bridgeHorizonRatio: 0.19,
-      bridgeRoadTopRatio: 0.24,
-      bridgeRoadBotRatio: 0.90,
-      carSpriteW: 92,
-      carSpriteH: 122,
+      sideScrollLanes: [0.34, 0.52, 0.70, 0.85],
+      bridgeHorizonRatio: 0.18,
+      bridgeRoadTopRatio: 0.23,
+      bridgeRoadBotRatio: 0.91,
+      carSpriteW: 96,
+      carSpriteH: 126,
       bikeSpriteSize: 88,
       zokitoSpriteSize: 86,
-      ironcladHeight: 108,
+      ironcladHeight: 112,
+      freewayBuildupMs: 4200,
       comboDurationMs: 1850
     },
     wakan: {
@@ -83,7 +84,13 @@
       safePressureMin: 30,
       safePressureMax: 70,
       torpedoSalvoCount: 2,
-      escortPulseDurationMs: 1500
+      escortPulseDurationMs: 1500,
+      playerSubW: 112,
+      playerSubH: 48,
+      enemySubW: 98,
+      enemySubH: 44,
+      bossSubW: 136,
+      bossSubH: 58
     },
     fleet: {
       totalCycles: 5,
@@ -135,13 +142,14 @@
     detroitLap: 1,
     detroitMeters: 0,
     freewayForced: false,
+    freewayEnteredAt: 0,
     lastAnnouncedFreewayLap: 0,
 
     turboUntil: 0,
     turboMultiplier: 1.0,
     roadScrollPx: 0,
     sideScrollLaneIdx: 1,
-    sideScrollLaneYRatio: 0.51,
+    sideScrollLaneYRatio: 0.52,
     currentCarX: null,
     currentCarY: null,
     carWrecked: false,
@@ -224,6 +232,8 @@
     wakanBubbles: [],
     wakanHydroPumps: [],
     wakanDrillRigs: [],
+    wakanGuardSubs: [],
+    lastWakanGuardSpawnAt: 0,
 
     fleetCycle: 1,
     fleetEnemyIndex: 1,
@@ -245,6 +255,8 @@
     lastFleetFrameAt: 0,
     fleetSurgeAccumMs: 0,
     crippledFlagship: null,
+    fleetEscorts: [],
+    lastFleetEscortSpawnAt: 0,
 
     chronoBoss: {
       active: false,
@@ -302,7 +314,6 @@
   }
 
   function preloadCampaignSprites() {
-    // Vanguard & allied sprites
     loadSprite('marcusCarHelix', 'marcus-prime-313-helix.png');
     loadSprite('marcusCycleHelix', 'marcus-prime-313-cycle-helix.png', '25749.png');
     loadSprite('zokitoInterceptor', 'zokito-star-interceptor-helix.png');
@@ -310,15 +321,13 @@
     loadSprite('vanguardShip', 'vanguard-starship-top-helix.png');
     loadSprite('ironcladMech', 'ironclad.png');
 
-    // Wakan Trench enemy submarine sprites
     loadSprite('dreadHarmonicSub', 'dread-harmonic-sub.png', 'dread-harmonic.png');
     loadSprite('gnawbiteSub', 'gnawbite-sub.png', 'magma-weaver.png');
+    loadSprite('magmaWeaver', 'magma-weaver.png', 'dread-harmonic.png');
 
-    // Chrono Lock Space Fleet sprites
     loadSprite('chronolockShipDown', 'chronolock-ship-down.png', 'chrono-lock.png');
     loadSprite('chronolockShipSide', 'chronolock-ship-side.png', 'chrono-lock.png');
 
-    // Ouroboros Syndicate monster truck & high-tech attack car sprites
     loadSprite('ouroborosTruckFront', 'ouroboros-truck-front.png');
     loadSprite('ouroborosTruckRear', 'ouroboros-truck-rear.png');
     loadSprite('ouroborosTruckSide', 'ouroboros-truck-side.png');
@@ -380,25 +389,24 @@
     bk.phaseStartedAt = now;
   }
 
-  // Villain counter-attacks across Detroit (EMP shock / tremor bolts) and Wakan (sonic rings / hex jam / magma bolts)
   function updateAndDrawVillainAttacks(ctx, width, height, targetX, targetY, isSideScroll, now) {
     if (!ctx) return;
 
-    if (now - state.lastVillainAttackAt > 2350 && state.villainAttacks.length < 4) {
+    if (now - state.lastVillainAttackAt > 2150 && state.villainAttacks.length < 4) {
       state.lastVillainAttackAt = now;
 
       if (state.activeSector === 'detroit') {
-        const srcCar = state.droids[0];
         const srcTruck = state.monsterTrucks[0];
+        const srcCar = state.droids[0];
         if (srcTruck) {
           const ang = Math.atan2(targetY - srcTruck.y, targetX - srcTruck.x);
           state.villainAttacks.push({
             type: 'tremor_bolt',
             x: srcTruck.x,
             y: srcTruck.y,
-            vx: Math.cos(ang) * 4.4,
-            vy: Math.sin(ang) * 4.4,
-            r: 6,
+            vx: Math.cos(ang) * 4.5,
+            vy: Math.sin(ang) * 4.5,
+            r: 6.5,
             color: '#f97316',
             dmg: 5
           });
@@ -410,48 +418,50 @@
             y: srcCar.y,
             vx: Math.cos(ang) * 5.0,
             vy: Math.sin(ang) * 5.0,
-            r: 5,
+            r: 5.5,
             color: '#f43f5e',
             dmg: 4
           });
         }
       } else if (state.activeSector === 'wakan') {
         const boss = state.wakanActiveBoss || WAKAN_BOSS_ROSTER[0];
-        const bx = width * 0.74;
-        const by = Math.max(46, height * 0.24);
+        const guard = state.wakanGuardSubs[0];
+        const bx = guard ? guard.x : width * 0.74;
+        const by = guard ? guard.y : Math.max(54, height * 0.28);
+
         if (boss.id === 'dread_harmonic') {
           state.villainAttacks.push({
             type: 'sonic_ring',
             x: bx,
             y: by,
-            r: 10,
-            maxR: Math.max(width, height) * 0.65,
+            r: 12,
+            maxR: Math.max(width, height) * 0.64,
             color: boss.trim || '#c084fc',
             dmg: 4
           });
-        } else if (boss.id === 'null_byte') {
-          const ang = Math.atan2(targetY - by, targetX - bx);
-          state.villainAttacks.push({
-            type: 'hex_packet',
-            x: bx,
-            y: by,
-            vx: Math.cos(ang) * 4.2,
-            vy: Math.sin(ang) * 4.2,
-            r: 6,
-            color: '#22d3ee',
-            dmg: 4
-          });
-        } else {
+        } else if (boss.id === 'gnawbite_saw') {
           const ang = Math.atan2(targetY - by, targetX - bx);
           state.villainAttacks.push({
             type: 'magma_bolt',
             x: bx,
             y: by,
-            vx: Math.cos(ang) * 4.6,
-            vy: Math.sin(ang) * 4.6,
+            vx: Math.cos(ang) * 4.7,
+            vy: Math.sin(ang) * 4.7,
             r: 6.5,
             color: '#fb923c',
             dmg: 6
+          });
+        } else {
+          const ang = Math.atan2(targetY - by, targetX - bx);
+          state.villainAttacks.push({
+            type: 'hex_packet',
+            x: bx,
+            y: by,
+            vx: Math.cos(ang) * 4.4,
+            vy: Math.sin(ang) * 4.4,
+            r: 6,
+            color: '#fb7185',
+            dmg: 5
           });
         }
       }
@@ -465,13 +475,13 @@
         const alpha = Math.max(0, 1 - atk.r / atk.maxR);
         ctx.strokeStyle = atk.color;
         ctx.globalAlpha = alpha * 0.78;
-        ctx.lineWidth = 2.4;
+        ctx.lineWidth = 2.5;
         ctx.beginPath();
         ctx.arc(atk.x, atk.y, atk.r, 0, Math.PI * 2);
         ctx.stroke();
 
         const ringDist = Math.abs(Math.hypot(targetX - atk.x, targetY - atk.y) - atk.r);
-        if (ringDist < 12) {
+        if (ringDist < 14) {
           if (now < state.domeUntil || now < state.turboUntil) {
             addSparks(targetX, targetY, '#c084fc', 7);
             addPopup(targetX, targetY - 14, 'SONIC RING BLOCKED', '#e879f9');
@@ -500,7 +510,7 @@
       ctx.arc(atk.x, atk.y, atk.r, 0, Math.PI * 2);
       ctx.fill();
 
-      if (Math.hypot(atk.x - targetX, atk.y - targetY) <= atk.r + 22) {
+      if (Math.hypot(atk.x - targetX, atk.y - targetY) <= atk.r + 24) {
         if (now < state.domeUntil || now < state.turboUntil) {
           awardPoints(90, 4);
           addSparks(atk.x, atk.y, '#38bdf8', 9);
@@ -517,7 +527,6 @@
     ctx.restore();
   }
 
-  // Active collectible & upgrade orbs on the ground (gold = score/seekers, cyan = turbo/shield, hazard = damage unless boosting)
   function updateAndDrawSectorOrbs(ctx, sectorKey, width, height, anchorX, anchorY, isSideScroll, isTurbo, now) {
     const pool = state.sectorOrbs[sectorKey] || (state.sectorOrbs[sectorKey] = []);
     const lastSpawn = state.lastOrbSpawnAt[sectorKey] || 0;
@@ -640,18 +649,20 @@
       };
     }
 
+    if (state.activeSector === 'fleet' && state.fleetEscorts.length > 0) {
+      return { kind: 'fleetEscort', ref: state.fleetEscorts[0] };
+    }
+
     if (state.streetCombo && state.streetCombo.active && state.streetCombo.targetMech) {
       return { kind: 'ironcladMech', ref: state.streetCombo.targetMech };
     }
 
-    if (state.activeSector === 'wakan' && state.wakanDrillRigs.length > 0) {
-      let bestRig = null;
-      let bestRigDist = Infinity;
-      state.wakanDrillRigs.forEach(function (rig) {
-        const d = Math.hypot(rig.x - x, rig.y - y);
-        if (d < bestRigDist) { bestRigDist = d; bestRig = rig; }
-      });
-      if (bestRig) return { kind: 'wakanRig', ref: bestRig };
+    if (state.activeSector === 'wakan') {
+      if (state.wakanGuardSubs.length > 0) {
+        return { kind: 'wakanSubEnemy', ref: state.wakanGuardSubs[0] };
+      }
+      const activeRig = state.wakanDrillRigs.find(function (r) { return r.active; });
+      if (activeRig) return { kind: 'wakanRig', ref: activeRig };
     }
 
     let best = null;
@@ -696,10 +707,23 @@
     }
   }
 
+  function isFreewayBuildupActive(now) {
+    if (!state.freewayEnteredAt) return false;
+    return (now - state.freewayEnteredAt) < CONFIG.detroit.freewayBuildupMs;
+  }
+
   function triggerDetroitStreetCombo(now, width, height) {
     const ts = now || Date.now();
     const w = width || 360;
     const h = height || 260;
+
+    if (isFreewayBuildupActive(ts)) {
+      const remSec = Math.max(1, Math.ceil((CONFIG.detroit.freewayBuildupMs - (ts - state.freewayEnteredAt)) / 1000));
+      fireVolleyAtRoadThreats(ts);
+      addPopup(w * 0.5, h * 0.34, '🛣 FREEWAY TRAFFIC CLEARANCE (' + remSec + 's TO IRONCLAD)', '#38bdf8');
+      return;
+    }
+
     const laneY = h * CONFIG.detroit.sideScrollLanes[state.sideScrollLaneIdx] || h * 0.54;
 
     const bigMech = {
@@ -726,7 +750,7 @@
   function drawScaledIroncladMech(ctx, mech) {
     const spr = state.sprites.ironcladMech;
     const h = CONFIG.detroit.ironcladHeight;
-    const w = Math.round(h * 0.82);
+    const w = Math.round(h * 0.84);
     const x = mech.x + (mech.staggerX || 0);
     const y = mech.y;
 
@@ -886,7 +910,7 @@
     const sx = state.currentCarX || 180;
     const sy = state.currentCarY || 170;
 
-    if (state.activeSector === 'detroit' && isSide) {
+    if (state.activeSector === 'detroit' && isSide && !isFreewayBuildupActive(now)) {
       const c = document.getElementById('runnerCanvas') || document.querySelector('canvas');
       triggerDetroitStreetCombo(now, (c && c.width) || 360, (c && c.height) || 260);
       return;
@@ -977,11 +1001,18 @@
   }
 
   function toggleFreewayMode() {
+    const wasActive = isFreewayChapter2Active();
     state.freewayForced = !state.freewayForced;
     const active = isFreewayChapter2Active();
+    if (!wasActive && active) {
+      state.freewayEnteredAt = Date.now();
+      state.streetCombo.active = false;
+    } else if (!active) {
+      state.freewayEnteredAt = 0;
+    }
     announceWalkieDispatch(
       active
-        ? "Marcus Prime (313): 'Ambassador Bridge & Freeway Ch.2 engaged—Ironclad siege combo armed!'"
+        ? "Marcus Prime (313): 'Ambassador Bridge Ch.2 engaged—weaving traffic first before Ironclad arrives!'"
         : "Marcus Prime (313): 'Back to Woodward Avenue street patrol.'"
     );
     syncFreewayButtonLabel();
@@ -1305,6 +1336,59 @@
         }
       }
 
+      if (!detonated && state.activeSector === 'fleet') {
+        for (let fe = state.fleetEscorts.length - 1; fe >= 0; fe--) {
+          const esc = state.fleetEscorts[fe];
+          if (Math.hypot(esc.x - m.x, esc.y - m.y) < 34) {
+            esc.hp -= 1;
+            addSparks(m.x, m.y, '#fbbf24', 10);
+            if (esc.hp <= 0) {
+              awardPoints(180, 9);
+              addPopup(esc.x, esc.y - 16, 'ESCORT CRUISER DOWN +180', '#fde047');
+              state.fleetEscorts.splice(fe, 1);
+            }
+            detonated = true;
+            break;
+          }
+        }
+      }
+
+      if (!detonated && state.activeSector === 'wakan') {
+        for (let gs = state.wakanGuardSubs.length - 1; gs >= 0; gs--) {
+          const gSub = state.wakanGuardSubs[gs];
+          if (Math.hypot(gSub.x - m.x, gSub.y - m.y) < 42) {
+            gSub.hp -= 1;
+            addSparks(m.x, m.y, '#c084fc', 11);
+            if (gSub.hp <= 0) {
+              awardPoints(220, 11);
+              addPopup(gSub.x, gSub.y - 18, 'GUARD SUB SUNK +220', '#fde047');
+              state.wakanGuardSubs.splice(gs, 1);
+            }
+            detonated = true;
+            break;
+          }
+        }
+        if (!detonated) {
+          for (let rg = 0; rg < state.wakanDrillRigs.length; rg++) {
+            const rig = state.wakanDrillRigs[rg];
+            if (rig.active && Math.hypot(rig.x - m.x, rig.y - m.y) < 34) {
+              rig.hp -= 1;
+              addSparks(rig.x, rig.y, '#fb923c', 12);
+              if (rig.hp <= 0) {
+                rig.active = false;
+                addSmoke(rig.x, rig.y, 4);
+                awardPoints(320, 16);
+                addPopup(rig.x, rig.y - 22, '💥 DRILL RIG DESTROYED +320!', '#fde047');
+              } else {
+                addPopup(rig.x, rig.y - 16, 'RIG BREACH (' + rig.hp + ')', '#fb923c');
+              }
+              detonated = true;
+              break;
+            }
+          }
+        }
+      }
+
       if (!detonated && m.target && m.target.kind === 'ironcladMech' && state.streetCombo.active && state.streetCombo.targetMech) {
         const mech = state.streetCombo.targetMech;
         if (Math.hypot((mech.x + (mech.staggerX || 0)) - m.x, mech.y - m.y) < 44) {
@@ -1320,10 +1404,10 @@
       if (!detonated) {
         for (let d = state.droids.length - 1; d >= 0; d--) {
           const dr = state.droids[d];
-          if (Math.hypot(dr.x - m.x, dr.y - m.y) < 26) {
+          if (Math.hypot(dr.x - m.x, dr.y - m.y) < 28) {
             addSparks(dr.x, dr.y, '#38bdf8', 10);
             awardPoints(120, 6);
-            addPopup(dr.x, dr.y - 12, 'INTERCEPTOR DOWN +120', '#7dd3fc');
+            addPopup(dr.x, dr.y - 12, 'SYNDICATE CAR DOWN +120', '#7dd3fc');
             state.droids.splice(d, 1);
             detonated = true;
             break;
@@ -1334,7 +1418,7 @@
       if (!detonated) {
         for (let k = state.monsterTrucks.length - 1; k >= 0; k--) {
           const mt = state.monsterTrucks[k];
-          if (Math.hypot(mt.x - m.x, mt.y - m.y) < 32) {
+          if (Math.hypot(mt.x - m.x, mt.y - m.y) < 34) {
             mt.hp -= 1;
             addSparks(m.x, m.y, '#fbbf24', 10);
             if (mt.hp <= 0) {
@@ -1456,39 +1540,42 @@
     }
   }
 
-  // Spawns Ouroboros high-tech attack cars & monster trucks with explicit facing direction:
-  // Top-down: 'rear' (moving forward away from camera) or 'front' (oncoming head-on ambush)
-  // Side-scroll: 'side' (profile along bridge/freeway lanes)
   function updateRoadHazards(width, height, isSideScroll, isFreeway, now) {
-    const interval = isFreeway ? 2500 : 3400;
-    if (now - state.lastHazardSpawnAt > interval && (state.droids.length + state.monsterTrucks.length) < 3) {
+    const inBuildup = isFreeway && isFreewayBuildupActive(now);
+    const interval = inBuildup ? 1350 : (isFreeway ? 2400 : 3200);
+    const maxUnits = inBuildup ? 5 : 3;
+
+    if (now - state.lastHazardSpawnAt > interval && (state.droids.length + state.monsterTrucks.length) < maxUnits) {
       state.lastHazardSpawnAt = now;
       const laneCols = [0.28, 0.50, 0.72];
       const colRatio = laneCols[Math.floor(Math.random() * laneCols.length)];
       const ssLanes = CONFIG.detroit.sideScrollLanes;
       const rowRatio = ssLanes[Math.floor(Math.random() * ssLanes.length)];
 
-      const isFrontAmbush = !isSideScroll && Math.random() < 0.45;
+      const isFrontAmbush = !isSideScroll && Math.random() < 0.52;
       const topDownFacing = isFrontAmbush ? 'front' : 'rear';
       const topDownVy = isSideScroll
         ? Math.sin(now * 0.005) * 0.6
-        : (isFrontAmbush ? (isFreeway ? 3.4 : 2.6) : (isFreeway ? 1.8 : 1.3));
+        : (isFrontAmbush ? (isFreeway ? 3.5 : 2.7) : (isFreeway ? 1.9 : 1.35));
 
-      if (Math.random() < 0.52) {
+      // In freeway buildup, spawn paired oncoming trucks or flanking cars to weave around and blast
+      const spawnTruck = inBuildup ? (Math.random() < 0.62) : (Math.random() < 0.52);
+
+      if (!spawnTruck) {
         state.droids.push({
-          x: isSideScroll ? width + 26 : width * colRatio,
-          y: isSideScroll ? height * rowRatio : (isFrontAmbush ? 18 : height - 22),
-          vx: isSideScroll ? -(isFreeway ? 3.2 : 2.3) : (Math.random() - 0.5) * 0.9,
+          x: isSideScroll ? width + 28 : width * colRatio,
+          y: isSideScroll ? height * rowRatio : (isFrontAmbush ? 20 : height - 22),
+          vx: isSideScroll ? -(isFreeway ? 3.6 : 2.4) : (Math.random() - 0.5) * 0.9,
           vy: isSideScroll ? topDownVy : (isFrontAmbush ? topDownVy : -topDownVy),
           facing: isSideScroll ? 'side' : topDownFacing,
           phase: Math.random() * Math.PI * 2
         });
       } else {
         state.monsterTrucks.push({
-          x: isSideScroll ? width + 32 : width * colRatio,
-          y: isSideScroll ? height * rowRatio : (isFrontAmbush ? 16 : height - 20),
-          vx: isSideScroll ? -(isFreeway ? 2.2 : 1.6) : 0,
-          vy: isSideScroll ? 0 : (isFrontAmbush ? (isFreeway ? 2.2 : 1.7) : -(isFreeway ? 1.5 : 1.1)),
+          x: isSideScroll ? width + 36 : width * colRatio,
+          y: isSideScroll ? height * rowRatio : (isFrontAmbush ? 18 : height - 20),
+          vx: isSideScroll ? -(isFreeway ? 2.5 : 1.7) : 0,
+          vy: isSideScroll ? 0 : (isFrontAmbush ? (isFreeway ? 2.4 : 1.8) : -(isFreeway ? 1.5 : 1.15)),
           facing: isSideScroll ? 'side' : topDownFacing,
           hp: isFreeway ? 3 : 2
         });
@@ -1500,7 +1587,7 @@
       dr.phase += 0.12;
       dr.x += dr.vx;
       dr.y += dr.vy + (isSideScroll ? Math.sin(dr.phase) * 0.65 : 0);
-      if (dr.x < -38 || dr.x > width + 38 || dr.y < -38 || dr.y > height + 38) {
+      if (dr.x < -42 || dr.x > width + 42 || dr.y < -42 || dr.y > height + 42) {
         state.droids.splice(d, 1);
       }
     }
@@ -1509,7 +1596,7 @@
       const mt = state.monsterTrucks[t];
       mt.x += mt.vx;
       mt.y += mt.vy;
-      if (mt.x < -52 || mt.x > width + 52 || mt.y < -52 || mt.y > height + 52) {
+      if (mt.x < -56 || mt.x > width + 56 || mt.y < -56 || mt.y > height + 56) {
         state.monsterTrucks.splice(t, 1);
       }
     }
@@ -1518,15 +1605,14 @@
   function drawRoadHazards(ctx, isSideScroll) {
     ctx.save();
 
-    // Ouroboros High-Tech Attack Cars (ouroboros-car-side.png / ouroboros-car-front.png / ouroboros-car-rear.png)
     state.droids.forEach(function (dr) {
       const facing = isSideScroll ? 'side' : (dr.facing || 'rear');
       const carSpr = facing === 'side'
         ? state.sprites.ouroborosCarSide
         : (facing === 'front' ? state.sprites.ouroborosCarFront : state.sprites.ouroborosCarRear);
 
-      const drawW = isSideScroll ? 74 : 44;
-      const drawH = isSideScroll ? 42 : 66;
+      const drawW = isSideScroll ? 78 : 46;
+      const drawH = isSideScroll ? 44 : 68;
 
       ctx.save();
       ctx.translate(dr.x, dr.y);
@@ -1544,15 +1630,14 @@
       ctx.restore();
     });
 
-    // Ouroboros Monster Trucks (ouroboros-truck-side.png / ouroboros-truck-front.png / ouroboros-truck-rear.png)
     state.monsterTrucks.forEach(function (mt) {
       const facing = isSideScroll ? 'side' : (mt.facing || 'rear');
       const truckSpr = facing === 'side'
         ? state.sprites.ouroborosTruckSide
         : (facing === 'front' ? state.sprites.ouroborosTruckFront : state.sprites.ouroborosTruckRear);
 
-      const drawW = isSideScroll ? 84 : 54;
-      const drawH = isSideScroll ? 54 : 76;
+      const drawW = isSideScroll ? 88 : 56;
+      const drawH = isSideScroll ? 56 : 78;
 
       ctx.save();
       ctx.translate(mt.x, mt.y);
@@ -1893,18 +1978,27 @@
       }
     }
 
+    const buildupLeft = isFreewayBuildupActive(now) ? Math.max(1, Math.ceil((CONFIG.detroit.freewayBuildupMs - (now - state.freewayEnteredAt)) / 1000)) : 0;
+    const badgeW = buildupLeft > 0 ? 228 : 178;
+
     ctx.fillStyle = 'rgba(9, 13, 22, 0.86)';
     ctx.strokeStyle = '#fbbf24';
     ctx.lineWidth = 1.2;
     ctx.beginPath();
-    ctx.roundRect(10, 8, 178, 18, 6);
+    ctx.roundRect(10, 8, badgeW, 18, 6);
     ctx.fill();
     ctx.stroke();
 
     ctx.font = '900 8.5px system-ui, sans-serif';
     ctx.textAlign = 'left';
     ctx.fillStyle = '#fde047';
-    ctx.fillText('AMBASSADOR BRIDGE CH.2 • LAP ' + lapNum, 16, 20);
+    ctx.fillText(
+      buildupLeft > 0
+        ? 'FREEWAY CH.2 • LAP ' + lapNum + ' • IRONCLAD IN ' + buildupLeft + 'S'
+        : 'AMBASSADOR BRIDGE CH.2 • LAP ' + lapNum,
+      16,
+      20
+    );
 
     ctx.restore();
   }
@@ -1922,6 +2016,12 @@
     state.roadScrollPx = (state.roadScrollPx + (isTurbo ? 12 : 5)) % 256;
 
     const isFreewayCh2 = Boolean(opts && opts.freewayChapter2) || isFreewayChapter2Active();
+    if (isFreewayCh2 && !state.freewayEnteredAt) {
+      state.freewayEnteredAt = now;
+    } else if (!isFreewayCh2) {
+      state.freewayEnteredAt = 0;
+    }
+
     const isSideScroll = isFreewayCh2;
     state.perspective = isSideScroll ? 'side-scroll' : 'top-down';
     syncFleetButtonLabels(isSideScroll);
@@ -1943,7 +2043,7 @@
           announceWalkieDispatch(
             "Marcus Prime (313): 'Crossing the Ambassador Bridge on Lap " +
               state.detroitLap +
-              "—Ironclad siege combo armed!'"
+              "—weaving traffic before Ironclad rolls in!'"
           );
         }
         renderSideScrollFreewayStage(ctx, width, height, state.roadScrollPx, state.detroitLap, now);
@@ -1976,8 +2076,8 @@
   function drawWakanBossVariant(ctx, boss, x, y, now) {
     const bob = Math.sin(now * 0.006) * 3;
     const bossSpr = boss.spriteKey ? state.sprites[boss.spriteKey] : null;
-    const w = boss.spriteKey ? 78 : 52;
-    const h = boss.spriteKey ? 44 : 36;
+    const w = boss.spriteKey ? CONFIG.wakan.bossSubW : 88;
+    const h = boss.spriteKey ? CONFIG.wakan.bossSubH : 46;
 
     ctx.save();
     ctx.translate(x, y + bob);
@@ -1988,48 +2088,103 @@
       ctx.fillStyle = boss.hull || '#1e0936';
       ctx.strokeStyle = boss.trim || '#c084fc';
       ctx.lineWidth = 2.2;
-
-      if (boss.shape === 'hex_saboteur') {
-        ctx.beginPath();
-        ctx.moveTo(-w * 0.48, 0);
-        ctx.lineTo(-w * 0.24, -h * 0.46);
-        ctx.lineTo(w * 0.24, -h * 0.46);
-        ctx.lineTo(w * 0.48, 0);
-        ctx.lineTo(w * 0.24, h * 0.46);
-        ctx.lineTo(-w * 0.24, h * 0.46);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-      } else if (boss.shape === 'saw_driller') {
-        ctx.beginPath();
-        ctx.moveTo(-w * 0.54, 0);
-        ctx.lineTo(-w * 0.20, -h * 0.48);
-        ctx.lineTo(w * 0.14, -h * 0.30);
-        ctx.lineTo(w * 0.50, -h * 0.44);
-        ctx.lineTo(w * 0.38, h * 0.44);
-        ctx.lineTo(0, h * 0.26);
-        ctx.lineTo(-w * 0.34, h * 0.44);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-      } else {
-        ctx.beginPath();
-        ctx.moveTo(-w * 0.52, -h * 0.34);
-        ctx.lineTo(w * 0.16, -h * 0.46);
-        ctx.lineTo(w * 0.52, 0);
-        ctx.lineTo(w * 0.16, h * 0.46);
-        ctx.lineTo(-w * 0.52, h * 0.34);
-        ctx.lineTo(-w * 0.28, 0);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-      }
+      ctx.beginPath();
+      ctx.roundRect(-w * 0.5, -h * 0.5, w, h, 10);
+      ctx.fill();
+      ctx.stroke();
     }
 
-    ctx.font = '800 7.5px system-ui, sans-serif';
+    ctx.font = '800 8px system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.fillStyle = boss.trim || '#fde047';
     ctx.fillText(boss.name + (boss.powerName ? ' • ' + boss.powerName : ''), 0, -h * 0.56);
+    ctx.restore();
+  }
+
+  // Enemy subs defending the seafloor drill rigs
+  function updateAndDrawWakanGuardSubs(ctx, width, height, subX, subY, now) {
+    if (now - state.lastWakanGuardSpawnAt > 2800 && state.wakanGuardSubs.length < 2) {
+      state.lastWakanGuardSpawnAt = now;
+      const poolKeys = ['gnawbiteSub', 'dreadHarmonicSub', 'magmaWeaver'];
+      const key = poolKeys[Math.floor(Math.random() * poolKeys.length)];
+      const rig = state.wakanDrillRigs[Math.floor(Math.random() * state.wakanDrillRigs.length)];
+      state.wakanGuardSubs.push({
+        spriteKey: key,
+        x: width + 55,
+        y: rig ? Math.max(48, rig.y - 36 - Math.random() * 45) : (48 + Math.random() * (height * 0.42)),
+        vx: -1.65,
+        phase: Math.random() * Math.PI * 2,
+        hp: 2
+      });
+    }
+
+    for (let i = state.wakanGuardSubs.length - 1; i >= 0; i--) {
+      const gs = state.wakanGuardSubs[i];
+      gs.phase += 0.05;
+      gs.x += gs.vx;
+      gs.y += Math.sin(gs.phase) * 0.85;
+      if (gs.x < -65) {
+        state.wakanGuardSubs.splice(i, 1);
+        continue;
+      }
+
+      const spr = state.sprites[gs.spriteKey];
+      const ew = CONFIG.wakan.enemySubW;
+      const eh = CONFIG.wakan.enemySubH;
+
+      ctx.save();
+      ctx.translate(gs.x, gs.y);
+      if (isSpriteReady(spr)) {
+        ctx.drawImage(spr, -ew * 0.5, -eh * 0.5, ew, eh);
+      } else {
+        ctx.fillStyle = '#2b0902';
+        ctx.strokeStyle = '#f97316';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(-ew * 0.5, -eh * 0.5, ew, eh, 8);
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+
+  function drawWakanDrillRigs(ctx, now) {
+    if (!state.wakanDrillRigs.length) return;
+    ctx.save();
+    state.wakanDrillRigs.forEach(function (rig, idx) {
+      ctx.save();
+      ctx.translate(rig.x, rig.y);
+      if (rig.active) {
+        ctx.fillStyle = '#1e293b';
+        ctx.strokeStyle = '#fb923c';
+        ctx.lineWidth = 1.8;
+        ctx.fillRect(-16, -8, 32, 16);
+        ctx.strokeRect(-16, -8, 32, 16);
+
+        // Animated drill head
+        const drillOff = Math.sin(now * 0.015 + idx) * 2.5;
+        ctx.fillStyle = '#f97316';
+        ctx.beginPath();
+        ctx.moveTo(-7, 8);
+        ctx.lineTo(7, 8);
+        ctx.lineTo(drillOff, 17);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.font = '800 7px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#fdba74';
+        ctx.fillText('RIG #' + (idx + 1) + ' (' + rig.hp + ')', 0, -12);
+      } else {
+        ctx.fillStyle = 'rgba(30, 41, 59, 0.55)';
+        ctx.strokeStyle = '#64748b';
+        ctx.lineWidth = 1.4;
+        ctx.fillRect(-14, -4, 28, 10);
+        ctx.strokeRect(-14, -4, 28, 10);
+      }
+      ctx.restore();
+    });
     ctx.restore();
   }
 
@@ -2039,28 +2194,28 @@
     const activePulse = now < state.wakanEscortActiveUntil;
     const pulseT = activePulse ? Math.min(1, Math.max(0, (now - state.wakanEscortStartedAt) / CONFIG.wakan.escortPulseDurationMs)) : 0;
 
-    let leftX = Math.max(38, subX - 58);
-    let leftY = Math.min(height - 32, subY + 12);
-    let rightX = Math.min(width - 38, subX + 58);
-    let rightY = Math.min(height - 32, subY + 12);
+    let leftX = Math.max(46, subX - 72);
+    let leftY = Math.min(height - 34, subY + 14);
+    let rightX = Math.min(width - 46, subX + 72);
+    let rightY = Math.min(height - 34, subY + 14);
 
     if (activePulse) {
       if (mode === 'pincer_sweep') {
-        leftX = Math.max(34, subX - 66);
-        leftY = Math.max(34, subY - Math.sin(pulseT * Math.PI) * 34);
-        rightX = Math.min(width - 34, subX + 66 + Math.sin(pulseT * Math.PI) * 18);
-        rightY = Math.min(height - 28, subY + Math.sin(pulseT * Math.PI) * 16);
+        leftX = Math.max(44, subX - 78);
+        leftY = Math.max(36, subY - Math.sin(pulseT * Math.PI) * 34);
+        rightX = Math.min(width - 44, subX + 78 + Math.sin(pulseT * Math.PI) * 18);
+        rightY = Math.min(height - 30, subY + Math.sin(pulseT * Math.PI) * 16);
       } else if (mode === 'wave_rider') {
         const waveOff = Math.sin(pulseT * Math.PI * 2) * 18;
-        leftX = Math.max(36, subX - 62);
-        leftY = Math.max(34, Math.min(height - 28, subY + waveOff));
-        rightX = Math.min(width - 36, subX + 62);
-        rightY = Math.max(34, Math.min(height - 28, subY - waveOff));
+        leftX = Math.max(46, subX - 74);
+        leftY = Math.max(36, Math.min(height - 30, subY + waveOff));
+        rightX = Math.min(width - 46, subX + 74);
+        rightY = Math.max(36, Math.min(height - 30, subY - waveOff));
       } else {
-        leftX = Math.max(34, subX - 64);
-        leftY = Math.min(height - 24, subY + Math.sin(pulseT * Math.PI) * 24);
-        rightX = Math.min(width - 34, subX + 64);
-        rightY = Math.max(32, subY - Math.sin(pulseT * Math.PI) * 36);
+        leftX = Math.max(44, subX - 76);
+        leftY = Math.min(height - 26, subY + Math.sin(pulseT * Math.PI) * 24);
+        rightX = Math.min(width - 44, subX + 76);
+        rightY = Math.max(34, subY - Math.sin(pulseT * Math.PI) * 36);
 
         if (pulseT >= 0.45 && !state.wakanDepthChargeDropped) {
           state.wakanDepthChargeDropped = true;
@@ -2070,18 +2225,20 @@
       }
     }
 
+    const ew = 68;
+    const eh = 30;
     const drawEscortSub = function (sx, sy, accentColor, isLeft) {
       ctx.save();
       ctx.translate(sx, sy);
       if (isSpriteReady(subSpr)) {
         if (!isLeft) ctx.scale(-1, 1);
-        ctx.drawImage(subSpr, -24, -14, 48, 28);
+        ctx.drawImage(subSpr, -ew * 0.5, -eh * 0.5, ew, eh);
       } else {
         ctx.fillStyle = '#082f49';
         ctx.strokeStyle = accentColor;
         ctx.lineWidth = 2.0;
         ctx.beginPath();
-        ctx.ellipse(0, 0, 22, 11, 0, 0, Math.PI * 2);
+        ctx.ellipse(0, 0, ew * 0.46, eh * 0.42, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
       }
@@ -2142,9 +2299,9 @@
     }
     if (state.wakanDrillRigs.length < 3) {
       state.wakanDrillRigs = [
-        { x: width * 0.24, y: height - 20, active: true },
-        { x: width * 0.50, y: height - 18, active: true },
-        { x: width * 0.76, y: height - 20, active: true }
+        { x: width * 0.24, y: height - 20, active: true, hp: 3 },
+        { x: width * 0.50, y: height - 18, active: true, hp: 3 },
+        { x: width * 0.76, y: height - 20, active: true, hp: 3 }
       ];
     }
 
@@ -2184,16 +2341,27 @@
       ctx.fillRect(0, 0, width, height);
     }
 
-    drawWakanBossVariant(ctx, currentBoss, width * 0.74, Math.max(46, height * 0.24), now);
+    drawWakanDrillRigs(ctx, now);
+    drawWakanBossVariant(ctx, currentBoss, width * 0.74, Math.max(52, height * 0.25), now);
+    updateAndDrawWakanGuardSubs(ctx, width, height, subX, subY, now);
     renderWakanFlankingSubs(ctx, width, height, subX, subY, wave, now);
     updateAndDrawVillainAttacks(ctx, width, height, subX, subY, false, now);
     updateAndDrawSectorOrbs(ctx, 'wakan', width, height, subX, subY, false, now < state.turboUntil, now);
 
+    // Enlarged Wakan sub hull render so it never looks like a tiny minnow
     const wakanGlow = TIER_UNDERGLOW[getSectorTier('wakan')] || TIER_UNDERGLOW[1];
     ctx.fillStyle = wakanGlow.core;
     ctx.beginPath();
-    ctx.ellipse(subX, subY + 8, 30, 10, 0, 0, Math.PI * 2);
+    ctx.ellipse(subX, subY + 10, 44, 14, 0, 0, Math.PI * 2);
     ctx.fill();
+
+    const mainSubSpr = state.sprites.wakanSub;
+    if (isSpriteReady(mainSubSpr)) {
+      ctx.save();
+      ctx.translate(subX, subY);
+      ctx.drawImage(mainSubSpr, -CONFIG.wakan.playerSubW * 0.5, -CONFIG.wakan.playerSubH * 0.5, CONFIG.wakan.playerSubW, CONFIG.wakan.playerSubH);
+      ctx.restore();
+    }
 
     ctx.fillStyle = 'rgba(186, 230, 253, 0.45)';
     state.wakanBubbles.forEach(function (b) {
@@ -2480,7 +2648,47 @@
     ctx.restore();
   }
 
-  // Draws Chrono Lock's downward top-down dreadnought when advancing south in top-down space
+  function updateAndDrawFleetEscorts(ctx, width, height, shipX, shipY, isSideScroll, now) {
+    if (now - state.lastFleetEscortSpawnAt > 2600 && state.fleetEscorts.length < 2) {
+      state.lastFleetEscortSpawnAt = now;
+      state.fleetEscorts.push({
+        x: isSideScroll ? width + 40 : width * (0.25 + Math.random() * 0.5),
+        y: isSideScroll ? height * CONFIG.fleet.sideScrollLanes[Math.floor(Math.random() * CONFIG.fleet.sideScrollLanes.length)] : 28,
+        vx: isSideScroll ? -2.2 : (Math.random() - 0.5) * 1.1,
+        vy: isSideScroll ? 0 : 1.55,
+        hp: 2
+      });
+    }
+
+    ctx.save();
+    for (let i = state.fleetEscorts.length - 1; i >= 0; i--) {
+      const esc = state.fleetEscorts[i];
+      esc.x += esc.vx;
+      esc.y += esc.vy;
+      if (esc.x < -50 || esc.x > width + 50 || esc.y < -50 || esc.y > height + 50) {
+        state.fleetEscorts.splice(i, 1);
+        continue;
+      }
+
+      const spr = isSideScroll ? state.sprites.chronolockShipSide : state.sprites.chronolockShipDown;
+      ctx.save();
+      ctx.translate(esc.x, esc.y);
+      if (isSpriteReady(spr)) {
+        ctx.drawImage(spr, -28, -22, 56, 44);
+      } else {
+        ctx.fillStyle = '#3f1d1d';
+        ctx.strokeStyle = '#f87171';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(-22, -16, 44, 32, 6);
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
   function renderTopDownChronoLockBoss(ctx, width, height, now) {
     if (state.perspective === 'side-scroll' || now < state.transwarpUntil) return;
     const downSpr = state.sprites.chronolockShipDown;
@@ -2497,7 +2705,6 @@
     ctx.restore();
   }
 
-  // Draws Chrono Lock's side-scroller dreadnought sprite (chronolock-ship-side.png)
   function renderSideScrollChronoLockStage(ctx, width, height, now) {
     if (state.fleetStars.length < 28) {
       state.fleetStars = [];
@@ -2607,7 +2814,7 @@
       ctx.font = '900 8px system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.fillStyle = '#fde047';
-      ctx.fillText('CHRONO-LOCK DREADNOUGHT ' + Math.round(pct * 100) + '%', bx, by - shipH * 0.68);
+      ctx.fillText(state.activeBossName.toUpperCase() + ' ' + Math.round(pct * 100) + '%', bx, by - shipH * 0.68);
 
       if (now - cb.lastBoltAt > 2400 && now >= state.transwarpUntil) {
         cb.lastBoltAt = now;
@@ -2641,7 +2848,7 @@
     ctx.font = '900 8.5px system-ui, sans-serif';
     ctx.textAlign = 'left';
     ctx.fillStyle = '#7dd3fc';
-    ctx.fillText('SIDE-SCROLL INTERCEPT • CHRONO-LOCK', 16, 20);
+    ctx.fillText('SIDE-SCROLL INTERCEPT • ' + state.activeBossName.toUpperCase(), 16, 20);
 
     ctx.restore();
   }
@@ -2743,7 +2950,7 @@
     playImpactDrumHit(105, 36);
     addSparks(originX, isSideScroll ? originY : 44, '#fb923c', 18);
     awardPoints(450, 25);
-    addPopup(originX, isSideScroll ? originY - 18 : 66, '💥 CHRONO-LOCK CRIPPLED — FALLING OUT OF ORBIT!', '#fb923c');
+    addPopup(originX, isSideScroll ? originY - 18 : 66, '💥 ' + state.activeBossName.toUpperCase() + ' CRIPPLED — FALLING OUT OF ORBIT!', '#fb923c');
   }
 
   function renderCrippledFlagshipFallout(ctx, width, height, now, dt) {
@@ -2828,6 +3035,8 @@
     const targetY = isSideScroll
       ? (state.chronoBoss.active ? h * state.chronoBoss.yRatio : originY)
       : 32;
+
+    updateAndDrawFleetEscorts(ctx, w, h, originX, originY, isSideScroll, ts);
 
     if (isSideScroll) {
       renderWingmanAerialTriad(ctx, w, h, Math.max(44, w * 0.19), originY, targetX, targetY, ts);
@@ -3118,7 +3327,7 @@
   installFleetRenderPulseOnce();
 
   window.RFLCampaigns = {
-    version: '2.64',
+    version: '2.65',
     config: CONFIG,
     state,
     updateAndRender,
@@ -3159,6 +3368,9 @@
       state.droids = [];
       state.monsterTrucks = [];
       state.villainAttacks = [];
+      state.wakanGuardSubs = [];
+      state.fleetEscorts = [];
+      state.freewayEnteredAt = 0;
       state.beams = [];
       state.missiles = [];
       state.hullPressure = 50;
