@@ -1,7 +1,6 @@
 /**
- * rfl-vanguard-campaigns.js (v2.56 - Wires real Chrono-Lock / Fleet boss HP
- * drain into the multi-band Vanguard beam + boosted surge power so Chrono-Lock
- * takes real, decisive damage)
+ * rfl-vanguard-campaigns.js (v2.57 - Reliable delta-time Trinity Surge beam
+ * from middle ship into Chrono-Lock / target with real HP drain & falling sparks)
  */
 (function () {
   'use strict';
@@ -44,7 +43,8 @@
       sideScrollLanes: [0.24, 0.42, 0.60, 0.78],
       beamBaseDmg: 240,
       beamSurgeDmg: 480,
-      chronolockMultiplier: 2.35
+      chronolockMultiplier: 2.35,
+      fallTriggerMs: 750
     }
   };
 
@@ -162,6 +162,7 @@
     trinityBeamUntil: 0,
     trinityBeamIsSurge: false,
     lastFleetHitAt: 0,
+    lastFleetFrameAt: 0,
     fleetSurgeAccumMs: 0,
     crippledFlagship: null,
 
@@ -1378,7 +1379,6 @@
     stepAndDrawEffects(ctx);
   }
 
-  // Applies real HP drain directly to Chrono-Lock / active Fleet boss objects in Games.html
   function applyRealFleetBossDamage(dmgAmount, isSurge, ts) {
     const dmg = Math.max(10, Math.round(Number(dmgAmount || 0)));
     const targets = [
@@ -1420,7 +1420,12 @@
 
     try {
       window.dispatchEvent(new CustomEvent('rfl:fleetBossDamaged', {
-        detail: { damage: dmg, isSurge: Boolean(isSurge), timestamp: ts || Date.now() }
+        detail: {
+          damage: dmg,
+          isSurge: Boolean(isSurge),
+          bossName: state.activeBossName,
+          timestamp: ts || Date.now()
+        }
       }));
     } catch (_) {}
   }
@@ -1433,34 +1438,37 @@
       x: originX,
       y: isSideScroll ? originY : 44,
       vx: isSideScroll ? -0.45 : (Math.random() > 0.5 ? 0.55 : -0.55),
-      vy: 0.75,
+      vy: 0.85,
       angle: 0,
-      spin: (Math.random() > 0.5 ? 1 : -1) * 0.022,
+      spin: (Math.random() > 0.5 ? 1 : -1) * 0.025,
       lastSparkAt: 0
     };
+    triggerShake(220, 3.2);
+    addSparks(originX, isSideScroll ? originY : 44, '#fb923c', 18);
     applyRealFleetBossDamage(Math.round(CONFIG.fleet.beamSurgeDmg * CONFIG.fleet.chronolockMultiplier), true, now);
     awardPoints(450, 25);
     addPopup(originX, isSideScroll ? originY - 18 : 66, '💥 CHRONO-LOCK CRIPPLED — FALLING OUT OF ORBIT!', '#fb923c');
   }
 
-  function renderCrippledFlagshipFallout(ctx, width, height, now) {
+  function renderCrippledFlagshipFallout(ctx, width, height, now, dt) {
     const ship = state.crippledFlagship;
     if (!ship || !ship.active) return;
 
-    ship.x += ship.vx;
-    ship.y += ship.vy;
-    ship.vy += 0.032;
-    ship.angle += ship.spin;
+    const stepFactor = Math.max(0.25, Math.min(3, (dt || 16.67) / 16.67));
+    ship.x += ship.vx * stepFactor;
+    ship.y += ship.vy * stepFactor;
+    ship.vy += 0.036 * stepFactor;
+    ship.angle += ship.spin * stepFactor;
 
-    if (now - ship.lastSparkAt > 110) {
+    if (now - ship.lastSparkAt > 95) {
       ship.lastSparkAt = now;
       addSmoke(ship.x, ship.y, 2);
-      addSparks(ship.x, ship.y, Math.random() > 0.5 ? '#fb923c' : '#fde047', 5);
+      addSparks(ship.x, ship.y, Math.random() > 0.5 ? '#fb923c' : '#fde047', 6);
     }
 
     if (ship.y > height + 44) {
       ship.active = false;
-      addSparks(Math.max(30, Math.min(width - 30, ship.x)), height - 12, '#facc15', 16);
+      addSparks(Math.max(30, Math.min(width - 30, ship.x)), height - 12, '#facc15', 18);
       return;
     }
 
@@ -1489,9 +1497,12 @@
     ctx.restore();
   }
 
-  // Broad multi-band energy beam like 26693.jpg (no double helix, no thin yellow solar line)
+  // Broad multi-band bloodline beam from the middle ship (no lion, no thin solar line)
   function renderUnitedBloodlineBeam(ctx, shipPositions, width, height, now) {
     const ts = now || Date.now();
+    const dt = state.lastFleetFrameAt ? Math.max(0, Math.min(120, ts - state.lastFleetFrameAt)) : 16.67;
+    state.lastFleetFrameAt = ts;
+
     const w = width || (ctx.canvas && ctx.canvas.width) || 360;
     const h = height || (ctx.canvas && ctx.canvas.height) || 260;
     const isSideScroll = state.perspective === 'side-scroll';
@@ -1513,14 +1524,14 @@
     ctx.fill();
     ctx.restore();
 
-    renderCrippledFlagshipFallout(ctx, w, h, ts);
+    renderCrippledFlagshipFallout(ctx, w, h, ts, dt);
 
     if (ts >= state.trinityBeamUntil) {
       state.fleetSurgeAccumMs = 0;
       return;
     }
 
-    state.fleetSurgeAccumMs += 16;
+    state.fleetSurgeAccumMs += dt;
 
     const targetX = isSideScroll ? Math.min(w - 20, originX + 210) : originX;
     const targetY = isSideScroll ? originY : 32;
@@ -1584,10 +1595,10 @@
       const tickDmg = Math.round(baseDmg * tierMult);
       applyRealFleetBossDamage(tickDmg, state.trinityBeamIsSurge, ts);
       awardPoints(state.trinityBeamIsSurge ? 160 : 90, 8);
-      addSparks(targetX, targetY, '#7dd3fc', 6);
+      addSparks(targetX, targetY, '#7dd3fc', 7);
     }
 
-    if (state.trinityBeamIsSurge && state.fleetSurgeAccumMs >= 950) {
+    if (state.trinityBeamIsSurge && state.fleetSurgeAccumMs >= CONFIG.fleet.fallTriggerMs) {
       triggerCrippledFlagshipFall(targetX, targetY, isSideScroll, ts);
     }
   }
@@ -1699,10 +1710,14 @@
         if (lbl.indexOf('3-ship surge') !== -1 || lbl.indexOf('companion surge') !== -1 || lbl.indexOf('trinity surge') !== -1 || lbl.indexOf('matriarch') !== -1) {
           state.trinityBeamIsSurge = true;
           state.trinityBeamUntil = now + 4200;
+          state.fleetSurgeAccumMs = 0;
+          state.lastFleetFrameAt = now;
           state.lastFleetHitAt = 0;
         } else if (lbl.indexOf('fire weapons') !== -1) {
           state.trinityBeamIsSurge = false;
           state.trinityBeamUntil = now + 3000;
+          state.fleetSurgeAccumMs = 0;
+          state.lastFleetFrameAt = now;
           state.lastFleetHitAt = 0;
         }
       }
@@ -1747,7 +1762,7 @@
   }
 
   window.RFLCampaigns = {
-    version: '2.56',
+    version: '2.57',
     config: CONFIG,
     state,
     updateAndRender,
@@ -1762,8 +1777,11 @@
     toggleFreewayMode,
     toggleNightCruiseRadio,
     triggerWomenTrinitySurge: function (ms) {
+      const now = Date.now();
       state.trinityBeamIsSurge = true;
-      state.trinityBeamUntil = Date.now() + (ms || 4200);
+      state.trinityBeamUntil = now + (ms || 4200);
+      state.fleetSurgeAccumMs = 0;
+      state.lastFleetFrameAt = now;
       state.lastFleetHitAt = 0;
     },
     activateKineticDome,
@@ -1782,6 +1800,8 @@
       state.threatsActive = false;
       state.rearDetonationActive = false;
       state.crippledFlagship = null;
+      state.fleetSurgeAccumMs = 0;
+      state.lastFleetFrameAt = 0;
       state.countdownStallSince = 0;
       syncFreewayButtonLabel();
     }
