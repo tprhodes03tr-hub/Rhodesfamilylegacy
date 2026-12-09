@@ -1,7 +1,6 @@
 /**
- * rfl-vanguard-campaigns.js (v2.51 - Enlarged '313 Motorcycle sidekick with
- * supersonic hologram afterimage trails + twin seeking micro-missile launchers
- * targeting flying droids and monster trucks across Woodward & Bridge Freeway)
+ * rfl-vanguard-campaigns.js (v2.52 - Sized-up '313 Motorcycle sidekick,
+ * Zokito flanker sprite, and larger hologram droids & monster trucks)
  */
 (function () {
   'use strict';
@@ -121,7 +120,6 @@
     sectorOrbs: { detroit: [], wakan: [], fleet: [] },
     lastOrbSpawnAt: { detroit: 0, wakan: 0, fleet: 0 },
 
-    // Enlarged Motorcycle sidekick state: 'scout' -> 'sprint_out' -> 'away' -> 'flank_back'
     bikeSidekick: {
       phase: 'scout',
       phaseStartedAt: 0,
@@ -246,14 +244,14 @@
     const total = count || 2;
     for (let i = 0; i < total; i++) {
       const spread = (i - (total - 1) * 0.5) * 14;
-      const sx = isSide ? originX + 16 : originX + spread;
-      const sy = isSide ? originY + spread : originY - 14;
+      const sx = isSide ? originX + 18 : originX + spread;
+      const sy = isSide ? originY + spread : originY - 16;
       const target = findNearestTarget(sx, sy, isSide);
       state.missiles.push({
         x: sx,
         y: sy,
-        vx: isSide ? 6.2 : spread * 0.14,
-        vy: isSide ? spread * 0.14 : -6.2,
+        vx: isSide ? 6.4 : spread * 0.14,
+        vy: isSide ? spread * 0.14 : -6.4,
         target: target,
         trail: [],
         life: 1.0,
@@ -269,7 +267,6 @@
     const sx = state.currentCarX || 180;
     const sy = state.currentCarY || 170;
 
-    // Marcus Prime's '313 Volt Seeker streak
     state.beams.push({
       x1: sx,
       y1: sy,
@@ -280,7 +277,6 @@
       width: 2.6
     });
 
-    // Motorcycle sidekick fires twin seeking micro-missiles instead of a plain laser
     const bk = state.bikeSidekick;
     if (bk && bk.phase !== 'away') {
       bk.sweepBeamUntil = now + 500;
@@ -553,7 +549,6 @@
         continue;
       }
 
-      // Gentle homing toward target if still active
       const tgt = m.target && m.target.ref;
       if (tgt && typeof tgt.x === 'number' && typeof tgt.y === 'number') {
         const dx = tgt.x - m.x;
@@ -573,37 +568,34 @@
       m.x += m.vx;
       m.y += m.vy;
 
-      // Draw contrail
       if (m.trail.length > 1) {
-        ctx.strokeStyle = 'rgba(253, 224, 71, 0.55)';
-        ctx.lineWidth = 2.0;
+        ctx.strokeStyle = 'rgba(253, 224, 71, 0.58)';
+        ctx.lineWidth = 2.2;
         ctx.beginPath();
         ctx.moveTo(m.trail[0].x, m.trail[0].y);
         for (let t = 1; t < m.trail.length; t++) ctx.lineTo(m.trail[t].x, m.trail[t].y);
         ctx.stroke();
       }
 
-      // Draw missile body & glowing warhead
       const ang = Math.atan2(m.vy, m.vx);
       ctx.save();
       ctx.translate(m.x, m.y);
       ctx.rotate(ang);
       ctx.fillStyle = '#f8fafc';
-      ctx.fillRect(-6, -2, 10, 4);
+      ctx.fillRect(-7, -2.5, 11, 5);
       ctx.fillStyle = m.color || '#fde047';
       ctx.beginPath();
-      ctx.arc(5, 0, 2.8, 0, Math.PI * 2);
+      ctx.arc(5, 0, 3.2, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
 
-      // Check impact against droids & monster trucks
       let detonated = false;
       for (let d = state.droids.length - 1; d >= 0; d--) {
         const dr = state.droids[d];
-        if (Math.hypot(dr.x - m.x, dr.y - m.y) < 16) {
+        if (Math.hypot(dr.x - m.x, dr.y - m.y) < 19) {
           addSparks(dr.x, dr.y, '#38bdf8', 10);
           awardPoints(100, 5);
-          addPopup(dr.x, dr.y - 10, 'MISSILE HIT +100', '#7dd3fc');
+          addPopup(dr.x, dr.y - 12, 'MISSILE HIT +100', '#7dd3fc');
           state.droids.splice(d, 1);
           detonated = true;
           break;
@@ -613,7 +605,7 @@
       if (!detonated) {
         for (let k = state.monsterTrucks.length - 1; k >= 0; k--) {
           const mt = state.monsterTrucks[k];
-          if (Math.hypot(mt.x - m.x, mt.y - m.y) < 22) {
+          if (Math.hypot(mt.x - m.x, mt.y - m.y) < 25) {
             mt.hp -= 1;
             addSparks(m.x, m.y, '#fbbf24', 10);
             if (mt.hp <= 0) {
@@ -661,7 +653,7 @@
       ctx.globalAlpha = Math.max(0, p.life);
       ctx.fillStyle = p.color;
       ctx.beginPath();
-      ctx.arc(p.x, p.y, 2.6, 0, Math.PI * 2);
+      ctx.arc(p.x, p.y, 2.8, 0, Math.PI * 2);
       ctx.fill();
     }
 
@@ -696,7 +688,7 @@
   }
 
   // ============================================================================
-  // 1. DETROIT '313: DROIDS, MONSTER TRUCKS, SIZED-UP BIKE + MISSILE LAUNCHERS
+  // 1. DETROIT '313: SIZED-UP BIKE, ZOKITO FLANKER, HOLO DROIDS & TRUCKS
   // ============================================================================
 
   function checkCarBlowUpAndMotorcyclePickup(now) {
@@ -743,16 +735,16 @@
 
       if (Math.random() < 0.52) {
         state.droids.push({
-          x: isSideScroll ? width + 18 : width * colRatio,
-          y: isSideScroll ? height * rowRatio : 16,
+          x: isSideScroll ? width + 22 : width * colRatio,
+          y: isSideScroll ? height * rowRatio : 20,
           vx: isSideScroll ? -(isFreeway ? 3.2 : 2.3) : (Math.random() - 0.5) * 1.1,
           vy: isSideScroll ? Math.sin(now * 0.005) * 0.6 : (isFreeway ? 2.8 : 2.1),
           phase: Math.random() * Math.PI * 2
         });
       } else {
         state.monsterTrucks.push({
-          x: isSideScroll ? width + 24 : width * colRatio,
-          y: isSideScroll ? height * rowRatio : 10,
+          x: isSideScroll ? width + 28 : width * colRatio,
+          y: isSideScroll ? height * rowRatio : 14,
           vx: isSideScroll ? -(isFreeway ? 2.2 : 1.6) : 0,
           vy: isSideScroll ? 0 : (isFreeway ? 1.9 : 1.4),
           hp: isFreeway ? 3 : 2
@@ -765,7 +757,7 @@
       dr.phase += 0.12;
       dr.x += dr.vx;
       dr.y += dr.vy + (isSideScroll ? Math.sin(dr.phase) * 0.65 : 0);
-      if (dr.x < -24 || dr.x > width + 24 || dr.y < -24 || dr.y > height + 24) {
+      if (dr.x < -30 || dr.x > width + 30 || dr.y < -30 || dr.y > height + 30) {
         state.droids.splice(d, 1);
       }
     }
@@ -774,7 +766,7 @@
       const mt = state.monsterTrucks[t];
       mt.x += mt.vx;
       mt.y += mt.vy;
-      if (mt.x < -36 || mt.x > width + 36 || mt.y < -36 || mt.y > height + 36) {
+      if (mt.x < -42 || mt.x > width + 42 || mt.y < -42 || mt.y > height + 42) {
         state.monsterTrucks.splice(t, 1);
       }
     }
@@ -782,76 +774,118 @@
 
   function drawRoadHazards(ctx, isSideScroll) {
     ctx.save();
+    // Sized-up Hologram/Syndicate Droids
     state.droids.forEach(function (dr) {
-      ctx.fillStyle = 'rgba(239, 68, 68, 0.25)';
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.24)';
       ctx.beginPath();
-      ctx.ellipse(dr.x, dr.y + 10, 10, 4, 0, 0, Math.PI * 2);
+      ctx.arc(dr.x, dr.y, 16, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.fillStyle = '#1e293b';
-      ctx.strokeStyle = '#f87171';
-      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = 'rgba(125, 211, 252, 0.75)';
+      ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.arc(dr.x, dr.y, 8, 0, Math.PI * 2);
+      ctx.arc(dr.x, dr.y, 12.5, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.fillStyle = '#0f172a';
+      ctx.strokeStyle = '#f87171';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(dr.x, dr.y, 9.5, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
       ctx.fillStyle = '#fde047';
       ctx.beginPath();
-      ctx.arc(dr.x, dr.y, 3, 0, Math.PI * 2);
+      ctx.arc(dr.x, dr.y, 4.2, 0, Math.PI * 2);
       ctx.fill();
     });
 
+    // Sized-up Monster Trucks
     state.monsterTrucks.forEach(function (mt) {
-      const w = isSideScroll ? 40 : 32;
-      const h = isSideScroll ? 24 : 36;
+      const w = isSideScroll ? 46 : 38;
+      const h = isSideScroll ? 28 : 42;
 
       ctx.fillStyle = '#090d16';
       if (isSideScroll) {
-        ctx.fillRect(mt.x - w * 0.35, mt.y + h * 0.25, 11, 7);
-        ctx.fillRect(mt.x + w * 0.12, mt.y + h * 0.25, 11, 7);
+        ctx.fillRect(mt.x - w * 0.36, mt.y + h * 0.24, 13, 8);
+        ctx.fillRect(mt.x + w * 0.12, mt.y + h * 0.24, 13, 8);
       } else {
-        ctx.fillRect(mt.x - w * 0.52, mt.y - h * 0.30, 6, 10);
-        ctx.fillRect(mt.x + w * 0.28, mt.y - h * 0.30, 6, 10);
-        ctx.fillRect(mt.x - w * 0.52, mt.y + h * 0.12, 6, 10);
-        ctx.fillRect(mt.x + w * 0.28, mt.y + h * 0.12, 6, 10);
+        ctx.fillRect(mt.x - w * 0.54, mt.y - h * 0.30, 7, 12);
+        ctx.fillRect(mt.x + w * 0.28, mt.y - h * 0.30, 7, 12);
+        ctx.fillRect(mt.x - w * 0.54, mt.y + h * 0.12, 7, 12);
+        ctx.fillRect(mt.x + w * 0.28, mt.y + h * 0.12, 7, 12);
       }
 
       ctx.fillStyle = '#450a0a';
       ctx.strokeStyle = '#f97316';
-      ctx.lineWidth = 1.8;
+      ctx.lineWidth = 2.0;
       ctx.beginPath();
-      ctx.roundRect(mt.x - w * 0.42, mt.y - h * 0.42, w * 0.84, h * 0.84, 5);
+      ctx.roundRect(mt.x - w * 0.42, mt.y - h * 0.42, w * 0.84, h * 0.84, 6);
       ctx.fill();
       ctx.stroke();
 
       for (let p = 0; p < mt.hp; p++) {
         ctx.fillStyle = '#fde047';
-        ctx.fillRect(mt.x - 8 + p * 6, mt.y - h * 0.56, 4, 3);
+        ctx.fillRect(mt.x - 10 + p * 7, mt.y - h * 0.58, 5, 3.5);
       }
     });
     ctx.restore();
   }
 
+  function drawZokitoFlanker(ctx, width, height, carX, carY, isSideScroll, now) {
+    if (!ctx) return;
+    const zokitoSprite = state.sprites.zokitoInterceptor;
+    const showFlanker = state.threatsActive || now < state.zokitoRescueGraceUntil || state.droids.length > 0 || state.monsterTrucks.length > 0;
+    if (!showFlanker) return;
+
+    const zx = isSideScroll ? Math.max(46, carX - 58) : Math.min(width - 42, carX + 68);
+    const zy = isSideScroll ? Math.min(height * 0.82, carY + 32) : Math.max(52, carY - 34);
+    const size = isSideScroll ? 56 : 52;
+
+    ctx.save();
+    ctx.fillStyle = 'rgba(56, 189, 248, 0.24)';
+    ctx.beginPath();
+    ctx.ellipse(zx, zy + 4, size * 0.44, size * 0.22, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (zokitoSprite && zokitoSprite.complete && zokitoSprite.naturalWidth > 0 && !zokitoSprite._rflFailed) {
+      ctx.translate(zx, zy);
+      if (isSideScroll) ctx.rotate(Math.PI * 0.5);
+      ctx.drawImage(zokitoSprite, -size * 0.5, -size * 0.5, size, size);
+    } else {
+      ctx.fillStyle = '#082f49';
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(zx, zy - size * 0.42);
+      ctx.lineTo(zx + size * 0.36, zy + size * 0.36);
+      ctx.lineTo(zx, zy + size * 0.18);
+      ctx.lineTo(zx - size * 0.36, zy + size * 0.36);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   function drawEnlargedBikeGraphic(ctx, x, y, isSideScroll, isHoloPhase) {
     const bikeSprite = state.sprites.marcusCycleHelix;
-    const size = isSideScroll ? 48 : 44;
+    const size = isSideScroll ? 58 : 54;
 
     ctx.save();
     if (isHoloPhase) {
-      // Hologram afterimage shimmer when sprinting or looping around the block
-      ctx.globalAlpha = 0.32;
+      ctx.globalAlpha = 0.36;
       ctx.fillStyle = '#38bdf8';
       ctx.beginPath();
-      ctx.ellipse(isSideScroll ? x - 14 : x, isSideScroll ? y : y + 14, size * 0.46, size * 0.32, 0, 0, Math.PI * 2);
+      ctx.ellipse(isSideScroll ? x - 16 : x, isSideScroll ? y : y + 16, size * 0.52, size * 0.36, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.globalAlpha = 0.88;
+      ctx.globalAlpha = 0.92;
     }
 
-    // Grounded cyan/gold '313 under-glow
-    ctx.fillStyle = 'rgba(56, 189, 248, 0.32)';
+    ctx.fillStyle = 'rgba(56, 189, 248, 0.34)';
     ctx.beginPath();
-    ctx.ellipse(x, y + size * 0.26, size * 0.46, size * 0.16, 0, 0, Math.PI * 2);
+    ctx.ellipse(x, y + size * 0.26, size * 0.48, size * 0.18, 0, 0, Math.PI * 2);
     ctx.fill();
 
     if (bikeSprite && bikeSprite.complete && bikeSprite.naturalWidth > 0 && !bikeSprite._rflFailed) {
@@ -859,47 +893,41 @@
       if (isSideScroll) ctx.rotate(Math.PI * 0.5);
       ctx.drawImage(bikeSprite, -size * 0.5, -size * 0.5, size, size);
     } else {
-      // Detailed vector '313 motorcycle with twin side missile pods
       ctx.translate(x, y);
       if (!isSideScroll) ctx.rotate(-Math.PI * 0.5);
 
-      // Front & rear wheels
       ctx.fillStyle = '#090d16';
       ctx.strokeStyle = '#38bdf8';
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 2.2;
       ctx.beginPath();
-      ctx.arc(-15, 7, 7, 0, Math.PI * 2);
-      ctx.arc(15, 7, 7, 0, Math.PI * 2);
+      ctx.arc(-18, 8, 8.5, 0, Math.PI * 2);
+      ctx.arc(18, 8, 8.5, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
-      // Sleek chassis & rider cowl
       ctx.fillStyle = '#0f172a';
       ctx.strokeStyle = '#fde047';
-      ctx.lineWidth = 1.8;
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.roundRect(-18, -7, 36, 13, 6);
+      ctx.roundRect(-22, -9, 44, 15, 7);
       ctx.fill();
       ctx.stroke();
 
-      // Twin side micro-missile pods
       ctx.fillStyle = '#f97316';
-      ctx.fillRect(-4, -11, 12, 4);
-      ctx.fillRect(-4, 7, 12, 4);
+      ctx.fillRect(-5, -13, 15, 4.5);
+      ctx.fillRect(-5, 8.5, 15, 4.5);
     }
     ctx.restore();
   }
 
-  // Enlarged Motorcycle sidekick: launches seeking micro-missiles, sprints ahead
-  // out of view at supersonic speed, then loops back from behind around the block.
   function updateAndDrawBikeSidekick(ctx, width, height, carX, carY, isSideScroll, now) {
     const bk = state.bikeSidekick;
     if (!bk || !ctx) return;
 
     const elapsed = now - bk.phaseStartedAt;
     if (bk.phase === 'scout') {
-      const targetX = isSideScroll ? Math.min(width - 62, carX + 64) : Math.max(46, carX - 52);
-      const targetY = isSideScroll ? Math.max(height * 0.34, carY - 28) : Math.max(48, carY - 30);
+      const targetX = isSideScroll ? Math.min(width - 66, carX + 68) : Math.max(48, carX - 56);
+      const targetY = isSideScroll ? Math.max(height * 0.34, carY - 30) : Math.max(50, carY - 32);
       bk.x += (targetX - bk.x) * 0.12;
       bk.y += (targetY - bk.y) * 0.12;
 
@@ -911,27 +939,27 @@
       if (elapsed > 5400) {
         bk.phase = 'sprint_out';
         bk.phaseStartedAt = now;
-        addPopup(bk.x, bk.y - 16, '⚡ SUPERSONIC SPRINT!', '#7dd3fc');
+        addPopup(bk.x, bk.y - 18, '⚡ SUPERSONIC SPRINT!', '#7dd3fc');
       }
     } else if (bk.phase === 'sprint_out') {
       if (isSideScroll) bk.x += 12.5;
       else bk.y -= 11.5;
 
       ctx.save();
-      ctx.strokeStyle = 'rgba(125, 211, 252, 0.72)';
-      ctx.lineWidth = 3.2;
+      ctx.strokeStyle = 'rgba(125, 211, 252, 0.75)';
+      ctx.lineWidth = 3.5;
       ctx.beginPath();
       if (isSideScroll) {
         ctx.moveTo(bk.x, bk.y);
-        ctx.lineTo(bk.x - 48, bk.y);
+        ctx.lineTo(bk.x - 52, bk.y);
       } else {
         ctx.moveTo(bk.x, bk.y);
-        ctx.lineTo(bk.x, bk.y + 48);
+        ctx.lineTo(bk.x, bk.y + 52);
       }
       ctx.stroke();
       ctx.restore();
 
-      if (bk.x > width + 42 || bk.y < -42) {
+      if (bk.x > width + 46 || bk.y < -46) {
         bk.phase = 'away';
         bk.phaseStartedAt = now;
       }
@@ -939,15 +967,15 @@
       if (elapsed > 1500) {
         bk.phase = 'flank_back';
         bk.phaseStartedAt = now;
-        bk.x = isSideScroll ? 16 : Math.min(width - 46, carX + 50);
-        bk.y = isSideScroll ? Math.min(height * 0.82, carY + 30) : height + 28;
+        bk.x = isSideScroll ? 18 : Math.min(width - 48, carX + 52);
+        bk.y = isSideScroll ? Math.min(height * 0.82, carY + 32) : height + 30;
         spawnMicroMissileSalvo(bk.x, bk.y, isSideScroll, 2);
-        addPopup(isSideScroll ? 74 : bk.x, isSideScroll ? bk.y - 16 : height - 26, '🏍 BACK FROM THE BLOCK!', '#fde047');
+        addPopup(isSideScroll ? 78 : bk.x, isSideScroll ? bk.y - 18 : height - 28, '🏍 BACK FROM THE BLOCK!', '#fde047');
       }
       return;
     } else if (bk.phase === 'flank_back') {
-      const flankX = isSideScroll ? Math.max(52, carX - 48) : Math.min(width - 46, carX + 50);
-      const flankY = isSideScroll ? Math.min(height * 0.82, carY + 28) : Math.min(height - 36, carY + 14);
+      const flankX = isSideScroll ? Math.max(54, carX - 50) : Math.min(width - 48, carX + 52);
+      const flankY = isSideScroll ? Math.min(height * 0.82, carY + 30) : Math.min(height - 38, carY + 14);
       bk.x += (flankX - bk.x) * 0.14;
       bk.y += (flankY - bk.y) * 0.14;
 
@@ -961,7 +989,6 @@
     drawEnlargedBikeGraphic(ctx, bk.x, bk.y, isSideScroll, isHoloPhase);
   }
 
-  // Option 1 (Lap 1): Slim sidewalk curbs + warm-lit Detroit storefronts & streetlamps
   function renderWoodwardOption1Edges(ctx, width, height, scrollPx) {
     const curbW = Math.max(16, Math.min(26, Math.round(width * 0.08)));
     const blockH = 54;
@@ -1005,7 +1032,6 @@
     ctx.restore();
   }
 
-  // Side-Scrolling Freeway + Ambassador Bridge (Lap 2+ or forced ON)
   function renderSideScrollFreewayStage(ctx, width, height, scrollPx, lapNum, now) {
     const horizonY = Math.round(height * CONFIG.detroit.bridgeHorizonRatio);
     const roadTopY = Math.round(height * CONFIG.detroit.bridgeRoadTopRatio);
@@ -1026,14 +1052,12 @@
     ctx.fillStyle = skyGrad;
     ctx.fillRect(0, 0, width, roadTopY);
 
-    // Distant Detroit skyline / RenCen towers
     const skylineX = width * 0.62 - (hScroll * 0.25);
     ctx.fillStyle = 'rgba(30, 41, 59, 0.78)';
     ctx.fillRect(skylineX, horizonY - 14, 10, 26);
     ctx.fillRect(skylineX + 13, horizonY - 22, 12, 34);
     ctx.fillRect(skylineX + 28, horizonY - 16, 10, 28);
 
-    // Twin Ambassador Bridge suspension towers & sweeping main cables
     const towerSpacing = 170;
     for (let tx = -towerSpacing - (hScroll % towerSpacing); tx < width + towerSpacing; tx += towerSpacing) {
       const towerTop = Math.max(12, horizonY - 28);
@@ -1093,7 +1117,6 @@
     }
     ctx.setLineDash([]);
 
-    // Deep blue Detroit River water beneath the bridge deck
     const waterGrad = ctx.createLinearGradient(0, waterTopY, 0, height);
     waterGrad.addColorStop(0, '#07294a');
     waterGrad.addColorStop(1, '#031224');
@@ -1111,7 +1134,6 @@
       ctx.stroke();
     }
 
-    // Side-scrolling Marcus Prime '313 Interceptor in active lane
     const carX = Math.round(width * 0.22);
     const carY = Math.round(height * state.sideScrollLaneYRatio);
     state.currentCarX = carX;
@@ -1120,7 +1142,7 @@
     const glow = TIER_UNDERGLOW[getSectorTier('detroit')] || TIER_UNDERGLOW[1];
     ctx.fillStyle = glow.core;
     ctx.beginPath();
-    ctx.ellipse(carX, carY + 8, 28, 9, 0, 0, Math.PI * 2);
+    ctx.ellipse(carX, carY + 10, 34, 11, 0, 0, Math.PI * 2);
     ctx.fill();
 
     const rigSprite = state.preferredRig === 'cycle' ? state.sprites.marcusCycleHelix : state.sprites.marcusCarHelix;
@@ -1128,14 +1150,14 @@
       ctx.save();
       ctx.translate(carX, carY);
       ctx.rotate(Math.PI * 0.5);
-      ctx.drawImage(rigSprite, -24, -32, 48, 64);
+      ctx.drawImage(rigSprite, -28, -38, 56, 76);
       ctx.restore();
     } else {
       ctx.fillStyle = '#0f172a';
       ctx.strokeStyle = glow.ring;
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 2.2;
       ctx.beginPath();
-      ctx.roundRect(carX - 26, carY - 12, 52, 24, 7);
+      ctx.roundRect(carX - 32, carY - 15, 64, 30, 8);
       ctx.fill();
       ctx.stroke();
     }
@@ -1197,10 +1219,11 @@
         renderWoodwardOption1Edges(ctx, width, height, state.roadScrollPx);
       }
 
-      drawRoadHazards(ctx, state.perspective === 'side-scroll');
-
       const anchorX = state.currentCarX || ((playerRect && typeof playerRect.x === 'number') ? playerRect.x + (playerRect.w || 36) * 0.5 : width * 0.5);
       const anchorY = state.currentCarY || ((playerRect && typeof playerRect.y === 'number') ? playerRect.y + (playerRect.h || 36) * 0.5 : height * 0.72);
+
+      drawZokitoFlanker(ctx, width, height, anchorX, anchorY, state.perspective === 'side-scroll', now);
+      drawRoadHazards(ctx, state.perspective === 'side-scroll');
       updateAndDrawBikeSidekick(ctx, width, height, anchorX, anchorY, state.perspective === 'side-scroll', now);
 
       stepAndDrawMissiles(ctx, width, height);
@@ -1673,7 +1696,7 @@
   }
 
   window.RFLCampaigns = {
-    version: '2.51',
+    version: '2.52',
     config: CONFIG,
     state,
     updateAndRender,
