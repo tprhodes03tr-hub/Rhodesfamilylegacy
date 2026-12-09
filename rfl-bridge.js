@@ -160,9 +160,9 @@
 
   const OUROBOROS_SYNDICATE_BOSSES = {
     detroit: [
-      { id: "magma_weaver", name: "MAGMA-WEAVER", title: "Ouroboros Tectonic Pyromancer", threat: "Molten Grid Slag, Apache Gunships & Chase Cars", hull: "#2b0902", trim: "#f97316", core: "#fde047", banter: "Marcus Prime (313): 'Magma-Weaver just rolled onto Fisher Freeway with Apache gunships overhead—watch them molten lanes, cousin!'" },
-      { id: "apex_volt", name: "APEX VOLT", title: "Ouroboros High-Voltage Enforcer", threat: "Twin Arc-Lightning Pursuit & Apache Air Support", hull: "#0f172a", trim: "#eab308", core: "#38bdf8", banter: "Wakan (Trench): 'Haha, Apex Volt thinks his cars and choppers can box in the '313? Light him up, cousin!'" },
-      { id: "dread_harmonic", name: "DREAD HARMONIC", title: "Ouroboros Sonic Disruptor", threat: "Sub-Bass Shockwave & Gunship Spotlight Lock", hull: "#1e0936", trim: "#c084fc", core: "#f43f5e", banter: "Marcus Prime (313): 'Dread Harmonic is jamming the grid frequency—hold steady and counter!'" }
+      { id: "magma_weaver", name: "MAGMA-WEAVER", title: "Ouroboros Tectonic Pyromancer", threat: "Freeway Chapter 2 Slag Lanes & Pursuit Cars", hull: "#2b0902", trim: "#f97316", core: "#fde047", banter: "Marcus Prime (313): 'Chapter 2 Freeway is live—Magma-Weaver's crew is pushing heat on the expressway, cousin!'" },
+      { id: "apex_volt", name: "APEX VOLT", title: "Ouroboros High-Voltage Enforcer", threat: "Twin Arc-Lightning Pursuit on the Freeway", hull: "#0f172a", trim: "#eab308", core: "#38bdf8", banter: "Wakan (Trench): 'Haha, Apex Volt thinks he can lock down the Freeway? Light him up, cousin!'" },
+      { id: "dread_harmonic", name: "DREAD HARMONIC", title: "Ouroboros Sonic Disruptor", threat: "Sub-Bass Shockwave & Pursuit Lock", hull: "#1e0936", trim: "#c084fc", core: "#f43f5e", banter: "Marcus Prime (313): 'Dread Harmonic is hitting the Freeway frequency—hold your line and counter!'" }
     ],
     wakan: [
       { id: "dread_harmonic", name: "DREAD HARMONIC", title: "Ouroboros Abyssal Sonic Dreadnought", threat: "Deep-Trench Sonar Pulse & Hull Resonance", hull: "#1e0936", trim: "#c084fc", core: "#f43f5e", banter: "Wakan (Trench): 'Dread Harmonic just dropped into the trench—ping sonar and lock torpedoes!'" },
@@ -305,6 +305,7 @@
     activeBossBySector: {},
     bossIndexBySector: { detroit: 0, wakan: 0, fleet: 0 },
     lastBossAnnounceAt: { detroit: 0, wakan: 0, fleet: 0 },
+    lastFreewayCh2LapAnnounced: 0,
     wakanStage: "rigs_1"
   };
 
@@ -1132,10 +1133,51 @@
   SPRITE_ATLAS.drawGoldenClockSister = drawGoldenClockSister;
   window.RFLSprites = SPRITE_ATLAS;
 
-  // --- CLEAN SECOND-CHAPTER FREEWAY & CAMPAIGN BRIDGE ---
+  // --- POLISHED STREET BASE + FREEWAY CHAPTER 2 (LAP 2+) ---
   const campaignBridgeState = {
-    hooked: false
+    hooked: false,
+    speedLineScroll: 0
   };
+
+  function renderFreewayChapter2Accent(ctx, w, h, lapNum) {
+    const isTurbo = isTurboActive();
+    campaignBridgeState.speedLineScroll = (campaignBridgeState.speedLineScroll + (isTurbo ? 14 : 7)) % 48;
+
+    ctx.save();
+    // Subtle expressway edge rails & speed streaks on Lap 2+ without blocking road lanes or cars
+    ctx.strokeStyle = "rgba(56, 189, 248, 0.28)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(16, 0);
+    ctx.lineTo(16, h);
+    ctx.moveTo(w - 16, 0);
+    ctx.lineTo(w - 16, h);
+    ctx.stroke();
+
+    ctx.strokeStyle = isTurbo ? "rgba(251, 191, 36, 0.34)" : "rgba(148, 163, 184, 0.16)";
+    ctx.lineWidth = 1.5;
+    for (let y = -48 + campaignBridgeState.speedLineScroll; y < h + 48; y += 48) {
+      ctx.beginPath();
+      ctx.moveTo(22, y);
+      ctx.lineTo(22, y + 22);
+      ctx.moveTo(w - 22, y + 18);
+      ctx.lineTo(w - 22, y + 40);
+      ctx.stroke();
+    }
+
+    ctx.fillStyle = "rgba(15, 23, 42, 0.82)";
+    ctx.strokeStyle = "rgba(251, 191, 36, 0.55)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect(24, 8, 138, 18, 5);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#fde047";
+    ctx.font = "800 9px system-ui, -apple-system, sans-serif";
+    ctx.fillText("FREEWAY CH.2 • LAP " + lapNum, 31, 20);
+    ctx.restore();
+  }
 
   function renderCampaignOverlayInFrame(ctx, canvasWidth) {
     if (!ctx || !ctx.canvas) return;
@@ -1180,8 +1222,17 @@
       { x: liveMidX + w * 0.16, y: liveMidY + 6 }
     ];
 
-    if (sector === "detroit" && typeof marcusShieldState.lastX === "number" && typeof marcusShieldState.lastY === "number") {
-      drawMarcusShieldDome(ctx, marcusShieldState.lastX, marcusShieldState.lastY, 68, 102, loadUpgrades().detroitTier || 1);
+    if (sector === "detroit") {
+      if (lapNum >= 2) {
+        renderFreewayChapter2Accent(ctx, w, h, lapNum);
+        if (marcusShieldState.lastFreewayCh2LapAnnounced !== lapNum) {
+          marcusShieldState.lastFreewayCh2LapAnnounced = lapNum;
+          injectSlickBanterIntoWalkieBox("Marcus Prime (313): 'Chapter 2 Freeway active on Lap " + lapNum + "—watch the expressway lanes and keep pushing!'");
+        }
+      }
+      if (typeof marcusShieldState.lastX === "number" && typeof marcusShieldState.lastY === "number") {
+        drawMarcusShieldDome(ctx, marcusShieldState.lastX, marcusShieldState.lastY, 68, 102, loadUpgrades().detroitTier || 1);
+      }
     }
 
     if (window.RFLCampaigns && typeof window.RFLCampaigns.updateAndRender === "function") {
@@ -1302,7 +1353,7 @@
     if (!document.getElementById("rfl-global-fab-safe-style")) {
       const globalStyle = document.createElement("style");
       globalStyle.id = "rfl-global-fab-safe-style";
-      globalStyle.textContent = "#rfl-bridge-fab{top:6px !important;right:8px !important;bottom:auto !important;padding:4px 8px !important;font-size:8.5px !important;opacity:0.92}";
+      globalStyle.textContent = "#rfl-bridge-fab{top:8px !important;right:8px !important;bottom:auto !important;padding:4px 8px !important;font-size:8.5px !important;opacity:0.94}";
       document.head.appendChild(globalStyle);
     }
     if (!isBrawlerPageContext() || document.getElementById("rfl-brawler-layout-style")) return;
@@ -1356,7 +1407,7 @@
     if (!document.body || document.getElementById("rfl-bridge-upgrade-root")) return;
     const style = document.createElement("style");
     style.textContent = [
-      "#rfl-bridge-fab{position:fixed;top:6px;right:8px;bottom:auto;z-index:9998;background:linear-gradient(135deg,#0f172a,#1e1b4b);color:#fbbf24;border:1.5px solid #f59e0b;border-radius:999px;padding:4px 8px;font:800 8.5px/1 system-ui,-apple-system,sans-serif;cursor:pointer}",
+      "#rfl-bridge-fab{position:fixed;top:8px;right:8px;bottom:auto;z-index:9998;background:linear-gradient(135deg,#0f172a,#1e1b4b);color:#fbbf24;border:1.5px solid #f59e0b;border-radius:999px;padding:4px 8px;font:800 8.5px/1 system-ui,-apple-system,sans-serif;cursor:pointer}",
       "#rfl-bridge-modal{position:fixed;inset:0;z-index:9999;background:rgba(2,6,23,.88);display:none;align-items:center;justify-content:center;padding:12px}",
       "#rfl-bridge-panel{width:100%;max-width:460px;max-height:88vh;overflow-y:auto;background:#0b1120;border:1.5px solid #f59e0b;border-radius:14px;padding:14px;color:#f8fafc;font-family:system-ui,-apple-system,sans-serif}",
       ".rfl-up-head{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #1e293b;padding-bottom:8px;margin-bottom:10px}",
@@ -1550,7 +1601,7 @@
 
   window.navigateHubRoute = navigateHubRoute;
   window.RFLBridge = {
-    version: "3.54.0",
+    version: "3.54.1",
     tweaks: window.RFLGameTweaks || null,
     campaigns: window.RFLCampaigns || null,
     linkModules: linkUnifiedModules,
