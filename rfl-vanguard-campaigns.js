@@ -1,9 +1,8 @@
 /**
- * rfl-vanguard-campaigns.js (v2.65 - Preloads and draws committed
- * chronolock-ship-*, ouroboros-*, dread-harmonic-sub.png, gnawbite-sub.png,
- * magma-weaver.png, and ironclad.png sprites with scaled-up sub hulls,
- * freeway buildup before Ironclad, Wakan drill-rig defense & signature powers,
- * and Star Fleet escort/boss logic)
+ * rfl-vanguard-campaigns.js (v2.67 - Explicit facing locks: Chrono Lock top-down
+ * ship faces down/south toward the squadron and side-scroll ship faces left/west,
+ * paired with Ouroboros ground vehicles in Marcus Prime and submersibles/magma
+ * vessels in Wakan Trench)
  */
 (function () {
   'use strict';
@@ -19,18 +18,20 @@
       id: 'dread_harmonic',
       name: 'DREAD HARMONIC',
       spriteKey: 'dreadHarmonicSub',
+      fallbackKey: 'magmaWeaver',
       shape: 'sonic_wings',
       powerName: 'SONIC RING PULSE',
       hull: '#1e0936',
       trim: '#c084fc',
       core: '#f43f5e',
       boltColor: '#e879f9',
-      banter: "Wakan (Trench): 'Dread Harmonic is guarding the drill rigs—twin sonic fins & ring pulses incoming!'"
+      banter: "Wakan (Trench): 'Dread Harmonic is guarding the drill rigs with dread-harmonic-sub—twin sonic fins & ring pulses incoming!'"
     },
     {
       id: 'gnawbite_saw',
       name: 'GNAWBITE',
       spriteKey: 'gnawbiteSub',
+      fallbackKey: 'magmaWeaver',
       shape: 'saw_driller',
       powerName: 'MAGMA SAW-SURGE',
       hull: '#2b0902',
@@ -43,13 +44,14 @@
       id: 'magma_weaver',
       name: 'MAGMA WEAVER',
       spriteKey: 'magmaWeaver',
+      fallbackKey: 'gnawbiteSub',
       shape: 'hex_saboteur',
       powerName: 'MOLTEN WEAVE VOLLEY',
       hull: '#2a0818',
       trim: '#fb7185',
       core: '#fbbf24',
       boltColor: '#fb7185',
-      banter: "Marcus Prime (313): 'Magma Weaver is weaving molten volleys around the rigs—keep pressure balanced, Wakan!'"
+      banter: "Marcus Prime (313): 'Magma Weaver is running her molten vessel around the rigs—keep pressure balanced, Wakan!'"
     }
   ];
 
@@ -85,12 +87,12 @@
       safePressureMax: 70,
       torpedoSalvoCount: 2,
       escortPulseDurationMs: 1500,
-      playerSubW: 112,
-      playerSubH: 48,
-      enemySubW: 98,
-      enemySubH: 44,
-      bossSubW: 136,
-      bossSubH: 58
+      playerSubW: 116,
+      playerSubH: 50,
+      enemySubW: 102,
+      enemySubH: 46,
+      bossSubW: 140,
+      bossSubH: 60
     },
     fleet: {
       totalCycles: 5,
@@ -314,30 +316,41 @@
   }
 
   function preloadCampaignSprites() {
-    loadSprite('marcusCarHelix', 'marcus-prime-313-helix.png');
+    loadSprite('ouroborosCarRear', 'ouroboros-car-rear.png');
+    loadSprite('ouroborosCarFront', 'ouroboros-car-front.png');
+    loadSprite('ouroborosCarSide', 'ouroboros-car-side.png');
+    loadSprite('ouroborosTruckRear', 'ouroboros-truck-rear.png');
+    loadSprite('ouroborosTruckFront', 'ouroboros-truck-front.png');
+    loadSprite('ouroborosTruckSide', 'ouroboros-truck-side.png');
     loadSprite('marcusCycleHelix', 'marcus-prime-313-cycle-helix.png', '25749.png');
     loadSprite('zokitoInterceptor', 'zokito-star-interceptor-helix.png');
-    loadSprite('wakanSub', 'wakan-sub-side-helix.png');
-    loadSprite('vanguardShip', 'vanguard-starship-top-helix.png');
     loadSprite('ironcladMech', 'ironclad.png');
 
-    loadSprite('dreadHarmonicSub', 'dread-harmonic-sub.png', 'dread-harmonic.png');
+    loadSprite('wakanSub', 'wakan-sub-side-helix.png');
+    loadSprite('dreadHarmonicSub', 'dread-harmonic-sub.png', 'magma-weaver.png');
     loadSprite('gnawbiteSub', 'gnawbite-sub.png', 'magma-weaver.png');
-    loadSprite('magmaWeaver', 'magma-weaver.png', 'dread-harmonic.png');
+    loadSprite('magmaWeaver', 'magma-weaver.png', 'gnawbite-sub.png');
 
-    loadSprite('chronolockShipDown', 'chronolock-ship-down.png', 'chrono-lock.png');
-    loadSprite('chronolockShipSide', 'chronolock-ship-side.png', 'chrono-lock.png');
-
-    loadSprite('ouroborosTruckFront', 'ouroboros-truck-front.png');
-    loadSprite('ouroborosTruckRear', 'ouroboros-truck-rear.png');
-    loadSprite('ouroborosTruckSide', 'ouroboros-truck-side.png');
-    loadSprite('ouroborosCarFront', 'ouroboros-car-front.png');
-    loadSprite('ouroborosCarRear', 'ouroboros-car-rear.png');
-    loadSprite('ouroborosCarSide', 'ouroboros-car-side.png');
+    loadSprite('chronolockShipDown', 'chronolock-ship-down.png');
+    loadSprite('chronolockShipSide', 'chronolock-ship-side.png');
+    loadSprite('vanguardShip', 'vanguard-starship-top-helix.png');
   }
 
   function isSpriteReady(spr) {
     return Boolean(spr && spr.complete && spr.naturalWidth > 0 && !spr._rflFailed);
+  }
+
+  function getMarcusVehicleSprite(isSideScroll, facing) {
+    if (state.preferredRig === 'cycle' && isSpriteReady(state.sprites.marcusCycleHelix)) {
+      return state.sprites.marcusCycleHelix;
+    }
+    if (isSideScroll) {
+      return state.sprites.ouroborosCarSide;
+    }
+    if (facing === 'front') {
+      return state.sprites.ouroborosCarFront;
+    }
+    return state.sprites.ouroborosCarRear;
   }
 
   function getActiveFleetCanvas() {
@@ -873,12 +886,11 @@
       const ramY = carY + (dy - carY) * Math.min(1, (smashT / 0.55) * 1.3);
       const cw = CONFIG.detroit.carSpriteW;
       const ch = CONFIG.detroit.carSpriteH;
-      const rigSprite = state.preferredRig === 'cycle' ? state.sprites.marcusCycleHelix : state.sprites.marcusCarHelix;
+      const rigSprite = getMarcusVehicleSprite(true, 'side');
       if (isSpriteReady(rigSprite)) {
         ctx.save();
         ctx.translate(ramX, ramY);
-        ctx.rotate(Math.PI * 0.5);
-        ctx.drawImage(rigSprite, -cw * 0.5, -ch * 0.5, cw, ch);
+        ctx.drawImage(rigSprite, -cw * 0.5, -ch * 0.36, cw, ch * 0.72);
         ctx.restore();
       }
     } else if (!sc.smashLanded) {
@@ -984,7 +996,7 @@
 
   function togglePreferredRig() {
     state.preferredRig = state.preferredRig === 'car' ? 'cycle' : 'car';
-    addPopup(180, 120, state.preferredRig === 'cycle' ? '🏍 VOLT CYCLE ACTIVE' : '🚗 313 HELIX CAR ACTIVE', '#38bdf8');
+    addPopup(180, 120, state.preferredRig === 'cycle' ? '🏍 VOLT CYCLE ACTIVE' : '🚗 OUROBOROS / 313 CAR ACTIVE', '#38bdf8');
   }
 
   function isFreewayChapter2Active() {
@@ -1356,7 +1368,7 @@
       if (!detonated && state.activeSector === 'wakan') {
         for (let gs = state.wakanGuardSubs.length - 1; gs >= 0; gs--) {
           const gSub = state.wakanGuardSubs[gs];
-          if (Math.hypot(gSub.x - m.x, gSub.y - m.y) < 42) {
+          if (Math.hypot(gSub.x - m.x, gSub.y - m.y) < 44) {
             gSub.hp -= 1;
             addSparks(m.x, m.y, '#c084fc', 11);
             if (gSub.hp <= 0) {
@@ -1558,7 +1570,6 @@
         ? Math.sin(now * 0.005) * 0.6
         : (isFrontAmbush ? (isFreeway ? 3.5 : 2.7) : (isFreeway ? 1.9 : 1.35));
 
-      // In freeway buildup, spawn paired oncoming trucks or flanking cars to weave around and blast
       const spawnTruck = inBuildup ? (Math.random() < 0.62) : (Math.random() < 0.52);
 
       if (!spawnTruck) {
@@ -1960,12 +1971,16 @@
     if (!smashActive) {
       const cw = CONFIG.detroit.carSpriteW;
       const ch = CONFIG.detroit.carSpriteH;
-      const rigSprite = state.preferredRig === 'cycle' ? state.sprites.marcusCycleHelix : state.sprites.marcusCarHelix;
+      const rigSprite = getMarcusVehicleSprite(true, 'side');
       if (isSpriteReady(rigSprite)) {
         ctx.save();
         ctx.translate(carX, carY);
-        ctx.rotate(Math.PI * 0.5);
-        ctx.drawImage(rigSprite, -cw * 0.5, -ch * 0.5, cw, ch);
+        if (rigSprite === state.sprites.marcusCycleHelix) {
+          ctx.rotate(Math.PI * 0.5);
+          ctx.drawImage(rigSprite, -cw * 0.5, -ch * 0.5, cw, ch);
+        } else {
+          ctx.drawImage(rigSprite, -cw * 0.5, -ch * 0.36, cw, ch * 0.72);
+        }
         ctx.restore();
       } else {
         ctx.fillStyle = '#0f172a';
@@ -2075,9 +2090,11 @@
 
   function drawWakanBossVariant(ctx, boss, x, y, now) {
     const bob = Math.sin(now * 0.006) * 3;
-    const bossSpr = boss.spriteKey ? state.sprites[boss.spriteKey] : null;
-    const w = boss.spriteKey ? CONFIG.wakan.bossSubW : 88;
-    const h = boss.spriteKey ? CONFIG.wakan.bossSubH : 46;
+    const primarySpr = boss.spriteKey ? state.sprites[boss.spriteKey] : null;
+    const fallbackSpr = boss.fallbackKey ? state.sprites[boss.fallbackKey] : null;
+    const bossSpr = isSpriteReady(primarySpr) ? primarySpr : fallbackSpr;
+    const w = CONFIG.wakan.bossSubW;
+    const h = CONFIG.wakan.bossSubH;
 
     ctx.save();
     ctx.translate(x, y + bob);
@@ -2101,7 +2118,6 @@
     ctx.restore();
   }
 
-  // Enemy subs defending the seafloor drill rigs
   function updateAndDrawWakanGuardSubs(ctx, width, height, subX, subY, now) {
     if (now - state.lastWakanGuardSpawnAt > 2800 && state.wakanGuardSubs.length < 2) {
       state.lastWakanGuardSpawnAt = now;
@@ -2128,7 +2144,7 @@
         continue;
       }
 
-      const spr = state.sprites[gs.spriteKey];
+      const spr = isSpriteReady(state.sprites[gs.spriteKey]) ? state.sprites[gs.spriteKey] : state.sprites.magmaWeaver;
       const ew = CONFIG.wakan.enemySubW;
       const eh = CONFIG.wakan.enemySubH;
 
@@ -2162,7 +2178,6 @@
         ctx.fillRect(-16, -8, 32, 16);
         ctx.strokeRect(-16, -8, 32, 16);
 
-        // Animated drill head
         const drillOff = Math.sin(now * 0.015 + idx) * 2.5;
         ctx.fillStyle = '#f97316';
         ctx.beginPath();
@@ -2225,8 +2240,8 @@
       }
     }
 
-    const ew = 68;
-    const eh = 30;
+    const ew = 72;
+    const eh = 32;
     const drawEscortSub = function (sx, sy, accentColor, isLeft) {
       ctx.save();
       ctx.translate(sx, sy);
@@ -2348,7 +2363,6 @@
     updateAndDrawVillainAttacks(ctx, width, height, subX, subY, false, now);
     updateAndDrawSectorOrbs(ctx, 'wakan', width, height, subX, subY, false, now < state.turboUntil, now);
 
-    // Enlarged Wakan sub hull render so it never looks like a tiny minnow
     const wakanGlow = TIER_UNDERGLOW[getSectorTier('wakan')] || TIER_UNDERGLOW[1];
     ctx.fillStyle = wakanGlow.core;
     ctx.beginPath();
@@ -2425,9 +2439,9 @@
       'PASS 3: SLINGSHOT REAR-FLANK & DIVE-BOMB!'
     ];
     const quotes = [
-      "Amina Zazzau (Orbit): 'Thunderbird cross-over with Zokito—locking the dreadnought in a pincer!'",
+      "Amina Zazzau (Orbit): 'Thunderbird cross-over with Zokito—locking Chrono-Lock's ship in a pincer!'",
       "Zokito (Orbit): 'Double-helix barrel roll engaged—unloading micro-missiles across his bow!'",
-      "Amina & Zokito: 'High-low slingshot ambush—hitting the starship from both blind spots!'"
+      "Amina & Zokito: 'High-low slingshot ambush—hitting Chrono-Lock's starship from both blind spots!'"
     ];
     const c = getActiveFleetCanvas();
     addPopup(((c && c.width) || 360) * 0.5, 48, '✈️ ' + names[wa.maneuverIndex], '#fde047');
@@ -2470,7 +2484,7 @@
       const zy = isSideScroll ? Math.min(height - 30, shipY + 40) : shipY + 6;
       const baseAng = isSideScroll ? 0 : -Math.PI * 0.5;
       drawWingmanCraft(ctx, ax, ay, baseAng, wingSize, 'vanguardShip', '#1e1b4b', '#fbbf24');
-      drawWingmanCraft(ctx, zx, zy, baseAng, wingSize, 'zokitoInterceptor', '#082f49', '#38bdf8');
+      drawWingmanCraft(ctx, zx, zy, baseAng, wingSize, 'vanguardShip', '#082f49', '#38bdf8');
       return;
     }
 
@@ -2568,7 +2582,7 @@
     ctx.restore();
 
     drawWingmanCraft(ctx, ax, ay, aAng, wingSize + 6, 'vanguardShip', '#1e1b4b', '#fbbf24');
-    drawWingmanCraft(ctx, zx, zy, zAng, wingSize + 6, 'zokitoInterceptor', '#082f49', '#38bdf8');
+    drawWingmanCraft(ctx, zx, zy, zAng, wingSize + 6, 'vanguardShip', '#082f49', '#38bdf8');
   }
 
   function renderTranswarpEffect(ctx, width, height, now) {
@@ -2674,13 +2688,18 @@
       ctx.save();
       ctx.translate(esc.x, esc.y);
       if (isSpriteReady(spr)) {
-        ctx.drawImage(spr, -28, -22, 56, 44);
+        // chronolock-ship-down.png faces down (South) and chronolock-ship-side.png faces left (West)
+        ctx.drawImage(spr, -30, -24, 60, 48);
       } else {
+        if (!isSideScroll) ctx.rotate(Math.PI);
         ctx.fillStyle = '#3f1d1d';
         ctx.strokeStyle = '#f87171';
         ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.roundRect(-22, -16, 44, 32, 6);
+        ctx.moveTo(0, -18);
+        ctx.lineTo(22, 16);
+        ctx.lineTo(-22, 16);
+        ctx.closePath();
         ctx.fill();
         ctx.stroke();
       }
@@ -2689,22 +2708,36 @@
     ctx.restore();
   }
 
+  // Top-down mode: Chrono Lock faces down (South) toward the upward-facing squadron
   function renderTopDownChronoLockBoss(ctx, width, height, now) {
     if (state.perspective === 'side-scroll' || now < state.transwarpUntil) return;
     const downSpr = state.sprites.chronolockShipDown;
-    if (!isSpriteReady(downSpr)) return;
-
     const bx = width * 0.5 + Math.sin(now * 0.0014) * (width * 0.18);
-    const by = Math.max(46, height * 0.22);
-    const w = 92;
-    const h = 92;
+    const by = Math.max(52, height * 0.24);
+    const w = 104;
+    const h = 104;
 
     ctx.save();
     ctx.translate(bx, by);
-    ctx.drawImage(downSpr, -w * 0.5, -h * 0.5, w, h);
+    if (isSpriteReady(downSpr)) {
+      ctx.drawImage(downSpr, -w * 0.5, -h * 0.5, w, h);
+    } else {
+      ctx.rotate(Math.PI);
+      ctx.fillStyle = '#1e1b4b';
+      ctx.strokeStyle = '#c084fc';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(0, -h * 0.44);
+      ctx.lineTo(-w * 0.42, h * 0.36);
+      ctx.lineTo(w * 0.42, h * 0.36);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
     ctx.restore();
   }
 
+  // Side-scroller mode: Chrono Lock faces left (West) toward the advancing squadron
   function renderSideScrollChronoLockStage(ctx, width, height, now) {
     if (state.fleetStars.length < 28) {
       state.fleetStars = [];
@@ -2775,13 +2808,14 @@
       cb.yRatio = 0.48 + Math.sin(cb.phase) * 0.14;
       const bx = width * cb.xRatio;
       const by = height * cb.yRatio;
-      const shipW = 112;
-      const shipH = 74;
+      const shipW = 122;
+      const shipH = 78;
       const sideSpr = state.sprites.chronolockShipSide;
 
       ctx.save();
       ctx.translate(bx, by);
       if (isSpriteReady(sideSpr)) {
+        // chronolock-ship-side.png faces left (West)
         ctx.drawImage(sideSpr, -shipW * 0.5, -shipH * 0.5, shipW, shipH);
       } else {
         ctx.fillStyle = '#18181b';
@@ -2981,7 +3015,7 @@
 
     const sideSpr = state.sprites.chronolockShipSide;
     if (isSpriteReady(sideSpr)) {
-      ctx.drawImage(sideSpr, -44, -30, 88, 60);
+      ctx.drawImage(sideSpr, -48, -32, 96, 64);
     } else {
       ctx.fillStyle = '#1c1917';
       ctx.strokeStyle = '#ef4444';
@@ -3327,7 +3361,7 @@
   installFleetRenderPulseOnce();
 
   window.RFLCampaigns = {
-    version: '2.65',
+    version: '2.67',
     config: CONFIG,
     state,
     updateAndRender,
@@ -3389,3 +3423,4 @@
     if (typeof window.RFLBridge.linkModules === 'function') window.RFLBridge.linkModules();
   }
 })();
+ll
