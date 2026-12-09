@@ -1,6 +1,7 @@
 /**
- * rfl-vanguard-campaigns.js (v2.57 - Reliable delta-time Trinity Surge beam
- * from middle ship into Chrono-Lock / target with real HP drain & falling sparks)
+ * rfl-vanguard-campaigns.js (v2.58 - Self-contained Fleet Trinity Surge beam
+ * from middle ship with no lion, weakened Chrono-Lock + falling sparks, larger
+ * Marcus Prime car/bike/Zokito sprites, and rotating distinct Wakan bosses)
  */
 (function () {
   'use strict';
@@ -10,6 +11,36 @@
 
   const REPO_PAGES_BASE = 'https://tprhodes03tr-hub.github.io/Rhodesfamilylegacy/';
   const BOSS_ROSTER = ['Chrono Lock', 'Apex Volt', 'Magma Weaver', 'Prism Ghost'];
+
+  const WAKAN_BOSS_ROSTER = [
+    {
+      id: 'dread_harmonic',
+      name: 'DREAD HARMONIC',
+      shape: 'sonic_wings',
+      hull: '#1e0936',
+      trim: '#c084fc',
+      core: '#f43f5e',
+      banter: "Wakan (Trench): 'Dread Harmonic dropped into the trench—twin sonic fins on sonar!'"
+    },
+    {
+      id: 'null_byte',
+      name: 'NULL-BYTE',
+      shape: 'hex_saboteur',
+      hull: '#041e26',
+      trim: '#22d3ee',
+      core: '#fb7185',
+      banter: "Marcus Prime (313): 'Null-Byte brought a hex-core sub into the trench, cousin—watch his signal bursts!'"
+    },
+    {
+      id: 'magma_weaver',
+      name: 'MAGMA-WEAVER',
+      shape: 'saw_driller',
+      hull: '#2b0902',
+      trim: '#f97316',
+      core: '#fde047',
+      banter: "Wakan (Trench): 'Magma-Weaver is running a jagged thermal rig on the trench floor—stay sharp!'"
+    }
+  ];
 
   const TIER_UNDERGLOW = {
     1: { core: 'rgba(125, 211, 252, 0.34)', ring: '#7dd3fc', label: 'ICE CYAN' },
@@ -28,9 +59,10 @@
       bridgeHorizonRatio: 0.19,
       bridgeRoadTopRatio: 0.24,
       bridgeRoadBotRatio: 0.90,
-      topDownScale: 1.62,
-      sideScrollScale: 1.92,
-      carBaselineYRatio: 0.74
+      carSpriteW: 92,
+      carSpriteH: 122,
+      bikeSpriteSize: 88,
+      zokitoSpriteSize: 86
     },
     wakan: {
       totalWaves: 15,
@@ -41,9 +73,10 @@
     fleet: {
       totalCycles: 5,
       sideScrollLanes: [0.24, 0.42, 0.60, 0.78],
-      beamBaseDmg: 240,
-      beamSurgeDmg: 480,
+      beamBaseDmg: 340,
+      beamSurgeDmg: 680,
       chronolockMultiplier: 2.35,
+      chronolockPowerScale: 0.65,
       fallTriggerMs: 750
     }
   };
@@ -61,6 +94,10 @@
 
   function getBossForStage(stageNum) {
     return BOSS_ROSTER[(Math.max(1, Number(stageNum || 1)) - 1) % BOSS_ROSTER.length];
+  }
+
+  function getWakanBossForWave(waveNum) {
+    return WAKAN_BOSS_ROSTER[(Math.max(1, Number(waveNum || 1)) - 1) % WAKAN_BOSS_ROSTER.length];
   }
 
   function getSectorTier(sector) {
@@ -140,6 +177,8 @@
     swipeHandled: false,
 
     wakanWave: 1,
+    lastAnnouncedWakanWave: 0,
+    wakanActiveBoss: WAKAN_BOSS_ROSTER[0],
     wakanDepthMeters: 200,
     hullPressure: 50,
     lastPressureTickAt: 0,
@@ -207,6 +246,18 @@
     loadSprite('vanguardShip', 'vanguard-starship-top-helix.png');
   }
 
+  function getActiveFleetCanvas() {
+    const byId = document.getElementById('spaceCanvas') || document.getElementById('fleetCanvas');
+    if (byId) return byId;
+    const bodyText = (document.body && document.body.innerText) || '';
+    if (!/ORBITAL RELAY STATION|VANGUARD FLEET|3-SHIP SURGE/i.test(bodyText)) return null;
+    const canvases = Array.from(document.querySelectorAll('canvas'));
+    return canvases.find(function (c) {
+      const r = c.getBoundingClientRect();
+      return r.width > 120 && r.height > 80;
+    }) || null;
+  }
+
   function triggerShake(ms, mag) {
     state.shakeUntil = Math.max(state.shakeUntil, Date.now() + (ms || 140));
     state.shakeMag = mag || 2.5;
@@ -246,8 +297,8 @@
     const total = count || 2;
     for (let i = 0; i < total; i++) {
       const spread = (i - (total - 1) * 0.5) * 16;
-      const sx = isSide ? originX + 22 : originX + spread;
-      const sy = isSide ? originY + spread : originY - 18;
+      const sx = isSide ? originX + 24 : originX + spread;
+      const sy = isSide ? originY + spread : originY - 20;
       const target = findNearestTarget(sx, sy, isSide);
       state.missiles.push({
         x: sx,
@@ -506,7 +557,8 @@
           (el.textContent.indexOf('WALKIE-TALKIE') !== -1 ||
             el.textContent.indexOf('SOS Relay & Intercom') !== -1 ||
             el.textContent.indexOf('Marcus Prime (313):') !== -1 ||
-            el.textContent.indexOf('Wakan (Trench):') !== -1)
+            el.textContent.indexOf('Wakan (Trench):') !== -1 ||
+            el.textContent.indexOf('Amina Zazzau') !== -1)
         ) {
           el.textContent = text;
           break;
@@ -829,20 +881,21 @@
     ctx.restore();
   }
 
+  // Enlarged Zokito wing ship sprite (86x86)
   function drawZokitoFlanker(ctx, width, height, carX, carY, isSideScroll, now) {
     if (!ctx || !isSideScroll) return;
     const zokitoSprite = state.sprites.zokitoInterceptor;
     const showFlanker = state.threatsActive || now < state.zokitoRescueGraceUntil || state.droids.length > 0 || state.monsterTrucks.length > 0;
     if (!showFlanker) return;
 
-    const zx = Math.max(54, carX - 66);
-    const zy = Math.min(height * 0.84, carY + 38);
-    const size = 70;
+    const zx = Math.max(58, carX - 70);
+    const zy = Math.min(height * 0.83, carY + 40);
+    const size = CONFIG.detroit.zokitoSpriteSize;
 
     ctx.save();
-    ctx.fillStyle = 'rgba(56, 189, 248, 0.28)';
+    ctx.fillStyle = 'rgba(56, 189, 248, 0.30)';
     ctx.beginPath();
-    ctx.ellipse(zx, zy + 5, size * 0.46, size * 0.24, 0, 0, Math.PI * 2);
+    ctx.ellipse(zx, zy + 6, size * 0.48, size * 0.26, 0, 0, Math.PI * 2);
     ctx.fill();
 
     if (zokitoSprite && zokitoSprite.complete && zokitoSprite.naturalWidth > 0 && !zokitoSprite._rflFailed) {
@@ -852,12 +905,12 @@
     } else {
       ctx.fillStyle = '#082f49';
       ctx.strokeStyle = '#38bdf8';
-      ctx.lineWidth = 2.2;
+      ctx.lineWidth = 2.4;
       ctx.beginPath();
-      ctx.moveTo(zx + size * 0.42, zy);
-      ctx.lineTo(zx - size * 0.36, zy + size * 0.36);
+      ctx.moveTo(zx + size * 0.44, zy);
+      ctx.lineTo(zx - size * 0.38, zy + size * 0.38);
       ctx.lineTo(zx - size * 0.18, zy);
-      ctx.lineTo(zx - size * 0.36, zy - size * 0.36);
+      ctx.lineTo(zx - size * 0.38, zy - size * 0.38);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
@@ -865,23 +918,24 @@
     ctx.restore();
   }
 
+  // Enlarged motorcycle sprite (88x88)
   function drawEnlargedBikeGraphic(ctx, x, y, isSideScroll, isHoloPhase) {
     const bikeSprite = state.sprites.marcusCycleHelix;
-    const size = 72;
+    const size = CONFIG.detroit.bikeSpriteSize;
 
     ctx.save();
     if (isHoloPhase) {
-      ctx.globalAlpha = 0.36;
+      ctx.globalAlpha = 0.38;
       ctx.fillStyle = '#38bdf8';
       ctx.beginPath();
-      ctx.ellipse(x - 18, y, size * 0.54, size * 0.36, 0, 0, Math.PI * 2);
+      ctx.ellipse(x - 18, y, size * 0.55, size * 0.36, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.globalAlpha = 0.92;
+      ctx.globalAlpha = 0.94;
     }
 
     ctx.fillStyle = 'rgba(56, 189, 248, 0.36)';
     ctx.beginPath();
-    ctx.ellipse(x, y + size * 0.26, size * 0.50, size * 0.18, 0, 0, Math.PI * 2);
+    ctx.ellipse(x, y + size * 0.25, size * 0.50, size * 0.18, 0, 0, Math.PI * 2);
     ctx.fill();
 
     if (bikeSprite && bikeSprite.complete && bikeSprite.naturalWidth > 0 && !bikeSprite._rflFailed) {
@@ -892,24 +946,24 @@
       ctx.translate(x, y);
       ctx.fillStyle = '#090d16';
       ctx.strokeStyle = '#38bdf8';
-      ctx.lineWidth = 2.4;
+      ctx.lineWidth = 2.6;
       ctx.beginPath();
-      ctx.arc(-22, 10, 10.5, 0, Math.PI * 2);
-      ctx.arc(22, 10, 10.5, 0, Math.PI * 2);
+      ctx.arc(-26, 12, 12.5, 0, Math.PI * 2);
+      ctx.arc(26, 12, 12.5, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
       ctx.fillStyle = '#0f172a';
       ctx.strokeStyle = '#fde047';
-      ctx.lineWidth = 2.2;
+      ctx.lineWidth = 2.4;
       ctx.beginPath();
-      ctx.roundRect(-26, -11, 52, 18, 8);
+      ctx.roundRect(-32, -13, 64, 22, 9);
       ctx.fill();
       ctx.stroke();
 
       ctx.fillStyle = '#f97316';
-      ctx.fillRect(-6, -16, 18, 5);
-      ctx.fillRect(-6, 11, 18, 5);
+      ctx.fillRect(-8, -19, 22, 6);
+      ctx.fillRect(-8, 13, 22, 6);
     }
     ctx.restore();
   }
@@ -920,8 +974,8 @@
 
     const elapsed = now - bk.phaseStartedAt;
     if (bk.phase === 'scout') {
-      const targetX = Math.min(width - 78, carX + 82);
-      const targetY = Math.max(height * 0.31, carY - 36);
+      const targetX = Math.min(width - 82, carX + 86);
+      const targetY = Math.max(height * 0.31, carY - 38);
       bk.x += (targetX - bk.x) * 0.12;
       bk.y += (targetY - bk.y) * 0.12;
 
@@ -933,21 +987,21 @@
       if (elapsed > 5400) {
         bk.phase = 'sprint_out';
         bk.phaseStartedAt = now;
-        addPopup(bk.x, bk.y - 22, '⚡ SUPERSONIC SPRINT!', '#7dd3fc');
+        addPopup(bk.x, bk.y - 24, '⚡ SUPERSONIC SPRINT!', '#7dd3fc');
       }
     } else if (bk.phase === 'sprint_out') {
       bk.x += 12.5;
 
       ctx.save();
       ctx.strokeStyle = 'rgba(125, 211, 252, 0.78)';
-      ctx.lineWidth = 4.0;
+      ctx.lineWidth = 4.2;
       ctx.beginPath();
       ctx.moveTo(bk.x, bk.y);
-      ctx.lineTo(bk.x - 62, bk.y);
+      ctx.lineTo(bk.x - 64, bk.y);
       ctx.stroke();
       ctx.restore();
 
-      if (bk.x > width + 54) {
+      if (bk.x > width + 58) {
         bk.phase = 'away';
         bk.phaseStartedAt = now;
       }
@@ -956,14 +1010,14 @@
         bk.phase = 'flank_back';
         bk.phaseStartedAt = now;
         bk.x = 18;
-        bk.y = Math.min(height * 0.84, carY + 36);
+        bk.y = Math.min(height * 0.83, carY + 38);
         spawnMicroMissileSalvo(bk.x, bk.y, true, 2);
-        addPopup(86, bk.y - 22, '🏍 BACK FROM THE BLOCK!', '#fde047');
+        addPopup(86, bk.y - 24, '🏍 BACK FROM THE BLOCK!', '#fde047');
       }
       return;
     } else if (bk.phase === 'flank_back') {
-      const flankX = Math.max(60, carX - 56);
-      const flankY = Math.min(height * 0.84, carY + 34);
+      const flankX = Math.max(64, carX - 60);
+      const flankY = Math.min(height * 0.83, carY + 36);
       bk.x += (flankX - bk.x) * 0.14;
       bk.y += (flankY - bk.y) * 0.14;
 
@@ -1130,22 +1184,25 @@
     const glow = TIER_UNDERGLOW[getSectorTier('detroit')] || TIER_UNDERGLOW[1];
     ctx.fillStyle = glow.core;
     ctx.beginPath();
-    ctx.ellipse(carX, carY + 13, 44, 14, 0, 0, Math.PI * 2);
+    ctx.ellipse(carX, carY + 15, 52, 16, 0, 0, Math.PI * 2);
     ctx.fill();
 
+    // Enlarged Marcus Prime Helix car / cycle (92x122)
+    const cw = CONFIG.detroit.carSpriteW;
+    const ch = CONFIG.detroit.carSpriteH;
     const rigSprite = state.preferredRig === 'cycle' ? state.sprites.marcusCycleHelix : state.sprites.marcusCarHelix;
     if (rigSprite && rigSprite.complete && rigSprite.naturalWidth > 0 && !rigSprite._rflFailed) {
       ctx.save();
       ctx.translate(carX, carY);
       ctx.rotate(Math.PI * 0.5);
-      ctx.drawImage(rigSprite, -37, -49, 74, 98);
+      ctx.drawImage(rigSprite, -cw * 0.5, -ch * 0.5, cw, ch);
       ctx.restore();
     } else {
       ctx.fillStyle = '#0f172a';
       ctx.strokeStyle = glow.ring;
-      ctx.lineWidth = 2.4;
+      ctx.lineWidth = 2.6;
       ctx.beginPath();
-      ctx.roundRect(carX - 42, carY - 19, 84, 38, 9);
+      ctx.roundRect(carX - 50, carY - 22, 100, 44, 10);
       ctx.fill();
       ctx.stroke();
     }
@@ -1220,6 +1277,75 @@
     }
   }
 
+  function drawWakanBossVariant(ctx, boss, x, y, now) {
+    const w = 52;
+    const h = 36;
+    const bob = Math.sin(now * 0.006) * 3;
+    ctx.save();
+    ctx.translate(x, y + bob);
+    ctx.fillStyle = boss.hull || '#1e0936';
+    ctx.strokeStyle = boss.trim || '#c084fc';
+    ctx.lineWidth = 2.2;
+
+    if (boss.shape === 'hex_saboteur') {
+      // Hexagonal signal saboteur rig
+      ctx.beginPath();
+      ctx.moveTo(-w * 0.48, 0);
+      ctx.lineTo(-w * 0.24, -h * 0.46);
+      ctx.lineTo(w * 0.24, -h * 0.46);
+      ctx.lineTo(w * 0.48, 0);
+      ctx.lineTo(w * 0.24, h * 0.46);
+      ctx.lineTo(-w * 0.24, h * 0.46);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.strokeStyle = boss.core || '#22d3ee';
+      ctx.beginPath();
+      ctx.arc(0, 0, 8, 0, Math.PI * 2);
+      ctx.stroke();
+    } else if (boss.shape === 'saw_driller') {
+      // Jagged thermal drill leviathan
+      ctx.beginPath();
+      ctx.moveTo(-w * 0.54, 0);
+      ctx.lineTo(-w * 0.20, -h * 0.48);
+      ctx.lineTo(w * 0.14, -h * 0.30);
+      ctx.lineTo(w * 0.50, -h * 0.44);
+      ctx.lineTo(w * 0.38, h * 0.44);
+      ctx.lineTo(0, h * 0.26);
+      ctx.lineTo(-w * 0.34, h * 0.44);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = boss.core || '#fde047';
+      ctx.fillRect(-6, -5, 12, 10);
+    } else {
+      // Twin-fin sonic dreadnought
+      ctx.beginPath();
+      ctx.moveTo(-w * 0.52, -h * 0.34);
+      ctx.lineTo(w * 0.16, -h * 0.46);
+      ctx.lineTo(w * 0.52, 0);
+      ctx.lineTo(w * 0.16, h * 0.46);
+      ctx.lineTo(-w * 0.52, h * 0.34);
+      ctx.lineTo(-w * 0.28, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.strokeStyle = boss.core || '#f43f5e';
+      ctx.beginPath();
+      ctx.ellipse(2, 0, 12, 6, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    ctx.font = '800 7.5px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = boss.trim || '#fde047';
+    ctx.fillText(boss.name, 0, -h * 0.60);
+    ctx.restore();
+  }
+
   function equalizeWakanHullPressure(reasonLabel) {
     const prev = state.hullPressure;
     state.hullPressure += (50 - state.hullPressure) * 0.72;
@@ -1268,6 +1394,16 @@
     }
 
     const wave = Math.max(1, Math.min(CONFIG.wakan.totalWaves, state.wakanWave));
+    const currentBoss = getWakanBossForWave(wave);
+    state.wakanActiveBoss = currentBoss;
+    if (state.lastAnnouncedWakanWave !== wave) {
+      state.lastAnnouncedWakanWave = wave;
+      if (wave > 1) {
+        announceWalkieDispatch(currentBoss.banter);
+        addPopup(width * 0.5, 42, '⚠ NEW TRENCH BOSS: ' + currentBoss.name, currentBoss.trim);
+      }
+    }
+
     const progress = (wave - 1) / (CONFIG.wakan.totalWaves - 1);
     const targetDepth = Math.round(200 + progress * (CONFIG.wakan.maxDepthMeters - 200));
     state.wakanDepthMeters += (targetDepth - state.wakanDepthMeters) * 0.08;
@@ -1292,6 +1428,9 @@
       ctx.fillStyle = 'rgba(2, 12, 27, ' + Math.min(0.62, 0.12 + (progress - 0.32) * 0.68).toFixed(2) + ')';
       ctx.fillRect(0, 0, width, height);
     }
+
+    // Draw distinct rotating Syndicate boss silhouette in the upper trench
+    drawWakanBossVariant(ctx, currentBoss, width * 0.74, Math.max(46, height * 0.24), now);
 
     state.wakanDrillRigs.forEach(function (rig, idx) {
       const pulse = 0.75 + 0.25 * Math.sin(now * 0.01 + idx);
@@ -1380,7 +1519,7 @@
   }
 
   function applyRealFleetBossDamage(dmgAmount, isSurge, ts) {
-    const dmg = Math.max(10, Math.round(Number(dmgAmount || 0)));
+    const dmg = Math.max(15, Math.round(Number(dmgAmount || 0)));
     const targets = [
       window.spaceBoss,
       window.boss,
@@ -1419,11 +1558,26 @@
     });
 
     try {
+      const dropPct = isSurge ? 28 : 14;
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      let node;
+      while ((node = walker.nextNode())) {
+        const val = node.nodeValue || '';
+        if (/CHRONO-?LOCK/i.test(val) && /(\d+)%/.test(val)) {
+          node.nodeValue = val.replace(/(\d+)%/, function (_, pct) {
+            return Math.max(0, parseInt(pct, 10) - dropPct) + '%';
+          });
+        }
+      }
+    } catch (_) {}
+
+    try {
       window.dispatchEvent(new CustomEvent('rfl:fleetBossDamaged', {
         detail: {
           damage: dmg,
           isSurge: Boolean(isSurge),
           bossName: state.activeBossName,
+          chronolockScale: CONFIG.fleet.chronolockPowerScale,
           timestamp: ts || Date.now()
         }
       }));
@@ -1438,7 +1592,7 @@
       x: originX,
       y: isSideScroll ? originY : 44,
       vx: isSideScroll ? -0.45 : (Math.random() > 0.5 ? 0.55 : -0.55),
-      vy: 0.85,
+      vy: 0.90,
       angle: 0,
       spin: (Math.random() > 0.5 ? 1 : -1) * 0.025,
       lastSparkAt: 0
@@ -1543,13 +1697,13 @@
     const px = -uy;
     const py = ux;
 
-    const baseHalfW = state.trinityBeamIsSurge ? 20 : 14;
-    const tipHalfW = state.trinityBeamIsSurge ? 13 : 9;
+    const baseHalfW = state.trinityBeamIsSurge ? 22 : 15;
+    const tipHalfW = state.trinityBeamIsSurge ? 14 : 10;
 
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
 
-    ctx.strokeStyle = 'rgba(56, 189, 248, 0.26)';
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.28)';
     ctx.lineWidth = baseHalfW * 2.5;
     ctx.lineCap = 'round';
     ctx.beginPath();
@@ -1558,9 +1712,9 @@
     ctx.stroke();
 
     const bands = [
-      { offset: -0.58, color: 'rgba(251, 191, 36, 0.80)', width: 6.0 },
-      { offset: 0.00,  color: 'rgba(56, 189, 248, 0.78)',  width: 7.0 },
-      { offset: 0.58,  color: 'rgba(192, 132, 252, 0.80)', width: 6.0 }
+      { offset: -0.58, color: 'rgba(251, 191, 36, 0.85)', width: 6.5 },
+      { offset: 0.00,  color: 'rgba(56, 189, 248, 0.82)', width: 7.5 },
+      { offset: 0.58,  color: 'rgba(192, 132, 252, 0.85)', width: 6.5 }
     ];
 
     bands.forEach(function (b) {
@@ -1569,17 +1723,17 @@
       const ex = targetX + px * (tipHalfW * b.offset);
       const ey = targetY + py * (tipHalfW * b.offset);
       ctx.strokeStyle = b.color;
-      ctx.lineWidth = b.width * (state.trinityBeamIsSurge ? 1.3 : 1.0);
+      ctx.lineWidth = b.width * (state.trinityBeamIsSurge ? 1.32 : 1.0);
       ctx.beginPath();
       ctx.moveTo(sx, sy);
       ctx.lineTo(ex, ey);
       ctx.stroke();
     });
 
-    const flareR = (state.trinityBeamIsSurge ? 24 : 17) + Math.sin(ts * 0.025) * 3;
+    const flareR = (state.trinityBeamIsSurge ? 25 : 18) + Math.sin(ts * 0.025) * 3;
     const grad = ctx.createRadialGradient(targetX, targetY, 2, targetX, targetY, flareR);
-    grad.addColorStop(0, 'rgba(255, 255, 255, 0.88)');
-    grad.addColorStop(0.45, 'rgba(56, 189, 248, 0.58)');
+    grad.addColorStop(0, 'rgba(255, 255, 255, 0.90)');
+    grad.addColorStop(0.45, 'rgba(56, 189, 248, 0.62)');
     grad.addColorStop(1, 'rgba(168, 85, 247, 0)');
     ctx.fillStyle = grad;
     ctx.beginPath();
@@ -1620,6 +1774,25 @@
       height * 0.5
     );
     ctx.restore();
+  }
+
+  function installFleetRenderPulseOnce() {
+    if (window._rflCampaignFleetPulseInstalled) return;
+    window._rflCampaignFleetPulseInstalled = true;
+    window.setInterval(function () {
+      const now = Date.now();
+      const hasSurge = now < state.trinityBeamUntil;
+      const hasFall = Boolean(state.crippledFlagship && state.crippledFlagship.active);
+      const hasSparks = state.sparks.length > 0 || state.smokePuffs.length > 0;
+      if (!hasSurge && !hasFall && !hasSparks) return;
+      const canvas = getActiveFleetCanvas();
+      if (!canvas || typeof canvas.getContext !== 'function') return;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      state.activeSector = 'fleet';
+      renderUnitedBloodlineBeam(ctx, null, canvas.width || 360, canvas.height || 240, now);
+      stepAndDrawEffects(ctx);
+    }, 40);
   }
 
   function bindCampaignControlsOnce() {
@@ -1699,7 +1872,7 @@
         }
       }
 
-      if (state.activeSector === 'fleet') {
+      if (state.activeSector === 'fleet' || getActiveFleetCanvas()) {
         if (state.perspective === 'side-scroll') {
           if (lbl.indexOf('up lane') !== -1 || lbl.indexOf('bank left') !== -1) stepFleetSideLane(-1);
           else if (lbl.indexOf('down lane') !== -1 || lbl.indexOf('bank right') !== -1) stepFleetSideLane(1);
@@ -1708,14 +1881,17 @@
           else if (lbl.indexOf('bank right') !== -1) state.fleetBankOffsetPx = Math.min(110, state.fleetBankOffsetPx + 26);
         }
         if (lbl.indexOf('3-ship surge') !== -1 || lbl.indexOf('companion surge') !== -1 || lbl.indexOf('trinity surge') !== -1 || lbl.indexOf('matriarch') !== -1) {
+          state.activeSector = 'fleet';
           state.trinityBeamIsSurge = true;
-          state.trinityBeamUntil = now + 4200;
+          state.trinityBeamUntil = now + 4500;
           state.fleetSurgeAccumMs = 0;
           state.lastFleetFrameAt = now;
           state.lastFleetHitAt = 0;
+          applyRealFleetBossDamage(Math.round(CONFIG.fleet.beamSurgeDmg * CONFIG.fleet.chronolockMultiplier), true, now);
         } else if (lbl.indexOf('fire weapons') !== -1) {
+          state.activeSector = 'fleet';
           state.trinityBeamIsSurge = false;
-          state.trinityBeamUntil = now + 3000;
+          state.trinityBeamUntil = now + 3200;
           state.fleetSurgeAccumMs = 0;
           state.lastFleetFrameAt = now;
           state.lastFleetHitAt = 0;
@@ -1728,6 +1904,7 @@
     if (!state.enabled || !ctx) return;
     preloadCampaignSprites();
     bindCampaignControlsOnce();
+    installFleetRenderPulseOnce();
 
     const now = Date.now();
     const width = ctx.canvas.width;
@@ -1761,8 +1938,11 @@
     }
   }
 
+  bindCampaignControlsOnce();
+  installFleetRenderPulseOnce();
+
   window.RFLCampaigns = {
-    version: '2.57',
+    version: '2.58',
     config: CONFIG,
     state,
     updateAndRender,
@@ -1778,8 +1958,9 @@
     toggleNightCruiseRadio,
     triggerWomenTrinitySurge: function (ms) {
       const now = Date.now();
+      state.activeSector = 'fleet';
       state.trinityBeamIsSurge = true;
-      state.trinityBeamUntil = now + (ms || 4200);
+      state.trinityBeamUntil = now + (ms || 4500);
       state.fleetSurgeAccumMs = 0;
       state.lastFleetFrameAt = now;
       state.lastFleetHitAt = 0;
