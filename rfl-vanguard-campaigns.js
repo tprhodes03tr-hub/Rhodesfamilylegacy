@@ -1,7 +1,7 @@
 /**
- * rfl-vanguard-campaigns.js (v2.53 - Fixes duplicate Volt Cycle & Zokito on
- * Lap 1 top-down while scaling up Marcus Prime's car, Volt Cycle, Zokito,
- * monster trucks, and hologram droids on the Ambassador Bridge freeway stage)
+ * rfl-vanguard-campaigns.js (v2.56 - Wires real Chrono-Lock / Fleet boss HP
+ * drain into the multi-band Vanguard beam + boosted surge power so Chrono-Lock
+ * takes real, decisive damage)
  */
 (function () {
   'use strict';
@@ -42,9 +42,9 @@
     fleet: {
       totalCycles: 5,
       sideScrollLanes: [0.24, 0.42, 0.60, 0.78],
-      beamBaseDmg: 155,
-      beamSurgeDmg: 280,
-      chronolockMultiplier: 2.25
+      beamBaseDmg: 240,
+      beamSurgeDmg: 480,
+      chronolockMultiplier: 2.35
     }
   };
 
@@ -688,10 +688,6 @@
     ctx.restore();
   }
 
-  // ============================================================================
-  // 1. DETROIT '313: SINGLE CLEAN ROSTER (NO DOUBLES) + ENLARGED FREEWAY RIGS
-  // ============================================================================
-
   function checkCarBlowUpAndMotorcyclePickup(now) {
     if (state.activeSector !== 'detroit') return;
     const bodyTxt = document.body ? document.body.innerText || '' : '';
@@ -775,7 +771,6 @@
 
   function drawRoadHazards(ctx, isSideScroll) {
     ctx.save();
-    // Enlarged Hologram Droids
     state.droids.forEach(function (dr) {
       ctx.fillStyle = 'rgba(56, 189, 248, 0.28)';
       ctx.beginPath();
@@ -802,7 +797,6 @@
       ctx.fill();
     });
 
-    // Enlarged Monster Trucks
     state.monsterTrucks.forEach(function (mt) {
       const w = isSideScroll ? 62 : 48;
       const h = isSideScroll ? 38 : 54;
@@ -835,7 +829,6 @@
   }
 
   function drawZokitoFlanker(ctx, width, height, carX, carY, isSideScroll, now) {
-    // Only render Zokito here on Side-Scroll Freeway so Lap 1 top-down doesn't double Games.html's Zokito
     if (!ctx || !isSideScroll) return;
     const zokitoSprite = state.sprites.zokitoInterceptor;
     const showFlanker = state.threatsActive || now < state.zokitoRescueGraceUntil || state.droids.length > 0 || state.monsterTrucks.length > 0;
@@ -921,7 +914,6 @@
   }
 
   function updateAndDrawBikeSidekick(ctx, width, height, carX, carY, isSideScroll, now) {
-    // Only render the sidekick bike here on Side-Scroll Freeway so Lap 1 top-down doesn't double Games.html's Volt Cycle
     const bk = state.bikeSidekick;
     if (!bk || !ctx || !isSideScroll) return;
 
@@ -1129,7 +1121,6 @@
       ctx.stroke();
     }
 
-    // Scaled-up Marcus Prime '313 Interceptor (74x98)
     const carX = Math.round(width * 0.24);
     const carY = Math.round(height * state.sideScrollLaneYRatio);
     state.currentCarX = carX;
@@ -1227,10 +1218,6 @@
       ctx.restore();
     }
   }
-
-  // ============================================================================
-  // 2. WAKAND TRENCH (STORM TITAN): CLEAR SHALLOWS-TO-DEEP, BOROS RIGS & PUMPS
-  // ============================================================================
 
   function equalizeWakanHullPressure(reasonLabel) {
     const prev = state.hullPressure;
@@ -1391,9 +1378,52 @@
     stepAndDrawEffects(ctx);
   }
 
-  // ============================================================================
-  // 3. AMINA ZAZZAU & STARFLEET: SISTERS TRI-BEAM & CRIPPLED FLAGSHIP FALL-OUT
-  // ============================================================================
+  // Applies real HP drain directly to Chrono-Lock / active Fleet boss objects in Games.html
+  function applyRealFleetBossDamage(dmgAmount, isSurge, ts) {
+    const dmg = Math.max(10, Math.round(Number(dmgAmount || 0)));
+    const targets = [
+      window.spaceBoss,
+      window.boss,
+      window.activeBoss,
+      window.fleetBoss,
+      window.gameState && window.gameState.boss,
+      window.gameState && window.gameState.spaceBoss,
+      window.state && window.state.boss,
+      window.nexusState && window.nexusState.boss
+    ];
+
+    targets.forEach(function (b) {
+      if (!b || typeof b !== 'object') return;
+      ['hp', 'health', 'currentHp', 'hull', 'shield'].forEach(function (k) {
+        if (typeof b[k] === 'number' && b[k] > 0) {
+          b[k] = Math.max(0, b[k] - dmg);
+        }
+      });
+    });
+
+    const pools = [window.spaceEnemies, window.enemies, window.gameState && window.gameState.enemies];
+    pools.forEach(function (list) {
+      if (!Array.isArray(list)) return;
+      for (let i = list.length - 1; i >= 0; i--) {
+        const e = list[i];
+        if (!e || typeof e !== 'object') continue;
+        if (typeof e.hp === 'number' && e.hp > 0) {
+          e.hp = Math.max(0, e.hp - dmg);
+          if (e.hp === 0) {
+            addSparks(e.x || 180, e.y || 70, '#fde047', 12);
+          }
+        } else if (typeof e.health === 'number' && e.health > 0) {
+          e.health = Math.max(0, e.health - dmg);
+        }
+      }
+    });
+
+    try {
+      window.dispatchEvent(new CustomEvent('rfl:fleetBossDamaged', {
+        detail: { damage: dmg, isSurge: Boolean(isSurge), timestamp: ts || Date.now() }
+      }));
+    } catch (_) {}
+  }
 
   function triggerCrippledFlagshipFall(originX, originY, isSideScroll, now) {
     if (state.crippledFlagship && state.crippledFlagship.active) return;
@@ -1408,8 +1438,9 @@
       spin: (Math.random() > 0.5 ? 1 : -1) * 0.022,
       lastSparkAt: 0
     };
+    applyRealFleetBossDamage(Math.round(CONFIG.fleet.beamSurgeDmg * CONFIG.fleet.chronolockMultiplier), true, now);
     awardPoints(450, 25);
-    addPopup(originX, isSideScroll ? originY - 18 : 66, '💥 FLAGSHIP CRIPPLED — FALLING OUT OF ORBIT!', '#fb923c');
+    addPopup(originX, isSideScroll ? originY - 18 : 66, '💥 CHRONO-LOCK CRIPPLED — FALLING OUT OF ORBIT!', '#fb923c');
   }
 
   function renderCrippledFlagshipFallout(ctx, width, height, now) {
@@ -1458,6 +1489,7 @@
     ctx.restore();
   }
 
+  // Broad multi-band energy beam like 26693.jpg (no double helix, no thin yellow solar line)
   function renderUnitedBloodlineBeam(ctx, shipPositions, width, height, now) {
     const ts = now || Date.now();
     const w = width || (ctx.canvas && ctx.canvas.width) || 360;
@@ -1465,16 +1497,19 @@
     const isSideScroll = state.perspective === 'side-scroll';
     syncFleetButtonLabels(isSideScroll);
 
+    const midShip = Array.isArray(shipPositions) && shipPositions.length >= 2 ? shipPositions[1] : null;
     const originX = isSideScroll
-      ? Math.max(36, w * 0.18)
-      : Math.max(24, Math.min(w - 24, w * 0.50 + state.fleetBankOffsetPx));
-    const originY = isSideScroll ? h * state.fleetSideLaneYRatio : h * 0.72;
+      ? Math.max(40, w * 0.22)
+      : Math.max(28, Math.min(w - 28, (midShip && typeof midShip.x === 'number' ? midShip.x : (w * 0.50 + state.fleetBankOffsetPx))));
+    const originY = isSideScroll
+      ? h * state.fleetSideLaneYRatio
+      : (midShip && typeof midShip.y === 'number' ? midShip.y - 24 : h * 0.68);
 
     const fleetGlow = TIER_UNDERGLOW[getSectorTier('fleet')] || TIER_UNDERGLOW[1];
     ctx.save();
     ctx.fillStyle = fleetGlow.core;
     ctx.beginPath();
-    ctx.arc(originX, originY + 4, 26, 0, Math.PI * 2);
+    ctx.arc(originX, originY + 4, 28, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
 
@@ -1485,47 +1520,71 @@
       return;
     }
 
-    state.helixPhase += 0.22;
     state.fleetSurgeAccumMs += 16;
 
-    const wingA = isSideScroll ? { x: originX - 8, y: originY - 28 } : { x: originX - 34, y: originY + 12 };
-    const wingB = isSideScroll ? { x: originX - 8, y: originY + 28 } : { x: originX + 34, y: originY + 12 };
-    const targetX = isSideScroll ? w - 34 : originX;
-    const targetY = isSideScroll ? originY : 36;
+    const targetX = isSideScroll ? Math.min(w - 20, originX + 210) : originX;
+    const targetY = isSideScroll ? originY : 32;
+    const dx = targetX - originX;
+    const dy = targetY - originY;
+    const len = Math.max(12, Math.hypot(dx, dy));
+    const ux = dx / len;
+    const uy = dy / len;
+    const px = -uy;
+    const py = ux;
+
+    const baseHalfW = state.trinityBeamIsSurge ? 20 : 14;
+    const tipHalfW = state.trinityBeamIsSurge ? 13 : 9;
 
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
 
-    [
-      { sx: wingA.x, sy: wingA.y, col: '#f472b6' },
-      { sx: originX, sy: originY, col: '#fde047' },
-      { sx: wingB.x, sy: wingB.y, col: '#38bdf8' }
-    ].forEach(function (strand) {
-      ctx.strokeStyle = strand.col;
-      ctx.lineWidth = state.trinityBeamIsSurge ? 3.2 : 2.2;
-      ctx.beginPath();
-      ctx.moveTo(strand.sx, strand.sy);
-      ctx.lineTo(targetX, targetY);
-      ctx.stroke();
-    });
-
-    ctx.strokeStyle = 'rgba(254, 240, 138, 0.96)';
-    ctx.lineWidth = state.trinityBeamIsSurge ? 7.0 : 5.0;
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.26)';
+    ctx.lineWidth = baseHalfW * 2.5;
+    ctx.lineCap = 'round';
     ctx.beginPath();
     ctx.moveTo(originX, originY);
     ctx.lineTo(targetX, targetY);
     ctx.stroke();
 
-    ctx.fillStyle = 'rgba(251, 146, 60, 0.72)';
+    const bands = [
+      { offset: -0.58, color: 'rgba(251, 191, 36, 0.80)', width: 6.0 },
+      { offset: 0.00,  color: 'rgba(56, 189, 248, 0.78)',  width: 7.0 },
+      { offset: 0.58,  color: 'rgba(192, 132, 252, 0.80)', width: 6.0 }
+    ];
+
+    bands.forEach(function (b) {
+      const sx = originX + px * (baseHalfW * b.offset);
+      const sy = originY + py * (baseHalfW * b.offset);
+      const ex = targetX + px * (tipHalfW * b.offset);
+      const ey = targetY + py * (tipHalfW * b.offset);
+      ctx.strokeStyle = b.color;
+      ctx.lineWidth = b.width * (state.trinityBeamIsSurge ? 1.3 : 1.0);
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(ex, ey);
+      ctx.stroke();
+    });
+
+    const flareR = (state.trinityBeamIsSurge ? 24 : 17) + Math.sin(ts * 0.025) * 3;
+    const grad = ctx.createRadialGradient(targetX, targetY, 2, targetX, targetY, flareR);
+    grad.addColorStop(0, 'rgba(255, 255, 255, 0.88)');
+    grad.addColorStop(0.45, 'rgba(56, 189, 248, 0.58)');
+    grad.addColorStop(1, 'rgba(168, 85, 247, 0)');
+    ctx.fillStyle = grad;
     ctx.beginPath();
-    ctx.arc(targetX, targetY, state.trinityBeamIsSurge ? 16 : 11, 0, Math.PI * 2);
+    ctx.arc(targetX, targetY, flareR, 0, Math.PI * 2);
     ctx.fill();
+
     ctx.restore();
 
     if (ts - state.lastFleetHitAt >= 180) {
       state.lastFleetHitAt = ts;
-      awardPoints(state.trinityBeamIsSurge ? 135 : 75, 6);
-      addSparks(targetX, targetY, '#fde047', 6);
+      const tierMult = 1 + (getSectorTier('fleet') - 1) * 0.25;
+      const baseDmg = state.trinityBeamIsSurge ? CONFIG.fleet.beamSurgeDmg : CONFIG.fleet.beamBaseDmg;
+      const tickDmg = Math.round(baseDmg * tierMult);
+      applyRealFleetBossDamage(tickDmg, state.trinityBeamIsSurge, ts);
+      awardPoints(state.trinityBeamIsSurge ? 160 : 90, 8);
+      addSparks(targetX, targetY, '#7dd3fc', 6);
     }
 
     if (state.trinityBeamIsSurge && state.fleetSurgeAccumMs >= 950) {
@@ -1551,10 +1610,6 @@
     );
     ctx.restore();
   }
-
-  // ============================================================================
-  // 4. INPUT BINDINGS & MAIN HOOK
-  // ============================================================================
 
   function bindCampaignControlsOnce() {
     if (window._rflCampaignInputBound) return;
@@ -1643,11 +1698,11 @@
         }
         if (lbl.indexOf('3-ship surge') !== -1 || lbl.indexOf('companion surge') !== -1 || lbl.indexOf('trinity surge') !== -1 || lbl.indexOf('matriarch') !== -1) {
           state.trinityBeamIsSurge = true;
-          state.trinityBeamUntil = now + 3800;
+          state.trinityBeamUntil = now + 4200;
           state.lastFleetHitAt = 0;
         } else if (lbl.indexOf('fire weapons') !== -1) {
           state.trinityBeamIsSurge = false;
-          state.trinityBeamUntil = now + 2800;
+          state.trinityBeamUntil = now + 3000;
           state.lastFleetHitAt = 0;
         }
       }
@@ -1692,7 +1747,7 @@
   }
 
   window.RFLCampaigns = {
-    version: '2.53',
+    version: '2.56',
     config: CONFIG,
     state,
     updateAndRender,
@@ -1708,7 +1763,7 @@
     toggleNightCruiseRadio,
     triggerWomenTrinitySurge: function (ms) {
       state.trinityBeamIsSurge = true;
-      state.trinityBeamUntil = Date.now() + (ms || 3800);
+      state.trinityBeamUntil = Date.now() + (ms || 4200);
       state.lastFleetHitAt = 0;
     },
     activateKineticDome,
