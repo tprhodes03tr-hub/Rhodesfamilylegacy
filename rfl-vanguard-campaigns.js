@@ -1,8 +1,7 @@
 /**
- * rfl-vanguard-campaigns.js (v2.46 - Clean Reverted Campaign Bridge:
- * Woven back into your v2.45 structure while removing the conflicting Detroit
- * weather/sky/rain/road repaints so Games.html's native Woodward loop runs
- * cleanly alongside Wakan, Fleet, controls, and RFLBridge hooks)
+ * rfl-vanguard-campaigns.js (v2.47 - Option 1 Woodward Avenue on Lap 1 +
+ * Chapter 2 Freeway Overdrive starting right after Lap 1 on Lap 2+, while
+ * keeping Games.html's native road/car/steering loop clean and unblocked)
  */
 (function () {
   'use strict';
@@ -20,13 +19,6 @@
     4: { core: 'rgba(16, 185, 129, 0.44)', ring: '#34d399', label: 'MARROW EMERALD' },
     5: { core: 'rgba(245, 158, 11, 0.46)', ring: '#fbbf24', label: 'SOLAR AMBER' },
     6: { core: 'rgba(253, 224, 71, 0.52)', ring: '#fde047', label: 'LIVING NEXUS' }
-  };
-
-  const ORB_TYPES = {
-    marrow: { color: '#facc15', glow: 'rgba(250, 204, 21, 0.45)', tag: '+250 MARROW & ORE' },
-    hull:   { color: '#22c55e', glow: 'rgba(34, 197, 94, 0.45)',  tag: '+18% HULL REPAIR' },
-    shield: { color: '#38bdf8', glow: 'rgba(56, 189, 248, 0.45)', tag: 'SHIELD / PRESSURE SYNC' },
-    nano:   { color: '#c084fc', glow: 'rgba(192, 132, 252, 0.45)', tag: 'NANOBOT SQUAD BOOST' }
   };
 
   const CONFIG = {
@@ -59,7 +51,7 @@
   function getDetroitStageMode(lap) {
     const l = Math.max(1, Math.min(15, Number(lap || 1)));
     if (l === 15) return 'finale';
-    return l % 2 === 0 ? 'freeway' : 'topdown';
+    return l >= CONFIG.detroit.freewayStartLap ? 'freeway' : 'topdown';
   }
 
   function getFleetStageMode(indexOrCycle) {
@@ -86,6 +78,7 @@
     perspective: 'top-down',
     detroitLap: 1,
     detroitMeters: 0,
+    lastAnnouncedFreewayLap: 0,
 
     turboUntil: 0,
     turboMultiplier: 1.0,
@@ -395,6 +388,27 @@
     } catch (_) {}
   }
 
+  function announceWalkieDispatch(text) {
+    if (!text) return;
+    try {
+      const nodes = document.querySelectorAll('div,p,span');
+      for (let i = 0; i < nodes.length; i++) {
+        const el = nodes[i];
+        if (
+          el.children.length === 0 &&
+          el.textContent &&
+          (el.textContent.indexOf('WALKIE-TALKIE') !== -1 ||
+            el.textContent.indexOf('SOS Relay & Intercom') !== -1 ||
+            el.textContent.indexOf('Marcus Prime (313):') !== -1 ||
+            el.textContent.indexOf('Wakan (Trench):') !== -1)
+        ) {
+          el.textContent = text;
+          break;
+        }
+      }
+    } catch (_) {}
+  }
+
   function addPopup(x, y, text, color) {
     state.popups.push({ x, y, vy: -1.1, text, color: color || '#fde047', alpha: 1 });
   }
@@ -466,7 +480,7 @@
   }
 
   // ============================================================================
-  // 1. DETROIT '313: CLEAN PASS-THROUGH TO GAMES.HTML NATIVE LOOP + RESCUE
+  // 1. DETROIT '313: OPTION 1 WOODWARD (LAP 1) + FREEWAY CHAPTER 2 (LAP 2+)
   // ============================================================================
 
   function checkCarBlowUpAndMotorcyclePickup(now) {
@@ -502,18 +516,147 @@
     }
   }
 
+  // Option 1 (Lap 1): Slim sidewalk curbs + warm-lit Detroit storefronts & streetlamps
+  // kept strictly on the outer edges (~8% each side) so the 3 lanes stay wide & crisp.
+  function renderWoodwardOption1Edges(ctx, width, height, scrollPx) {
+    const curbW = Math.max(16, Math.min(26, Math.round(width * 0.08)));
+    const blockH = 54;
+    const gap = 14;
+    const step = blockH + gap;
+
+    ctx.save();
+
+    // Outer sidewalk strips
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+    ctx.fillRect(0, 0, curbW, height);
+    ctx.fillRect(width - curbW, 0, curbW, height);
+
+    // Low-profile Detroit storefronts & warm window glow along outer edge
+    for (let y = -step + (scrollPx % step); y < height + step; y += step) {
+      const idx = Math.floor((y + scrollPx) / step);
+      const warmGlow = idx % 2 === 0 ? 'rgba(251, 191, 36, 0.45)' : 'rgba(56, 189, 248, 0.35)';
+
+      [0, width - curbW].forEach(function (sx) {
+        ctx.fillStyle = 'rgba(20, 28, 46, 0.92)';
+        ctx.fillRect(sx + 2, y + 3, curbW - 4, blockH - 6);
+
+        ctx.fillStyle = warmGlow;
+        ctx.fillRect(sx + 5, y + 10, Math.max(4, curbW - 10), 6);
+        ctx.fillRect(sx + 5, y + 23, Math.max(4, curbW - 10), 6);
+        ctx.fillRect(sx + 5, y + 36, Math.max(4, curbW - 10), 5);
+      });
+
+      // Streetlamp warm light pool on outer curb lip
+      ctx.fillStyle = 'rgba(253, 224, 71, 0.16)';
+      ctx.beginPath();
+      ctx.arc(curbW, y + blockH * 0.5, 11, 0, Math.PI * 2);
+      ctx.arc(width - curbW, y + blockH * 0.5, 11, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Crisp curb border lines framing the road
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.65)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(curbW, 0);
+    ctx.lineTo(curbW, height);
+    ctx.moveTo(width - curbW, 0);
+    ctx.lineTo(width - curbW, height);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  // Chapter 2 Freeway (Lap 2+): Highway barriers, amber reflectors, speed streaks & badge
+  function renderFreewayChapter2Layer(ctx, width, height, scrollPx, lapNum, now) {
+    const railW = Math.max(12, Math.min(20, Math.round(width * 0.06)));
+    const isTurbo = now < state.turboUntil;
+    const streakStep = 44;
+
+    ctx.save();
+
+    // Express shoulder & concrete jersey barrier edges
+    ctx.fillStyle = 'rgba(10, 16, 30, 0.85)';
+    ctx.fillRect(0, 0, railW, height);
+    ctx.fillRect(width - railW, 0, railW, height);
+
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(railW, 0);
+    ctx.lineTo(railW, height);
+    ctx.moveTo(width - railW, 0);
+    ctx.lineTo(width - railW, height);
+    ctx.stroke();
+
+    // Amber highway reflector studs scrolling along barrier
+    for (let y = -streakStep + (scrollPx % streakStep); y < height + streakStep; y += streakStep) {
+      ctx.fillStyle = isTurbo ? '#fde047' : '#f59e0b';
+      ctx.fillRect(railW - 5, y + 6, 3, 10);
+      ctx.fillRect(width - railW + 2, y + 20, 3, 10);
+
+      // Subtle high-speed shoulder lines
+      ctx.strokeStyle = isTurbo ? 'rgba(253, 224, 71, 0.28)' : 'rgba(125, 211, 252, 0.14)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(railW + 8, y);
+      ctx.lineTo(railW + 8, y + 18);
+      ctx.moveTo(width - railW - 8, y + 14);
+      ctx.lineTo(width - railW - 8, y + 32);
+      ctx.stroke();
+    }
+
+    // Compact Chapter 2 Freeway pill in top-left corner
+    ctx.fillStyle = 'rgba(9, 13, 22, 0.84)';
+    ctx.strokeStyle = 'rgba(251, 191, 36, 0.65)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect(railW + 6, 8, 128, 17, 5);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.font = '800 8.5px system-ui, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#fde047';
+    ctx.fillText('CH.2 FREEWAY • LAP ' + lapNum, railW + 12, 19.5);
+
+    ctx.restore();
+  }
+
   function renderDetroitLayer(ctx, width, height, playerRect, now, opts) {
     preloadCampaignSprites();
     syncFleetButtonLabels(false);
     unstickDetroitCountdownIfStalled(now);
     if (now >= state.turboUntil) state.turboMultiplier = 1.0;
 
+    if (typeof opts?.lap === 'number') state.detroitLap = Math.max(1, Math.min(CONFIG.detroit.totalLaps, opts.lap));
     if (typeof opts?.pursuitLeft === 'number') state.threatsActive = opts.pursuitLeft > 0;
     checkCarBlowUpAndMotorcyclePickup(now);
 
-    // Leaves Games.html's native Woodward Avenue canvas untouched so there is no layered overlap
-    if (ctx && state.popups.length) {
-      stepAndDrawEffects(ctx);
+    const isTurbo = now < state.turboUntil;
+    state.roadScrollPx = (state.roadScrollPx + (isTurbo ? 11 : 4.5)) % 128;
+
+    const isFreewayCh2 = Boolean(opts && opts.freewayChapter2) || state.detroitLap >= CONFIG.detroit.freewayStartLap;
+    state.perspective = getDetroitStageMode(state.detroitLap);
+
+    if (ctx) {
+      if (isFreewayCh2) {
+        if (state.lastAnnouncedFreewayLap !== state.detroitLap) {
+          state.lastAnnouncedFreewayLap = state.detroitLap;
+          announceWalkieDispatch(
+            "Marcus Prime (313): 'Chapter 2 Freeway active on Lap " +
+              state.detroitLap +
+              "—expressway barriers locked, watch the pursuit lanes!'"
+          );
+        }
+        renderFreewayChapter2Layer(ctx, width, height, state.roadScrollPx, state.detroitLap, now);
+      } else {
+        renderWoodwardOption1Edges(ctx, width, height, state.roadScrollPx);
+      }
+
+      if (state.popups.length || state.sparks.length || state.smokePuffs.length) {
+        stepAndDrawEffects(ctx);
+      }
     }
   }
 
@@ -871,7 +1014,6 @@
       const c = document.getElementById('runnerCanvas') || document.querySelector('canvas');
       if (!c || ev.target !== c) return;
       const rect = c.getBoundingClientRect();
-      const h = c.height || 260;
       const relY = (ev.clientY - rect.top) / Math.max(1, rect.height);
 
       if (state.activeSector === 'wakan' && relY <= 0.14) {
@@ -975,7 +1117,7 @@
   }
 
   window.RFLCampaigns = {
-    version: '2.46',
+    version: '2.47',
     config: CONFIG,
     state,
     updateAndRender,
