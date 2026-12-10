@@ -1,7 +1,7 @@
 (function initRFLGameTweaks() {
   "use strict";
 
-  const TWEAKS_VERSION = "4.9.31-NO-HTML-EDIT";
+  const TWEAKS_VERSION = "4.9.32-NO-HTML-EDIT";
   const CAMPAIGNS_VERSION = "2.46";
   const SPRITE_RETRY_TAG = "?v=20261208a";
   const GAUNTLET_STORAGE_KEY = "rfl_weekend_gauntlet_v1";
@@ -14,7 +14,15 @@
     zokitoStar: ["zokito-star-interceptor-helix.png", "25776.jpg", "25777.png"],
     aminaFlagship: ["1796360523044.png", "amina-zazzau-star-flagship-helix.png", "amina-zazzau.png", "25773.png"],
     symbioteRig: ["symbiote-trench-rig-helix.png", "sundidata-prime.png", "sundiate.jpg", "25771.png"],
-    nenambiCruiser: ["nenambi-resonance-cruiser-helix.png", "nenambi.png", "25769.png"]
+    nenambiCruiser: ["nenambi-resonance-cruiser-helix.png", "nenambi.png", "25769.png"],
+    ouroborosCarFront: ["ouroboros-car-front.png"],
+    ouroborosCarRear: ["ouroboros-car-rear.png"],
+    ouroborosCarSide: ["ouroboros-car-side.png"],
+    ouroborosTruckFront: ["ouroboros-truck-front.png"],
+    ouroborosTruckRear: ["ouroboros-truck-rear.png"],
+    ouroborosTruckSide: ["ouroboros-truck-side.png"],
+    chronolockShipDown: ["chronolock-ship-down.png"],
+    chronolockShipSide: ["chronolock-ship-side.png"]
   };
 
   const WEAPON_STAGES = {
@@ -403,6 +411,70 @@
         state.sprites[key] = loadSpriteChain(SPRITE_FILES[key], Boolean(forceBust));
       }
     });
+  }
+
+  function drawOuroborosVehicleFromTweaks(ctx, kind, dir, x, y, width, height) {
+    if (window.RFLSprites && typeof window.RFLSprites.drawOuroborosVehicle === "function") {
+      if (window.RFLSprites.drawOuroborosVehicle(ctx, kind, dir, x, y, width, height)) return true;
+    }
+    const isTruck = String(kind || "").toLowerCase().indexOf("truck") !== -1;
+    const d = String(dir || "front").toLowerCase();
+    const key = isTruck
+      ? (d === "rear" ? "ouroborosTruckRear" : d === "side" ? "ouroborosTruckSide" : "ouroborosTruckFront")
+      : (d === "rear" ? "ouroborosCarRear" : d === "side" ? "ouroborosCarSide" : "ouroborosCarFront");
+    const img = state.sprites[key];
+    if (!ctx || !img || !img.complete || !(img.naturalWidth > 0)) return false;
+    const w = width || (d === "side" ? (isTruck ? 82 : 76) : (isTruck ? 58 : 52));
+    const h = height || (d === "side" ? (isTruck ? 54 : 46) : (isTruck ? 74 : 68));
+    ctx.save();
+    ctx.globalCompositeOperation = "multiply";
+    ctx.drawImage(img, x - w * 0.5, y - h * 0.5, w, h);
+    ctx.restore();
+    return true;
+  }
+
+  function drawChronoLockFromTweaks(ctx, orientation, x, y, width, height) {
+    if (window.RFLSprites && typeof window.RFLSprites.drawChronoLockShip === "function") {
+      if (window.RFLSprites.drawChronoLockShip(ctx, orientation, x, y, width, height)) return true;
+    }
+    const isSide = String(orientation || "").toLowerCase() === "side";
+    const img = state.sprites[isSide ? "chronolockShipSide" : "chronolockShipDown"];
+    if (!ctx || !img || !img.complete || !(img.naturalWidth > 0)) return false;
+    const w = width || (isSide ? 92 : 76);
+    const h = height || (isSide ? 58 : 88);
+    ctx.save();
+    ctx.globalCompositeOperation = "multiply";
+    ctx.drawImage(img, x - w * 0.5, y - h * 0.5, w, h);
+    ctx.restore();
+    return true;
+  }
+
+  function renderActiveSectorVehiclesAndBosses(ctx, secId, st, w, h, now) {
+    if (!ctx || !st || isBrawlerActiveScreen()) return;
+    const isSide = st.perspective === "side-scroll";
+
+    if (secId === "detroit") {
+      const lanes = getDetroitLaneCount();
+      const scrollY = ((now * 0.14) % (h + 140)) - 70;
+      const lane0X = getDetroitLaneX(ctx.canvas, 0);
+      const laneLastX = getDetroitLaneX(ctx.canvas, lanes - 1);
+      const laneMidX = getDetroitLaneX(ctx.canvas, Math.floor(lanes / 2));
+
+      if (isSide) {
+        drawOuroborosVehicleFromTweaks(ctx, "car", "side", w * 0.76, h * 0.62, 78, 46);
+        drawOuroborosVehicleFromTweaks(ctx, "truck", "side", w * 0.88, h * 0.44, 86, 56);
+      } else {
+        drawOuroborosVehicleFromTweaks(ctx, "car", "front", lane0X, scrollY, 50, 66);
+        drawOuroborosVehicleFromTweaks(ctx, "truck", "front", laneLastX, ((scrollY + h * 0.48) % (h + 140)) - 70, 58, 74);
+        if (st.bossStageIdx > 0 || st.radarThreatAhead) {
+          drawOuroborosVehicleFromTweaks(ctx, "truck", "rear", laneMidX, 56, 62, 78);
+        }
+      }
+    } else if (secId === "fleet") {
+      const shipY = isSide ? h * 0.36 : 58;
+      const shipX = isSide ? w * 0.78 : w * 0.5;
+      drawChronoLockFromTweaks(ctx, isSide ? "side" : "down", shipX, shipY, isSide ? 96 : 78, isSide ? 60 : 90);
+    }
   }
 
   function injectWalkieLine(text) {
@@ -1362,18 +1434,30 @@
     }
 
     const now = Date.now();
+    const activeSec = state.activeSector || "detroit";
+    const st = getSectorState(activeSec);
     const fleetSt = getSectorState("fleet");
 
-    if (state.activeSector === "detroit") {
+    if (activeSec === "detroit") {
       syncLiveLapFromDom();
       stepDetroitMilesAndMilestones(now);
       updateDetroitLaneGlide(ctx.canvas);
       checkAndUnstickDetroitCountdown(now);
     }
-    if (state.activeSector === "fleet") {
+
+    renderActiveSectorVehiclesAndBosses(
+      ctx,
+      activeSec,
+      st,
+      ctx.canvas.width || 360,
+      ctx.canvas.height || 260,
+      now
+    );
+
+    if (activeSec === "fleet") {
       drawFleetMatriarchSolar(ctx, null, null, now);
     }
-    drawUpgradedWeaponSalvos(ctx, state.activeSector || (fleetSt && fleetSt.solarWipeoutActive ? "fleet" : "detroit"), now);
+    drawUpgradedWeaponSalvos(ctx, activeSec || (fleetSt && fleetSt.solarWipeoutActive ? "fleet" : "detroit"), now);
   }
 
   function getOrCreateTweaksOverlayCanvas(primaryCanvas) {
@@ -1918,6 +2002,8 @@
       absorbIncomingKineticImpact: absorbIncomingKineticImpact,
       releaseKineticCounterBurst: releaseKineticCounterBurst,
       renderCampaignOverlay: renderCampaignOverlay,
+      drawOuroborosVehicle: drawOuroborosVehicleFromTweaks,
+      drawChronoLockShip: drawChronoLockFromTweaks,
       upgradeSectorWeapons: upgradeSectorWeapons,
       toggleDogfightFormation: toggleDogfightFormation,
       triggerCompanionSurge: triggerCompanionSurge,
