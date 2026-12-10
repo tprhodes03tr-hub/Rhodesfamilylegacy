@@ -1,13 +1,13 @@
 /**
- * rfl-vanguard-campaigns.js (v2.71 - Self-contained campaign & 3-ship formation
- * spacing without touching rfl-bridge.js or Games.html)
+ * rfl-vanguard-campaigns.js (v2.72 - Self-contained campaign, Ouroboros vehicle
+ * sprite rendering & 3-ship formation spacing without touching rfl-bridge.js or Games.html)
  */
 (function () {
   'use strict';
 
-  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '2.71') return;
+  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '2.72') return;
   window.RFLCampaignsLoaded = true;
-  window.RFLCampaignsVersion = '2.71';
+  window.RFLCampaignsVersion = '2.72';
 
   const REPO_PAGES_BASE = 'https://tprhodes03tr-hub.github.io/Rhodesfamilylegacy/';
   const BOSS_ROSTER = ['Chrono Lock', 'Apex Volt', 'Magma Weaver', 'Prism Ghost'];
@@ -65,8 +65,10 @@
       bridgeHorizonRatio: 0.18,
       bridgeRoadTopRatio: 0.23,
       bridgeRoadBotRatio: 0.91,
-      carSpriteW: 96,
-      carSpriteH: 126,
+      carSpriteW: 84,
+      carSpriteH: 48,
+      topDownCarW: 50,
+      topDownCarH: 74,
       bikeSpriteSize: 86,
       zokitoSpriteSize: 84,
       ironcladHeight: 112,
@@ -148,6 +150,8 @@
     sideScrollLaneYRatio: 0.52,
     currentCarX: null,
     currentCarY: null,
+    lastTopDownCarX: null,
+    lastTopDownCarY: null,
     carWrecked: false,
     preferredRig: 'car',
     rescueMountType: 'zokito',
@@ -295,7 +299,7 @@
     const prefix = (window.RFLBridge && typeof window.RFLBridge.getRootPrefix === 'function')
       ? window.RFLBridge.getRootPrefix()
       : './';
-    return Array.from(new Set([REPO_PAGES_BASE + fileName, prefix + fileName, './' + fileName]));
+    return Array.from(new Set(['./' + fileName, prefix + fileName, REPO_PAGES_BASE + fileName]));
   }
 
   function loadSprite(key, primaryFile, fallbackFile) {
@@ -304,12 +308,17 @@
     if (fallbackFile) candidates.push.apply(candidates, getSpriteCandidates(fallbackFile));
 
     const img = new Image();
-    img.crossOrigin = 'anonymous';
     let idx = 0;
+    img.onload = function () {
+      img._rflReady = true;
+    };
     img.onerror = function () {
       idx += 1;
-      if (idx < candidates.length) img.src = candidates[idx];
-      else img._rflFailed = true;
+      if (idx < candidates.length) {
+        img.src = candidates[idx];
+      } else {
+        img._rflFailed = true;
+      }
     };
     img.src = candidates[0];
     state.sprites[key] = img;
@@ -348,6 +357,15 @@
     if (isSideScroll) return state.sprites.ouroborosCarSide;
     if (facing === 'front') return state.sprites.ouroborosCarFront;
     return state.sprites.ouroborosCarRear;
+  }
+
+  function inferSectorFromCanvas(ctx, opts) {
+    if (opts && opts.sector) return opts.sector;
+    const id = (ctx && ctx.canvas && ctx.canvas.id) || '';
+    if (id === 'subCanvas') return 'wakan';
+    if (id === 'spaceCanvas' || id === 'fleetCanvas') return 'fleet';
+    if (id === 'runnerCanvas') return 'detroit';
+    return state.activeSector || 'detroit';
   }
 
   function getActiveFleetCanvas() {
@@ -902,7 +920,7 @@
       if (isSpriteReady(rigSprite)) {
         ctx.save();
         ctx.translate(ramX, ramY);
-        ctx.drawImage(rigSprite, -cw * 0.5, -ch * 0.36, cw, ch * 0.72);
+        ctx.drawImage(rigSprite, -cw * 0.5, -ch * 0.5, cw, ch);
         ctx.restore();
       }
     } else if (!sc.smashLanded) {
@@ -1725,11 +1743,12 @@
         : (facing === 'front' ? state.sprites.ouroborosCarFront : state.sprites.ouroborosCarRear);
       if (!isSpriteReady(carSpr)) return;
 
-      const drawW = isSideScroll ? 82 : 48;
-      const drawH = isSideScroll ? 46 : 72;
+      const drawW = isSideScroll ? CONFIG.detroit.carSpriteW : CONFIG.detroit.topDownCarW;
+      const drawH = isSideScroll ? CONFIG.detroit.carSpriteH : CONFIG.detroit.topDownCarH;
 
       ctx.save();
       ctx.translate(dr.x, dr.y);
+      if (isSideScroll && dr.vx > 0) ctx.scale(-1, 1);
       ctx.drawImage(carSpr, -drawW * 0.5, -drawH * 0.5, drawW, drawH);
       ctx.restore();
     });
@@ -1741,12 +1760,13 @@
         : (facing === 'front' ? state.sprites.ouroborosTruckFront : state.sprites.ouroborosTruckRear);
       if (!isSpriteReady(truckSpr)) return;
 
-      const scale = mt.isBoss ? 1.25 : 1.0;
-      const drawW = Math.round((isSideScroll ? 92 : 58) * scale);
-      const drawH = Math.round((isSideScroll ? 58 : 82) * scale);
+      const scale = mt.isBoss ? 1.22 : 1.0;
+      const drawW = Math.round((isSideScroll ? 92 : 56) * scale);
+      const drawH = Math.round((isSideScroll ? 54 : 78) * scale);
 
       ctx.save();
       ctx.translate(mt.x, mt.y);
+      if (isSideScroll && mt.vx > 0) ctx.scale(-1, 1);
       ctx.drawImage(truckSpr, -drawW * 0.5, -drawH * 0.5, drawW, drawH);
 
       if (mt.isBoss) {
@@ -1768,6 +1788,28 @@
       ctx.restore();
     });
 
+    ctx.restore();
+  }
+
+  function drawTopDownPlayerOuroborosAccent(ctx, playerRect, isSideScroll) {
+    if (!ctx || isSideScroll || !playerRect || typeof playerRect.x !== 'number' || typeof playerRect.y !== 'number') return;
+    if (state.carWrecked || Date.now() < state.ridingMotorcycleUntil) return;
+    const spr = state.sprites.ouroborosCarRear;
+    if (!isSpriteReady(spr)) return;
+
+    const cx = playerRect.x + (playerRect.w || 36) * 0.5;
+    const cy = playerRect.y + (playerRect.h || 36) * 0.5;
+
+    if (typeof state.lastTopDownCarX === 'number' && Math.hypot(cx - state.lastTopDownCarX, cy - state.lastTopDownCarY) < 4) {
+      return;
+    }
+    state.lastTopDownCarX = cx;
+    state.lastTopDownCarY = cy;
+
+    ctx.save();
+    ctx.globalAlpha = 0.22;
+    ctx.translate(cx, cy);
+    ctx.drawImage(spr, -CONFIG.detroit.topDownCarW * 0.5, -CONFIG.detroit.topDownCarH * 0.5, CONFIG.detroit.topDownCarW, CONFIG.detroit.topDownCarH);
     ctx.restore();
   }
 
@@ -1968,7 +2010,7 @@
           ctx.rotate(Math.PI * 0.5);
           ctx.drawImage(rigSprite, -cw * 0.5, -ch * 0.5, cw, ch);
         } else {
-          ctx.drawImage(rigSprite, -cw * 0.5, -ch * 0.36, cw, ch * 0.72);
+          ctx.drawImage(rigSprite, -cw * 0.5, -ch * 0.5, cw, ch);
         }
         ctx.restore();
       }
@@ -2045,6 +2087,7 @@
         renderSideScrollFreewayStage(ctx, width, height, state.roadScrollPx, state.detroitLap, now);
       } else {
         renderWoodwardOption1Edges(ctx, width, height);
+        drawTopDownPlayerOuroborosAccent(ctx, playerRect, isSideScroll);
       }
 
       const anchorX = isSideScroll
@@ -3205,7 +3248,8 @@
     const height = ctx.canvas.height;
     const o = opts || {};
 
-    if (o.sector) state.activeSector = o.sector;
+    const resolvedSector = inferSectorFromCanvas(ctx, o);
+    if (resolvedSector) state.activeSector = resolvedSector;
     if (typeof o.lap === 'number') state.detroitLap = Math.max(1, Math.min(CONFIG.detroit.totalLaps, o.lap));
     if (typeof o.cycle === 'number') state.fleetCycle = Math.max(1, Math.min(CONFIG.fleet.totalCycles, o.cycle));
     if (typeof o.enemyIndex === 'number') state.fleetEnemyIndex = Math.max(1, o.enemyIndex);
@@ -3239,11 +3283,12 @@
     }
   }
 
+  preloadCampaignSprites();
   bindCampaignControlsOnce();
   installFleetRenderPulseOnce();
 
   window.RFLCampaigns = {
-    version: '2.71',
+    version: '2.72',
     config: CONFIG,
     state,
     updateAndRender,
