@@ -1,13 +1,14 @@
 (function initRFLBridge() {
   "use strict";
 
+  const BRIDGE_VERSION = "3.57.1";
   const SHARED_WALLET_KEY = "rfl_legacy_save_v1";
   const LEGACY_WALLET_KEY = "rhodes_legacy_wallet";
   const BRIDGE_UPGRADES_KEY = "rfl_bridge_upgrades_v1";
   const BRAWLER_DEPLOY_COST_PTS = 15000;
   const BRAWLER_DEPLOY_COST_ORE = 500;
   const SPRITE_SCALE_BOOST = 1.3;
-  const TWEAKS_CACHE_TAG = "4.9.28";
+  const TWEAKS_CACHE_TAG = "4.9.31";
   const CAMPAIGNS_CACHE_TAG = "2.69";
   const REPO_PAGES_BASE = "https://tprhodes03tr-hub.github.io/Rhodesfamilylegacy/";
 
@@ -278,24 +279,30 @@
   }
 
   function isBrawlerPageContext() {
-    if (document.getElementById("runnerCanvas") || document.getElementById("subCanvas") || document.getElementById("spaceCanvas")) {
-      const brawlerPortal = document.getElementById("portal-brawler");
-      return Boolean(brawlerPortal && !brawlerPortal.classList.contains("hidden"));
+    const brawlerCanvas = document.getElementById("brawlerCanvas");
+    if (brawlerCanvas && brawlerCanvas.offsetParent !== null) return true;
+
+    const brawlerPortal = document.getElementById("portal-brawler");
+    if (brawlerPortal && !brawlerPortal.classList.contains("hidden") && brawlerPortal.offsetParent !== null) {
+      return true;
     }
+
+    if (document.getElementById("runnerCanvas") || document.getElementById("subCanvas") || document.getElementById("spaceCanvas")) {
+      return false;
+    }
+
     const p = window.location.pathname.toLowerCase();
-    const txt = (document.body && document.body.innerText ? document.body.innerText : "").toLowerCase();
+    if (p.indexOf("/vanguard") !== -1) return true;
+
+    const activeHeading = Array.from(document.querySelectorAll("h1, h2, h3")).find(function (el) {
+      return el.offsetParent !== null;
+    });
+    const headTxt = (activeHeading && activeHeading.innerText ? activeHeading.innerText : "").toLowerCase();
     return (
-      p.indexOf("vanguard") !== -1 ||
-      txt.indexOf("syndicate forces") !== -1 ||
-      txt.indexOf("juracán vortex") !== -1 ||
-      txt.indexOf("juracan vortex") !== -1 ||
-      txt.indexOf("unified combat portal") !== -1 ||
-      txt.indexOf("side brawler") !== -1 ||
-      txt.indexOf("hero vs. villain") !== -1 ||
-      txt.indexOf("apex finale") !== -1 ||
-      txt.indexOf("citadel interior") !== -1 ||
-      txt.indexOf("three primes trinity surge") !== -1 ||
-      txt.indexOf("tag: sundiata") !== -1
+      headTxt.indexOf("unified combat portal") !== -1 ||
+      headTxt.indexOf("side brawler") !== -1 ||
+      headTxt.indexOf("hero vs. villain") !== -1 ||
+      headTxt.indexOf("apex finale") !== -1
     );
   }
 
@@ -1217,6 +1224,7 @@
     document.addEventListener("click", function (ev) {
       const target = ev.target && ev.target.closest ? ev.target.closest("button,[role='button'],.btn") : ev.target;
       if (!target) return;
+      if (target.closest("#rfl-bridge-modal, #rfl-sector-squad-bar")) return;
       const label = ((target.textContent || "") + " " + (target.id || "")).toLowerCase();
 
       if (label.indexOf("3-ship surge") !== -1 || label.indexOf("companion surge") !== -1 || label.indexOf("matriarch surge") !== -1 || label.indexOf("bloodline beam") !== -1 || label.indexOf("women") !== -1) {
@@ -1900,7 +1908,7 @@
 
   window.navigateHubRoute = navigateHubRoute;
   window.RFLBridge = {
-    version: "3.57.0",
+    version: BRIDGE_VERSION,
     tweaks: window.RFLGameTweaks || null,
     campaigns: window.RFLCampaigns || null,
     linkModules: linkUnifiedModules,
