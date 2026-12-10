@@ -1,7 +1,7 @@
 (function initRFLBridge() {
   "use strict";
 
-  const BRIDGE_VERSION = "3.57.6";
+  const BRIDGE_VERSION = "3.57.7";
   const SHARED_WALLET_KEY = "rfl_legacy_save_v1";
   const LEGACY_WALLET_KEY = "rhodes_legacy_wallet";
   const BRIDGE_UPGRADES_KEY = "rfl_bridge_upgrades_v1";
@@ -9,12 +9,15 @@
   const BRAWLER_DEPLOY_COST_ORE = 500;
   const SPRITE_SCALE_BOOST = 1.3;
   const TWEAKS_CACHE_TAG = "4.9.33";
-  const CAMPAIGNS_CACHE_TAG = "2.74";
-  const DETROIT_313_CACHE_TAG = "1.0.1";
+  const CAMPAIGNS_CACHE_TAG = "2.91";
+  const DETROIT_313_CACHE_TAG = "1.0.3";
   const REPO_PAGES_BASE = "https://tprhodes03tr-hub.github.io/Rhodesfamilylegacy/";
 
   const CAMPAIGN_SPRITE_MAP = {
     detroitPlayer: "marcus-prime-313-helix.png",
+    detroitCycle: "marcus-prime-313-cycle-helix.png",
+    zokitoAssist: "zokito-star-interceptor-helix.png",
+    arboralTank: "1796936787369.png",
     ouroborosCarFront: "ouroboros-car-front.png",
     ouroborosCarRear: "ouroboros-car-rear.png",
     ouroborosCarSide: "ouroboros-car-side.png",
@@ -22,10 +25,13 @@
     ouroborosTruckRear: "ouroboros-truck-rear.png",
     ouroborosTruckSide: "ouroboros-truck-side.png",
     wakanPlayer: "wakan-sub-side-helix.png",
-    dreadHarmonicSub: "dread-harmonic-sub.png",
+    chronolockSub: "Screenshot_20261209_145128_Google(2)(1).png",
+    dreadHarmonicSub: "Screenshot_20261209_145128_Google(3)(1).png",
     gnawbiteSub: "gnawbite-sub.png",
     magmaWeaver: "magma-weaver.png",
     fleetPlayer: "vanguard-starship-top-helix.png",
+    chronolockFleetShip: "Screenshot_20261209_145148_Google(3)(1).png",
+    dreadHarmonicFleetShip: "Screenshot_20261209_145148_Google(2)(1).png",
     chronolockShipDown: "chronolock-ship-down.png",
     chronolockShipSide: "chronolock-ship-side.png"
   };
@@ -186,19 +192,17 @@
 
   const OUROBOROS_SYNDICATE_BOSSES = {
     detroit: [
-      { id: "magma_weaver", name: "MAGMA-WEAVER", spriteKey: "ouroborosTruckFront", title: "Ouroboros Tectonic Pyromancer", threat: "Freeway Chapter 2 Slag Lanes & Pursuit Cars", hull: "#2b0902", trim: "#f97316", core: "#fde047", banter: "Marcus Prime (313): 'Chapter 2 Freeway is live—Magma-Weaver's crew is pushing heat on the expressway, cousin!'" },
+      { id: "arboral_tank", name: "ARBORAL TANK", spriteKey: "arboralTank", title: "Ouroboros Arboral Siege Tank", threat: "Incoming Missile & Electric Beam Barrage", hull: "#14532d", trim: "#22c55e", core: "#fde047", banter: "Marcus Prime (313): 'Arboral Tank pushing down the lane—keep your dome charged and fire back!'" },
       { id: "apex_volt", name: "APEX VOLT", spriteKey: "ouroborosCarFront", title: "Ouroboros High-Voltage Enforcer", threat: "Twin Arc-Lightning Pursuit on the Freeway", hull: "#0f172a", trim: "#eab308", core: "#38bdf8", banter: "Wakan (Trench): 'Haha, Apex Volt thinks he can lock down the Freeway? Light him up, cousin!'" },
       { id: "dread_harmonic", name: "DREAD HARMONIC", spriteKey: "ouroborosTruckSide", title: "Ouroboros Sonic Disruptor", threat: "Sub-Bass Shockwave & Pursuit Lock", hull: "#1e0936", trim: "#c084fc", core: "#f43f5e", banter: "Marcus Prime (313): 'Dread Harmonic is hitting the Freeway frequency—hold your line and counter!'" }
     ],
     wakan: [
-      { id: "dread_harmonic", name: "DREAD HARMONIC", spriteKey: "dreadHarmonicSub", title: "Ouroboros Abyssal Sonic Dreadnought", threat: "Twin Sonic Fins & Resonance Wave", hull: "#1e0936", trim: "#c084fc", core: "#f43f5e", banter: "Wakan (Trench): 'Dread Harmonic just dropped into the trench—new sonic hull on radar, ping sonar!'" },
-      { id: "gnawbite_saw", name: "GNAWBITE", spriteKey: "gnawbiteSub", title: "Ouroboros Magma-Saw Dreadnought", threat: "Rotary Saw-Drill & Thermal Trench Barrage", hull: "#2b0902", trim: "#f97316", core: "#fde047", banter: "Wakan (Trench): 'Gnawbite's magma-saw sub is guarding the trench—watch his saw-surge and hit his core!'" },
-      { id: "magma_weaver", name: "MAGMA WEAVER", spriteKey: "magmaWeaver", title: "Ouroboros Thermal Vent Leviathan", threat: "Molten Weave Volleys & Abyssal Gate Guard", hull: "#2a0818", trim: "#fb7185", core: "#fbbf24", banter: "Marcus Prime (313): 'Magma Weaver is running her heavy vessel in the trench—keep pressure balanced, Wakan!'" }
+      { id: "chrono_lock", name: "CHRONO-LOCK", spriteKey: "chronolockSub", title: "THREAT: CHRONOLOCK • Abyssal Drill Sub", threat: "Rotary Drill Breach & Electric Pulse Volley", hull: "#2b0902", trim: "#f59e0b", core: "#fde047", banter: "Wakan (Trench): 'THREAT: CHRONOLOCK — Chronolock's drill sub is locking onto the trench!'" },
+      { id: "dread_harmonic", name: "DREAD HARMONIC", spriteKey: "dreadHarmonicSub", title: "THREAT: DREAD HARMONIC • Abyssal Sonic Sub", threat: "Twin Sonic Fins & Electric Beam Sweep", hull: "#1e0936", trim: "#c084fc", core: "#f43f5e", banter: "Wakan (Trench): 'THREAT: DREAD HARMONIC — Dread Harmonic's sub is sweeping the trench!'" }
     ],
     fleet: [
-      { id: "chrono_lock", name: "CHRONO-LOCK", spriteKey: "chronolockShipDown", sideSpriteKey: "chronolockShipSide", title: "Ouroboros Temporal Citadel Warden (Weakened Stasis)", threat: "Chrono-Stasis Field & Relay Station Barrage", powerScale: CHRONOLOCK_STARFLEET_POWER_SCALE, hull: "#1c1917", trim: "#eab308", core: "#38bdf8", banter: "Amina Zazzau (Orbit): 'Chrono-Lock's power is cracked—unify our ships and fire the Bloodline Surge to drop him!'" },
-      { id: "prism_ghost", name: "PRISM-GHOST", spriteKey: "chronolockShipDown", sideSpriteKey: "chronolockShipSide", title: "Ouroboros Refractive Flagship", threat: "Phase Mirage & Split-Beam Volleys", powerScale: 0.78, hull: "#0f172a", trim: "#e2e8f0", core: "#38bdf8", banter: "Xochitl (Orbit): 'Prism-Ghost is refracting off scanners—trigger United Bloodline Surge for the vertical beam!'" },
-      { id: "dread_harmonic", name: "DREAD HARMONIC", spriteKey: "chronolockShipDown", sideSpriteKey: "chronolockShipSide", title: "Ouroboros Orbital Siege Flagship", threat: "Full-Fleet Harmonic Barrage & Drone Swarm", powerScale: 0.80, hull: "#1e0936", trim: "#c084fc", core: "#f43f5e", banter: "Amina Zazzau (Orbit): 'Dread Harmonic brought the siege fleet—channel the middle-ship Bloodline Surge!'" }
+      { id: "chrono_lock", name: "CHRONO-LOCK", spriteKey: "chronolockFleetShip", sideSpriteKey: "chronolockShipSide", title: "THREAT: CHRONOLOCK • Orbital Flagship", threat: "Electric Beam & Pulse Barrage (Weakened Stasis)", powerScale: CHRONOLOCK_STARFLEET_POWER_SCALE, hull: "#1c1917", trim: "#eab308", core: "#38bdf8", banter: "Starfleet: 'THREAT: CHRONOLOCK — Chronolock's flagship is warping into sector!'" },
+      { id: "dread_harmonic", name: "DREAD HARMONIC", spriteKey: "dreadHarmonicFleetShip", sideSpriteKey: "chronolockShipSide", title: "THREAT: DREAD HARMONIC • Siege Dreadnought", threat: "Harmonic Pulse & Electric Beam Lock", powerScale: 0.80, hull: "#1e0936", trim: "#c084fc", core: "#f43f5e", banter: "Starfleet: 'THREAT: DREAD HARMONIC — Dread Harmonic's dreadnought is charging weapons!'" }
     ]
   };
 
@@ -1149,8 +1153,8 @@
     if (!ctx) return false;
     const sec = sector || "detroit";
     const boss = (bossIdOrObj && typeof bossIdOrObj === "object") ? bossIdOrObj : getActiveSyndicateBoss(sec);
-    const w = Math.min(136, Math.max(44, width || (sec === "wakan" ? 128 : sec === "fleet" ? 96 : 64)));
-    const h = Math.min(96, Math.max(40, height || (sec === "wakan" ? 56 : sec === "fleet" ? 84 : 64)));
+    const w = Math.min(180, Math.max(44, width || (sec === "wakan" ? 168 : sec === "fleet" ? 132 : 84)));
+    const h = Math.min(148, Math.max(40, height || (sec === "wakan" ? 86 : sec === "fleet" ? 138 : 104)));
     const spr = (sec === "fleet" && boss.sideSpriteKey && BRIDGE_SPRITES[boss.sideSpriteKey])
       ? BRIDGE_SPRITES[boss.sideSpriteKey]
       : (boss.spriteKey ? BRIDGE_SPRITES[boss.spriteKey] : null);
@@ -1240,6 +1244,16 @@
       if (target.closest("#rfl-bridge-modal, #rfl-sector-squad-bar")) return;
       const label = ((target.textContent || "") + " " + (target.id || "")).toLowerCase();
 
+      if (label.indexOf("assist") !== -1 || label.indexOf("radio check") !== -1 || label.indexOf("zokito") !== -1) {
+        if (window.RFLCampaigns && typeof window.RFLCampaigns.triggerAidAndAssist === "function") {
+          window.RFLCampaigns.triggerAidAndAssist();
+        }
+      }
+      if (label.indexOf("cycle") !== -1 || label.indexOf("switch rig") !== -1 || label.indexOf("bike") !== -1) {
+        if (window.RFLCampaigns && typeof window.RFLCampaigns.toggleHeroRig === "function") {
+          window.RFLCampaigns.toggleHeroRig();
+        }
+      }
       if (label.indexOf("3-ship surge") !== -1 || label.indexOf("companion surge") !== -1 || label.indexOf("matriarch surge") !== -1 || label.indexOf("bloodline beam") !== -1 || label.indexOf("women") !== -1) {
         if (!isBrawlerPageContext()) triggerFleet3ShipSurge();
       }
@@ -1445,16 +1459,16 @@
     const key = isTruck
       ? (d === "rear" ? "ouroborosTruckRear" : d === "side" ? "ouroborosTruckSide" : "ouroborosTruckFront")
       : (d === "rear" ? "ouroborosCarRear" : d === "side" ? "ouroborosCarSide" : "ouroborosCarFront");
-    const w = width || (d === "side" ? (isTruck ? 82 : 76) : (isTruck ? 58 : 52));
-    const h = height || (d === "side" ? (isTruck ? 54 : 46) : (isTruck ? 74 : 68));
+    const w = width || (d === "side" ? (isTruck ? 82 : 76) : (isTruck ? 68 : 62));
+    const h = height || (d === "side" ? (isTruck ? 54 : 46) : (isTruck ? 88 : 82));
     return drawBridgeSprite(ctx, BRIDGE_SPRITES[key], x, y, w, h, null);
   }
 
   function drawChronoLockShipSprite(ctx, orientation, x, y, width, height) {
     const isSide = String(orientation || "").toLowerCase() === "side";
-    const img = isSide ? BRIDGE_SPRITES.chronolockShipSide : BRIDGE_SPRITES.chronolockShipDown;
-    const w = width || (isSide ? 92 : 76);
-    const h = height || (isSide ? 58 : 88);
+    const img = isSide ? BRIDGE_SPRITES.chronolockShipSide : BRIDGE_SPRITES.chronolockFleetShip;
+    const w = width || (isSide ? 112 : 128);
+    const h = height || (isSide ? 74 : 138);
     return drawBridgeSprite(ctx, img, x, y, w, h, null);
   }
 
@@ -1508,8 +1522,8 @@
         if (!isVehicle) continue;
         const isTruck = kindStr.indexOf("truck") !== -1 || kindStr.indexOf("monster") !== -1 || kindStr.indexOf("rig") !== -1;
         const dir = ent.dir || (typeof ent.vy === "number" && ent.vy < 0 ? "rear" : "front");
-        const ew = ent.width || ent.w || (isTruck ? 58 : 52);
-        const eh = ent.height || ent.h || (isTruck ? 74 : 68);
+        const ew = ent.width || ent.w || (isTruck ? 68 : 62);
+        const eh = ent.height || ent.h || (isTruck ? 88 : 82);
         if (drawOuroborosVehicleSprite(ctx, isTruck ? "truck" : "car", dir, ent.x, ent.y, ew, eh)) {
           renderedAny = true;
         }
@@ -1533,8 +1547,8 @@
       if (!b || typeof b !== "object") continue;
       if (typeof b.x !== "number" || typeof b.y !== "number") continue;
       if (typeof b.hp === "number" && b.hp <= 0) continue;
-      const bw = Math.min(132, Math.max(56, b.width || b.w || 84));
-      const bh = Math.min(110, Math.max(52, b.height || b.h || 84));
+      const bw = Math.min(168, Math.max(76, b.width || b.w || 128));
+      const bh = Math.min(182, Math.max(82, b.height || b.h || 138));
       const orient = b.orientation === "side" ? "side" : "down";
       if (drawChronoLockShipSprite(ctx, orient, b.x, b.y, bw, bh)) {
         return true;
