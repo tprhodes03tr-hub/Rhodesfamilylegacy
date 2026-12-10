@@ -1,13 +1,13 @@
 /**
- * rfl-vanguard-campaigns.js (v2.81 - Cleaned Detroit vehicle rendering without card boxes,
- * removed Wakan rectangular backdrop patch, added shockwave/volley damage & clean sector resets)
+ * rfl-vanguard-campaigns.js (v2.82 - Removed boss strokeRect box, preloaded
+ * Chrono-Lock ship sprites, and rendered chronolock-ship-down.png in Space Fleet)
  */
 (function () {
   'use strict';
 
-  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '2.81') return;
+  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '2.82') return;
   window.RFLCampaignsLoaded = true;
-  window.RFLCampaignsVersion = '2.81';
+  window.RFLCampaignsVersion = '2.82';
 
   const REPO_PAGES_BASE = 'https://tprhodes03tr-hub.github.io/Rhodesfamilylegacy/';
 
@@ -59,7 +59,9 @@
       bossSubH: 84
     },
     fleet: {
-      totalCycles: 5
+      totalCycles: 5,
+      chronoLockW: 96,
+      chronoLockH: 104
     }
   };
 
@@ -156,6 +158,9 @@
     loadSprite('dreadHarmonicSub', 'dread-harmonic-sub.png', 'wakan-sub-side-helix.png');
     loadSprite('gnawbiteSub', 'gnawbite-sub.png', 'wakan-sub-side-helix.png');
     loadSprite('magmaWeaver', 'magma-weaver.png', 'wakan-sub-side-helix.png');
+
+    loadSprite('chronolockShipDown', 'chronolock-ship-down.png');
+    loadSprite('chronolockShipSide', 'chronolock-ship-side.png');
   }
 
   function isSpriteReady(spr) {
@@ -407,13 +412,6 @@
       ctx.roundRect(-w * 0.34, -h * 0.44, w * 0.68, h * 0.88, 6);
       ctx.fill();
       ctx.stroke();
-    }
-
-    if (isBoss) {
-      ctx.strokeStyle = accentColor;
-      ctx.lineWidth = 1.4;
-      ctx.globalAlpha = 0.65;
-      ctx.strokeRect(-w * 0.48, -h * 0.48, w * 0.96, h * 0.96);
     }
     ctx.restore();
   }
@@ -667,6 +665,32 @@
     stepAndDrawEffects(ctx);
   }
 
+  function drawFleetChronoLockInCampaign(ctx, w, h, now) {
+    const spr = state.sprites.chronolockShipDown;
+    if (!ctx || !isSpriteReady(spr)) return;
+
+    const bossObj = [
+      window.spaceBoss,
+      window.boss,
+      window.activeBoss,
+      window.fleetBoss,
+      window.gameState && window.gameState.boss,
+      window.gameState && window.gameState.spaceBoss
+    ].find(function (b) {
+      return b && typeof b === 'object' && typeof b.x === 'number' && typeof b.y === 'number';
+    });
+
+    const bx = bossObj ? bossObj.x : w * 0.34;
+    const by = bossObj ? bossObj.y : h * 0.26 + Math.sin(now * 0.003) * 4;
+    const bw = Math.min(116, Math.max(76, (bossObj && (bossObj.width || bossObj.w)) || CONFIG.fleet.chronoLockW));
+    const bh = Math.min(124, Math.max(84, (bossObj && (bossObj.height || bossObj.h)) || CONFIG.fleet.chronoLockH));
+
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(spr, bx - bw * 0.5, by - bh * 0.5, bw, bh);
+    ctx.restore();
+  }
+
   function renderUnitedBloodlineBeam(ctx, shipPositions, width, height, now) {
     const ts = now || Date.now();
     const alreadyRenderedThisTick = Math.abs(ts - state.lastFleetRenderTs) < 12;
@@ -682,6 +706,8 @@
     const midShip = Array.isArray(shipPositions) && shipPositions.length >= 2 ? shipPositions[1] : null;
     const originX = Math.max(28, Math.min(w - 28, (midShip && typeof midShip.x === 'number' ? midShip.x : (w * 0.50 + state.fleetBankOffsetPx))));
     const originY = (midShip && typeof midShip.y === 'number' ? midShip.y - 24 : h * 0.68);
+
+    drawFleetChronoLockInCampaign(ctx, w, h, ts);
 
     if (!alreadyRenderedThisTick) {
       updateAndDrawSectorOrbs(ctx, 'fleet', w, h, originX, originY, false, ts);
@@ -746,7 +772,7 @@
   bindCampaignControlsOnce();
 
   window.RFLCampaigns = {
-    version: '2.81',
+    version: '2.82',
     config: CONFIG,
     state,
     updateAndRender,
