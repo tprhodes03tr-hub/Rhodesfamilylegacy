@@ -1,7 +1,7 @@
 (function initRFLBridge() {
   "use strict";
 
-  const BRIDGE_VERSION = "3.57.4";
+  const BRIDGE_VERSION = "3.57.5";
   const SHARED_WALLET_KEY = "rfl_legacy_save_v1";
   const LEGACY_WALLET_KEY = "rhodes_legacy_wallet";
   const BRIDGE_UPGRADES_KEY = "rfl_bridge_upgrades_v1";
@@ -477,7 +477,6 @@
         ctx.translate(fs.x, fs.y);
         ctx.rotate(fs.angle);
         if (sideSpr && sideSpr.complete && sideSpr.naturalWidth > 0) {
-          ctx.globalCompositeOperation = "multiply";
           ctx.drawImage(sideSpr, -34, -22, 68, 44);
         }
         ctx.restore();
@@ -1113,7 +1112,12 @@
     const map = {};
     Object.keys(CAMPAIGN_SPRITE_MAP).forEach(function (key) {
       const file = CAMPAIGN_SPRITE_MAP[key];
-      const candidates = Array.from(new Set([REPO_PAGES_BASE + file, prefix + file, "./" + file, "../" + file]));
+      const candidates = Array.from(new Set([
+        prefix + file,
+        "./" + file,
+        "../" + file,
+        REPO_PAGES_BASE + file
+      ]));
       let idx = 0;
       const img = new Image();
       img.crossOrigin = "anonymous";
@@ -1129,12 +1133,12 @@
 
   const BRIDGE_SPRITES = loadBridgeSpriteMap();
 
-  function drawBridgeSprite(ctx, img, x, y, w, h, useMultiplyForWhiteBg) {
+  function drawBridgeSprite(ctx, img, x, y, w, h, compositeMode) {
     if (!ctx || !img || !img.complete || !(img.naturalWidth > 0)) return false;
     ctx.save();
     ctx.imageSmoothingEnabled = true;
-    if (useMultiplyForWhiteBg) {
-      ctx.globalCompositeOperation = "multiply";
+    if (compositeMode) {
+      ctx.globalCompositeOperation = compositeMode;
     }
     ctx.drawImage(img, x - w * 0.5, y - h * 0.5, w, h);
     ctx.restore();
@@ -1152,11 +1156,7 @@
       : (boss.spriteKey ? BRIDGE_SPRITES[boss.spriteKey] : null);
 
     if (spr && spr.complete && spr.naturalWidth > 0) {
-      const isOuroborosOrChrono = boss.spriteKey && (
-        boss.spriteKey.indexOf("ouroboros") === 0 ||
-        boss.spriteKey.indexOf("chronolock") === 0
-      );
-      return drawBridgeSprite(ctx, spr, x, y, w, h, Boolean(isOuroborosOrChrono));
+      return drawBridgeSprite(ctx, spr, x, y, w, h, null);
     }
     return false;
   }
@@ -1271,7 +1271,12 @@
     const loaded = {};
     Object.keys(CUSTOM_SPRITE_FILES).forEach(function (sector) {
       const file = CUSTOM_SPRITE_FILES[sector];
-      const candidates = Array.from(new Set([REPO_PAGES_BASE + file, prefix + file, "./" + file, "../" + file]));
+      const candidates = Array.from(new Set([
+        prefix + file,
+        "./" + file,
+        "../" + file,
+        REPO_PAGES_BASE + file
+      ]));
       let attemptIdx = 0;
       const img = new Image();
       img.crossOrigin = "anonymous";
@@ -1442,7 +1447,7 @@
       : (d === "rear" ? "ouroborosCarRear" : d === "side" ? "ouroborosCarSide" : "ouroborosCarFront");
     const w = width || (d === "side" ? (isTruck ? 82 : 76) : (isTruck ? 58 : 52));
     const h = height || (d === "side" ? (isTruck ? 54 : 46) : (isTruck ? 74 : 68));
-    return drawBridgeSprite(ctx, BRIDGE_SPRITES[key], x, y, w, h, true);
+    return drawBridgeSprite(ctx, BRIDGE_SPRITES[key], x, y, w, h, null);
   }
 
   function drawChronoLockShipSprite(ctx, orientation, x, y, width, height) {
@@ -1450,7 +1455,58 @@
     const img = isSide ? BRIDGE_SPRITES.chronolockShipSide : BRIDGE_SPRITES.chronolockShipDown;
     const w = width || (isSide ? 92 : 76);
     const h = height || (isSide ? 58 : 88);
-    return drawBridgeSprite(ctx, img, x, y, w, h, true);
+    return drawBridgeSprite(ctx, img, x, y, w, h, null);
+  }
+
+  function syncPlayerAndFleetCoordsFromPools() {
+    const runnerPool = [window.playerCar, window.player, window.gameState && window.gameState.player].filter(Boolean);
+    for (let i = 0; i < runnerPool.length; i++) {
+      const p = runnerPool[i];
+      if (typeof p.x === "number" && typeof p.y === "number") {
+        marcusShieldState.lastX = p.x;
+        marcusShieldState.lastY = p.y;
+        break;
+      }
+    }
+    const fleetPool = [window.fleetPlayer, window.starship, window.gameState && window.gameState.fleetPlayer].filter(Boolean);
+    for (let j = 0; j < fleetPool.length; j++) {
+      const f = fleetPool[j];
+      if (typeof f.x === "number" && typeof f.y === "number") {
+        marcusShieldState.lastFleetShipX = f.x;
+        marcusShieldState.lastFleetShipY = f.y;
+        break;
+      }
+    }
+  }
+
+  function renderDetroitOuroborosTraffic(ctx, w, h) {
+    const pools = [
+      window.enemies,
+      window.traffic,
+      window.obstacles,
+      window.gameState && window.gameState.enemies,
+      window.gameState && window.gameState.traffic
+    ];
+    let renderedAny = false;
+    pools.forEach(function (list) {
+      if (!Array.isArray(list)) return;
+      for (let i = 0; i < list.length; i++) {
+        const ent = list[i];
+        if (!ent || typeof ent !== "object") continue;
+        if (typeof ent.x !== "number" || typeof ent.y !== "number") continue;
+        const kindStr = String(ent.kind || ent.type || ent.name || "").toLowerCase();
+        const isVehicle = kindStr.indexOf("truck") !== -1 || kindStr.indexOf("car") !== -1 || kindStr.indexOf("ouroboros") !== -1 || kindStr.indexOf("enemy") !== -1;
+        if (!isVehicle) continue;
+        const isTruck = kindStr.indexOf("truck") !== -1 || kindStr.indexOf("monster") !== -1;
+        const dir = ent.dir || (typeof ent.vy === "number" && ent.vy < 0 ? "rear" : "front");
+        const ew = ent.width || ent.w || (isTruck ? 58 : 52);
+        const eh = ent.height || ent.h || (isTruck ? 74 : 68);
+        if (drawOuroborosVehicleSprite(ctx, isTruck ? "truck" : "car", dir, ent.x, ent.y, ew, eh)) {
+          renderedAny = true;
+        }
+      }
+    });
+    return renderedAny;
   }
 
   SPRITE_ATLAS.drawCraft = drawCraft;
@@ -1509,6 +1565,7 @@
 
   function renderCampaignOverlayInFrame(ctx, canvasWidth) {
     if (!ctx || !ctx.canvas) return;
+    syncPlayerAndFleetCoordsFromPools();
     const cid = ctx.canvas.id || "";
     let sector = null;
     if (cid === "runnerCanvas") sector = "detroit";
@@ -1560,6 +1617,7 @@
     ];
 
     if (sector === "detroit") {
+      renderDetroitOuroborosTraffic(ctx, w, h);
       if (lapNum >= 2) {
         renderFreewayChapter2Accent(ctx, w, h, lapNum);
         if (marcusShieldState.lastFreewayCh2LapAnnounced !== lapNum) {
@@ -1694,7 +1752,7 @@
     if (!document.getElementById("rfl-global-fab-safe-style")) {
       const globalStyle = document.createElement("style");
       globalStyle.id = "rfl-global-fab-safe-style";
-      globalStyle.textContent = "#rfl-bridge-fab{top:8px !important;right:8px !important;bottom:auto !important;padding:4px 8px !important;font-size:8.5px !important;opacity:0.94}";
+      globalStyle.textContent = "#rfl-bridge-fab{top:42px !important;right:8px !important;bottom:auto !important;padding:4px 8px !important;font-size:8.5px !important;opacity:0.94}";
       document.head.appendChild(globalStyle);
     }
     if (!isBrawlerPageContext() || document.getElementById("rfl-brawler-layout-style")) return;
@@ -1748,7 +1806,7 @@
     if (!document.body || document.getElementById("rfl-bridge-upgrade-root")) return;
     const style = document.createElement("style");
     style.textContent = [
-      "#rfl-bridge-fab{position:fixed;top:8px;right:8px;bottom:auto;z-index:9998;background:linear-gradient(135deg,#0f172a,#1e1b4b);color:#fbbf24;border:1.5px solid #f59e0b;border-radius:999px;padding:4px 8px;font:800 8.5px/1 system-ui,-apple-system,sans-serif;cursor:pointer}",
+      "#rfl-bridge-fab{position:fixed;top:42px;right:8px;bottom:auto;z-index:9998;background:linear-gradient(135deg,#0f172a,#1e1b4b);color:#fbbf24;border:1.5px solid #f59e0b;border-radius:999px;padding:4px 8px;font:800 8.5px/1 system-ui,-apple-system,sans-serif;cursor:pointer}",
       "#rfl-bridge-modal{position:fixed;inset:0;z-index:9999;background:rgba(2,6,23,.88);display:none;align-items:center;justify-content:center;padding:12px}",
       "#rfl-bridge-panel{width:100%;max-width:460px;max-height:88vh;overflow-y:auto;background:#0b1120;border:1.5px solid #f59e0b;border-radius:14px;padding:14px;color:#f8fafc;font-family:system-ui,-apple-system,sans-serif}",
       ".rfl-up-head{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #1e293b;padding-bottom:8px;margin-bottom:10px}",
