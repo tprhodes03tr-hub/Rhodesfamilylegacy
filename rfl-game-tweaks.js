@@ -1,8 +1,8 @@
 (function initRFLGameTweaks() {
   "use strict";
 
-  const TWEAKS_VERSION = "4.9.30-NO-HTML-EDIT";
-  const CAMPAIGNS_VERSION = "2.38";
+  const TWEAKS_VERSION = "4.9.31-NO-HTML-EDIT";
+  const CAMPAIGNS_VERSION = "2.46";
   const SPRITE_RETRY_TAG = "?v=20261208a";
   const GAUNTLET_STORAGE_KEY = "rfl_weekend_gauntlet_v1";
   const LEGACY_WALLET_KEY = "rhodes_legacy_wallet";
@@ -55,6 +55,21 @@
     return p.indexOf("/vanguard/") !== -1 || p.endsWith("/vanguard") ? "../" : "./";
   }
 
+  function isElementVisible(el) {
+    if (!el) return false;
+    if (el.offsetParent !== null) return true;
+    try {
+      const st = window.getComputedStyle(el);
+      if (st.display === "none" || st.visibility === "hidden" || parseFloat(st.opacity || "1") === 0) {
+        return false;
+      }
+      const rect = el.getBoundingClientRect();
+      return rect.width > 0 && rect.height > 0;
+    } catch (e) {
+      return false;
+    }
+  }
+
   function isBrawlerActiveScreen() {
     if (document.getElementById("skyCanvas")) return false;
     const p = window.location.pathname.toLowerCase();
@@ -82,6 +97,7 @@
     tag.defer = true;
     tag.onload = function () {
       linkWithBridgeAndCampaigns();
+      syncWithVanguardCampaigns();
     };
     tag.onerror = function () {
       if (tag.src.indexOf("../") !== -1) {
@@ -105,6 +121,20 @@
     const w = Math.max(1, Math.min(CAMPAIGN_DEPTH.wakan.maxWaves, Number(waveNum || 1)));
     const idx = Math.min(CAMPAIGN_DEPTH.wakan.zones.length - 1, Math.floor((w - 1) / 3));
     return CAMPAIGN_DEPTH.wakan.zones[idx];
+  }
+
+  function syncWakanWaveState(st, nextWave) {
+    if (!st) return CAMPAIGN_DEPTH.wakan.zones[0];
+    const w = Math.max(1, Math.min(CAMPAIGN_DEPTH.wakan.maxWaves, Number(nextWave || 1)));
+    const z = getWakanZoneForWave(w);
+    st.waveNumber = w;
+    st.lapNumber = w;
+    st.zoneIdx = z.zone - 1;
+    st.rigsRequired = getWakanRigsForWave(w);
+    st.rigsDestroyed = 0;
+    st.rigForceFieldActive = true;
+    st.rigShieldHitsRemaining = 2;
+    return z;
   }
 
   const ORB_VALUES = {
@@ -201,6 +231,7 @@
   const detroitRoadState = {
     currentLane: 1,
     lastSteerAt: 0,
+    lastKineticToggleAt: 0,
     smoothCarX: null,
     holoAnnounced: false,
     stuckCountdownSince: 0
@@ -318,7 +349,7 @@
         c.id !== "skyCanvas" &&
         c.id !== "rfl-fleet-surge-canvas" &&
         c.id !== "rfl-tweaks-fx-overlay" &&
-        c.offsetParent !== null
+        isElementVisible(c)
       );
     });
     if (allCanvases.length === 0) return null;
@@ -470,7 +501,6 @@
     }
   }
 
-  // Helps unstick a frozen countdown ("3") if Games.html holds it without advancing
   function checkAndUnstickDetroitCountdown(now) {
     if (state.activeSector !== "detroit" || isBrawlerActiveScreen()) return;
     const objs = [window.gameState, window.state, window.nexusState, window.RFLState, window.game];
@@ -520,7 +550,7 @@
     const headers = document.querySelectorAll("h1, h2, h3, [class*='title'], [class*='header']");
     for (let i = 0; i < headers.length; i++) {
       const h = headers[i];
-      if (!h || h.offsetParent === null) continue;
+      if (!isElementVisible(h)) continue;
       const ht = (h.textContent || "").toUpperCase();
       if (ht.indexOf("ORBITAL RELAY STATION") !== -1 || ht.indexOf("CRIMSON STAR CLUSTER") !== -1 || ht.indexOf("VANGUARD FLEET") !== -1) return "fleet";
       if (ht.indexOf("WAKAN TRENCH") !== -1 || ht.indexOf("ABYSSAL DRILL") !== -1) return "wakan";
@@ -577,6 +607,8 @@
     const st = state.sectors.detroit;
     if (!st) return;
     const now = Date.now();
+    if (now - detroitRoadState.lastKineticToggleAt < 140) return;
+    detroitRoadState.lastKineticToggleAt = now;
     detroitRoadState.stuckCountdownSince = 0;
 
     if (window.RFLCampaigns && typeof window.RFLCampaigns.activateKineticDome === "function") {
@@ -781,6 +813,7 @@
       st.fastInterceptUntil = Math.max(st.fastInterceptUntil, Date.now() + 14000);
     }
     syncSectorHudBar("detroit");
+    syncWithVanguardCampaigns();
     return st.lapNumber;
   }
 
@@ -834,14 +867,10 @@
   function advanceWakanZone() {
     const st = state.sectors.wakan;
     if (!st) return CAMPAIGN_DEPTH.wakan.zones[0];
-    st.waveNumber = Math.min(CAMPAIGN_DEPTH.wakan.maxWaves, (st.waveNumber || 1) + 1);
-    st.rigsRequired = getWakanRigsForWave(st.waveNumber);
-    st.rigsDestroyed = 0;
-    const z = getWakanZoneForWave(st.waveNumber);
-    st.zoneIdx = z.zone - 1;
-    st.rigForceFieldActive = true;
-    st.rigShieldHitsRemaining = 2;
+    const nextWave = (st.waveNumber || 1) >= CAMPAIGN_DEPTH.wakan.maxWaves ? 1 : (st.waveNumber || 1) + 1;
+    const z = syncWakanWaveState(st, nextWave);
     syncSectorHudBar("wakan");
+    syncWithVanguardCampaigns();
     return z;
   }
 
@@ -1078,7 +1107,6 @@
     ctx.restore();
   }
 
-  // Wide, high-punch surge beam locked directly to live flagship X position (no Solar Lion)
   function drawStraightVerticalHelixBeam(ctx, x, yBottom, yTop, now, pulse) {
     const steps = 28;
     const amp = (13 + Math.sin(now * 0.03) * 2.5) * pulse;
@@ -1087,7 +1115,6 @@
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
 
-    // Outer wide energy column
     ctx.strokeStyle = "rgba(251, 146, 60, 0.35)";
     ctx.lineWidth = 18 * pulse;
     ctx.beginPath();
@@ -1095,7 +1122,6 @@
     ctx.lineTo(x, yTop);
     ctx.stroke();
 
-    // Bright gold core beam
     ctx.strokeStyle = "rgba(254, 240, 138, 0.98)";
     ctx.lineWidth = 8 * pulse;
     ctx.beginPath();
@@ -1103,7 +1129,6 @@
     ctx.lineTo(x, yTop);
     ctx.stroke();
 
-    // Twin converging matriarch helix strands
     [-1, 1].forEach(function (strand) {
       ctx.strokeStyle = strand > 0 ? "rgba(56, 189, 248, 0.96)" : "rgba(244, 114, 182, 0.96)";
       ctx.lineWidth = 3.2;
@@ -1118,7 +1143,6 @@
       ctx.stroke();
     });
 
-    // Nose muzzle flare & impact flare at target
     const flareR = 16 * pulse;
     const noseGrad = ctx.createRadialGradient(x, yBottom, 2, x, yBottom, flareR);
     noseGrad.addColorStop(0, "rgba(255, 255, 255, 0.95)");
@@ -1323,6 +1347,8 @@
       lap: typeof o.lap === "number" ? o.lap : st.lapNumber || 1,
       cycle: typeof o.cycle === "number" ? o.cycle : (st.bossStageIdx || 0) + 1,
       wave: typeof o.wave === "number" ? o.wave : st.waveNumber || 1,
+      isFreeway: sec === "detroit" ? isDetroitFreewayStage() : false,
+      laneCount: sec === "detroit" ? getDetroitLaneCount() : 3,
       playerRect: o.playerRect || (typeof carX === "number" ? { x: carX - 24, y: carY - 24, w: 48, h: 48 } : null),
       shipPositions: o.shipPositions || state.lastKnownShips || null
     });
@@ -1440,7 +1466,6 @@
     } catch (e) {}
   }
 
-  // Wrap inline Games.html global functions without touching Games.html
   function installHostFunctionWrappers() {
     if (typeof window.triggerFleetCompanionSurge === "function" && !window.triggerFleetCompanionSurge._rflWrapped) {
       const origSurge = window.triggerFleetCompanionSurge;
@@ -1576,10 +1601,8 @@
     if (sec === "detroit") {
       advanceDetroitLap(st.lapNumber + 1);
     } else if (sec === "wakan") {
-      st.waveNumber = (st.waveNumber % CAMPAIGN_DEPTH.wakan.maxWaves) + 1;
-      st.lapNumber = st.waveNumber;
-      st.rigsRequired = getWakanRigsForWave(st.waveNumber);
-      st.rigsDestroyed = 0;
+      const nextWave = (st.waveNumber || 1) >= CAMPAIGN_DEPTH.wakan.maxWaves ? 1 : (st.waveNumber || 1) + 1;
+      syncWakanWaveState(st, nextWave);
     }
 
     if (window.RFLBridge && typeof window.RFLBridge.announceBoss === "function" && boss) {
@@ -1587,6 +1610,7 @@
     }
     awardMarrowBonus(boss ? boss.pts : 1000, boss ? boss.ore : 50, boss ? boss.pts : 1000);
     syncSectorHudBar(sec);
+    syncWithVanguardCampaigns();
   }
 
   function triggerSectorBoost(sectorId, fullLaunch) {
@@ -1625,9 +1649,12 @@
         st.carTier = 1;
         st.weaponTier = 1;
         st.kineticCharge = 0;
+      } else if (sec === "wakan") {
+        syncWakanWaveState(st, 1);
       }
     }
     st.boostUntil = Math.max(st.boostUntil, now + 1300);
+    syncWithVanguardCampaigns();
   }
 
   function hasExternalSurgeButton() {
@@ -1644,7 +1671,8 @@
 
   function wireHudButtonHandlers(bar, sec) {
     bar.querySelectorAll("button[data-act]").forEach(function (btn) {
-      btn.onclick = function () {
+      btn.onclick = function (ev) {
+        if (ev) ev.stopPropagation();
         const act = btn.getAttribute("data-act");
         if (act.indexOf("lead:") === 0) setLeadPilot(sec, act.split(":")[1]);
         else if (act === "kinetic_shield") {
@@ -1781,7 +1809,7 @@
       function (ev) {
         if (isBrawlerActiveScreen() || state.activeSector !== "detroit") return;
         const btn = ev.target && ev.target.closest ? ev.target.closest("button,[role='button'],.btn") : null;
-        if (!btn) return;
+        if (!btn || btn.closest("#rfl-sector-squad-bar")) return;
         const lbl = ((btn.textContent || "") + " " + (btn.id || "")).toLowerCase();
         if (lbl.indexOf("steer left") !== -1 || lbl === "left" || lbl.indexOf("◀") !== -1) stepDetroitLane(-1);
         else if (lbl.indexOf("steer right") !== -1 || lbl === "right" || lbl.indexOf("▶") !== -1) stepDetroitLane(1);
@@ -1817,16 +1845,25 @@
 
     campaigns.state.activeSector = sec;
     if (sec === "detroit") {
-      campaigns.state.detroitLap = st.lapNumber || 1;
+      const lap = st.lapNumber || 1;
+      const freewayOn = isDetroitFreewayStage();
+      const sideScrollOn = lap >= CAMPAIGN_DEPTH.detroit.sideScrollStartLap;
+      campaigns.state.detroitLap = lap;
+      campaigns.state.isFreeway = freewayOn;
+      campaigns.state.laneCount = getDetroitLaneCount();
       campaigns.state.lisaShieldActive = Boolean(st.lisaShieldActive);
       campaigns.state.holoDecoysActive = Boolean(st.fastInterceptUntil > Date.now() || st.orbs.total >= CAMPAIGN_DEPTH.detroit.holoUnlockOrbs);
-      campaigns.state.perspective = (st.lapNumber || 1) >= CAMPAIGN_DEPTH.detroit.sideScrollStartLap ? "side-scroll" : "top-down";
+      campaigns.state.perspective = sideScrollOn ? "side-scroll" : freewayOn ? "freeway" : "top-down";
     } else if (sec === "fleet") {
-      campaigns.state.fleetCycle = (st.bossStageIdx || 0) + 1;
-      campaigns.state.perspective = ((st.bossStageIdx || 0) + 1) >= CAMPAIGN_DEPTH.fleet.sideScrollStartCycle ? "side-scroll" : "top-down";
+      const cyc = (st.bossStageIdx || 0) + 1;
+      campaigns.state.fleetCycle = cyc;
+      campaigns.state.perspective = cyc >= CAMPAIGN_DEPTH.fleet.sideScrollStartCycle ? "side-scroll" : "top-down";
     } else if (sec === "wakan") {
-      campaigns.state.wakanZoneIdx = st.zoneIdx || 0;
+      const z = getWakanZoneForWave(st.waveNumber || 1);
+      st.zoneIdx = z.zone - 1;
+      campaigns.state.wakanZoneIdx = st.zoneIdx;
       campaigns.state.wakanWave = st.waveNumber || 1;
+      campaigns.state.rigsRequired = st.rigsRequired;
       campaigns.state.perspective = "side-scroll";
     }
   }
@@ -1910,6 +1947,7 @@
     };
 
     linkWithBridgeAndCampaigns();
+    syncWithVanguardCampaigns();
   }
 
   if (document.readyState === "loading") {
