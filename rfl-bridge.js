@@ -1,7 +1,7 @@
 (function initRFLBridge() {
   "use strict";
 
-  const BRIDGE_VERSION = "3.57.2";
+  const BRIDGE_VERSION = "3.57.3";
   const SHARED_WALLET_KEY = "rfl_legacy_save_v1";
   const LEGACY_WALLET_KEY = "rhodes_legacy_wallet";
   const BRIDGE_UPGRADES_KEY = "rfl_bridge_upgrades_v1";
@@ -476,6 +476,7 @@
         ctx.translate(fs.x, fs.y);
         ctx.rotate(fs.angle);
         if (sideSpr && sideSpr.complete && sideSpr.naturalWidth > 0) {
+          ctx.globalCompositeOperation = "multiply";
           ctx.drawImage(sideSpr, -34, -22, 68, 44);
         }
         ctx.restore();
@@ -1127,6 +1128,18 @@
 
   const BRIDGE_SPRITES = loadBridgeSpriteMap();
 
+  function drawBridgeSprite(ctx, img, x, y, w, h, useMultiplyForWhiteBg) {
+    if (!ctx || !img || !img.complete || !(img.naturalWidth > 0)) return false;
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    if (useMultiplyForWhiteBg) {
+      ctx.globalCompositeOperation = "multiply";
+    }
+    ctx.drawImage(img, x - w * 0.5, y - h * 0.5, w, h);
+    ctx.restore();
+    return true;
+  }
+
   function drawSyndicateBossCraft(ctx, sector, bossIdOrObj, x, y, width, height) {
     if (!ctx) return false;
     const sec = sector || "detroit";
@@ -1138,12 +1151,11 @@
       : (boss.spriteKey ? BRIDGE_SPRITES[boss.spriteKey] : null);
 
     if (spr && spr.complete && spr.naturalWidth > 0) {
-      ctx.save();
-      ctx.imageSmoothingEnabled = true;
-      ctx.translate(x, y);
-      ctx.drawImage(spr, -w * 0.5, -h * 0.5, w, h);
-      ctx.restore();
-      return true;
+      const isOuroborosOrChrono = boss.spriteKey && (
+        boss.spriteKey.indexOf("ouroboros") === 0 ||
+        boss.spriteKey.indexOf("chronolock") === 0
+      );
+      return drawBridgeSprite(ctx, spr, x, y, w, h, Boolean(isOuroborosOrChrono));
     }
     return false;
   }
@@ -1421,7 +1433,28 @@
     return false;
   }
 
+  function drawOuroborosVehicleSprite(ctx, kind, dir, x, y, width, height) {
+    const isTruck = String(kind || "").toLowerCase().indexOf("truck") !== -1;
+    const d = String(dir || "front").toLowerCase();
+    const key = isTruck
+      ? (d === "rear" ? "ouroborosTruckRear" : d === "side" ? "ouroborosTruckSide" : "ouroborosTruckFront")
+      : (d === "rear" ? "ouroborosCarRear" : d === "side" ? "ouroborosCarSide" : "ouroborosCarFront");
+    const w = width || (d === "side" ? (isTruck ? 82 : 76) : (isTruck ? 58 : 52));
+    const h = height || (d === "side" ? (isTruck ? 54 : 46) : (isTruck ? 74 : 68));
+    return drawBridgeSprite(ctx, BRIDGE_SPRITES[key], x, y, w, h, true);
+  }
+
+  function drawChronoLockShipSprite(ctx, orientation, x, y, width, height) {
+    const isSide = String(orientation || "").toLowerCase() === "side";
+    const img = isSide ? BRIDGE_SPRITES.chronolockShipSide : BRIDGE_SPRITES.chronolockShipDown;
+    const w = width || (isSide ? 92 : 76);
+    const h = height || (isSide ? 58 : 88);
+    return drawBridgeSprite(ctx, img, x, y, w, h, true);
+  }
+
   SPRITE_ATLAS.drawCraft = drawCraft;
+  SPRITE_ATLAS.drawOuroborosVehicle = drawOuroborosVehicleSprite;
+  SPRITE_ATLAS.drawChronoLockShip = drawChronoLockShipSprite;
   SPRITE_ATLAS.goldenClock = goldenClockState;
   SPRITE_ATLAS.drawGoldenClockSprite = drawGoldenClockSprite;
   SPRITE_ATLAS.drawGoldenClockSister = drawGoldenClockSister;
