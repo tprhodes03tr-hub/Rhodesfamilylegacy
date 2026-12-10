@@ -1,7 +1,7 @@
 (function initRFLBridge() {
   "use strict";
 
-  const BRIDGE_VERSION = "3.57.1";
+  const BRIDGE_VERSION = "3.57.2";
   const SHARED_WALLET_KEY = "rfl_legacy_save_v1";
   const LEGACY_WALLET_KEY = "rhodes_legacy_wallet";
   const BRIDGE_UPGRADES_KEY = "rfl_bridge_upgrades_v1";
@@ -9,7 +9,7 @@
   const BRAWLER_DEPLOY_COST_ORE = 500;
   const SPRITE_SCALE_BOOST = 1.3;
   const TWEAKS_CACHE_TAG = "4.9.31";
-  const CAMPAIGNS_CACHE_TAG = "2.69";
+  const CAMPAIGNS_CACHE_TAG = "2.70";
   const REPO_PAGES_BASE = "https://tprhodes03tr-hub.github.io/Rhodesfamilylegacy/";
 
   const CAMPAIGN_SPRITE_MAP = {
