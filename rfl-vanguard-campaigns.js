@@ -1,15 +1,14 @@
 /**
- * rfl-vanguard-campaigns.js (v2.92 - Fixed Wakan boss sub trigger & masked generic
- * red sub silhouette; tuned Starfleet Chronolock/Dread Harmonic flagship scale;
- * gated Detroit Arboral Tank behind 6 car/truck takedowns; added forward-scouting
- * Helix Cycle recon & Zokito automatic low-hull emergency rescue)
+ * rfl-vanguard-campaigns.js (v2.93 - Synced boss HP bars, active electric beam &
+ * pulse return fire on tank/subs/flagships, hit-flash feedback, real boss
+ * explosions/defeat when HP hits 0, and cleaner placeholder masking)
  */
 (function () {
   'use strict';
 
-  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '2.92') return;
+  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '2.93') return;
   window.RFLCampaignsLoaded = true;
-  window.RFLCampaignsVersion = '2.92';
+  window.RFLCampaignsVersion = '2.93';
 
   const REPO_PAGES_BASE = 'https://tprhodes03tr-hub.github.io/Rhodesfamilylegacy/';
   const CYCLE_UNLOCK_KEY = 'rfl_313_cycle_unlock_v1';
@@ -40,7 +39,7 @@
       fallbackKey: 'wakanSub',
       trim: '#f59e0b',
       maxHp: 1200,
-      banter: "Wakan (Trench): 'THREAT: CHRONOLOCK — Chronolock's drill sub is breaching the trench!'"
+      banter: "Wakan (Trench): 'THREAT: CHRONOLOCK — Drill sub firing electric pulses & beams!'"
     },
     {
       id: 'dread_harmonic_sub',
@@ -50,7 +49,7 @@
       fallbackKey: 'wakanSub',
       trim: '#c084fc',
       maxHp: 1250,
-      banter: "Wakan (Trench): 'THREAT: DREAD HARMONIC — Dread Harmonic's sub is sweeping electric beams!'"
+      banter: "Wakan (Trench): 'THREAT: DREAD HARMONIC — Sonic sub locking electric beams!'"
     }
   ];
 
@@ -62,8 +61,8 @@
       spriteKey: 'chronolockFleetShip',
       fallbackKey: 'chronolockShipDown',
       trim: '#f59e0b',
-      maxHp: 1350,
-      banter: "Starfleet: 'THREAT: CHRONOLOCK — Chronolock's flagship is firing electric beams & pulses!'"
+      maxHp: 1200,
+      banter: "Starfleet: 'THREAT: CHRONOLOCK — Flagship firing electric beams & pulses!'"
     },
     {
       id: 'dread_harmonic_fleet',
@@ -72,8 +71,8 @@
       spriteKey: 'dreadHarmonicFleetShip',
       fallbackKey: 'chronolockShipDown',
       trim: '#f43f5e',
-      maxHp: 1400,
-      banter: "Starfleet: 'THREAT: DREAD HARMONIC — Dread Harmonic's dreadnought is locking onto your ship!'"
+      maxHp: 1300,
+      banter: "Starfleet: 'THREAT: DREAD HARMONIC — Dreadnought charging electric sweeps!'"
     }
   ];
 
@@ -89,7 +88,7 @@
       truckH: 98,
       tankW: 112,
       tankH: 138,
-      tankMaxHp: 6,
+      tankMaxHp: 8,
       carsRequiredForTank: 6
     },
     wakan: {
@@ -146,19 +145,16 @@
     detroitStreetKills: 0,
     detroitTankSpawned: false,
 
-    // Progression & Lead Vehicle Rig ('car' default; 'cycle' unlocks at 3,000 pts)
     campaignPoints: savedProg.pts,
     cycleUnlocked: savedProg.unlocked,
     preferredRig: 'car',
 
-    // Forward-scouting Helix Cycle state
     cycleScoutActive: false,
     cycleScoutX: 180,
     cycleScoutY: 200,
     cycleScoutVy: -4.2,
     cycleScoutHits: 0,
 
-    // Timed Aid & Assist + Automatic Emergency Rescue state
     assistUntil: 0,
     assistCooldownUntil: 0,
     lastAssistVolleyAt: 0,
@@ -174,6 +170,7 @@
     enemyProjectiles: [],
     enemyBeams: [],
     beams: [],
+    explosions: [],
     lastHazardSpawnAt: 0,
     lastHitAt: 0,
 
@@ -187,6 +184,8 @@
     wakanBossHp: 1200,
     wakanBossMaxHp: 1200,
     wakanBossUnlocked: false,
+    wakanBossDefeated: false,
+    wakanBossFlashUntil: 0,
     lastWakanBossAttackAt: 0,
     wakanDepthMeters: 200,
     hullPressure: 50,
@@ -198,8 +197,10 @@
     fleetCycle: 1,
     lastAnnouncedFleetCycle: 0,
     fleetActiveBoss: FLEET_BOSS_ROSTER[0],
-    fleetBossHp: 1350,
-    fleetBossMaxHp: 1350,
+    fleetBossHp: 1200,
+    fleetBossMaxHp: 1200,
+    fleetBossDefeated: false,
+    fleetBossFlashUntil: 0,
     lastFleetBossAttackAt: 0,
     fleetBankOffsetPx: 0,
     lastFleetFrameAt: 0,
@@ -307,6 +308,29 @@
     state.popups.push({ x, y, vy: -1.1, text, color: color || '#fde047', alpha: 1 });
   }
 
+  function spawnExplosion(x, y, color, radius) {
+    state.explosions.push({
+      x: x,
+      y: y,
+      r: 8,
+      maxR: radius || 58,
+      alpha: 1,
+      color: color || '#f97316'
+    });
+    for (let i = 0; i < 14; i++) {
+      const ang = (Math.PI * 2 * i) / 14 + Math.random() * 0.25;
+      const spd = 1.8 + Math.random() * 3.8;
+      state.sparks.push({
+        x: x,
+        y: y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        life: 1,
+        color: i % 2 === 0 ? '#fde047' : (color || '#f97316')
+      });
+    }
+  }
+
   function announceWalkieDispatch(text) {
     if (!text) return;
     try {
@@ -389,7 +413,7 @@
     state.cycleScoutY = (state.currentCarY || 220) - 24;
     state.cycleScoutVy = -4.6;
     state.cycleScoutHits = 0;
-    announceWalkieDispatch("Marcus Prime (313): 'Helix Cycle scouting ahead—clearing the lane and scanning for heavy armor!'");
+    announceWalkieDispatch("Marcus Prime (313): 'Helix Cycle scouting ahead—clearing the lane and scanning threats!'");
     addPopup(state.cycleScoutX, state.cycleScoutY - 12, '🏍️ SCOUTING AHEAD!', '#38bdf8');
     return true;
   }
@@ -413,7 +437,7 @@
 
     if (state.activeSector === 'detroit') {
       if (isEmergency) {
-        announceWalkieDispatch("WALKIE-TALKIE [ZOKITO]: 'Hull critical! Swooping in to rescue you and clear these pursuers!'");
+        announceWalkieDispatch("WALKIE-TALKIE [ZOKITO]: 'Hull low! Swooping in with emergency rescue & dome cover!'");
         addPopup(state.currentCarX || 180, (state.currentCarY || 200) - 28, '🚨 ZOKITO EMERGENCY RESCUE!', '#f43f5e');
       } else {
         announceWalkieDispatch("WALKIE-TALKIE [ZOKITO]: 'Flanking in on your wing—clearing the lane!'");
@@ -434,6 +458,36 @@
     state.domeOverchargeStacks = Math.min(3, state.domeOverchargeStacks + 1);
     state.domeOverchargeUntil = Math.max(state.domeOverchargeUntil, now + 6500);
     addPopup(x, y - 20, reasonText || ('⚡ DOME OVERCHARGE x' + state.domeOverchargeStacks), '#38bdf8');
+  }
+
+  function applyWakanBossDamage(dmg, bx, by) {
+    if (!state.wakanBossUnlocked || state.wakanBossDefeated || state.wakanBossHp <= 0) return;
+    const now = Date.now();
+    state.wakanBossFlashUntil = now + 180;
+    state.wakanBossHp = Math.max(0, state.wakanBossHp - dmg);
+    addPopup(bx, by - 28, '-' + dmg, '#fb923c');
+    if (state.wakanBossHp === 0) {
+      state.wakanBossDefeated = true;
+      spawnExplosion(bx, by, state.wakanActiveBoss.trim || '#f97316', 72);
+      awardPoints(600, 30);
+      addPopup(bx, by - 42, '💥 ' + state.wakanActiveBoss.name + ' SUB DESTROYED +600!', '#fde047');
+      announceWalkieDispatch("Wakan (Trench): 'Direct hit! " + state.wakanActiveBoss.name + " sub blown apart!'");
+    }
+  }
+
+  function applyFleetBossDamage(dmg, bx, by) {
+    if (state.fleetBossDefeated || state.fleetBossHp <= 0) return;
+    const now = Date.now();
+    state.fleetBossFlashUntil = now + 180;
+    state.fleetBossHp = Math.max(0, state.fleetBossHp - dmg);
+    addPopup(bx, by - 28, '-' + dmg, '#fb923c');
+    if (state.fleetBossHp === 0) {
+      state.fleetBossDefeated = true;
+      spawnExplosion(bx, by, state.fleetActiveBoss.trim || '#f59e0b', 76);
+      awardPoints(650, 35);
+      addPopup(bx, by - 42, '💥 ' + state.fleetActiveBoss.name + ' FLAGSHIP DOWN +650!', '#fde047');
+      announceWalkieDispatch("Starfleet: '" + state.fleetActiveBoss.name + " flagship is down! Sector secured!'");
+    }
   }
 
   function activateKineticDome(durationMs) {
@@ -461,6 +515,7 @@
     if (state.activeSector === 'detroit') {
       const powerMult = state.domeOverchargeStacks > 0 ? 2 : 1;
       for (let d = state.droids.length - 1; d >= 0; d--) {
+        spawnExplosion(state.droids[d].x, state.droids[d].y, '#38bdf8', 32);
         state.droids.splice(d, 1);
         state.detroitStreetKills += 1;
         awardPoints(120 * powerMult, 6 * powerMult);
@@ -468,7 +523,9 @@
       for (let t = state.monsterTrucks.length - 1; t >= 0; t--) {
         const mt = state.monsterTrucks[t];
         mt.hp = (mt.hp || 3) - (2 * powerMult);
+        mt.flashUntil = now + 180;
         if (mt.hp <= 0) {
+          spawnExplosion(mt.x, mt.y, '#4ade80', mt.role === 'tank' ? 68 : 42);
           state.monsterTrucks.splice(t, 1);
           state.detroitStreetKills += 1;
           awardPoints(220 * powerMult, 10 * powerMult);
@@ -480,17 +537,16 @@
       }
     } else if (state.activeSector === 'wakan') {
       for (let i = state.wakanDroids.length - 1; i >= 0; i--) {
+        spawnExplosion(state.wakanDroids[i].x, state.wakanDroids[i].y, '#38bdf8', 30);
         state.wakanDroids.splice(i, 1);
         awardPoints(90, 5);
       }
-      if (state.wakanBossUnlocked && state.wakanBossHp > 0 && state.domeOverchargeStacks > 0) {
-        state.wakanBossHp = Math.max(0, state.wakanBossHp - 160);
-        addPopup(240, 95, '⚡ DOME PULSE -160', '#38bdf8');
+      if (state.domeOverchargeStacks > 0) {
+        applyWakanBossDamage(200, 220, 105);
       }
     } else if (state.activeSector === 'fleet') {
-      if (state.fleetBossHp > 0 && state.domeOverchargeStacks > 0) {
-        state.fleetBossHp = Math.max(0, state.fleetBossHp - 180);
-        addPopup(180, 75, '⚡ DOME PULSE -180', '#38bdf8');
+      if (state.domeOverchargeStacks > 0) {
+        applyFleetBossDamage(220, 180, 75);
       }
     }
   }
@@ -523,36 +579,40 @@
         if (state.domeOverchargeStacks === 0) state.domeOverchargeUntil = 0;
       }
 
-      const hitRadius = isOvercharged ? 70 : 50;
+      const hitRadius = isOvercharged ? 74 : 56;
       for (let d = state.droids.length - 1; d >= 0; d--) {
         const dr = state.droids[d];
         if (Math.abs(dr.x - x1) < hitRadius) {
           dr.hp = (dr.hp || 2) - dmg;
+          dr.flashUntil = now + 160;
           if (dr.hp <= 0) {
+            spawnExplosion(dr.x, dr.y, '#38bdf8', 34);
             state.droids.splice(d, 1);
             state.detroitStreetKills += 1;
             awardPoints(120 * dmg, 6);
             addPopup(dr.x, dr.y - 12, (isOvercharged ? '⚡ OVERCHARGE ' : '+') + (120 * dmg), isOvercharged ? '#fb923c' : '#38bdf8');
           } else {
-            addPopup(dr.x, dr.y - 12, '-' + dmg + ' ARMOR', '#fde047');
+            addPopup(dr.x, dr.y - 12, '-' + dmg, '#fde047');
           }
         }
       }
 
       for (let t = state.monsterTrucks.length - 1; t >= 0; t--) {
         const mt = state.monsterTrucks[t];
-        if (Math.abs(mt.x - x1) < hitRadius + 16) {
+        if (Math.abs(mt.x - x1) < hitRadius + 20) {
           mt.hp = (mt.hp || 3) - dmg;
-          addPopup(mt.x, mt.y - 14, isOvercharged ? ('⚡ BLAST -' + dmg) : 'HIT', isOvercharged ? '#fb923c' : '#fde047');
+          mt.flashUntil = now + 180;
+          addPopup(mt.x, mt.y - 14, isOvercharged ? ('⚡ BLAST -' + dmg) : ('-' + dmg), isOvercharged ? '#fb923c' : '#fde047');
           if (mt.hp <= 0) {
+            spawnExplosion(mt.x, mt.y, mt.role === 'tank' ? '#4ade80' : '#f97316', mt.role === 'tank' ? 70 : 44);
             state.monsterTrucks.splice(t, 1);
             state.detroitStreetKills += 1;
             awardPoints(mt.role === 'tank' ? 360 * dmg : 220 * dmg, 12);
             if (mt.role === 'tank') {
               state.detroitTankSpawned = false;
               state.detroitStreetKills = 0;
-              addPopup(mt.x, mt.y - 24, '🏆 ARBORAL TANK BOSS CLEARED!', '#fde047');
-              announceWalkieDispatch("Marcus Prime (313): 'Arboral Tank down! Woodward Avenue is clear—keep rolling!'");
+              addPopup(mt.x, mt.y - 24, '💥 ARBORAL TANK EXPLODED!', '#fde047');
+              announceWalkieDispatch("Marcus Prime (313): 'Arboral Tank blown up! Woodward Avenue is clear!'");
             } else {
               addPopup(mt.x, mt.y - 22, 'TRUCK DOWN!', '#fde047');
             }
@@ -562,6 +622,7 @@
     } else if (state.activeSector === 'wakan') {
       if (state.wakanDroids.length > 0) {
         const dr = state.wakanDroids.pop();
+        spawnExplosion(dr.x, dr.y, '#38bdf8', 28);
         state.beams.push({ x1: cw * 0.24, y1: ch * 0.54, x2: dr.x, y2: dr.y, color: '#38bdf8', width: 2.5, life: 1 });
         awardPoints(90, 5);
         addPopup(dr.x, dr.y - 10, 'DROID DOWN +90', '#38bdf8');
@@ -578,6 +639,7 @@
           activeRig.hp -= 1;
           if (activeRig.hp <= 0) {
             activeRig.active = false;
+            spawnExplosion(activeRig.x, activeRig.y, '#f59e0b', 36);
             awardPoints(160, 12);
             addPopup(activeRig.x, activeRig.y - 24, 'DRILL RIG DESTROYED +160', '#fde047');
             if (window.RFLGameTweaks && typeof window.RFLGameTweaks.recordWakanRigDestroyed === 'function') {
@@ -590,8 +652,8 @@
         return;
       }
 
-      if (state.wakanBossUnlocked && state.wakanBossHp > 0) {
-        const subDmg = isOvercharged ? 340 : 210;
+      if (state.wakanBossUnlocked && !state.wakanBossDefeated && state.wakanBossHp > 0) {
+        const subDmg = isOvercharged ? 320 : 185;
         if (isOvercharged && state.domeOverchargeStacks > 0) {
           state.domeOverchargeStacks = Math.max(0, state.domeOverchargeStacks - 1);
           if (state.domeOverchargeStacks === 0) state.domeOverchargeUntil = 0;
@@ -605,16 +667,10 @@
           width: isOvercharged ? 4.4 : 3.0,
           life: 1
         });
-        state.wakanBossHp = Math.max(0, state.wakanBossHp - subDmg);
-        addPopup(cw * 0.68, ch * 0.30, '-' + subDmg + ' BOSS SUB', isOvercharged ? '#fb923c' : '#fde047');
-        if (state.wakanBossHp === 0) {
-          awardPoints(600, 30);
-          addPopup(cw * 0.68, ch * 0.22, '🏆 BOSS SUB DESTROYED +600', '#fde047');
-          announceWalkieDispatch("Wakan (Trench): 'Direct hit! " + state.wakanActiveBoss.name + " sub is sinking into the abyss!'");
-        }
+        applyWakanBossDamage(subDmg, cw * 0.68, ch * 0.42);
       }
-    } else if (state.activeSector === 'fleet' && state.fleetBossHp > 0) {
-      const shipDmg = isOvercharged ? 360 : 225;
+    } else if (state.activeSector === 'fleet' && !state.fleetBossDefeated && state.fleetBossHp > 0) {
+      const shipDmg = isOvercharged ? 340 : 195;
       if (isOvercharged && state.domeOverchargeStacks > 0) {
         state.domeOverchargeStacks = Math.max(0, state.domeOverchargeStacks - 1);
         if (state.domeOverchargeStacks === 0) state.domeOverchargeUntil = 0;
@@ -628,12 +684,7 @@
         width: isOvercharged ? 4.4 : 3.0,
         life: 1
       });
-      state.fleetBossHp = Math.max(0, state.fleetBossHp - shipDmg);
-      addPopup(cw * 0.50, ch * 0.16, '-' + shipDmg + ' FLAGSHIP', isOvercharged ? '#fb923c' : '#fde047');
-      if (state.fleetBossHp === 0) {
-        awardPoints(650, 35);
-        addPopup(cw * 0.50, ch * 0.12, '🏆 FLAGSHIP DOWN +650', '#fde047');
-      }
+      applyFleetBossDamage(shipDmg, cw * 0.50, ch * 0.25);
     }
   }
 
@@ -715,6 +766,44 @@
 
   function stepAndDrawEffects(ctx) {
     ctx.save();
+
+    for (let ex = state.explosions.length - 1; ex >= 0; ex--) {
+      const exp = state.explosions[ex];
+      exp.r += (exp.maxR - exp.r) * 0.22;
+      exp.alpha -= 0.055;
+      if (exp.alpha <= 0) {
+        state.explosions.splice(ex, 1);
+        continue;
+      }
+      ctx.globalAlpha = Math.max(0, exp.alpha);
+      ctx.strokeStyle = exp.color || '#f97316';
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.arc(exp.x, exp.y, exp.r, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.fillStyle = 'rgba(253, 224, 71, 0.24)';
+      ctx.beginPath();
+      ctx.arc(exp.x, exp.y, exp.r * 0.62, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    for (let spIdx = state.sparks.length - 1; spIdx >= 0; spIdx--) {
+      const sp = state.sparks[spIdx];
+      sp.x += sp.vx;
+      sp.y += sp.vy;
+      sp.life -= 0.045;
+      if (sp.life <= 0) {
+        state.sparks.splice(spIdx, 1);
+        continue;
+      }
+      ctx.globalAlpha = Math.max(0, sp.life);
+      ctx.fillStyle = sp.color || '#fde047';
+      ctx.beginPath();
+      ctx.arc(sp.x, sp.y, 2.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
     for (let eb = state.enemyBeams.length - 1; eb >= 0; eb--) {
       const ebm = state.enemyBeams[eb];
       ebm.life -= 0.08;
@@ -765,12 +854,18 @@
     ctx.restore();
   }
 
-  function drawVehicleSprite(ctx, x, y, w, h, spr) {
+  function drawVehicleSprite(ctx, x, y, w, h, spr, flashed) {
     if (!isSpriteReady(spr)) return;
     ctx.save();
     ctx.translate(x, y);
     ctx.imageSmoothingEnabled = true;
     ctx.drawImage(spr, -w * 0.5, -h * 0.5, w, h);
+    if (flashed) {
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+      ctx.beginPath();
+      ctx.roundRect(-w * 0.45, -h * 0.45, w * 0.9, h * 0.9, 10);
+      ctx.fill();
+    }
     ctx.restore();
   }
 
@@ -780,7 +875,6 @@
     state.cycleScoutY += state.cycleScoutVy;
     state.cycleScoutX += (anchorX - state.cycleScoutX) * 0.04;
 
-    // Shoot ahead and clear oncoming pursuit threats
     if (state.cycleScoutVy < 0) {
       ctx.save();
       ctx.strokeStyle = '#38bdf8';
@@ -794,6 +888,7 @@
       for (let d = state.droids.length - 1; d >= 0; d--) {
         const dr = state.droids[d];
         if (Math.hypot(dr.x - state.cycleScoutX, dr.y - state.cycleScoutY) < 44) {
+          spawnExplosion(dr.x, dr.y, '#38bdf8', 32);
           state.droids.splice(d, 1);
           state.detroitStreetKills += 1;
           state.cycleScoutHits += 1;
@@ -806,7 +901,6 @@
         state.cycleScoutVy = 4.4;
       }
     } else if (state.cycleScoutY >= anchorY - 16) {
-      // Returned to lead car and reports back
       state.cycleScoutActive = false;
       const leftForBoss = Math.max(0, CONFIG.detroit.carsRequiredForTank - state.detroitStreetKills);
       const report = state.detroitTankSpawned
@@ -817,7 +911,7 @@
       return;
     }
 
-    drawVehicleSprite(ctx, state.cycleScoutX, state.cycleScoutY, CONFIG.detroit.cycleW, CONFIG.detroit.cycleH, state.sprites.marcusCycleHelix);
+    drawVehicleSprite(ctx, state.cycleScoutX, state.cycleScoutY, CONFIG.detroit.cycleW, CONFIG.detroit.cycleH, state.sprites.marcusCycleHelix, false);
   }
 
   function drawActiveAssistUnit(ctx, sectorKey, width, height, anchorX, anchorY, now) {
@@ -831,16 +925,17 @@
         state.beams.push({ x1: wingX, y1: wingY, x2: wingX, y2: 14, color: '#fde047', width: 2.6, life: 1 });
         if (state.droids.length > 0) {
           const hit = state.droids.pop();
+          spawnExplosion(hit.x, hit.y, '#fde047', 30);
           state.detroitStreetKills += 1;
           awardPoints(90, 4);
           addPopup(hit.x, hit.y - 10, 'ZOKITO ASSIST +90', '#fde047');
         }
-      } else if (sectorKey === 'wakan' && state.wakanBossUnlocked && state.wakanBossHp > 0) {
+      } else if (sectorKey === 'wakan' && state.wakanBossUnlocked && !state.wakanBossDefeated && state.wakanBossHp > 0) {
         state.beams.push({ x1: wingX, y1: wingY, x2: width * 0.68, y2: height * 0.42, color: '#38bdf8', width: 2.6, life: 1 });
-        state.wakanBossHp = Math.max(0, state.wakanBossHp - 85);
-      } else if (sectorKey === 'fleet' && state.fleetBossHp > 0) {
+        applyWakanBossDamage(85, width * 0.68, height * 0.42);
+      } else if (sectorKey === 'fleet' && !state.fleetBossDefeated && state.fleetBossHp > 0) {
         state.beams.push({ x1: wingX, y1: wingY, x2: width * 0.50, y2: height * 0.25, color: '#38bdf8', width: 2.6, life: 1 });
-        state.fleetBossHp = Math.max(0, state.fleetBossHp - 95);
+        applyFleetBossDamage(95, width * 0.50, height * 0.25);
       }
     }
 
@@ -849,7 +944,7 @@
       : (sectorKey === 'wakan' ? state.sprites.wakanSub : state.sprites.vanguardStarship);
     const w = sectorKey === 'wakan' ? 68 : 48;
     const h = sectorKey === 'wakan' ? 30 : 54;
-    drawVehicleSprite(ctx, wingX, wingY, w, h, spr);
+    drawVehicleSprite(ctx, wingX, wingY, w, h, spr, false);
   }
 
   function spawnEnemyAttack(sourceX, sourceY, targetX, targetY, kind, now, color) {
@@ -897,18 +992,15 @@
   function updateRoadHazards(width, height, anchorX, anchorY, now) {
     const laneCols = [0.24, 0.50, 0.76];
 
-    // Check low hull for automatic Zokito rescue
     const hudHull = readHudHullPercent();
     if (hudHull <= 35 && now - state.lastEmergencyRescueAt > 16000) {
       state.lastEmergencyRescueAt = now;
       triggerAidAndAssist(true);
     }
 
-    // Green Arboral Tank ONLY spawns as a boss AFTER defeating 6 pursuit cars/trucks
     const hasTankAhead = state.monsterTrucks.some(function (mt) { return mt.role === 'tank'; });
     if (!hasTankAhead && !state.detroitTankSpawned && state.detroitStreetKills >= CONFIG.detroit.carsRequiredForTank) {
       state.detroitTankSpawned = true;
-      // Clear extra street traffic so the boss tank gets clean spotlight
       state.droids.splice(0, state.droids.length);
       state.monsterTrucks.push({
         role: 'tank',
@@ -918,6 +1010,7 @@
         vy: 0.65,
         hp: CONFIG.detroit.tankMaxHp,
         maxHp: CONFIG.detroit.tankMaxHp,
+        flashUntil: 0,
         lastShotAt: now - 900,
         attackToggle: 0
       });
@@ -925,7 +1018,6 @@
       addPopup(width * 0.50, 96, '⚠️ BOSS: ARBORAL TANK!', '#4ade80');
     }
 
-    // Keep street traffic uncluttered: at most 2 pursuit rigs during car wave, 0 extra cars during tank boss
     const pursuitCount = state.droids.length + state.monsterTrucks.filter(function (mt) { return mt.role !== 'tank'; }).length;
     if (!hasTankAhead && pursuitCount < 2 && now - state.lastHazardSpawnAt > 2100) {
       state.lastHazardSpawnAt = now;
@@ -938,6 +1030,7 @@
           vx: 0,
           vy: -1.15,
           hp: 2,
+          flashUntil: 0,
           lastShotAt: now - 700
         });
       } else {
@@ -948,6 +1041,7 @@
           vx: 0,
           vy: -0.95,
           hp: 3,
+          flashUntil: 0,
           lastShotAt: now - 900
         });
       }
@@ -961,7 +1055,7 @@
         } else {
           mt.x += Math.sin(now * 0.0018 + t) * 1.1;
         }
-        if (now - (mt.lastShotAt || 0) > 2200) {
+        if (now - (mt.lastShotAt || 0) > 2100) {
           mt.lastShotAt = now;
           mt.attackToggle = (mt.attackToggle || 0) + 1;
           if (mt.attackToggle % 2 === 0) {
@@ -1023,7 +1117,7 @@
     }
   }
 
-  function drawRoadHazards(ctx) {
+  function drawRoadHazards(ctx, now) {
     ctx.save();
 
     state.droids.forEach(function (dr) {
@@ -1033,7 +1127,8 @@
         dr.y,
         CONFIG.detroit.topDownCarW,
         CONFIG.detroit.topDownCarH,
-        state.sprites.pursuitCar
+        state.sprites.pursuitCar,
+        now < (dr.flashUntil || 0)
       );
     });
 
@@ -1045,13 +1140,17 @@
           mt.y,
           CONFIG.detroit.tankW,
           CONFIG.detroit.tankH,
-          state.sprites.arboralTank
+          state.sprites.arboralTank,
+          now < (mt.flashUntil || 0)
         );
         const pct = Math.max(0, Math.min(1, (mt.hp || 0) / (mt.maxHp || CONFIG.detroit.tankMaxHp)));
         ctx.fillStyle = '#090d16';
-        ctx.fillRect(mt.x - 32, mt.y - CONFIG.detroit.tankH * 0.56, 64, 6);
-        ctx.fillStyle = '#4ade80';
-        ctx.fillRect(mt.x - 32, mt.y - CONFIG.detroit.tankH * 0.56, 64 * pct, 6);
+        ctx.fillRect(mt.x - 36, mt.y - CONFIG.detroit.tankH * 0.56, 72, 7);
+        ctx.fillStyle = pct > 0.35 ? '#4ade80' : '#ef4444';
+        ctx.fillRect(mt.x - 36, mt.y - CONFIG.detroit.tankH * 0.56, 72 * pct, 7);
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(mt.x - 36, mt.y - CONFIG.detroit.tankH * 0.56, 72, 7);
       } else {
         drawVehicleSprite(
           ctx,
@@ -1059,7 +1158,8 @@
           mt.y,
           CONFIG.detroit.truckW,
           CONFIG.detroit.truckH,
-          state.sprites.pursuitTruck
+          state.sprites.pursuitTruck,
+          now < (mt.flashUntil || 0)
         );
       }
     });
@@ -1097,10 +1197,8 @@
   }
 
   function drawLeadHeroAndProgression(ctx, width, anchorX, anchorY, now) {
-    // Lead Marcus Prime Interceptor Car on the road
-    drawVehicleSprite(ctx, anchorX, anchorY, CONFIG.detroit.topDownCarW, CONFIG.detroit.topDownCarH, state.sprites.marcusCarHelix);
+    drawVehicleSprite(ctx, anchorX, anchorY, CONFIG.detroit.topDownCarW, CONFIG.detroit.topDownCarH, state.sprites.marcusCarHelix, false);
 
-    // Compact top-left status: 3,000-pt Helix Cycle unlock & Tank Boss progress
     ctx.save();
     ctx.font = '900 9px system-ui, sans-serif';
     ctx.textAlign = 'left';
@@ -1113,7 +1211,6 @@
     }
     ctx.restore();
 
-    // Dome & Overcharge aura
     const shieldActive = now < state.domeUntil;
     const overchargeActive = now < state.domeOverchargeUntil || state.domeOverchargeStacks > 0;
 
@@ -1160,7 +1257,7 @@
 
     updateRoadHazards(width, height, anchorX, anchorY, now);
     updateAndDrawSectorOrbs(ctx, 'detroit', width, height, anchorX, anchorY, now < state.turboUntil, now);
-    drawRoadHazards(ctx);
+    drawRoadHazards(ctx, now);
     updateAndDrawForwardScoutCycle(ctx, width, height, anchorX, anchorY);
     drawActiveAssistUnit(ctx, 'detroit', width, height, anchorX, anchorY, now);
     drawLeadHeroAndProgression(ctx, width, anchorX, anchorY, now);
@@ -1200,13 +1297,12 @@
   }
 
   function drawWakanBossVariant(ctx, boss, width, height, subX, subY, now) {
-    if (!state.wakanBossUnlocked || state.wakanBossHp <= 0 || !boss) return;
+    if (!state.wakanBossUnlocked || state.wakanBossDefeated || state.wakanBossHp <= 0 || !boss) return;
 
     const x = Math.min(width - CONFIG.wakan.bossSubW * 0.48, width * 0.68);
     const y = Math.max(82, height * 0.44);
     const bob = Math.sin(now * 0.004) * 3.5;
 
-    // Mask out the underlying generic red/orange sub silhouette on subCanvas
     ctx.save();
     ctx.fillStyle = '#071422';
     ctx.beginPath();
@@ -1214,7 +1310,7 @@
     ctx.fill();
     ctx.restore();
 
-    if (now - state.lastWakanBossAttackAt > 2500) {
+    if (now - state.lastWakanBossAttackAt > 2200) {
       state.lastWakanBossAttackAt = now;
       if (Math.random() < 0.5) {
         spawnEnemyAttack(x - CONFIG.wakan.bossSubW * 0.42, y, subX, subY, 'electricBeam', now, boss.trim || '#c084fc');
@@ -1235,11 +1331,10 @@
     const h = CONFIG.wakan.bossSubH;
     const trimColor = boss.trim || '#c084fc';
 
+    drawVehicleSprite(ctx, x, y + bob, w, h, bossSpr, now < state.wakanBossFlashUntil);
+
     ctx.save();
     ctx.translate(x, y + bob);
-    ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(bossSpr, -w * 0.5, -h * 0.5, w, h);
-
     const barW = 164;
     const barH = 8;
     const pct = Math.max(0, Math.min(1, state.wakanBossHp / (state.wakanBossMaxHp || boss.maxHp)));
@@ -1260,7 +1355,7 @@
 
   function updateAndDrawWakanDroids(ctx, width, height, now) {
     const allRigsDown = areBaseWakanRigsCleared();
-    if (allRigsDown && !state.wakanBossUnlocked) {
+    if (allRigsDown && !state.wakanBossUnlocked && !state.wakanBossDefeated) {
       state.wakanBossUnlocked = true;
       state.wakanBossHp = state.wakanActiveBoss.maxHp || 1200;
       state.wakanBossMaxHp = state.wakanBossHp;
@@ -1323,6 +1418,7 @@
     state.wakanActiveBoss = currentBoss;
     if (state.lastAnnouncedWakanWave !== wave) {
       state.lastAnnouncedWakanWave = wave;
+      state.wakanBossDefeated = false;
       state.wakanBossUnlocked = areBaseWakanRigsCleared();
       state.wakanBossHp = currentBoss.maxHp;
       state.wakanBossMaxHp = currentBoss.maxHp;
@@ -1339,7 +1435,7 @@
 
     ctx.save();
     drawWakanDrillRigs(ctx);
-    drawVehicleSprite(ctx, subX, subY, CONFIG.wakan.playerSubW, CONFIG.wakan.playerSubH, state.sprites.wakanSub);
+    drawVehicleSprite(ctx, subX, subY, CONFIG.wakan.playerSubW, CONFIG.wakan.playerSubH, state.sprites.wakanSub, false);
     drawActiveAssistUnit(ctx, 'wakan', width, height, subX, subY, now);
     updateAndDrawWakanDroids(ctx, width, height, now);
     drawWakanBossVariant(ctx, currentBoss, width, height, subX, subY, now);
@@ -1355,10 +1451,13 @@
     state.fleetActiveBoss = activeBoss;
     if (state.lastAnnouncedFleetCycle !== cycle) {
       state.lastAnnouncedFleetCycle = cycle;
+      state.fleetBossDefeated = false;
       state.fleetBossHp = activeBoss.maxHp;
       state.fleetBossMaxHp = activeBoss.maxHp;
       announceWalkieDispatch(activeBoss.banter);
     }
+
+    if (state.fleetBossDefeated || state.fleetBossHp <= 0) return;
 
     const primarySpr = activeBoss.spriteKey ? state.sprites[activeBoss.spriteKey] : null;
     const fallbackSpr = activeBoss.fallbackKey ? state.sprites[activeBoss.fallbackKey] : state.sprites.chronolockShipDown;
@@ -1381,7 +1480,6 @@
     const bw = CONFIG.fleet.chronoLockW;
     const bh = CONFIG.fleet.chronoLockH;
 
-    // Mask out generic diamond placeholder behind the flagship sprite
     ctx.save();
     ctx.fillStyle = '#030712';
     ctx.beginPath();
@@ -1389,7 +1487,7 @@
     ctx.fill();
     ctx.restore();
 
-    if (now - state.lastFleetBossAttackAt > 2600 && state.fleetBossHp > 0) {
+    if (now - state.lastFleetBossAttackAt > 2200) {
       state.lastFleetBossAttackAt = now;
       if (Math.random() < 0.5) {
         spawnEnemyAttack(bx, by + bh * 0.35, originX, originY, 'electricBeam', now, activeBoss.trim || '#38bdf8');
@@ -1398,25 +1496,25 @@
       }
     }
 
-    ctx.save();
-    ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(spr, bx - bw * 0.5, by - bh * 0.5, bw, bh);
+    drawVehicleSprite(ctx, bx, by, bw, bh, spr, now < state.fleetBossFlashUntil);
 
+    ctx.save();
+    ctx.translate(bx, by);
     const barW = 136;
     const barH = 7;
     const pct = Math.max(0, Math.min(1, state.fleetBossHp / (state.fleetBossMaxHp || activeBoss.maxHp)));
     ctx.fillStyle = '#090d16';
-    ctx.fillRect(bx - barW * 0.5, by - bh * 0.58, barW, barH);
+    ctx.fillRect(-barW * 0.5, -bh * 0.58, barW, barH);
     ctx.fillStyle = pct > 0.35 ? (activeBoss.trim || '#f59e0b') : '#ef4444';
-    ctx.fillRect(bx - barW * 0.5, by - bh * 0.58, barW * pct, barH);
+    ctx.fillRect(-barW * 0.5, -bh * 0.58, barW * pct, barH);
     ctx.strokeStyle = '#fde047';
     ctx.lineWidth = 1.1;
-    ctx.strokeRect(bx - barW * 0.5, by - bh * 0.58, barW, barH);
+    ctx.strokeRect(-barW * 0.5, -bh * 0.58, barW, barH);
 
     ctx.font = '900 8.5px system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.fillStyle = '#fde047';
-    ctx.fillText((activeBoss.threatLabel || ('THREAT: ' + activeBoss.name)) + ' • ' + Math.round(pct * 100) + '%', bx, by - bh * 0.64);
+    ctx.fillText((activeBoss.threatLabel || ('THREAT: ' + activeBoss.name)) + ' • ' + Math.round(pct * 100) + '%', 0, -bh * 0.64);
     ctx.restore();
   }
 
@@ -1437,7 +1535,7 @@
     const originY = (midShip && typeof midShip.y === 'number' ? midShip.y - 10 : h * 0.72);
 
     drawFleetChronoLockInCampaign(ctx, w, h, originX, originY, ts);
-    drawVehicleSprite(ctx, originX, originY, CONFIG.fleet.playerShipW, CONFIG.fleet.playerShipH, state.sprites.vanguardStarship);
+    drawVehicleSprite(ctx, originX, originY, CONFIG.fleet.playerShipW, CONFIG.fleet.playerShipH, state.sprites.vanguardStarship, false);
     drawActiveAssistUnit(ctx, 'fleet', w, h, originX, originY, ts);
 
     if (!alreadyRenderedThisTick) {
@@ -1519,7 +1617,7 @@
   bindCampaignControlsOnce();
 
   window.RFLCampaigns = {
-    version: '2.92',
+    version: '2.93',
     config: CONFIG,
     state,
     updateAndRender,
@@ -1536,11 +1634,14 @@
       state.sectorOrbs = { detroit: [], wakan: [], fleet: [] };
       state.popups = [];
       state.sparks = [];
+      state.explosions = [];
       state.droids = [];
       state.monsterTrucks = [];
       state.enemyProjectiles = [];
       state.enemyBeams = [];
       state.wakanDroids = [];
+      state.wakanBossDefeated = false;
+      state.fleetBossDefeated = false;
       state.wakanBossUnlocked = areBaseWakanRigsCleared();
       state.lastAnnouncedWakanWave = 0;
       state.lastAnnouncedFleetCycle = 0;
