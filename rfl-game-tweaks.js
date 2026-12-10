@@ -1,9 +1,9 @@
 (function initRFLGameTweaks() {
   "use strict";
 
-  const TWEAKS_VERSION = "4.9.32-NO-HTML-EDIT";
-  const CAMPAIGNS_VERSION = "2.46";
-  const SPRITE_RETRY_TAG = "?v=20261208a";
+  const TWEAKS_VERSION = "4.9.33-NO-HTML-EDIT";
+  const CAMPAIGNS_VERSION = "2.81";
+  const SPRITE_RETRY_TAG = "?v=20261210a";
   const GAUNTLET_STORAGE_KEY = "rfl_weekend_gauntlet_v1";
   const LEGACY_WALLET_KEY = "rhodes_legacy_wallet";
   const SHARED_SAVE_KEY = "rfl_legacy_save_v1";
@@ -52,7 +52,7 @@
         { zone: 5, depth: "2,400m", name: "Sovereign Abyssal Vault", baseRigs: 8, lore: "Deepest trench sanctum—8 heavy drill rigs & leviathan guardians." }
       ]
     },
-    fleet: { maxCycles: 5, sideScrollStartCycle: 2 }
+    fleet: { maxCycles: 5, sideScrollStartCycle: 99 }
   };
 
   function getRootPrefix() {
@@ -262,7 +262,7 @@
       lastTickAt: 0,
       leadPilot: "primary",
       formationMode: "lead",
-      perspective: secId === "wakan" ? "side-scroll" : "top-down",
+      perspective: "top-down",
       zoneIdx: 0,
       kineticShieldActive: false,
       kineticShieldUntil: 0,
@@ -356,6 +356,7 @@
         c.height >= 120 &&
         c.id !== "skyCanvas" &&
         c.id !== "rfl-fleet-surge-canvas" &&
+        c.id !== "rfl-detroit-313-overlay" &&
         c.id !== "rfl-tweaks-fx-overlay" &&
         isElementVisible(c)
       );
@@ -427,7 +428,7 @@
     const w = width || (d === "side" ? (isTruck ? 82 : 76) : (isTruck ? 58 : 52));
     const h = height || (d === "side" ? (isTruck ? 54 : 46) : (isTruck ? 74 : 68));
     ctx.save();
-    ctx.globalCompositeOperation = "multiply";
+    ctx.imageSmoothingEnabled = true;
     ctx.drawImage(img, x - w * 0.5, y - h * 0.5, w, h);
     ctx.restore();
     return true;
@@ -443,38 +444,10 @@
     const w = width || (isSide ? 92 : 76);
     const h = height || (isSide ? 58 : 88);
     ctx.save();
-    ctx.globalCompositeOperation = "multiply";
+    ctx.imageSmoothingEnabled = true;
     ctx.drawImage(img, x - w * 0.5, y - h * 0.5, w, h);
     ctx.restore();
     return true;
-  }
-
-  function renderActiveSectorVehiclesAndBosses(ctx, secId, st, w, h, now) {
-    if (!ctx || !st || isBrawlerActiveScreen()) return;
-    const isSide = st.perspective === "side-scroll";
-
-    if (secId === "detroit") {
-      const lanes = getDetroitLaneCount();
-      const scrollY = ((now * 0.14) % (h + 140)) - 70;
-      const lane0X = getDetroitLaneX(ctx.canvas, 0);
-      const laneLastX = getDetroitLaneX(ctx.canvas, lanes - 1);
-      const laneMidX = getDetroitLaneX(ctx.canvas, Math.floor(lanes / 2));
-
-      if (isSide) {
-        drawOuroborosVehicleFromTweaks(ctx, "car", "side", w * 0.76, h * 0.62, 78, 46);
-        drawOuroborosVehicleFromTweaks(ctx, "truck", "side", w * 0.88, h * 0.44, 86, 56);
-      } else {
-        drawOuroborosVehicleFromTweaks(ctx, "car", "front", lane0X, scrollY, 50, 66);
-        drawOuroborosVehicleFromTweaks(ctx, "truck", "front", laneLastX, ((scrollY + h * 0.48) % (h + 140)) - 70, 58, 74);
-        if (st.bossStageIdx > 0 || st.radarThreatAhead) {
-          drawOuroborosVehicleFromTweaks(ctx, "truck", "rear", laneMidX, 56, 62, 78);
-        }
-      }
-    } else if (secId === "fleet") {
-      const shipY = isSide ? h * 0.36 : 58;
-      const shipX = isSide ? w * 0.78 : w * 0.5;
-      drawChronoLockFromTweaks(ctx, isSide ? "side" : "down", shipX, shipY, isSide ? 96 : 78, isSide ? 60 : 90);
-    }
   }
 
   function injectWalkieLine(text) {
@@ -485,23 +458,11 @@
       if (
         el.children.length === 0 &&
         el.textContent &&
-        el.textContent.indexOf("WALKIE-TALKIE") === -1 &&
-        (el.textContent.indexOf("Marcus Prime") !== -1 ||
-          el.textContent.indexOf("Wakan") !== -1 ||
-          el.textContent.indexOf("Xochitl") !== -1 ||
-          el.textContent.indexOf("Zokito") !== -1 ||
-          el.textContent.indexOf("Amina Zazzau") !== -1 ||
-          el.textContent.indexOf("Symbiote Prime") !== -1 ||
-          el.textContent.indexOf("Nénambi Prime") !== -1 ||
-          el.textContent.indexOf("Volt Cycle") !== -1 ||
-          el.textContent.indexOf("CHRONO-LOCK") !== -1 ||
-          el.textContent.indexOf("Orbital Relay") !== -1 ||
-          el.textContent.indexOf("Star Fleet SOS") !== -1 ||
-          el.textContent.indexOf("GAUNTLET") !== -1 ||
-          el.textContent.indexOf("COMPANION SURGE") !== -1 ||
-          el.textContent.indexOf("MATRIARCH") !== -1 ||
-          el.textContent.indexOf("TRINITY SURGE") !== -1 ||
-          el.textContent.indexOf("KINETIC") !== -1)
+        (el.textContent.indexOf("WALKIE-TALKIE") !== -1 ||
+          el.textContent.indexOf("SOS Relay & Intercom") !== -1 ||
+          el.textContent.indexOf("Marcus Prime (313):") !== -1 ||
+          el.textContent.indexOf("Wakan (Trench):") !== -1 ||
+          el.textContent.indexOf("Amina Zazzau") !== -1)
       ) {
         el.textContent = text;
         break;
@@ -513,7 +474,7 @@
     if (isBrawlerActiveScreen()) return;
     injectWalkieLine(trinityText);
     try {
-      const candidates = document.querySelectorAll("div, p, span, h1, h2, h3, h4, strong, b");
+      const candidates = document.querySelectorAll("div, p, span");
       for (let i = 0; i < candidates.length; i++) {
         const el = candidates[i];
         if (el.children.length === 0 && typeof el.textContent === "string") {
@@ -521,11 +482,8 @@
           if (
             t.indexOf("3-SHIP COMPANION SURGE") !== -1 ||
             t.indexOf("COMPANION SURGE") !== -1 ||
-            t.indexOf("missile barrage") !== -1 ||
             t.indexOf("SOS Relay & Intercom") !== -1 ||
-            t.indexOf("Star Fleet SOS") !== -1 ||
-            t.indexOf("TRINITY") !== -1 ||
-            t.indexOf("MATRIARCH") !== -1
+            t.indexOf("Star Fleet SOS") !== -1
           ) {
             el.textContent = trinityText;
           }
@@ -661,8 +619,7 @@
       syncLiveLapFromDom();
       st.perspective = (st.lapNumber || 1) >= CAMPAIGN_DEPTH.detroit.sideScrollStartLap ? "side-scroll" : "top-down";
     } else if (sec === "fleet") {
-      const cyc = (st.bossStageIdx || 0) + 1;
-      st.perspective = cyc >= CAMPAIGN_DEPTH.fleet.sideScrollStartCycle ? "side-scroll" : "top-down";
+      st.perspective = "top-down";
     } else if (sec === "wakan") {
       st.perspective = "side-scroll";
     }
@@ -1435,7 +1392,6 @@
 
     const now = Date.now();
     const activeSec = state.activeSector || "detroit";
-    const st = getSectorState(activeSec);
     const fleetSt = getSectorState("fleet");
 
     if (activeSec === "detroit") {
@@ -1444,15 +1400,6 @@
       updateDetroitLaneGlide(ctx.canvas);
       checkAndUnstickDetroitCountdown(now);
     }
-
-    renderActiveSectorVehiclesAndBosses(
-      ctx,
-      activeSec,
-      st,
-      ctx.canvas.width || 360,
-      ctx.canvas.height || 260,
-      now
-    );
 
     if (activeSec === "fleet") {
       drawFleetMatriarchSolar(ctx, null, null, now);
@@ -1475,7 +1422,7 @@
       parent.appendChild(overlay);
     }
     overlay.style.cssText =
-      "position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:25;";
+      "position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:24;";
     if (overlay.width !== primaryCanvas.width) overlay.width = primaryCanvas.width;
     if (overlay.height !== primaryCanvas.height) overlay.height = primaryCanvas.height;
     return overlay;
@@ -1709,7 +1656,7 @@
       st.lapNumber = 1;
       st.waveNumber = 1;
       st.zoneIdx = 0;
-      st.perspective = sec === "wakan" ? "side-scroll" : "top-down";
+      st.perspective = "top-down";
       st.bossStageIdx = 0;
       st.bossesCleared = 0;
       st.vehicleRebuiltForNextWave = true;
@@ -1941,7 +1888,7 @@
     } else if (sec === "fleet") {
       const cyc = (st.bossStageIdx || 0) + 1;
       campaigns.state.fleetCycle = cyc;
-      campaigns.state.perspective = cyc >= CAMPAIGN_DEPTH.fleet.sideScrollStartCycle ? "side-scroll" : "top-down";
+      campaigns.state.perspective = "top-down";
     } else if (sec === "wakan") {
       const z = getWakanZoneForWave(st.waveNumber || 1);
       st.zoneIdx = z.zone - 1;
