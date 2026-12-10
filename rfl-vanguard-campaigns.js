@@ -1,13 +1,13 @@
 /**
- * rfl-vanguard-campaigns.js (v2.84 - Removed Magma Weaver from Wakan Trench bosses
- * & sprite preload so no unmapped sub floats in the water or triggers side-brawler)
+ * rfl-vanguard-campaigns.js (v2.85 - Removed Magma Weaver from Wakan Trench bosses
+ * & sprite preload; stripped fallback boxes on non-boss road vehicles for cleaner lanes)
  */
 (function () {
   'use strict';
 
-  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '2.84') return;
+  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '2.85') return;
   window.RFLCampaignsLoaded = true;
-  window.RFLCampaignsVersion = '2.84';
+  window.RFLCampaignsVersion = '2.85';
 
   const REPO_PAGES_BASE = 'https://tprhodes03tr-hub.github.io/Rhodesfamilylegacy/';
 
@@ -35,8 +35,8 @@
   const CONFIG = {
     detroit: {
       totalLaps: 15,
-      topDownCarW: 50,
-      topDownCarH: 74,
+      topDownCarW: 52,
+      topDownCarH: 76,
       streetKillsForBoss: 6
     },
     wakan: {
@@ -423,20 +423,10 @@
   }
 
   function drawSyndicateVehicle(ctx, x, y, w, h, spr, accentColor, isBoss) {
+    if (!isSpriteReady(spr)) return;
     ctx.save();
     ctx.translate(x, y);
-
-    if (isSpriteReady(spr)) {
-      ctx.drawImage(spr, -w * 0.5, -h * 0.5, w, h);
-    } else {
-      ctx.fillStyle = '#111827';
-      ctx.strokeStyle = accentColor;
-      ctx.lineWidth = isBoss ? 2.2 : 1.5;
-      ctx.beginPath();
-      ctx.roundRect(-w * 0.34, -h * 0.44, w * 0.68, h * 0.88, 6);
-      ctx.fill();
-      ctx.stroke();
-    }
+    ctx.drawImage(spr, -w * 0.5, -h * 0.5, w, h);
     ctx.restore();
   }
 
@@ -522,8 +512,8 @@
         ctx,
         mt.x,
         mt.y,
-        Math.round(56 * scale),
-        Math.round(78 * scale),
+        Math.round(58 * scale),
+        Math.round(80 * scale),
         truckSpr,
         mt.isBoss ? '#ef4444' : '#fbbf24',
         Boolean(mt.isBoss)
@@ -821,7 +811,7 @@
   bindCampaignControlsOnce();
 
   window.RFLCampaigns = {
-    version: '2.84',
+    version: '2.85',
     config: CONFIG,
     state,
     updateAndRender,
