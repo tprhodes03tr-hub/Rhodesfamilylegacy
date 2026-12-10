@@ -1,16 +1,13 @@
 /**
- * rfl-vanguard-campaigns.js (v2.70 - Starts Freeway/Bridge stage at Lap 2,
- * deduplicates per-frame fleet beam ticks, guards HUD/modal clicks,
- * enforces Ouroboros car & monster truck sprites in Marcus Prime,
- * enforces oversized Abyssal Syndicate boss subs with HP bars in Wakan Trench,
- * and enforces chronolock-ship-down.png / chronolock-ship-side.png in Star Fleet)
+ * rfl-vanguard-campaigns.js (v2.71 - Self-contained campaign & 3-ship formation
+ * spacing without touching rfl-bridge.js or Games.html)
  */
 (function () {
   'use strict';
 
-  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '2.70') return;
+  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '2.71') return;
   window.RFLCampaignsLoaded = true;
-  window.RFLCampaignsVersion = '2.70';
+  window.RFLCampaignsVersion = '2.71';
 
   const REPO_PAGES_BASE = 'https://tprhodes03tr-hub.github.io/Rhodesfamilylegacy/';
   const BOSS_ROSTER = ['Chrono Lock', 'Apex Volt', 'Magma Weaver', 'Prism Ghost'];
@@ -52,12 +49,12 @@
   ];
 
   const TIER_UNDERGLOW = {
-    1: { core: 'rgba(125, 211, 252, 0.30)', ring: '#7dd3fc', label: 'ICE CYAN' },
-    2: { core: 'rgba(59, 130, 246, 0.34)', ring: '#3b82f6', label: 'COBALT GRID' },
-    3: { core: 'rgba(168, 85, 247, 0.38)', ring: '#c084fc', label: 'BIO-VIOLET' },
-    4: { core: 'rgba(16, 185, 129, 0.40)', ring: '#34d399', label: 'MARROW EMERALD' },
-    5: { core: 'rgba(245, 158, 11, 0.42)', ring: '#fbbf24', label: 'SOLAR AMBER' },
-    6: { core: 'rgba(253, 224, 71, 0.48)', ring: '#fde047', label: 'LIVING NEXUS' }
+    1: { core: 'rgba(125, 211, 252, 0.16)', ring: '#7dd3fc', label: 'ICE CYAN' },
+    2: { core: 'rgba(59, 130, 246, 0.18)', ring: '#3b82f6', label: 'COBALT GRID' },
+    3: { core: 'rgba(168, 85, 247, 0.18)', ring: '#c084fc', label: 'BIO-VIOLET' },
+    4: { core: 'rgba(16, 185, 129, 0.20)', ring: '#34d399', label: 'MARROW EMERALD' },
+    5: { core: 'rgba(245, 158, 11, 0.22)', ring: '#fbbf24', label: 'SOLAR AMBER' },
+    6: { core: 'rgba(253, 224, 71, 0.25)', ring: '#fde047', label: 'LIVING NEXUS' }
   };
 
   const CONFIG = {
@@ -93,7 +90,9 @@
     },
     fleet: {
       totalCycles: 5,
-      sideScrollLanes: [0.24, 0.42, 0.60, 0.78],
+      sideScrollLanes: [0.22, 0.42, 0.62, 0.80],
+      topDownWingSpreadRatio: 0.25,
+      sideScrollWingOffsetPx: 58,
       beamBaseDmg: 340,
       beamSurgeDmg: 680,
       chronolockMultiplier: 2.35,
@@ -266,7 +265,7 @@
       active: false,
       hp: 2400,
       maxHp: 2400,
-      xRatio: 0.76,
+      xRatio: 0.77,
       yRatio: 0.46,
       phase: 0,
       lastBoltAt: 0,
@@ -1095,8 +1094,8 @@
       state.chronoBoss.active = true;
       state.chronoBoss.maxHp = CONFIG.fleet.chronolockMaxHp;
       state.chronoBoss.hp = CONFIG.fleet.chronolockMaxHp;
-      state.chronoBoss.xRatio = 0.76;
-      state.chronoBoss.yRatio = 0.46;
+      state.chronoBoss.xRatio = 0.77;
+      state.chronoBoss.yRatio = state.fleetSideLaneYRatio;
       state.chronoBoss.bolts = [];
       announceWalkieDispatch("Amina Zazzau (Orbit): 'Transwarp spooling up—punching through the portal into Chrono-Lock's side-scroll sector!'");
     } else {
@@ -2012,7 +2011,6 @@
     const isTurbo = now < state.turboUntil;
     state.roadScrollPx = (state.roadScrollPx + (isTurbo ? 12 : 5)) % 256;
 
-    // Lap 2+ starts the Freeway/Bridge stage
     const isFreewayCh2 = Boolean(opts && opts.freewayChapter2) || isFreewayChapter2Active();
     if (isFreewayCh2 && !state.freewayEnteredAt) {
       state.freewayEnteredAt = now;
@@ -2196,9 +2194,7 @@
     ctx.restore();
   }
 
-  function renderWakanFlankingSubs() {
-    // Intentionally empty to prevent duplicate mini-subs behind Wakan's sub
-  }
+  function renderWakanFlankingSubs() {}
 
   function equalizeWakanHullPressure(reasonLabel) {
     const now = Date.now();
@@ -2404,13 +2400,16 @@
   function renderWingmanAerialTriad(ctx, width, height, shipX, shipY, targetX, targetY, now) {
     const wa = state.wingmanAerial;
     const isSideScroll = state.perspective === 'side-scroll';
-    const wingSize = 54;
+    const wingSize = 52;
 
     if (!wa.active) {
-      const ax = isSideScroll ? shipX - 18 : shipX - width * 0.16;
-      const ay = isSideScroll ? Math.max(30, shipY - 40) : shipY + 6;
-      const zx = isSideScroll ? shipX - 18 : shipX + width * 0.16;
-      const zy = isSideScroll ? Math.min(height - 30, shipY + 40) : shipY + 6;
+      const topDownSpread = Math.min(width * CONFIG.fleet.topDownWingSpreadRatio, width * 0.34);
+      const sideVertOffset = Math.min(CONFIG.fleet.sideScrollWingOffsetPx, height * 0.26);
+
+      const ax = isSideScroll ? Math.max(30, shipX - 28) : Math.max(32, shipX - topDownSpread);
+      const ay = isSideScroll ? Math.max(32, shipY - sideVertOffset) : shipY + 14;
+      const zx = isSideScroll ? Math.max(30, shipX - 28) : Math.min(width - 32, shipX + topDownSpread);
+      const zy = isSideScroll ? Math.min(height - 32, shipY + sideVertOffset) : shipY + 14;
       const baseAng = isSideScroll ? 0 : -Math.PI * 0.5;
       drawWingmanCraft(ctx, ax, ay, baseAng, wingSize, 'vanguardShip');
       drawWingmanCraft(ctx, zx, zy, baseAng, wingSize, 'vanguardShip');
@@ -2430,7 +2429,7 @@
 
     if (mIdx === 0) {
       const arcX = shipX + Math.sin(t * Math.PI) * (width * 0.44);
-      const crossOffset = Math.cos(t * Math.PI) * 62;
+      const crossOffset = Math.cos(t * Math.PI) * 72;
       ax = arcX;
       ay = Math.max(26, Math.min(height - 26, shipY - crossOffset));
       zx = arcX;
@@ -2448,7 +2447,7 @@
     } else if (mIdx === 1) {
       const surgeX = shipX + Math.sin(t * Math.PI) * (width * 0.38);
       const spinAngle = t * Math.PI * 4;
-      const radiusY = Math.sin(t * Math.PI) * 56;
+      const radiusY = Math.sin(t * Math.PI) * 64;
       ax = surgeX;
       ay = Math.max(26, Math.min(height - 26, shipY + Math.sin(spinAngle) * radiusY));
       zx = surgeX;
@@ -2463,17 +2462,17 @@
       }
     } else {
       ax = shipX + t * (width * 0.54);
-      ay = Math.max(24, shipY - Math.sin(t * Math.PI) * (height * 0.36));
+      ay = Math.max(24, shipY - Math.sin(t * Math.PI) * (height * 0.38));
       aAng = Math.atan2(targetY - ay, targetX - ax);
 
       if (t < 0.48) {
         zx = shipX + (t / 0.48) * (width * 0.92);
-        zy = Math.min(height - 26, shipY + 38);
+        zy = Math.min(height - 26, shipY + 46);
         zAng = 0;
       } else {
         const backT = (t - 0.48) / 0.52;
-        zx = 14 + backT * (shipX - 24);
-        zy = Math.min(height - 26, shipY + 34);
+        zx = 14 + backT * (shipX - 28);
+        zy = Math.min(height - 26, shipY + 42);
         zAng = Math.atan2(targetY - zy, targetX - zx);
       }
 
@@ -2692,7 +2691,7 @@
     });
     ctx.setLineDash([]);
 
-    const shipX = Math.max(44, width * 0.19);
+    const shipX = Math.max(58, width * 0.23);
     const shipY = height * state.fleetSideLaneYRatio;
     const shipSpr = state.sprites.vanguardShip;
     if (isSpriteReady(shipSpr)) {
@@ -2704,10 +2703,17 @@
     }
 
     const cb = state.chronoBoss;
+    if (state.fleetSideScrollForced && (!cb.active || cb.hp <= 0)) {
+      cb.active = true;
+      cb.maxHp = CONFIG.fleet.chronolockMaxHp;
+      cb.hp = CONFIG.fleet.chronolockMaxHp;
+    }
+
     const sideSpr = state.sprites.chronolockShipSide;
     if (cb.active && cb.hp > 0 && isSpriteReady(sideSpr)) {
-      cb.phase += 0.026;
-      cb.yRatio = 0.48 + Math.sin(cb.phase) * 0.14;
+      cb.phase += 0.022;
+      cb.xRatio = 0.77;
+      cb.yRatio = Math.max(0.24, Math.min(0.76, state.fleetSideLaneYRatio + Math.sin(cb.phase) * 0.12));
       const bx = width * cb.xRatio;
       const by = height * cb.yRatio;
       const shipW = 132;
@@ -2905,7 +2911,6 @@
 
   function renderUnitedBloodlineBeam(ctx, shipPositions, width, height, now) {
     const ts = now || Date.now();
-    // Deduplicate if both frame render and fallback pulse fire within the same 16ms tick
     const alreadyRenderedThisTick = Math.abs(ts - state.lastFleetRenderTs) < 12;
     const dt = state.lastFleetFrameAt ? Math.max(0, Math.min(120, ts - state.lastFleetFrameAt)) : 16.67;
     if (!alreadyRenderedThisTick) {
@@ -2926,7 +2931,7 @@
 
     const midShip = Array.isArray(shipPositions) && shipPositions.length >= 2 ? shipPositions[1] : null;
     const originX = isSideScroll
-      ? Math.max(54, w * 0.19 + 26)
+      ? Math.max(66, w * 0.23 + 26)
       : Math.max(28, Math.min(w - 28, (midShip && typeof midShip.x === 'number' ? midShip.x : (w * 0.50 + state.fleetBankOffsetPx))));
     const originY = isSideScroll
       ? h * state.fleetSideLaneYRatio
@@ -2945,15 +2950,17 @@
     }
 
     if (isSideScroll) {
-      renderWingmanAerialTriad(ctx, w, h, Math.max(44, w * 0.19), originY, targetX, targetY, ts);
+      renderWingmanAerialTriad(ctx, w, h, Math.max(58, w * 0.23), originY, targetX, targetY, ts);
     }
 
     const fleetGlow = TIER_UNDERGLOW[getSectorTier('fleet')] || TIER_UNDERGLOW[1];
     ctx.save();
-    ctx.fillStyle = fleetGlow.core;
+    ctx.strokeStyle = fleetGlow.ring;
+    ctx.globalAlpha = 0.28;
+    ctx.lineWidth = 1.6;
     ctx.beginPath();
-    ctx.arc(originX, originY + 4, 28, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.arc(originX - (isSideScroll ? 12 : 0), originY + (isSideScroll ? 0 : 10), 22, 0, Math.PI * 2);
+    ctx.stroke();
     ctx.restore();
 
     if (!alreadyRenderedThisTick) {
@@ -3236,7 +3243,7 @@
   installFleetRenderPulseOnce();
 
   window.RFLCampaigns = {
-    version: '2.70',
+    version: '2.71',
     config: CONFIG,
     state,
     updateAndRender,
