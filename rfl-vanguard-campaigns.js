@@ -1,13 +1,13 @@
 /**
- * rfl-vanguard-campaigns.js (v2.80 - Stripped Fleet Trinity Surge beam/defeat popups,
- * bulked-up 196x84 Wakan boss sub, clean Wakan boss mask & top-down 313 Syndicate vehicles)
+ * rfl-vanguard-campaigns.js (v2.81 - Cleaned Detroit vehicle rendering without card boxes,
+ * removed Wakan rectangular backdrop patch, added shockwave/volley damage & clean sector resets)
  */
 (function () {
   'use strict';
 
-  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '2.80') return;
+  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '2.81') return;
   window.RFLCampaignsLoaded = true;
-  window.RFLCampaignsVersion = '2.80';
+  window.RFLCampaignsVersion = '2.81';
 
   const REPO_PAGES_BASE = 'https://tprhodes03tr-hub.github.io/Rhodesfamilylegacy/';
 
@@ -44,8 +44,8 @@
   const CONFIG = {
     detroit: {
       totalLaps: 15,
-      topDownCarW: 48,
-      topDownCarH: 72,
+      topDownCarW: 50,
+      topDownCarH: 74,
       streetKillsForBoss: 6
     },
     wakan: {
@@ -118,7 +118,7 @@
     const prefix = (window.RFLBridge && typeof window.RFLBridge.getRootPrefix === 'function')
       ? window.RFLBridge.getRootPrefix()
       : './';
-    return Array.from(new Set(['./' + fileName, prefix + fileName, REPO_PAGES_BASE + fileName]));
+    return Array.from(new Set([prefix + fileName, './' + fileName, '../' + fileName, REPO_PAGES_BASE + fileName]));
   }
 
   function loadSprite(key, primaryFile, fallbackFile) {
@@ -127,6 +127,7 @@
     if (fallbackFile) candidates.push.apply(candidates, getSpriteCandidates(fallbackFile));
 
     const img = new Image();
+    img.crossOrigin = 'anonymous';
     let idx = 0;
     img.onload = function () {
       img._rflReady = true;
@@ -219,13 +220,78 @@
     } catch (_) {}
   }
 
+  function activateKineticDome(durationMs) {
+    const now = Date.now();
+    state.domeUntil = Math.max(state.domeUntil, now + (typeof durationMs === 'number' ? durationMs : 4500));
+
+    if (state.activeSector === 'detroit') {
+      for (let d = state.droids.length - 1; d >= 0; d--) {
+        state.droids.splice(d, 1);
+        state.detroitStreetKills += 1;
+      }
+      for (let t = state.monsterTrucks.length - 1; t >= 0; t--) {
+        const mt = state.monsterTrucks[t];
+        mt.hp = (mt.hp || 2) - 2;
+        if (mt.hp <= 0) {
+          state.monsterTrucks.splice(t, 1);
+          state.detroitStreetKills += 1;
+          awardPoints(150, 8);
+        }
+      }
+    }
+  }
+
+  function fireKineticMissilesAndProjectiles(px, py, w, h) {
+    const x1 = typeof px === 'number' ? px : (w || 360) * 0.5;
+    const y1 = typeof py === 'number' ? py : (h || 260) * 0.72;
+
+    if (state.activeSector === 'detroit') {
+      state.beams.push({ x1, y1, x2: x1, y2: 12, color: '#38bdf8', width: 2.5, life: 1 });
+      for (let d = state.droids.length - 1; d >= 0; d--) {
+        const dr = state.droids[d];
+        if (Math.abs(dr.x - x1) < 42) {
+          state.droids.splice(d, 1);
+          state.detroitStreetKills += 1;
+          awardPoints(100, 5);
+          addPopup(dr.x, dr.y - 10, '+100', '#38bdf8');
+        }
+      }
+      for (let t = state.monsterTrucks.length - 1; t >= 0; t--) {
+        const mt = state.monsterTrucks[t];
+        if (Math.abs(mt.x - x1) < 48) {
+          mt.hp = (mt.hp || 2) - 1;
+          addPopup(mt.x, mt.y - 12, 'HIT', '#fde047');
+          if (mt.hp <= 0) {
+            state.monsterTrucks.splice(t, 1);
+            state.detroitStreetKills += 1;
+            awardPoints(180, 10);
+          }
+        }
+      }
+    } else if (state.activeSector === 'wakan') {
+      state.beams.push({ x1, y1, x2: (w || 360) * 0.78, y2: (h || 260) * 0.36, color: '#2dd4bf', width: 2.4, life: 1 });
+      for (let i = state.wakanDroids.length - 1; i >= 0; i--) {
+        state.wakanDroids.splice(i, 1);
+        awardPoints(90, 5);
+        break;
+      }
+      if (state.wakanBossUnlocked && state.wakanBossHp > 0) {
+        state.wakanBossHp = Math.max(0, state.wakanBossHp - 140);
+        if (state.wakanBossHp === 0) {
+          awardPoints(400, 20);
+          addPopup((w || 360) * 0.72, (h || 260) * 0.3, 'BOSS DOWN +400', '#fde047');
+        }
+      }
+    }
+  }
+
   function updateAndDrawSectorOrbs(ctx, sectorKey, width, height, anchorX, anchorY, isTurbo, now) {
     if (state.activeSector !== sectorKey) return;
 
     const pool = state.sectorOrbs[sectorKey] || (state.sectorOrbs[sectorKey] = []);
     const lastSpawn = state.lastOrbSpawnAt[sectorKey] || 0;
 
-    if (now - lastSpawn > 1900 && pool.length < 3) {
+    if (now - lastSpawn > 2100 && pool.length < 3) {
       state.lastOrbSpawnAt[sectorKey] = now;
       const kind = Math.random() < 0.72 ? 'gold' : 'turbo';
 
@@ -327,23 +393,27 @@
     ctx.restore();
   }
 
-  function drawSyndicateVehicleCard(ctx, x, y, w, h, spr, accentColor, isBoss) {
+  function drawSyndicateVehicle(ctx, x, y, w, h, spr, accentColor, isBoss) {
     ctx.save();
     ctx.translate(x, y);
 
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
-    ctx.strokeStyle = accentColor;
-    ctx.lineWidth = isBoss ? 2.2 : 1.5;
-    ctx.beginPath();
-    ctx.roundRect(-w * 0.52, -h * 0.52, w * 1.04, h * 1.04, 8);
-    ctx.fill();
-    ctx.stroke();
-
     if (isSpriteReady(spr)) {
-      ctx.drawImage(spr, -w * 0.46, -h * 0.46, w * 0.92, h * 0.92);
+      ctx.drawImage(spr, -w * 0.5, -h * 0.5, w, h);
     } else {
-      ctx.fillStyle = accentColor;
-      ctx.fillRect(-w * 0.28, -h * 0.34, w * 0.56, h * 0.68);
+      ctx.fillStyle = '#111827';
+      ctx.strokeStyle = accentColor;
+      ctx.lineWidth = isBoss ? 2.2 : 1.5;
+      ctx.beginPath();
+      ctx.roundRect(-w * 0.34, -h * 0.44, w * 0.68, h * 0.88, 6);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    if (isBoss) {
+      ctx.strokeStyle = accentColor;
+      ctx.lineWidth = 1.4;
+      ctx.globalAlpha = 0.65;
+      ctx.strokeRect(-w * 0.48, -h * 0.48, w * 0.96, h * 0.96);
     }
     ctx.restore();
   }
@@ -355,7 +425,7 @@
       state.detroitBossActive = true;
       state.monsterTrucks.push({
         x: width * 0.50,
-        y: 28,
+        y: 34,
         vx: 0,
         vy: 1.0,
         facing: 'front',
@@ -366,7 +436,7 @@
     }
 
     const activeEnemies = state.droids.length + state.monsterTrucks.length;
-    if (now - state.lastHazardSpawnAt > 1850 && activeEnemies < 4) {
+    if (now - state.lastHazardSpawnAt > 1950 && activeEnemies < 3) {
       state.lastHazardSpawnAt = now;
       const colRatio = laneCols[Math.floor(Math.random() * laneCols.length)];
       const spawnOncoming = Math.random() < 0.55;
@@ -375,7 +445,7 @@
       if (Math.random() < 0.45) {
         state.monsterTrucks.push({
           x: width * colRatio,
-          y: spawnOncoming ? 22 : height - 22,
+          y: spawnOncoming ? 24 : height - 24,
           vx: 0,
           vy: spawnOncoming ? 2.0 : -1.4,
           facing: facing,
@@ -385,9 +455,9 @@
       } else {
         state.droids.push({
           x: width * colRatio,
-          y: spawnOncoming ? 22 : height - 22,
+          y: spawnOncoming ? 24 : height - 24,
           vx: 0,
-          vy: spawnOncoming ? 2.5 : -1.7,
+          vy: spawnOncoming ? 2.4 : -1.7,
           facing: facing
         });
       }
@@ -406,7 +476,7 @@
       const mt = state.monsterTrucks[t];
       mt.x += mt.vx;
       mt.y += mt.vy;
-      if (mt.isBoss && mt.y > height * 0.26) {
+      if (mt.isBoss && mt.y > height * 0.24) {
         mt.vy = 0;
         mt.x += Math.sin(now * 0.002) * 1.2;
       }
@@ -420,18 +490,18 @@
     ctx.save();
     state.droids.forEach(function (dr) {
       const carSpr = dr.facing === 'front' ? state.sprites.ouroborosCarFront : state.sprites.ouroborosCarRear;
-      drawSyndicateVehicleCard(ctx, dr.x, dr.y, CONFIG.detroit.topDownCarW, CONFIG.detroit.topDownCarH, carSpr, '#f97316', false);
+      drawSyndicateVehicle(ctx, dr.x, dr.y, CONFIG.detroit.topDownCarW, CONFIG.detroit.topDownCarH, carSpr, '#f97316', false);
     });
 
     state.monsterTrucks.forEach(function (mt) {
       const truckSpr = mt.facing === 'front' ? state.sprites.ouroborosTruckFront : state.sprites.ouroborosTruckRear;
-      const scale = mt.isBoss ? 1.18 : 1.0;
-      drawSyndicateVehicleCard(
+      const scale = mt.isBoss ? 1.16 : 1.0;
+      drawSyndicateVehicle(
         ctx,
         mt.x,
         mt.y,
-        Math.round(54 * scale),
-        Math.round(76 * scale),
+        Math.round(56 * scale),
+        Math.round(78 * scale),
         truckSpr,
         mt.isBoss ? '#ef4444' : '#fbbf24',
         Boolean(mt.isBoss)
@@ -476,12 +546,6 @@
     const trimColor = boss.trim || '#c084fc';
 
     ctx.save();
-
-    ctx.fillStyle = '#041322';
-    ctx.beginPath();
-    ctx.roundRect(width * 0.44, Math.max(22, height * 0.12), width * 0.54, height * 0.52, 14);
-    ctx.fill();
-
     ctx.translate(x, y + bob);
 
     ctx.strokeStyle = trimColor;
@@ -682,12 +746,14 @@
   bindCampaignControlsOnce();
 
   window.RFLCampaigns = {
-    version: '2.80',
+    version: '2.81',
     config: CONFIG,
     state,
     updateAndRender,
     renderUnitedBloodlineBeam,
     preloadCampaignSprites,
+    activateKineticDome,
+    fireKineticMissilesAndProjectiles,
     setSector: function (sector) {
       state.activeSector = sector;
       state.perspective = 'top-down';
@@ -698,6 +764,7 @@
       state.monsterTrucks = [];
       state.wakanDroids = [];
       state.wakanBossUnlocked = false;
+      state.lastAnnouncedWakanWave = 0;
       state.detroitStreetKills = 0;
       state.detroitBossActive = false;
       state.beams = [];
