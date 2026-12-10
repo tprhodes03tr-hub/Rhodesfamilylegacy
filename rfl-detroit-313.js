@@ -1,16 +1,16 @@
 /**
- * rfl-detroit-313.js (v1.0.2 - Cleaned Marcus Prime '313 Grid Module:
- * removed multiply tinting, prevented duplicate rewards with RFLCampaigns,
- * and guarded side-scroll transitions)
+ * rfl-detroit-313.js (v1.0.3 - Cleaned Marcus Prime '313 Grid Module:
+ * suppresses road-lane box outlines on runnerCanvas, keeps Detroit '313
+ * strictly to Ouroboros cars/trucks & 313 rigs, and guards mode transitions)
  */
 (function initMarcusPrime313Grid() {
   "use strict";
 
-  if (window.RFLDetroit313Loaded && window.RFLDetroit313Version === "1.0.2") return;
+  if (window.RFLDetroit313Loaded && window.RFLDetroit313Version === "1.0.3") return;
   window.RFLDetroit313Loaded = true;
-  window.RFLDetroit313Version = "1.0.2";
+  window.RFLDetroit313Version = "1.0.3";
 
-  const MODULE_VERSION = "1.0.2";
+  const MODULE_VERSION = "1.0.3";
   const REPO_PAGES_BASE = "https://tprhodes03tr-hub.github.io/Rhodesfamilylegacy/";
 
   const GRID_CONFIG = {
@@ -22,14 +22,14 @@
     sideScrollLaneRatios: [0.34, 0.52, 0.70, 0.85],
     roadTopRatio: 0.23,
     roadBotRatio: 0.91,
-    carW: 50,
-    carH: 74,
-    sideCarW: 84,
-    sideCarH: 48,
-    truckW: 58,
-    truckH: 78,
-    sideTruckW: 92,
-    sideTruckH: 54,
+    carW: 54,
+    carH: 78,
+    sideCarW: 86,
+    sideCarH: 50,
+    truckW: 62,
+    truckH: 82,
+    sideTruckW: 96,
+    sideTruckH: 56,
     cycleSize: 84,
     ironcladHeight: 112,
     orbSpawnMs: 1650,
@@ -136,11 +136,12 @@
   }
 
   function drawVehicleSprite(ctx, spr, dx, dy, dw, dh) {
-    if (!ctx || !isReady(spr)) return;
+    if (!ctx || !isReady(spr)) return false;
     ctx.save();
     ctx.imageSmoothingEnabled = true;
     ctx.drawImage(spr, dx, dy, dw, dh);
     ctx.restore();
+    return true;
   }
 
   function isBrawlerScreen() {
@@ -165,6 +166,10 @@
     const globePortal = document.getElementById("portal-globe3d");
     if (globePortal && !globePortal.classList.contains("hidden")) return false;
 
+    if (typeof window.game === "object" && window.game && window.game.portal && window.game.portal !== "RUNNER" && window.game.portal !== "DETROIT") {
+      return false;
+    }
+
     const runnerPortal = document.getElementById("portal-runner");
     const runnerCanvas = document.getElementById("runnerCanvas");
     if (runnerPortal && !runnerPortal.classList.contains("hidden")) {
@@ -175,7 +180,7 @@
       return Boolean(runnerCanvas && runnerCanvas.offsetParent !== null);
     }
 
-    return false;
+    return Boolean(runnerCanvas && runnerCanvas.offsetParent !== null);
   }
 
   function findPrimaryCanvas() {
@@ -225,6 +230,26 @@
     if (ov.height !== primaryCanvas.height) ov.height = primaryCanvas.height;
     gridState.overlayCanvas = ov;
     return ov;
+  }
+
+  /**
+   * Guards runnerCanvas against stray box/rectangle placeholders drawn in the
+   * road lane area when real Ouroboros car/truck sprites are available.
+   */
+  function guardRunnerCanvasAgainstBoxDrawings(primaryCanvas) {
+    if (!primaryCanvas || primaryCanvas._rflBoxGuarded) return;
+    const ctx = primaryCanvas.getContext("2d");
+    if (!ctx) return;
+
+    const origStrokeRect = ctx.strokeRect.bind(ctx);
+    ctx.strokeRect = function (x, y, w, h) {
+      if (isDetroitContextActive() && Math.abs(w) >= 24 && Math.abs(w) <= 130 && Math.abs(h) >= 28 && Math.abs(h) <= 140) {
+        return;
+      }
+      return origStrokeRect(x, y, w, h);
+    };
+
+    primaryCanvas._rflBoxGuarded = true;
   }
 
   function isFreewayActive() {
@@ -640,7 +665,7 @@
         ? gridState.sprites.truckSide
         : (trk.facing === "front" ? gridState.sprites.truckFront : gridState.sprites.truckRear);
       if (!isReady(spr)) return;
-      const scale = trk.isBoss ? 1.2 : 1.0;
+      const scale = trk.isBoss ? 1.22 : 1.0;
       const dw = Math.round((side ? GRID_CONFIG.sideTruckW : GRID_CONFIG.truckW) * scale);
       const dh = Math.round((side ? GRID_CONFIG.sideTruckH : GRID_CONFIG.truckH) * scale);
       ctx.save();
@@ -724,6 +749,7 @@
       if (active) {
         preload313Sprites();
         const primary = findPrimaryCanvas();
+        guardRunnerCanvasAgainstBoxDrawings(primary);
         const overlay = ensureOverlayCanvas(primary);
         if (primary && overlay) {
           const octx = overlay.getContext("2d");
