@@ -1,15 +1,22 @@
 /**
- * rfl-vanguard-campaigns.js (v2.85 - Removed Magma Weaver from Wakan Trench bosses
- * & sprite preload; stripped fallback boxes on non-boss road vehicles for cleaner lanes)
+ * rfl-vanguard-campaigns.js (v2.87 - Wired exact uploaded filenames:
+ * Screenshot_20261210_125859_Chrome.png, Screenshot_20261209_224635_Chrome.png,
+ * and 1796936787369.png into Detroit '313 Grid)
  */
 (function () {
   'use strict';
 
-  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '2.85') return;
+  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '2.87') return;
   window.RFLCampaignsLoaded = true;
-  window.RFLCampaignsVersion = '2.85';
+  window.RFLCampaignsVersion = '2.87';
 
   const REPO_PAGES_BASE = 'https://tprhodes03tr-hub.github.io/Rhodesfamilylegacy/';
+
+  const UPLOADED_DETROIT_FILES = {
+    slot1: 'Screenshot_20261210_125859_Chrome.png',
+    slot2: 'Screenshot_20261209_224635_Chrome.png',
+    slot3: '1796936787369.png'
+  };
 
   const WAKAN_BOSS_ROSTER = [
     {
@@ -139,6 +146,10 @@
   }
 
   function preloadCampaignSprites() {
+    loadSprite('uploadedVehicle1', UPLOADED_DETROIT_FILES.slot1);
+    loadSprite('uploadedVehicle2', UPLOADED_DETROIT_FILES.slot2);
+    loadSprite('uploadedVehicle3', UPLOADED_DETROIT_FILES.slot3);
+
     loadSprite('ouroborosCarRear', 'ouroboros-car-rear.png');
     loadSprite('ouroborosCarFront', 'ouroboros-car-front.png');
     loadSprite('ouroborosTruckRear', 'ouroboros-truck-rear.png');
@@ -155,6 +166,22 @@
 
   function isSpriteReady(spr) {
     return Boolean(spr && spr.complete && spr.naturalWidth > 0 && !spr._rflFailed);
+  }
+
+  function pickDetroitUploadedSprite(kind, facing, isBoss) {
+    if (isBoss) {
+      return [state.sprites.uploadedVehicle3, state.sprites.uploadedVehicle2, state.sprites.uploadedVehicle1].find(isSpriteReady) || null;
+    }
+    if (kind === 'truck') {
+      return (facing === 'front'
+        ? [state.sprites.uploadedVehicle2, state.sprites.uploadedVehicle3, state.sprites.uploadedVehicle1]
+        : [state.sprites.uploadedVehicle3, state.sprites.uploadedVehicle2, state.sprites.uploadedVehicle1]
+      ).find(isSpriteReady) || null;
+    }
+    return (facing === 'front'
+      ? [state.sprites.uploadedVehicle1, state.sprites.uploadedVehicle2, state.sprites.uploadedVehicle3]
+      : [state.sprites.uploadedVehicle2, state.sprites.uploadedVehicle1, state.sprites.uploadedVehicle3]
+    ).find(isSpriteReady) || null;
   }
 
   function inferSectorFromCanvas(ctx, opts) {
@@ -422,7 +449,7 @@
     ctx.restore();
   }
 
-  function drawSyndicateVehicle(ctx, x, y, w, h, spr, accentColor, isBoss) {
+  function drawSyndicateVehicle(ctx, x, y, w, h, spr) {
     if (!isSpriteReady(spr)) return;
     ctx.save();
     ctx.translate(x, y);
@@ -501,12 +528,14 @@
   function drawRoadHazards(ctx) {
     ctx.save();
     state.droids.forEach(function (dr) {
-      const carSpr = dr.facing === 'front' ? state.sprites.ouroborosCarFront : state.sprites.ouroborosCarRear;
-      drawSyndicateVehicle(ctx, dr.x, dr.y, CONFIG.detroit.topDownCarW, CONFIG.detroit.topDownCarH, carSpr, '#f97316', false);
+      const upSpr = pickDetroitUploadedSprite('car', dr.facing, false);
+      const carSpr = upSpr || (dr.facing === 'front' ? state.sprites.ouroborosCarFront : state.sprites.ouroborosCarRear);
+      drawSyndicateVehicle(ctx, dr.x, dr.y, CONFIG.detroit.topDownCarW, CONFIG.detroit.topDownCarH, carSpr);
     });
 
     state.monsterTrucks.forEach(function (mt) {
-      const truckSpr = mt.facing === 'front' ? state.sprites.ouroborosTruckFront : state.sprites.ouroborosTruckRear;
+      const upSpr = pickDetroitUploadedSprite('truck', mt.facing, Boolean(mt.isBoss));
+      const truckSpr = upSpr || (mt.facing === 'front' ? state.sprites.ouroborosTruckFront : state.sprites.ouroborosTruckRear);
       const scale = mt.isBoss ? 1.16 : 1.0;
       drawSyndicateVehicle(
         ctx,
@@ -514,9 +543,7 @@
         mt.y,
         Math.round(58 * scale),
         Math.round(80 * scale),
-        truckSpr,
-        mt.isBoss ? '#ef4444' : '#fbbf24',
-        Boolean(mt.isBoss)
+        truckSpr
       );
     });
     ctx.restore();
@@ -811,7 +838,7 @@
   bindCampaignControlsOnce();
 
   window.RFLCampaigns = {
-    version: '2.85',
+    version: '2.87',
     config: CONFIG,
     state,
     updateAndRender,
