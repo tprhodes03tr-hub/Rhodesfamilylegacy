@@ -1,15 +1,16 @@
 /**
- * rfl-detroit-313.js (v1.0.1 - Standalone Marcus Prime '313 Grid Module
- * for Command Deck & Vanguard Campaign without touching Games.html)
+ * rfl-detroit-313.js (v1.0.2 - Cleaned Marcus Prime '313 Grid Module:
+ * removed multiply tinting, prevented duplicate rewards with RFLCampaigns,
+ * and guarded side-scroll transitions)
  */
 (function initMarcusPrime313Grid() {
   "use strict";
 
-  if (window.RFLDetroit313Loaded && window.RFLDetroit313Version === "1.0.1") return;
+  if (window.RFLDetroit313Loaded && window.RFLDetroit313Version === "1.0.2") return;
   window.RFLDetroit313Loaded = true;
-  window.RFLDetroit313Version = "1.0.1";
+  window.RFLDetroit313Version = "1.0.2";
 
-  const MODULE_VERSION = "1.0.1";
+  const MODULE_VERSION = "1.0.2";
   const REPO_PAGES_BASE = "https://tprhodes03tr-hub.github.io/Rhodesfamilylegacy/";
 
   const GRID_CONFIG = {
@@ -31,8 +32,8 @@
     sideTruckH: 54,
     cycleSize: 84,
     ironcladHeight: 112,
-    orbSpawnMs: 1550,
-    hazardSpawnMs: 1750,
+    orbSpawnMs: 1650,
+    hazardSpawnMs: 1850,
     villainAttackMs: 2050,
     streetKillsForBoss: 6
   };
@@ -134,10 +135,10 @@
     return Boolean(spr && spr.complete && spr.naturalWidth > 0 && !spr._rflFailed);
   }
 
-  function drawWhiteBacked(ctx, spr, dx, dy, dw, dh) {
+  function drawVehicleSprite(ctx, spr, dx, dy, dw, dh) {
     if (!ctx || !isReady(spr)) return;
     ctx.save();
-    ctx.globalCompositeOperation = "multiply";
+    ctx.imageSmoothingEnabled = true;
     ctx.drawImage(spr, dx, dy, dw, dh);
     ctx.restore();
   }
@@ -231,7 +232,7 @@
   }
 
   function isSideScrollActive() {
-    return gridState.sideScrollForced || gridState.lap >= GRID_CONFIG.sideScrollStartLap;
+    return Boolean(gridState.sideScrollForced);
   }
 
   function getLaneCount() {
@@ -347,9 +348,6 @@
     if (window.RFLBridge && typeof window.RFLBridge.triggerShield === "function") {
       window.RFLBridge.triggerShield(durationMs || 5200);
     }
-    if (window.RFLCampaigns && typeof window.RFLCampaigns.activateKineticDome === "function") {
-      window.RFLCampaigns.activateKineticDome(durationMs || 5200);
-    }
     const c = findPrimaryCanvas();
     const px = gridState.smoothCarX !== null ? gridState.smoothCarX : ((c && c.width) || 360) * 0.5;
     const py = ((c && c.height) || 260) * 0.74;
@@ -376,10 +374,6 @@
       vy: side ? 0 : -7.5,
       color: "#fde047"
     });
-
-    if (window.RFLCampaigns && typeof window.RFLCampaigns.fireKineticMissilesAndProjectiles === "function") {
-      window.RFLCampaigns.fireKineticMissilesAndProjectiles(ox, oy, w, h);
-    }
   }
 
   function collectOrb(orbKey) {
@@ -398,6 +392,7 @@
     const side = isSideScrollActive();
     const freeway = isFreewayActive();
     const isTurbo = now < gridState.turboUntil;
+    const campaignsActive = Boolean(window.RFLCampaigns && window.RFLCampaigns.state && window.RFLCampaigns.state.enabled);
 
     if (!gridState.lastMileTickAt) gridState.lastMileTickAt = now;
     const dtSec = Math.min(0.25, Math.max(0, (now - gridState.lastMileTickAt) / 1000));
@@ -506,7 +501,7 @@
       }
       if (Math.hypot(orb.x - px, orb.y - py) <= orb.r + 24) {
         const spec = ORB_SPECS[orb.key] || ORB_SPECS.yellow;
-        collectOrb(orb.key);
+        if (!campaignsActive) collectOrb(orb.key);
         addSparks(orb.x, orb.y, spec.fill, 8);
         addPopup(orb.x, orb.y - 14, "+" + spec.pts + " " + spec.label.toUpperCase(), spec.fill);
         gridState.orbs.splice(i, 1);
@@ -550,7 +545,7 @@
           addSparks(gridState.cars[d].x, gridState.cars[d].y, "#38bdf8", 10);
           gridState.cars.splice(d, 1);
           gridState.streetKills += 1;
-          awardRewards(130, 6);
+          if (!campaignsActive) awardRewards(130, 6);
           addPopup(pr.x, pr.y - 12, "OUROBOROS CAR DOWN +130", "#7dd3fc");
           hit = true;
           break;
@@ -566,11 +561,11 @@
               if (mt.isBoss) {
                 gridState.bossActive = false;
                 gridState.streetKills = 0;
-                awardRewards(500, 25);
+                if (!campaignsActive) awardRewards(500, 25);
                 addPopup(mt.x, mt.y - 18, "🏆 SYNDICATE TRUCK BOSS CLEARED +500!", "#fde047");
               } else {
                 gridState.streetKills += 1;
-                awardRewards(240, 12);
+                if (!campaignsActive) awardRewards(240, 12);
                 addPopup(mt.x, mt.y - 14, "TRUCK BLASTED +240", "#fde047");
               }
               gridState.trucks.splice(k, 1);
@@ -636,7 +631,7 @@
       ctx.save();
       ctx.translate(car.x, car.y);
       if (side && car.vx > 0) ctx.scale(-1, 1);
-      drawWhiteBacked(ctx, spr, -dw * 0.5, -dh * 0.5, dw, dh);
+      drawVehicleSprite(ctx, spr, -dw * 0.5, -dh * 0.5, dw, dh);
       ctx.restore();
     });
 
@@ -651,7 +646,7 @@
       ctx.save();
       ctx.translate(trk.x, trk.y);
       if (side && trk.vx > 0) ctx.scale(-1, 1);
-      drawWhiteBacked(ctx, spr, -dw * 0.5, -dh * 0.5, dw, dh);
+      drawVehicleSprite(ctx, spr, -dw * 0.5, -dh * 0.5, dw, dh);
       ctx.restore();
     });
 
