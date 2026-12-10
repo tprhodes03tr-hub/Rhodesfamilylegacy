@@ -1,13 +1,13 @@
 /**
- * rfl-vanguard-campaigns.js (v2.74 - Isolated sector orbs, strict freeway/perspective gating,
- * Ouroboros vehicle sprite rendering & 3-ship formation spacing without touching rfl-bridge.js or Games.html)
+ * rfl-vanguard-campaigns.js (v2.75 - Clean baseline with side-scrolling freeway removed,
+ * isolated sector orbs, Wakan trench & Star Fleet combat without touching rfl-bridge.js or Games.html)
  */
 (function () {
   'use strict';
 
-  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '2.74') return;
+  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '2.75') return;
   window.RFLCampaignsLoaded = true;
-  window.RFLCampaignsVersion = '2.74';
+  window.RFLCampaignsVersion = '2.75';
 
   const REPO_PAGES_BASE = 'https://tprhodes03tr-hub.github.io/Rhodesfamilylegacy/';
   const BOSS_ROSTER = ['Chrono Lock', 'Apex Volt', 'Magma Weaver', 'Prism Ghost'];
@@ -60,20 +60,8 @@
   const CONFIG = {
     detroit: {
       totalLaps: 15,
-      freewayStartLap: 2,
-      sideScrollLanes: [0.34, 0.52, 0.70, 0.85],
-      bridgeHorizonRatio: 0.18,
-      bridgeRoadTopRatio: 0.23,
-      bridgeRoadBotRatio: 0.91,
-      carSpriteW: 84,
-      carSpriteH: 48,
       topDownCarW: 50,
       topDownCarH: 74,
-      bikeSpriteSize: 86,
-      zokitoSpriteSize: 84,
-      ironcladHeight: 112,
-      freewayBuildupMs: 4200,
-      comboDurationMs: 1850,
       streetKillsForBoss: 6
     },
     wakan: {
@@ -134,39 +122,23 @@
     activeSector: 'detroit',
     perspective: 'top-down',
     detroitLap: 1,
-    detroitMeters: 0,
-    freewayForced: false,
-    freewayEnteredAt: 0,
-    lastAnnouncedFreewayLap: 0,
     detroitStreetKills: 0,
     detroitBossActive: false,
-    detroitBossHp: 900,
-    detroitBossMaxHp: 900,
 
     turboUntil: 0,
     turboMultiplier: 1.0,
-    roadScrollPx: 0,
-    sideScrollLaneIdx: 1,
-    sideScrollLaneYRatio: 0.52,
     currentCarX: null,
     currentCarY: null,
     lastTopDownCarX: null,
     lastTopDownCarY: null,
     carWrecked: false,
     preferredRig: 'car',
-    rescueMountType: 'zokito',
     nightCruiseMode: false,
     radioAudioCtx: null,
     radioTimer: null,
 
-    countdownStallSince: 0,
-    lastCountdownTickAt: 0,
-
     threatsActive: false,
-    squadDeployedAt: 0,
-    lastWingmanShotAt: 0,
     playerShotUntil: 0,
-    syndicateCars: [],
     droids: [],
     monsterTrucks: [],
     villainAttacks: [],
@@ -174,48 +146,16 @@
     beams: [],
     missiles: [],
     lastHazardSpawnAt: 0,
-    lastBikeShotAt: 0,
     shakeUntil: 0,
     shakeMag: 2.5,
     flashUntil: 0,
     flashColor: 'rgba(251, 191, 36, 0.24)',
 
-    streetCombo: {
-      active: false,
-      startedAt: 0,
-      durationMs: CONFIG.detroit.comboDurationMs,
-      targetMech: null,
-      missilesFired: false,
-      smashLanded: false
-    },
-
-    lastEnemySpawnAt: 0,
-    lastEnemyHitAt: 0,
-    rearDetonationActive: false,
-    rearDetonationStartAt: 0,
-    rearDetonationX: null,
-    rearDetonationY: null,
     sectorOrbs: { detroit: [], wakan: [], fleet: [] },
     lastOrbSpawnAt: { detroit: 0, wakan: 0, fleet: 0 },
     orbStreakCount: 0,
 
-    bikeSidekick: {
-      phase: 'scout',
-      phaseStartedAt: 0,
-      x: 130,
-      y: 160,
-      laneOffset: -1,
-      sweepBeamUntil: 0
-    },
-
-    ridingMotorcycleUntil: 0,
-    zokitoRescueGraceUntil: 0,
-    lastZokitoRescueAt: 0,
     lastHullValue: 100,
-
-    swipeStartX: null,
-    swipeStartY: null,
-    swipeHandled: false,
 
     wakanWave: 1,
     lastAnnouncedWakanWave: 0,
@@ -334,7 +274,6 @@
     loadSprite('ouroborosTruckSide', 'ouroboros-truck-side.png');
     loadSprite('marcusCycleHelix', 'marcus-prime-313-cycle-helix.png', '25749.png');
     loadSprite('zokitoInterceptor', 'zokito-star-interceptor-helix.png');
-    loadSprite('ironcladMech', 'ironclad.png');
 
     loadSprite('wakanSub', 'wakan-sub-side-helix.png');
     loadSprite('dreadHarmonicSub', 'dread-harmonic-sub.png', 'magma-weaver.png');
@@ -356,15 +295,6 @@
     ctx.globalCompositeOperation = 'multiply';
     ctx.drawImage(spr, dx, dy, dw, dh);
     ctx.restore();
-  }
-
-  function getMarcusVehicleSprite(isSideScroll, facing) {
-    if (state.preferredRig === 'cycle' && isSpriteReady(state.sprites.marcusCycleHelix)) {
-      return state.sprites.marcusCycleHelix;
-    }
-    if (isSideScroll) return state.sprites.ouroborosCarSide;
-    if (facing === 'front') return state.sprites.ouroborosCarFront;
-    return state.sprites.ouroborosCarRear;
   }
 
   function inferSectorFromCanvas(ctx, opts) {
@@ -418,14 +348,7 @@
     } catch (_) {}
   }
 
-  function launchBikeSupersonicLoop(now) {
-    const bk = state.bikeSidekick;
-    if (!bk || bk.phase === 'sprint_out' || bk.phase === 'away' || bk.phase === 'flank_back') return;
-    bk.phase = 'sprint_out';
-    bk.phaseStartedAt = now;
-  }
-
-  function updateAndDrawVillainAttacks(ctx, width, height, targetX, targetY, isSideScroll, now) {
+  function updateAndDrawVillainAttacks(ctx, width, height, targetX, targetY, now) {
     if (!ctx) return;
 
     if (now - state.lastVillainAttackAt > 2050 && state.villainAttacks.length < 5) {
@@ -604,47 +527,33 @@
     ctx.restore();
   }
 
-  // Isolated per-sector orb spawner so Detroit freeway lanes/orbs never leak into Wakan or Fleet
   function updateAndDrawSectorOrbs(ctx, sectorKey, width, height, anchorX, anchorY, isSideScroll, isTurbo, now) {
     if (state.activeSector !== sectorKey) return;
 
     const pool = state.sectorOrbs[sectorKey] || (state.sectorOrbs[sectorKey] = []);
     const lastSpawn = state.lastOrbSpawnAt[sectorKey] || 0;
 
-    if (now - lastSpawn > 1650 && pool.length < 4) {
+    if (now - lastSpawn > 1750 && pool.length < 3) {
       state.lastOrbSpawnAt[sectorKey] = now;
-      const kind = Math.random() < 0.68 ? 'gold' : 'turbo';
+      const kind = Math.random() < 0.7 ? 'gold' : 'turbo';
 
-      if (sectorKey === 'detroit' && isSideScroll) {
-        const lanes = CONFIG.detroit.sideScrollLanes;
-        const ssY = height * lanes[Math.floor(Math.random() * lanes.length)];
-        pool.push({
-          kind: kind,
-          x: width + 22,
-          y: ssY,
-          vx: -(isTurbo ? 8.2 : 4.1),
-          vy: 0,
-          r: kind === 'gold' ? 7.5 : 9
-        });
-      } else if (sectorKey === 'detroit') {
+      if (sectorKey === 'detroit') {
         const tdX = width * (0.24 + Math.random() * 0.52);
         pool.push({
           kind: kind,
           x: tdX,
           y: 16,
           vx: 0,
-          vy: isTurbo ? 6.8 : 3.1,
+          vy: isTurbo ? 6.2 : 2.9,
           r: kind === 'gold' ? 7.5 : 9
         });
       } else if (sectorKey === 'wakan') {
-        const wakanX = width * (0.35 + Math.random() * 0.45);
-        const wakanY = height * (0.22 + Math.random() * 0.52);
         pool.push({
           kind: kind,
-          x: wakanX,
-          y: wakanY,
-          vx: -1.6,
-          vy: Math.sin(now * 0.003 + pool.length) * 0.7,
+          x: width * (0.35 + Math.random() * 0.45),
+          y: height * (0.22 + Math.random() * 0.52),
+          vx: -1.5,
+          vy: Math.sin(now * 0.003 + pool.length) * 0.65,
           r: kind === 'gold' ? 7.5 : 9
         });
       } else if (sectorKey === 'fleet') {
@@ -654,8 +563,8 @@
           kind: kind,
           x: isSideScroll ? width + 22 : width * (0.22 + Math.random() * 0.56),
           y: isSideScroll ? fLaneY : 16,
-          vx: isSideScroll ? -3.4 : 0,
-          vy: isSideScroll ? 0 : 2.8,
+          vx: isSideScroll ? -3.2 : 0,
+          vy: isSideScroll ? 0 : 2.6,
           r: kind === 'gold' ? 7.5 : 9
         });
       }
@@ -671,8 +580,7 @@
         continue;
       }
 
-      const hitDist = Math.hypot(orb.x - anchorX, orb.y - anchorY);
-      if (hitDist <= orb.r + 24) {
+      if (Math.hypot(orb.x - anchorX, orb.y - anchorY) <= orb.r + 24) {
         if (orb.kind === 'gold') {
           state.orbStreakCount += 1;
           awardPoints(85, 5);
@@ -684,13 +592,13 @@
             addPopup(orb.x, orb.y - 12, '+85 LEGACY ORB', '#fde047');
           }
         } else {
-          state.turboUntil = Math.max(state.turboUntil, now + 1600);
-          state.turboMultiplier = 2.25;
-          state.domeUntil = Math.max(state.domeUntil, now + 2400);
+          state.turboUntil = Math.max(state.turboUntil, now + 1500);
+          state.turboMultiplier = 2.0;
+          state.domeUntil = Math.max(state.domeUntil, now + 2200);
           applyHullHeal(5);
           awardPoints(120, 6);
           addSparks(orb.x, orb.y, '#38bdf8', 9);
-          addPopup(orb.x, orb.y - 14, '⚡ TURBO & SHIELD +120', '#38bdf8');
+          addPopup(orb.x, orb.y - 14, '⚡ SHIELD +120', '#38bdf8');
         }
         pool.splice(i, 1);
         continue;
@@ -699,7 +607,7 @@
       if (ctx) {
         ctx.save();
         if (orb.kind === 'gold') {
-          ctx.fillStyle = 'rgba(253, 224, 71, 0.26)';
+          ctx.fillStyle = 'rgba(253, 224, 71, 0.24)';
           ctx.beginPath();
           ctx.arc(orb.x, orb.y, orb.r + 4, 0, Math.PI * 2);
           ctx.fill();
@@ -737,16 +645,9 @@
         const ch = (c && c.height) || 260;
         return {
           kind: 'chronoBoss',
-          ref: {
-            x: cw * state.chronoBoss.xRatio,
-            y: ch * state.chronoBoss.yRatio
-          }
+          ref: { x: cw * state.chronoBoss.xRatio, y: ch * state.chronoBoss.yRatio }
         };
       }
-    }
-
-    if (state.activeSector === 'detroit' && state.streetCombo && state.streetCombo.active && state.streetCombo.targetMech) {
-      return { kind: 'ironcladMech', ref: state.streetCombo.targetMech };
     }
 
     if (state.activeSector === 'wakan') {
@@ -776,10 +677,7 @@
     if (!best) {
       return {
         kind: 'point',
-        ref: {
-          x: isSide ? x + 185 : x,
-          y: isSide ? y : Math.max(24, y - 175)
-        }
+        ref: { x: isSide ? x + 185 : x, y: isSide ? y : Math.max(24, y - 175) }
       };
     }
     return best;
@@ -805,245 +703,35 @@
     }
   }
 
-  function isFreewayBuildupActive(now) {
-    if (!state.freewayEnteredAt) return false;
-    return (now - state.freewayEnteredAt) < CONFIG.detroit.freewayBuildupMs;
-  }
-
-  function triggerDetroitStreetCombo(now, width, height) {
-    const ts = now || Date.now();
-    const w = width || 360;
-    const h = height || 260;
-
-    if (isFreewayBuildupActive(ts)) {
-      const remSec = Math.max(1, Math.ceil((CONFIG.detroit.freewayBuildupMs - (ts - state.freewayEnteredAt)) / 1000));
-      fireVolleyAtRoadThreats(ts);
-      addPopup(w * 0.5, h * 0.34, '🛣 FREEWAY TRAFFIC CLEARANCE (' + remSec + 'S TO IRONCLAD)', '#38bdf8');
-      return;
-    }
-
-    const laneY = h * CONFIG.detroit.sideScrollLanes[state.sideScrollLaneIdx] || h * 0.54;
-
-    const bigMech = {
-      x: Math.min(w * 0.72, Math.max(w * 0.58, (state.currentCarX || 90) + 150)),
-      y: Math.min(h * 0.72, Math.max(h * 0.42, laneY)),
-      tiltAngle: 0,
-      staggerX: 0,
-      lastGatlingAt: 0
-    };
-
-    state.streetCombo = {
-      active: true,
-      startedAt: ts,
-      durationMs: CONFIG.detroit.comboDurationMs,
-      targetMech: bigMech,
-      missilesFired: false,
-      smashLanded: false
-    };
-    state.threatsActive = true;
-    state.playerShotUntil = Math.max(state.playerShotUntil, ts + 1850);
-    addPopup(bigMech.x, bigMech.y - 54, '⚔ IRONCLAD SIEGE LOCK!', '#fde047');
-  }
-
-  function drawScaledIroncladMech(ctx, mech) {
-    const spr = state.sprites.ironcladMech;
-    const h = CONFIG.detroit.ironcladHeight;
-    const w = Math.round(h * 0.84);
-    const x = mech.x + (mech.staggerX || 0);
-    const y = mech.y;
-
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(mech.tiltAngle || 0);
-
-    ctx.fillStyle = 'rgba(9, 13, 22, 0.55)';
-    ctx.beginPath();
-    ctx.ellipse(0, h * 0.46, w * 0.46, 12, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    if (isSpriteReady(spr)) {
-      ctx.drawImage(spr, -w * 0.5, -h * 0.5, w, h);
-    }
-    ctx.restore();
-  }
-
-  function renderDetroitStreetCombo(ctx, width, height, carX, carY, now) {
-    const sc = state.streetCombo;
-    if (!sc || !sc.active || !sc.targetMech) return;
-
-    const elapsed = now - sc.startedAt;
-    const progress = elapsed / sc.durationMs;
-    if (progress >= 1) {
-      sc.active = false;
-      sc.targetMech = null;
-      return;
-    }
-
-    const mech = sc.targetMech;
-    const dx = mech.x;
-    const dy = mech.y;
-
-    if (progress < 0.38) {
-      if (now - mech.lastGatlingAt > 95) {
-        mech.lastGatlingAt = now;
-        const spreadY = (Math.random() - 0.5) * 24;
-        state.beams.push({
-          x1: dx - 28,
-          y1: dy + spreadY,
-          x2: dx - 92,
-          y2: dy + spreadY + (Math.random() - 0.5) * 10,
-          color: '#fb923c',
-          life: 0.7,
-          width: 2.0
-        });
-      }
-
-      const ang = (progress / 0.38) * Math.PI * 4;
-      const orbitR = 52;
-      const bx = dx + Math.cos(ang) * orbitR;
-      const by = dy + Math.sin(ang) * (orbitR * 0.75);
-
-      ctx.save();
-      ctx.strokeStyle = 'rgba(249, 115, 22, 0.85)';
-      ctx.lineWidth = 3.0;
-      ctx.beginPath();
-      ctx.ellipse(dx, dy + 8, orbitR, orbitR * 0.75, 0, 0, Math.PI * 2);
-      ctx.stroke();
-
-      for (let f = 0; f < 8; f++) {
-        const fa = ang + (f / 8) * Math.PI * 2;
-        const fx = dx + Math.cos(fa) * orbitR;
-        const fy = dy + Math.sin(fa) * (orbitR * 0.75);
-        const flameH = 12 + Math.sin(now * 0.03 + f) * 7;
-        ctx.fillStyle = f % 2 === 0 ? 'rgba(251, 146, 60, 0.88)' : 'rgba(253, 224, 71, 0.88)';
-        ctx.beginPath();
-        ctx.moveTo(fx - 5.5, fy);
-        ctx.lineTo(fx, fy - flameH);
-        ctx.lineTo(fx + 5.5, fy);
-        ctx.closePath();
-        ctx.fill();
-      }
-      ctx.restore();
-
-      drawScaledIroncladMech(ctx, mech);
-      drawEnlargedBikeGraphic(ctx, bx, by, true, false);
-      return;
-    }
-
-    if (progress >= 0.38 && progress < 0.66) {
-      const zokitoSprite = state.sprites.zokitoInterceptor;
-      const zx = Math.min(width * 0.44, carX + 70);
-      const zy = Math.max(height * 0.25, dy - 56);
-      const size = CONFIG.detroit.zokitoSpriteSize;
-
-      drawScaledIroncladMech(ctx, mech);
-
-      if (isSpriteReady(zokitoSprite)) {
-        ctx.save();
-        ctx.translate(zx, zy);
-        ctx.rotate(Math.atan2(dy - zy, dx - zx) + Math.PI * 0.5);
-        ctx.drawImage(zokitoSprite, -size * 0.5, -size * 0.5, size, size);
-        ctx.restore();
-      }
-
-      if (!sc.missilesFired) {
-        sc.missilesFired = true;
-        spawnMicroMissileSalvo(zx, zy, true, 3);
-        playImpactDrumHit(140, 65);
-      }
-      return;
-    }
-
-    const smashT = Math.min(1, (progress - 0.66) / 0.34);
-    if (smashT < 0.55) {
-      const ramX = carX + (smashT / 0.55) * Math.max(40, (dx - carX) - 10);
-      const ramY = carY + (dy - carY) * Math.min(1, (smashT / 0.55) * 1.3);
-      const cw = CONFIG.detroit.carSpriteW;
-      const ch = CONFIG.detroit.carSpriteH;
-      const rigSprite = getMarcusVehicleSprite(true, 'side');
-      if (isSpriteReady(rigSprite)) {
-        ctx.save();
-        ctx.translate(ramX, ramY);
-        if (rigSprite === state.sprites.marcusCycleHelix) {
-          ctx.drawImage(rigSprite, -cw * 0.5, -ch * 0.5, cw, ch);
-        } else {
-          drawWhiteBackedSprite(ctx, rigSprite, -cw * 0.5, -ch * 0.5, cw, ch);
-        }
-        ctx.restore();
-      }
-    } else if (!sc.smashLanded) {
-      sc.smashLanded = true;
-      mech.tiltAngle = 0.28;
-      mech.staggerX = 16;
-      triggerShake(240, 3.8);
-      triggerScreenFlash('rgba(251, 191, 36, 0.28)', 180);
-      playImpactDrumHit(115, 38);
-      addSparks(dx, dy, '#fde047', 18);
-      addSmoke(dx, dy, 4);
-      awardPoints(450, 22);
-      addPopup(dx, dy - 56, '💥 IRONCLAD DEFEATED +450 • NEXT LAP UNLOCKED!', '#fde047');
-      window.setTimeout(function () {
-        state.freewayForced = false;
-        state.freewayEnteredAt = 0;
-        state.detroitStreetKills = 0;
-        state.detroitBossActive = false;
-      }, 1600);
-    }
-
-    if (sc.smashLanded) {
-      mech.tiltAngle = 0.28 - (smashT - 0.55) * 0.14;
-      mech.staggerX = 16 + (smashT - 0.55) * 14;
-    }
-    drawScaledIroncladMech(ctx, mech);
-  }
-
   function fireVolleyAtRoadThreats(now) {
     state.playerShotUntil = Math.max(state.playerShotUntil, now + 900);
     state.threatsActive = true;
-    const isSide = state.perspective === 'side-scroll';
     const sx = state.currentCarX || 180;
     const sy = state.currentCarY || 170;
-
-    if (state.activeSector === 'detroit' && isSide && !isFreewayBuildupActive(now)) {
-      const c = document.getElementById('runnerCanvas');
-      triggerDetroitStreetCombo(now, (c && c.width) || 360, (c && c.height) || 260);
-      return;
-    }
-
     state.beams.push({
       x1: sx,
       y1: sy,
-      x2: isSide ? sx + 155 : sx,
-      y2: isSide ? sy : Math.max(24, sy - 145),
+      x2: sx,
+      y2: Math.max(24, sy - 145),
       color: '#38bdf8',
       life: 1,
       width: 2.8
     });
-
-    const bk = state.bikeSidekick;
-    if (isSide && bk && bk.phase !== 'away') {
-      bk.sweepBeamUntil = now + 500;
-      spawnMicroMissileSalvo(bk.x, bk.y, true, 2);
-    } else {
-      spawnMicroMissileSalvo(sx, sy, isSide, 2);
-    }
+    spawnMicroMissileSalvo(sx, sy, false, 2);
   }
 
   function triggerTurboBoost(durationMs) {
     const now = Date.now();
-    state.countdownStallSince = 0;
-    state.turboUntil = Math.max(state.turboUntil, now + (durationMs || 1800));
-    state.turboMultiplier = 2.45;
-    state.playerShotUntil = Math.max(state.playerShotUntil, now + 900);
-    if (state.perspective === 'side-scroll') launchBikeSupersonicLoop(now);
+    state.turboUntil = Math.max(state.turboUntil, now + (durationMs || 1600));
+    state.turboMultiplier = 2.0;
+    state.playerShotUntil = Math.max(state.playerShotUntil, now + 800);
     const c = document.getElementById('runnerCanvas');
-    addPopup(((c && c.width) || 360) * 0.5, ((c && c.height) || 260) * 0.48, '⚡ SUPERSONIC TURBO!', '#38bdf8');
+    addPopup(((c && c.width) || 360) * 0.5, ((c && c.height) || 260) * 0.48, '⚡ GRID BOOST!', '#38bdf8');
   }
 
   function activateKineticDome(durationMs) {
-    state.countdownStallSince = 0;
-    state.domeUntil = Math.max(state.domeUntil, Date.now() + (durationMs || 5500));
-    state.playerShotUntil = Math.max(state.playerShotUntil, Date.now() + 1000);
+    state.domeUntil = Math.max(state.domeUntil, Date.now() + (durationMs || 4500));
+    state.playerShotUntil = Math.max(state.playerShotUntil, Date.now() + 900);
     triggerShake(140, 2.2);
     state.droids = [];
     for (let t = state.monsterTrucks.length - 1; t >= 0; t--) {
@@ -1052,17 +740,6 @@
       awardPoints(140, 6);
       state.monsterTrucks.splice(t, 1);
     }
-  }
-
-  function setSideScrollLane(idx) {
-    const lanes = CONFIG.detroit.sideScrollLanes;
-    const clamped = Math.max(0, Math.min(lanes.length - 1, idx));
-    state.sideScrollLaneIdx = clamped;
-    state.sideScrollLaneYRatio = lanes[clamped];
-  }
-
-  function stepSideScrollLane(delta) {
-    setSideScrollLane(state.sideScrollLaneIdx + delta);
   }
 
   function setFleetSideLane(idx) {
@@ -1079,59 +756,6 @@
   function togglePreferredRig() {
     state.preferredRig = state.preferredRig === 'car' ? 'cycle' : 'car';
     addPopup(180, 120, state.preferredRig === 'cycle' ? '🏍 VOLT CYCLE ACTIVE' : '🚗 OUROBOROS / 313 CAR ACTIVE', '#38bdf8');
-  }
-
-  function isFreewayChapter2Active() {
-    return Boolean(state.freewayForced);
-  }
-
-  function syncFreewayButtonLabel() {
-    const btn = document.getElementById('rfl-freeway-ch2-btn');
-    if (!btn) return;
-    const active = isFreewayChapter2Active();
-    btn.textContent = active ? '🛣️ BRIDGE FREEWAY CH.2: ON' : '🛣️ FREEWAY CH.2';
-    btn.style.background = active ? '#d97706' : '#1e293b';
-    btn.style.color = active ? '#090d16' : '#fde047';
-  }
-
-  function toggleFreewayMode() {
-    const wasActive = isFreewayChapter2Active();
-    state.freewayForced = !state.freewayForced;
-    const active = isFreewayChapter2Active();
-    if (!wasActive && active) {
-      state.freewayEnteredAt = Date.now();
-      state.streetCombo.active = false;
-      state.sectorOrbs.detroit = [];
-    } else if (!active) {
-      state.freewayEnteredAt = 0;
-      state.sectorOrbs.detroit = [];
-    }
-    announceWalkieDispatch(
-      active
-        ? "Marcus Prime (313): 'Ambassador Bridge Ch.2 engaged—weaving traffic first before Ironclad arrives!'"
-        : "Marcus Prime (313): 'Back to Woodward Avenue top-down grid.'"
-    );
-    syncFreewayButtonLabel();
-  }
-
-  function ensureFreewayButton() {
-    if (document.getElementById('rfl-freeway-ch2-btn')) {
-      syncFreewayButtonLabel();
-      return;
-    }
-    const runnerCanvas = document.getElementById('runnerCanvas');
-    if (!runnerCanvas || !runnerCanvas.parentElement) return;
-    const bar = document.createElement('div');
-    bar.id = 'rfl-freeway-quick-bar';
-    bar.style.cssText = 'display:flex;justify-content:flex-end;gap:6px;margin:4px 0 4px';
-    const btn = document.createElement('button');
-    btn.id = 'rfl-freeway-ch2-btn';
-    btn.type = 'button';
-    btn.style.cssText = 'border:1px solid #f59e0b;border-radius:7px;padding:4px 9px;font:800 9.5px/1.1 system-ui,sans-serif;cursor:pointer';
-    btn.onclick = toggleFreewayMode;
-    bar.appendChild(btn);
-    runnerCanvas.parentElement.insertBefore(bar, runnerCanvas);
-    syncFreewayButtonLabel();
   }
 
   function syncTranswarpButtonLabel() {
@@ -1516,18 +1140,6 @@
         }
       }
 
-      if (!detonated && state.activeSector === 'detroit' && m.target && m.target.kind === 'ironcladMech' && state.streetCombo.active && state.streetCombo.targetMech) {
-        const mech = state.streetCombo.targetMech;
-        if (Math.hypot((mech.x + (mech.staggerX || 0)) - m.x, mech.y - m.y) < 44) {
-          mech.tiltAngle = 0.14;
-          mech.staggerX = (mech.staggerX || 0) + 7;
-          addSparks(m.x, m.y, '#fbbf24', 12);
-          awardPoints(150, 8);
-          addPopup(mech.x, mech.y - 52, 'SIEGE HIT +150', '#fde047');
-          detonated = true;
-        }
-      }
-
       if (!detonated && state.activeSector === 'detroit') {
         for (let d = state.droids.length - 1; d >= 0; d--) {
           const dr = state.droids[d];
@@ -1556,9 +1168,7 @@
               state.detroitStreetKills += 1;
               if (mt.isBoss) {
                 state.detroitBossActive = false;
-                state.freewayForced = true;
-                state.freewayEnteredAt = Date.now();
-                addPopup(mt.x, mt.y - 18, '🏆 SYNDICATE BOSS DEFEATED — FREEWAY UNLOCKED!', '#fde047');
+                addPopup(mt.x, mt.y - 18, '🏆 SYNDICATE BOSS DEFEATED +260!', '#fde047');
               } else {
                 addPopup(mt.x, mt.y - 14, 'TRUCK BLASTED +260', '#fde047');
               }
@@ -1643,44 +1253,10 @@
     ctx.restore();
   }
 
-  function checkCarBlowUpAndMotorcyclePickup(now) {
-    if (state.activeSector !== 'detroit') return;
-    const bodyTxt = document.body ? document.body.innerText || '' : '';
-    const hullMatch = bodyTxt.match(/Hull:\s*(\d+)%/i);
-    const hullNow = hullMatch ? parseInt(hullMatch[1], 10) : null;
-    const wrecked = bodyTxt.toUpperCase().indexOf('INTERCEPTOR DESTROYED') !== -1 || (hullNow !== null && hullNow <= 0);
-
-    if (wrecked) {
-      state.carWrecked = true;
-      state.domeUntil = Math.max(state.domeUntil, now + 6000);
-      if (now >= state.ridingMotorcycleUntil) {
-        state.ridingMotorcycleUntil = now + 15000;
-        state.rescueMountType = state.preferredRig === 'cycle' ? 'cycle' : 'zokito';
-      }
-      state.lastHullValue = 0;
-    } else if (hullNow !== null && hullNow > 0) {
-      if (hullNow <= 15 && state.lastHullValue > 15 && now - state.lastZokitoRescueAt > 5000) {
-        state.lastZokitoRescueAt = now;
-        state.zokitoRescueGraceUntil = now + 6000;
-        state.domeUntil = Math.max(state.domeUntil, now + 6000);
-        state.threatsActive = true;
-        state.squadDeployedAt = now;
-        applyHullHeal(22);
-      }
-      if (state.carWrecked) {
-        state.carWrecked = false;
-        state.ridingMotorcycleUntil = 0;
-        state.zokitoRescueGraceUntil = 0;
-      }
-      state.lastHullValue = hullNow;
-    }
-  }
-
-  function updateRoadHazards(width, height, isSideScroll, isFreeway, now) {
+  function updateRoadHazards(width, height, now) {
     const laneCols = [0.24, 0.50, 0.76];
-    const ssLanes = CONFIG.detroit.sideScrollLanes;
 
-    if (!isSideScroll && !state.detroitBossActive && state.detroitStreetKills >= CONFIG.detroit.streetKillsForBoss) {
+    if (!state.detroitBossActive && state.detroitStreetKills >= CONFIG.detroit.streetKillsForBoss) {
       state.detroitBossActive = true;
       state.monsterTrucks.push({
         x: width * 0.50,
@@ -1692,70 +1268,41 @@
         maxHp: 5,
         isBoss: true
       });
-      addPopup(width * 0.5, 44, '⚠ SYNDICATE BOSS TRUCK AHEAD — DEFEAT TO UNLOCK FREEWAY!', '#fde047');
+      addPopup(width * 0.5, 44, '⚠ SYNDICATE BOSS TRUCK AHEAD!', '#fde047');
     }
 
     const activeEnemies = state.droids.length + state.monsterTrucks.length;
-    const spawnInterval = isSideScroll ? 1850 : 1750;
-    const maxTraffic = isSideScroll ? 4 : 5;
-
-    if (now - state.lastHazardSpawnAt > spawnInterval && activeEnemies < maxTraffic) {
+    if (now - state.lastHazardSpawnAt > 1750 && activeEnemies < 5) {
       state.lastHazardSpawnAt = now;
       const colRatio = laneCols[Math.floor(Math.random() * laneCols.length)];
-      const rowRatio = ssLanes[Math.floor(Math.random() * ssLanes.length)];
+      const oncomingCount = state.droids.filter(function (e) { return e.facing === 'front'; }).length +
+        state.monsterTrucks.filter(function (e) { return e.facing === 'front'; }).length;
+      const chasingCount = state.droids.filter(function (e) { return e.facing === 'rear'; }).length +
+        state.monsterTrucks.filter(function (e) { return e.facing === 'rear'; }).length;
 
-      if (isSideScroll) {
-        const spawnTruck = Math.random() < 0.52;
-        if (spawnTruck) {
-          state.monsterTrucks.push({
-            x: width + 40,
-            y: height * rowRatio,
-            vx: -2.4,
-            vy: 0,
-            facing: 'side',
-            hp: 3,
-            maxHp: 3
-          });
-        } else {
-          state.droids.push({
-            x: width + 32,
-            y: height * rowRatio,
-            vx: -3.2,
-            vy: 0,
-            facing: 'side',
-            phase: Math.random() * Math.PI * 2
-          });
-        }
+      const spawnOncoming = oncomingCount < 3 && (oncomingCount <= chasingCount || chasingCount >= 2);
+      const facing = spawnOncoming ? 'front' : 'rear';
+      const spawnTruck = Math.random() < 0.48;
+
+      if (spawnTruck) {
+        state.monsterTrucks.push({
+          x: width * colRatio,
+          y: spawnOncoming ? 20 : height - 20,
+          vx: 0,
+          vy: spawnOncoming ? 2.15 : -1.45,
+          facing: facing,
+          hp: 2,
+          maxHp: 2
+        });
       } else {
-        const oncomingCount = state.droids.filter(function (e) { return e.facing === 'front'; }).length +
-          state.monsterTrucks.filter(function (e) { return e.facing === 'front'; }).length;
-        const chasingCount = state.droids.filter(function (e) { return e.facing === 'rear'; }).length +
-          state.monsterTrucks.filter(function (e) { return e.facing === 'rear'; }).length;
-
-        const spawnOncoming = oncomingCount < 3 && (oncomingCount <= chasingCount || chasingCount >= 2);
-        const facing = spawnOncoming ? 'front' : 'rear';
-        const spawnTruck = Math.random() < 0.48;
-
-        if (spawnTruck) {
-          state.monsterTrucks.push({
-            x: width * colRatio,
-            y: spawnOncoming ? 20 : height - 20,
-            vx: 0,
-            vy: spawnOncoming ? 2.15 : -1.45,
-            facing: facing,
-            hp: 2,
-            maxHp: 2
-          });
-        } else {
-          state.droids.push({
-            x: width * colRatio,
-            y: spawnOncoming ? 20 : height - 20,
-            vx: 0,
-            vy: spawnOncoming ? 2.65 : -1.75,
-            facing: facing,
-            phase: Math.random() * Math.PI * 2
-          });
-        }
+        state.droids.push({
+          x: width * colRatio,
+          y: spawnOncoming ? 20 : height - 20,
+          vx: 0,
+          vy: spawnOncoming ? 2.65 : -1.75,
+          facing: facing,
+          phase: Math.random() * Math.PI * 2
+        });
       }
     }
 
@@ -1763,7 +1310,7 @@
       const dr = state.droids[d];
       dr.phase += 0.10;
       dr.x += dr.vx;
-      dr.y += dr.vy + (isSideScroll ? Math.sin(dr.phase) * 0.45 : 0);
+      dr.y += dr.vy;
       if (dr.x < -44 || dr.x > width + 44 || dr.y < -44 || dr.y > height + 44) {
         state.droids.splice(d, 1);
       }
@@ -1783,40 +1330,33 @@
     }
   }
 
-  function drawRoadHazards(ctx, isSideScroll) {
+  function drawRoadHazards(ctx) {
     ctx.save();
 
     state.droids.forEach(function (dr) {
-      const facing = isSideScroll ? 'side' : (dr.facing || 'rear');
-      const carSpr = facing === 'side'
-        ? state.sprites.ouroborosCarSide
-        : (facing === 'front' ? state.sprites.ouroborosCarFront : state.sprites.ouroborosCarRear);
+      const facing = dr.facing || 'rear';
+      const carSpr = facing === 'front' ? state.sprites.ouroborosCarFront : state.sprites.ouroborosCarRear;
       if (!isSpriteReady(carSpr)) return;
 
-      const drawW = isSideScroll ? CONFIG.detroit.carSpriteW : CONFIG.detroit.topDownCarW;
-      const drawH = isSideScroll ? CONFIG.detroit.carSpriteH : CONFIG.detroit.topDownCarH;
-
+      const drawW = CONFIG.detroit.topDownCarW;
+      const drawH = CONFIG.detroit.topDownCarH;
       ctx.save();
       ctx.translate(dr.x, dr.y);
-      if (isSideScroll && dr.vx > 0) ctx.scale(-1, 1);
       drawWhiteBackedSprite(ctx, carSpr, -drawW * 0.5, -drawH * 0.5, drawW, drawH);
       ctx.restore();
     });
 
     state.monsterTrucks.forEach(function (mt) {
-      const facing = isSideScroll ? 'side' : (mt.facing || 'rear');
-      const truckSpr = facing === 'side'
-        ? state.sprites.ouroborosTruckSide
-        : (facing === 'front' ? state.sprites.ouroborosTruckFront : state.sprites.ouroborosTruckRear);
+      const facing = mt.facing || 'rear';
+      const truckSpr = facing === 'front' ? state.sprites.ouroborosTruckFront : state.sprites.ouroborosTruckRear;
       if (!isSpriteReady(truckSpr)) return;
 
       const scale = mt.isBoss ? 1.22 : 1.0;
-      const drawW = Math.round((isSideScroll ? 92 : 56) * scale);
-      const drawH = Math.round((isSideScroll ? 54 : 78) * scale);
+      const drawW = Math.round(56 * scale);
+      const drawH = Math.round(78 * scale);
 
       ctx.save();
       ctx.translate(mt.x, mt.y);
-      if (isSideScroll && mt.vx > 0) ctx.scale(-1, 1);
       drawWhiteBackedSprite(ctx, truckSpr, -drawW * 0.5, -drawH * 0.5, drawW, drawH);
 
       if (mt.isBoss) {
@@ -1841,9 +1381,8 @@
     ctx.restore();
   }
 
-  function drawTopDownPlayerOuroborosAccent(ctx, playerRect, isSideScroll) {
-    if (!ctx || isSideScroll || !playerRect || typeof playerRect.x !== 'number' || typeof playerRect.y !== 'number') return;
-    if (state.carWrecked || Date.now() < state.ridingMotorcycleUntil) return;
+  function drawTopDownPlayerOuroborosAccent(ctx, playerRect) {
+    if (!ctx || !playerRect || typeof playerRect.x !== 'number' || typeof playerRect.y !== 'number') return;
     const spr = state.sprites.ouroborosCarRear;
     if (!isSpriteReady(spr)) return;
 
@@ -1863,91 +1402,6 @@
     ctx.restore();
   }
 
-  function drawZokitoFlanker(ctx, width, height, carX, carY, isSideScroll, now) {
-    if (!ctx || !isSideScroll) return;
-    const zokitoSprite = state.sprites.zokitoInterceptor;
-    if (!isSpriteReady(zokitoSprite)) return;
-    const showFlanker = state.threatsActive || now < state.zokitoRescueGraceUntil || state.droids.length > 0 || state.monsterTrucks.length > 0;
-    if (!showFlanker) return;
-
-    const zx = Math.max(58, carX - 70);
-    const zy = Math.min(height * 0.83, carY + 40);
-    const size = CONFIG.detroit.zokitoSpriteSize;
-
-    ctx.save();
-    ctx.translate(zx, zy);
-    ctx.rotate(Math.PI * 0.5);
-    ctx.drawImage(zokitoSprite, -size * 0.5, -size * 0.5, size, size);
-    ctx.restore();
-  }
-
-  function drawEnlargedBikeGraphic(ctx, x, y, isSideScroll, isHoloPhase) {
-    const bikeSprite = state.sprites.marcusCycleHelix;
-    if (!isSpriteReady(bikeSprite)) return;
-    const size = CONFIG.detroit.bikeSpriteSize;
-
-    ctx.save();
-    if (isHoloPhase) ctx.globalAlpha = 0.92;
-    ctx.translate(x, y);
-    if (isSideScroll) ctx.rotate(Math.PI * 0.5);
-    ctx.drawImage(bikeSprite, -size * 0.5, -size * 0.5, size, size);
-    ctx.restore();
-  }
-
-  function updateAndDrawBikeSidekick(ctx, width, height, carX, carY, isSideScroll, now) {
-    const bk = state.bikeSidekick;
-    if (!bk || !ctx || !isSideScroll) return;
-    if (state.streetCombo && state.streetCombo.active) return;
-
-    const elapsed = now - bk.phaseStartedAt;
-    if (bk.phase === 'scout') {
-      const targetX = Math.min(width - 82, carX + 86);
-      const targetY = Math.max(height * 0.31, carY - 38);
-      bk.x += (targetX - bk.x) * 0.12;
-      bk.y += (targetY - bk.y) * 0.12;
-
-      if (now - state.lastBikeShotAt > 1750 && (state.droids.length > 0 || state.monsterTrucks.length > 0)) {
-        state.lastBikeShotAt = now;
-        spawnMicroMissileSalvo(bk.x, bk.y, true, 2);
-      }
-
-      if (elapsed > 5400) {
-        bk.phase = 'sprint_out';
-        bk.phaseStartedAt = now;
-        addPopup(bk.x, bk.y - 24, '⚡ SUPERSONIC SPRINT!', '#7dd3fc');
-      }
-    } else if (bk.phase === 'sprint_out') {
-      bk.x += 12.5;
-      if (bk.x > width + 58) {
-        bk.phase = 'away';
-        bk.phaseStartedAt = now;
-      }
-    } else if (bk.phase === 'away') {
-      if (elapsed > 1500) {
-        bk.phase = 'flank_back';
-        bk.phaseStartedAt = now;
-        bk.x = 18;
-        bk.y = Math.min(height * 0.83, carY + 38);
-        spawnMicroMissileSalvo(bk.x, bk.y, true, 2);
-        addPopup(86, bk.y - 24, '🏍 BACK FROM THE BLOCK!', '#fde047');
-      }
-      return;
-    } else if (bk.phase === 'flank_back') {
-      const flankX = Math.max(64, carX - 60);
-      const flankY = Math.min(height * 0.83, carY + 36);
-      bk.x += (flankX - bk.x) * 0.14;
-      bk.y += (flankY - bk.y) * 0.14;
-
-      if (elapsed > 1450) {
-        bk.phase = 'scout';
-        bk.phaseStartedAt = now;
-      }
-    }
-
-    const isHoloPhase = bk.phase === 'sprint_out' || bk.phase === 'flank_back';
-    drawEnlargedBikeGraphic(ctx, bk.x, bk.y, true, isHoloPhase);
-  }
-
   function renderWoodwardOption1Edges(ctx, width, height) {
     ctx.save();
     ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
@@ -1961,201 +1415,38 @@
     ctx.restore();
   }
 
-  function renderSideScrollFreewayStage(ctx, width, height, scrollPx, lapNum, now) {
-    const horizonY = Math.round(height * CONFIG.detroit.bridgeHorizonRatio);
-    const roadTopY = Math.round(height * CONFIG.detroit.bridgeRoadTopRatio);
-    const roadBotY = Math.round(height * CONFIG.detroit.bridgeRoadBotRatio);
-    const roadH = Math.max(54, roadBotY - roadTopY);
-    const waterTopY = roadBotY + 2;
-    const waterH = Math.max(12, height - waterTopY);
-    const isTurbo = now < state.turboUntil;
-    const speed = isTurbo ? 14 : 6.5;
-    const hScroll = (scrollPx * speed * 0.35) % 96;
-
-    ctx.save();
-
-    const skyGrad = ctx.createLinearGradient(0, 0, 0, roadTopY);
-    skyGrad.addColorStop(0, '#070d1f');
-    skyGrad.addColorStop(0.65, '#13213f');
-    skyGrad.addColorStop(1, '#1e293b');
-    ctx.fillStyle = skyGrad;
-    ctx.fillRect(0, 0, width, roadTopY);
-
-    const towerSpacing = 170;
-    for (let tx = -towerSpacing - (hScroll % towerSpacing); tx < width + towerSpacing; tx += towerSpacing) {
-      const towerTop = Math.max(12, horizonY - 28);
-      ctx.fillStyle = '#1e293b';
-      ctx.strokeStyle = '#38bdf8';
-      ctx.lineWidth = 1.4;
-      ctx.fillRect(tx, towerTop, 8, roadTopY - towerTop);
-      ctx.strokeRect(tx, towerTop, 8, roadTopY - towerTop);
-      ctx.fillRect(tx + 22, towerTop, 8, roadTopY - towerTop);
-      ctx.strokeRect(tx + 22, towerTop, 8, roadTopY - towerTop);
-
-      ctx.strokeStyle = 'rgba(125, 211, 252, 0.42)';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.moveTo(tx - 58, roadTopY);
-      ctx.quadraticCurveTo(tx + 15, towerTop + 6, tx + 88, roadTopY);
-      ctx.stroke();
-    }
-
-    const roadGrad = ctx.createLinearGradient(0, roadTopY, 0, roadBotY);
-    roadGrad.addColorStop(0, '#111827');
-    roadGrad.addColorStop(0.5, '#1e293b');
-    roadGrad.addColorStop(1, '#0f172a');
-    ctx.fillStyle = roadGrad;
-    ctx.fillRect(0, roadTopY, width, roadH);
-
-    ctx.strokeStyle = '#38bdf8';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(0, roadTopY);
-    ctx.lineTo(width, roadTopY);
-    ctx.moveTo(0, roadBotY);
-    ctx.lineTo(width, roadBotY);
-    ctx.stroke();
-
-    const lanes = CONFIG.detroit.sideScrollLanes;
-    for (let i = 1; i < lanes.length; i++) {
-      const ly = Math.round(height * lanes[i]);
-      if (ly >= roadBotY - 4) continue;
-      ctx.strokeStyle = 'rgba(250, 204, 21, 0.55)';
-      ctx.lineWidth = 1.5;
-      ctx.setLineDash([18, 14]);
-      ctx.lineDashOffset = hScroll;
-      ctx.beginPath();
-      ctx.moveTo(0, ly);
-      ctx.lineTo(width, ly);
-      ctx.stroke();
-    }
-    ctx.setLineDash([]);
-
-    const waterGrad = ctx.createLinearGradient(0, waterTopY, 0, height);
-    waterGrad.addColorStop(0, '#07294a');
-    waterGrad.addColorStop(1, '#031224');
-    ctx.fillStyle = waterGrad;
-    ctx.fillRect(0, waterTopY, width, waterH);
-
-    const carX = Math.round(width * 0.24);
-    const carY = Math.round(height * state.sideScrollLaneYRatio);
-    state.currentCarX = carX;
-    state.currentCarY = carY;
-
-    const glow = TIER_UNDERGLOW[getSectorTier('detroit')] || TIER_UNDERGLOW[1];
-    ctx.fillStyle = glow.core;
-    ctx.beginPath();
-    ctx.ellipse(carX, carY + 15, 52, 16, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    const smashActive = state.streetCombo.active && ((now - state.streetCombo.startedAt) / state.streetCombo.durationMs) >= 0.66;
-    if (!smashActive) {
-      const cw = CONFIG.detroit.carSpriteW;
-      const ch = CONFIG.detroit.carSpriteH;
-      const rigSprite = getMarcusVehicleSprite(true, 'side');
-      if (isSpriteReady(rigSprite)) {
-        ctx.save();
-        ctx.translate(carX, carY);
-        if (rigSprite === state.sprites.marcusCycleHelix) {
-          ctx.rotate(Math.PI * 0.5);
-          ctx.drawImage(rigSprite, -cw * 0.5, -ch * 0.5, cw, ch);
-        } else {
-          drawWhiteBackedSprite(ctx, rigSprite, -cw * 0.5, -ch * 0.5, cw, ch);
-        }
-        ctx.restore();
-      }
-    }
-
-    const buildupLeft = isFreewayBuildupActive(now) ? Math.max(1, Math.ceil((CONFIG.detroit.freewayBuildupMs - (now - state.freewayEnteredAt)) / 1000)) : 0;
-    const badgeW = buildupLeft > 0 ? 228 : 178;
-
-    ctx.fillStyle = 'rgba(9, 13, 22, 0.86)';
-    ctx.strokeStyle = '#fbbf24';
-    ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    ctx.roundRect(10, 8, badgeW, 18, 6);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.font = '900 8.5px system-ui, sans-serif';
-    ctx.textAlign = 'left';
-    ctx.fillStyle = '#fde047';
-    ctx.fillText(
-      buildupLeft > 0
-        ? 'FREEWAY CH.2 • LAP ' + lapNum + ' • IRONCLAD IN ' + buildupLeft + 'S'
-        : 'AMBASSADOR BRIDGE CH.2 • LAP ' + lapNum,
-      16,
-      20
-    );
-
-    ctx.restore();
-  }
-
   function renderDetroitLayer(ctx, width, height, playerRect, now, opts) {
     preloadCampaignSprites();
-    ensureFreewayButton();
     if (now >= state.turboUntil) state.turboMultiplier = 1.0;
 
     if (typeof opts?.lap === 'number') state.detroitLap = Math.max(1, Math.min(CONFIG.detroit.totalLaps, opts.lap));
     if (typeof opts?.pursuitLeft === 'number') state.threatsActive = opts.pursuitLeft > 0;
-    checkCarBlowUpAndMotorcyclePickup(now);
 
     const isTurbo = now < state.turboUntil;
-    state.roadScrollPx = (state.roadScrollPx + (isTurbo ? 12 : 5)) % 256;
+    state.perspective = 'top-down';
+    syncFleetButtonLabels(false);
 
-    // Freeway side-scroll is gated strictly by explicit freeway toggle/flag so Lap 1-2 street/grid stays top-down
-    const isFreewayCh2 = Boolean(opts && opts.freewayChapter2) || isFreewayChapter2Active();
-    if (isFreewayCh2 && !state.freewayEnteredAt) {
-      state.freewayEnteredAt = now;
-    } else if (!isFreewayCh2) {
-      state.freewayEnteredAt = 0;
-    }
-
-    const isSideScroll = isFreewayCh2;
-    state.perspective = isSideScroll ? 'side-scroll' : 'top-down';
-    syncFleetButtonLabels(isSideScroll);
-    syncFreewayButtonLabel();
-
-    updateRoadHazards(width, height, isSideScroll, isFreewayCh2, now);
+    updateRoadHazards(width, height, now);
 
     if (ctx) {
       ctx.save();
       if (now < state.shakeUntil) {
-        const dx = (Math.random() - 0.5) * state.shakeMag * 2;
-        const dy = (Math.random() - 0.5) * state.shakeMag * 2;
-        ctx.translate(dx, dy);
+        ctx.translate((Math.random() - 0.5) * state.shakeMag * 2, (Math.random() - 0.5) * state.shakeMag * 2);
       }
 
-      if (isFreewayCh2) {
-        if (state.lastAnnouncedFreewayLap !== state.detroitLap) {
-          state.lastAnnouncedFreewayLap = state.detroitLap;
-          announceWalkieDispatch(
-            "Marcus Prime (313): 'Crossing the Ambassador Bridge on Lap " +
-              state.detroitLap +
-              "—weaving traffic before Ironclad rolls in!'"
-          );
-        }
-        renderSideScrollFreewayStage(ctx, width, height, state.roadScrollPx, state.detroitLap, now);
-      } else {
-        renderWoodwardOption1Edges(ctx, width, height);
-        drawTopDownPlayerOuroborosAccent(ctx, playerRect, isSideScroll);
-      }
+      renderWoodwardOption1Edges(ctx, width, height);
+      drawTopDownPlayerOuroborosAccent(ctx, playerRect);
 
-      const anchorX = isSideScroll
-        ? (state.currentCarX || width * 0.24)
-        : ((playerRect && typeof playerRect.x === 'number') ? playerRect.x + (playerRect.w || 36) * 0.5 : (state.currentCarX || width * 0.5));
-      const anchorY = isSideScroll
-        ? (state.currentCarY || height * state.sideScrollLaneYRatio)
-        : ((playerRect && typeof playerRect.y === 'number') ? playerRect.y + (playerRect.h || 36) * 0.5 : (state.currentCarY || height * 0.72));
+      const anchorX = (playerRect && typeof playerRect.x === 'number')
+        ? playerRect.x + (playerRect.w || 36) * 0.5
+        : (state.currentCarX || width * 0.5);
+      const anchorY = (playerRect && typeof playerRect.y === 'number')
+        ? playerRect.y + (playerRect.h || 36) * 0.5
+        : (state.currentCarY || height * 0.72);
 
-      updateAndDrawSectorOrbs(ctx, 'detroit', width, height, anchorX, anchorY, isSideScroll, isTurbo, now);
-      drawZokitoFlanker(ctx, width, height, anchorX, anchorY, isSideScroll, now);
-      drawRoadHazards(ctx, isSideScroll);
-      updateAndDrawVillainAttacks(ctx, width, height, anchorX, anchorY, isSideScroll, now);
-      updateAndDrawBikeSidekick(ctx, width, height, anchorX, anchorY, isSideScroll, now);
-      if (isSideScroll) {
-        renderDetroitStreetCombo(ctx, width, height, anchorX, anchorY, now);
-      }
+      updateAndDrawSectorOrbs(ctx, 'detroit', width, height, anchorX, anchorY, false, isTurbo, now);
+      drawRoadHazards(ctx);
+      updateAndDrawVillainAttacks(ctx, width, height, anchorX, anchorY, now);
 
       stepAndDrawMissiles(ctx, width, height);
       stepAndDrawEffects(ctx);
@@ -2288,8 +1579,6 @@
     ctx.restore();
   }
 
-  function renderWakanFlankingSubs() {}
-
   function equalizeWakanHullPressure(reasonLabel) {
     const now = Date.now();
     const prev = state.hullPressure;
@@ -2392,8 +1681,7 @@
     drawWakanDrillRigs(ctx, now);
     updateAndDrawWakanDroids(ctx, width, height, now);
     drawWakanBossVariant(ctx, currentBoss, width * 0.75, Math.max(66, height * 0.34), now);
-    renderWakanFlankingSubs();
-    updateAndDrawVillainAttacks(ctx, width, height, subX, subY, false, now);
+    updateAndDrawVillainAttacks(ctx, width, height, subX, subY, now);
     updateAndDrawSectorOrbs(ctx, 'wakan', width, height, subX, subY, false, now < state.turboUntil, now);
 
     const wakanGlow = TIER_UNDERGLOW[getSectorTier('wakan')] || TIER_UNDERGLOW[1];
@@ -2913,9 +2201,7 @@
         if (!e || typeof e !== 'object') continue;
         if (typeof e.hp === 'number' && e.hp > 0) {
           e.hp = Math.max(0, e.hp - dmg);
-          if (e.hp === 0) {
-            addSparks(e.x || 180, e.y || 70, '#fde047', 12);
-          }
+          if (e.hp === 0) addSparks(e.x || 180, e.y || 70, '#fde047', 12);
         } else if (typeof e.health === 'number' && e.health > 0) {
           e.health = Math.max(0, e.health - dmg);
         }
@@ -3167,14 +2453,10 @@
     window._rflCampaignInputBound = true;
 
     window.addEventListener('keydown', function (ev) {
-      state.countdownStallSince = 0;
       if (ev.key === 'v' || ev.key === 'V') { togglePreferredRig(); return; }
       if (ev.key === 'm' || ev.key === 'M') { toggleNightCruiseRadio(); return; }
 
-      if (state.activeSector === 'detroit' && state.perspective === 'side-scroll') {
-        if (ev.key === 'ArrowUp' || ev.key === 'w' || ev.key === 'W') stepSideScrollLane(-1);
-        else if (ev.key === 'ArrowDown' || ev.key === 's' || ev.key === 'S') stepSideScrollLane(1);
-      } else if (state.activeSector === 'wakan') {
+      if (state.activeSector === 'wakan') {
         if (ev.key === 'e' || ev.key === 'E' || ev.key === ' ') equalizeWakanHullPressure('SONAR SURGE + TORPEDO SALVO +150');
       } else if (state.activeSector === 'fleet') {
         if (ev.key === 't' || ev.key === 'T') { triggerTranswarpJump(); return; }
@@ -3188,7 +2470,6 @@
     }, true);
 
     document.addEventListener('pointerdown', function (ev) {
-      state.countdownStallSince = 0;
       const c = document.getElementById('runnerCanvas') || getActiveFleetCanvas() || document.getElementById('subCanvas');
       if (!c || ev.target !== c) return;
       const rect = c.getBoundingClientRect();
@@ -3196,17 +2477,6 @@
 
       if (state.activeSector === 'wakan' && relY <= 0.14) {
         equalizeWakanHullPressure('TRENCH PRESSURE EQUALIZED +150');
-      } else if (state.activeSector === 'detroit' && state.perspective === 'side-scroll') {
-        if (relY >= CONFIG.detroit.bridgeRoadTopRatio && relY <= CONFIG.detroit.bridgeRoadBotRatio) {
-          const lanes = CONFIG.detroit.sideScrollLanes;
-          let bestIdx = 0;
-          let bestDist = Infinity;
-          for (let i = 0; i < lanes.length; i++) {
-            const d = Math.abs(relY - lanes[i]);
-            if (d < bestDist) { bestDist = d; bestIdx = i; }
-          }
-          setSideScrollLane(bestIdx);
-        }
       } else if (state.activeSector === 'fleet' && state.perspective === 'side-scroll') {
         const lanes = CONFIG.fleet.sideScrollLanes;
         let bestIdx = 0;
@@ -3221,7 +2491,6 @@
 
     document.addEventListener('click', function (ev) {
       const now = Date.now();
-      state.countdownStallSince = 0;
       const btn = ev.target && ev.target.closest ? ev.target.closest('button,[role="button"],.btn') : null;
       if (!btn) return;
       if (btn.closest('#rfl-sector-squad-bar, #rfl-bridge-modal')) return;
@@ -3231,13 +2500,9 @@
       if (lbl.indexOf('cruise') !== -1 || lbl.indexOf('radio') !== -1) toggleNightCruiseRadio();
 
       if (state.activeSector === 'detroit') {
-        if (state.perspective === 'side-scroll') {
-          if (lbl.indexOf('steer left') !== -1) stepSideScrollLane(-1);
-          else if (lbl.indexOf('steer right') !== -1) stepSideScrollLane(1);
-        }
-        if (lbl.indexOf('turbo') !== -1 || lbl.indexOf('boost') !== -1) triggerTurboBoost(1800);
+        if (lbl.indexOf('turbo') !== -1 || lbl.indexOf('boost') !== -1) triggerTurboBoost(1600);
         if (lbl.indexOf('shockwave') !== -1 || lbl.indexOf('shield') !== -1 || lbl.indexOf('dome') !== -1) {
-          activateKineticDome(5000);
+          activateKineticDome(4500);
         }
         if (lbl.indexOf('beam') !== -1 || lbl.indexOf('seeker') !== -1 || lbl.indexOf('fire') !== -1 || lbl.indexOf('volt') !== -1) {
           fireVolleyAtRoadThreats(now);
@@ -3339,20 +2604,16 @@
   installFleetRenderPulseOnce();
 
   window.RFLCampaigns = {
-    version: '2.74',
+    version: '2.75',
     config: CONFIG,
     state,
     updateAndRender,
     renderUnitedBloodlineBeam,
     equalizeWakanHullPressure,
-    triggerDetroitStreetCombo,
     preloadCampaignSprites,
-    setSideScrollLane,
-    stepSideScrollLane,
     setFleetSideLane,
     stepFleetSideLane,
     togglePreferredRig,
-    toggleFreewayMode,
     toggleNightCruiseRadio,
     triggerTranswarpJump,
     triggerWingmanAerialTriad,
@@ -3370,7 +2631,6 @@
     setSector: function (sector) {
       state.activeSector = sector;
       state.fleetSideScrollForced = false;
-      state.freewayForced = false;
       state.perspective = 'top-down';
       state.sectorOrbs = { detroit: [], wakan: [], fleet: [] };
       syncFleetButtonLabels(false);
@@ -3378,7 +2638,6 @@
       state.popups = [];
       state.sparks = [];
       state.smokePuffs = [];
-      state.syndicateCars = [];
       state.droids = [];
       state.monsterTrucks = [];
       state.villainAttacks = [];
@@ -3389,17 +2648,13 @@
       state.fleetBossUnlocked = false;
       state.detroitStreetKills = 0;
       state.detroitBossActive = false;
-      state.freewayEnteredAt = 0;
       state.beams = [];
       state.missiles = [];
       state.hullPressure = 50;
       state.threatsActive = false;
-      state.rearDetonationActive = false;
       state.crippledFlagship = null;
       state.fleetSurgeAccumMs = 0;
       state.lastFleetFrameAt = 0;
-      state.countdownStallSince = 0;
-      syncFreewayButtonLabel();
     }
   };
 
