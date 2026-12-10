@@ -1,13 +1,13 @@
 /**
- * rfl-vanguard-campaigns.js (v2.73 - Self-contained campaign, Ouroboros vehicle
- * sprite rendering & 3-ship formation spacing without touching rfl-bridge.js or Games.html)
+ * rfl-vanguard-campaigns.js (v2.74 - Isolated sector orbs, strict freeway/perspective gating,
+ * Ouroboros vehicle sprite rendering & 3-ship formation spacing without touching rfl-bridge.js or Games.html)
  */
 (function () {
   'use strict';
 
-  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '2.73') return;
+  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '2.74') return;
   window.RFLCampaignsLoaded = true;
-  window.RFLCampaignsVersion = '2.73';
+  window.RFLCampaignsVersion = '2.74';
 
   const REPO_PAGES_BASE = 'https://tprhodes03tr-hub.github.io/Rhodesfamilylegacy/';
   const BOSS_ROSTER = ['Chrono Lock', 'Apex Volt', 'Magma Weaver', 'Prism Ghost'];
@@ -604,25 +604,61 @@
     ctx.restore();
   }
 
+  // Isolated per-sector orb spawner so Detroit freeway lanes/orbs never leak into Wakan or Fleet
   function updateAndDrawSectorOrbs(ctx, sectorKey, width, height, anchorX, anchorY, isSideScroll, isTurbo, now) {
+    if (state.activeSector !== sectorKey) return;
+
     const pool = state.sectorOrbs[sectorKey] || (state.sectorOrbs[sectorKey] = []);
     const lastSpawn = state.lastOrbSpawnAt[sectorKey] || 0;
 
-    if (now - lastSpawn > 1550 && pool.length < 4) {
+    if (now - lastSpawn > 1650 && pool.length < 4) {
       state.lastOrbSpawnAt[sectorKey] = now;
       const kind = Math.random() < 0.68 ? 'gold' : 'turbo';
-      const lanes = CONFIG.detroit.sideScrollLanes;
-      const ssY = height * lanes[Math.floor(Math.random() * lanes.length)];
-      const tdX = width * (0.24 + Math.random() * 0.52);
 
-      pool.push({
-        kind: kind,
-        x: isSideScroll ? width + 22 : tdX,
-        y: isSideScroll ? ssY : 16,
-        vx: isSideScroll ? -(isTurbo ? 8.2 : 4.1) : 0,
-        vy: isSideScroll ? 0 : (isTurbo ? 7.0 : 3.2),
-        r: kind === 'gold' ? 7.5 : 9
-      });
+      if (sectorKey === 'detroit' && isSideScroll) {
+        const lanes = CONFIG.detroit.sideScrollLanes;
+        const ssY = height * lanes[Math.floor(Math.random() * lanes.length)];
+        pool.push({
+          kind: kind,
+          x: width + 22,
+          y: ssY,
+          vx: -(isTurbo ? 8.2 : 4.1),
+          vy: 0,
+          r: kind === 'gold' ? 7.5 : 9
+        });
+      } else if (sectorKey === 'detroit') {
+        const tdX = width * (0.24 + Math.random() * 0.52);
+        pool.push({
+          kind: kind,
+          x: tdX,
+          y: 16,
+          vx: 0,
+          vy: isTurbo ? 6.8 : 3.1,
+          r: kind === 'gold' ? 7.5 : 9
+        });
+      } else if (sectorKey === 'wakan') {
+        const wakanX = width * (0.35 + Math.random() * 0.45);
+        const wakanY = height * (0.22 + Math.random() * 0.52);
+        pool.push({
+          kind: kind,
+          x: wakanX,
+          y: wakanY,
+          vx: -1.6,
+          vy: Math.sin(now * 0.003 + pool.length) * 0.7,
+          r: kind === 'gold' ? 7.5 : 9
+        });
+      } else if (sectorKey === 'fleet') {
+        const fleetLanes = CONFIG.fleet.sideScrollLanes;
+        const fLaneY = height * fleetLanes[Math.floor(Math.random() * fleetLanes.length)];
+        pool.push({
+          kind: kind,
+          x: isSideScroll ? width + 22 : width * (0.22 + Math.random() * 0.56),
+          y: isSideScroll ? fLaneY : 16,
+          vx: isSideScroll ? -3.4 : 0,
+          vy: isSideScroll ? 0 : 2.8,
+          r: kind === 'gold' ? 7.5 : 9
+        });
+      }
     }
 
     for (let i = pool.length - 1; i >= 0; i--) {
@@ -709,7 +745,7 @@
       }
     }
 
-    if (state.streetCombo && state.streetCombo.active && state.streetCombo.targetMech) {
+    if (state.activeSector === 'detroit' && state.streetCombo && state.streetCombo.active && state.streetCombo.targetMech) {
       return { kind: 'ironcladMech', ref: state.streetCombo.targetMech };
     }
 
@@ -720,7 +756,7 @@
       const activeRig = state.wakanDrillRigs.find(function (r) { return r.active; });
       if (activeRig) return { kind: 'wakanRig', ref: activeRig };
       if (state.wakanBossUnlocked && state.wakanBossHp > 0) {
-        const c = document.getElementById('subCanvas') || document.querySelector('canvas');
+        const c = document.getElementById('subCanvas');
         const cw = (c && c.width) || 360;
         const ch = (c && c.height) || 260;
         return { kind: 'wakanBossSub', ref: { x: cw * 0.75, y: Math.max(66, ch * 0.34) } };
@@ -969,7 +1005,7 @@
     const sy = state.currentCarY || 170;
 
     if (state.activeSector === 'detroit' && isSide && !isFreewayBuildupActive(now)) {
-      const c = document.getElementById('runnerCanvas') || document.querySelector('canvas');
+      const c = document.getElementById('runnerCanvas');
       triggerDetroitStreetCombo(now, (c && c.width) || 360, (c && c.height) || 260);
       return;
     }
@@ -1000,7 +1036,7 @@
     state.turboMultiplier = 2.45;
     state.playerShotUntil = Math.max(state.playerShotUntil, now + 900);
     if (state.perspective === 'side-scroll') launchBikeSupersonicLoop(now);
-    const c = document.getElementById('runnerCanvas') || document.querySelector('canvas');
+    const c = document.getElementById('runnerCanvas');
     addPopup(((c && c.width) || 360) * 0.5, ((c && c.height) || 260) * 0.48, '⚡ SUPERSONIC TURBO!', '#38bdf8');
   }
 
@@ -1046,7 +1082,7 @@
   }
 
   function isFreewayChapter2Active() {
-    return state.freewayForced || state.detroitLap >= CONFIG.detroit.freewayStartLap;
+    return Boolean(state.freewayForced);
   }
 
   function syncFreewayButtonLabel() {
@@ -1065,8 +1101,10 @@
     if (!wasActive && active) {
       state.freewayEnteredAt = Date.now();
       state.streetCombo.active = false;
+      state.sectorOrbs.detroit = [];
     } else if (!active) {
       state.freewayEnteredAt = 0;
+      state.sectorOrbs.detroit = [];
     }
     announceWalkieDispatch(
       active
@@ -1081,7 +1119,7 @@
       syncFreewayButtonLabel();
       return;
     }
-    const runnerCanvas = document.getElementById('runnerCanvas') || document.querySelector('canvas');
+    const runnerCanvas = document.getElementById('runnerCanvas');
     if (!runnerCanvas || !runnerCanvas.parentElement) return;
     const bar = document.createElement('div');
     bar.id = 'rfl-freeway-quick-bar';
@@ -1478,7 +1516,7 @@
         }
       }
 
-      if (!detonated && m.target && m.target.kind === 'ironcladMech' && state.streetCombo.active && state.streetCombo.targetMech) {
+      if (!detonated && state.activeSector === 'detroit' && m.target && m.target.kind === 'ironcladMech' && state.streetCombo.active && state.streetCombo.targetMech) {
         const mech = state.streetCombo.targetMech;
         if (Math.hypot((mech.x + (mech.staggerX || 0)) - m.x, mech.y - m.y) < 44) {
           mech.tiltAngle = 0.14;
@@ -1490,7 +1528,7 @@
         }
       }
 
-      if (!detonated) {
+      if (!detonated && state.activeSector === 'detroit') {
         for (let d = state.droids.length - 1; d >= 0; d--) {
           const dr = state.droids[d];
           if (Math.hypot(dr.x - m.x, dr.y - m.y) < 28) {
@@ -1505,7 +1543,7 @@
         }
       }
 
-      if (!detonated) {
+      if (!detonated && state.activeSector === 'detroit') {
         for (let k = state.monsterTrucks.length - 1; k >= 0; k--) {
           const mt = state.monsterTrucks[k];
           if (Math.hypot(mt.x - m.x, mt.y - m.y) < 34) {
@@ -2065,6 +2103,7 @@
     const isTurbo = now < state.turboUntil;
     state.roadScrollPx = (state.roadScrollPx + (isTurbo ? 12 : 5)) % 256;
 
+    // Freeway side-scroll is gated strictly by explicit freeway toggle/flag so Lap 1-2 street/grid stays top-down
     const isFreewayCh2 = Boolean(opts && opts.freewayChapter2) || isFreewayChapter2Active();
     if (isFreewayCh2 && !state.freewayEnteredAt) {
       state.freewayEnteredAt = now;
@@ -2263,7 +2302,7 @@
     state.wakanDepthChargeDropped = false;
     state.wakanHydroPumps.forEach(function (p) { p.sabotaged = false; });
 
-    const c = document.getElementById('subCanvas') || document.querySelector('canvas');
+    const c = document.getElementById('subCanvas');
     const w = (c && c.width) || 360;
     const h = (c && c.height) || 260;
 
@@ -3101,6 +3140,7 @@
     if (window._rflCampaignFleetPulseInstalled) return;
     window._rflCampaignFleetPulseInstalled = true;
     window.setInterval(function () {
+      if (state.activeSector !== 'fleet') return;
       const now = Date.now();
       const hasWarp = now < state.transwarpUntil;
       const hasSurge = now < state.trinityBeamUntil;
@@ -3114,7 +3154,6 @@
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
 
-      state.activeSector = 'fleet';
       ensureFleetTranswarpButton();
       renderUnitedBloodlineBeam(ctx, null, canvas.width || 360, canvas.height || 240, now);
       stepAndDrawMissiles(ctx, canvas.width || 360, canvas.height || 240);
@@ -3150,7 +3189,7 @@
 
     document.addEventListener('pointerdown', function (ev) {
       state.countdownStallSince = 0;
-      const c = document.getElementById('runnerCanvas') || getActiveFleetCanvas() || document.querySelector('canvas');
+      const c = document.getElementById('runnerCanvas') || getActiveFleetCanvas() || document.getElementById('subCanvas');
       if (!c || ev.target !== c) return;
       const rect = c.getBoundingClientRect();
       const relY = (ev.clientY - rect.top) / Math.max(1, rect.height);
@@ -3209,7 +3248,7 @@
         if (lbl.indexOf('sonar') !== -1 || lbl.indexOf('pulse') !== -1 || lbl.indexOf('shield') !== -1 || lbl.indexOf('equaliz') !== -1 || lbl.indexOf('ballast') !== -1) {
           equalizeWakanHullPressure('SONAR SURGE + TORPEDO SALVO +150');
         } else if (lbl.indexOf('fire') !== -1 || lbl.indexOf('torpedo') !== -1) {
-          const c = document.getElementById('subCanvas') || document.querySelector('canvas');
+          const c = document.getElementById('subCanvas');
           spawnMicroMissileSalvo(((c && c.width) || 360) * 0.32, ((c && c.height) || 260) * 0.56, true, 3);
           playImpactDrumHit(105, 48);
         }
@@ -3300,7 +3339,7 @@
   installFleetRenderPulseOnce();
 
   window.RFLCampaigns = {
-    version: '2.73',
+    version: '2.74',
     config: CONFIG,
     state,
     updateAndRender,
@@ -3331,7 +3370,9 @@
     setSector: function (sector) {
       state.activeSector = sector;
       state.fleetSideScrollForced = false;
+      state.freewayForced = false;
       state.perspective = 'top-down';
+      state.sectorOrbs = { detroit: [], wakan: [], fleet: [] };
       syncFleetButtonLabels(false);
       syncTranswarpButtonLabel();
       state.popups = [];
