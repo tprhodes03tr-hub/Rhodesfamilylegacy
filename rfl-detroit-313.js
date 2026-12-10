@@ -1,15 +1,15 @@
 /**
- * rfl-detroit-313.js (v1.0.0 - Standalone Marcus Prime '313 Grid Module
+ * rfl-detroit-313.js (v1.0.1 - Standalone Marcus Prime '313 Grid Module
  * for Command Deck & Vanguard Campaign without touching Games.html)
  */
 (function initMarcusPrime313Grid() {
   "use strict";
 
-  if (window.RFLDetroit313Loaded && window.RFLDetroit313Version === "1.0.0") return;
+  if (window.RFLDetroit313Loaded && window.RFLDetroit313Version === "1.0.1") return;
   window.RFLDetroit313Loaded = true;
-  window.RFLDetroit313Version = "1.0.0";
+  window.RFLDetroit313Version = "1.0.1";
 
-  const MODULE_VERSION = "1.0.0";
+  const MODULE_VERSION = "1.0.1";
   const REPO_PAGES_BASE = "https://tprhodes03tr-hub.github.io/Rhodesfamilylegacy/";
 
   const GRID_CONFIG = {
@@ -160,32 +160,35 @@
 
   function isDetroitContextActive() {
     if (isBrawlerScreen()) return false;
-    if (window.RFLGameTweaks && typeof window.RFLGameTweaks.getSectorState === "function") {
-      const st = window.RFLGameTweaks.getSectorState("detroit");
-      if (st && typeof st.lapNumber === "number" && st.lapNumber > 0) {
-        const bodyTxt = (document.body && document.body.innerText ? document.body.innerText : "").toUpperCase();
-        if (
-          bodyTxt.indexOf("WOODWARD") !== -1 ||
-          bodyTxt.indexOf("FISHER FREEWAY") !== -1 ||
-          bodyTxt.indexOf("313") !== -1 ||
-          bodyTxt.indexOf("COMMAND DECK") !== -1
-        ) {
-          return true;
-        }
-      }
+
+    const globePortal = document.getElementById("portal-globe3d");
+    if (globePortal && !globePortal.classList.contains("hidden")) return false;
+
+    const runnerPortal = document.getElementById("portal-runner");
+    const runnerCanvas = document.getElementById("runnerCanvas");
+    if (runnerPortal && !runnerPortal.classList.contains("hidden")) {
+      return Boolean(runnerCanvas && runnerCanvas.offsetParent !== null);
     }
+
     if (window.RFLCampaigns && window.RFLCampaigns.state && window.RFLCampaigns.state.activeSector === "detroit") {
-      return true;
+      return Boolean(runnerCanvas && runnerCanvas.offsetParent !== null);
     }
+
     return false;
   }
 
   function findPrimaryCanvas() {
+    const runnerCanvas = document.getElementById("runnerCanvas");
+    if (runnerCanvas && runnerCanvas.offsetParent !== null && runnerCanvas.width >= 180 && runnerCanvas.height >= 120) {
+      return runnerCanvas;
+    }
+
     const candidates = Array.from(document.querySelectorAll("canvas")).filter(function (c) {
       return (
         c.width >= 180 &&
         c.height >= 120 &&
         c.id !== "skyCanvas" &&
+        c.id !== "globeCanvas" &&
         c.id !== "rfl-detroit-313-overlay" &&
         c.id !== "rfl-tweaks-fx-overlay" &&
         c.offsetParent !== null
