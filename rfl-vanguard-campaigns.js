@@ -1,13 +1,13 @@
 /**
- * rfl-vanguard-campaigns.js (v2.82 - Removed boss strokeRect box, preloaded
- * Chrono-Lock ship sprites, and rendered chronolock-ship-down.png in Space Fleet)
+ * rfl-vanguard-campaigns.js (v2.84 - Removed Magma Weaver from Wakan Trench bosses
+ * & sprite preload so no unmapped sub floats in the water or triggers side-brawler)
  */
 (function () {
   'use strict';
 
-  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '2.82') return;
+  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '2.84') return;
   window.RFLCampaignsLoaded = true;
-  window.RFLCampaignsVersion = '2.82';
+  window.RFLCampaignsVersion = '2.84';
 
   const REPO_PAGES_BASE = 'https://tprhodes03tr-hub.github.io/Rhodesfamilylegacy/';
 
@@ -29,15 +29,6 @@
       trim: '#f97316',
       maxHp: 1950,
       banter: "Wakan (Trench): 'Gnawbite's heavy sub surfaced at the end of the trench!'"
-    },
-    {
-      id: 'magma_weaver',
-      name: 'MAGMA WEAVER',
-      spriteKey: 'magmaWeaver',
-      fallbackKey: 'wakanSub',
-      trim: '#fb7185',
-      maxHp: 2100,
-      banter: "Marcus Prime (313): 'Magma Weaver's vessel is guarding the abyssal gate!'"
     }
   ];
 
@@ -55,8 +46,8 @@
       playerSubH: 42,
       droidW: 34,
       droidH: 18,
-      bossSubW: 196,
-      bossSubH: 84
+      bossSubW: 210,
+      bossSubH: 92
     },
     fleet: {
       totalCycles: 5,
@@ -157,7 +148,6 @@
     loadSprite('wakanSub', 'wakan-sub-side-helix.png');
     loadSprite('dreadHarmonicSub', 'dread-harmonic-sub.png', 'wakan-sub-side-helix.png');
     loadSprite('gnawbiteSub', 'gnawbite-sub.png', 'wakan-sub-side-helix.png');
-    loadSprite('magmaWeaver', 'magma-weaver.png', 'wakan-sub-side-helix.png');
 
     loadSprite('chronolockShipDown', 'chronolock-ship-down.png');
     loadSprite('chronolockShipSide', 'chronolock-ship-side.png');
@@ -243,12 +233,19 @@
           awardPoints(150, 8);
         }
       }
+    } else if (state.activeSector === 'wakan') {
+      for (let i = state.wakanDroids.length - 1; i >= 0; i--) {
+        state.wakanDroids.splice(i, 1);
+        awardPoints(90, 5);
+      }
     }
   }
 
   function fireKineticMissilesAndProjectiles(px, py, w, h) {
-    const x1 = typeof px === 'number' ? px : (w || 360) * 0.5;
-    const y1 = typeof py === 'number' ? py : (h || 260) * 0.72;
+    const cw = w || 360;
+    const ch = h || 260;
+    const x1 = typeof px === 'number' ? px : cw * 0.5;
+    const y1 = typeof py === 'number' ? py : ch * 0.72;
 
     if (state.activeSector === 'detroit') {
       state.beams.push({ x1, y1, x2: x1, y2: 12, color: '#38bdf8', width: 2.5, life: 1 });
@@ -274,17 +271,44 @@
         }
       }
     } else if (state.activeSector === 'wakan') {
-      state.beams.push({ x1, y1, x2: (w || 360) * 0.78, y2: (h || 260) * 0.36, color: '#2dd4bf', width: 2.4, life: 1 });
-      for (let i = state.wakanDroids.length - 1; i >= 0; i--) {
-        state.wakanDroids.splice(i, 1);
+      if (state.wakanDroids.length > 0) {
+        const dr = state.wakanDroids.pop();
+        state.beams.push({ x1: cw * 0.28, y1: ch * 0.54, x2: dr.x, y2: dr.y, color: '#38bdf8', width: 2.4, life: 1 });
         awardPoints(90, 5);
-        break;
+        addPopup(dr.x, dr.y - 10, 'DROID DOWN +90', '#38bdf8');
+        return;
       }
+
+      const activeRig = state.wakanDrillRigs.find(function (r) { return r && r.active; });
+      if (activeRig) {
+        state.beams.push({ x1: cw * 0.28, y1: ch * 0.54, x2: activeRig.x, y2: activeRig.y - 10, color: '#2dd4bf', width: 2.6, life: 1 });
+        if (activeRig.shieldHp > 0) {
+          activeRig.shieldHp -= 1;
+          addPopup(activeRig.x, activeRig.y - 24, activeRig.shieldHp === 0 ? 'SHIELD BROKEN!' : 'SHIELD HIT', '#38bdf8');
+        } else {
+          activeRig.hp -= 1;
+          if (activeRig.hp <= 0) {
+            activeRig.active = false;
+            awardPoints(160, 12);
+            addPopup(activeRig.x, activeRig.y - 24, 'DRILL RIG DESTROYED +160', '#fde047');
+            if (window.RFLGameTweaks && typeof window.RFLGameTweaks.recordWakanRigDestroyed === 'function') {
+              window.RFLGameTweaks.recordWakanRigDestroyed(1);
+            }
+          } else {
+            addPopup(activeRig.x, activeRig.y - 24, 'RIG HIT', '#fde047');
+          }
+        }
+        return;
+      }
+
       if (state.wakanBossUnlocked && state.wakanBossHp > 0) {
-        state.wakanBossHp = Math.max(0, state.wakanBossHp - 140);
+        state.beams.push({ x1: cw * 0.28, y1: ch * 0.54, x2: cw * 0.72, y2: ch * 0.34, color: '#f97316', width: 3.0, life: 1 });
+        state.wakanBossHp = Math.max(0, state.wakanBossHp - 360);
+        addPopup(cw * 0.72, ch * 0.28, '-360 BOSS HULL', '#fb923c');
         if (state.wakanBossHp === 0) {
-          awardPoints(400, 20);
-          addPopup((w || 360) * 0.72, (h || 260) * 0.3, 'BOSS DOWN +400', '#fde047');
+          awardPoints(600, 30);
+          addPopup(cw * 0.72, ch * 0.22, '🏆 BOSS SUB DESTROYED +600', '#fde047');
+          announceWalkieDispatch("Wakan (Trench): 'Direct hit! Syndicate sub is sinking into the abyss!'");
         }
       }
     }
@@ -527,8 +551,39 @@
     stepAndDrawEffects(ctx);
   }
 
+  function drawWakanDrillRigs(ctx) {
+    state.wakanDrillRigs.forEach(function (rig) {
+      if (!rig || !rig.active) return;
+      ctx.save();
+      ctx.translate(rig.x, rig.y);
+
+      ctx.fillStyle = '#1e293b';
+      ctx.strokeStyle = '#f59e0b';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(-14, 8);
+      ctx.lineTo(-8, -12);
+      ctx.lineTo(8, -12);
+      ctx.lineTo(14, 8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      if (rig.shieldHp > 0) {
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.85)';
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.14)';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.arc(0, -2, 20, Math.PI, 0);
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
+    });
+  }
+
   function drawWakanBossVariant(ctx, boss, width, height, now) {
-    if (!state.wakanBossUnlocked || state.wakanBossHp <= 0) return;
+    if (!state.wakanBossUnlocked || state.wakanBossHp <= 0 || !boss) return;
 
     const x = Math.min(width - CONFIG.wakan.bossSubW * 0.52, width * 0.72);
     const y = Math.max(72, height * 0.34);
@@ -539,34 +594,17 @@
       ? primarySpr
       : (isSpriteReady(fallbackSpr) ? fallbackSpr : null);
 
+    if (!bossSpr) return;
+
     const w = CONFIG.wakan.bossSubW;
     const h = CONFIG.wakan.bossSubH;
     const trimColor = boss.trim || '#c084fc';
 
     ctx.save();
     ctx.translate(x, y + bob);
+    ctx.drawImage(bossSpr, -w * 0.5, -h * 0.5, w, h);
 
-    ctx.strokeStyle = trimColor;
-    ctx.globalAlpha = 0.25;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, w * 0.54, h * 0.52, 0, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.globalAlpha = 1;
-
-    if (bossSpr) {
-      ctx.drawImage(bossSpr, -w * 0.5, -h * 0.5, w, h);
-    } else {
-      ctx.fillStyle = '#0f172a';
-      ctx.strokeStyle = trimColor;
-      ctx.lineWidth = 2.4;
-      ctx.beginPath();
-      ctx.ellipse(0, 0, w * 0.45, h * 0.36, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-    }
-
-    const barW = 140;
+    const barW = 148;
     const barH = 8;
     const pct = Math.max(0, Math.min(1, state.wakanBossHp / (state.wakanBossMaxHp || boss.maxHp)));
     ctx.fillStyle = '#090d16';
@@ -622,13 +660,18 @@
       ctx.ellipse(0, 0, CONFIG.wakan.droidW * 0.46, CONFIG.wakan.droidH * 0.44, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
+
+      ctx.fillStyle = '#f97316';
+      ctx.beginPath();
+      ctx.arc(-4, 0, 3.2, 0, Math.PI * 2);
+      ctx.fill();
       ctx.restore();
     }
   }
 
   function renderWakanLayer(ctx, width, height, playerRect, now) {
     preloadCampaignSprites();
-    state.perspective = 'top-down';
+    state.perspective = 'side-scroll';
 
     if (state.wakanDrillRigs.length < 3) {
       state.wakanDrillRigs = [
@@ -646,6 +689,11 @@
       state.wakanBossUnlocked = false;
       state.wakanBossHp = currentBoss.maxHp;
       state.wakanBossMaxHp = currentBoss.maxHp;
+      state.wakanDrillRigs = [
+        { x: width * 0.26, y: height - 20, active: true, shieldHp: 2, hp: 2 },
+        { x: width * 0.52, y: height - 18, active: true, shieldHp: 2, hp: 2 },
+        { x: width * 0.78, y: height - 20, active: true, shieldHp: 2, hp: 2 }
+      ];
     }
 
     const subX = (playerRect && typeof playerRect.x === 'number') ? playerRect.x + (playerRect.w || 36) * 0.5 : width * 0.28;
@@ -657,6 +705,7 @@
     }
 
     ctx.save();
+    drawWakanDrillRigs(ctx);
     updateAndDrawWakanDroids(ctx, width, height, now);
     drawWakanBossVariant(ctx, currentBoss, width, height, now);
     updateAndDrawSectorOrbs(ctx, 'wakan', width, height, subX, subY, false, now);
@@ -772,7 +821,7 @@
   bindCampaignControlsOnce();
 
   window.RFLCampaigns = {
-    version: '2.82',
+    version: '2.84',
     config: CONFIG,
     state,
     updateAndRender,
@@ -782,7 +831,7 @@
     fireKineticMissilesAndProjectiles,
     setSector: function (sector) {
       state.activeSector = sector;
-      state.perspective = 'top-down';
+      state.perspective = sector === 'wakan' ? 'side-scroll' : 'top-down';
       state.sectorOrbs = { detroit: [], wakan: [], fleet: [] };
       state.popups = [];
       state.sparks = [];
