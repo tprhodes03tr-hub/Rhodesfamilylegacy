@@ -1,13 +1,13 @@
 /**
- * rfl-vanguard-campaigns.js (v2.79 - Bulked-up 196x84 Wakan boss sub, clean Wakan boss mask,
- * Space Fleet side-scroller & extra bar removed, 313 Syndicate cars/trucks highlighted cleanly)
+ * rfl-vanguard-campaigns.js (v2.80 - Stripped Fleet Trinity Surge beam/defeat popups,
+ * bulked-up 196x84 Wakan boss sub, clean Wakan boss mask & top-down 313 Syndicate vehicles)
  */
 (function () {
   'use strict';
 
-  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '2.79') return;
+  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '2.80') return;
   window.RFLCampaignsLoaded = true;
-  window.RFLCampaignsVersion = '2.79';
+  window.RFLCampaignsVersion = '2.80';
 
   const REPO_PAGES_BASE = 'https://tprhodes03tr-hub.github.io/Rhodesfamilylegacy/';
 
@@ -59,11 +59,7 @@
       bossSubH: 84
     },
     fleet: {
-      totalCycles: 5,
-      beamBaseDmg: 480,
-      beamSurgeDmg: 960,
-      chronolockMultiplier: 2.5,
-      chronolockMaxHp: 2000
+      totalCycles: 5
     }
   };
 
@@ -87,10 +83,7 @@
 
     droids: [],
     monsterTrucks: [],
-    villainAttacks: [],
-    lastVillainAttackAt: 0,
     beams: [],
-    missiles: [],
     lastHazardSpawnAt: 0,
 
     sectorOrbs: { detroit: [], wakan: [], fleet: [] },
@@ -106,28 +99,14 @@
     wakanDepthMeters: 200,
     hullPressure: 50,
     lastPressureTickAt: 0,
-    sonarPulseRadius: 0,
-    sonarPulseActive: false,
-    wakanBubbles: [],
     wakanDrillRigs: [],
     wakanDroids: [],
     lastWakanDroidSpawnAt: 0,
 
     fleetCycle: 1,
     fleetBankOffsetPx: 0,
-    trinityBeamUntil: 0,
-    trinityBeamIsSurge: false,
-    lastFleetHitAt: 0,
     lastFleetFrameAt: 0,
     lastFleetRenderTs: 0,
-    chronoBoss: {
-      active: true,
-      hp: 2000,
-      maxHp: 2000,
-      xRatio: 0.50,
-      yRatio: 0.24,
-      phase: 0
-    },
 
     domeUntil: 0,
     popups: [],
@@ -176,8 +155,6 @@
     loadSprite('dreadHarmonicSub', 'dread-harmonic-sub.png', 'wakan-sub-side-helix.png');
     loadSprite('gnawbiteSub', 'gnawbite-sub.png', 'wakan-sub-side-helix.png');
     loadSprite('magmaWeaver', 'magma-weaver.png', 'wakan-sub-side-helix.png');
-
-    loadSprite('chronolockShipDown', 'chronolock-ship-down.png');
   }
 
   function isSpriteReady(spr) {
@@ -207,15 +184,6 @@
 
   function addPopup(x, y, text, color) {
     state.popups.push({ x, y, vy: -1.0, text, color: color || '#fde047', alpha: 1 });
-  }
-
-  function addSparks(x, y, color, count) {
-    const cap = Math.min(3, count || 2);
-    for (let i = 0; i < cap; i++) {
-      const ang = Math.random() * Math.PI * 2;
-      const spd = 1.1 + Math.random() * 2.2;
-      state.sparks.push({ x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, life: 0.75, color: color || '#fde047' });
-    }
   }
 
   function awardPoints(pts, oreBonus) {
@@ -329,19 +297,6 @@
 
   function stepAndDrawEffects(ctx) {
     ctx.save();
-    for (let i = state.sparks.length - 1; i >= 0; i--) {
-      const p = state.sparks[i];
-      p.x += p.vx;
-      p.y += p.vy;
-      p.life -= 0.06;
-      if (p.life <= 0) { state.sparks.splice(i, 1); continue; }
-      ctx.globalAlpha = Math.max(0, p.life);
-      ctx.fillStyle = p.color;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, 2.2, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
     for (let b = state.beams.length - 1; b >= 0; b--) {
       const bm = state.beams[b];
       bm.life -= 0.14;
@@ -648,64 +603,6 @@
     stepAndDrawEffects(ctx);
   }
 
-  function applyRealFleetBossDamage(dmgAmount, isSurge, ts) {
-    const dmg = Math.max(90, Math.round(Number(dmgAmount || 0)));
-
-    if (!state.chronoBoss.active || state.chronoBoss.hp <= 0) {
-      state.chronoBoss.active = true;
-      state.chronoBoss.maxHp = CONFIG.fleet.chronolockMaxHp;
-      state.chronoBoss.hp = CONFIG.fleet.chronolockMaxHp;
-    }
-
-    state.chronoBoss.hp = Math.max(0, state.chronoBoss.hp - dmg);
-    if (state.chronoBoss.hp === 0) {
-      state.chronoBoss.active = false;
-      awardPoints(550, 28);
-      addPopup(180, 72, '🏆 CHRONO-LOCK DEFEATED +550!', '#fde047');
-    }
-
-    const targets = [
-      window.spaceBoss,
-      window.boss,
-      window.activeBoss,
-      window.fleetBoss,
-      window.chronoLockBoss,
-      window.gameState && window.gameState.boss,
-      window.gameState && window.gameState.spaceBoss,
-      window.state && window.state.boss,
-      window.nexusState && window.nexusState.boss
-    ];
-
-    targets.forEach(function (b) {
-      if (!b || typeof b !== 'object') return;
-      ['hp', 'health', 'currentHp', 'hull', 'shield'].forEach(function (k) {
-        if (typeof b[k] === 'number' && b[k] > 0) {
-          b[k] = Math.max(0, b[k] - dmg);
-        }
-      });
-    });
-
-    try {
-      const dropPct = isSurge ? 38 : 20;
-      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-      let node;
-      while ((node = walker.nextNode())) {
-        const val = node.nodeValue || '';
-        if (/CHRONO-?LOCK|BOSS|DREADNOUGHT/i.test(val) && /(\d+)%/.test(val)) {
-          node.nodeValue = val.replace(/(\d+)%/, function (_, pct) {
-            return Math.max(0, parseInt(pct, 10) - dropPct) + '%';
-          });
-        }
-      }
-    } catch (_) {}
-
-    try {
-      window.dispatchEvent(new CustomEvent('rfl:fleetBossDamaged', {
-        detail: { damage: dmg, isSurge: Boolean(isSurge), remainingHp: state.chronoBoss.hp, timestamp: ts || Date.now() }
-      }));
-    } catch (_) {}
-  }
-
   function renderUnitedBloodlineBeam(ctx, shipPositions, width, height, now) {
     const ts = now || Date.now();
     const alreadyRenderedThisTick = Math.abs(ts - state.lastFleetRenderTs) < 12;
@@ -721,56 +618,9 @@
     const midShip = Array.isArray(shipPositions) && shipPositions.length >= 2 ? shipPositions[1] : null;
     const originX = Math.max(28, Math.min(w - 28, (midShip && typeof midShip.x === 'number' ? midShip.x : (w * 0.50 + state.fleetBankOffsetPx))));
     const originY = (midShip && typeof midShip.y === 'number' ? midShip.y - 24 : h * 0.68);
-    const targetX = w * 0.50;
-    const targetY = Math.max(44, h * 0.24);
 
     if (!alreadyRenderedThisTick) {
       updateAndDrawSectorOrbs(ctx, 'fleet', w, h, originX, originY, false, ts);
-    }
-
-    if (ts >= state.trinityBeamUntil) return;
-
-    const dx = targetX - originX;
-    const dy = targetY - originY;
-    const len = Math.max(12, Math.hypot(dx, dy));
-    const ux = dx / len;
-    const uy = dy / len;
-    const px = -uy;
-    const py = ux;
-
-    const baseHalfW = state.trinityBeamIsSurge ? 16 : 11;
-    const tipHalfW = state.trinityBeamIsSurge ? 10 : 7;
-
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-
-    const bands = [
-      { offset: -0.58, color: 'rgba(251, 191, 36, 0.85)', width: 5.0 },
-      { offset: 0.00,  color: 'rgba(56, 189, 248, 0.82)', width: 6.0 },
-      { offset: 0.58,  color: 'rgba(192, 132, 252, 0.85)', width: 5.0 }
-    ];
-
-    bands.forEach(function (b) {
-      const sx = originX + px * (baseHalfW * b.offset);
-      const sy = originY + py * (baseHalfW * b.offset);
-      const ex = targetX + px * (tipHalfW * b.offset);
-      const ey = targetY + py * (tipHalfW * b.offset);
-      ctx.strokeStyle = b.color;
-      ctx.lineWidth = b.width * (state.trinityBeamIsSurge ? 1.2 : 1.0);
-      ctx.beginPath();
-      ctx.moveTo(sx, sy);
-      ctx.lineTo(ex, ey);
-      ctx.stroke();
-    });
-
-    ctx.restore();
-
-    if (!alreadyRenderedThisTick && ts - state.lastFleetHitAt >= 220) {
-      state.lastFleetHitAt = ts;
-      const baseDmg = state.trinityBeamIsSurge ? CONFIG.fleet.beamSurgeDmg : CONFIG.fleet.beamBaseDmg;
-      applyRealFleetBossDamage(baseDmg, state.trinityBeamIsSurge, ts);
-      awardPoints(state.trinityBeamIsSurge ? 160 : 90, 8);
-      addSparks(targetX, targetY, '#fde047', 2);
     }
   }
 
@@ -789,7 +639,6 @@
     }, true);
 
     document.addEventListener('click', function (ev) {
-      const now = Date.now();
       const btn = ev.target && ev.target.closest ? ev.target.closest('button,[role="button"],.btn') : null;
       if (!btn) return;
       if (btn.closest('#rfl-sector-squad-bar, #rfl-bridge-modal')) return;
@@ -798,22 +647,6 @@
       if (state.activeSector === 'fleet' || getActiveFleetCanvas()) {
         if (lbl.indexOf('bank left') !== -1) state.fleetBankOffsetPx = Math.max(-110, state.fleetBankOffsetPx - 26);
         else if (lbl.indexOf('bank right') !== -1) state.fleetBankOffsetPx = Math.min(110, state.fleetBankOffsetPx + 26);
-
-        if (lbl.indexOf('3-ship surge') !== -1 || lbl.indexOf('companion surge') !== -1 || lbl.indexOf('trinity surge') !== -1 || lbl.indexOf('matriarch') !== -1) {
-          state.activeSector = 'fleet';
-          state.trinityBeamIsSurge = true;
-          state.trinityBeamUntil = now + 2600;
-          state.lastFleetFrameAt = now;
-          state.lastFleetHitAt = 0;
-          applyRealFleetBossDamage(Math.round(CONFIG.fleet.beamSurgeDmg * CONFIG.fleet.chronolockMultiplier), true, now);
-        } else if (lbl.indexOf('fire weapons') !== -1) {
-          state.activeSector = 'fleet';
-          state.trinityBeamIsSurge = false;
-          state.trinityBeamUntil = now + 2000;
-          state.lastFleetFrameAt = now;
-          state.lastFleetHitAt = 0;
-          applyRealFleetBossDamage(CONFIG.fleet.beamBaseDmg, false, now);
-        }
       }
     }, true);
   }
@@ -849,21 +682,12 @@
   bindCampaignControlsOnce();
 
   window.RFLCampaigns = {
-    version: '2.79',
+    version: '2.80',
     config: CONFIG,
     state,
     updateAndRender,
     renderUnitedBloodlineBeam,
     preloadCampaignSprites,
-    triggerWomenTrinitySurge: function (ms) {
-      const now = Date.now();
-      state.activeSector = 'fleet';
-      state.trinityBeamIsSurge = true;
-      state.trinityBeamUntil = now + (ms || 2600);
-      state.lastFleetFrameAt = now;
-      state.lastFleetHitAt = 0;
-      applyRealFleetBossDamage(Math.round(CONFIG.fleet.beamSurgeDmg * CONFIG.fleet.chronolockMultiplier), true, now);
-    },
     setSector: function (sector) {
       state.activeSector = sector;
       state.perspective = 'top-down';
@@ -872,15 +696,11 @@
       state.sparks = [];
       state.droids = [];
       state.monsterTrucks = [];
-      state.villainAttacks = [];
       state.wakanDroids = [];
       state.wakanBossUnlocked = false;
       state.detroitStreetKills = 0;
       state.detroitBossActive = false;
       state.beams = [];
-      state.missiles = [];
-      state.chronoBoss.active = true;
-      state.chronoBoss.hp = CONFIG.fleet.chronolockMaxHp;
     }
   };
 
