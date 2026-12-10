@@ -1,16 +1,16 @@
 (function initRFLBridge() {
   "use strict";
 
-  const BRIDGE_VERSION = "3.57.5";
+  const BRIDGE_VERSION = "3.57.6";
   const SHARED_WALLET_KEY = "rfl_legacy_save_v1";
   const LEGACY_WALLET_KEY = "rhodes_legacy_wallet";
   const BRIDGE_UPGRADES_KEY = "rfl_bridge_upgrades_v1";
   const BRAWLER_DEPLOY_COST_PTS = 15000;
   const BRAWLER_DEPLOY_COST_ORE = 500;
   const SPRITE_SCALE_BOOST = 1.3;
-  const TWEAKS_CACHE_TAG = "4.9.32";
-  const CAMPAIGNS_CACHE_TAG = "2.73";
-  const DETROIT_313_CACHE_TAG = "1.0.0";
+  const TWEAKS_CACHE_TAG = "4.9.33";
+  const CAMPAIGNS_CACHE_TAG = "2.74";
+  const DETROIT_313_CACHE_TAG = "1.0.1";
   const REPO_PAGES_BASE = "https://tprhodes03tr-hub.github.io/Rhodesfamilylegacy/";
 
   const CAMPAIGN_SPRITE_MAP = {
@@ -1484,8 +1484,11 @@
       window.enemies,
       window.traffic,
       window.obstacles,
+      window.cars,
+      window.trucks,
       window.gameState && window.gameState.enemies,
-      window.gameState && window.gameState.traffic
+      window.gameState && window.gameState.traffic,
+      window.gameState && window.gameState.obstacles
     ];
     let renderedAny = false;
     pools.forEach(function (list) {
@@ -1494,10 +1497,16 @@
         const ent = list[i];
         if (!ent || typeof ent !== "object") continue;
         if (typeof ent.x !== "number" || typeof ent.y !== "number") continue;
-        const kindStr = String(ent.kind || ent.type || ent.name || "").toLowerCase();
-        const isVehicle = kindStr.indexOf("truck") !== -1 || kindStr.indexOf("car") !== -1 || kindStr.indexOf("ouroboros") !== -1 || kindStr.indexOf("enemy") !== -1;
+        const kindStr = String(ent.kind || ent.type || ent.name || ent.role || "").toLowerCase();
+        const isVehicle =
+          kindStr.indexOf("truck") !== -1 ||
+          kindStr.indexOf("car") !== -1 ||
+          kindStr.indexOf("ouroboros") !== -1 ||
+          kindStr.indexOf("enemy") !== -1 ||
+          kindStr.indexOf("racer") !== -1 ||
+          kindStr.indexOf("syndicate") !== -1;
         if (!isVehicle) continue;
-        const isTruck = kindStr.indexOf("truck") !== -1 || kindStr.indexOf("monster") !== -1;
+        const isTruck = kindStr.indexOf("truck") !== -1 || kindStr.indexOf("monster") !== -1 || kindStr.indexOf("rig") !== -1;
         const dir = ent.dir || (typeof ent.vy === "number" && ent.vy < 0 ? "rear" : "front");
         const ew = ent.width || ent.w || (isTruck ? 58 : 52);
         const eh = ent.height || ent.h || (isTruck ? 74 : 68);
@@ -1507,6 +1516,31 @@
       }
     });
     return renderedAny;
+  }
+
+  function renderFleetChronoLockBoss(ctx, w, h) {
+    const bossCandidates = [
+      window.spaceBoss,
+      window.boss,
+      window.activeBoss,
+      window.fleetBoss,
+      window.gameState && window.gameState.boss,
+      window.gameState && window.gameState.spaceBoss,
+      window.state && window.state.boss
+    ];
+    for (let i = 0; i < bossCandidates.length; i++) {
+      const b = bossCandidates[i];
+      if (!b || typeof b !== "object") continue;
+      if (typeof b.x !== "number" || typeof b.y !== "number") continue;
+      if (typeof b.hp === "number" && b.hp <= 0) continue;
+      const bw = Math.min(132, Math.max(56, b.width || b.w || 84));
+      const bh = Math.min(110, Math.max(52, b.height || b.h || 84));
+      const orient = b.orientation === "side" ? "side" : "down";
+      if (drawChronoLockShipSprite(ctx, orient, b.x, b.y, bw, bh)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   SPRITE_ATLAS.drawCraft = drawCraft;
@@ -1631,6 +1665,7 @@
     }
 
     if (sector === "fleet") {
+      renderFleetChronoLockBoss(ctx, w, h);
       renderBridgeFleetBeamAndFall(ctx, w, h, Date.now());
     }
 
@@ -1752,7 +1787,10 @@
     if (!document.getElementById("rfl-global-fab-safe-style")) {
       const globalStyle = document.createElement("style");
       globalStyle.id = "rfl-global-fab-safe-style";
-      globalStyle.textContent = "#rfl-bridge-fab{top:42px !important;right:8px !important;bottom:auto !important;padding:4px 8px !important;font-size:8.5px !important;opacity:0.94}";
+      globalStyle.textContent = [
+        "#rfl-bridge-fab{top:56px !important;right:8px !important;bottom:auto !important;padding:4px 8px !important;font-size:8.5px !important;opacity:0.95}",
+        "header,.rfl-top-bar,.top-hud,[class*='hud']{flex-wrap:wrap !important;gap:4px !important}"
+      ].join("");
       document.head.appendChild(globalStyle);
     }
     if (!isBrawlerPageContext() || document.getElementById("rfl-brawler-layout-style")) return;
@@ -1806,7 +1844,7 @@
     if (!document.body || document.getElementById("rfl-bridge-upgrade-root")) return;
     const style = document.createElement("style");
     style.textContent = [
-      "#rfl-bridge-fab{position:fixed;top:42px;right:8px;bottom:auto;z-index:9998;background:linear-gradient(135deg,#0f172a,#1e1b4b);color:#fbbf24;border:1.5px solid #f59e0b;border-radius:999px;padding:4px 8px;font:800 8.5px/1 system-ui,-apple-system,sans-serif;cursor:pointer}",
+      "#rfl-bridge-fab{position:fixed;top:56px;right:8px;bottom:auto;z-index:9998;background:linear-gradient(135deg,#0f172a,#1e1b4b);color:#fbbf24;border:1.5px solid #f59e0b;border-radius:999px;padding:4px 8px;font:800 8.5px/1 system-ui,-apple-system,sans-serif;cursor:pointer}",
       "#rfl-bridge-modal{position:fixed;inset:0;z-index:9999;background:rgba(2,6,23,.88);display:none;align-items:center;justify-content:center;padding:12px}",
       "#rfl-bridge-panel{width:100%;max-width:460px;max-height:88vh;overflow-y:auto;background:#0b1120;border:1.5px solid #f59e0b;border-radius:14px;padding:14px;color:#f8fafc;font-family:system-ui,-apple-system,sans-serif}",
       ".rfl-up-head{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #1e293b;padding-bottom:8px;margin-bottom:10px}",
