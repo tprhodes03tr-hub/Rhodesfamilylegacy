@@ -1,14 +1,15 @@
 /**
- * rfl-vanguard-campaigns.js (v2.93 - Synced boss HP bars, active electric beam &
- * pulse return fire on tank/subs/flagships, hit-flash feedback, real boss
- * explosions/defeat when HP hits 0, and cleaner placeholder masking)
+ * rfl-vanguard-campaigns.js (v2.94 - Detroit '313 Juice & Punch Pass:
+ * 2-car flank box-in ambush + Kinetic Dome sideways knockback, Web Audio
+ * engine rev-ups, screen shake & color flashes, Arboral Tank missile
+ * dome-absorption vs. side detonations, and forward-surging Turbo Boost)
  */
 (function () {
   'use strict';
 
-  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '2.93') return;
+  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '2.94') return;
   window.RFLCampaignsLoaded = true;
-  window.RFLCampaignsVersion = '2.93';
+  window.RFLCampaignsVersion = '2.94';
 
   const REPO_PAGES_BASE = 'https://tprhodes03tr-hub.github.io/Rhodesfamilylegacy/';
   const CYCLE_UNLOCK_KEY = 'rfl_313_cycle_unlock_v1';
@@ -161,11 +162,24 @@
     lastEmergencyRescueAt: 0,
 
     turboUntil: 0,
+    turboSurgePx: 0,
     currentCarX: null,
     currentCarY: null,
     nightCruiseMode: false,
 
+    // Screen shake & color flash feedback
+    shakeUntil: 0,
+    shakeIntensity: 0,
+    flashUntil: 0,
+    flashColor: 'rgba(56, 189, 248, 0.25)',
+
+    // Flank Box-In Ambush & Knockback Cars
     droids: [],
+    knockedOutCars: [],
+    lastBoxInAt: 0,
+    lastEnemyRevAt: 0,
+    lastPlayerRevAt: 0,
+
     monsterTrucks: [],
     enemyProjectiles: [],
     enemyBeams: [],
@@ -211,8 +225,92 @@
     domeOverchargeStacks: 0,
     popups: [],
     sparks: [],
-    sprites: {}
+    sprites: {},
+    audioCtx: null
   };
+
+  // --- Synthesized Web Audio FX (Engine Rev-Ups, Missile Rumbles & Dome Crackles) ---
+  function getAudioContext() {
+    try {
+      if (!state.audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (Ctx) state.audioCtx = new Ctx();
+      }
+      if (state.audioCtx && state.audioCtx.state === 'suspended') {
+        state.audioCtx.resume().catch(function () {});
+      }
+      return state.audioCtx;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function playSynthFx(kind) {
+    const ctx = getAudioContext();
+    if (!ctx) return;
+    try {
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+
+      if (kind === 'playerRev') {
+        // Deep V8 + electric hybrid rev surge
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(68, now);
+        osc.frequency.exponentialRampToValueAtTime(175, now + 0.22);
+        osc.frequency.exponentialRampToValueAtTime(118, now + 0.45);
+        gain.gain.setValueAtTime(0.08, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.5);
+      } else if (kind === 'enemyRev') {
+        // Menacing dual-car pursuit rev as they pull up on flanks
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(84, now);
+        osc.frequency.exponentialRampToValueAtTime(152, now + 0.32);
+        gain.gain.setValueAtTime(0.06, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.38);
+      } else if (kind === 'missileBoom') {
+        // Low concussion rumble
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(110, now);
+        osc.frequency.exponentialRampToValueAtTime(32, now + 0.28);
+        gain.gain.setValueAtTime(0.12, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.32);
+      } else if (kind === 'domeAbsorb') {
+        // Electric shield absorption & charge chime
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(320, now);
+        osc.frequency.exponentialRampToValueAtTime(740, now + 0.18);
+        gain.gain.setValueAtTime(0.07, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.22);
+      }
+    } catch (_) {}
+  }
+
+  function triggerScreenJuice(shakeMs, intensity, flashColor, flashMs) {
+    const now = Date.now();
+    state.shakeUntil = Math.max(state.shakeUntil, now + (shakeMs || 180));
+    state.shakeIntensity = Math.max(state.shakeIntensity, intensity || 4.5);
+    if (flashColor) {
+      state.flashColor = flashColor;
+      state.flashUntil = Math.max(state.flashUntil, now + (flashMs || 120));
+    }
+  }
 
   function boostPlayfieldScale() {
     try {
@@ -395,6 +493,30 @@
     } catch (_) {}
   }
 
+  function triggerSuperTurboBoost(durationMs) {
+    const now = Date.now();
+    const dur = typeof durationMs === 'number' ? durationMs : 2400;
+    state.turboUntil = Math.max(state.turboUntil, now + dur);
+    if (now - state.lastPlayerRevAt > 350) {
+      state.lastPlayerRevAt = now;
+      playSynthFx('playerRev');
+    }
+    triggerScreenJuice(140, 3.2, 'rgba(56, 189, 248, 0.18)', 110);
+    const cx = state.currentCarX || 180;
+    const cy = state.currentCarY || 220;
+    for (let i = 0; i < 8; i++) {
+      state.sparks.push({
+        x: cx + (i % 2 === 0 ? -14 : 14),
+        y: cy + 34,
+        vx: (Math.random() - 0.5) * 2.4,
+        vy: 2.5 + Math.random() * 2.5,
+        life: 1,
+        color: i % 2 === 0 ? '#38bdf8' : '#fde047'
+      });
+    }
+    addPopup(cx, cy - 26, '🔥 TURBO OVERDRIVE!', '#38bdf8');
+  }
+
   function launchCycleForwardScout() {
     if (!state.cycleUnlocked) {
       const remaining = Math.max(0, CONFIG.detroit.cycleUnlockPoints - state.campaignPoints);
@@ -457,7 +579,27 @@
     const now = Date.now();
     state.domeOverchargeStacks = Math.min(3, state.domeOverchargeStacks + 1);
     state.domeOverchargeUntil = Math.max(state.domeOverchargeUntil, now + 6500);
+    playSynthFx('domeAbsorb');
+    triggerScreenJuice(140, 3.8, 'rgba(56, 189, 248, 0.24)', 120);
     addPopup(x, y - 20, reasonText || ('⚡ DOME OVERCHARGE x' + state.domeOverchargeStacks), '#38bdf8');
+  }
+
+  function knockCarOutSideways(car, anchorX, bonusLabel) {
+    const dir = car.x < anchorX ? -1 : 1;
+    state.knockedOutCars.push({
+      x: car.x,
+      y: car.y,
+      vx: dir * 6.8,
+      vy: 1.6,
+      angle: 0,
+      spin: dir * 0.16,
+      spr: state.sprites.pursuitCar,
+      life: 1
+    });
+    spawnExplosion(car.x, car.y, '#38bdf8', 38);
+    state.detroitStreetKills += 1;
+    awardPoints(160, 8);
+    if (bonusLabel) addPopup(car.x, car.y - 16, bonusLabel, '#fde047');
   }
 
   function applyWakanBossDamage(dmg, bx, by) {
@@ -469,6 +611,7 @@
     if (state.wakanBossHp === 0) {
       state.wakanBossDefeated = true;
       spawnExplosion(bx, by, state.wakanActiveBoss.trim || '#f97316', 72);
+      triggerScreenJuice(220, 5.5, 'rgba(251, 146, 60, 0.24)', 140);
       awardPoints(600, 30);
       addPopup(bx, by - 42, '💥 ' + state.wakanActiveBoss.name + ' SUB DESTROYED +600!', '#fde047');
       announceWalkieDispatch("Wakan (Trench): 'Direct hit! " + state.wakanActiveBoss.name + " sub blown apart!'");
@@ -484,6 +627,7 @@
     if (state.fleetBossHp === 0) {
       state.fleetBossDefeated = true;
       spawnExplosion(bx, by, state.fleetActiveBoss.trim || '#f59e0b', 76);
+      triggerScreenJuice(220, 5.5, 'rgba(253, 224, 71, 0.24)', 140);
       awardPoints(650, 35);
       addPopup(bx, by - 42, '💥 ' + state.fleetActiveBoss.name + ' FLAGSHIP DOWN +650!', '#fde047');
       announceWalkieDispatch("Starfleet: '" + state.fleetActiveBoss.name + " flagship is down! Sector secured!'");
@@ -493,6 +637,8 @@
   function activateKineticDome(durationMs) {
     const now = Date.now();
     state.domeUntil = Math.max(state.domeUntil, now + (typeof durationMs === 'number' ? durationMs : 5000));
+    const anchorX = state.currentCarX || 180;
+    const anchorY = state.currentCarY || 220;
 
     let absorbed = 0;
     for (let i = state.enemyProjectiles.length - 1; i >= 0; i--) {
@@ -506,20 +652,30 @@
 
     if (absorbed > 0 || now - state.lastHitAt < 4500) {
       triggerDomeOvercharge(
-        state.currentCarX || 180,
-        state.currentCarY || 220,
+        anchorX,
+        anchorY,
         '⚡ DOME CHARGED (' + Math.max(1, absorbed) + ' ABSORBED)'
       );
     }
 
     if (state.activeSector === 'detroit') {
-      const powerMult = state.domeOverchargeStacks > 0 ? 2 : 1;
+      // Knock nearby/flanking box-in cars violently sideways off the road
+      let knockedCount = 0;
       for (let d = state.droids.length - 1; d >= 0; d--) {
-        spawnExplosion(state.droids[d].x, state.droids[d].y, '#38bdf8', 32);
-        state.droids.splice(d, 1);
-        state.detroitStreetKills += 1;
-        awardPoints(120 * powerMult, 6 * powerMult);
+        const dr = state.droids[d];
+        if (Math.hypot(dr.x - anchorX, dr.y - anchorY) < 135) {
+          state.droids.splice(d, 1);
+          knockedCount += 1;
+          knockCarOutSideways(dr, anchorX, knockedCount === 1 ? '💥 BOX-IN BROKEN!' : '💥 FLANK SLAMMED!');
+        }
       }
+      if (knockedCount >= 2) {
+        triggerScreenJuice(210, 5.8, 'rgba(56, 189, 248, 0.28)', 140);
+        playSynthFx('domeAbsorb');
+        announceWalkieDispatch("Marcus Prime (313): 'Haha, tried to box the '313 in—Kinetic Dome sent 'em flying!'");
+      }
+
+      const powerMult = state.domeOverchargeStacks > 0 ? 2 : 1;
       for (let t = state.monsterTrucks.length - 1; t >= 0; t--) {
         const mt = state.monsterTrucks[t];
         mt.hp = (mt.hp || 3) - (2 * powerMult);
@@ -574,9 +730,12 @@
         });
       });
 
-      if (isOvercharged && state.domeOverchargeStacks > 0) {
-        state.domeOverchargeStacks = Math.max(0, state.domeOverchargeStacks - 1);
-        if (state.domeOverchargeStacks === 0) state.domeOverchargeUntil = 0;
+      if (isOvercharged) {
+        triggerScreenJuice(130, 3.0, 'rgba(251, 146, 60, 0.2)', 100);
+        if (state.domeOverchargeStacks > 0) {
+          state.domeOverchargeStacks = Math.max(0, state.domeOverchargeStacks - 1);
+          if (state.domeOverchargeStacks === 0) state.domeOverchargeUntil = 0;
+        }
       }
 
       const hitRadius = isOvercharged ? 74 : 56;
@@ -604,7 +763,9 @@
           mt.flashUntil = now + 180;
           addPopup(mt.x, mt.y - 14, isOvercharged ? ('⚡ BLAST -' + dmg) : ('-' + dmg), isOvercharged ? '#fb923c' : '#fde047');
           if (mt.hp <= 0) {
-            spawnExplosion(mt.x, mt.y, mt.role === 'tank' ? '#4ade80' : '#f97316', mt.role === 'tank' ? 70 : 44);
+            spawnExplosion(mt.x, mt.y, mt.role === 'tank' ? '#4ade80' : '#f97316', mt.role === 'tank' ? 74 : 44);
+            triggerScreenJuice(220, 6.0, 'rgba(253, 224, 71, 0.26)', 140);
+            playSynthFx('missileBoom');
             state.monsterTrucks.splice(t, 1);
             state.detroitStreetKills += 1;
             awardPoints(mt.role === 'tank' ? 360 * dmg : 220 * dmg, 12);
@@ -704,7 +865,7 @@
           x: width * (0.24 + Math.random() * 0.52),
           y: 16,
           vx: 0,
-          vy: isTurbo ? 5.6 : 2.7,
+          vy: isTurbo ? 6.2 : 2.7,
           r: kind === 'gold' ? 7.5 : 9
         });
       } else if (sectorKey === 'wakan') {
@@ -731,7 +892,7 @@
     for (let i = pool.length - 1; i >= 0; i--) {
       const orb = pool[i];
       orb.x += orb.vx;
-      orb.y += orb.vy;
+      orb.y += orb.vy * (isTurbo && sectorKey === 'detroit' ? 1.55 : 1.0);
 
       if (orb.x < -30 || orb.x > width + 30 || orb.y < -30 || orb.y > height + 30) {
         pool.splice(i, 1);
@@ -744,10 +905,9 @@
           awardPoints(85, 5);
           addPopup(orb.x, orb.y - 12, '+85 ORB', '#fde047');
         } else {
-          state.turboUntil = Math.max(state.turboUntil, now + 1500);
+          triggerSuperTurboBoost(2200);
           state.domeUntil = Math.max(state.domeUntil, now + 2600);
           awardPoints(120, 6);
-          addPopup(orb.x, orb.y - 14, '⚡ SHIELD +120', '#38bdf8');
         }
         pool.splice(i, 1);
         continue;
@@ -764,8 +924,29 @@
     }
   }
 
-  function stepAndDrawEffects(ctx) {
+  function stepAndDrawEffects(ctx, width, height, now) {
     ctx.save();
+
+    // Knocked-out box-in cars spinning sideways off the track
+    for (let k = state.knockedOutCars.length - 1; k >= 0; k--) {
+      const kc = state.knockedOutCars[k];
+      kc.x += kc.vx;
+      kc.y += kc.vy;
+      kc.angle += kc.spin;
+      kc.life -= 0.032;
+      if (kc.life <= 0 || kc.x < -70 || kc.x > width + 70) {
+        state.knockedOutCars.splice(k, 1);
+        continue;
+      }
+      if (isSpriteReady(kc.spr)) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, kc.life);
+        ctx.translate(kc.x, kc.y);
+        ctx.rotate(kc.angle);
+        ctx.drawImage(kc.spr, -CONFIG.detroit.topDownCarW * 0.5, -CONFIG.detroit.topDownCarH * 0.5, CONFIG.detroit.topDownCarW, CONFIG.detroit.topDownCarH);
+        ctx.restore();
+      }
+    }
 
     for (let ex = state.explosions.length - 1; ex >= 0; ex--) {
       const exp = state.explosions[ex];
@@ -851,6 +1032,14 @@
       ctx.fillStyle = pop.color;
       ctx.fillText(pop.text, pop.x, pop.y);
     }
+
+    // Color-coded screen flash overlay
+    if (now < state.flashUntil) {
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = state.flashColor || 'rgba(56, 189, 248, 0.22)';
+      ctx.fillRect(0, 0, width, height);
+    }
+
     ctx.restore();
   }
 
@@ -967,6 +1156,7 @@
         } else {
           state.domeOverchargeStacks = Math.min(3, state.domeOverchargeStacks + 1);
           state.domeOverchargeUntil = Math.max(state.domeOverchargeUntil, now + 5500);
+          triggerScreenJuice(130, 3.0, 'rgba(56, 189, 248, 0.16)', 100);
           addPopup(targetX, targetY - 18, '⚡ BEAM HIT! DOME READY', '#38bdf8');
         }
       }
@@ -976,21 +1166,23 @@
     const dx = targetX - sourceX;
     const dy = targetY - sourceY;
     const dist = Math.max(1, Math.hypot(dx, dy));
-    const speed = kind === 'pulse' ? 3.4 : (kind === 'missile' ? 2.8 : 4.0);
+    const speed = kind === 'pulse' ? 3.4 : (kind === 'missile' ? 3.1 : 4.0);
     state.enemyProjectiles.push({
       kind: kind,
       x: sourceX,
       y: sourceY,
+      targetY: targetY,
       vx: (dx / dist) * speed,
       vy: (dy / dist) * speed,
-      r: kind === 'pulse' ? 7.0 : (kind === 'missile' ? 6.0 : 4.0),
+      r: kind === 'pulse' ? 7.0 : (kind === 'missile' ? 6.5 : 4.0),
       color: color || (kind === 'pulse' ? '#c084fc' : '#f97316'),
       bornAt: now
     });
   }
 
-  function updateRoadHazards(width, height, anchorX, anchorY, now) {
+  function updateRoadHazards(width, height, anchorX, anchorY, isTurbo, now) {
     const laneCols = [0.24, 0.50, 0.76];
+    const speedMult = isTurbo ? 1.45 : 1.0;
 
     const hudHull = readHudHullPercent();
     if (hudHull <= 35 && now - state.lastEmergencyRescueAt > 16000) {
@@ -998,6 +1190,7 @@
       triggerAidAndAssist(true);
     }
 
+    // Green Arboral Tank ONLY spawns as a boss AFTER defeating 6 pursuit cars/trucks
     const hasTankAhead = state.monsterTrucks.some(function (mt) { return mt.role === 'tank'; });
     if (!hasTankAhead && !state.detroitTankSpawned && state.detroitStreetKills >= CONFIG.detroit.carsRequiredForTank) {
       state.detroitTankSpawned = true;
@@ -1014,21 +1207,60 @@
         lastShotAt: now - 900,
         attackToggle: 0
       });
+      triggerScreenJuice(200, 4.5, 'rgba(74, 222, 128, 0.2)', 120);
       announceWalkieDispatch("Marcus Prime (313): '6 pursuit rigs down—ARBORAL TANK BOSS rolling onto Woodward!'");
       addPopup(width * 0.50, 96, '⚠️ BOSS: ARBORAL TANK!', '#4ade80');
     }
 
+    // 2-Car Flank Box-In Ambush: when player is in middle lane, 2 Syndicate cars rev up from behind on left & right flanks
+    const inMiddleLane = Math.abs(anchorX - width * 0.50) < width * 0.14;
+    if (!hasTankAhead && inMiddleLane && state.droids.length === 0 && now - state.lastBoxInAt > 7500) {
+      state.lastBoxInAt = now;
+      state.lastHazardSpawnAt = now;
+      playSynthFx('enemyRev');
+      state.droids.push(
+        {
+          role: 'boxInLeft',
+          targetX: width * 0.25,
+          targetY: anchorY - 4,
+          x: width * 0.24,
+          y: height + 26,
+          vx: 0,
+          vy: -2.4,
+          hp: 2,
+          flashUntil: 0,
+          lastShotAt: now - 400
+        },
+        {
+          role: 'boxInRight',
+          targetX: width * 0.75,
+          targetY: anchorY - 4,
+          x: width * 0.76,
+          y: height + 26,
+          vx: 0,
+          vy: -2.4,
+          hp: 2,
+          flashUntil: 0,
+          lastShotAt: now - 400
+        }
+      );
+      addPopup(anchorX, anchorY - 38, '⚠️ BOX-IN AMBUSH! POP DOME!', '#f87171');
+      announceWalkieDispatch("Marcus Prime (313): 'Two Syndicate cars revving up on both flanks—hit Kinetic Dome to bust 'em off!'");
+    }
+
+    // Standard pursuit traffic when no box-in or tank is active (keeps 2-3 vehicles max)
     const pursuitCount = state.droids.length + state.monsterTrucks.filter(function (mt) { return mt.role !== 'tank'; }).length;
-    if (!hasTankAhead && pursuitCount < 2 && now - state.lastHazardSpawnAt > 2100) {
+    if (!hasTankAhead && pursuitCount < 2 && now - state.lastHazardSpawnAt > 2200) {
       state.lastHazardSpawnAt = now;
       const colRatio = laneCols[Math.floor(Math.random() * laneCols.length)];
-      if (state.droids.length === 0) {
+      if (state.droids.length < 2) {
+        playSynthFx('enemyRev');
         state.droids.push({
           role: 'pursuitCar',
           x: width * colRatio,
           y: height - 28,
           vx: 0,
-          vy: -1.15,
+          vy: -1.25,
           hp: 2,
           flashUntil: 0,
           lastShotAt: now - 700
@@ -1039,7 +1271,7 @@
           x: width * colRatio,
           y: height - 26,
           vx: 0,
-          vy: -0.95,
+          vy: -1.0,
           hp: 3,
           flashUntil: 0,
           lastShotAt: now - 900
@@ -1053,7 +1285,7 @@
         if (mt.y < height * 0.24) {
           mt.y += mt.vy;
         } else {
-          mt.x += Math.sin(now * 0.0018 + t) * 1.1;
+          mt.x += Math.sin(now * 0.0018 + t) * 1.15;
         }
         if (now - (mt.lastShotAt || 0) > 2100) {
           mt.lastShotAt = now;
@@ -1065,7 +1297,7 @@
           }
         }
       } else {
-        mt.y += mt.vy;
+        mt.y += mt.vy * speedMult;
         mt.x += (anchorX - mt.x) * 0.008;
         if (now - (mt.lastShotAt || 0) > 2100 && mt.y > height * 0.35) {
           mt.lastShotAt = now;
@@ -1075,40 +1307,76 @@
       }
     }
 
+    const shieldActive = now < state.domeUntil;
     for (let d = state.droids.length - 1; d >= 0; d--) {
       const dr = state.droids[d];
-      dr.y += dr.vy;
-      dr.x += (anchorX - dr.x) * 0.011;
-      if (now - (dr.lastShotAt || 0) > 1800 && dr.y > height * 0.35) {
+      const isBoxIn = dr.role === 'boxInLeft' || dr.role === 'boxInRight';
+
+      if (isBoxIn) {
+        // Pull alongside player and squeeze inward slightly
+        const goalY = anchorY - 4;
+        const squeezeX = dr.role === 'boxInLeft' ? Math.max(width * 0.24, anchorX - 66) : Math.min(width * 0.76, anchorX + 66);
+        dr.y += (goalY - dr.y) * 0.06;
+        dr.x += (squeezeX - dr.x) * 0.08;
+
+        // If dome or turbo is active while flanking, slam them sideways immediately
+        if ((shieldActive || isTurbo) && Math.hypot(dr.x - anchorX, dr.y - anchorY) < 115) {
+          state.droids.splice(d, 1);
+          knockCarOutSideways(dr, anchorX, isTurbo ? '🔥 TURBO RAM!' : '💥 DOME KNOCKBACK!');
+          triggerScreenJuice(160, 4.2, 'rgba(56, 189, 248, 0.22)', 110);
+          continue;
+        }
+      } else {
+        dr.y += dr.vy * speedMult;
+        dr.x += (anchorX - dr.x) * 0.011;
+      }
+
+      if (now - (dr.lastShotAt || 0) > 1800 && dr.y > height * 0.30) {
         dr.lastShotAt = now;
         spawnEnemyAttack(dr.x, dr.y - CONFIG.detroit.topDownCarH * 0.35, anchorX, anchorY, 'laser', now, '#f43f5e');
       }
       if (dr.y < -70) state.droids.splice(d, 1);
     }
 
-    const shieldActive = now < state.domeUntil;
+    // Update enemy missiles & lasers: absorbed by Dome if up, or explode on side of lane if dodged
     for (let p = state.enemyProjectiles.length - 1; p >= 0; p--) {
       const ep = state.enemyProjectiles[p];
       ep.x += ep.vx;
-      ep.y += ep.vy;
+      ep.y += ep.vy * speedMult;
+
+      // Tank missile detonates on the side of the lane once it passes player's Y row if dodged
+      if (ep.kind === 'missile' && ep.y >= anchorY + 12 && Math.abs(ep.x - anchorX) > 36) {
+        state.enemyProjectiles.splice(p, 1);
+        spawnExplosion(ep.x, ep.y, '#f97316', 44);
+        playSynthFx('missileBoom');
+        triggerScreenJuice(170, 4.4, 'rgba(249, 115, 22, 0.22)', 120);
+        addPopup(ep.x, ep.y - 12, '💥 SIDE DETONATION!', '#fb923c');
+        continue;
+      }
 
       if (ep.x < -25 || ep.x > width + 25 || ep.y < -25 || ep.y > height + 25) {
         state.enemyProjectiles.splice(p, 1);
         continue;
       }
 
-      const hitRadius = shieldActive ? 44 : 24;
+      const hitRadius = shieldActive ? 46 : 24;
       if (Math.hypot(ep.x - anchorX, ep.y - anchorY) <= ep.r + hitRadius) {
         state.enemyProjectiles.splice(p, 1);
         state.lastHitAt = now;
         if (shieldActive) {
+          spawnExplosion(ep.x, ep.y, '#38bdf8', 36);
           triggerDomeOvercharge(
             anchorX,
             anchorY,
             ep.kind === 'missile' ? '⚡ MISSILE ABSORBED -> OVERCHARGE!' : '⚡ PULSE ABSORBED -> OVERCHARGE!'
           );
-          awardPoints(75, 4);
+          awardPoints(85, 4);
         } else {
+          if (ep.kind === 'missile') {
+            spawnExplosion(ep.x, ep.y, '#f97316', 46);
+            playSynthFx('missileBoom');
+            triggerScreenJuice(200, 5.2, 'rgba(244, 63, 94, 0.26)', 130);
+          }
           state.domeOverchargeStacks = Math.min(3, state.domeOverchargeStacks + 1);
           state.domeOverchargeUntil = Math.max(state.domeOverchargeUntil, now + 5500);
           addPopup(anchorX, anchorY - 18, 'HIT! DOME CHARGE READY', '#f87171');
@@ -1130,6 +1398,15 @@
         state.sprites.pursuitCar,
         now < (dr.flashUntil || 0)
       );
+      if (dr.role === 'boxInLeft' || dr.role === 'boxInRight') {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(244, 63, 94, 0.75)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(dr.x, dr.y, 34 + Math.sin(now * 0.02) * 3, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
     });
 
     state.monsterTrucks.forEach(function (mt) {
@@ -1177,7 +1454,7 @@
       } else if (ep.kind === 'missile') {
         ctx.fillStyle = '#f97316';
         ctx.strokeStyle = '#fde047';
-        ctx.lineWidth = 1.6;
+        ctx.lineWidth = 1.8;
         ctx.beginPath();
         ctx.arc(ep.x, ep.y, ep.r, 0, Math.PI * 2);
         ctx.fill();
@@ -1196,7 +1473,47 @@
     ctx.restore();
   }
 
-  function drawLeadHeroAndProgression(ctx, width, anchorX, anchorY, now) {
+  function drawTurboSpeedEffects(ctx, width, height, anchorX, anchorY, isTurbo, now) {
+    if (!isTurbo) return;
+    ctx.save();
+
+    // Crisp outer-shoulder speed streaks (leaves center lanes completely clear)
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
+    ctx.lineWidth = 2;
+    const scroll = (now * 0.65) % 44;
+    for (let y = -44 + scroll; y < height + 44; y += 44) {
+      ctx.beginPath();
+      ctx.moveTo(14, y);
+      ctx.lineTo(14, y + 20);
+      ctx.moveTo(width - 14, y + 14);
+      ctx.lineTo(width - 14, y + 34);
+      ctx.stroke();
+    }
+
+    // Dual blue-gold afterburner flames behind Marcus Prime's '313 Interceptor
+    const flameLen = 18 + Math.sin(now * 0.06) * 6;
+    [-11, 11].forEach(function (pipeOffset) {
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath();
+      ctx.moveTo(anchorX + pipeOffset - 4, anchorY + 38);
+      ctx.lineTo(anchorX + pipeOffset + 4, anchorY + 38);
+      ctx.lineTo(anchorX + pipeOffset, anchorY + 38 + flameLen);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.moveTo(anchorX + pipeOffset - 2, anchorY + 38);
+      ctx.lineTo(anchorX + pipeOffset + 2, anchorY + 38);
+      ctx.lineTo(anchorX + pipeOffset, anchorY + 38 + flameLen * 0.55);
+      ctx.closePath();
+      ctx.fill();
+    });
+
+    ctx.restore();
+  }
+
+  function drawLeadHeroAndProgression(ctx, width, anchorX, anchorY, isTurbo, now) {
     drawVehicleSprite(ctx, anchorX, anchorY, CONFIG.detroit.topDownCarW, CONFIG.detroit.topDownCarH, state.sprites.marcusCarHelix, false);
 
     ctx.save();
@@ -1220,7 +1537,7 @@
       ctx.strokeStyle = 'rgba(125, 211, 252, 0.9)';
       ctx.lineWidth = 2.4;
       ctx.beginPath();
-      ctx.arc(anchorX, anchorY, 44, 0, Math.PI * 2);
+      ctx.arc(anchorX, anchorY, 46, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
     } else if (overchargeActive) {
@@ -1236,6 +1553,11 @@
       ctx.textAlign = 'center';
       ctx.fillStyle = '#fb923c';
       ctx.fillText('⚡ OVERCHARGE x' + Math.max(1, state.domeOverchargeStacks), anchorX, anchorY + 54);
+    } else if (isTurbo) {
+      ctx.font = '900 10px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillText('🔥 TURBO SURGE', anchorX, anchorY + 54);
     }
     ctx.restore();
   }
@@ -1246,22 +1568,37 @@
     if (typeof opts?.lap === 'number') state.detroitLap = Math.max(1, Math.min(CONFIG.detroit.totalLaps, opts.lap));
     state.perspective = 'top-down';
 
-    const anchorX = (playerRect && typeof playerRect.x === 'number')
+    const isTurbo = now < state.turboUntil;
+    const targetSurge = isTurbo ? -24 : 0;
+    state.turboSurgePx += (targetSurge - state.turboSurgePx) * 0.16;
+
+    const baseX = (playerRect && typeof playerRect.x === 'number')
       ? playerRect.x + (playerRect.w || 36) * 0.5
       : (state.currentCarX || width * 0.5);
-    const anchorY = (playerRect && typeof playerRect.y === 'number')
+    const baseY = (playerRect && typeof playerRect.y === 'number')
       ? playerRect.y + (playerRect.h || 36) * 0.5
-      : (state.currentCarY || height * 0.72);
+      : (height * 0.72);
+    const anchorX = baseX;
+    const anchorY = Math.max(84, baseY + state.turboSurgePx);
     state.currentCarX = anchorX;
     state.currentCarY = anchorY;
 
-    updateRoadHazards(width, height, anchorX, anchorY, now);
-    updateAndDrawSectorOrbs(ctx, 'detroit', width, height, anchorX, anchorY, now < state.turboUntil, now);
+    ctx.save();
+    if (now < state.shakeUntil) {
+      const mag = state.shakeIntensity || 4;
+      ctx.translate((Math.random() - 0.5) * mag * 2, (Math.random() - 0.5) * mag * 2);
+    }
+
+    updateRoadHazards(width, height, anchorX, anchorY, isTurbo, now);
+    updateAndDrawSectorOrbs(ctx, 'detroit', width, height, anchorX, anchorY, isTurbo, now);
     drawRoadHazards(ctx, now);
+    drawTurboSpeedEffects(ctx, width, height, anchorX, anchorY, isTurbo, now);
     updateAndDrawForwardScoutCycle(ctx, width, height, anchorX, anchorY);
     drawActiveAssistUnit(ctx, 'detroit', width, height, anchorX, anchorY, now);
-    drawLeadHeroAndProgression(ctx, width, anchorX, anchorY, now);
-    stepAndDrawEffects(ctx);
+    drawLeadHeroAndProgression(ctx, width, anchorX, anchorY, isTurbo, now);
+    stepAndDrawEffects(ctx, width, height, now);
+
+    ctx.restore();
   }
 
   function drawWakanDrillRigs(ctx) {
@@ -1442,7 +1779,7 @@
     updateAndDrawSectorOrbs(ctx, 'wakan', width, height, subX, subY, false, now);
     ctx.restore();
 
-    stepAndDrawEffects(ctx);
+    stepAndDrawEffects(ctx, width, height, now);
   }
 
   function drawFleetChronoLockInCampaign(ctx, w, h, originX, originY, now) {
@@ -1557,6 +1894,7 @@
       }
       if (ev.key === 'c' || ev.key === 'C') launchCycleForwardScout();
       if (ev.key === 'q' || ev.key === 'Q') triggerAidAndAssist(false);
+      if (ev.key === 't' || ev.key === 'T') triggerSuperTurboBoost(2400);
     }, true);
 
     document.addEventListener('click', function (ev) {
@@ -1570,7 +1908,9 @@
         else if (lbl.indexOf('bank right') !== -1) state.fleetBankOffsetPx = Math.min(110, state.fleetBankOffsetPx + 26);
       }
 
-      if (lbl.indexOf('assist') !== -1 || lbl.indexOf('radio check') !== -1 || lbl.indexOf('zokito') !== -1) {
+      if (lbl.indexOf('turbo') !== -1 || lbl.indexOf('boost') !== -1) {
+        triggerSuperTurboBoost(2400);
+      } else if (lbl.indexOf('assist') !== -1 || lbl.indexOf('radio check') !== -1 || lbl.indexOf('zokito') !== -1) {
         triggerAidAndAssist(false);
       } else if (lbl.indexOf('cycle') !== -1 || lbl.indexOf('scout') !== -1 || lbl.indexOf('bike') !== -1) {
         launchCycleForwardScout();
@@ -1609,7 +1949,7 @@
     } else if (state.activeSector === 'fleet') {
       state.perspective = 'top-down';
       renderUnitedBloodlineBeam(ctx, o.shipPositions, width, height, now);
-      stepAndDrawEffects(ctx);
+      stepAndDrawEffects(ctx, width, height, now);
     }
   }
 
@@ -1617,7 +1957,7 @@
   bindCampaignControlsOnce();
 
   window.RFLCampaigns = {
-    version: '2.93',
+    version: '2.94',
     config: CONFIG,
     state,
     updateAndRender,
@@ -1625,6 +1965,7 @@
     preloadCampaignSprites,
     activateKineticDome,
     fireKineticMissilesAndProjectiles,
+    triggerSuperTurboBoost,
     launchCycleForwardScout,
     toggleHeroRig,
     triggerAidAndAssist,
@@ -1635,6 +1976,7 @@
       state.popups = [];
       state.sparks = [];
       state.explosions = [];
+      state.knockedOutCars = [];
       state.droids = [];
       state.monsterTrucks = [];
       state.enemyProjectiles = [];
