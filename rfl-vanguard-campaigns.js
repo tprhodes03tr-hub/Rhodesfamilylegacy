@@ -1,13 +1,13 @@
 /**
- * rfl-vanguard-campaigns.js (v2.72 - Self-contained campaign, Ouroboros vehicle
+ * rfl-vanguard-campaigns.js (v2.73 - Self-contained campaign, Ouroboros vehicle
  * sprite rendering & 3-ship formation spacing without touching rfl-bridge.js or Games.html)
  */
 (function () {
   'use strict';
 
-  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '2.72') return;
+  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '2.73') return;
   window.RFLCampaignsLoaded = true;
-  window.RFLCampaignsVersion = '2.72';
+  window.RFLCampaignsVersion = '2.73';
 
   const REPO_PAGES_BASE = 'https://tprhodes03tr-hub.github.io/Rhodesfamilylegacy/';
   const BOSS_ROSTER = ['Chrono Lock', 'Apex Volt', 'Magma Weaver', 'Prism Ghost'];
@@ -348,6 +348,14 @@
 
   function isSpriteReady(spr) {
     return Boolean(spr && spr.complete && spr.naturalWidth > 0 && !spr._rflFailed);
+  }
+
+  function drawWhiteBackedSprite(ctx, spr, dx, dy, dw, dh) {
+    if (!ctx || !isSpriteReady(spr)) return;
+    ctx.save();
+    ctx.globalCompositeOperation = 'multiply';
+    ctx.drawImage(spr, dx, dy, dw, dh);
+    ctx.restore();
   }
 
   function getMarcusVehicleSprite(isSideScroll, facing) {
@@ -774,7 +782,7 @@
     if (isFreewayBuildupActive(ts)) {
       const remSec = Math.max(1, Math.ceil((CONFIG.detroit.freewayBuildupMs - (ts - state.freewayEnteredAt)) / 1000));
       fireVolleyAtRoadThreats(ts);
-      addPopup(w * 0.5, h * 0.34, '🛣 FREEWAY TRAFFIC CLEARANCE (' + remSec + 's TO IRONCLAD)', '#38bdf8');
+      addPopup(w * 0.5, h * 0.34, '🛣 FREEWAY TRAFFIC CLEARANCE (' + remSec + 'S TO IRONCLAD)', '#38bdf8');
       return;
     }
 
@@ -920,7 +928,11 @@
       if (isSpriteReady(rigSprite)) {
         ctx.save();
         ctx.translate(ramX, ramY);
-        ctx.drawImage(rigSprite, -cw * 0.5, -ch * 0.5, cw, ch);
+        if (rigSprite === state.sprites.marcusCycleHelix) {
+          ctx.drawImage(rigSprite, -cw * 0.5, -ch * 0.5, cw, ch);
+        } else {
+          drawWhiteBackedSprite(ctx, rigSprite, -cw * 0.5, -ch * 0.5, cw, ch);
+        }
         ctx.restore();
       }
     } else if (!sc.smashLanded) {
@@ -1749,7 +1761,7 @@
       ctx.save();
       ctx.translate(dr.x, dr.y);
       if (isSideScroll && dr.vx > 0) ctx.scale(-1, 1);
-      ctx.drawImage(carSpr, -drawW * 0.5, -drawH * 0.5, drawW, drawH);
+      drawWhiteBackedSprite(ctx, carSpr, -drawW * 0.5, -drawH * 0.5, drawW, drawH);
       ctx.restore();
     });
 
@@ -1767,7 +1779,7 @@
       ctx.save();
       ctx.translate(mt.x, mt.y);
       if (isSideScroll && mt.vx > 0) ctx.scale(-1, 1);
-      ctx.drawImage(truckSpr, -drawW * 0.5, -drawH * 0.5, drawW, drawH);
+      drawWhiteBackedSprite(ctx, truckSpr, -drawW * 0.5, -drawH * 0.5, drawW, drawH);
 
       if (mt.isBoss) {
         const bw = 64;
@@ -1809,7 +1821,7 @@
     ctx.save();
     ctx.globalAlpha = 0.22;
     ctx.translate(cx, cy);
-    ctx.drawImage(spr, -CONFIG.detroit.topDownCarW * 0.5, -CONFIG.detroit.topDownCarH * 0.5, CONFIG.detroit.topDownCarW, CONFIG.detroit.topDownCarH);
+    drawWhiteBackedSprite(ctx, spr, -CONFIG.detroit.topDownCarW * 0.5, -CONFIG.detroit.topDownCarH * 0.5, CONFIG.detroit.topDownCarW, CONFIG.detroit.topDownCarH);
     ctx.restore();
   }
 
@@ -2010,7 +2022,7 @@
           ctx.rotate(Math.PI * 0.5);
           ctx.drawImage(rigSprite, -cw * 0.5, -ch * 0.5, cw, ch);
         } else {
-          ctx.drawImage(rigSprite, -cw * 0.5, -ch * 0.5, cw, ch);
+          drawWhiteBackedSprite(ctx, rigSprite, -cw * 0.5, -ch * 0.5, cw, ch);
         }
         ctx.restore();
       }
@@ -2408,7 +2420,7 @@
     const ts = now || Date.now();
     const wa = state.wingmanAerial;
     wa.maneuverIndex = wa.nextManeuverIndex % 3;
-    wa.nextManeuverIndex = (wa.maneuverIndex + 1) % 3;
+    wa.nextManeuverIndex = (wa.nextManeuverIndex + 1) % 3;
     wa.active = true;
     wa.startedAt = ts;
     wa.volleyFired = false;
@@ -2658,7 +2670,7 @@
       }
       ctx.save();
       ctx.translate(dr.x, dr.y);
-      ctx.drawImage(spr, -26, -22, 52, 44);
+      drawWhiteBackedSprite(ctx, spr, -26, -22, 52, 44);
       ctx.restore();
     }
     ctx.restore();
@@ -2676,7 +2688,7 @@
 
     ctx.save();
     ctx.translate(bx, by);
-    ctx.drawImage(downSpr, -w * 0.5, -h * 0.5, w, h);
+    drawWhiteBackedSprite(ctx, downSpr, -w * 0.5, -h * 0.5, w, h);
 
     if (state.chronoBoss.active && state.chronoBoss.hp > 0) {
       const barW = 96;
@@ -2764,7 +2776,7 @@
 
       ctx.save();
       ctx.translate(bx, by);
-      ctx.drawImage(sideSpr, -shipW * 0.5, -shipH * 0.5, shipW, shipH);
+      drawWhiteBackedSprite(ctx, sideSpr, -shipW * 0.5, -shipH * 0.5, shipW, shipH);
       ctx.restore();
 
       const barW = 104;
@@ -2948,7 +2960,7 @@
     ctx.save();
     ctx.translate(ship.x, ship.y);
     ctx.rotate(ship.angle);
-    ctx.drawImage(sideSpr, -48, -32, 96, 64);
+    drawWhiteBackedSprite(ctx, sideSpr, -48, -32, 96, 64);
     ctx.restore();
   }
 
@@ -3288,7 +3300,7 @@
   installFleetRenderPulseOnce();
 
   window.RFLCampaigns = {
-    version: '2.72',
+    version: '2.73',
     config: CONFIG,
     state,
     updateAndRender,
