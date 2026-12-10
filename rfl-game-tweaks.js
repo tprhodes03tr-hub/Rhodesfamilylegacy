@@ -1,7 +1,7 @@
 (function initRFLGameTweaks() {
   "use strict";
 
-  const TWEAKS_VERSION = "4.9.33-NO-HTML-EDIT";
+  const TWEAKS_VERSION = "4.9.34-NO-HTML-EDIT";
   const CAMPAIGNS_VERSION = "2.81";
   const SPRITE_RETRY_TAG = "?v=20261210a";
   const GAUNTLET_STORAGE_KEY = "rfl_weekend_gauntlet_v1";
@@ -349,7 +349,76 @@
     lastHudSignature: ""
   };
 
+  function guardRunnerLaneBoxes(canvas) {
+    if (!canvas || canvas._rflTweaksBoxGuarded) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    const origStrokeRect = ctx.strokeRect.bind(ctx);
+    const origFillRect = ctx.fillRect.bind(ctx);
+    const origStroke = ctx.stroke.bind(ctx);
+    let lastRectWasRoadBox = false;
+    const origRect = ctx.rect.bind(ctx);
+
+    ctx.rect = function (x, y, w, h) {
+      lastRectWasRoadBox =
+        state.activeSector === "detroit" &&
+        !isBrawlerActiveScreen() &&
+        Math.abs(w) >= 22 &&
+        Math.abs(w) <= 135 &&
+        Math.abs(h) >= 26 &&
+        Math.abs(h) <= 145;
+      return origRect(x, y, w, h);
+    };
+
+    ctx.stroke = function () {
+      if (lastRectWasRoadBox) {
+        lastRectWasRoadBox = false;
+        ctx.beginPath();
+        return;
+      }
+      return origStroke.apply(ctx, arguments);
+    };
+
+    ctx.strokeRect = function (x, y, w, h) {
+      if (
+        state.activeSector === "detroit" &&
+        !isBrawlerActiveScreen() &&
+        Math.abs(w) >= 22 &&
+        Math.abs(w) <= 135 &&
+        Math.abs(h) >= 26 &&
+        Math.abs(h) <= 145
+      ) {
+        return;
+      }
+      return origStrokeRect(x, y, w, h);
+    };
+
+    ctx.fillRect = function (x, y, w, h) {
+      if (
+        state.activeSector === "detroit" &&
+        !isBrawlerActiveScreen() &&
+        Math.abs(w) >= 22 &&
+        Math.abs(w) <= 135 &&
+        Math.abs(h) >= 26 &&
+        Math.abs(h) <= 145 &&
+        ctx.globalAlpha < 0.7
+      ) {
+        return;
+      }
+      return origFillRect(x, y, w, h);
+    };
+
+    canvas._rflTweaksBoxGuarded = true;
+  }
+
   function getPrimaryCanvas() {
+    const runnerCanvas = document.getElementById("runnerCanvas");
+    if (runnerCanvas && runnerCanvas.width >= 180 && runnerCanvas.height >= 120 && isElementVisible(runnerCanvas)) {
+      guardRunnerLaneBoxes(runnerCanvas);
+      return runnerCanvas;
+    }
+
     const allCanvases = Array.from(document.querySelectorAll("canvas")).filter(function (c) {
       return (
         c.width >= 180 &&
@@ -568,6 +637,12 @@
     if (isBrawlerActiveScreen()) {
       clearFleetSurgeState();
       return null;
+    }
+
+    const runnerPortal = document.getElementById("portal-runner");
+    const runnerCanvas = document.getElementById("runnerCanvas");
+    if (runnerPortal && !runnerPortal.classList.contains("hidden") && runnerCanvas && isElementVisible(runnerCanvas)) {
+      return "detroit";
     }
 
     if (typeof window.game === "object" && window.game && window.game.sector) {
