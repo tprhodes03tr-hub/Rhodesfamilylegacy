@@ -1,15 +1,16 @@
 (function initRFLBridge() {
   "use strict";
 
-  const BRIDGE_VERSION = "3.57.3";
+  const BRIDGE_VERSION = "3.57.4";
   const SHARED_WALLET_KEY = "rfl_legacy_save_v1";
   const LEGACY_WALLET_KEY = "rhodes_legacy_wallet";
   const BRIDGE_UPGRADES_KEY = "rfl_bridge_upgrades_v1";
   const BRAWLER_DEPLOY_COST_PTS = 15000;
   const BRAWLER_DEPLOY_COST_ORE = 500;
   const SPRITE_SCALE_BOOST = 1.3;
-  const TWEAKS_CACHE_TAG = "4.9.31";
-  const CAMPAIGNS_CACHE_TAG = "2.70";
+  const TWEAKS_CACHE_TAG = "4.9.32";
+  const CAMPAIGNS_CACHE_TAG = "2.73";
+  const DETROIT_313_CACHE_TAG = "1.0.0";
   const REPO_PAGES_BASE = "https://tprhodes03tr-hub.github.io/Rhodesfamilylegacy/";
 
   const CAMPAIGN_SPRITE_MAP = {
@@ -1859,6 +1860,10 @@
 
   function linkUnifiedModules() {
     if (!window.RFLBridge) return;
+    if (window.RFLDetroit313) {
+      window.RFLBridge.detroit313 = window.RFLDetroit313;
+      window.RFLDetroit313.bridge = window.RFLBridge;
+    }
     if (window.RFLGameTweaks) {
       window.RFLBridge.tweaks = window.RFLGameTweaks;
       window.RFLGameTweaks.bridge = window.RFLBridge;
@@ -1904,6 +1909,18 @@
       parent.appendChild(v);
     }
 
+    if (!document.getElementById("rfl-detroit-313-script")) {
+      const d = document.createElement("script");
+      d.id = "rfl-detroit-313-script";
+      d.src = getRootPrefix() + "rfl-detroit-313.js?v=" + DETROIT_313_CACHE_TAG;
+      d.defer = true;
+      d.onload = linkUnifiedModules;
+      d.onerror = function () {
+        if (d.src.indexOf("../") !== -1) d.src = "./rfl-detroit-313.js?v=" + DETROIT_313_CACHE_TAG;
+      };
+      parent.appendChild(d);
+    }
+
     linkUnifiedModules();
   }
 
@@ -1944,6 +1961,7 @@
     version: BRIDGE_VERSION,
     tweaks: window.RFLGameTweaks || null,
     campaigns: window.RFLCampaigns || null,
+    detroit313: window.RFLDetroit313 || null,
     linkModules: linkUnifiedModules,
     getRootPrefix: getRootPrefix,
     navigate: navigateHubRoute,
