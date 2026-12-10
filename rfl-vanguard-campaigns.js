@@ -1,13 +1,13 @@
 /**
- * rfl-vanguard-campaigns.js (v2.75 - Clean baseline with side-scrolling freeway removed,
- * isolated sector orbs, Wakan trench & Star Fleet combat without touching rfl-bridge.js or Games.html)
+ * rfl-vanguard-campaigns.js (v2.76 - Clean Wakan bosses & underwater drones without spaceship bleed,
+ * side-scrolling freeway removed, isolated sector orbs & Star Fleet combat)
  */
 (function () {
   'use strict';
 
-  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '2.75') return;
+  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '2.76') return;
   window.RFLCampaignsLoaded = true;
-  window.RFLCampaignsVersion = '2.75';
+  window.RFLCampaignsVersion = '2.76';
 
   const REPO_PAGES_BASE = 'https://tprhodes03tr-hub.github.io/Rhodesfamilylegacy/';
   const BOSS_ROSTER = ['Chrono Lock', 'Apex Volt', 'Magma Weaver', 'Prism Ghost'];
@@ -17,18 +17,18 @@
       id: 'dread_harmonic',
       name: 'DREAD HARMONIC',
       spriteKey: 'dreadHarmonicSub',
-      fallbackKey: 'magmaWeaver',
+      fallbackKey: 'wakanSub',
       powerName: 'SONIC RING & TORPEDO SALVO',
       trim: '#c084fc',
       boltColor: '#e879f9',
       maxHp: 1800,
-      banter: "Wakan (Trench): 'Dread Harmonic's dreadnought sub is locking onto the trio—watch his sonic rings and torpedo salvos!'"
+      banter: "Wakan (Trench): 'Dread Harmonic's dreadnought sub is locking onto the trench—watch his sonic rings and torpedo salvos!'"
     },
     {
       id: 'gnawbite_saw',
       name: 'GNAWBITE',
       spriteKey: 'gnawbiteSub',
-      fallbackKey: 'magmaWeaver',
+      fallbackKey: 'wakanSub',
       powerName: 'MAGMA MISSILE LAUNCHER',
       trim: '#f97316',
       boltColor: '#fb923c',
@@ -39,7 +39,7 @@
       id: 'magma_weaver',
       name: 'MAGMA WEAVER',
       spriteKey: 'magmaWeaver',
-      fallbackKey: 'gnawbiteSub',
+      fallbackKey: 'wakanSub',
       powerName: 'MOLTEN SEEKER BARRAGE',
       trim: '#fb7185',
       boltColor: '#fb7185',
@@ -73,8 +73,8 @@
       escortPulseDurationMs: 1500,
       playerSubW: 96,
       playerSubH: 42,
-      droidW: 54,
-      droidH: 26,
+      droidW: 34,
+      droidH: 18,
       bossSubW: 156,
       bossSubH: 68
     },
@@ -276,9 +276,9 @@
     loadSprite('zokitoInterceptor', 'zokito-star-interceptor-helix.png');
 
     loadSprite('wakanSub', 'wakan-sub-side-helix.png');
-    loadSprite('dreadHarmonicSub', 'dread-harmonic-sub.png', 'magma-weaver.png');
-    loadSprite('gnawbiteSub', 'gnawbite-sub.png', 'magma-weaver.png');
-    loadSprite('magmaWeaver', 'magma-weaver.png', 'gnawbite-sub.png');
+    loadSprite('dreadHarmonicSub', 'dread-harmonic-sub.png', 'wakan-sub-side-helix.png');
+    loadSprite('gnawbiteSub', 'gnawbite-sub.png', 'wakan-sub-side-helix.png');
+    loadSprite('magmaWeaver', 'magma-weaver.png', 'wakan-sub-side-helix.png');
 
     loadSprite('chronolockShipDown', 'chronolock-ship-down.png');
     loadSprite('chronolockShipSide', 'chronolock-ship-side.png');
@@ -1084,7 +1084,7 @@
           if (Math.hypot(wDr.x - m.x, wDr.y - m.y) < 30) {
             addSparks(wDr.x, wDr.y, '#38bdf8', 10);
             awardPoints(130, 7);
-            addPopup(wDr.x, wDr.y - 14, 'TRENCH DROID DOWN +130', '#7dd3fc');
+            addPopup(wDr.x, wDr.y - 14, 'TRENCH DRONE DOWN +130', '#7dd3fc');
             state.wakanDroids.splice(wd, 1);
             detonated = true;
             break;
@@ -1460,22 +1460,40 @@
     const bob = Math.sin(now * 0.005) * 3.5;
     const primarySpr = boss.spriteKey ? state.sprites[boss.spriteKey] : null;
     const fallbackSpr = boss.fallbackKey ? state.sprites[boss.fallbackKey] : null;
-    const bossSpr = isSpriteReady(primarySpr) ? primarySpr : fallbackSpr;
-    if (!isSpriteReady(bossSpr)) return;
+    const hasCustomPrimary = Boolean(primarySpr && primarySpr.src && primarySpr.src.indexOf(boss.spriteKey ? '' : '') !== -1 && isSpriteReady(primarySpr) && primarySpr !== fallbackSpr);
+    const bossSpr = hasCustomPrimary ? primarySpr : (isSpriteReady(fallbackSpr) ? fallbackSpr : null);
 
     const w = CONFIG.wakan.bossSubW;
     const h = CONFIG.wakan.bossSubH;
+    const trimColor = boss.trim || '#c084fc';
 
     ctx.save();
     ctx.translate(x, y + bob);
-    ctx.drawImage(bossSpr, -w * 0.5, -h * 0.5, w, h);
+
+    if (bossSpr) {
+      ctx.drawImage(bossSpr, -w * 0.5, -h * 0.5, w, h);
+    } else {
+      // Dedicated submarine silhouette styled per Wakan boss when a boss PNG isn't present
+      ctx.fillStyle = '#0f172a';
+      ctx.strokeStyle = trimColor;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, w * 0.44, h * 0.34, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = trimColor;
+      ctx.beginPath();
+      ctx.roundRect(-w * 0.14, -h * 0.50, w * 0.28, h * 0.22, 4);
+      ctx.fill();
+    }
 
     const barW = 128;
     const barH = 8;
     const pct = Math.max(0, Math.min(1, state.wakanBossHp / (state.wakanBossMaxHp || boss.maxHp)));
     ctx.fillStyle = '#090d16';
     ctx.fillRect(-barW * 0.5, -h * 0.64, barW, barH);
-    ctx.fillStyle = pct > 0.35 ? '#f97316' : '#ef4444';
+    ctx.fillStyle = pct > 0.35 ? trimColor : '#ef4444';
     ctx.fillRect(-barW * 0.5, -h * 0.64, barW * pct, barH);
     ctx.strokeStyle = '#fde047';
     ctx.lineWidth = 1.2;
@@ -1483,7 +1501,7 @@
 
     ctx.font = '900 8px system-ui, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillStyle = boss.trim || '#fde047';
+    ctx.fillStyle = trimColor;
     ctx.fillText(boss.name + ' • ' + Math.round(pct * 100) + '%', 0, -h * 0.72);
     ctx.restore();
   }
@@ -1509,9 +1527,7 @@
       });
     }
 
-    const droidSpr = state.sprites.zokitoInterceptor;
-    if (!isSpriteReady(droidSpr)) return;
-
+    // Underwater drone sub-bots (never spaceships) guarding the abyssal rigs
     for (let i = state.wakanDroids.length - 1; i >= 0; i--) {
       const dr = state.wakanDroids[i];
       dr.phase += 0.06;
@@ -1524,8 +1540,18 @@
 
       ctx.save();
       ctx.translate(dr.x, dr.y);
-      ctx.rotate(-Math.PI * 0.5);
-      ctx.drawImage(droidSpr, -CONFIG.wakan.droidW * 0.5, -CONFIG.wakan.droidW * 0.5, CONFIG.wakan.droidW, CONFIG.wakan.droidW);
+      ctx.fillStyle = '#0f172a';
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, CONFIG.wakan.droidW * 0.48, CONFIG.wakan.droidH * 0.45, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#fb923c';
+      ctx.beginPath();
+      ctx.arc(-CONFIG.wakan.droidW * 0.25, 0, 3.2, 0, Math.PI * 2);
+      ctx.fill();
       ctx.restore();
     }
   }
@@ -1649,7 +1675,7 @@
         { x: width * 0.78, y: height - 20, active: true, shieldHp: 2, hp: 2 }
       ];
       if (wave > 1) {
-        announceWalkieDispatch("Wakan (Trench): 'New sector—crack the drill force fields and clear the trench droids first!'");
+        announceWalkieDispatch("Wakan (Trench): 'New sector—crack the drill force fields and clear the trench drones first!'");
       }
     }
 
@@ -1674,7 +1700,7 @@
 
     ctx.save();
     if (progress >= 0.32) {
-      ctx.fillStyle = 'rgba(2, 12, 27, ' + Math.min(0.62, 0.12 + (progress - 0.32) * 0.68).toFixed(2) + ')';
+      ctx.fillStyle = 'rgba(2, 12, 27, ' + Math.min(0.55, 0.10 + (progress - 0.32) * 0.55).toFixed(2) + ')';
       ctx.fillRect(0, 0, width, height);
     }
 
@@ -1683,20 +1709,6 @@
     drawWakanBossVariant(ctx, currentBoss, width * 0.75, Math.max(66, height * 0.34), now);
     updateAndDrawVillainAttacks(ctx, width, height, subX, subY, now);
     updateAndDrawSectorOrbs(ctx, 'wakan', width, height, subX, subY, false, now < state.turboUntil, now);
-
-    const wakanGlow = TIER_UNDERGLOW[getSectorTier('wakan')] || TIER_UNDERGLOW[1];
-    ctx.fillStyle = wakanGlow.core;
-    ctx.beginPath();
-    ctx.ellipse(subX, subY + 10, 38, 12, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    const mainSubSpr = state.sprites.wakanSub;
-    if (isSpriteReady(mainSubSpr)) {
-      ctx.save();
-      ctx.translate(subX, subY);
-      ctx.drawImage(mainSubSpr, -CONFIG.wakan.playerSubW * 0.5, -CONFIG.wakan.playerSubH * 0.5, CONFIG.wakan.playerSubW, CONFIG.wakan.playerSubH);
-      ctx.restore();
-    }
 
     ctx.fillStyle = 'rgba(186, 230, 253, 0.45)';
     state.wakanBubbles.forEach(function (b) {
@@ -1718,25 +1730,6 @@
       if (alpha <= 0.02) state.sonarPulseActive = false;
     }
 
-    const zoneName = progress < 0.32 ? 'CLEAR STORM SHALLOWS' : (progress < 0.70 ? 'WAKAND TRENCH' : 'ABYSSAL CORE');
-    const barW = 104;
-    const barH = 6;
-    const barX = width - barW - 10;
-    const barY = 10;
-
-    ctx.fillStyle = 'rgba(9, 13, 22, 0.72)';
-    ctx.fillRect(6, 5, width - 12, 18);
-    ctx.font = '800 8.5px system-ui, sans-serif';
-    ctx.textAlign = 'left';
-    ctx.fillStyle = '#7dd3fc';
-    ctx.fillText(Math.round(state.wakanDepthMeters) + 'M • ' + zoneName, 10, 17);
-
-    ctx.fillStyle = '#1e293b';
-    ctx.fillRect(barX, barY, barW, barH);
-    ctx.fillStyle = 'rgba(34, 197, 94, 0.45)';
-    ctx.fillRect(barX + barW * 0.30, barY, barW * 0.40, barH);
-    ctx.fillStyle = (state.hullPressure > 70 || state.hullPressure < 30) ? '#f87171' : '#facc15';
-    ctx.fillRect(barX + (state.hullPressure / 100) * barW - 2, barY - 2, 4, barH + 4);
     ctx.restore();
 
     stepAndDrawMissiles(ctx, width, height);
@@ -2604,7 +2597,7 @@
   installFleetRenderPulseOnce();
 
   window.RFLCampaigns = {
-    version: '2.75',
+    version: '2.76',
     config: CONFIG,
     state,
     updateAndRender,
