@@ -1,16 +1,15 @@
 /**
- * rfl-vanguard-campaigns.js (v2.68 - Removes all generic wireframe polygons,
- * red-box hitboxes, and mismatched character/jet clutter; enforces clean
- * bespoke sprites, collectible orbs, rhythmic 2-3 oncoming/chasing Ouroboros
- * traffic + freeway buildup before Ironclad, force-fielded Wakan drill rigs +
- * oversized end-of-chapter Abyssal Syndicate boss subs with HP bars & signature
- * weapons, and Star Fleet droid waves + oriented Chrono Lock warships)
+ * rfl-vanguard-campaigns.js (v2.69 - Removes the two extra mini-subs around
+ * Wakan's sub, enforces Ouroboros car & monster truck sprites in Marcus Prime,
+ * enforces oversized Abyssal Syndicate boss subs with HP bars in Wakan Trench,
+ * and enforces chronolock-ship-down.png / chronolock-ship-side.png in Star Fleet)
  */
 (function () {
   'use strict';
 
-  if (window.RFLCampaignsLoaded) return;
+  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '2.69') return;
   window.RFLCampaignsLoaded = true;
+  window.RFLCampaignsVersion = '2.69';
 
   const REPO_PAGES_BASE = 'https://tprhodes03tr-hub.github.io/Rhodesfamilylegacy/';
   const BOSS_ROSTER = ['Chrono Lock', 'Apex Volt', 'Magma Weaver', 'Prism Ghost'];
@@ -84,14 +83,12 @@
       safePressureMax: 70,
       torpedoSalvoCount: 2,
       escortPulseDurationMs: 1500,
-      playerSubW: 88,
-      playerSubH: 38,
-      flankSubW: 66,
-      flankSubH: 28,
+      playerSubW: 96,
+      playerSubH: 42,
       droidW: 54,
       droidH: 26,
-      bossSubW: 154,
-      bossSubH: 66
+      bossSubW: 156,
+      bossSubH: 68
     },
     fleet: {
       totalCycles: 5,
@@ -119,13 +116,6 @@
 
   function getWakanBossForWave(waveNum) {
     return WAKAN_BOSS_ROSTER[(Math.max(1, Number(waveNum || 1)) - 1) % WAKAN_BOSS_ROSTER.length];
-  }
-
-  function getWakanDepthMode(waveNum) {
-    const w = Math.max(1, Number(waveNum || 1));
-    if (w <= 5) return 'pincer_sweep';
-    if (w <= 10) return 'wave_rider';
-    return 'depth_charge_cross';
   }
 
   function getSectorTier(sector) {
@@ -326,7 +316,6 @@
   }
 
   function preloadCampaignSprites() {
-    // Marcus Prime 313 Grid & Freeway vehicles
     loadSprite('ouroborosCarRear', 'ouroboros-car-rear.png');
     loadSprite('ouroborosCarFront', 'ouroboros-car-front.png');
     loadSprite('ouroborosCarSide', 'ouroboros-car-side.png');
@@ -337,13 +326,11 @@
     loadSprite('zokitoInterceptor', 'zokito-star-interceptor-helix.png');
     loadSprite('ironcladMech', 'ironclad.png');
 
-    // Wakan Trench submarines & magma vessels (strictly submersibles/vessels)
     loadSprite('wakanSub', 'wakan-sub-side-helix.png');
     loadSprite('dreadHarmonicSub', 'dread-harmonic-sub.png', 'magma-weaver.png');
     loadSprite('gnawbiteSub', 'gnawbite-sub.png', 'magma-weaver.png');
     loadSprite('magmaWeaver', 'magma-weaver.png', 'gnawbite-sub.png');
 
-    // Star Fleet starships (strictly spacecraft)
     loadSprite('chronolockShipDown', 'chronolock-ship-down.png');
     loadSprite('chronolockShipSide', 'chronolock-ship-side.png');
     loadSprite('vanguardShip', 'vanguard-starship-top-helix.png');
@@ -411,7 +398,6 @@
     bk.phaseStartedAt = now;
   }
 
-  // Signature enemy attacks (torpedoes, missile launchers, sonic rings, magma bolts)
   function updateAndDrawVillainAttacks(ctx, width, height, targetX, targetY, isSideScroll, now) {
     if (!ctx) return;
 
@@ -591,7 +577,6 @@
     ctx.restore();
   }
 
-  // Collectible orbs only (no generic hazard squares or extra clutter)
   function updateAndDrawSectorOrbs(ctx, sectorKey, width, height, anchorX, anchorY, isSideScroll, isTurbo, now) {
     const pool = state.sectorOrbs[sectorKey] || (state.sectorOrbs[sectorKey] = []);
     const lastSpawn = state.lastOrbSpawnAt[sectorKey] || 0;
@@ -930,7 +915,6 @@
       addSmoke(dx, dy, 4);
       awardPoints(450, 22);
       addPopup(dx, dy - 56, '💥 IRONCLAD DEFEATED +450 • NEXT LAP UNLOCKED!', '#fde047');
-      // Cycle back to top-down grid for the next chapter
       window.setTimeout(function () {
         state.freewayForced = false;
         state.freewayEnteredAt = 0;
@@ -1368,7 +1352,6 @@
 
       let detonated = false;
 
-      // Star Fleet: droids first, then end-of-chapter Chrono Lock warship
       if (state.activeSector === 'fleet') {
         for (let fd = state.fleetDroids.length - 1; fd >= 0; fd--) {
           const dr = state.fleetDroids[fd];
@@ -1402,7 +1385,6 @@
         }
       }
 
-      // Wakan Trench: 1) trench droids, 2) drill rig force fields -> drill cores, 3) end-of-chapter Abyssal Syndicate Boss Sub
       if (!detonated && state.activeSector === 'wakan') {
         for (let wd = state.wakanDroids.length - 1; wd >= 0; wd--) {
           const wDr = state.wakanDroids[wd];
@@ -1465,7 +1447,6 @@
         }
       }
 
-      // Detroit: Ironclad siege target, Syndicate cars, and Monster Trucks
       if (!detonated && m.target && m.target.kind === 'ironcladMech' && state.streetCombo.active && state.streetCombo.targetMech) {
         const mech = state.streetCombo.targetMech;
         if (Math.hypot((mech.x + (mech.staggerX || 0)) - m.x, mech.y - m.y) < 44) {
@@ -1626,8 +1607,6 @@
     }
   }
 
-  // Rhythmic traffic pace: 2-3 oncoming from top (front) + 2-3 chasing from behind (rear)
-  // before the end-of-chapter Syndicate boss unlocks the Freeway transition
   function updateRoadHazards(width, height, isSideScroll, isFreeway, now) {
     const laneCols = [0.24, 0.50, 0.76];
     const ssLanes = CONFIG.detroit.sideScrollLanes;
@@ -1684,7 +1663,6 @@
         const chasingCount = state.droids.filter(function (e) { return e.facing === 'rear'; }).length +
           state.monsterTrucks.filter(function (e) { return e.facing === 'rear'; }).length;
 
-        // Balance 2-3 oncoming from top and 2-3 chasing from behind with lane breathing room
         const spawnOncoming = oncomingCount < 3 && (oncomingCount <= chasingCount || chasingCount >= 2);
         const facing = spawnOncoming ? 'front' : 'rear';
         const spawnTruck = Math.random() < 0.48;
@@ -1736,7 +1714,6 @@
     }
   }
 
-  // Draws ONLY bespoke Ouroboros car & monster truck sprites (zero generic red boxes)
   function drawRoadHazards(ctx, isSideScroll) {
     ctx.save();
 
@@ -1878,7 +1855,6 @@
     drawEnlargedBikeGraphic(ctx, bk.x, bk.y, true, isHoloPhase);
   }
 
-  // Clean wide Woodward Avenue without cramped side-block clutter
   function renderWoodwardOption1Edges(ctx, width, height) {
     ctx.save();
     ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
@@ -2092,7 +2068,6 @@
     }
   }
 
-  // Oversized Abyssal Syndicate end-of-chapter boss submarine with live HP bar
   function drawWakanBossVariant(ctx, boss, x, y, now) {
     if (!state.wakanBossUnlocked || state.wakanBossHp <= 0) return;
 
@@ -2127,7 +2102,6 @@
     ctx.restore();
   }
 
-  // Patrol droids defending the force-fielded drill rigs before the end-of-chapter boss sub unlocks
   function updateAndDrawWakanDroids(ctx, width, height, now) {
     const allRigsDown = state.wakanDrillRigs.length > 0 && state.wakanDrillRigs.every(function (r) { return !r.active; });
     if (allRigsDown && !state.wakanBossUnlocked) {
@@ -2150,6 +2124,8 @@
     }
 
     const droidSpr = state.sprites.zokitoInterceptor;
+    if (!isSpriteReady(droidSpr)) return;
+
     for (let i = state.wakanDroids.length - 1; i >= 0; i--) {
       const dr = state.wakanDroids[i];
       dr.phase += 0.06;
@@ -2160,17 +2136,14 @@
         continue;
       }
 
-      if (isSpriteReady(droidSpr)) {
-        ctx.save();
-        ctx.translate(dr.x, dr.y);
-        ctx.rotate(-Math.PI * 0.5);
-        ctx.drawImage(droidSpr, -CONFIG.wakan.droidW * 0.5, -CONFIG.wakan.droidW * 0.5, CONFIG.wakan.droidW, CONFIG.wakan.droidW);
-        ctx.restore();
-      }
+      ctx.save();
+      ctx.translate(dr.x, dr.y);
+      ctx.rotate(-Math.PI * 0.5);
+      ctx.drawImage(droidSpr, -CONFIG.wakan.droidW * 0.5, -CONFIG.wakan.droidW * 0.5, CONFIG.wakan.droidW, CONFIG.wakan.droidW);
+      ctx.restore();
     }
   }
 
-  // Seafloor drill rigs wrapped in an active energy force field (must break shield before destroying drill)
   function drawWakanDrillRigs(ctx, now) {
     if (!state.wakanDrillRigs.length) return;
     ctx.save();
@@ -2220,49 +2193,9 @@
     ctx.restore();
   }
 
-  // Three Vanguard submarines working together against the oversized Abyssal Syndicate boss sub
-  function renderWakanFlankingSubs(ctx, width, height, subX, subY, waveNum, now) {
-    const subSpr = state.sprites.wakanSub;
-    if (!isSpriteReady(subSpr)) return;
-
-    const mode = getWakanDepthMode(waveNum);
-    const activePulse = now < state.wakanEscortActiveUntil;
-    const pulseT = activePulse ? Math.min(1, Math.max(0, (now - state.wakanEscortStartedAt) / CONFIG.wakan.escortPulseDurationMs)) : 0;
-
-    let topX = Math.max(44, subX - 54);
-    let topY = Math.max(42, subY - 34);
-    let botX = Math.max(44, subX - 54);
-    let botY = Math.min(height - 34, subY + 34);
-
-    if (activePulse) {
-      if (mode === 'pincer_sweep') {
-        topX = Math.min(width - 44, subX + Math.sin(pulseT * Math.PI) * 52);
-        topY = Math.max(36, subY - 40);
-        botX = Math.min(width - 44, subX + Math.sin(pulseT * Math.PI) * 52);
-        botY = Math.min(height - 30, subY + 40);
-      } else if (mode === 'wave_rider') {
-        const waveOff = Math.sin(pulseT * Math.PI * 2) * 16;
-        topY = Math.max(36, subY - 34 + waveOff);
-        botY = Math.min(height - 30, subY + 34 - waveOff);
-      } else if (pulseT >= 0.45 && !state.wakanDepthChargeDropped) {
-        state.wakanDepthChargeDropped = true;
-        addSparks(botX, botY + 12, '#38bdf8', 10);
-        addPopup(botX, botY - 12, 'DEPTH CHARGE!', '#7dd3fc');
-      }
-    }
-
-    const fw = CONFIG.wakan.flankSubW;
-    const fh = CONFIG.wakan.flankSubH;
-
-    ctx.save();
-    ctx.translate(topX, topY);
-    ctx.drawImage(subSpr, -fw * 0.5, -fh * 0.5, fw, fh);
-    ctx.restore();
-
-    ctx.save();
-    ctx.translate(botX, botY);
-    ctx.drawImage(subSpr, -fw * 0.5, -fh * 0.5, fw, fh);
-    ctx.restore();
+  // No duplicate little subs behind/around Wakan's main sub
+  function renderWakanFlankingSubs() {
+    // Intentionally empty to prevent duplicate mini-subs behind Wakan's sub
   }
 
   function equalizeWakanHullPressure(reasonLabel) {
@@ -2287,9 +2220,9 @@
 
     if (Math.abs(prev - 50) > 14) {
       awardPoints(150, 8);
-      addPopup(w * 0.5, h * 0.56, reasonLabel || 'SONAR SURGE + TRI-SUB SALVO +150', '#38bdf8');
+      addPopup(w * 0.5, h * 0.56, reasonLabel || 'SONAR SURGE + TORPEDO SALVO +150', '#38bdf8');
     } else {
-      addPopup(w * 0.5, h * 0.56, 'TRI-SUB TORPEDO SALVO FIRED', '#7dd3fc');
+      addPopup(w * 0.5, h * 0.56, 'TORPEDO SALVO FIRED', '#7dd3fc');
     }
   }
 
@@ -2367,7 +2300,7 @@
     drawWakanDrillRigs(ctx, now);
     updateAndDrawWakanDroids(ctx, width, height, now);
     drawWakanBossVariant(ctx, currentBoss, width * 0.75, Math.max(66, height * 0.34), now);
-    renderWakanFlankingSubs(ctx, width, height, subX, subY, wave, now);
+    renderWakanFlankingSubs();
     updateAndDrawVillainAttacks(ctx, width, height, subX, subY, false, now);
     updateAndDrawSectorOrbs(ctx, 'wakan', width, height, subX, subY, false, now < state.turboUntil, now);
 
@@ -2656,7 +2589,6 @@
     ctx.restore();
   }
 
-  // Droid & scout robot waves before the end-of-chapter boss warship spawns
   function updateAndDrawFleetDroids(ctx, width, height, isSideScroll, now) {
     if (!state.fleetBossUnlocked && now - state.lastFleetDroidSpawnAt > 1800 && state.fleetDroids.length < 3) {
       state.lastFleetDroidSpawnAt = now;
@@ -2682,7 +2614,7 @@
       }
       ctx.save();
       ctx.translate(dr.x, dr.y);
-      ctx.drawImage(spr, -24, -20, 48, 40);
+      ctx.drawImage(spr, -26, -22, 52, 44);
       ctx.restore();
     }
     ctx.restore();
@@ -2690,18 +2622,31 @@
 
   // Top-down mode: Chrono Lock warship faces down (South) toward the upward-facing squadron
   function renderTopDownChronoLockBoss(ctx, width, height, now) {
-    if (state.perspective === 'side-scroll' || now < state.transwarpUntil || !state.fleetBossUnlocked) return;
+    if (state.perspective === 'side-scroll' || now < state.transwarpUntil) return;
     const downSpr = state.sprites.chronolockShipDown;
     if (!isSpriteReady(downSpr)) return;
 
     const bx = width * 0.5 + Math.sin(now * 0.0014) * (width * 0.18);
     const by = Math.max(54, height * 0.24);
-    const w = 108;
-    const h = 108;
+    const w = 112;
+    const h = 112;
 
     ctx.save();
     ctx.translate(bx, by);
     ctx.drawImage(downSpr, -w * 0.5, -h * 0.5, w, h);
+
+    if (state.chronoBoss.active && state.chronoBoss.hp > 0) {
+      const barW = 96;
+      const barH = 7;
+      const pct = Math.max(0, Math.min(1, state.chronoBoss.hp / state.chronoBoss.maxHp));
+      ctx.fillStyle = '#090d16';
+      ctx.fillRect(-barW * 0.5, -h * 0.58, barW, barH);
+      ctx.fillStyle = pct > 0.35 ? '#f59e0b' : '#ef4444';
+      ctx.fillRect(-barW * 0.5, -h * 0.58, barW * pct, barH);
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(-barW * 0.5, -h * 0.58, barW, barH);
+    }
     ctx.restore();
   }
 
@@ -2765,8 +2710,8 @@
       cb.yRatio = 0.48 + Math.sin(cb.phase) * 0.14;
       const bx = width * cb.xRatio;
       const by = height * cb.yRatio;
-      const shipW = 128;
-      const shipH = 82;
+      const shipW = 132;
+      const shipH = 84;
 
       ctx.save();
       ctx.translate(bx, by);
@@ -3122,7 +3067,7 @@
         if (ev.key === 'ArrowUp' || ev.key === 'w' || ev.key === 'W') stepSideScrollLane(-1);
         else if (ev.key === 'ArrowDown' || ev.key === 's' || ev.key === 'S') stepSideScrollLane(1);
       } else if (state.activeSector === 'wakan') {
-        if (ev.key === 'e' || ev.key === 'E' || ev.key === ' ') equalizeWakanHullPressure('SONAR SURGE + TRI-SUB SALVO +150');
+        if (ev.key === 'e' || ev.key === 'E' || ev.key === ' ') equalizeWakanHullPressure('SONAR SURGE + TORPEDO SALVO +150');
       } else if (state.activeSector === 'fleet') {
         if (ev.key === 't' || ev.key === 'T') { triggerTranswarpJump(); return; }
         if (state.perspective === 'side-scroll') {
@@ -3192,7 +3137,7 @@
 
       if (state.activeSector === 'wakan') {
         if (lbl.indexOf('sonar') !== -1 || lbl.indexOf('pulse') !== -1 || lbl.indexOf('shield') !== -1 || lbl.indexOf('equaliz') !== -1 || lbl.indexOf('ballast') !== -1) {
-          equalizeWakanHullPressure('SONAR SURGE + TRI-SUB SALVO +150');
+          equalizeWakanHullPressure('SONAR SURGE + TORPEDO SALVO +150');
         } else if (lbl.indexOf('fire') !== -1 || lbl.indexOf('torpedo') !== -1) {
           const c = document.getElementById('subCanvas') || document.querySelector('canvas');
           spawnMicroMissileSalvo(((c && c.width) || 360) * 0.32, ((c && c.height) || 260) * 0.56, true, 3);
@@ -3283,7 +3228,7 @@
   installFleetRenderPulseOnce();
 
   window.RFLCampaigns = {
-    version: '2.68',
+    version: '2.69',
     config: CONFIG,
     state,
     updateAndRender,
