@@ -1,15 +1,16 @@
 /**
- * rfl-vanguard-campaigns.js (v2.69 - Removes the two extra mini-subs around
- * Wakan's sub, enforces Ouroboros car & monster truck sprites in Marcus Prime,
+ * rfl-vanguard-campaigns.js (v2.70 - Starts Freeway/Bridge stage at Lap 2,
+ * deduplicates per-frame fleet beam ticks, guards HUD/modal clicks,
+ * enforces Ouroboros car & monster truck sprites in Marcus Prime,
  * enforces oversized Abyssal Syndicate boss subs with HP bars in Wakan Trench,
  * and enforces chronolock-ship-down.png / chronolock-ship-side.png in Star Fleet)
  */
 (function () {
   'use strict';
 
-  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '2.69') return;
+  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '2.70') return;
   window.RFLCampaignsLoaded = true;
-  window.RFLCampaignsVersion = '2.69';
+  window.RFLCampaignsVersion = '2.70';
 
   const REPO_PAGES_BASE = 'https://tprhodes03tr-hub.github.io/Rhodesfamilylegacy/';
   const BOSS_ROSTER = ['Chrono Lock', 'Apex Volt', 'Magma Weaver', 'Prism Ghost'];
@@ -253,6 +254,7 @@
     trinityBeamIsSurge: false,
     lastFleetHitAt: 0,
     lastFleetFrameAt: 0,
+    lastFleetRenderTs: 0,
     fleetSurgeAccumMs: 0,
     crippledFlagship: null,
     fleetDroids: [],
@@ -2010,6 +2012,7 @@
     const isTurbo = now < state.turboUntil;
     state.roadScrollPx = (state.roadScrollPx + (isTurbo ? 12 : 5)) % 256;
 
+    // Lap 2+ starts the Freeway/Bridge stage
     const isFreewayCh2 = Boolean(opts && opts.freewayChapter2) || isFreewayChapter2Active();
     if (isFreewayCh2 && !state.freewayEnteredAt) {
       state.freewayEnteredAt = now;
@@ -2193,7 +2196,6 @@
     ctx.restore();
   }
 
-  // No duplicate little subs behind/around Wakan's main sub
   function renderWakanFlankingSubs() {
     // Intentionally empty to prevent duplicate mini-subs behind Wakan's sub
   }
@@ -2620,7 +2622,6 @@
     ctx.restore();
   }
 
-  // Top-down mode: Chrono Lock warship faces down (South) toward the upward-facing squadron
   function renderTopDownChronoLockBoss(ctx, width, height, now) {
     if (state.perspective === 'side-scroll' || now < state.transwarpUntil) return;
     const downSpr = state.sprites.chronolockShipDown;
@@ -2650,7 +2651,6 @@
     ctx.restore();
   }
 
-  // Side-scroller mode: Chrono Lock warship faces left (West) toward the advancing squadron
   function renderSideScrollChronoLockStage(ctx, width, height, now) {
     if (state.fleetStars.length < 28) {
       state.fleetStars = [];
@@ -2905,8 +2905,13 @@
 
   function renderUnitedBloodlineBeam(ctx, shipPositions, width, height, now) {
     const ts = now || Date.now();
+    // Deduplicate if both frame render and fallback pulse fire within the same 16ms tick
+    const alreadyRenderedThisTick = Math.abs(ts - state.lastFleetRenderTs) < 12;
     const dt = state.lastFleetFrameAt ? Math.max(0, Math.min(120, ts - state.lastFleetFrameAt)) : 16.67;
-    state.lastFleetFrameAt = ts;
+    if (!alreadyRenderedThisTick) {
+      state.lastFleetFrameAt = ts;
+      state.lastFleetRenderTs = ts;
+    }
 
     const w = width || (ctx.canvas && ctx.canvas.width) || 360;
     const h = height || (ctx.canvas && ctx.canvas.height) || 260;
@@ -2934,8 +2939,10 @@
       ? (state.chronoBoss.active ? h * state.chronoBoss.yRatio : originY)
       : 32;
 
-    updateAndDrawFleetDroids(ctx, w, h, isSideScroll, ts);
-    updateAndDrawSectorOrbs(ctx, 'fleet', w, h, originX, originY, isSideScroll, false, ts);
+    if (!alreadyRenderedThisTick) {
+      updateAndDrawFleetDroids(ctx, w, h, isSideScroll, ts);
+      updateAndDrawSectorOrbs(ctx, 'fleet', w, h, originX, originY, isSideScroll, false, ts);
+    }
 
     if (isSideScroll) {
       renderWingmanAerialTriad(ctx, w, h, Math.max(44, w * 0.19), originY, targetX, targetY, ts);
@@ -2949,14 +2956,16 @@
     ctx.fill();
     ctx.restore();
 
-    renderCrippledFlagshipFallout(ctx, w, h, ts, dt);
+    if (!alreadyRenderedThisTick) {
+      renderCrippledFlagshipFallout(ctx, w, h, ts, dt);
+    }
 
     if (ts >= state.trinityBeamUntil) {
-      state.fleetSurgeAccumMs = 0;
+      if (!alreadyRenderedThisTick) state.fleetSurgeAccumMs = 0;
       return;
     }
 
-    state.fleetSurgeAccumMs += dt;
+    if (!alreadyRenderedThisTick) state.fleetSurgeAccumMs += dt;
 
     const dx = targetX - originX;
     const dy = targetY - originY;
@@ -3011,7 +3020,7 @@
 
     ctx.restore();
 
-    if (ts - state.lastFleetHitAt >= 180) {
+    if (!alreadyRenderedThisTick && ts - state.lastFleetHitAt >= 180) {
       state.lastFleetHitAt = ts;
       const tierMult = 1 + (getSectorTier('fleet') - 1) * 0.25;
       const baseDmg = state.trinityBeamIsSurge ? CONFIG.fleet.beamSurgeDmg : CONFIG.fleet.beamBaseDmg;
@@ -3021,7 +3030,7 @@
       addSparks(targetX, targetY, '#7dd3fc', 7);
     }
 
-    if (state.trinityBeamIsSurge && state.fleetSurgeAccumMs >= CONFIG.fleet.fallTriggerMs) {
+    if (!alreadyRenderedThisTick && state.trinityBeamIsSurge && state.fleetSurgeAccumMs >= CONFIG.fleet.fallTriggerMs) {
       triggerCrippledFlagshipFall(targetX, targetY, isSideScroll, ts);
     }
   }
@@ -3031,13 +3040,12 @@
     window._rflCampaignFleetPulseInstalled = true;
     window.setInterval(function () {
       const now = Date.now();
-      const isSideScroll = state.fleetSideScrollForced || state.perspective === 'side-scroll';
       const hasWarp = now < state.transwarpUntil;
       const hasSurge = now < state.trinityBeamUntil;
       const hasTriad = state.wingmanAerial.active;
       const hasFall = Boolean(state.crippledFlagship && state.crippledFlagship.active);
       const hasSparks = state.sparks.length > 0 || state.smokePuffs.length > 0 || state.missiles.length > 0 || now < state.flashUntil;
-      if (!isSideScroll && !hasWarp && !hasSurge && !hasTriad && !hasFall && !hasSparks) return;
+      if (!hasWarp && !hasSurge && !hasTriad && !hasFall && !hasSparks) return;
 
       const canvas = getActiveFleetCanvas();
       if (!canvas || typeof canvas.getContext !== 'function') return;
@@ -3045,13 +3053,12 @@
       if (!ctx) return;
 
       state.activeSector = 'fleet';
-      if (isSideScroll) state.perspective = 'side-scroll';
       ensureFleetTranswarpButton();
       renderUnitedBloodlineBeam(ctx, null, canvas.width || 360, canvas.height || 240, now);
       stepAndDrawMissiles(ctx, canvas.width || 360, canvas.height || 240);
       renderTranswarpEffect(ctx, canvas.width || 360, canvas.height || 240, now);
       stepAndDrawEffects(ctx);
-    }, 40);
+    }, 45);
   }
 
   function bindCampaignControlsOnce() {
@@ -3116,6 +3123,7 @@
       state.countdownStallSince = 0;
       const btn = ev.target && ev.target.closest ? ev.target.closest('button,[role="button"],.btn') : null;
       if (!btn) return;
+      if (btn.closest('#rfl-sector-squad-bar, #rfl-bridge-modal')) return;
       const lbl = ((btn.textContent || '') + ' ' + (btn.id || '')).toLowerCase();
 
       if (lbl.indexOf('cycle') !== -1 || lbl.indexOf('switch rig') !== -1 || lbl.indexOf('bike') !== -1) togglePreferredRig();
@@ -3228,7 +3236,7 @@
   installFleetRenderPulseOnce();
 
   window.RFLCampaigns = {
-    version: '2.69',
+    version: '2.70',
     config: CONFIG,
     state,
     updateAndRender,
