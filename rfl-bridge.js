@@ -8,7 +8,25 @@
   const BRAWLER_DEPLOY_COST_ORE = 500;
   const SPRITE_SCALE_BOOST = 1.3;
   const TWEAKS_CACHE_TAG = "4.9.28";
-  const CAMPAIGNS_CACHE_TAG = "2.57";
+  const CAMPAIGNS_CACHE_TAG = "2.69";
+  const REPO_PAGES_BASE = "https://tprhodes03tr-hub.github.io/Rhodesfamilylegacy/";
+
+  const CAMPAIGN_SPRITE_MAP = {
+    detroitPlayer: "marcus-prime-313-helix.png",
+    ouroborosCarFront: "ouroboros-car-front.png",
+    ouroborosCarRear: "ouroboros-car-rear.png",
+    ouroborosCarSide: "ouroboros-car-side.png",
+    ouroborosTruckFront: "ouroboros-truck-front.png",
+    ouroborosTruckRear: "ouroboros-truck-rear.png",
+    ouroborosTruckSide: "ouroboros-truck-side.png",
+    wakanPlayer: "wakan-sub-side-helix.png",
+    dreadHarmonicSub: "dread-harmonic-sub.png",
+    gnawbiteSub: "gnawbite-sub.png",
+    magmaWeaver: "magma-weaver.png",
+    fleetPlayer: "vanguard-starship-top-helix.png",
+    chronolockShipDown: "chronolock-ship-down.png",
+    chronolockShipSide: "chronolock-ship-side.png"
+  };
 
   // Star Fleet Chrono-Lock tuning: tone down his power & increase Vanguard surge takedown damage
   const CHRONOLOCK_STARFLEET_POWER_SCALE = 0.65;
@@ -151,9 +169,9 @@
   };
 
   const CUSTOM_SPRITE_FILES = {
-    detroit: "marcus-prime-313-helix.png",
-    wakan: "wakan-sub-side-helix.png",
-    fleet: "vanguard-starship-top-helix.png"
+    detroit: CAMPAIGN_SPRITE_MAP.detroitPlayer,
+    wakan: CAMPAIGN_SPRITE_MAP.wakanPlayer,
+    fleet: CAMPAIGN_SPRITE_MAP.fleetPlayer
   };
 
   const POWER_RANK_TITLES = {
@@ -166,19 +184,19 @@
 
   const OUROBOROS_SYNDICATE_BOSSES = {
     detroit: [
-      { id: "magma_weaver", name: "MAGMA-WEAVER", shape: "saw_driller", title: "Ouroboros Tectonic Pyromancer", threat: "Freeway Chapter 2 Slag Lanes & Pursuit Cars", hull: "#2b0902", trim: "#f97316", core: "#fde047", banter: "Marcus Prime (313): 'Chapter 2 Freeway is live—Magma-Weaver's crew is pushing heat on the expressway, cousin!'" },
-      { id: "apex_volt", name: "APEX VOLT", shape: "twin_arc", title: "Ouroboros High-Voltage Enforcer", threat: "Twin Arc-Lightning Pursuit on the Freeway", hull: "#0f172a", trim: "#eab308", core: "#38bdf8", banter: "Wakan (Trench): 'Haha, Apex Volt thinks he can lock down the Freeway? Light him up, cousin!'" },
-      { id: "dread_harmonic", name: "DREAD HARMONIC", shape: "sonic_wings", title: "Ouroboros Sonic Disruptor", threat: "Sub-Bass Shockwave & Pursuit Lock", hull: "#1e0936", trim: "#c084fc", core: "#f43f5e", banter: "Marcus Prime (313): 'Dread Harmonic is hitting the Freeway frequency—hold your line and counter!'" }
+      { id: "magma_weaver", name: "MAGMA-WEAVER", spriteKey: "ouroborosTruckFront", title: "Ouroboros Tectonic Pyromancer", threat: "Freeway Chapter 2 Slag Lanes & Pursuit Cars", hull: "#2b0902", trim: "#f97316", core: "#fde047", banter: "Marcus Prime (313): 'Chapter 2 Freeway is live—Magma-Weaver's crew is pushing heat on the expressway, cousin!'" },
+      { id: "apex_volt", name: "APEX VOLT", spriteKey: "ouroborosCarFront", title: "Ouroboros High-Voltage Enforcer", threat: "Twin Arc-Lightning Pursuit on the Freeway", hull: "#0f172a", trim: "#eab308", core: "#38bdf8", banter: "Wakan (Trench): 'Haha, Apex Volt thinks he can lock down the Freeway? Light him up, cousin!'" },
+      { id: "dread_harmonic", name: "DREAD HARMONIC", spriteKey: "ouroborosTruckSide", title: "Ouroboros Sonic Disruptor", threat: "Sub-Bass Shockwave & Pursuit Lock", hull: "#1e0936", trim: "#c084fc", core: "#f43f5e", banter: "Marcus Prime (313): 'Dread Harmonic is hitting the Freeway frequency—hold your line and counter!'" }
     ],
     wakan: [
-      { id: "dread_harmonic", name: "DREAD HARMONIC", shape: "sonic_wings", title: "Ouroboros Abyssal Sonic Dreadnought", threat: "Twin Sonic Fins & Resonance Wave", hull: "#1e0936", trim: "#c084fc", core: "#f43f5e", banter: "Wakan (Trench): 'Dread Harmonic just dropped into the trench—new sonic hull on radar, ping sonar!'" },
-      { id: "null_byte", name: "NULL-BYTE", shape: "hex_saboteur", title: "Ouroboros Signal Saboteur Sub", threat: "Hex Signal Core & Trench Relay Scramble", hull: "#041e26", trim: "#22d3ee", core: "#fb7185", banter: "Marcus Prime (313): 'Null-Byte brought a hex-core sub into the trench, cousin—watch his signal bursts!'" },
-      { id: "magma_weaver", name: "MAGMA-WEAVER", shape: "saw_driller", title: "Ouroboros Thermal Vent Leviathan", threat: "Jagged Thermal Prow & Abyssal Magma Vent", hull: "#2b0902", trim: "#f97316", core: "#fde047", banter: "Wakan (Trench): 'Magma-Weaver is running a jagged thermal rig on the trench floor—stay sharp!'" }
+      { id: "dread_harmonic", name: "DREAD HARMONIC", spriteKey: "dreadHarmonicSub", title: "Ouroboros Abyssal Sonic Dreadnought", threat: "Twin Sonic Fins & Resonance Wave", hull: "#1e0936", trim: "#c084fc", core: "#f43f5e", banter: "Wakan (Trench): 'Dread Harmonic just dropped into the trench—new sonic hull on radar, ping sonar!'" },
+      { id: "gnawbite_saw", name: "GNAWBITE", spriteKey: "gnawbiteSub", title: "Ouroboros Magma-Saw Dreadnought", threat: "Rotary Saw-Drill & Thermal Trench Barrage", hull: "#2b0902", trim: "#f97316", core: "#fde047", banter: "Wakan (Trench): 'Gnawbite's magma-saw sub is guarding the trench—watch his saw-surge and hit his core!'" },
+      { id: "magma_weaver", name: "MAGMA WEAVER", spriteKey: "magmaWeaver", title: "Ouroboros Thermal Vent Leviathan", threat: "Molten Weave Volleys & Abyssal Gate Guard", hull: "#2a0818", trim: "#fb7185", core: "#fbbf24", banter: "Marcus Prime (313): 'Magma Weaver is running her heavy vessel in the trench—keep pressure balanced, Wakan!'" }
     ],
     fleet: [
-      { id: "chrono_lock", name: "CHRONO-LOCK", shape: "chrono_ring", title: "Ouroboros Temporal Citadel Warden (Weakened Stasis)", threat: "Chrono-Stasis Field & Relay Station Barrage", powerScale: CHRONOLOCK_STARFLEET_POWER_SCALE, hull: "#1c1917", trim: "#eab308", core: "#38bdf8", banter: "Amina Zazzau (Orbit): 'Chrono-Lock's power is cracked—unify our ships and fire the Bloodline Surge to drop him!'" },
-      { id: "prism_ghost", name: "PRISM-GHOST", shape: "hex_saboteur", title: "Ouroboros Refractive Flagship", threat: "Phase Mirage & Split-Beam Volleys", powerScale: 0.78, hull: "#0f172a", trim: "#e2e8f0", core: "#38bdf8", banter: "Xochitl (Orbit): 'Prism-Ghost is refracting off scanners—trigger United Bloodline Surge for the vertical beam!'" },
-      { id: "dread_harmonic", name: "DREAD HARMONIC", shape: "sonic_wings", title: "Ouroboros Orbital Siege Flagship", threat: "Full-Fleet Harmonic Barrage & Drone Swarm", powerScale: 0.80, hull: "#1e0936", trim: "#c084fc", core: "#f43f5e", banter: "Amina Zazzau (Orbit): 'Dread Harmonic brought the siege fleet—channel the middle-ship Bloodline Surge!'" }
+      { id: "chrono_lock", name: "CHRONO-LOCK", spriteKey: "chronolockShipDown", sideSpriteKey: "chronolockShipSide", title: "Ouroboros Temporal Citadel Warden (Weakened Stasis)", threat: "Chrono-Stasis Field & Relay Station Barrage", powerScale: CHRONOLOCK_STARFLEET_POWER_SCALE, hull: "#1c1917", trim: "#eab308", core: "#38bdf8", banter: "Amina Zazzau (Orbit): 'Chrono-Lock's power is cracked—unify our ships and fire the Bloodline Surge to drop him!'" },
+      { id: "prism_ghost", name: "PRISM-GHOST", spriteKey: "chronolockShipDown", sideSpriteKey: "chronolockShipSide", title: "Ouroboros Refractive Flagship", threat: "Phase Mirage & Split-Beam Volleys", powerScale: 0.78, hull: "#0f172a", trim: "#e2e8f0", core: "#38bdf8", banter: "Xochitl (Orbit): 'Prism-Ghost is refracting off scanners—trigger United Bloodline Surge for the vertical beam!'" },
+      { id: "dread_harmonic", name: "DREAD HARMONIC", spriteKey: "chronolockShipDown", sideSpriteKey: "chronolockShipSide", title: "Ouroboros Orbital Siege Flagship", threat: "Full-Fleet Harmonic Barrage & Drone Swarm", powerScale: 0.80, hull: "#1e0936", trim: "#c084fc", core: "#f43f5e", banter: "Amina Zazzau (Orbit): 'Dread Harmonic brought the siege fleet—channel the middle-ship Bloodline Surge!'" }
     ]
   };
 
@@ -446,27 +464,13 @@
         fs.active = false;
         spawnFleetSparks(fs.x, h - 10, 14);
       } else {
+        const sideSpr = BRIDGE_SPRITES.chronolockShipSide;
         ctx.save();
         ctx.translate(fs.x, fs.y);
         ctx.rotate(fs.angle);
-        ctx.fillStyle = "#1c1917";
-        ctx.strokeStyle = "#ef4444";
-        ctx.lineWidth = 2.2;
-        ctx.beginPath();
-        ctx.moveTo(0, -22);
-        ctx.lineTo(22, 6);
-        ctx.lineTo(13, 20);
-        ctx.lineTo(-13, 20);
-        ctx.lineTo(-22, 6);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-
-        ctx.fillStyle = "#fb923c";
-        ctx.beginPath();
-        ctx.arc(-5, 4, 4, 0, Math.PI * 2);
-        ctx.arc(7, -3, 3.5, 0, Math.PI * 2);
-        ctx.fill();
+        if (sideSpr && sideSpr.complete && sideSpr.naturalWidth > 0) {
+          ctx.drawImage(sideSpr, -34, -22, 68, 44);
+        }
         ctx.restore();
       }
     }
@@ -1095,92 +1099,46 @@
     return chosen;
   }
 
-  // Distinct shape silhouettes for different bosses so consecutive bosses never look like the same craft
+  function loadBridgeSpriteMap() {
+    const prefix = getRootPrefix();
+    const map = {};
+    Object.keys(CAMPAIGN_SPRITE_MAP).forEach(function (key) {
+      const file = CAMPAIGN_SPRITE_MAP[key];
+      const candidates = Array.from(new Set([REPO_PAGES_BASE + file, prefix + file, "./" + file, "../" + file]));
+      let idx = 0;
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      img.onerror = function () {
+        idx += 1;
+        if (idx < candidates.length) img.src = candidates[idx];
+      };
+      img.src = candidates[0];
+      map[key] = img;
+    });
+    return map;
+  }
+
+  const BRIDGE_SPRITES = loadBridgeSpriteMap();
+
   function drawSyndicateBossCraft(ctx, sector, bossIdOrObj, x, y, width, height) {
     if (!ctx) return false;
-    const boss = (bossIdOrObj && typeof bossIdOrObj === "object") ? bossIdOrObj : getActiveSyndicateBoss(sector || "detroit");
-    const w = Math.min(56, Math.max(36, width || 44));
-    const h = Math.min(72, Math.max(50, height || 58));
-    const shape = boss.shape || "sonic_wings";
+    const sec = sector || "detroit";
+    const boss = (bossIdOrObj && typeof bossIdOrObj === "object") ? bossIdOrObj : getActiveSyndicateBoss(sec);
+    const w = Math.min(136, Math.max(44, width || (sec === "wakan" ? 128 : sec === "fleet" ? 96 : 64)));
+    const h = Math.min(96, Math.max(40, height || (sec === "wakan" ? 56 : sec === "fleet" ? 84 : 64)));
+    const spr = (sec === "fleet" && boss.sideSpriteKey && BRIDGE_SPRITES[boss.sideSpriteKey])
+      ? BRIDGE_SPRITES[boss.sideSpriteKey]
+      : (boss.spriteKey ? BRIDGE_SPRITES[boss.spriteKey] : null);
 
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.fillStyle = boss.hull || "#1e1b4b";
-    ctx.strokeStyle = boss.trim || "#f87171";
-    ctx.lineWidth = 2.2;
-
-    if (shape === "hex_saboteur") {
-      // Angular hexagonal / diamond saboteur rig with side signal prongs
-      ctx.beginPath();
-      ctx.moveTo(0, -h * 0.48);
-      ctx.lineTo(w * 0.54, -h * 0.12);
-      ctx.lineTo(w * 0.36, h * 0.46);
-      ctx.lineTo(-w * 0.36, h * 0.46);
-      ctx.lineTo(-w * 0.54, -h * 0.12);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.strokeStyle = boss.core || "#22d3ee";
-      ctx.beginPath();
-      ctx.arc(0, 0, Math.min(w, h) * 0.22, 0, Math.PI * 2);
-      ctx.stroke();
-    } else if (shape === "saw_driller") {
-      // Broad jagged thermal/driller prow with twin rear thrusters
-      ctx.beginPath();
-      ctx.moveTo(0, -h * 0.50);
-      ctx.lineTo(w * 0.26, -h * 0.22);
-      ctx.lineTo(w * 0.56, -h * 0.34);
-      ctx.lineTo(w * 0.42, h * 0.44);
-      ctx.lineTo(0, h * 0.28);
-      ctx.lineTo(-w * 0.42, h * 0.44);
-      ctx.lineTo(-w * 0.56, -h * 0.34);
-      ctx.lineTo(-w * 0.26, -h * 0.22);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.fillStyle = boss.core || "#fde047";
-      ctx.fillRect(-5, -h * 0.14, 10, 12);
-    } else if (shape === "twin_arc") {
-      // Twin-prong arc striker hull
-      ctx.beginPath();
-      ctx.moveTo(-w * 0.34, -h * 0.48);
-      ctx.lineTo(-w * 0.14, -h * 0.10);
-      ctx.lineTo(w * 0.14, -h * 0.10);
-      ctx.lineTo(w * 0.34, -h * 0.48);
-      ctx.lineTo(w * 0.50, h * 0.38);
-      ctx.lineTo(0, h * 0.20);
-      ctx.lineTo(-w * 0.50, h * 0.38);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.fillStyle = boss.core || "#38bdf8";
-      ctx.beginPath();
-      ctx.arc(0, 4, 6, 0, Math.PI * 2);
-      ctx.fill();
-    } else {
-      // Swept sonic-wing dreadnought silhouette
-      ctx.beginPath();
-      ctx.moveTo(0, -h * 0.46);
-      ctx.lineTo(w * 0.56, h * 0.14);
-      ctx.lineTo(w * 0.26, h * 0.46);
-      ctx.lineTo(0, h * 0.28);
-      ctx.lineTo(-w * 0.26, h * 0.46);
-      ctx.lineTo(-w * 0.56, h * 0.14);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.strokeStyle = boss.core || "#f43f5e";
-      ctx.beginPath();
-      ctx.ellipse(0, 0, w * 0.28, h * 0.14, 0, 0, Math.PI * 2);
-      ctx.stroke();
+    if (spr && spr.complete && spr.naturalWidth > 0) {
+      ctx.save();
+      ctx.imageSmoothingEnabled = true;
+      ctx.translate(x, y);
+      ctx.drawImage(spr, -w * 0.5, -h * 0.5, w, h);
+      ctx.restore();
+      return true;
     }
-
-    ctx.restore();
-    return true;
+    return false;
   }
 
   function triggerTurboBoost(durationMs) {
@@ -1292,9 +1250,10 @@
     const loaded = {};
     Object.keys(CUSTOM_SPRITE_FILES).forEach(function (sector) {
       const file = CUSTOM_SPRITE_FILES[sector];
-      const candidates = [prefix + file, "./" + file, "../" + file, file];
+      const candidates = Array.from(new Set([REPO_PAGES_BASE + file, prefix + file, "./" + file, "../" + file]));
       let attemptIdx = 0;
       const img = new Image();
+      img.crossOrigin = "anonymous";
       img.onerror = function () { attemptIdx++; if (attemptIdx < candidates.length) img.src = candidates[attemptIdx]; };
       img.src = candidates[0];
       loaded[sector] = img;
@@ -1458,6 +1417,7 @@
   SPRITE_ATLAS.goldenClock = goldenClockState;
   SPRITE_ATLAS.drawGoldenClockSprite = drawGoldenClockSprite;
   SPRITE_ATLAS.drawGoldenClockSister = drawGoldenClockSister;
+  SPRITE_ATLAS.campaignAssets = BRIDGE_SPRITES;
   window.RFLSprites = SPRITE_ATLAS;
 
   // --- POLISHED STREET BASE + FREEWAY CHAPTER 2 (LAP 2+) ---
@@ -1940,7 +1900,7 @@
 
   window.navigateHubRoute = navigateHubRoute;
   window.RFLBridge = {
-    version: "3.56.0",
+    version: "3.57.0",
     tweaks: window.RFLGameTweaks || null,
     campaigns: window.RFLCampaigns || null,
     linkModules: linkUnifiedModules,
