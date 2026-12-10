@@ -1,21 +1,21 @@
 /**
- * rfl-vanguard-campaigns.js (v2.87 - Wired exact uploaded filenames:
- * Screenshot_20261210_125859_Chrome.png, Screenshot_20261209_224635_Chrome.png,
- * and 1796936787369.png into Detroit '313 Grid)
+ * rfl-vanguard-campaigns.js (v2.88 - Larger Detroit '313 vehicles & playfield,
+ * pursuit car/truck behind firing lasers, green tank ahead firing missiles,
+ * and energy dome hit/shield absorption powering up a stronger counterattack)
  */
 (function () {
   'use strict';
 
-  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '2.87') return;
+  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '2.88') return;
   window.RFLCampaignsLoaded = true;
-  window.RFLCampaignsVersion = '2.87';
+  window.RFLCampaignsVersion = '2.88';
 
   const REPO_PAGES_BASE = 'https://tprhodes03tr-hub.github.io/Rhodesfamilylegacy/';
 
   const UPLOADED_DETROIT_FILES = {
-    slot1: 'Screenshot_20261210_125859_Chrome.png',
-    slot2: 'Screenshot_20261209_224635_Chrome.png',
-    slot3: '1796936787369.png'
+    pursuitCar: 'Screenshot_20261210_125859_Chrome.png',
+    pursuitTruck: 'Screenshot_20261209_224635_Chrome.png',
+    arboralTank: '1796936787369.png'
   };
 
   const WAKAN_BOSS_ROSTER = [
@@ -42,8 +42,12 @@
   const CONFIG = {
     detroit: {
       totalLaps: 15,
-      topDownCarW: 52,
-      topDownCarH: 76,
+      topDownCarW: 68,
+      topDownCarH: 98,
+      truckW: 76,
+      truckH: 104,
+      tankW: 84,
+      tankH: 112,
       streetKillsForBoss: 6
     },
     wakan: {
@@ -83,8 +87,10 @@
 
     droids: [],
     monsterTrucks: [],
+    enemyProjectiles: [],
     beams: [],
     lastHazardSpawnAt: 0,
+    lastHitAt: 0,
 
     sectorOrbs: { detroit: [], wakan: [], fleet: [] },
     lastOrbSpawnAt: { detroit: 0, wakan: 0, fleet: 0 },
@@ -109,10 +115,27 @@
     lastFleetRenderTs: 0,
 
     domeUntil: 0,
+    domeOverchargeUntil: 0,
+    domeOverchargeStacks: 0,
     popups: [],
     sparks: [],
     sprites: {}
   };
+
+  function boostPlayfieldScale() {
+    try {
+      const canvas = document.getElementById('runnerCanvas');
+      if (!canvas) return;
+      if (!canvas._rflScaleApplied) {
+        canvas._rflScaleApplied = true;
+        canvas.style.minHeight = '300px';
+        canvas.style.height = '320px';
+        canvas.style.maxHeight = '420px';
+        canvas.style.width = '100%';
+        if (canvas.height < 300) canvas.height = 320;
+      }
+    } catch (_) {}
+  }
 
   function getSpriteCandidates(fileName) {
     const prefix = (window.RFLBridge && typeof window.RFLBridge.getRootPrefix === 'function')
@@ -146,9 +169,9 @@
   }
 
   function preloadCampaignSprites() {
-    loadSprite('uploadedVehicle1', UPLOADED_DETROIT_FILES.slot1);
-    loadSprite('uploadedVehicle2', UPLOADED_DETROIT_FILES.slot2);
-    loadSprite('uploadedVehicle3', UPLOADED_DETROIT_FILES.slot3);
+    loadSprite('pursuitCar', UPLOADED_DETROIT_FILES.pursuitCar);
+    loadSprite('pursuitTruck', UPLOADED_DETROIT_FILES.pursuitTruck);
+    loadSprite('arboralTank', UPLOADED_DETROIT_FILES.arboralTank);
 
     loadSprite('ouroborosCarRear', 'ouroboros-car-rear.png');
     loadSprite('ouroborosCarFront', 'ouroboros-car-front.png');
@@ -166,22 +189,6 @@
 
   function isSpriteReady(spr) {
     return Boolean(spr && spr.complete && spr.naturalWidth > 0 && !spr._rflFailed);
-  }
-
-  function pickDetroitUploadedSprite(kind, facing, isBoss) {
-    if (isBoss) {
-      return [state.sprites.uploadedVehicle3, state.sprites.uploadedVehicle2, state.sprites.uploadedVehicle1].find(isSpriteReady) || null;
-    }
-    if (kind === 'truck') {
-      return (facing === 'front'
-        ? [state.sprites.uploadedVehicle2, state.sprites.uploadedVehicle3, state.sprites.uploadedVehicle1]
-        : [state.sprites.uploadedVehicle3, state.sprites.uploadedVehicle2, state.sprites.uploadedVehicle1]
-      ).find(isSpriteReady) || null;
-    }
-    return (facing === 'front'
-      ? [state.sprites.uploadedVehicle1, state.sprites.uploadedVehicle2, state.sprites.uploadedVehicle3]
-      : [state.sprites.uploadedVehicle2, state.sprites.uploadedVehicle1, state.sprites.uploadedVehicle3]
-    ).find(isSpriteReady) || null;
   }
 
   function inferSectorFromCanvas(ctx, opts) {
@@ -206,7 +213,7 @@
   }
 
   function addPopup(x, y, text, color) {
-    state.popups.push({ x, y, vy: -1.0, text, color: color || '#fde047', alpha: 1 });
+    state.popups.push({ x, y, vy: -1.1, text, color: color || '#fde047', alpha: 1 });
   }
 
   function awardPoints(pts, oreBonus) {
@@ -242,22 +249,45 @@
     } catch (_) {}
   }
 
+  function triggerDomeOvercharge(x, y, reasonText) {
+    const now = Date.now();
+    state.domeOverchargeStacks = Math.min(3, state.domeOverchargeStacks + 1);
+    state.domeOverchargeUntil = Math.max(state.domeOverchargeUntil, now + 6500);
+    addPopup(x, y - 20, reasonText || ('⚡ DOME OVERCHARGE x' + state.domeOverchargeStacks), '#38bdf8');
+  }
+
   function activateKineticDome(durationMs) {
     const now = Date.now();
-    state.domeUntil = Math.max(state.domeUntil, now + (typeof durationMs === 'number' ? durationMs : 4500));
+    state.domeUntil = Math.max(state.domeUntil, now + (typeof durationMs === 'number' ? durationMs : 5000));
+
+    // Absorbing nearby enemy projectiles when activating the dome powers up counterattacks
+    let absorbed = 0;
+    for (let i = state.enemyProjectiles.length - 1; i >= 0; i--) {
+      state.enemyProjectiles.splice(i, 1);
+      absorbed += 1;
+    }
+    if (absorbed > 0 || now - state.lastHitAt < 4000) {
+      triggerDomeOvercharge(
+        state.currentCarX || 180,
+        state.currentCarY || 220,
+        '⚡ DOME CHARGED (' + Math.max(1, absorbed) + ' ABSORBED)'
+      );
+    }
 
     if (state.activeSector === 'detroit') {
+      const powerMult = state.domeOverchargeStacks > 0 ? 2 : 1;
       for (let d = state.droids.length - 1; d >= 0; d--) {
         state.droids.splice(d, 1);
         state.detroitStreetKills += 1;
+        awardPoints(120 * powerMult, 6 * powerMult);
       }
       for (let t = state.monsterTrucks.length - 1; t >= 0; t--) {
         const mt = state.monsterTrucks[t];
-        mt.hp = (mt.hp || 2) - 2;
+        mt.hp = (mt.hp || 3) - (2 * powerMult);
         if (mt.hp <= 0) {
           state.monsterTrucks.splice(t, 1);
           state.detroitStreetKills += 1;
-          awardPoints(150, 8);
+          awardPoints(220 * powerMult, 10 * powerMult);
         }
       }
     } else if (state.activeSector === 'wakan') {
@@ -271,29 +301,57 @@
   function fireKineticMissilesAndProjectiles(px, py, w, h) {
     const cw = w || 360;
     const ch = h || 260;
-    const x1 = typeof px === 'number' ? px : cw * 0.5;
-    const y1 = typeof py === 'number' ? py : ch * 0.72;
+    const now = Date.now();
+    const x1 = typeof px === 'number' ? px : (state.currentCarX || cw * 0.5);
+    const y1 = typeof py === 'number' ? py : (state.currentCarY || ch * 0.74);
+    const isOvercharged = now < state.domeOverchargeUntil || state.domeOverchargeStacks > 0;
+    const dmg = isOvercharged ? (2 + state.domeOverchargeStacks) : 1;
 
     if (state.activeSector === 'detroit') {
-      state.beams.push({ x1, y1, x2: x1, y2: 12, color: '#38bdf8', width: 2.5, life: 1 });
+      // If overcharged, fire dual/wide counter-beams and consume one charge stack
+      const offsets = isOvercharged ? [-24, 0, 24] : [0];
+      offsets.forEach(function (off) {
+        state.beams.push({
+          x1: x1 + off,
+          y1: y1,
+          x2: x1 + off,
+          y2: 10,
+          color: isOvercharged ? '#f97316' : '#38bdf8',
+          width: isOvercharged ? 4.2 : 2.6,
+          life: 1
+        });
+      });
+
+      if (isOvercharged && state.domeOverchargeStacks > 0) {
+        state.domeOverchargeStacks = Math.max(0, state.domeOverchargeStacks - 1);
+        if (state.domeOverchargeStacks === 0) state.domeOverchargeUntil = 0;
+      }
+
+      const hitRadius = isOvercharged ? 64 : 46;
       for (let d = state.droids.length - 1; d >= 0; d--) {
         const dr = state.droids[d];
-        if (Math.abs(dr.x - x1) < 42) {
-          state.droids.splice(d, 1);
-          state.detroitStreetKills += 1;
-          awardPoints(100, 5);
-          addPopup(dr.x, dr.y - 10, '+100', '#38bdf8');
+        if (Math.abs(dr.x - x1) < hitRadius) {
+          dr.hp = (dr.hp || 2) - dmg;
+          if (dr.hp <= 0) {
+            state.droids.splice(d, 1);
+            state.detroitStreetKills += 1;
+            awardPoints(120 * dmg, 6);
+            addPopup(dr.x, dr.y - 12, (isOvercharged ? '⚡ OVERCHARGE ' : '+') + (120 * dmg), isOvercharged ? '#fb923c' : '#38bdf8');
+          } else {
+            addPopup(dr.x, dr.y - 12, '-' + dmg + ' ARMOR', '#fde047');
+          }
         }
       }
+
       for (let t = state.monsterTrucks.length - 1; t >= 0; t--) {
         const mt = state.monsterTrucks[t];
-        if (Math.abs(mt.x - x1) < 48) {
-          mt.hp = (mt.hp || 2) - 1;
-          addPopup(mt.x, mt.y - 12, 'HIT', '#fde047');
+        if (Math.abs(mt.x - x1) < hitRadius + 10) {
+          mt.hp = (mt.hp || 3) - dmg;
+          addPopup(mt.x, mt.y - 14, isOvercharged ? ('⚡ BLAST -' + dmg) : 'HIT', isOvercharged ? '#fb923c' : '#fde047');
           if (mt.hp <= 0) {
             state.monsterTrucks.splice(t, 1);
             state.detroitStreetKills += 1;
-            awardPoints(180, 10);
+            awardPoints(220 * dmg, 12);
           }
         }
       }
@@ -358,7 +416,7 @@
           y: 16,
           vx: 0,
           vy: isTurbo ? 5.8 : 2.8,
-          r: kind === 'gold' ? 7 : 8.5
+          r: kind === 'gold' ? 8 : 9.5
         });
       } else if (sectorKey === 'wakan') {
         pool.push({
@@ -391,14 +449,14 @@
         continue;
       }
 
-      if (Math.hypot(orb.x - anchorX, orb.y - anchorY) <= orb.r + 22) {
+      if (Math.hypot(orb.x - anchorX, orb.y - anchorY) <= orb.r + 24) {
         if (orb.kind === 'gold') {
           state.orbStreakCount += 1;
           awardPoints(85, 5);
           addPopup(orb.x, orb.y - 12, '+85 ORB', '#fde047');
         } else {
           state.turboUntil = Math.max(state.turboUntil, now + 1500);
-          state.domeUntil = Math.max(state.domeUntil, now + 2200);
+          state.domeUntil = Math.max(state.domeUntil, now + 2600);
           awardPoints(120, 6);
           addPopup(orb.x, orb.y - 14, '⚡ SHIELD +120', '#38bdf8');
         }
@@ -425,7 +483,7 @@
       if (bm.life <= 0) { state.beams.splice(b, 1); continue; }
       ctx.globalAlpha = Math.max(0, bm.life);
       ctx.strokeStyle = bm.color || '#38bdf8';
-      ctx.lineWidth = bm.width || 2.2;
+      ctx.lineWidth = bm.width || 2.5;
       ctx.beginPath();
       ctx.moveTo(bm.x1, bm.y1);
       ctx.lineTo(bm.x2, bm.y2);
@@ -433,7 +491,7 @@
     }
 
     ctx.globalAlpha = 1;
-    ctx.font = '900 10px system-ui, sans-serif';
+    ctx.font = '900 11px system-ui, sans-serif';
     ctx.textAlign = 'center';
     for (let j = state.popups.length - 1; j >= 0; j--) {
       const pop = state.popups[j];
@@ -449,112 +507,244 @@
     ctx.restore();
   }
 
-  function drawSyndicateVehicle(ctx, x, y, w, h, spr) {
+  function drawVehicleSprite(ctx, x, y, w, h, spr) {
     if (!isSpriteReady(spr)) return;
     ctx.save();
     ctx.translate(x, y);
+    ctx.imageSmoothingEnabled = true;
     ctx.drawImage(spr, -w * 0.5, -h * 0.5, w, h);
     ctx.restore();
   }
 
-  function updateRoadHazards(width, height, now) {
+  function spawnEnemyAttack(sourceX, sourceY, targetX, targetY, kind, now) {
+    const dx = targetX - sourceX;
+    const dy = targetY - sourceY;
+    const dist = Math.max(1, Math.hypot(dx, dy));
+    const speed = kind === 'missile' ? 3.2 : 4.6;
+    state.enemyProjectiles.push({
+      kind: kind,
+      x: sourceX,
+      y: sourceY,
+      vx: (dx / dist) * speed,
+      vy: (dy / dist) * speed,
+      r: kind === 'missile' ? 6.5 : 4.2,
+      bornAt: now
+    });
+  }
+
+  function updateRoadHazards(width, height, anchorX, anchorY, now) {
     const laneCols = [0.24, 0.50, 0.76];
 
-    if (!state.detroitBossActive && state.detroitStreetKills >= CONFIG.detroit.streetKillsForBoss) {
-      state.detroitBossActive = true;
+    // Keep at most 1 advancing green tank ahead and 1-2 pursuers (car/truck) behind
+    const hasTankAhead = state.monsterTrucks.some(function (mt) { return mt.role === 'tank'; });
+    const hasPursuitCar = state.droids.some(function (dr) { return dr.role === 'pursuitCar'; });
+    const hasPursuitTruck = state.monsterTrucks.some(function (mt) { return mt.role === 'pursuitTruck'; });
+
+    if (!hasTankAhead && now - state.lastHazardSpawnAt > 1400) {
+      state.lastHazardSpawnAt = now;
+      const colRatio = laneCols[Math.floor(Math.random() * laneCols.length)];
       state.monsterTrucks.push({
-        x: width * 0.50,
+        role: 'tank',
+        x: width * colRatio,
         y: 34,
         vx: 0,
-        vy: 1.0,
-        facing: 'front',
+        vy: 1.25,
         hp: 4,
-        maxHp: 4,
-        isBoss: true
+        lastShotAt: now - 800
       });
     }
 
-    const activeEnemies = state.droids.length + state.monsterTrucks.length;
-    if (now - state.lastHazardSpawnAt > 1950 && activeEnemies < 3) {
+    if (!hasPursuitCar && now - state.lastHazardSpawnAt > 1600) {
       state.lastHazardSpawnAt = now;
       const colRatio = laneCols[Math.floor(Math.random() * laneCols.length)];
-      const spawnOncoming = Math.random() < 0.55;
-      const facing = spawnOncoming ? 'front' : 'rear';
-
-      if (Math.random() < 0.45) {
-        state.monsterTrucks.push({
-          x: width * colRatio,
-          y: spawnOncoming ? 24 : height - 24,
-          vx: 0,
-          vy: spawnOncoming ? 2.0 : -1.4,
-          facing: facing,
-          hp: 2,
-          maxHp: 2
-        });
-      } else {
-        state.droids.push({
-          x: width * colRatio,
-          y: spawnOncoming ? 24 : height - 24,
-          vx: 0,
-          vy: spawnOncoming ? 2.4 : -1.7,
-          facing: facing
-        });
-      }
+      state.droids.push({
+        role: 'pursuitCar',
+        x: width * colRatio,
+        y: height - 30,
+        vx: 0,
+        vy: -1.35,
+        hp: 2,
+        lastShotAt: now - 700
+      });
     }
 
-    for (let d = state.droids.length - 1; d >= 0; d--) {
-      const dr = state.droids[d];
-      dr.x += dr.vx;
-      dr.y += dr.vy;
-      if (dr.x < -44 || dr.x > width + 44 || dr.y < -44 || dr.y > height + 44) {
-        state.droids.splice(d, 1);
-      }
+    if (!hasPursuitTruck && now - state.lastHazardSpawnAt > 1800) {
+      state.lastHazardSpawnAt = now;
+      const colRatio = laneCols[Math.floor(Math.random() * laneCols.length)];
+      state.monsterTrucks.push({
+        role: 'pursuitTruck',
+        x: width * colRatio,
+        y: height - 28,
+        vx: 0,
+        vy: -1.05,
+        hp: 3,
+        lastShotAt: now - 900
+      });
     }
 
+    // Update advancing tank (moves down from top and fires missiles)
     for (let t = state.monsterTrucks.length - 1; t >= 0; t--) {
       const mt = state.monsterTrucks[t];
-      mt.x += mt.vx;
-      mt.y += mt.vy;
-      if (mt.isBoss && mt.y > height * 0.24) {
-        mt.vy = 0;
-        mt.x += Math.sin(now * 0.002) * 1.2;
+      if (mt.role === 'tank') {
+        mt.y += mt.vy;
+        mt.x += Math.sin(now * 0.002 + t) * 0.9;
+        if (now - (mt.lastShotAt || 0) > 2100 && mt.y < height * 0.65) {
+          mt.lastShotAt = now;
+          spawnEnemyAttack(mt.x, mt.y + CONFIG.detroit.tankH * 0.35, anchorX, anchorY, 'missile', now);
+        }
+        if (mt.y > height + 65) state.monsterTrucks.splice(t, 1);
+      } else {
+        // Pursuit truck trails behind and fires lasers/bullets forward toward player
+        mt.y += mt.vy;
+        mt.x += (anchorX - mt.x) * 0.008;
+        if (now - (mt.lastShotAt || 0) > 1850 && mt.y > height * 0.35) {
+          mt.lastShotAt = now;
+          spawnEnemyAttack(mt.x, mt.y - CONFIG.detroit.truckH * 0.35, anchorX, anchorY, 'laser', now);
+        }
+        if (mt.y < -65) state.monsterTrucks.splice(t, 1);
       }
-      if (mt.x < -58 || mt.x > width + 58 || mt.y < -58 || mt.y > height + 58) {
-        state.monsterTrucks.splice(t, 1);
+    }
+
+    // Update pursuit car trailing behind and firing lasers/bullets forward
+    for (let d = state.droids.length - 1; d >= 0; d--) {
+      const dr = state.droids[d];
+      dr.y += dr.vy;
+      dr.x += (anchorX - dr.x) * 0.012;
+      if (now - (dr.lastShotAt || 0) > 1550 && dr.y > height * 0.35) {
+        dr.lastShotAt = now;
+        spawnEnemyAttack(dr.x, dr.y - CONFIG.detroit.topDownCarH * 0.35, anchorX, anchorY, 'laser', now);
+      }
+      if (dr.y < -65) state.droids.splice(d, 1);
+    }
+
+    // Update enemy missiles & lasers and check dome/hit interaction
+    const shieldActive = now < state.domeUntil;
+    for (let p = state.enemyProjectiles.length - 1; p >= 0; p--) {
+      const ep = state.enemyProjectiles[p];
+      ep.x += ep.vx;
+      ep.y += ep.vy;
+
+      if (ep.x < -25 || ep.x > width + 25 || ep.y < -25 || ep.y > height + 25) {
+        state.enemyProjectiles.splice(p, 1);
+        continue;
+      }
+
+      const hitRadius = shieldActive ? 42 : 24;
+      if (Math.hypot(ep.x - anchorX, ep.y - anchorY) <= ep.r + hitRadius) {
+        state.enemyProjectiles.splice(p, 1);
+        state.lastHitAt = now;
+        if (shieldActive) {
+          triggerDomeOvercharge(
+            anchorX,
+            anchorY,
+            ep.kind === 'missile' ? '⚡ MISSILE ABSORBED -> OVERCHARGE!' : '⚡ LASER ABSORBED -> OVERCHARGE!'
+          );
+          awardPoints(75, 4);
+        } else {
+          // Getting hit powers up dome overcharge so activating shield or firing back hits harder
+          state.domeOverchargeStacks = Math.min(3, state.domeOverchargeStacks + 1);
+          state.domeOverchargeUntil = Math.max(state.domeOverchargeUntil, now + 5500);
+          addPopup(anchorX, anchorY - 18, 'HIT! DOME CHARGE READY', '#f87171');
+        }
       }
     }
   }
 
-  function drawRoadHazards(ctx) {
+  function drawRoadHazards(ctx, now) {
     ctx.save();
+
     state.droids.forEach(function (dr) {
-      const upSpr = pickDetroitUploadedSprite('car', dr.facing, false);
-      const carSpr = upSpr || (dr.facing === 'front' ? state.sprites.ouroborosCarFront : state.sprites.ouroborosCarRear);
-      drawSyndicateVehicle(ctx, dr.x, dr.y, CONFIG.detroit.topDownCarW, CONFIG.detroit.topDownCarH, carSpr);
+      drawVehicleSprite(
+        ctx,
+        dr.x,
+        dr.y,
+        CONFIG.detroit.topDownCarW,
+        CONFIG.detroit.topDownCarH,
+        state.sprites.pursuitCar
+      );
     });
 
     state.monsterTrucks.forEach(function (mt) {
-      const upSpr = pickDetroitUploadedSprite('truck', mt.facing, Boolean(mt.isBoss));
-      const truckSpr = upSpr || (mt.facing === 'front' ? state.sprites.ouroborosTruckFront : state.sprites.ouroborosTruckRear);
-      const scale = mt.isBoss ? 1.16 : 1.0;
-      drawSyndicateVehicle(
-        ctx,
-        mt.x,
-        mt.y,
-        Math.round(58 * scale),
-        Math.round(80 * scale),
-        truckSpr
-      );
+      if (mt.role === 'tank') {
+        drawVehicleSprite(
+          ctx,
+          mt.x,
+          mt.y,
+          CONFIG.detroit.tankW,
+          CONFIG.detroit.tankH,
+          state.sprites.arboralTank
+        );
+      } else {
+        drawVehicleSprite(
+          ctx,
+          mt.x,
+          mt.y,
+          CONFIG.detroit.truckW,
+          CONFIG.detroit.truckH,
+          state.sprites.pursuitTruck
+        );
+      }
     });
+
+    state.enemyProjectiles.forEach(function (ep) {
+      ctx.save();
+      if (ep.kind === 'missile') {
+        ctx.fillStyle = '#f97316';
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(ep.x, ep.y, ep.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      } else {
+        ctx.strokeStyle = '#f43f5e';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(ep.x, ep.y);
+        ctx.lineTo(ep.x - ep.vx * 2.2, ep.y - ep.vy * 2.2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    });
+
+    ctx.restore();
+  }
+
+  function drawDomeAndOverchargeBadge(ctx, anchorX, anchorY, now) {
+    const shieldActive = now < state.domeUntil;
+    const overchargeActive = now < state.domeOverchargeUntil || state.domeOverchargeStacks > 0;
+
+    ctx.save();
+    if (shieldActive) {
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.16)';
+      ctx.strokeStyle = 'rgba(125, 211, 252, 0.9)';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(anchorX, anchorY, 44, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    } else if (overchargeActive) {
+      ctx.strokeStyle = 'rgba(251, 146, 60, 0.85)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(anchorX, anchorY, 38, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    if (overchargeActive) {
+      ctx.font = '900 10px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#fb923c';
+      ctx.fillText('⚡ OVERCHARGE x' + Math.max(1, state.domeOverchargeStacks), anchorX, anchorY + 54);
+    }
     ctx.restore();
   }
 
   function renderDetroitLayer(ctx, width, height, playerRect, now, opts) {
+    boostPlayfieldScale();
     preloadCampaignSprites();
     if (typeof opts?.lap === 'number') state.detroitLap = Math.max(1, Math.min(CONFIG.detroit.totalLaps, opts.lap));
     state.perspective = 'top-down';
-
-    updateRoadHazards(width, height, now);
 
     const anchorX = (playerRect && typeof playerRect.x === 'number')
       ? playerRect.x + (playerRect.w || 36) * 0.5
@@ -562,9 +752,13 @@
     const anchorY = (playerRect && typeof playerRect.y === 'number')
       ? playerRect.y + (playerRect.h || 36) * 0.5
       : (state.currentCarY || height * 0.72);
+    state.currentCarX = anchorX;
+    state.currentCarY = anchorY;
 
+    updateRoadHazards(width, height, anchorX, anchorY, now);
     updateAndDrawSectorOrbs(ctx, 'detroit', width, height, anchorX, anchorY, now < state.turboUntil, now);
-    drawRoadHazards(ctx);
+    drawRoadHazards(ctx, now);
+    drawDomeAndOverchargeBadge(ctx, anchorX, anchorY, now);
     stepAndDrawEffects(ctx);
   }
 
@@ -804,6 +998,14 @@
         if (lbl.indexOf('bank left') !== -1) state.fleetBankOffsetPx = Math.max(-110, state.fleetBankOffsetPx - 26);
         else if (lbl.indexOf('bank right') !== -1) state.fleetBankOffsetPx = Math.min(110, state.fleetBankOffsetPx + 26);
       }
+
+      if (state.activeSector === 'detroit') {
+        if (lbl.indexOf('shield') !== -1 || lbl.indexOf('dome') !== -1 || lbl.indexOf('shockwave') !== -1) {
+          activateKineticDome(5000);
+        } else if (lbl.indexOf('volt') !== -1 || lbl.indexOf('beam') !== -1 || lbl.indexOf('seeker') !== -1) {
+          fireKineticMissilesAndProjectiles(state.currentCarX, state.currentCarY, 360, 320);
+        }
+      }
     }, true);
   }
 
@@ -838,7 +1040,7 @@
   bindCampaignControlsOnce();
 
   window.RFLCampaigns = {
-    version: '2.87',
+    version: '2.88',
     config: CONFIG,
     state,
     updateAndRender,
@@ -854,12 +1056,15 @@
       state.sparks = [];
       state.droids = [];
       state.monsterTrucks = [];
+      state.enemyProjectiles = [];
       state.wakanDroids = [];
       state.wakanBossUnlocked = false;
       state.lastAnnouncedWakanWave = 0;
       state.detroitStreetKills = 0;
       state.detroitBossActive = false;
       state.beams = [];
+      state.domeOverchargeStacks = 0;
+      state.domeOverchargeUntil = 0;
     }
   };
 
