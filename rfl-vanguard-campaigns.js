@@ -1,15 +1,16 @@
 /**
- * rfl-vanguard-campaigns.js (v2.96 - Unified Tier 1 / Tier 2 Merit-Point Craft
- * Upgrades & Swaps across Detroit '313 [Car / Cycle / War-Hemi Slot], Wakan Trench,
- * & Star Fleet + Full Wakan Deep-Trench Pressure, 4-Orb System, 4-Layer Torpedo
- * Counter-Play, 3-Stage Rig/Ambush Buildup & Hull-Buckling Klaxon/Strobe/Shake)
+ * rfl-vanguard-campaigns.js (v2.97 - Wired Exact Repo Sprite 1796960817572.png
+ * into Detroit '313 Tier 2 War-Hemi Slot + Unified Tier 1 / Tier 2 Merit-Point
+ * Craft Upgrades across Detroit '313, Wakan Trench & Star Fleet + Full Wakan
+ * Deep-Trench Pressure, 4-Orb System, 4-Layer Torpedo Counter-Play, 3-Stage
+ * Rig/Ambush Buildup & Hull-Buckling Klaxon/Strobe/Shake)
  */
 (function () {
   'use strict';
 
-  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '2.96') return;
+  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '2.97') return;
   window.RFLCampaignsLoaded = true;
-  window.RFLCampaignsVersion = '2.96';
+  window.RFLCampaignsVersion = '2.97';
 
   const REPO_PAGES_BASE = 'https://tprhodes03tr-hub.github.io/Rhodesfamilylegacy/';
   const CYCLE_UNLOCK_KEY = 'rfl_313_cycle_unlock_v1';
@@ -20,7 +21,7 @@
     pursuitCar: 'Screenshot_20261210_125859_Chrome.png',
     pursuitTruck: 'Screenshot_20261209_224635_Chrome.png',
     arboralTank: '1796936787369.png',
-    warHemiSlot: 'marcus-prime-313-hemi-helix.png'
+    warHemiSlot: '1796960817572.png'
   };
 
   const UPLOADED_WAKAN_FILES = {
@@ -358,10 +359,9 @@
     lastOrbSpawnAt: { detroit: 0, wakan: 0, fleet: 0 },
     orbStreakCount: 0,
 
-    // Wakan Trench Multi-Stage Buildup, Pressure, Flares, Torpedoes & Klaxon
     wakanWave: 1,
     lastAnnouncedWakanWave: 0,
-    wakanStage: 'outer_rigs', // 'outer_rigs' -> 'deep_ambush' -> 'boss_sub'
+    wakanStage: 'outer_rigs',
     wakanActiveBoss: WAKAN_BOSS_ROSTER[0],
     wakanBossHp: 1350,
     wakanBossMaxHp: 1350,
@@ -386,7 +386,6 @@
     wakanDroidsCleared: 0,
     lastWakanDroidSpawnAt: 0,
 
-    // Space Fleet 3-Stage Cycle & Beatable Triangle Chrono Lock Vanguard
     fleetCycle: 1,
     lastAnnouncedFleetCycle: 0,
     fleetStage: 'sos_asteroids',
@@ -754,7 +753,6 @@
 
   function unlockOrSwapMeritCraft(actionMode) {
     const sec = state.activeSector || 'detroit';
-    const list = CRAFT_CATALOG[sec] || CRAFT_CATALOG.detroit;
     const upg = state.craftUpgrades[sec] || (state.craftUpgrades[sec] = { maxTier: 0, activeTier: 0 });
     const cx = state.currentCarX || 180;
     const cy = state.currentCarY || 190;
@@ -1263,7 +1261,6 @@
       const subY = state.currentCarY || ch * 0.54;
       const purpleBoost = now < state.wakanPurpleTorpedoUntil || isOvercharged || craft.tier === 2;
 
-      // 1. Point-defense intercept: shoot incoming enemy torpedoes mid-water!
       for (let wt = state.wakanIncomingTorpedoes.length - 1; wt >= 0; wt--) {
         const torp = state.wakanIncomingTorpedoes[wt];
         if (!torp.homing || purpleBoost) {
@@ -1278,7 +1275,6 @@
         }
       }
 
-      // 2. Shoot Syndicate mini-subs / defense droids
       if (state.wakanDroids.length > 0) {
         const dr = state.wakanDroids.pop();
         spawnExplosion(dr.x, dr.y, '#38bdf8', 30);
@@ -1289,7 +1285,6 @@
         return;
       }
 
-      // 3. Crack shielded drill rigs (2-layer force field + armored core)
       const activeRig = state.wakanDrillRigs.find(function (r) { return r && r.active; });
       if (activeRig) {
         const rigHit = purpleBoost ? 2 : 1;
@@ -1317,7 +1312,6 @@
         return;
       }
 
-      // 4. Hit End-of-Chapter Abyssal Syndicate Boss Sub
       if (state.wakanBossUnlocked && !state.wakanBossDefeated && state.wakanBossHp > 0) {
         const subDmg = Math.round((purpleBoost ? 310 : 185) * dmgScale);
         if (isOvercharged && state.domeOverchargeStacks > 0) {
@@ -1412,7 +1406,6 @@
       let kind = Math.random() < 0.72 ? 'gold' : 'turbo';
 
       if (sectorKey === 'wakan') {
-        // 4 color-coded Wakan orbs: gold (repair/pts), cyan (dome), amber (flare), purple (overcharged salvo)
         const r = Math.random();
         if (r < 0.34) kind = 'gold';
         else if (r < 0.58) kind = 'cyan';
@@ -1631,7 +1624,6 @@
     ctx.save();
     ctx.translate(x, y);
     if (sectorKey === 'detroit' && tier === 2) {
-      // Custom Armored 313 Helix War-Hemi SUV/Jeep silhouette until PNG is dropped in
       ctx.fillStyle = '#0f172a';
       ctx.strokeStyle = '#fde047';
       ctx.lineWidth = 2.4;
@@ -1640,7 +1632,6 @@
       ctx.fill();
       ctx.stroke();
 
-      // Bull bar & roof plasma pods
       ctx.fillStyle = '#38bdf8';
       ctx.fillRect(-w * 0.36, -h * 0.50, w * 0.72, 6);
       ctx.fillStyle = '#f59e0b';
@@ -2280,7 +2271,6 @@
     ctx.restore();
   }
 
-  // --- WAKAN TRENCH: 3-STAGE BUILDUP, TORPEDOES, FLARES, PRESSURE & KLAXON ---
   function spawnWakanDrillCluster(width, height, count, shieldLayers, coreHp) {
     const rigs = [];
     for (let i = 0; i < count; i++) {
@@ -2316,7 +2306,6 @@
       ctx.fill();
       ctx.stroke();
 
-      // Core HP pips
       for (let c = 0; c < rig.hp; c++) {
         ctx.fillStyle = '#f59e0b';
         ctx.fillRect(-10 + c * 8, 13, 6, 3);
@@ -2356,7 +2345,6 @@
   }
 
   function updateAndDrawWakanTorpedoesAndFlares(ctx, width, height, subX, subY, now) {
-    // Update acoustic decoy flares
     for (let f = state.wakanDecoyFlares.length - 1; f >= 0; f--) {
       const fl = state.wakanDecoyFlares[f];
       fl.x += fl.vx;
@@ -2384,7 +2372,6 @@
     for (let t = state.wakanIncomingTorpedoes.length - 1; t >= 0; t--) {
       const torp = state.wakanIncomingTorpedoes[t];
 
-      // Sonar bearing telegraph line before warhead closes in
       if (now < torp.telegraphUntil) {
         ctx.save();
         ctx.setLineDash([5, 5]);
@@ -2397,7 +2384,6 @@
         ctx.restore();
       }
 
-      // Homing warheads track active decoy flares first, then player sub
       if (torp.homing) {
         let lockX = subX;
         let lockY = subY;
@@ -2447,7 +2433,6 @@
         continue;
       }
 
-      // Draw torpedo body + wake trail
       ctx.save();
       ctx.translate(torp.x, torp.y);
       ctx.fillStyle = torp.homing ? '#f43f5e' : '#f59e0b';
@@ -2485,10 +2470,8 @@
       state.lastWakanBossAttackAt = now;
       const roll = Math.random();
       if (roll < 0.42) {
-        // Straight heavy torpedo you can shoot down or dodge
         spawnWakanEnemyTorpedo(x - CONFIG.wakan.bossSubW * 0.42, y - 8, subX, subY, false, now);
       } else if (roll < 0.78) {
-        // Red homing warhead you can spoof with an Acoustic Flare or block with Kinetic Dome
         spawnWakanEnemyTorpedo(x - CONFIG.wakan.bossSubW * 0.42, y + 10, subX, subY, true, now);
       } else {
         spawnEnemyAttack(x - CONFIG.wakan.bossSubW * 0.42, y, subX, subY, 'electricBeam', now, boss.trim || '#c084fc');
@@ -2532,7 +2515,6 @@
   function updateAndDrawWakanStageAndDroids(ctx, width, height, subX, subY, now) {
     const activeRigsCount = state.wakanDrillRigs.filter(function (r) { return r && r.active; }).length;
 
-    // Stage progression: outer_rigs (3 shielded rigs) -> deep_ambush (2 deep rigs + 4 mini-subs) -> boss_sub
     if (state.wakanStage === 'outer_rigs' && activeRigsCount === 0) {
       state.wakanStage = 'deep_ambush';
       state.wakanDroidsCleared = 0;
@@ -2607,14 +2589,12 @@
     const craft = getActiveCraftSpec('wakan');
     const resist = craft.pressureResist || 1.0;
 
-    // Depth scales with vertical sub position (lower on screen = deeper trench)
     const depthRatio = Math.max(0.15, Math.min(1.0, subY / Math.max(120, height - 24)));
     state.wakanDepthMeters = Math.round(depthRatio * CONFIG.wakan.maxDepthMeters);
 
     if (now - state.lastPressureTickAt > 240) {
       state.lastPressureTickAt = now;
       if (depthRatio > 0.64 || state.wakanStage === 'deep_ambush') {
-        // Deep trench builds hull pressure; ascending toward top thermal layer vents pressure
         const delta = depthRatio > 0.64 ? (1.45 * resist) : -1.8;
         state.hullPressure = Math.max(18, Math.min(100, state.hullPressure + delta));
       } else {
@@ -2629,14 +2609,12 @@
     const isBuckling = state.hullPressure >= 75 || state.wakanSubHull <= 28;
     const isCritical = state.hullPressure >= 90 || state.wakanSubHull <= 20;
 
-    // Automatic Aid Sub emergency rescue when hull hits critical sink threshold
     if (isCritical && now - state.lastEmergencyRescueAt > 18000) {
       state.lastEmergencyRescueAt = now;
       triggerAidAndAssist(true);
     }
 
     if (isBuckling) {
-      // Rhythmic submarine klaxon siren + hull creak + micro-tremor shake + pulsing strobe border
       if (now - state.lastKlaxonAt > 1150) {
         state.lastKlaxonAt = now;
         playSynthFx('subKlaxon');
@@ -2649,7 +2627,6 @@
       state.shakeUntil = Math.max(state.shakeUntil, now + 90);
       state.shakeIntensity = Math.max(state.shakeIntensity, isCritical ? 3.8 : 2.1);
 
-      // Leak bubbles trailing off the sub stern
       if (Math.random() < 0.45) {
         state.wakanBubbles.push({
           x: subX - 32 + (Math.random() - 0.5) * 16,
@@ -2689,7 +2666,6 @@
       ctx.restore();
     }
 
-    // Compact Trench Telemetry Bar (Hull, Pressure Gauge, Stage & Flares)
     ctx.save();
     ctx.fillStyle = 'rgba(9, 13, 22, 0.78)';
     ctx.beginPath();
@@ -2757,7 +2733,6 @@
       ctx.translate((Math.random() - 0.5) * mag * 2, (Math.random() - 0.5) * mag * 2);
     }
 
-    // Darken deeper water in Stage 2 & Stage 3 with a subtle sonar cone from the player sub
     if (state.wakanStage !== 'outer_rigs') {
       ctx.save();
       ctx.fillStyle = 'rgba(2, 6, 23, 0.34)';
@@ -3272,7 +3247,7 @@
   bindCampaignControlsOnce();
 
   window.RFLCampaigns = {
-    version: '2.96',
+    version: '2.97',
     config: CONFIG,
     craftCatalog: CRAFT_CATALOG,
     state,
