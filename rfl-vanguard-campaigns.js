@@ -1,15 +1,15 @@
 /**
- * rfl-vanguard-campaigns.js (v2.94 - Detroit '313 Juice & Punch Pass:
- * 2-car flank box-in ambush + Kinetic Dome sideways knockback, Web Audio
- * engine rev-ups, screen shake & color flashes, Arboral Tank missile
- * dome-absorption vs. side detonations, and forward-surging Turbo Boost)
+ * rfl-vanguard-campaigns.js (v2.95 - Detroit '313 Juice & Punch Pass +
+ * Top-Down Space Fleet 3-Stage Cycle: SOS Rescue & Asteroids -> Droids &
+ * Chrono Relay -> Beatable Triangle Chrono Lock Vanguard -> Time Warp Flagship,
+ * 1-Ship Start with 2-Ship Surge/Assist Wingmen & Taller Fleet Playfield)
  */
 (function () {
   'use strict';
 
-  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '2.94') return;
+  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '2.95') return;
   window.RFLCampaignsLoaded = true;
-  window.RFLCampaignsVersion = '2.94';
+  window.RFLCampaignsVersion = '2.95';
 
   const REPO_PAGES_BASE = 'https://tprhodes03tr-hub.github.io/Rhodesfamilylegacy/';
   const CYCLE_UNLOCK_KEY = 'rfl_313_cycle_unlock_v1';
@@ -106,8 +106,16 @@
       totalCycles: 5,
       playerShipW: 72,
       playerShipH: 84,
+      wingShipW: 54,
+      wingShipH: 64,
+      triangleVanguardW: 84,
+      triangleVanguardH: 84,
+      triangleVanguardHp: 520,
       chronoLockW: 118,
-      chronoLockH: 128
+      chronoLockH: 128,
+      sosTargetCount: 2,
+      relayTargetCount: 1,
+      droidWaveCount: 3
     }
   };
 
@@ -208,8 +216,27 @@
     wakanDroids: [],
     lastWakanDroidSpawnAt: 0,
 
+    // Space Fleet 3-Stage Cycle & Beatable Triangle Chrono Lock Vanguard
     fleetCycle: 1,
     lastAnnouncedFleetCycle: 0,
+    fleetStage: 'sos_asteroids', // 'sos_asteroids' -> 'droid_relay' -> 'triangle_vanguard' -> 'flagship'
+    fleetSosRescued: 0,
+    fleetSosPods: [],
+    fleetAsteroids: [],
+    fleetDroids: [],
+    fleetDroidsCleared: 0,
+    fleetRelayLocked: false,
+    fleetRelayX: 180,
+    fleetRelayY: 64,
+    fleetTriangleHp: CONFIG.fleet.triangleVanguardHp,
+    fleetTriangleMaxHp: CONFIG.fleet.triangleVanguardHp,
+    fleetTriangleDefeated: false,
+    fleetTriangleFlashUntil: 0,
+    lastFleetTriangleAttackAt: 0,
+    fleetTimeWarpUntil: 0,
+    fleetTimeWarpAnnounced: false,
+    lastFleetHazardSpawnAt: 0,
+
     fleetActiveBoss: FLEET_BOSS_ROSTER[0],
     fleetBossHp: 1200,
     fleetBossMaxHp: 1200,
@@ -229,7 +256,6 @@
     audioCtx: null
   };
 
-  // --- Synthesized Web Audio FX (Engine Rev-Ups, Missile Rumbles & Dome Crackles) ---
   function getAudioContext() {
     try {
       if (!state.audioCtx) {
@@ -254,7 +280,6 @@
       const gain = ctx.createGain();
 
       if (kind === 'playerRev') {
-        // Deep V8 + electric hybrid rev surge
         osc.type = 'sawtooth';
         osc.frequency.setValueAtTime(68, now);
         osc.frequency.exponentialRampToValueAtTime(175, now + 0.22);
@@ -266,7 +291,6 @@
         osc.start(now);
         osc.stop(now + 0.5);
       } else if (kind === 'enemyRev') {
-        // Menacing dual-car pursuit rev as they pull up on flanks
         osc.type = 'triangle';
         osc.frequency.setValueAtTime(84, now);
         osc.frequency.exponentialRampToValueAtTime(152, now + 0.32);
@@ -277,7 +301,6 @@
         osc.start(now);
         osc.stop(now + 0.38);
       } else if (kind === 'missileBoom') {
-        // Low concussion rumble
         osc.type = 'sine';
         osc.frequency.setValueAtTime(110, now);
         osc.frequency.exponentialRampToValueAtTime(32, now + 0.28);
@@ -288,7 +311,6 @@
         osc.start(now);
         osc.stop(now + 0.32);
       } else if (kind === 'domeAbsorb') {
-        // Electric shield absorption & charge chime
         osc.type = 'sine';
         osc.frequency.setValueAtTime(320, now);
         osc.frequency.exponentialRampToValueAtTime(740, now + 0.18);
@@ -314,16 +336,19 @@
 
   function boostPlayfieldScale() {
     try {
-      const canvas = document.getElementById('runnerCanvas');
-      if (!canvas) return;
-      if (!canvas._rflScaleApplied) {
-        canvas._rflScaleApplied = true;
-        canvas.style.minHeight = '300px';
-        canvas.style.height = '320px';
-        canvas.style.maxHeight = '420px';
-        canvas.style.width = '100%';
-        if (canvas.height < 300) canvas.height = 320;
-      }
+      const ids = ['runnerCanvas', 'spaceCanvas', 'fleetCanvas'];
+      ids.forEach(function (id) {
+        const canvas = document.getElementById(id);
+        if (!canvas) return;
+        if (!canvas._rflScaleApplied) {
+          canvas._rflScaleApplied = true;
+          canvas.style.minHeight = '300px';
+          canvas.style.height = '320px';
+          canvas.style.maxHeight = '420px';
+          canvas.style.width = '100%';
+          if (canvas.height < 300) canvas.height = 320;
+        }
+      });
     } catch (_) {}
   }
 
@@ -552,7 +577,7 @@
       return false;
     }
 
-    state.assistUntil = now + 6000;
+    state.assistUntil = now + 6500;
     state.assistCooldownUntil = now + 10000;
     state.lastAssistVolleyAt = 0;
     state.domeUntil = Math.max(state.domeUntil, now + 3400);
@@ -569,8 +594,9 @@
       announceWalkieDispatch("Wakan (Trench): 'Wingman sub flanking in with depth-charge support!'");
       addPopup(120, 110, '⚡ WINGMAN SUB ASSIST!', '#38bdf8');
     } else {
-      announceWalkieDispatch("Starfleet: 'Vanguard wingman warping in for crossfire assist!'");
-      addPopup(180, 150, '⚡ WINGMAN STARFIGHTER ASSIST!', '#38bdf8');
+      triggerScreenJuice(150, 3.2, 'rgba(56, 189, 248, 0.18)', 110);
+      announceWalkieDispatch("Starfleet: '2-Ship Wingmen warping onto your flanks—crossfire online!'");
+      addPopup(180, 150, '⚡ 3-SHIP SURGE WINGMEN WARPED IN!', '#fde047');
     }
     return true;
   }
@@ -618,6 +644,38 @@
     }
   }
 
+  function triggerFleetTimeWarpToFlagship(now, w, h) {
+    state.fleetStage = 'flagship';
+    state.fleetTimeWarpUntil = now + 950;
+    state.fleetTimeWarpAnnounced = true;
+    state.fleetAsteroids = [];
+    state.fleetDroids = [];
+    state.fleetBossHp = state.fleetActiveBoss.maxHp || 1200;
+    state.fleetBossMaxHp = state.fleetBossHp;
+    state.fleetBossDefeated = false;
+    state.lastFleetBossAttackAt = now - 700;
+    triggerScreenJuice(240, 5.5, 'rgba(125, 211, 252, 0.28)', 160);
+    playSynthFx('domeAbsorb');
+    addPopup(w * 0.50, h * 0.36, '⏳ TIME WARP ENGAGED -> ' + state.fleetActiveBoss.name + '!', '#fde047');
+    announceWalkieDispatch(state.fleetActiveBoss.banter);
+  }
+
+  function applyFleetTriangleDamage(dmg, tx, ty, now) {
+    if (state.fleetTriangleDefeated || state.fleetTriangleHp <= 0) return;
+    state.fleetTriangleFlashUntil = now + 170;
+    state.fleetTriangleHp = Math.max(0, state.fleetTriangleHp - dmg);
+    addPopup(tx, ty - 24, '-' + dmg, '#fbbf24');
+    if (state.fleetTriangleHp === 0) {
+      state.fleetTriangleDefeated = true;
+      spawnExplosion(tx, ty, '#f59e0b', 64);
+      triggerScreenJuice(210, 5.2, 'rgba(251, 191, 36, 0.24)', 130);
+      playSynthFx('missileBoom');
+      awardPoints(360, 18);
+      addPopup(tx, ty - 38, '💥 TRIANGLE VANGUARD DOWN +360!', '#fde047');
+      triggerFleetTimeWarpToFlagship(now, 360, 320);
+    }
+  }
+
   function applyFleetBossDamage(dmg, bx, by) {
     if (state.fleetBossDefeated || state.fleetBossHp <= 0) return;
     const now = Date.now();
@@ -659,7 +717,6 @@
     }
 
     if (state.activeSector === 'detroit') {
-      // Knock nearby/flanking box-in cars violently sideways off the road
       let knockedCount = 0;
       for (let d = state.droids.length - 1; d >= 0; d--) {
         const dr = state.droids[d];
@@ -701,7 +758,16 @@
         applyWakanBossDamage(200, 220, 105);
       }
     } else if (state.activeSector === 'fleet') {
-      if (state.domeOverchargeStacks > 0) {
+      for (let fd = state.fleetDroids.length - 1; fd >= 0; fd--) {
+        const fdr = state.fleetDroids[fd];
+        spawnExplosion(fdr.x, fdr.y, '#38bdf8', 32);
+        state.fleetDroids.splice(fd, 1);
+        state.fleetDroidsCleared += 1;
+        awardPoints(100, 5);
+      }
+      if (state.fleetStage === 'triangle_vanguard' && !state.fleetTriangleDefeated) {
+        applyFleetTriangleDamage(state.domeOverchargeStacks > 0 ? 220 : 120, 180, 76, now);
+      } else if (state.fleetStage === 'flagship' && state.domeOverchargeStacks > 0) {
         applyFleetBossDamage(220, 180, 75);
       }
     }
@@ -830,22 +896,71 @@
         });
         applyWakanBossDamage(subDmg, cw * 0.68, ch * 0.42);
       }
-    } else if (state.activeSector === 'fleet' && !state.fleetBossDefeated && state.fleetBossHp > 0) {
-      const shipDmg = isOvercharged ? 340 : 195;
-      if (isOvercharged && state.domeOverchargeStacks > 0) {
-        state.domeOverchargeStacks = Math.max(0, state.domeOverchargeStacks - 1);
-        if (state.domeOverchargeStacks === 0) state.domeOverchargeUntil = 0;
+    } else if (state.activeSector === 'fleet') {
+      const consumeOvercharge = function () {
+        if (isOvercharged && state.domeOverchargeStacks > 0) {
+          state.domeOverchargeStacks = Math.max(0, state.domeOverchargeStacks - 1);
+          if (state.domeOverchargeStacks === 0) state.domeOverchargeUntil = 0;
+        }
+      };
+
+      // Clear asteroids on lane
+      for (let a = state.fleetAsteroids.length - 1; a >= 0; a--) {
+        const ast = state.fleetAsteroids[a];
+        if (Math.abs(ast.x - x1) < ast.r + 34) {
+          spawnExplosion(ast.x, ast.y, '#94a3b8', 32);
+          state.fleetAsteroids.splice(a, 1);
+          awardPoints(75, 4);
+          addPopup(ast.x, ast.y - 10, 'ASTEROID SHATTERED +75', '#cbd5e1');
+        }
       }
-      state.beams.push({
-        x1: x1,
-        y1: y1,
-        x2: cw * 0.50,
-        y2: ch * 0.25,
-        color: isOvercharged ? '#f97316' : '#38bdf8',
-        width: isOvercharged ? 4.4 : 3.0,
-        life: 1
-      });
-      applyFleetBossDamage(shipDmg, cw * 0.50, ch * 0.25);
+
+      // Clear patrol droids
+      for (let fd = state.fleetDroids.length - 1; fd >= 0; fd--) {
+        const fdr = state.fleetDroids[fd];
+        if (Math.abs(fdr.x - x1) < 52) {
+          state.beams.push({ x1: x1, y1: y1, x2: fdr.x, y2: fdr.y, color: '#38bdf8', width: 2.6, life: 1 });
+          spawnExplosion(fdr.x, fdr.y, '#38bdf8', 32);
+          state.fleetDroids.splice(fd, 1);
+          state.fleetDroidsCleared += 1;
+          awardPoints(110, 5);
+          addPopup(fdr.x, fdr.y - 10, 'DROID DOWN +110', '#38bdf8');
+          return;
+        }
+      }
+
+      if (state.fleetStage === 'triangle_vanguard' && !state.fleetTriangleDefeated && state.fleetTriangleHp > 0) {
+        const triDmg = isOvercharged ? 210 : 120;
+        consumeOvercharge();
+        const tx = cw * 0.50;
+        const ty = ch * 0.24;
+        state.beams.push({
+          x1: x1,
+          y1: y1,
+          x2: tx,
+          y2: ty,
+          color: isOvercharged ? '#f97316' : '#fbbf24',
+          width: isOvercharged ? 4.2 : 2.8,
+          life: 1
+        });
+        applyFleetTriangleDamage(triDmg, tx, ty, now);
+        return;
+      }
+
+      if (state.fleetStage === 'flagship' && !state.fleetBossDefeated && state.fleetBossHp > 0) {
+        const shipDmg = isOvercharged ? 340 : 195;
+        consumeOvercharge();
+        state.beams.push({
+          x1: x1,
+          y1: y1,
+          x2: cw * 0.50,
+          y2: ch * 0.25,
+          color: isOvercharged ? '#f97316' : '#38bdf8',
+          width: isOvercharged ? 4.4 : 3.0,
+          life: 1
+        });
+        applyFleetBossDamage(shipDmg, cw * 0.50, ch * 0.25);
+      }
     }
   }
 
@@ -927,7 +1042,6 @@
   function stepAndDrawEffects(ctx, width, height, now) {
     ctx.save();
 
-    // Knocked-out box-in cars spinning sideways off the track
     for (let k = state.knockedOutCars.length - 1; k >= 0; k--) {
       const kc = state.knockedOutCars[k];
       kc.x += kc.vx;
@@ -1033,7 +1147,6 @@
       ctx.fillText(pop.text, pop.x, pop.y);
     }
 
-    // Color-coded screen flash overlay
     if (now < state.flashUntil) {
       ctx.globalAlpha = 1;
       ctx.fillStyle = state.flashColor || 'rgba(56, 189, 248, 0.22)';
@@ -1105,6 +1218,33 @@
 
   function drawActiveAssistUnit(ctx, sectorKey, width, height, anchorX, anchorY, now) {
     if (now >= state.assistUntil) return;
+
+    if (sectorKey === 'fleet') {
+      // Two spaced-out flank wingmen warp in alongside the main ship during 3-Ship Surge / Assist
+      const spreadX = Math.max(68, Math.min(112, width * 0.24));
+      const leftX = Math.max(30, anchorX - spreadX);
+      const rightX = Math.min(width - 30, anchorX + spreadX);
+      const wingY = Math.min(height - 46, anchorY + 14);
+
+      if (now - state.lastAssistVolleyAt > 950) {
+        state.lastAssistVolleyAt = now;
+        const targetX = width * 0.50;
+        const targetY = height * 0.25;
+        state.beams.push({ x1: leftX, y1: wingY - 22, x2: targetX - 18, y2: targetY, color: '#38bdf8', width: 2.4, life: 1 });
+        state.beams.push({ x1: rightX, y1: wingY - 22, x2: targetX + 18, y2: targetY, color: '#fde047', width: 2.4, life: 1 });
+
+        if (state.fleetStage === 'triangle_vanguard' && !state.fleetTriangleDefeated) {
+          applyFleetTriangleDamage(75, targetX, targetY, now);
+        } else if (state.fleetStage === 'flagship' && !state.fleetBossDefeated) {
+          applyFleetBossDamage(95, targetX, targetY);
+        }
+      }
+
+      drawVehicleSprite(ctx, leftX, wingY, CONFIG.fleet.wingShipW, CONFIG.fleet.wingShipH, state.sprites.vanguardStarship, false);
+      drawVehicleSprite(ctx, rightX, wingY, CONFIG.fleet.wingShipW, CONFIG.fleet.wingShipH, state.sprites.vanguardStarship, false);
+      return;
+    }
+
     const wingX = Math.min(width - 34, anchorX + 54);
     const wingY = sectorKey === 'wakan' ? Math.max(42, anchorY - 46) : Math.max(48, anchorY - 18);
 
@@ -1122,15 +1262,10 @@
       } else if (sectorKey === 'wakan' && state.wakanBossUnlocked && !state.wakanBossDefeated && state.wakanBossHp > 0) {
         state.beams.push({ x1: wingX, y1: wingY, x2: width * 0.68, y2: height * 0.42, color: '#38bdf8', width: 2.6, life: 1 });
         applyWakanBossDamage(85, width * 0.68, height * 0.42);
-      } else if (sectorKey === 'fleet' && !state.fleetBossDefeated && state.fleetBossHp > 0) {
-        state.beams.push({ x1: wingX, y1: wingY, x2: width * 0.50, y2: height * 0.25, color: '#38bdf8', width: 2.6, life: 1 });
-        applyFleetBossDamage(95, width * 0.50, height * 0.25);
       }
     }
 
-    const spr = sectorKey === 'detroit'
-      ? state.sprites.zokitoAssist
-      : (sectorKey === 'wakan' ? state.sprites.wakanSub : state.sprites.vanguardStarship);
+    const spr = sectorKey === 'detroit' ? state.sprites.zokitoAssist : state.sprites.wakanSub;
     const w = sectorKey === 'wakan' ? 68 : 48;
     const h = sectorKey === 'wakan' ? 30 : 54;
     drawVehicleSprite(ctx, wingX, wingY, w, h, spr, false);
@@ -1190,7 +1325,6 @@
       triggerAidAndAssist(true);
     }
 
-    // Green Arboral Tank ONLY spawns as a boss AFTER defeating 6 pursuit cars/trucks
     const hasTankAhead = state.monsterTrucks.some(function (mt) { return mt.role === 'tank'; });
     if (!hasTankAhead && !state.detroitTankSpawned && state.detroitStreetKills >= CONFIG.detroit.carsRequiredForTank) {
       state.detroitTankSpawned = true;
@@ -1212,7 +1346,6 @@
       addPopup(width * 0.50, 96, '⚠️ BOSS: ARBORAL TANK!', '#4ade80');
     }
 
-    // 2-Car Flank Box-In Ambush: when player is in middle lane, 2 Syndicate cars rev up from behind on left & right flanks
     const inMiddleLane = Math.abs(anchorX - width * 0.50) < width * 0.14;
     if (!hasTankAhead && inMiddleLane && state.droids.length === 0 && now - state.lastBoxInAt > 7500) {
       state.lastBoxInAt = now;
@@ -1248,7 +1381,6 @@
       announceWalkieDispatch("Marcus Prime (313): 'Two Syndicate cars revving up on both flanks—hit Kinetic Dome to bust 'em off!'");
     }
 
-    // Standard pursuit traffic when no box-in or tank is active (keeps 2-3 vehicles max)
     const pursuitCount = state.droids.length + state.monsterTrucks.filter(function (mt) { return mt.role !== 'tank'; }).length;
     if (!hasTankAhead && pursuitCount < 2 && now - state.lastHazardSpawnAt > 2200) {
       state.lastHazardSpawnAt = now;
@@ -1313,13 +1445,11 @@
       const isBoxIn = dr.role === 'boxInLeft' || dr.role === 'boxInRight';
 
       if (isBoxIn) {
-        // Pull alongside player and squeeze inward slightly
         const goalY = anchorY - 4;
         const squeezeX = dr.role === 'boxInLeft' ? Math.max(width * 0.24, anchorX - 66) : Math.min(width * 0.76, anchorX + 66);
         dr.y += (goalY - dr.y) * 0.06;
         dr.x += (squeezeX - dr.x) * 0.08;
 
-        // If dome or turbo is active while flanking, slam them sideways immediately
         if ((shieldActive || isTurbo) && Math.hypot(dr.x - anchorX, dr.y - anchorY) < 115) {
           state.droids.splice(d, 1);
           knockCarOutSideways(dr, anchorX, isTurbo ? '🔥 TURBO RAM!' : '💥 DOME KNOCKBACK!');
@@ -1338,13 +1468,11 @@
       if (dr.y < -70) state.droids.splice(d, 1);
     }
 
-    // Update enemy missiles & lasers: absorbed by Dome if up, or explode on side of lane if dodged
     for (let p = state.enemyProjectiles.length - 1; p >= 0; p--) {
       const ep = state.enemyProjectiles[p];
       ep.x += ep.vx;
       ep.y += ep.vy * speedMult;
 
-      // Tank missile detonates on the side of the lane once it passes player's Y row if dodged
       if (ep.kind === 'missile' && ep.y >= anchorY + 12 && Math.abs(ep.x - anchorX) > 36) {
         state.enemyProjectiles.splice(p, 1);
         spawnExplosion(ep.x, ep.y, '#f97316', 44);
@@ -1477,7 +1605,6 @@
     if (!isTurbo) return;
     ctx.save();
 
-    // Crisp outer-shoulder speed streaks (leaves center lanes completely clear)
     ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
     ctx.lineWidth = 2;
     const scroll = (now * 0.65) % 44;
@@ -1490,7 +1617,6 @@
       ctx.stroke();
     }
 
-    // Dual blue-gold afterburner flames behind Marcus Prime's '313 Interceptor
     const flameLen = 18 + Math.sin(now * 0.06) * 6;
     [-11, 11].forEach(function (pipeOffset) {
       ctx.fillStyle = '#38bdf8';
@@ -1782,16 +1908,273 @@
     stepAndDrawEffects(ctx, width, height, now);
   }
 
+  function updateAndDrawFleetStageObjectives(ctx, w, h, originX, originY, now) {
+    // Stage 1: Rescue 2 stranded SOS scout pods + weave through/blast asteroids
+    if (state.fleetStage === 'sos_asteroids') {
+      if (state.fleetSosPods.length === 0 && state.fleetSosRescued < CONFIG.fleet.sosTargetCount) {
+        const remaining = CONFIG.fleet.sosTargetCount - state.fleetSosRescued;
+        for (let i = 0; i < remaining; i++) {
+          state.fleetSosPods.push({
+            x: w * (0.25 + i * 0.45),
+            y: 42 + i * 28,
+            vx: (i % 2 === 0 ? 1 : -1) * 0.65,
+            vy: 0.55
+          });
+        }
+      }
+
+      if (now - state.lastFleetHazardSpawnAt > 1700 && state.fleetAsteroids.length < 3) {
+        state.lastFleetHazardSpawnAt = now;
+        state.fleetAsteroids.push({
+          x: w * (0.18 + Math.random() * 0.64),
+          y: -16,
+          vx: (Math.random() - 0.5) * 0.9,
+          vy: 1.75 + Math.random() * 0.7,
+          r: 12 + Math.random() * 5,
+          rot: Math.random() * Math.PI * 2,
+          vRot: (Math.random() - 0.5) * 0.05
+        });
+      }
+
+      for (let p = state.fleetSosPods.length - 1; p >= 0; p--) {
+        const pod = state.fleetSosPods[p];
+        pod.x += pod.vx;
+        pod.y += pod.vy;
+        if (pod.x < 28 || pod.x > w - 28) pod.vx *= -1;
+        if (pod.y > h - 70) pod.y = 36;
+
+        if (Math.hypot(pod.x - originX, pod.y - originY) < 42) {
+          state.fleetSosPods.splice(p, 1);
+          state.fleetSosRescued += 1;
+          awardPoints(140, 8);
+          addPopup(pod.x, pod.y - 12, '🆘 SOS POD RESCUED (' + state.fleetSosRescued + '/' + CONFIG.fleet.sosTargetCount + ')', '#4ade80');
+          if (state.fleetSosRescued >= CONFIG.fleet.sosTargetCount) {
+            state.fleetStage = 'droid_relay';
+            state.fleetAsteroids = [];
+            state.fleetRelayX = w * 0.50;
+            state.fleetRelayY = 58;
+            addPopup(w * 0.50, 72, '⚡ STAGE 2: DROIDS & CHRONO RELAY!', '#38bdf8');
+            announceWalkieDispatch("Starfleet: 'SOS pods safe! Clear the vanguard droids and lock the Chrono Relay!'");
+          }
+          continue;
+        }
+
+        ctx.save();
+        ctx.translate(pod.x, pod.y);
+        ctx.strokeStyle = '#4ade80';
+        ctx.fillStyle = 'rgba(74, 222, 128, 0.18)';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.arc(0, 0, 12, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#fde047';
+        ctx.font = '900 8px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('SOS', 0, 3);
+        ctx.restore();
+      }
+
+      for (let a = state.fleetAsteroids.length - 1; a >= 0; a--) {
+        const ast = state.fleetAsteroids[a];
+        ast.x += ast.vx;
+        ast.y += ast.vy;
+        ast.rot += ast.vRot;
+        if (ast.y > h + 30 || ast.x < -30 || ast.x > w + 30) {
+          state.fleetAsteroids.splice(a, 1);
+          continue;
+        }
+        if (Math.hypot(ast.x - originX, ast.y - originY) < ast.r + 22) {
+          state.fleetAsteroids.splice(a, 1);
+          spawnExplosion(ast.x, ast.y, '#f97316', 32);
+          triggerScreenJuice(140, 3.4, 'rgba(251, 146, 60, 0.18)', 100);
+          addPopup(ast.x, ast.y - 10, '🪨 ASTEROID CLIP!', '#fb923c');
+          continue;
+        }
+        ctx.save();
+        ctx.translate(ast.x, ast.y);
+        ctx.rotate(ast.rot);
+        ctx.fillStyle = '#334155';
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(0, 0, ast.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+      return;
+    }
+
+    // Stage 2: Clear patrol droids & lock the floating Chrono Relay node
+    if (state.fleetStage === 'droid_relay') {
+      if (state.fleetDroids.length === 0 && state.fleetDroidsCleared < CONFIG.fleet.droidWaveCount) {
+        const leftDroids = CONFIG.fleet.droidWaveCount - state.fleetDroidsCleared;
+        for (let d = 0; d < leftDroids; d++) {
+          state.fleetDroids.push({
+            x: w * (0.24 + (d % 3) * 0.26),
+            y: 44 + d * 22,
+            vx: (d % 2 === 0 ? 1 : -1) * 1.1,
+            vy: 0.45
+          });
+        }
+      }
+
+      if (!state.fleetRelayLocked) {
+        state.fleetRelayX = w * 0.50 + Math.sin(now * 0.002) * (w * 0.22);
+        state.fleetRelayY = 58;
+        if (Math.hypot(state.fleetRelayX - originX, state.fleetRelayY - originY) < 42) {
+          state.fleetRelayLocked = true;
+          awardPoints(150, 8);
+          addPopup(state.fleetRelayX, state.fleetRelayY - 12, '🔒 CHRONO RELAY LOCKED +150!', '#38bdf8');
+        }
+
+        ctx.save();
+        ctx.translate(state.fleetRelayX, state.fleetRelayY);
+        ctx.strokeStyle = '#38bdf8';
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.20)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, 14, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#fde047';
+        ctx.font = '900 7.5px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('RELAY', 0, 3);
+        ctx.restore();
+      }
+
+      for (let i = state.fleetDroids.length - 1; i >= 0; i--) {
+        const dr = state.fleetDroids[i];
+        dr.x += dr.vx;
+        dr.y += dr.vy;
+        if (dr.x < 24 || dr.x > w - 24) dr.vx *= -1;
+        if (dr.y > h - 80) dr.y = 40;
+
+        ctx.save();
+        ctx.translate(dr.x, dr.y);
+        ctx.fillStyle = '#0f172a';
+        ctx.strokeStyle = '#f43f5e';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(0, 11);
+        ctx.lineTo(-11, -9);
+        ctx.lineTo(11, -9);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      if (state.fleetRelayLocked && state.fleetDroidsCleared >= CONFIG.fleet.droidWaveCount) {
+        state.fleetStage = 'triangle_vanguard';
+        state.fleetTriangleHp = CONFIG.fleet.triangleVanguardHp;
+        state.fleetTriangleMaxHp = CONFIG.fleet.triangleVanguardHp;
+        state.fleetTriangleDefeated = false;
+        state.lastFleetTriangleAttackAt = now - 700;
+        addPopup(w * 0.50, 76, '⚠️ STAGE 3: TRIANGLE CHRONO VANGUARD!', '#fbbf24');
+        announceWalkieDispatch("Starfleet: 'Relay locked! Take down the Triangle Chrono Vanguard to open the Time Warp!'");
+      }
+      return;
+    }
+
+    // Stage 3: Beatable Generic Triangle Chrono Lock Vanguard Chapter Target (lower HP so it can be defeated)
+    if (state.fleetStage === 'triangle_vanguard' && !state.fleetTriangleDefeated && state.fleetTriangleHp > 0) {
+      const tx = w * 0.50 + Math.sin(now * 0.0018) * (w * 0.16);
+      const ty = h * 0.24 + Math.sin(now * 0.0032) * 3;
+      const tw = CONFIG.fleet.triangleVanguardW;
+      const th = CONFIG.fleet.triangleVanguardH;
+
+      if (now - state.lastFleetTriangleAttackAt > 2100) {
+        state.lastFleetTriangleAttackAt = now;
+        spawnEnemyAttack(tx, ty + th * 0.35, originX, originY, 'pulse', now, '#fbbf24');
+      }
+
+      ctx.save();
+      ctx.translate(tx, ty);
+      if (now < state.fleetTriangleFlashUntil) {
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+      } else {
+        ctx.fillStyle = '#1e293b';
+      }
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(0, th * 0.48);
+      ctx.lineTo(-tw * 0.48, -th * 0.46);
+      ctx.lineTo(tw * 0.48, -th * 0.46);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#f59e0b';
+      ctx.beginPath();
+      ctx.arc(0, -4, 9, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Clear HP bar for the triangle vanguard target
+      const barW = 104;
+      const barH = 6;
+      const pct = Math.max(0, Math.min(1, state.fleetTriangleHp / (state.fleetTriangleMaxHp || CONFIG.fleet.triangleVanguardHp)));
+      ctx.fillStyle = '#090d16';
+      ctx.fillRect(-barW * 0.5, -th * 0.62, barW, barH);
+      ctx.fillStyle = pct > 0.35 ? '#fbbf24' : '#ef4444';
+      ctx.fillRect(-barW * 0.5, -th * 0.62, barW * pct, barH);
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(-barW * 0.5, -th * 0.62, barW, barH);
+
+      ctx.font = '900 8px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#fde047';
+      ctx.fillText('CHRONO VANGUARD • ' + state.fleetTriangleHp + ' HP', 0, -th * 0.69);
+      ctx.restore();
+    }
+  }
+
   function drawFleetChronoLockInCampaign(ctx, w, h, originX, originY, now) {
     const cycle = Math.max(1, Math.min(CONFIG.fleet.totalCycles, state.fleetCycle));
     const activeBoss = getFleetBossForCycle(cycle);
     state.fleetActiveBoss = activeBoss;
     if (state.lastAnnouncedFleetCycle !== cycle) {
       state.lastAnnouncedFleetCycle = cycle;
+      state.fleetStage = 'sos_asteroids';
+      state.fleetSosRescued = 0;
+      state.fleetSosPods = [];
+      state.fleetAsteroids = [];
+      state.fleetDroids = [];
+      state.fleetDroidsCleared = 0;
+      state.fleetRelayLocked = false;
+      state.fleetTriangleHp = CONFIG.fleet.triangleVanguardHp;
+      state.fleetTriangleMaxHp = CONFIG.fleet.triangleVanguardHp;
+      state.fleetTriangleDefeated = false;
+      state.fleetTimeWarpAnnounced = false;
       state.fleetBossDefeated = false;
       state.fleetBossHp = activeBoss.maxHp;
       state.fleetBossMaxHp = activeBoss.maxHp;
-      announceWalkieDispatch(activeBoss.banter);
+      announceWalkieDispatch("Starfleet: 'Cycle " + cycle + " — Rescue 2 SOS pods, lock the relay & clear the Chrono Vanguard!'");
+    }
+
+    // Time Warp star streak effect when transitioning into flagship fight
+    if (now < state.fleetTimeWarpUntil) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(125, 211, 252, 0.78)';
+      ctx.lineWidth = 2;
+      for (let s = 0; s < 14; s++) {
+        const sx = ((s * 53) % Math.max(80, w));
+        const sy = ((now * 0.9 + s * 37) % Math.max(80, h));
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(sx, Math.min(h, sy + 28));
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    if (state.fleetStage !== 'flagship') {
+      updateAndDrawFleetStageObjectives(ctx, w, h, originX, originY, now);
+      return;
     }
 
     if (state.fleetBossDefeated || state.fleetBossHp <= 0) return;
@@ -1856,6 +2239,7 @@
   }
 
   function renderUnitedBloodlineBeam(ctx, shipPositions, width, height, now) {
+    boostPlayfieldScale();
     const ts = now || Date.now();
     const alreadyRenderedThisTick = Math.abs(ts - state.lastFleetRenderTs) < 12;
     if (!alreadyRenderedThisTick) {
@@ -1864,20 +2248,31 @@
     }
 
     const w = width || (ctx.canvas && ctx.canvas.width) || 360;
-    const h = height || (ctx.canvas && ctx.canvas.height) || 260;
+    const h = height || (ctx.canvas && ctx.canvas.height) || 320;
     state.perspective = 'top-down';
 
     const midShip = Array.isArray(shipPositions) && shipPositions.length >= 2 ? shipPositions[1] : null;
     const originX = Math.max(36, Math.min(w - 36, (midShip && typeof midShip.x === 'number' ? midShip.x : (w * 0.50 + state.fleetBankOffsetPx))));
     const originY = (midShip && typeof midShip.y === 'number' ? midShip.y - 10 : h * 0.72);
+    state.currentCarX = originX;
+    state.currentCarY = originY;
+
+    ctx.save();
+    if (ts < state.shakeUntil) {
+      const mag = state.shakeIntensity || 4;
+      ctx.translate((Math.random() - 0.5) * mag * 2, (Math.random() - 0.5) * mag * 2);
+    }
 
     drawFleetChronoLockInCampaign(ctx, w, h, originX, originY, ts);
+    // Start with 1 main Vanguard ship; flank ships warp in only during Surge / Assist
     drawVehicleSprite(ctx, originX, originY, CONFIG.fleet.playerShipW, CONFIG.fleet.playerShipH, state.sprites.vanguardStarship, false);
     drawActiveAssistUnit(ctx, 'fleet', w, h, originX, originY, ts);
 
     if (!alreadyRenderedThisTick) {
       updateAndDrawSectorOrbs(ctx, 'fleet', w, h, originX, originY, false, ts);
     }
+
+    ctx.restore();
   }
 
   function bindCampaignControlsOnce() {
@@ -1906,6 +2301,7 @@
       if (state.activeSector === 'fleet' || getActiveFleetCanvas()) {
         if (lbl.indexOf('bank left') !== -1) state.fleetBankOffsetPx = Math.max(-110, state.fleetBankOffsetPx - 26);
         else if (lbl.indexOf('bank right') !== -1) state.fleetBankOffsetPx = Math.min(110, state.fleetBankOffsetPx + 26);
+        else if (lbl.indexOf('3-ship surge') !== -1 || lbl.indexOf('surge') !== -1) triggerAidAndAssist(false);
       }
 
       if (lbl.indexOf('turbo') !== -1 || lbl.indexOf('boost') !== -1) {
@@ -1957,7 +2353,7 @@
   bindCampaignControlsOnce();
 
   window.RFLCampaigns = {
-    version: '2.94',
+    version: '2.95',
     config: CONFIG,
     state,
     updateAndRender,
@@ -1983,6 +2379,17 @@
       state.enemyBeams = [];
       state.wakanDroids = [];
       state.wakanBossDefeated = false;
+      state.fleetStage = 'sos_asteroids';
+      state.fleetSosRescued = 0;
+      state.fleetSosPods = [];
+      state.fleetAsteroids = [];
+      state.fleetDroids = [];
+      state.fleetDroidsCleared = 0;
+      state.fleetRelayLocked = false;
+      state.fleetTriangleHp = CONFIG.fleet.triangleVanguardHp;
+      state.fleetTriangleMaxHp = CONFIG.fleet.triangleVanguardHp;
+      state.fleetTriangleDefeated = false;
+      state.fleetTimeWarpAnnounced = false;
       state.fleetBossDefeated = false;
       state.wakanBossUnlocked = areBaseWakanRigsCleared();
       state.lastAnnouncedWakanWave = 0;
