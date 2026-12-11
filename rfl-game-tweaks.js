@@ -1,12 +1,13 @@
 (function initRFLGameTweaks() {
   "use strict";
 
-  const TWEAKS_VERSION = "4.9.39-NO-HTML-EDIT";
+  const TWEAKS_VERSION = "4.9.41-NO-HTML-EDIT";
   const CAMPAIGNS_VERSION = "3.03";
   const SPRITE_RETRY_TAG = "?v=20261211b";
   const GAUNTLET_STORAGE_KEY = "rfl_weekend_gauntlet_v1";
   const LEGACY_WALLET_KEY = "rhodes_legacy_wallet";
   const SHARED_SAVE_KEY = "rfl_legacy_save_v1";
+  const CRAFT_SCALE_BOOST = 1.35;
 
   const SPRITE_FILES = {
     cycle: ["1796960817572.png", "marcus-prime-313-cycle-helix.png", "25749.png"],
@@ -160,8 +161,8 @@
     rescueBtn: "Cycle Rescue",
     formationOffsets: {
       solo: { primary: { dx: 0, dy: 0 } },
-      assist: { primary: { dx: 0, dy: 0 }, fast: { dx: 44, dy: -22 } },
-      surge: { primary: { dx: 0, dy: 0 }, fast: { dx: 44, dy: -22 } }
+      assist: { primary: { dx: 0, dy: 0 }, fast: { dx: 48, dy: -22 } },
+      surge: { primary: { dx: 0, dy: 0 }, fast: { dx: 48, dy: -22 } }
     },
     pilots: {
       primary: { id: "primary", short: "Helix Car", spriteKey: "cycle", steerStep: 0.075, radio: "Marcus Prime (313): 'Solo 313 Helix car active on the grid.'" },
@@ -187,8 +188,8 @@
     rescueBtn: "Sub Extract",
     formationOffsets: {
       solo: { primary: { dx: 0, dy: 0 } },
-      assist: { primary: { dx: 0, dy: 0 }, heavy1: { dx: -28, dy: -34 } },
-      surge: { primary: { dx: 0, dy: 0 }, heavy1: { dx: -28, dy: -34 } }
+      assist: { primary: { dx: 0, dy: 0 }, heavy1: { dx: -32, dy: -36 } },
+      surge: { primary: { dx: 0, dy: 0 }, heavy1: { dx: -32, dy: -36 } }
     },
     pilots: {
       primary: { id: "primary", short: "Main Sub", spriteKey: null, steerStep: 0.075, radio: "Wakan (Trench): 'Main submarine running solo—trench floor & drill pumps clear below.'" },
@@ -212,8 +213,8 @@
     rescueBtn: "Fleet Rescue",
     formationOffsets: {
       solo: { primary: { dx: 0, dy: 0 } },
-      assist: { primary: { dx: 0, dy: 0 }, fast: { dx: 44, dy: -16 } },
-      surge: { primary: { dx: 0, dy: 0 }, fast: { dx: 46, dy: -14 }, heavy1: { dx: -46, dy: -14 } }
+      assist: { primary: { dx: 0, dy: 0 }, fast: { dx: 48, dy: -16 } },
+      surge: { primary: { dx: 0, dy: 0 }, fast: { dx: 52, dy: -14 }, heavy1: { dx: -52, dy: -14 } }
     },
     pilots: {
       primary: { id: "primary", short: "Main Ship", spriteKey: "aminaFlagship", steerStep: 0.075, radio: "Amina Zazzau: 'Solo starship active—call 1 assist ship or trigger 3-Ship Trinity Surge.'" },
@@ -351,18 +352,26 @@
 
   function clampSafeCraftY(canvasH, desiredY, spriteH) {
     const h = Math.max(140, Number(canvasH || 260));
-    const halfH = Math.max(18, Number(spriteH || 40) * 0.5);
-    const bottomPad = 24;
-    const minY = Math.max(44, halfH + 14);
+    const halfH = Math.max(22, Number(spriteH || 54) * 0.5);
+    const bottomPad = 22;
+    const minY = Math.max(44, halfH + 12);
     const maxY = Math.max(minY, h - halfH - bottomPad);
     return Math.max(minY, Math.min(maxY, desiredY));
   }
 
   function getDefaultCraftY(secId, canvasH) {
     const h = Math.max(140, Number(canvasH || 260));
-    if (secId === "wakan") return clampSafeCraftY(h, h * 0.54, 38);
-    if (secId === "fleet") return clampSafeCraftY(h, h * 0.62, 42);
-    return clampSafeCraftY(h, h * 0.63, 44);
+    if (secId === "wakan") return clampSafeCraftY(h, h * 0.54, 52);
+    if (secId === "fleet") return clampSafeCraftY(h, h * 0.62, 56);
+    return clampSafeCraftY(h, h * 0.63, 60);
+  }
+
+  function getBoostedCraftSize(baseW, baseH, minDim) {
+    const floorDim = minDim || 52;
+    return {
+      w: Math.max(floorDim, Math.round((baseW || 44) * CRAFT_SCALE_BOOST)),
+      h: Math.max(floorDim, Math.round((baseH || 44) * CRAFT_SCALE_BOOST))
+    };
   }
 
   function getActiveCraftCountForSector(secId) {
@@ -391,7 +400,8 @@
     const origStroke = ctx.stroke.bind(ctx);
     const origRect = ctx.rect.bind(ctx);
     let lastRectWasRoadBox = false;
-    let lastDrawnFrameToken = -1;
+    let lastRafStamp = -1;
+    let frameCraftDraws = 0;
     const drawnCraftBoxes = [];
 
     function isCampaignManagedImage(img) {
@@ -403,20 +413,30 @@
       return false;
     }
 
-    function isDuplicateOfRecentCraft(cx, cy, dw, dh) {
-      const frameToken = Math.floor(performance.now() / 12);
-      if (frameToken !== lastDrawnFrameToken) {
-        lastDrawnFrameToken = frameToken;
+    function resetFrameCraftTracker() {
+      const nowStamp = Math.floor(performance.now() / 16);
+      if (nowStamp !== lastRafStamp) {
+        lastRafStamp = nowStamp;
+        frameCraftDraws = 0;
         drawnCraftBoxes.length = 0;
       }
-      const threshX = Math.max(26, dw * 0.65);
-      const threshY = Math.max(26, dh * 0.65);
+    }
+
+    function isOverCraftCapOrDuplicate(sec, cx, cy, dw, dh) {
+      resetFrameCraftTracker();
+      const maxAllowed = getActiveCraftCountForSector(sec || state.activeSector || "detroit");
+      if (frameCraftDraws >= maxAllowed) {
+        return true;
+      }
+      const threshX = Math.max(34, dw * 0.85);
+      const threshY = Math.max(34, dh * 0.85);
       for (let i = 0; i < drawnCraftBoxes.length; i++) {
         const b = drawnCraftBoxes[i];
         if (Math.abs(b.cx - cx) < threshX && Math.abs(b.cy - cy) < threshY) {
           return true;
         }
       }
+      frameCraftDraws += 1;
       drawnCraftBoxes.push({ cx: cx, cy: cy });
       return false;
     }
@@ -434,16 +454,17 @@
         const sec = state.activeSector || detectSectorFromPageText();
 
         const inPlayerCraftZone =
-          (sec === "fleet" && cy > ch * 0.36 && dw >= 20 && dh >= 20) ||
-          (sec === "wakan" && cx < cw * 0.62 && dw >= 24 && dh >= 14) ||
-          (sec === "detroit" && cy > ch * 0.36 && dw >= 24 && dh >= 24);
+          (sec === "fleet" && cy > ch * 0.34 && dw >= 18 && dh >= 18) ||
+          (sec === "wakan" && cx < cw * 0.66 && dw >= 20 && dh >= 14) ||
+          (sec === "detroit" && cy > ch * 0.34 && dw >= 20 && dh >= 20);
 
-        if (!isCampaignManagedImage(img) && window.RFLCampaigns && inPlayerCraftZone) {
-          return;
-        }
-
-        if (inPlayerCraftZone && isDuplicateOfRecentCraft(cx, cy, dw, dh)) {
-          return;
+        if (inPlayerCraftZone) {
+          if (!isCampaignManagedImage(img) && window.RFLCampaigns) {
+            return;
+          }
+          if (isOverCraftCapOrDuplicate(sec, cx, cy, dw, dh)) {
+            return;
+          }
         }
       }
       return origDrawImage.apply(ctx, arguments);
@@ -593,12 +614,13 @@
       : (d === "rear" ? "ouroborosCarRear" : d === "side" ? "ouroborosCarSide" : "ouroborosCarFront");
     const img = state.sprites[key];
     if (!ctx || !img || !img.complete || !(img.naturalWidth > 0)) return false;
-    const w = width || (d === "side" ? (isTruck ? 82 : 76) : (isTruck ? 58 : 52));
-    const h = height || (d === "side" ? (isTruck ? 54 : 46) : (isTruck ? 74 : 68));
-    const safeY = clampSafeCraftY((ctx.canvas && ctx.canvas.height) || 260, y, h);
+    const baseW = width || (d === "side" ? (isTruck ? 82 : 76) : (isTruck ? 58 : 52));
+    const baseH = height || (d === "side" ? (isTruck ? 54 : 46) : (isTruck ? 74 : 68));
+    const sized = getBoostedCraftSize(baseW, baseH, 56);
+    const safeY = clampSafeCraftY((ctx.canvas && ctx.canvas.height) || 260, y, sized.h);
     ctx.save();
     ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(img, x - w * 0.5, safeY - h * 0.5, w, h);
+    ctx.drawImage(img, x - sized.w * 0.5, safeY - sized.h * 0.5, sized.w, sized.h);
     ctx.restore();
     return true;
   }
@@ -610,11 +632,10 @@
     const isSide = String(orientation || "").toLowerCase() === "side";
     const img = state.sprites[isSide ? "chronolockShipSide" : "chronolockShipDown"];
     if (!ctx || !img || !img.complete || !(img.naturalWidth > 0)) return false;
-    const w = width || (isSide ? 92 : 76);
-    const h = height || (isSide ? 58 : 88);
+    const sized = getBoostedCraftSize(width || (isSide ? 92 : 76), height || (isSide ? 58 : 88), 60);
     ctx.save();
     ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(img, x - w * 0.5, y - h * 0.5, w, h);
+    ctx.drawImage(img, x - sized.w * 0.5, y - sized.h * 0.5, sized.w, sized.h);
     ctx.restore();
     return true;
   }
@@ -975,12 +996,78 @@
     detroitRoadState.currentLane = Math.max(0, Math.min(maxLane, detroitRoadState.currentLane));
     const goalX = getDetroitLaneX(canvas, detroitRoadState.currentLane);
     if (detroitRoadState.smoothCarX === null) detroitRoadState.smoothCarX = goalX;
-    detroitRoadState.smoothCarX += (goalX - detroitRoadState.smoothCarX) * 0.35;
+    detroitRoadState.smoothCarX += (goalX - detroitRoadState.smoothCarX) * 0.45;
     if (Math.abs(goalX - detroitRoadState.smoothCarX) < 0.75) {
       detroitRoadState.smoothCarX = goalX;
     }
     syncDetroitCarPosition(detroitRoadState.smoothCarX, detroitRoadState.currentLane);
     return detroitRoadState.smoothCarX;
+  }
+
+  function drawDetroitStreetLook(ctx, st, now) {
+    if (!ctx || !ctx.canvas) return;
+    const w = ctx.canvas.width || 360;
+    const h = ctx.canvas.height || 260;
+    const lap = (st && st.lapNumber) || 1;
+    const isNeonLap = lap >= CAMPAIGN_DEPTH.detroit.neonShiftLap;
+    const roadLeft = Math.max(20, Math.floor(w * 0.08));
+    const roadRight = Math.min(w - 20, Math.ceil(w * 0.92));
+    const roadW = Math.max(120, roadRight - roadLeft);
+
+    ctx.save();
+
+    // Rich dark asphalt base with subtle depth vignette
+    const roadGrad = ctx.createLinearGradient(0, 0, 0, h);
+    roadGrad.addColorStop(0, "#0b1120");
+    roadGrad.addColorStop(0.5, "#151f32");
+    roadGrad.addColorStop(1, "#0d1526");
+    ctx.fillStyle = roadGrad;
+    ctx.fillRect(roadLeft, 0, roadW, h);
+
+    // Subtle grid lines across the roadway for crisp contrast
+    ctx.strokeStyle = isNeonLap ? "rgba(250, 204, 21, 0.08)" : "rgba(56, 189, 248, 0.07)";
+    ctx.lineWidth = 1;
+    const gridSpacing = 28;
+    const scrollOffset = (now * 0.14) % gridSpacing;
+    for (let gy = scrollOffset; gy < h; gy += gridSpacing) {
+      ctx.beginPath();
+      ctx.moveTo(roadLeft + 4, gy);
+      ctx.lineTo(roadRight - 4, gy);
+      ctx.stroke();
+    }
+
+    // Crisp left & right shoulder curbs
+    const curbColor = isNeonLap ? "rgba(250, 204, 21, 0.72)" : "rgba(56, 189, 248, 0.72)";
+    ctx.strokeStyle = curbColor;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(roadLeft, 0);
+    ctx.lineTo(roadLeft, h);
+    ctx.moveTo(roadRight, 0);
+    ctx.lineTo(roadRight, h);
+    ctx.stroke();
+
+    // Two lane dividers separating the 3 Woodward lanes with animated motion dashes
+    const laneCount = getDetroitLaneCount();
+    const dashLen = 18;
+    const gapLen = 16;
+    const period = dashLen + gapLen;
+    const dashShift = (now * 0.24) % period;
+
+    for (let i = 1; i < laneCount; i++) {
+      const dividerX = roadLeft + (roadW / laneCount) * i;
+      ctx.strokeStyle = isNeonLap ? "rgba(253, 224, 71, 0.65)" : "rgba(226, 232, 240, 0.55)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([dashLen, gapLen]);
+      ctx.lineDashOffset = -dashShift;
+      ctx.beginPath();
+      ctx.moveTo(dividerX, 0);
+      ctx.lineTo(dividerX, h);
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+
+    ctx.restore();
   }
 
   function stepDetroitMilesAndMilestones(now) {
@@ -1175,7 +1262,7 @@
         vy: Math.sin(ang) * spd - 1.4,
         life: 1,
         decay: 0.032 + Math.random() * 0.035,
-        size: 2 + Math.random() * 3.2,
+        size: 2.5 + Math.random() * 3.5,
         color: colors[i % colors.length]
       });
     }
@@ -1273,7 +1360,7 @@
     const bankPx = (window.RFLCampaigns && window.RFLCampaigns.state && typeof window.RFLCampaigns.state.fleetBankOffsetPx === "number")
       ? window.RFLCampaigns.state.fleetBankOffsetPx
       : 0;
-    const fallbackX = Math.max(32, Math.min(canvasW - 32, canvasW * 0.5 + bankPx));
+    const fallbackX = Math.max(36, Math.min(canvasW - 36, canvasW * 0.5 + bankPx));
     const fallbackY = getDefaultCraftY(state.activeSector || "fleet", canvasH);
 
     if (Array.isArray(fleetShips) && fleetShips.length > 0) {
@@ -1283,14 +1370,14 @@
       if (valid.length > 0) {
         const sorted = valid.slice().sort(function (a, b) { return a.x - b.x; });
         const mid = sorted[Math.floor(sorted.length / 2)];
-        return { x: mid.x, y: clampSafeCraftY(canvasH, mid.y, 42), ships: sorted };
+        return { x: mid.x, y: clampSafeCraftY(canvasH, mid.y, 56), ships: sorted };
       }
     }
 
     if (state.lastKnownShips && state.lastKnownShips.length > 0) {
       const sorted = state.lastKnownShips.slice().sort(function (a, b) { return a.x - b.x; });
       const mid = sorted[Math.floor(sorted.length / 2)];
-      return { x: mid.x, y: clampSafeCraftY(canvasH, mid.y, 42), ships: sorted };
+      return { x: mid.x, y: clampSafeCraftY(canvasH, mid.y, 56), ships: sorted };
     }
 
     return {
@@ -1302,14 +1389,15 @@
 
   function drawRotatedSpaceSprite(ctx, img, x, y, w, h, vy, isSideScroll) {
     if (!ctx || !img) return;
-    const safeY = clampSafeCraftY((ctx.canvas && ctx.canvas.height) || 260, y + h * 0.5, h) - h * 0.5;
+    const sized = getBoostedCraftSize(w, h, 54);
+    const safeY = clampSafeCraftY((ctx.canvas && ctx.canvas.height) || 260, y + sized.h * 0.5, sized.h) - sized.h * 0.5;
     ctx.save();
-    ctx.translate(x + w * 0.5, safeY + h * 0.5);
+    ctx.translate(x + sized.w * 0.5, safeY + sized.h * 0.5);
     if (isSideScroll) {
       const tilt = Math.max(-0.24, Math.min(0.24, (vy || 0) * 0.04));
       ctx.rotate(Math.PI / 2 + tilt);
     }
-    ctx.drawImage(img, -w * 0.5, -h * 0.5, w, h);
+    ctx.drawImage(img, -sized.w * 0.5, -sized.h * 0.5, sized.w, sized.h);
     ctx.restore();
   }
 
@@ -1522,7 +1610,7 @@
     const canvasH = (ctx.canvas && ctx.canvas.height) || 260;
     const anchor = resolveMiddleShipAnchor(null, canvasW, canvasH);
     const originX = secId === "detroit" && detroitRoadState.smoothCarX !== null ? detroitRoadState.smoothCarX : anchor.x;
-    const originY = clampSafeCraftY(canvasH, anchor.y - 14, 24);
+    const originY = clampSafeCraftY(canvasH, anchor.y - 16, 28);
     const streamCount = overdrive ? Math.max(stage.streams, 3) : stage.streams;
     const spread = overdrive ? Math.max(stage.spread, 28) : stage.spread;
     const travel = (now % stage.fireRateMs) / stage.fireRateMs;
@@ -1560,6 +1648,7 @@
     const carX = sec === "detroit" ? updateDetroitLaneGlide(ctx.canvas) : null;
     const carY = getDefaultCraftY(sec, h);
     const craftCount = getActiveCraftCountForSector(sec);
+    const boostedSize = getBoostedCraftSize(44, 44, 56);
 
     window.RFLCampaigns.updateAndRender(ctx, {
       sector: o.sector || sec,
@@ -1571,8 +1660,9 @@
       craftCount: craftCount,
       assistActive: craftCount > 1,
       trinitySurgeActive: sec === "fleet" && Boolean(st.solarWipeoutActive && Date.now() < st.trinitySolarUntil),
-      safeBottomY: h - 24,
-      playerRect: o.playerRect || (typeof carX === "number" ? { x: carX - 20, y: carY - 20, w: 40, h: 40 } : null),
+      safeBottomY: h - 22,
+      spriteScale: CRAFT_SCALE_BOOST,
+      playerRect: o.playerRect || (typeof carX === "number" ? { x: carX - boostedSize.w * 0.5, y: carY - boostedSize.h * 0.5, w: boostedSize.w, h: boostedSize.h } : null),
       shipPositions: o.shipPositions || state.lastKnownShips || null
     });
   }
@@ -1586,6 +1676,7 @@
 
     const now = Date.now();
     const activeSec = state.activeSector || "detroit";
+    const detroitSt = getSectorState("detroit");
     const fleetSt = getSectorState("fleet");
 
     if (activeSec === "detroit") {
@@ -1593,6 +1684,7 @@
       stepDetroitMilesAndMilestones(now);
       updateDetroitLaneGlide(ctx.canvas);
       checkAndUnstickDetroitCountdown(now);
+      drawDetroitStreetLook(ctx, detroitSt, now);
     }
 
     if (activeSec === "fleet") {
@@ -1715,7 +1807,7 @@
         if (window.RFLCampaigns && window.RFLCampaigns.state) {
           window.RFLCampaigns.state.fleetBankOffsetPx = nextBank;
         }
-        const midX = Math.max(32, Math.min(w - 32, w * 0.5 + nextBank));
+        const midX = Math.max(36, Math.min(w - 36, w * 0.5 + nextBank));
         const safeY = getDefaultCraftY("fleet", h);
         state.lastKnownShips = [{ x: midX, y: safeY }];
         return res;
@@ -2084,6 +2176,7 @@
     campaigns.state.craftCount = craftCount;
     campaigns.state.assistActive = craftCount > 1;
     campaigns.state.trinitySurgeActive = trinityActive;
+    campaigns.state.spriteScale = CRAFT_SCALE_BOOST;
 
     const hostObjs = [window.gameState, window.state, window.nexusState, window.RFLState, window.game];
     for (let i = 0; i < hostObjs.length; i++) {
