@@ -1,7 +1,7 @@
 (function initRFLGameTweaks() {
   "use strict";
 
-  const TWEAKS_VERSION = "4.9.38-NO-HTML-EDIT";
+  const TWEAKS_VERSION = "4.9.39-NO-HTML-EDIT";
   const CAMPAIGNS_VERSION = "3.03";
   const SPRITE_RETRY_TAG = "?v=20261211b";
   const GAUNTLET_STORAGE_KEY = "rfl_weekend_gauntlet_v1";
@@ -380,7 +380,6 @@
     return 1;
   }
 
-  // Deduplicate host canvas draws so Games.html doesn't render extra cars, subs, pumps, or fleet ships on top of RFLCampaigns.
   function installHostDuplicateRenderGuard(canvas) {
     if (!canvas || canvas._rflHostDedupeGuarded) return;
     const ctx = canvas.getContext("2d");
@@ -392,71 +391,59 @@
     const origStroke = ctx.stroke.bind(ctx);
     const origRect = ctx.rect.bind(ctx);
     let lastRectWasRoadBox = false;
+    let lastDrawnFrameToken = -1;
+    const drawnCraftBoxes = [];
 
     function isCampaignManagedImage(img) {
       if (!img) return false;
       if (window.RFLCampaigns && window.RFLCampaigns.sprites) {
-        const vals = Object.values(window.RFLCampaigns.sprites);
-        if (vals.indexOf(img) !== -1) return true;
+        if (Object.values(window.RFLCampaigns.sprites).indexOf(img) !== -1) return true;
       }
-      const tweakVals = Object.values(state.sprites || {});
-      if (tweakVals.indexOf(img) !== -1) return true;
+      if (Object.values(state.sprites || {}).indexOf(img) !== -1) return true;
       return false;
     }
 
-    function getImgSrcLower(img) {
-      try {
-        return String((img && (img.currentSrc || img.src)) || "").toLowerCase();
-      } catch (e) {
-        return "";
+    function isDuplicateOfRecentCraft(cx, cy, dw, dh) {
+      const frameToken = Math.floor(performance.now() / 12);
+      if (frameToken !== lastDrawnFrameToken) {
+        lastDrawnFrameToken = frameToken;
+        drawnCraftBoxes.length = 0;
       }
+      const threshX = Math.max(26, dw * 0.65);
+      const threshY = Math.max(26, dh * 0.65);
+      for (let i = 0; i < drawnCraftBoxes.length; i++) {
+        const b = drawnCraftBoxes[i];
+        if (Math.abs(b.cx - cx) < threshX && Math.abs(b.cy - cy) < threshY) {
+          return true;
+        }
+      }
+      drawnCraftBoxes.push({ cx: cx, cy: cy });
+      return false;
     }
 
     ctx.drawImage = function (img) {
-      if (!isBrawlerActiveScreen() && window.RFLCampaigns && window.RFLCampaigns.state) {
-        // Always allow RFLCampaigns / RFLGameTweaks sprites through
-        if (!isCampaignManagedImage(img)) {
-          const src = getImgSrcLower(img);
-          const sec = state.activeSector;
-          const cw = canvas.width || 360;
-          const ch = canvas.height || 260;
-          const dx = arguments.length >= 5 ? Number(arguments[1]) : Number(arguments[1] || 0);
-          const dy = arguments.length >= 5 ? Number(arguments[2]) : Number(arguments[2] || 0);
-          const dw = arguments.length >= 5 ? Number(arguments[3]) : (img && img.width) || 40;
-          const dh = arguments.length >= 5 ? Number(arguments[4]) : (img && img.height) || 40;
+      if (!isBrawlerActiveScreen()) {
+        const dx = arguments.length >= 9 ? Number(arguments[5]) : Number(arguments[1] || 0);
+        const dy = arguments.length >= 9 ? Number(arguments[6]) : Number(arguments[2] || 0);
+        const dw = arguments.length >= 9 ? Number(arguments[7]) : Number(arguments[3] || (img && img.width) || 40);
+        const dh = arguments.length >= 9 ? Number(arguments[8]) : Number(arguments[4] || (img && img.height) || 40);
+        const cx = dx + dw * 0.5;
+        const cy = dy + dh * 0.5;
+        const ch = canvas.height || 260;
+        const cw = canvas.width || 360;
+        const sec = state.activeSector || detectSectorFromPageText();
 
-          const isHeroLikeAsset =
-            src.indexOf("helix") !== -1 ||
-            src.indexOf("marcus") !== -1 ||
-            src.indexOf("wakan") !== -1 ||
-            src.indexOf("amina") !== -1 ||
-            src.indexOf("vanguard") !== -1 ||
-            src.indexOf("zokito") !== -1 ||
-            src.indexOf("xochitl") !== -1 ||
-            src.indexOf("symbiote") !== -1 ||
-            src.indexOf("nenambi") !== -1 ||
-            src.indexOf("1796960817572") !== -1 ||
-            src.indexOf("1796360523044") !== -1 ||
-            src.indexOf("25749") !== -1 ||
-            src.indexOf("25773") !== -1 ||
-            src.indexOf("25776") !== -1 ||
-            src.indexOf("25777") !== -1;
+        const inPlayerCraftZone =
+          (sec === "fleet" && cy > ch * 0.36 && dw >= 20 && dh >= 20) ||
+          (sec === "wakan" && cx < cw * 0.62 && dw >= 24 && dh >= 14) ||
+          (sec === "detroit" && cy > ch * 0.36 && dw >= 24 && dh >= 24);
 
-          // Block host-drawn duplicate player cars/subs/ships when RFLCampaigns owns rendering
-          if (isHeroLikeAsset) {
-            return;
-          }
+        if (!isCampaignManagedImage(img) && window.RFLCampaigns && inPlayerCraftZone) {
+          return;
+        }
 
-          // Also block unlabelled host player craft sprites positioned in the lower player zone
-          if (sec === "fleet" && dy > ch * 0.48 && dw >= 24 && dh >= 24) {
-            return;
-          }
-          if (sec === "wakan" && dx < cw * 0.44 && dw >= 32 && dh >= 16) {
-            return;
-          }
-          if (sec === "detroit" && dy > ch * 0.46 && dw >= 28 && dh >= 34) {
-            return;
-          }
+        if (inPlayerCraftZone && isDuplicateOfRecentCraft(cx, cy, dw, dh)) {
+          return;
         }
       }
       return origDrawImage.apply(ctx, arguments);
@@ -493,7 +480,6 @@
         ) {
           return;
         }
-        // Suppress host duplicate red/teal pump boxes along bottom of Wakan Trench
         if (state.activeSector === "wakan" && y > (canvas.height || 260) * 0.72 && Math.abs(w) >= 18 && Math.abs(h) >= 14) {
           return;
         }
@@ -513,7 +499,6 @@
         ) {
           return;
         }
-        // Suppress host duplicate pump blocks along bottom of Wakan Trench
         if (state.activeSector === "wakan" && y > (canvas.height || 260) * 0.72 && Math.abs(w) >= 18 && Math.abs(h) >= 14) {
           return;
         }
