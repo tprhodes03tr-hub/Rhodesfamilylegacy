@@ -1,14 +1,14 @@
 /**
- * rfl-vanguard-campaigns.js (v2.98 - Wakan Living Seabed, Reefs & Jellyfish +
- * Marcus '313 Corridor Depth & Sightlines + Star Fleet Combat Spacing +
- * Wired Repo Sprite 1796960817572.png & Unified Tier 1/2 Merit Craft Upgrades)
+ * rfl-vanguard-campaigns.js (v2.99 - Single Assist Wingman/Sub Focus +
+ * Bottom Clearance for Full Craft/Thruster View + Wakan Living Seabed &
+ * Jellyfish + Marcus '313 Corridor Depth + Star Fleet Spacing)
  */
 (function () {
   'use strict';
 
-  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '2.98') return;
+  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '2.99') return;
   window.RFLCampaignsLoaded = true;
-  window.RFLCampaignsVersion = '2.98';
+  window.RFLCampaignsVersion = '2.99';
 
   const REPO_PAGES_BASE = 'https://tprhodes03tr-hub.github.io/Rhodesfamilylegacy/';
   const CYCLE_UNLOCK_KEY = 'rfl_313_cycle_unlock_v1';
@@ -38,7 +38,7 @@
     { xRatio: 0.18, yRatio: 0.24, r: 9, phase: 0.4, color: 'rgba(56, 189, 248, 0.34)' },
     { xRatio: 0.48, yRatio: 0.34, r: 7, phase: 1.7, color: 'rgba(192, 132, 252, 0.30)' },
     { xRatio: 0.76, yRatio: 0.22, r: 10, phase: 3.1, color: 'rgba(45, 212, 191, 0.32)' },
-    { xRatio: 0.62, yRatio: 0.58, r: 6.5, phase: 4.5, color: 'rgba(56, 189, 248, 0.24)' }
+    { xRatio: 0.62, yRatio: 0.56, r: 6.5, phase: 4.5, color: 'rgba(56, 189, 248, 0.24)' }
   ];
 
   const CRAFT_CATALOG = {
@@ -252,8 +252,8 @@
       totalCycles: 5,
       playerShipW: 68,
       playerShipH: 78,
-      wingShipW: 50,
-      wingShipH: 58,
+      wingShipW: 52,
+      wingShipH: 60,
       triangleVanguardW: 78,
       triangleVanguardH: 74,
       triangleVanguardHp: 520,
@@ -895,7 +895,7 @@
     }
     triggerScreenJuice(140, 3.2, 'rgba(56, 189, 248, 0.18)', 110);
     const cx = state.currentCarX || 180;
-    const cy = state.currentCarY || 220;
+    const cy = state.currentCarY || 200;
     for (let i = 0; i < 8; i++) {
       state.sparks.push({
         x: cx + (i % 2 === 0 ? -14 : 14),
@@ -924,7 +924,7 @@
 
     state.cycleScoutActive = true;
     state.cycleScoutX = state.currentCarX || 180;
-    state.cycleScoutY = (state.currentCarY || 220) - 24;
+    state.cycleScoutY = (state.currentCarY || 200) - 24;
     state.cycleScoutVy = -4.6;
     state.cycleScoutHits = 0;
     announceWalkieDispatch("Marcus Prime (313): 'Helix Cycle scouting ahead—clearing the lane and scanning threats!'");
@@ -945,7 +945,7 @@
     state.wakanFlares -= 1;
     refreshMeritDockBar();
     const fx = (state.currentCarX || 90) - 18;
-    const fy = (state.currentCarY || 170) + 12;
+    const fy = (state.currentCarY || 160) + 12;
     state.wakanDecoyFlares.push({
       x: fx,
       y: fy,
@@ -987,13 +987,13 @@
         announceWalkieDispatch("Wakan (Trench): 'Emergency Aid Sub locked on—stabilizing hull & lifting out of crush depth!'");
         addPopup(120, 110, '🚨 EMERGENCY SUB TOW & REPAIR!', '#f43f5e');
       } else {
-        announceWalkieDispatch("Wakan (Trench): 'Aid Sub flanking in—cracking rig shields & laying depth fire!'");
+        announceWalkieDispatch("Wakan (Trench): 'Single Aid Sub flanking in—cracking rig shields & laying depth fire!'");
         addPopup(120, 110, '⚡ AID SUB ASSIST INBOUND!', '#38bdf8');
       }
     } else {
       triggerScreenJuice(150, 3.2, 'rgba(56, 189, 248, 0.18)', 110);
-      announceWalkieDispatch("Starfleet: '2-Ship Wingmen warping onto your flanks—crossfire online!'");
-      addPopup(180, 150, '⚡ 3-SHIP SURGE WINGMEN WARPED IN!', '#fde047');
+      announceWalkieDispatch("Starfleet: 'Single Wingman warping onto your flank—crossfire online!'");
+      addPopup(180, 150, '⚡ ASSIST WINGMAN WARPED IN!', '#fde047');
     }
     return true;
   }
@@ -1054,7 +1054,7 @@
     state.lastFleetBossAttackAt = now - 700;
     triggerScreenJuice(240, 5.5, 'rgba(125, 211, 252, 0.28)', 160);
     playSynthFx('domeAbsorb');
-    addPopup(w * 0.50, h * 0.36, '⏳ TIME WARP ENGAGED -> ' + state.fleetActiveBoss.name + '!', '#fde047');
+    addPopup(w * 0.50, h * 0.34, '⏳ TIME WARP ENGAGED -> ' + state.fleetActiveBoss.name + '!', '#fde047');
     announceWalkieDispatch(state.fleetActiveBoss.banter);
   }
 
@@ -1070,7 +1070,7 @@
       playSynthFx('missileBoom');
       awardPoints(360, 18);
       addPopup(tx, ty - 38, '💥 TRIANGLE VANGUARD DOWN +360!', '#fde047');
-      triggerFleetTimeWarpToFlagship(now, 360, 320);
+      triggerFleetTimeWarpToFlagship(now, 360, 340);
     }
   }
 
@@ -1094,7 +1094,7 @@
     const now = Date.now();
     state.domeUntil = Math.max(state.domeUntil, now + (typeof durationMs === 'number' ? durationMs : 5000));
     const anchorX = state.currentCarX || 180;
-    const anchorY = state.currentCarY || 220;
+    const anchorY = state.currentCarY || 200;
 
     let absorbed = 0;
     for (let i = state.enemyProjectiles.length - 1; i >= 0; i--) {
@@ -1182,7 +1182,7 @@
     const ch = h || 340;
     const now = Date.now();
     const x1 = typeof px === 'number' ? px : (state.currentCarX || cw * 0.5);
-    const y1 = typeof py === 'number' ? py : (state.currentCarY || ch * 0.72);
+    const y1 = typeof py === 'number' ? py : (state.currentCarY || ch * 0.64);
     const isOvercharged = now < state.domeOverchargeUntil || state.domeOverchargeStacks > 0;
     const craft = getActiveCraftSpec(state.activeSector);
     const dmgScale = craft.dmgMult || 1.0;
@@ -1255,7 +1255,7 @@
       }
     } else if (state.activeSector === 'wakan') {
       const subX = state.currentCarX || cw * 0.24;
-      const subY = state.currentCarY || ch * 0.48;
+      const subY = state.currentCarY || ch * 0.46;
       const purpleBoost = now < state.wakanPurpleTorpedoUntil || isOvercharged || craft.tier === 2;
 
       for (let wt = state.wakanIncomingTorpedoes.length - 1; wt >= 0; wt--) {
@@ -1412,7 +1412,7 @@
         pool.push({
           kind: kind,
           x: width * (0.42 + Math.random() * 0.48),
-          y: height * (0.16 + Math.random() * 0.48),
+          y: height * (0.16 + Math.random() * 0.46),
           vx: -1.35,
           vy: Math.sin(now * 0.003 + pool.length) * 0.55,
           r: 7.5
@@ -1734,17 +1734,15 @@
     if (now >= state.assistUntil) return;
 
     if (sectorKey === 'fleet') {
-      const spreadX = Math.max(64, Math.min(108, width * 0.24));
-      const leftX = Math.max(30, anchorX - spreadX);
-      const rightX = Math.min(width - 30, anchorX + spreadX);
-      const wingY = Math.min(height - 44, anchorY + 10);
+      // Single assist ship on starboard wing so player ship + 1 assist ship stay distinct
+      const wingX = Math.min(width - 34, anchorX + Math.max(66, width * 0.20));
+      const wingY = Math.min(height - 72, anchorY - 4);
 
       if (now - state.lastAssistVolleyAt > 950) {
         state.lastAssistVolleyAt = now;
         const targetX = width * 0.50;
         const targetY = height * 0.19;
-        state.beams.push({ x1: leftX, y1: wingY - 22, x2: targetX - 18, y2: targetY, color: '#38bdf8', width: 2.4, life: 1 });
-        state.beams.push({ x1: rightX, y1: wingY - 22, x2: targetX + 18, y2: targetY, color: '#fde047', width: 2.4, life: 1 });
+        state.beams.push({ x1: wingX, y1: wingY - 22, x2: targetX + 12, y2: targetY, color: '#38bdf8', width: 2.4, life: 1 });
 
         if (state.fleetStage === 'triangle_vanguard' && !state.fleetTriangleDefeated) {
           applyFleetTriangleDamage(75, targetX, targetY, now);
@@ -1753,13 +1751,12 @@
         }
       }
 
-      drawVehicleSprite(ctx, leftX, wingY, CONFIG.fleet.wingShipW, CONFIG.fleet.wingShipH, state.sprites.vanguardStarship, false);
-      drawVehicleSprite(ctx, rightX, wingY, CONFIG.fleet.wingShipW, CONFIG.fleet.wingShipH, state.sprites.vanguardStarship, false);
+      drawVehicleSprite(ctx, wingX, wingY, CONFIG.fleet.wingShipW, CONFIG.fleet.wingShipH, state.sprites.vanguardStarship, false);
       return;
     }
 
-    const wingX = Math.min(width - 34, anchorX + 54);
-    const wingY = sectorKey === 'wakan' ? Math.max(46, anchorY - 42) : Math.max(54, anchorY - 18);
+    const wingX = Math.min(width - 38, anchorX + 56);
+    const wingY = sectorKey === 'wakan' ? Math.max(50, Math.min(height - 84, anchorY - 38)) : Math.max(54, Math.min(height - 80, anchorY - 16));
 
     if (now - state.lastAssistVolleyAt > 950) {
       state.lastAssistVolleyAt = now;
@@ -1796,8 +1793,8 @@
     }
 
     const spr = sectorKey === 'detroit' ? state.sprites.zokitoAssist : state.sprites.wakanSub;
-    const w = sectorKey === 'wakan' ? 68 : 48;
-    const h = sectorKey === 'wakan' ? 30 : 54;
+    const w = sectorKey === 'wakan' ? 66 : 48;
+    const h = sectorKey === 'wakan' ? 28 : 54;
     drawVehicleSprite(ctx, wingX, wingY, w, h, spr, false);
   }
 
@@ -1888,7 +1885,7 @@
           targetX: width * 0.25,
           targetY: anchorY - 4,
           x: width * 0.24,
-          y: height - 34,
+          y: height - 56,
           vx: 0,
           vy: -2.2,
           hp: 2,
@@ -1900,7 +1897,7 @@
           targetX: width * 0.75,
           targetY: anchorY - 4,
           x: width * 0.76,
-          y: height - 34,
+          y: height - 56,
           vx: 0,
           vy: -2.2,
           hp: 2,
@@ -1921,7 +1918,7 @@
         state.droids.push({
           role: 'pursuitCar',
           x: width * colRatio,
-          y: height - 36,
+          y: height - 58,
           vx: 0,
           vy: -1.15,
           hp: 2,
@@ -1932,7 +1929,7 @@
         state.monsterTrucks.push({
           role: 'pursuitTruck',
           x: width * colRatio,
-          y: height - 36,
+          y: height - 58,
           vx: 0,
           vy: -0.95,
           hp: 3,
@@ -2250,12 +2247,12 @@
       ctx.font = '900 10px system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.fillStyle = '#fb923c';
-      ctx.fillText('⚡ OVERCHARGE x' + Math.max(1, state.domeOverchargeStacks), anchorX, anchorY + 54);
+      ctx.fillText('⚡ OVERCHARGE x' + Math.max(1, state.domeOverchargeStacks), anchorX, anchorY + 52);
     } else if (isTurbo) {
       ctx.font = '900 10px system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.fillStyle = '#38bdf8';
-      ctx.fillText('🔥 TURBO SURGE', anchorX, anchorY + 54);
+      ctx.fillText('🔥 TURBO SURGE', anchorX, anchorY + 52);
     }
     ctx.restore();
   }
@@ -2268,7 +2265,7 @@
     state.perspective = 'top-down';
 
     const isTurbo = now < state.turboUntil;
-    const targetSurge = isTurbo ? -22 : 0;
+    const targetSurge = isTurbo ? -20 : 0;
     state.turboSurgePx += (targetSurge - state.turboSurgePx) * 0.16;
 
     const baseX = (playerRect && typeof playerRect.x === 'number')
@@ -2276,9 +2273,9 @@
       : (state.currentCarX || width * 0.5);
     const rawY = (playerRect && typeof playerRect.y === 'number')
       ? playerRect.y + (playerRect.h || 36) * 0.5
-      : (height * 0.68);
+      : (height * 0.62);
     const minY = Math.max(96, height * 0.28);
-    const maxY = Math.max(minY + 40, height * 0.74);
+    const maxY = Math.max(minY + 40, height * 0.64);
     const anchorX = Math.max(36, Math.min(width - 36, baseX));
     const anchorY = Math.max(minY, Math.min(maxY, rawY + state.turboSurgePx));
     state.currentCarX = anchorX;
@@ -2307,7 +2304,6 @@
     const floorTop = height - 26;
     ctx.save();
 
-    // Seabed floor & thermal ridge
     const floorGrad = ctx.createLinearGradient(0, floorTop - 6, 0, height);
     floorGrad.addColorStop(0, 'rgba(13, 148, 136, 0.24)');
     floorGrad.addColorStop(1, 'rgba(6, 24, 38, 0.72)');
@@ -2322,7 +2318,6 @@
     ctx.closePath();
     ctx.fill();
 
-    // Reef mounds & coral tips along the floor
     const reefSpots = [0.12, 0.24, 0.38, 0.56, 0.72, 0.88];
     const reefColors = ['#2dd4bf', '#f59e0b', '#38bdf8', '#c084fc', '#4ade80', '#f472b6'];
     reefSpots.forEach(function (ratio, idx) {
@@ -2343,7 +2338,6 @@
       ctx.stroke();
     });
 
-    // Floating bioluminescent jellyfish
     WAKAN_JELLYFISH.forEach(function (jf) {
       const driftX = ((jf.xRatio * width + Math.sin(now * 0.0008 + jf.phase) * 18) % Math.max(80, width));
       const driftY = jf.yRatio * (height - 54) + Math.cos(now * 0.0014 + jf.phase) * 7;
@@ -2688,7 +2682,7 @@
     const craft = getActiveCraftSpec('wakan');
     const resist = craft.pressureResist || 1.0;
 
-    const depthRatio = Math.max(0.15, Math.min(1.0, subY / Math.max(120, height - 48)));
+    const depthRatio = Math.max(0.15, Math.min(1.0, subY / Math.max(120, height - 62)));
     state.wakanDepthMeters = Math.round(depthRatio * CONFIG.wakan.maxDepthMeters);
 
     if (now - state.lastPressureTickAt > 240) {
@@ -2824,9 +2818,9 @@
     const subH = craft.h || CONFIG.wakan.playerSubH;
 
     const rawSubX = (playerRect && typeof playerRect.x === 'number') ? playerRect.x + (playerRect.w || 36) * 0.5 : width * 0.24;
-    const rawSubY = (playerRect && typeof playerRect.y === 'number') ? playerRect.y + (playerRect.h || 36) * 0.5 : height * 0.48;
+    const rawSubY = (playerRect && typeof playerRect.y === 'number') ? playerRect.y + (playerRect.h || 36) * 0.5 : height * 0.44;
     const minSubY = Math.max(58, height * 0.20);
-    const maxSubY = Math.max(minSubY + 36, height - 62);
+    const maxSubY = Math.max(minSubY + 36, height - 76);
     const subX = Math.max(subW * 0.55, Math.min(width * 0.52, rawSubX));
     const subY = Math.max(minSubY, Math.min(maxSubY, rawSubY));
     state.currentCarX = subX;
@@ -2924,7 +2918,7 @@
         pod.x += pod.vx;
         pod.y += pod.vy;
         if (pod.x < 28 || pod.x > w - 28) pod.vx *= -1;
-        if (pod.y > h * 0.56) pod.y = 38;
+        if (pod.y > h * 0.52) pod.y = 38;
 
         if (Math.hypot(pod.x - originX, pod.y - originY) < 42) {
           state.fleetSosPods.splice(p, 1);
@@ -3032,7 +3026,7 @@
         dr.x += dr.vx;
         dr.y += dr.vy;
         if (dr.x < 24 || dr.x > w - 24) dr.vx *= -1;
-        if (dr.y > h * 0.48) dr.y = 38;
+        if (dr.y > h * 0.45) dr.y = 38;
 
         ctx.save();
         ctx.translate(dr.x, dr.y);
@@ -3171,7 +3165,7 @@
     });
 
     const bx = bossObj ? bossObj.x : w * 0.50 + Math.sin(now * 0.0016) * (w * 0.16);
-    const by = bossObj ? Math.min(h * 0.25, bossObj.y) : h * 0.19 + Math.sin(now * 0.003) * 3;
+    const by = bossObj ? Math.min(h * 0.23, bossObj.y) : h * 0.19 + Math.sin(now * 0.003) * 3;
     const bw = CONFIG.fleet.chronoLockW;
     const bh = CONFIG.fleet.chronoLockH;
 
@@ -3229,8 +3223,8 @@
 
     const midShip = Array.isArray(shipPositions) && shipPositions.length >= 2 ? shipPositions[1] : null;
     const originX = Math.max(36, Math.min(w - 36, (midShip && typeof midShip.x === 'number' ? midShip.x : (w * 0.50 + state.fleetBankOffsetPx))));
-    const rawOriginY = (midShip && typeof midShip.y === 'number' ? midShip.y - 8 : h * 0.78);
-    const originY = Math.max(h * 0.58, Math.min(h - 46, rawOriginY));
+    const rawOriginY = (midShip && typeof midShip.y === 'number' ? midShip.y - 16 : h * 0.72);
+    const originY = Math.max(h * 0.56, Math.min(h - 68, rawOriginY));
     state.currentCarX = originX;
     state.currentCarY = originY;
 
@@ -3355,7 +3349,7 @@
   bindCampaignControlsOnce();
 
   window.RFLCampaigns = {
-    version: '2.98',
+    version: '2.99',
     config: CONFIG,
     craftCatalog: CRAFT_CATALOG,
     state,
