@@ -1,34 +1,161 @@
 /**
- * rfl-vanguard-campaigns.js (v2.95 - Detroit '313 Juice & Punch Pass +
- * Top-Down Space Fleet 3-Stage Cycle: SOS Rescue & Asteroids -> Droids &
- * Chrono Relay -> Beatable Triangle Chrono Lock Vanguard -> Time Warp Flagship,
- * 1-Ship Start with 2-Ship Surge/Assist Wingmen & Taller Fleet Playfield)
+ * rfl-vanguard-campaigns.js (v2.96 - Unified Tier 1 / Tier 2 Merit-Point Craft
+ * Upgrades & Swaps across Detroit '313 [Car / Cycle / War-Hemi Slot], Wakan Trench,
+ * & Star Fleet + Full Wakan Deep-Trench Pressure, 4-Orb System, 4-Layer Torpedo
+ * Counter-Play, 3-Stage Rig/Ambush Buildup & Hull-Buckling Klaxon/Strobe/Shake)
  */
 (function () {
   'use strict';
 
-  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '2.95') return;
+  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '2.96') return;
   window.RFLCampaignsLoaded = true;
-  window.RFLCampaignsVersion = '2.95';
+  window.RFLCampaignsVersion = '2.96';
 
   const REPO_PAGES_BASE = 'https://tprhodes03tr-hub.github.io/Rhodesfamilylegacy/';
   const CYCLE_UNLOCK_KEY = 'rfl_313_cycle_unlock_v1';
   const CYCLE_POINTS_KEY = 'rfl_313_campaign_pts_v1';
+  const MERIT_UPGRADES_KEY = 'rfl_merit_craft_upgrades_v1';
 
   const UPLOADED_DETROIT_FILES = {
     pursuitCar: 'Screenshot_20261210_125859_Chrome.png',
     pursuitTruck: 'Screenshot_20261209_224635_Chrome.png',
-    arboralTank: '1796936787369.png'
+    arboralTank: '1796936787369.png',
+    warHemiSlot: 'marcus-prime-313-hemi-helix.png'
   };
 
   const UPLOADED_WAKAN_FILES = {
     chronolockSub: 'Screenshot_20261209_145128_Google(2)(1).png',
-    dreadHarmonicSub: 'Screenshot_20261209_145128_Google(3)(1).png'
+    dreadHarmonicSub: 'Screenshot_20261209_145128_Google(3)(1).png',
+    tier2SubSlot: 'wakan-sub-tier2-helix.png'
   };
 
   const UPLOADED_FLEET_FILES = {
     chronolockShip: 'Screenshot_20261209_145148_Google(3)(1).png',
-    dreadHarmonicShip: 'Screenshot_20261209_145148_Google(2)(1).png'
+    dreadHarmonicShip: 'Screenshot_20261209_145148_Google(2)(1).png',
+    tier2ShipSlot: 'vanguard-starship-tier2-helix.png'
+  };
+
+  const CRAFT_CATALOG = {
+    detroit: [
+      {
+        tier: 0,
+        id: 'car',
+        label: 'HELIX CAR',
+        cost: 0,
+        spriteKey: 'marcusCarHelix',
+        w: 64,
+        h: 92,
+        dmgMult: 1.0,
+        speedMult: 1.0,
+        ramArmor: false,
+        desc: 'Balanced Woodward Interceptor'
+      },
+      {
+        tier: 1,
+        id: 'cycle',
+        label: 'T1: VOLT CYCLE',
+        cost: 3000,
+        spriteKey: 'marcusCycleHelix',
+        w: 58,
+        h: 82,
+        dmgMult: 1.25,
+        speedMult: 1.32,
+        ramArmor: false,
+        desc: 'High-Speed Lane Weaver & Scout'
+      },
+      {
+        tier: 2,
+        id: 'hemi',
+        label: 'T2: WAR-HEMI SUV',
+        cost: 6500,
+        spriteKey: 'marcusHemiHelix',
+        w: 76,
+        h: 102,
+        dmgMult: 1.65,
+        speedMult: 1.15,
+        ramArmor: true,
+        desc: 'Armored 313 Hemi Jeep • Ram & Missile Spread'
+      }
+    ],
+    wakan: [
+      {
+        tier: 0,
+        id: 'sub_base',
+        label: 'WAKAN SUB',
+        cost: 0,
+        spriteKey: 'wakanSub',
+        w: 106,
+        h: 48,
+        dmgMult: 1.0,
+        pressureResist: 1.0,
+        maxFlares: 3,
+        desc: 'Standard Vanguard Trench Sub'
+      },
+      {
+        tier: 1,
+        id: 'sub_t1',
+        label: 'T1: RECON HULL',
+        cost: 3000,
+        spriteKey: 'wakanSub',
+        w: 112,
+        h: 50,
+        dmgMult: 1.3,
+        pressureResist: 0.72,
+        maxFlares: 5,
+        desc: 'Reinforced Pressure Hull & +2 Flares'
+      },
+      {
+        tier: 2,
+        id: 'sub_t2',
+        label: 'T2: ABYSSAL FLAGSUB',
+        cost: 6500,
+        spriteKey: 'wakanSubTier2',
+        w: 122,
+        h: 54,
+        dmgMult: 1.75,
+        pressureResist: 0.52,
+        maxFlares: 6,
+        desc: 'Heavy Twin-Salvo Vanguard Sub'
+      }
+    ],
+    fleet: [
+      {
+        tier: 0,
+        id: 'ship_base',
+        label: 'VANGUARD SHIP',
+        cost: 0,
+        spriteKey: 'vanguardStarship',
+        w: 72,
+        h: 84,
+        dmgMult: 1.0,
+        bankSpeed: 26,
+        desc: 'Standard Starfleet Interceptor'
+      },
+      {
+        tier: 1,
+        id: 'ship_t1',
+        label: 'T1: TWIN STRIKER',
+        cost: 3000,
+        spriteKey: 'vanguardStarship',
+        w: 76,
+        h: 88,
+        dmgMult: 1.35,
+        bankSpeed: 34,
+        desc: 'Twin-Cannon Thruster Refit'
+      },
+      {
+        tier: 2,
+        id: 'ship_t2',
+        label: 'T2: SOVEREIGN WING',
+        cost: 6500,
+        spriteKey: 'vanguardStarshipTier2',
+        w: 84,
+        h: 94,
+        dmgMult: 1.75,
+        bankSpeed: 38,
+        desc: 'Triple-Beam Vanguard Flagship'
+      }
+    ]
   };
 
   const WAKAN_BOSS_ROSTER = [
@@ -39,8 +166,8 @@
       spriteKey: 'chronolockSub',
       fallbackKey: 'wakanSub',
       trim: '#f59e0b',
-      maxHp: 1200,
-      banter: "Wakan (Trench): 'THREAT: CHRONOLOCK — Drill sub firing electric pulses & beams!'"
+      maxHp: 1350,
+      banter: "Wakan (Trench): 'THREAT: CHRONOLOCK — Heavy drill sub locking torpedoes & electric beams!'"
     },
     {
       id: 'dread_harmonic_sub',
@@ -49,8 +176,18 @@
       spriteKey: 'dreadHarmonicSub',
       fallbackKey: 'wakanSub',
       trim: '#c084fc',
-      maxHp: 1250,
-      banter: "Wakan (Trench): 'THREAT: DREAD HARMONIC — Sonic sub locking electric beams!'"
+      maxHp: 1450,
+      banter: "Wakan (Trench): 'THREAT: DREAD HARMONIC — Sonic abyssal sub launching homing warheads!'"
+    },
+    {
+      id: 'magna_weaver_sub',
+      threatLabel: 'THREAT: MAGNA WEAVER (GNAWBITE)',
+      name: 'MAGNA WEAVER',
+      spriteKey: 'chronolockSub',
+      fallbackKey: 'wakanSub',
+      trim: '#f43f5e',
+      maxHp: 1550,
+      banter: "Wakan (Trench): 'THREAT: MAGNA WEAVER — Gnawbite submersible surfacing from the abyss!'"
     }
   ];
 
@@ -97,10 +234,13 @@
       maxDepthMeters: 5000,
       playerSubW: 106,
       playerSubH: 48,
-      droidW: 34,
+      droidW: 36,
       droidH: 18,
       bossSubW: 224,
-      bossSubH: 104
+      bossSubH: 104,
+      outerRigsCount: 3,
+      deepRigsCount: 2,
+      ambushDroidsRequired: 4
     },
     fleet: {
       totalCycles: 5,
@@ -120,19 +260,38 @@
   };
 
   function loadSavedProgress() {
+    let pts = 0;
+    let cycleUnlocked = false;
+    let upgrades = {
+      detroit: { maxTier: 0, activeTier: 0 },
+      wakan: { maxTier: 0, activeTier: 0 },
+      fleet: { maxTier: 0, activeTier: 0 }
+    };
     try {
-      const pts = Number(localStorage.getItem(CYCLE_POINTS_KEY) || 0);
-      const unlocked = localStorage.getItem(CYCLE_UNLOCK_KEY) === '1' || pts >= CONFIG.detroit.cycleUnlockPoints;
-      return { pts: Math.max(0, pts), unlocked: unlocked };
-    } catch (_) {
-      return { pts: 0, unlocked: false };
-    }
+      pts = Math.max(0, Number(localStorage.getItem(CYCLE_POINTS_KEY) || 0));
+      cycleUnlocked = localStorage.getItem(CYCLE_UNLOCK_KEY) === '1' || pts >= CONFIG.detroit.cycleUnlockPoints;
+      const raw = localStorage.getItem(MERIT_UPGRADES_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        ['detroit', 'wakan', 'fleet'].forEach(function (sec) {
+          if (parsed && parsed[sec]) {
+            upgrades[sec].maxTier = Math.max(0, Math.min(2, Number(parsed[sec].maxTier || 0)));
+            upgrades[sec].activeTier = Math.max(0, Math.min(upgrades[sec].maxTier, Number(parsed[sec].activeTier || 0)));
+          }
+        });
+      }
+      if (cycleUnlocked && upgrades.detroit.maxTier < 1) {
+        upgrades.detroit.maxTier = 1;
+      }
+    } catch (_) {}
+    return { pts: pts, unlocked: cycleUnlocked, upgrades: upgrades };
   }
 
-  function saveProgress(pts, unlocked) {
+  function saveProgress(pts, unlocked, upgrades) {
     try {
       localStorage.setItem(CYCLE_POINTS_KEY, String(Math.max(0, Math.round(pts))));
       if (unlocked) localStorage.setItem(CYCLE_UNLOCK_KEY, '1');
+      if (upgrades) localStorage.setItem(MERIT_UPGRADES_KEY, JSON.stringify(upgrades));
     } catch (_) {}
   }
 
@@ -156,6 +315,7 @@
 
     campaignPoints: savedProg.pts,
     cycleUnlocked: savedProg.unlocked,
+    craftUpgrades: savedProg.upgrades,
     preferredRig: 'car',
 
     cycleScoutActive: false,
@@ -175,13 +335,11 @@
     currentCarY: null,
     nightCruiseMode: false,
 
-    // Screen shake & color flash feedback
     shakeUntil: 0,
     shakeIntensity: 0,
     flashUntil: 0,
     flashColor: 'rgba(56, 189, 248, 0.25)',
 
-    // Flank Box-In Ambush & Knockback Cars
     droids: [],
     knockedOutCars: [],
     lastBoxInAt: 0,
@@ -200,26 +358,38 @@
     lastOrbSpawnAt: { detroit: 0, wakan: 0, fleet: 0 },
     orbStreakCount: 0,
 
+    // Wakan Trench Multi-Stage Buildup, Pressure, Flares, Torpedoes & Klaxon
     wakanWave: 1,
     lastAnnouncedWakanWave: 0,
+    wakanStage: 'outer_rigs', // 'outer_rigs' -> 'deep_ambush' -> 'boss_sub'
     wakanActiveBoss: WAKAN_BOSS_ROSTER[0],
-    wakanBossHp: 1200,
-    wakanBossMaxHp: 1200,
+    wakanBossHp: 1350,
+    wakanBossMaxHp: 1350,
     wakanBossUnlocked: false,
     wakanBossDefeated: false,
     wakanBossFlashUntil: 0,
     lastWakanBossAttackAt: 0,
-    wakanDepthMeters: 200,
-    hullPressure: 50,
+    wakanDepthMeters: 650,
+    hullPressure: 32,
+    wakanSubHull: 100,
+    wakanSubMaxHull: 100,
+    wakanFlares: 3,
+    wakanPurpleTorpedoUntil: 0,
+    wakanDecoyFlares: [],
+    wakanIncomingTorpedoes: [],
+    wakanBubbles: [],
+    lastKlaxonAt: 0,
+    lastSonarPingAt: 0,
     lastPressureTickAt: 0,
     wakanDrillRigs: [],
     wakanDroids: [],
+    wakanDroidsCleared: 0,
     lastWakanDroidSpawnAt: 0,
 
     // Space Fleet 3-Stage Cycle & Beatable Triangle Chrono Lock Vanguard
     fleetCycle: 1,
     lastAnnouncedFleetCycle: 0,
-    fleetStage: 'sos_asteroids', // 'sos_asteroids' -> 'droid_relay' -> 'triangle_vanguard' -> 'flagship'
+    fleetStage: 'sos_asteroids',
     fleetSosRescued: 0,
     fleetSosPods: [],
     fleetAsteroids: [],
@@ -255,6 +425,21 @@
     sprites: {},
     audioCtx: null
   };
+
+  function getActiveCraftSpec(sectorKey) {
+    const sec = sectorKey || state.activeSector || 'detroit';
+    const list = CRAFT_CATALOG[sec] || CRAFT_CATALOG.detroit;
+    const upg = state.craftUpgrades[sec] || { maxTier: 0, activeTier: 0 };
+    return list[Math.min(list.length - 1, Math.max(0, upg.activeTier || 0))];
+  }
+
+  function getNextUpgradeSpec(sectorKey) {
+    const sec = sectorKey || state.activeSector || 'detroit';
+    const list = CRAFT_CATALOG[sec] || CRAFT_CATALOG.detroit;
+    const upg = state.craftUpgrades[sec] || { maxTier: 0, activeTier: 0 };
+    if (upg.maxTier >= list.length - 1) return null;
+    return list[upg.maxTier + 1];
+  }
 
   function getAudioContext() {
     try {
@@ -320,6 +505,37 @@
         gain.connect(ctx.destination);
         osc.start(now);
         osc.stop(now + 0.22);
+      } else if (kind === 'sonarPing') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(1320, now);
+        osc.frequency.exponentialRampToValueAtTime(980, now + 0.22);
+        gain.gain.setValueAtTime(0.045, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.28);
+      } else if (kind === 'subKlaxon') {
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(420, now);
+        osc.frequency.linearRampToValueAtTime(590, now + 0.14);
+        osc.frequency.linearRampToValueAtTime(360, now + 0.28);
+        gain.gain.setValueAtTime(0.075, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.34);
+      } else if (kind === 'hullCreak') {
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(74, now);
+        osc.frequency.linearRampToValueAtTime(46, now + 0.26);
+        gain.gain.setValueAtTime(0.09, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.3);
       }
     } catch (_) {}
   }
@@ -336,7 +552,7 @@
 
   function boostPlayfieldScale() {
     try {
-      const ids = ['runnerCanvas', 'spaceCanvas', 'fleetCanvas'];
+      const ids = ['runnerCanvas', 'spaceCanvas', 'fleetCanvas', 'subCanvas'];
       ids.forEach(function (id) {
         const canvas = document.getElementById(id);
         if (!canvas) return;
@@ -390,13 +606,16 @@
 
     loadSprite('marcusCarHelix', 'marcus-prime-313-helix.png');
     loadSprite('marcusCycleHelix', 'marcus-prime-313-cycle-helix.png', '25749.png');
+    loadSprite('marcusHemiHelix', UPLOADED_DETROIT_FILES.warHemiSlot);
     loadSprite('zokitoAssist', 'zokito-star-interceptor-helix.png');
 
     loadSprite('wakanSub', 'wakan-sub-side-helix.png');
+    loadSprite('wakanSubTier2', UPLOADED_WAKAN_FILES.tier2SubSlot);
     loadSprite('chronolockSub', UPLOADED_WAKAN_FILES.chronolockSub, 'wakan-sub-side-helix.png');
     loadSprite('dreadHarmonicSub', UPLOADED_WAKAN_FILES.dreadHarmonicSub, 'wakan-sub-side-helix.png');
 
     loadSprite('vanguardStarship', 'vanguard-starship-top-helix.png');
+    loadSprite('vanguardStarshipTier2', UPLOADED_FLEET_FILES.tier2ShipSlot);
     loadSprite('chronolockShipDown', 'chronolock-ship-down.png');
     loadSprite('chronolockFleetShip', UPLOADED_FLEET_FILES.chronolockShip, 'chronolock-ship-down.png');
     loadSprite('dreadHarmonicFleetShip', UPLOADED_FLEET_FILES.dreadHarmonicShip, 'chronolock-ship-down.png');
@@ -494,6 +713,155 @@
     return state.wakanDrillRigs.length > 0 && state.wakanDrillRigs.every(function (r) { return !r.active; });
   }
 
+  function refreshMeritDockBar() {
+    const bar = document.getElementById('rfl-merit-craft-bar');
+    if (!bar) return;
+    const sec = state.activeSector || 'detroit';
+    const active = getActiveCraftSpec(sec);
+    const next = getNextUpgradeSpec(sec);
+    const upg = state.craftUpgrades[sec] || { maxTier: 0, activeTier: 0 };
+
+    const ptsEl = bar.querySelector('[data-rfl-pts]');
+    const activeEl = bar.querySelector('[data-rfl-active]');
+    const upgBtn = bar.querySelector('[data-rfl-upg-btn]');
+    const swapBtn = bar.querySelector('[data-rfl-swap-btn]');
+    const flareBtn = bar.querySelector('[data-rfl-flare-btn]');
+
+    if (ptsEl) ptsEl.textContent = 'MERIT: ' + state.campaignPoints + ' PTS';
+    if (activeEl) activeEl.textContent = active.label;
+
+    if (upgBtn) {
+      if (!next) {
+        upgBtn.textContent = '★ MAX TIER UNLOCKED';
+        upgBtn.style.opacity = '0.65';
+      } else {
+        const canAfford = state.campaignPoints >= next.cost;
+        upgBtn.textContent = (canAfford ? '🔓 UNLOCK ' : '🔒 ') + next.label + ' (' + next.cost + ')';
+        upgBtn.style.opacity = canAfford ? '1' : '0.8';
+      }
+    }
+
+    if (swapBtn) {
+      swapBtn.style.display = upg.maxTier > 0 ? 'inline-flex' : 'none';
+      swapBtn.textContent = '🔄 SWAP (' + (upg.activeTier + 1) + '/' + (upg.maxTier + 1) + ')';
+    }
+
+    if (flareBtn) {
+      flareBtn.style.display = sec === 'wakan' ? 'inline-flex' : 'none';
+      flareBtn.textContent = '🧨 FLARE (' + state.wakanFlares + ')';
+    }
+  }
+
+  function unlockOrSwapMeritCraft(actionMode) {
+    const sec = state.activeSector || 'detroit';
+    const list = CRAFT_CATALOG[sec] || CRAFT_CATALOG.detroit;
+    const upg = state.craftUpgrades[sec] || (state.craftUpgrades[sec] = { maxTier: 0, activeTier: 0 });
+    const cx = state.currentCarX || 180;
+    const cy = state.currentCarY || 190;
+
+    if (actionMode === 'swap') {
+      if (upg.maxTier <= 0) {
+        addPopup(cx, cy - 22, 'UNLOCK TIER 1 AT 3,000 PTS FIRST', '#fbbf24');
+        return false;
+      }
+      upg.activeTier = (upg.activeTier + 1) % (upg.maxTier + 1);
+      const spec = getActiveCraftSpec(sec);
+      if (sec === 'wakan') {
+        state.wakanFlares = Math.max(state.wakanFlares, spec.maxFlares || 3);
+      }
+      saveProgress(state.campaignPoints, state.cycleUnlocked, state.craftUpgrades);
+      playSynthFx('domeAbsorb');
+      triggerScreenJuice(130, 3.0, 'rgba(56, 189, 248, 0.2)', 110);
+      addPopup(cx, cy - 26, '🔄 ACTIVE: ' + spec.label, '#38bdf8');
+      announceWalkieDispatch('Vanguard Hangar: Switched active craft to ' + spec.label + ' — ' + spec.desc + '!');
+      refreshMeritDockBar();
+      return true;
+    }
+
+    const next = getNextUpgradeSpec(sec);
+    if (!next) {
+      return unlockOrSwapMeritCraft('swap');
+    }
+
+    if (state.campaignPoints < next.cost) {
+      const need = next.cost - state.campaignPoints;
+      addPopup(cx, cy - 24, '🔒 NEED ' + need + ' MORE MERIT PTS', '#fbbf24');
+      return false;
+    }
+
+    state.campaignPoints -= next.cost;
+    upg.maxTier = next.tier;
+    upg.activeTier = next.tier;
+    if (sec === 'detroit' && next.tier >= 1) {
+      state.cycleUnlocked = true;
+    }
+    if (sec === 'wakan') {
+      state.wakanFlares = next.maxFlares || 5;
+      state.wakanSubHull = Math.min(100, state.wakanSubHull + 25);
+    }
+    saveProgress(state.campaignPoints, state.cycleUnlocked, state.craftUpgrades);
+    playSynthFx('domeAbsorb');
+    triggerScreenJuice(190, 4.4, 'rgba(253, 224, 71, 0.25)', 140);
+    addPopup(cx, cy - 30, '⭐ UNLOCKED ' + next.label + '!', '#fde047');
+    announceWalkieDispatch('Vanguard Hangar: ' + next.label + ' unlocked & deployed — ' + next.desc + '!');
+    refreshMeritDockBar();
+    return true;
+  }
+
+  function ensureMeritDockOverlay() {
+    try {
+      if (document.getElementById('rfl-merit-craft-bar')) {
+        refreshMeritDockBar();
+        return;
+      }
+      const host = document.getElementById('runnerCanvas') || document.getElementById('subCanvas') || document.getElementById('spaceCanvas') || document.getElementById('fleetCanvas');
+      if (!host || !host.parentElement) return;
+
+      const bar = document.createElement('div');
+      bar.id = 'rfl-merit-craft-bar';
+      bar.style.cssText = [
+        'display:flex',
+        'flex-wrap:wrap',
+        'align-items:center',
+        'justify-content:space-between',
+        'gap:6px',
+        'margin:6px 0',
+        'padding:6px 10px',
+        'border-radius:10px',
+        'background:rgba(9,13,22,0.92)',
+        'border:1px solid rgba(250,204,21,0.45)',
+        'font:900 10px system-ui,sans-serif',
+        'color:#f8fafc',
+        'z-index:20'
+      ].join(';');
+
+      bar.innerHTML = [
+        '<div style="display:flex;align-items:center;gap:8px;">',
+        '<span data-rfl-pts style="color:#fde047;">MERIT: 0 PTS</span>',
+        '<span style="color:#64748b;">•</span>',
+        '<span data-rfl-active style="color:#38bdf8;">HELIX CAR</span>',
+        '</div>',
+        '<div style="display:flex;align-items:center;gap:6px;">',
+        '<button type="button" data-rfl-flare-btn style="display:none;padding:4px 8px;border-radius:7px;border:1px solid #f59e0b;background:#451a03;color:#fde047;font:900 10px system-ui,sans-serif;cursor:pointer;">🧨 FLARE (3)</button>',
+        '<button type="button" data-rfl-swap-btn style="display:none;padding:4px 8px;border-radius:7px;border:1px solid #38bdf8;background:#0c4a6e;color:#e0f2fe;font:900 10px system-ui,sans-serif;cursor:pointer;">🔄 SWAP</button>',
+        '<button type="button" data-rfl-upg-btn style="padding:4px 9px;border-radius:7px;border:1px solid #facc15;background:#422006;color:#fef08a;font:900 10px system-ui,sans-serif;cursor:pointer;">🔒 T1 UPGRADE (3000)</button>',
+        '</div>'
+      ].join('');
+
+      host.parentElement.insertBefore(bar, host.nextSibling);
+
+      const upgBtn = bar.querySelector('[data-rfl-upg-btn]');
+      const swapBtn = bar.querySelector('[data-rfl-swap-btn]');
+      const flareBtn = bar.querySelector('[data-rfl-flare-btn]');
+
+      if (upgBtn) upgBtn.addEventListener('click', function () { unlockOrSwapMeritCraft('unlock'); });
+      if (swapBtn) swapBtn.addEventListener('click', function () { unlockOrSwapMeritCraft('swap'); });
+      if (flareBtn) flareBtn.addEventListener('click', function () { deployWakanDecoyFlare(); });
+
+      refreshMeritDockBar();
+    } catch (_) {}
+  }
+
   function awardPoints(pts, oreBonus) {
     const safePts = Number(pts || 0);
     const safeOre = Number(oreBonus || Math.max(1, Math.round(safePts / 40)));
@@ -501,12 +869,16 @@
       state.campaignPoints += safePts;
       if (!state.cycleUnlocked && state.campaignPoints >= CONFIG.detroit.cycleUnlockPoints) {
         state.cycleUnlocked = true;
-        saveProgress(state.campaignPoints, true);
-        addPopup(state.currentCarX || 180, (state.currentCarY || 200) - 34, '🏍️ HELIX CYCLE UNLOCKED (3,000 PTS)!', '#fde047');
-        announceWalkieDispatch("Marcus Prime (313): '3,000 PTS reached! Helix Motorcycle unlocked—launch it to scout ahead!'");
+        if (state.craftUpgrades.detroit.maxTier < 1) {
+          state.craftUpgrades.detroit.maxTier = 1;
+        }
+        saveProgress(state.campaignPoints, true, state.craftUpgrades);
+        addPopup(state.currentCarX || 180, (state.currentCarY || 200) - 34, '⭐ TIER 1 CRAFT AVAILABLE (3,000 PTS)!', '#fde047');
+        announceWalkieDispatch("Vanguard Hangar: '3,000 Merit PTS reached! Tier 1 craft upgrades unlocked in the Hangar bar!'");
       } else {
-        saveProgress(state.campaignPoints, state.cycleUnlocked);
+        saveProgress(state.campaignPoints, state.cycleUnlocked, state.craftUpgrades);
       }
+      refreshMeritDockBar();
     }
 
     try {
@@ -543,7 +915,7 @@
   }
 
   function launchCycleForwardScout() {
-    if (!state.cycleUnlocked) {
+    if (!state.cycleUnlocked && state.craftUpgrades.detroit.maxTier < 1) {
       const remaining = Math.max(0, CONFIG.detroit.cycleUnlockPoints - state.campaignPoints);
       addPopup(
         state.currentCarX || 180,
@@ -566,7 +938,30 @@
   }
 
   function toggleHeroRig() {
-    return launchCycleForwardScout();
+    return unlockOrSwapMeritCraft('swap');
+  }
+
+  function deployWakanDecoyFlare() {
+    if (state.activeSector !== 'wakan') return false;
+    if (state.wakanFlares <= 0) {
+      addPopup(110, 150, 'NO FLARES — GRAB AMBER ORBS!', '#f59e0b');
+      return false;
+    }
+    state.wakanFlares -= 1;
+    refreshMeritDockBar();
+    const fx = (state.currentCarX || 90) - 18;
+    const fy = (state.currentCarY || 170) + 12;
+    state.wakanDecoyFlares.push({
+      x: fx,
+      y: fy,
+      vx: -0.6,
+      vy: 0.85,
+      life: 1.0
+    });
+    playSynthFx('domeAbsorb');
+    addPopup(fx, fy - 16, '🧨 ACOUSTIC FLARE DEPLOYED!', '#fbbf24');
+    announceWalkieDispatch("Wakan (Trench): 'Acoustic decoy flare dropped—spoofing incoming homing torpedoes!'");
+    return true;
   }
 
   function triggerAidAndAssist(isEmergency) {
@@ -591,8 +986,15 @@
         addPopup(state.currentCarX || 180, (state.currentCarY || 200) - 26, '⚡ ZOKITO ASSIST INBOUND!', '#38bdf8');
       }
     } else if (state.activeSector === 'wakan') {
-      announceWalkieDispatch("Wakan (Trench): 'Wingman sub flanking in with depth-charge support!'");
-      addPopup(120, 110, '⚡ WINGMAN SUB ASSIST!', '#38bdf8');
+      state.wakanSubHull = Math.min(state.wakanSubMaxHull, state.wakanSubHull + (isEmergency ? 35 : 20));
+      state.hullPressure = Math.max(25, state.hullPressure - 28);
+      if (isEmergency) {
+        announceWalkieDispatch("Wakan (Trench): 'Emergency Aid Sub locked on—stabilizing hull & lifting out of crush depth!'");
+        addPopup(120, 110, '🚨 EMERGENCY SUB TOW & REPAIR!', '#f43f5e');
+      } else {
+        announceWalkieDispatch("Wakan (Trench): 'Aid Sub flanking in—cracking rig shields & laying depth fire!'");
+        addPopup(120, 110, '⚡ AID SUB ASSIST INBOUND!', '#38bdf8');
+      }
     } else {
       triggerScreenJuice(150, 3.2, 'rgba(56, 189, 248, 0.18)', 110);
       announceWalkieDispatch("Starfleet: '2-Ship Wingmen warping onto your flanks—crossfire online!'");
@@ -636,10 +1038,11 @@
     addPopup(bx, by - 28, '-' + dmg, '#fb923c');
     if (state.wakanBossHp === 0) {
       state.wakanBossDefeated = true;
-      spawnExplosion(bx, by, state.wakanActiveBoss.trim || '#f97316', 72);
-      triggerScreenJuice(220, 5.5, 'rgba(251, 146, 60, 0.24)', 140);
-      awardPoints(600, 30);
-      addPopup(bx, by - 42, '💥 ' + state.wakanActiveBoss.name + ' SUB DESTROYED +600!', '#fde047');
+      spawnExplosion(bx, by, state.wakanActiveBoss.trim || '#f97316', 74);
+      triggerScreenJuice(240, 5.8, 'rgba(251, 146, 60, 0.28)', 150);
+      playSynthFx('missileBoom');
+      awardPoints(650, 35);
+      addPopup(bx, by - 42, '💥 ' + state.wakanActiveBoss.name + ' SUB DESTROYED +650!', '#fde047');
       announceWalkieDispatch("Wakan (Trench): 'Direct hit! " + state.wakanActiveBoss.name + " sub blown apart!'");
     }
   }
@@ -707,6 +1110,11 @@
       state.enemyBeams.splice(b, 1);
       absorbed += 1;
     }
+    for (let wt = state.wakanIncomingTorpedoes.length - 1; wt >= 0; wt--) {
+      spawnExplosion(state.wakanIncomingTorpedoes[wt].x, state.wakanIncomingTorpedoes[wt].y, '#38bdf8', 30);
+      state.wakanIncomingTorpedoes.splice(wt, 1);
+      absorbed += 1;
+    }
 
     if (absorbed > 0 || now - state.lastHitAt < 4500) {
       triggerDomeOvercharge(
@@ -752,10 +1160,11 @@
       for (let i = state.wakanDroids.length - 1; i >= 0; i--) {
         spawnExplosion(state.wakanDroids[i].x, state.wakanDroids[i].y, '#38bdf8', 30);
         state.wakanDroids.splice(i, 1);
+        state.wakanDroidsCleared += 1;
         awardPoints(90, 5);
       }
-      if (state.domeOverchargeStacks > 0) {
-        applyWakanBossDamage(200, 220, 105);
+      if (state.wakanBossUnlocked && state.domeOverchargeStacks > 0) {
+        applyWakanBossDamage(240, 220, 105);
       }
     } else if (state.activeSector === 'fleet') {
       for (let fd = state.fleetDroids.length - 1; fd >= 0; fd--) {
@@ -775,23 +1184,26 @@
 
   function fireKineticMissilesAndProjectiles(px, py, w, h) {
     const cw = w || 360;
-    const ch = h || 260;
+    const ch = h || 320;
     const now = Date.now();
     const x1 = typeof px === 'number' ? px : (state.currentCarX || cw * 0.5);
     const y1 = typeof py === 'number' ? py : (state.currentCarY || ch * 0.74);
     const isOvercharged = now < state.domeOverchargeUntil || state.domeOverchargeStacks > 0;
-    const dmg = isOvercharged ? (2 + state.domeOverchargeStacks) : 1;
+    const craft = getActiveCraftSpec(state.activeSector);
+    const dmgScale = craft.dmgMult || 1.0;
+    const dmg = Math.max(1, Math.round((isOvercharged ? (2 + state.domeOverchargeStacks) : 1) * dmgScale));
 
     if (state.activeSector === 'detroit') {
-      const offsets = isOvercharged ? [-24, 0, 24] : [0];
+      const spreadCount = craft.tier === 2 ? 3 : (isOvercharged ? 3 : 1);
+      const offsets = spreadCount === 3 ? [-26, 0, 26] : [0];
       offsets.forEach(function (off) {
         state.beams.push({
           x1: x1 + off,
           y1: y1,
           x2: x1 + off,
           y2: 10,
-          color: isOvercharged ? '#f97316' : '#38bdf8',
-          width: isOvercharged ? 4.2 : 2.6,
+          color: craft.tier === 2 ? '#fde047' : (isOvercharged ? '#f97316' : '#38bdf8'),
+          width: isOvercharged || craft.tier === 2 ? 4.2 : 2.6,
           life: 1
         });
       });
@@ -804,7 +1216,7 @@
         }
       }
 
-      const hitRadius = isOvercharged ? 74 : 56;
+      const hitRadius = isOvercharged || craft.tier === 2 ? 78 : 56;
       for (let d = state.droids.length - 1; d >= 0; d--) {
         const dr = state.droids[d];
         if (Math.abs(dr.x - x1) < hitRadius) {
@@ -847,54 +1259,81 @@
         }
       }
     } else if (state.activeSector === 'wakan') {
+      const subX = state.currentCarX || cw * 0.24;
+      const subY = state.currentCarY || ch * 0.54;
+      const purpleBoost = now < state.wakanPurpleTorpedoUntil || isOvercharged || craft.tier === 2;
+
+      // 1. Point-defense intercept: shoot incoming enemy torpedoes mid-water!
+      for (let wt = state.wakanIncomingTorpedoes.length - 1; wt >= 0; wt--) {
+        const torp = state.wakanIncomingTorpedoes[wt];
+        if (!torp.homing || purpleBoost) {
+          state.beams.push({ x1: subX + 36, y1: subY, x2: torp.x, y2: torp.y, color: '#fde047', width: 2.8, life: 1 });
+          spawnExplosion(torp.x, torp.y, '#fde047', 34);
+          playSynthFx('missileBoom');
+          triggerScreenJuice(140, 3.6, 'rgba(253, 224, 71, 0.22)', 100);
+          state.wakanIncomingTorpedoes.splice(wt, 1);
+          awardPoints(95, 5);
+          addPopup(torp.x, torp.y - 12, '🎯 TORPEDO INTERCEPTED +95!', '#fde047');
+          return;
+        }
+      }
+
+      // 2. Shoot Syndicate mini-subs / defense droids
       if (state.wakanDroids.length > 0) {
         const dr = state.wakanDroids.pop();
-        spawnExplosion(dr.x, dr.y, '#38bdf8', 28);
-        state.beams.push({ x1: cw * 0.24, y1: ch * 0.54, x2: dr.x, y2: dr.y, color: '#38bdf8', width: 2.5, life: 1 });
-        awardPoints(90, 5);
-        addPopup(dr.x, dr.y - 10, 'DROID DOWN +90', '#38bdf8');
+        spawnExplosion(dr.x, dr.y, '#38bdf8', 30);
+        state.beams.push({ x1: subX + 36, y1: subY, x2: dr.x, y2: dr.y, color: purpleBoost ? '#c084fc' : '#38bdf8', width: 2.8, life: 1 });
+        state.wakanDroidsCleared += 1;
+        awardPoints(105, 5);
+        addPopup(dr.x, dr.y - 10, 'MINI-SUB SUNK +105', '#38bdf8');
         return;
       }
 
-      const activeRig = !areBaseWakanRigsCleared() ? state.wakanDrillRigs.find(function (r) { return r && r.active; }) : null;
+      // 3. Crack shielded drill rigs (2-layer force field + armored core)
+      const activeRig = state.wakanDrillRigs.find(function (r) { return r && r.active; });
       if (activeRig) {
-        state.beams.push({ x1: cw * 0.24, y1: ch * 0.54, x2: activeRig.x, y2: activeRig.y - 10, color: '#2dd4bf', width: 2.6, life: 1 });
+        const rigHit = purpleBoost ? 2 : 1;
+        state.beams.push({ x1: subX + 36, y1: subY, x2: activeRig.x, y2: activeRig.y - 10, color: purpleBoost ? '#c084fc' : '#2dd4bf', width: 3.0, life: 1 });
         if (activeRig.shieldHp > 0) {
-          activeRig.shieldHp -= 1;
-          addPopup(activeRig.x, activeRig.y - 24, activeRig.shieldHp === 0 ? 'SHIELD BROKEN!' : 'SHIELD HIT', '#38bdf8');
+          activeRig.shieldHp = Math.max(0, activeRig.shieldHp - rigHit);
+          triggerScreenJuice(120, 2.8, 'rgba(56, 189, 248, 0.16)', 90);
+          addPopup(activeRig.x, activeRig.y - 24, activeRig.shieldHp === 0 ? '⚡ FORCE FIELD CRACKED!' : 'DOME HIT (' + activeRig.shieldHp + ' LEFT)', '#38bdf8');
         } else {
-          activeRig.hp -= 1;
+          activeRig.hp = Math.max(0, activeRig.hp - rigHit);
           if (activeRig.hp <= 0) {
             activeRig.active = false;
-            spawnExplosion(activeRig.x, activeRig.y, '#f59e0b', 36);
-            awardPoints(160, 12);
-            addPopup(activeRig.x, activeRig.y - 24, 'DRILL RIG DESTROYED +160', '#fde047');
+            spawnExplosion(activeRig.x, activeRig.y, '#f59e0b', 40);
+            playSynthFx('missileBoom');
+            triggerScreenJuice(170, 4.2, 'rgba(245, 158, 11, 0.22)', 110);
+            awardPoints(180, 12);
+            addPopup(activeRig.x, activeRig.y - 24, '💥 DRILL RIG DESTROYED +180', '#fde047');
             if (window.RFLGameTweaks && typeof window.RFLGameTweaks.recordWakanRigDestroyed === 'function') {
               window.RFLGameTweaks.recordWakanRigDestroyed(1);
             }
           } else {
-            addPopup(activeRig.x, activeRig.y - 24, 'RIG HIT', '#fde047');
+            addPopup(activeRig.x, activeRig.y - 24, 'CORE HIT (' + activeRig.hp + ' LEFT)', '#fde047');
           }
         }
         return;
       }
 
+      // 4. Hit End-of-Chapter Abyssal Syndicate Boss Sub
       if (state.wakanBossUnlocked && !state.wakanBossDefeated && state.wakanBossHp > 0) {
-        const subDmg = isOvercharged ? 320 : 185;
+        const subDmg = Math.round((purpleBoost ? 310 : 185) * dmgScale);
         if (isOvercharged && state.domeOverchargeStacks > 0) {
           state.domeOverchargeStacks = Math.max(0, state.domeOverchargeStacks - 1);
           if (state.domeOverchargeStacks === 0) state.domeOverchargeUntil = 0;
         }
         state.beams.push({
-          x1: cw * 0.24,
-          y1: ch * 0.54,
+          x1: subX + 36,
+          y1: subY,
           x2: cw * 0.68,
-          y2: ch * 0.42,
-          color: isOvercharged ? '#f97316' : '#38bdf8',
-          width: isOvercharged ? 4.4 : 3.0,
+          y2: ch * 0.44,
+          color: purpleBoost ? '#c084fc' : '#38bdf8',
+          width: purpleBoost ? 4.4 : 3.0,
           life: 1
         });
-        applyWakanBossDamage(subDmg, cw * 0.68, ch * 0.42);
+        applyWakanBossDamage(subDmg, cw * 0.68, ch * 0.44);
       }
     } else if (state.activeSector === 'fleet') {
       const consumeOvercharge = function () {
@@ -904,7 +1343,6 @@
         }
       };
 
-      // Clear asteroids on lane
       for (let a = state.fleetAsteroids.length - 1; a >= 0; a--) {
         const ast = state.fleetAsteroids[a];
         if (Math.abs(ast.x - x1) < ast.r + 34) {
@@ -915,7 +1353,6 @@
         }
       }
 
-      // Clear patrol droids
       for (let fd = state.fleetDroids.length - 1; fd >= 0; fd--) {
         const fdr = state.fleetDroids[fd];
         if (Math.abs(fdr.x - x1) < 52) {
@@ -930,7 +1367,7 @@
       }
 
       if (state.fleetStage === 'triangle_vanguard' && !state.fleetTriangleDefeated && state.fleetTriangleHp > 0) {
-        const triDmg = isOvercharged ? 210 : 120;
+        const triDmg = Math.round((isOvercharged ? 210 : 120) * dmgScale);
         consumeOvercharge();
         const tx = cw * 0.50;
         const ty = ch * 0.24;
@@ -948,7 +1385,7 @@
       }
 
       if (state.fleetStage === 'flagship' && !state.fleetBossDefeated && state.fleetBossHp > 0) {
-        const shipDmg = isOvercharged ? 340 : 195;
+        const shipDmg = Math.round((isOvercharged ? 340 : 195) * dmgScale);
         consumeOvercharge();
         state.beams.push({
           x1: x1,
@@ -970,11 +1407,27 @@
     const pool = state.sectorOrbs[sectorKey] || (state.sectorOrbs[sectorKey] = []);
     const lastSpawn = state.lastOrbSpawnAt[sectorKey] || 0;
 
-    if (now - lastSpawn > 2400 && pool.length < 2) {
+    if (now - lastSpawn > 2200 && pool.length < 3) {
       state.lastOrbSpawnAt[sectorKey] = now;
-      const kind = Math.random() < 0.72 ? 'gold' : 'turbo';
+      let kind = Math.random() < 0.72 ? 'gold' : 'turbo';
 
-      if (sectorKey === 'detroit') {
+      if (sectorKey === 'wakan') {
+        // 4 color-coded Wakan orbs: gold (repair/pts), cyan (dome), amber (flare), purple (overcharged salvo)
+        const r = Math.random();
+        if (r < 0.34) kind = 'gold';
+        else if (r < 0.58) kind = 'cyan';
+        else if (r < 0.80) kind = 'amber';
+        else kind = 'purple';
+
+        pool.push({
+          kind: kind,
+          x: width * (0.42 + Math.random() * 0.48),
+          y: height * (0.18 + Math.random() * 0.58),
+          vx: -1.35,
+          vy: Math.sin(now * 0.003 + pool.length) * 0.55,
+          r: 7.5
+        });
+      } else if (sectorKey === 'detroit') {
         pool.push({
           kind: kind,
           x: width * (0.24 + Math.random() * 0.52),
@@ -982,15 +1435,6 @@
           vx: 0,
           vy: isTurbo ? 6.2 : 2.7,
           r: kind === 'gold' ? 7.5 : 9
-        });
-      } else if (sectorKey === 'wakan') {
-        pool.push({
-          kind: kind,
-          x: width * (0.35 + Math.random() * 0.45),
-          y: height * (0.22 + Math.random() * 0.52),
-          vx: -1.4,
-          vy: Math.sin(now * 0.003 + pool.length) * 0.6,
-          r: kind === 'gold' ? 7 : 8.5
         });
       } else if (sectorKey === 'fleet') {
         pool.push({
@@ -1014,8 +1458,28 @@
         continue;
       }
 
-      if (Math.hypot(orb.x - anchorX, orb.y - anchorY) <= orb.r + 24) {
-        if (orb.kind === 'gold') {
+      if (Math.hypot(orb.x - anchorX, orb.y - anchorY) <= orb.r + 26) {
+        if (sectorKey === 'wakan') {
+          if (orb.kind === 'gold') {
+            state.wakanSubHull = Math.min(state.wakanSubMaxHull, state.wakanSubHull + 16);
+            awardPoints(90, 5);
+            addPopup(orb.x, orb.y - 12, '+16% HULL & +90 PTS', '#fde047');
+          } else if (orb.kind === 'cyan') {
+            state.domeUntil = Math.max(state.domeUntil, now + 4500);
+            awardPoints(95, 5);
+            addPopup(orb.x, orb.y - 12, '🛡️ KINETIC DOME CHARGED!', '#38bdf8');
+          } else if (orb.kind === 'amber') {
+            const spec = getActiveCraftSpec('wakan');
+            state.wakanFlares = Math.min(spec.maxFlares || 5, state.wakanFlares + 1);
+            refreshMeritDockBar();
+            awardPoints(95, 5);
+            addPopup(orb.x, orb.y - 12, '🧨 +1 ACOUSTIC FLARE!', '#fbbf24');
+          } else {
+            state.wakanPurpleTorpedoUntil = Math.max(state.wakanPurpleTorpedoUntil, now + 6500);
+            awardPoints(115, 6);
+            addPopup(orb.x, orb.y - 12, '⚡ OVERCHARGED SALVO!', '#c084fc');
+          }
+        } else if (orb.kind === 'gold') {
           state.orbStreakCount += 1;
           awardPoints(85, 5);
           addPopup(orb.x, orb.y - 12, '+85 ORB', '#fde047');
@@ -1030,10 +1494,17 @@
 
       if (ctx) {
         ctx.save();
-        ctx.fillStyle = orb.kind === 'gold' ? '#fde047' : '#38bdf8';
+        let fill = '#fde047';
+        if (orb.kind === 'turbo' || orb.kind === 'cyan') fill = '#38bdf8';
+        else if (orb.kind === 'amber') fill = '#f59e0b';
+        else if (orb.kind === 'purple') fill = '#c084fc';
+        ctx.fillStyle = fill;
         ctx.beginPath();
         ctx.arc(orb.x, orb.y, orb.r, 0, Math.PI * 2);
         ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1;
+        ctx.stroke();
         ctx.restore();
       }
     }
@@ -1156,8 +1627,63 @@
     ctx.restore();
   }
 
-  function drawVehicleSprite(ctx, x, y, w, h, spr, flashed) {
-    if (!isSpriteReady(spr)) return;
+  function drawStyledCraftFallback(ctx, sectorKey, tier, x, y, w, h) {
+    ctx.save();
+    ctx.translate(x, y);
+    if (sectorKey === 'detroit' && tier === 2) {
+      // Custom Armored 313 Helix War-Hemi SUV/Jeep silhouette until PNG is dropped in
+      ctx.fillStyle = '#0f172a';
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.roundRect(-w * 0.42, -h * 0.46, w * 0.84, h * 0.92, 10);
+      ctx.fill();
+      ctx.stroke();
+
+      // Bull bar & roof plasma pods
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(-w * 0.36, -h * 0.50, w * 0.72, 6);
+      ctx.fillStyle = '#f59e0b';
+      ctx.fillRect(-w * 0.28, -h * 0.12, 10, 18);
+      ctx.fillRect(w * 0.28 - 10, -h * 0.12, 10, 18);
+
+      ctx.fillStyle = '#fde047';
+      ctx.font = '900 8px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('313 HEMI', 0, 5);
+    } else if (sectorKey === 'wakan' && tier === 2) {
+      ctx.fillStyle = '#0c4a6e';
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, w * 0.48, h * 0.42, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(-14, -h * 0.56, 24, 12);
+    } else if (sectorKey === 'fleet' && tier === 2) {
+      ctx.fillStyle = '#1e1b4b';
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(0, -h * 0.48);
+      ctx.lineTo(-w * 0.48, h * 0.42);
+      ctx.lineTo(0, h * 0.24);
+      ctx.lineTo(w * 0.48, h * 0.42);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawVehicleSprite(ctx, x, y, w, h, spr, flashed, fallbackMeta) {
+    if (!isSpriteReady(spr)) {
+      if (fallbackMeta) {
+        drawStyledCraftFallback(ctx, fallbackMeta.sector, fallbackMeta.tier, x, y, w, h);
+      }
+      return;
+    }
     ctx.save();
     ctx.translate(x, y);
     ctx.imageSmoothingEnabled = true;
@@ -1220,7 +1746,6 @@
     if (now >= state.assistUntil) return;
 
     if (sectorKey === 'fleet') {
-      // Two spaced-out flank wingmen warp in alongside the main ship during 3-Ship Surge / Assist
       const spreadX = Math.max(68, Math.min(112, width * 0.24));
       const leftX = Math.max(30, anchorX - spreadX);
       const rightX = Math.min(width - 30, anchorX + spreadX);
@@ -1259,15 +1784,32 @@
           awardPoints(90, 4);
           addPopup(hit.x, hit.y - 10, 'ZOKITO ASSIST +90', '#fde047');
         }
-      } else if (sectorKey === 'wakan' && state.wakanBossUnlocked && !state.wakanBossDefeated && state.wakanBossHp > 0) {
-        state.beams.push({ x1: wingX, y1: wingY, x2: width * 0.68, y2: height * 0.42, color: '#38bdf8', width: 2.6, life: 1 });
-        applyWakanBossDamage(85, width * 0.68, height * 0.42);
+      } else if (sectorKey === 'wakan') {
+        const activeRig = state.wakanDrillRigs.find(function (r) { return r && r.active; });
+        if (activeRig) {
+          state.beams.push({ x1: wingX, y1: wingY, x2: activeRig.x, y2: activeRig.y - 10, color: '#38bdf8', width: 2.6, life: 1 });
+          if (activeRig.shieldHp > 0) {
+            activeRig.shieldHp -= 1;
+            addPopup(activeRig.x, activeRig.y - 20, 'AID SUB: SHIELD CRACKED!', '#38bdf8');
+          } else {
+            activeRig.hp -= 1;
+            if (activeRig.hp <= 0) {
+              activeRig.active = false;
+              spawnExplosion(activeRig.x, activeRig.y, '#38bdf8', 34);
+              awardPoints(140, 8);
+              addPopup(activeRig.x, activeRig.y - 20, 'AID SUB RIG KILL +140', '#fde047');
+            }
+          }
+        } else if (state.wakanBossUnlocked && !state.wakanBossDefeated && state.wakanBossHp > 0) {
+          state.beams.push({ x1: wingX, y1: wingY, x2: width * 0.68, y2: height * 0.44, color: '#38bdf8', width: 2.6, life: 1 });
+          applyWakanBossDamage(95, width * 0.68, height * 0.44);
+        }
       }
     }
 
     const spr = sectorKey === 'detroit' ? state.sprites.zokitoAssist : state.sprites.wakanSub;
-    const w = sectorKey === 'wakan' ? 68 : 48;
-    const h = sectorKey === 'wakan' ? 30 : 54;
+    const w = sectorKey === 'wakan' ? 72 : 48;
+    const h = sectorKey === 'wakan' ? 32 : 54;
     drawVehicleSprite(ctx, wingX, wingY, w, h, spr, false);
   }
 
@@ -1317,7 +1859,8 @@
 
   function updateRoadHazards(width, height, anchorX, anchorY, isTurbo, now) {
     const laneCols = [0.24, 0.50, 0.76];
-    const speedMult = isTurbo ? 1.45 : 1.0;
+    const craft = getActiveCraftSpec('detroit');
+    const speedMult = (isTurbo ? 1.45 : 1.0) * (craft.speedMult || 1.0);
 
     const hudHull = readHudHullPercent();
     if (hudHull <= 35 && now - state.lastEmergencyRescueAt > 16000) {
@@ -1450,9 +1993,9 @@
         dr.y += (goalY - dr.y) * 0.06;
         dr.x += (squeezeX - dr.x) * 0.08;
 
-        if ((shieldActive || isTurbo) && Math.hypot(dr.x - anchorX, dr.y - anchorY) < 115) {
+        if ((shieldActive || isTurbo || craft.ramArmor) && Math.hypot(dr.x - anchorX, dr.y - anchorY) < 115) {
           state.droids.splice(d, 1);
-          knockCarOutSideways(dr, anchorX, isTurbo ? '🔥 TURBO RAM!' : '💥 DOME KNOCKBACK!');
+          knockCarOutSideways(dr, anchorX, craft.ramArmor ? '🛡️ WAR-HEMI RAM!' : (isTurbo ? '🔥 TURBO RAM!' : '💥 DOME KNOCKBACK!'));
           triggerScreenJuice(160, 4.2, 'rgba(56, 189, 248, 0.22)', 110);
           continue;
         }
@@ -1640,18 +2183,27 @@
   }
 
   function drawLeadHeroAndProgression(ctx, width, anchorX, anchorY, isTurbo, now) {
-    drawVehicleSprite(ctx, anchorX, anchorY, CONFIG.detroit.topDownCarW, CONFIG.detroit.topDownCarH, state.sprites.marcusCarHelix, false);
+    const craft = getActiveCraftSpec('detroit');
+    drawVehicleSprite(
+      ctx,
+      anchorX,
+      anchorY,
+      craft.w || CONFIG.detroit.topDownCarW,
+      craft.h || CONFIG.detroit.topDownCarH,
+      state.sprites[craft.spriteKey] || state.sprites.marcusCarHelix,
+      false,
+      { sector: 'detroit', tier: craft.tier }
+    );
 
     ctx.save();
     ctx.font = '900 9px system-ui, sans-serif';
     ctx.textAlign = 'left';
-    if (state.cycleUnlocked) {
-      ctx.fillStyle = '#4ade80';
-      ctx.fillText(state.cycleScoutActive ? '🏍️ CYCLE SCOUTING AHEAD' : '🏍️ CYCLE READY • BOSS: ' + Math.min(state.detroitStreetKills, CONFIG.detroit.carsRequiredForTank) + '/' + CONFIG.detroit.carsRequiredForTank, 10, 16);
-    } else {
-      ctx.fillStyle = '#fde047';
-      ctx.fillText('🔒 CYCLE: ' + state.campaignPoints + '/' + CONFIG.detroit.cycleUnlockPoints + ' • BOSS: ' + Math.min(state.detroitStreetKills, CONFIG.detroit.carsRequiredForTank) + '/' + CONFIG.detroit.carsRequiredForTank, 10, 16);
-    }
+    ctx.fillStyle = '#4ade80';
+    ctx.fillText(
+      craft.label + ' • BOSS: ' + Math.min(state.detroitStreetKills, CONFIG.detroit.carsRequiredForTank) + '/' + CONFIG.detroit.carsRequiredForTank,
+      10,
+      16
+    );
     ctx.restore();
 
     const shieldActive = now < state.domeUntil;
@@ -1691,6 +2243,7 @@
   function renderDetroitLayer(ctx, width, height, playerRect, now, opts) {
     boostPlayfieldScale();
     preloadCampaignSprites();
+    ensureMeritDockOverlay();
     if (typeof opts?.lap === 'number') state.detroitLap = Math.max(1, Math.min(CONFIG.detroit.totalLaps, opts.lap));
     state.perspective = 'top-down';
 
@@ -1727,8 +2280,25 @@
     ctx.restore();
   }
 
+  // --- WAKAN TRENCH: 3-STAGE BUILDUP, TORPEDOES, FLARES, PRESSURE & KLAXON ---
+  function spawnWakanDrillCluster(width, height, count, shieldLayers, coreHp) {
+    const rigs = [];
+    for (let i = 0; i < count; i++) {
+      const ratio = count === 2 ? (0.44 + i * 0.30) : (0.30 + i * 0.24);
+      rigs.push({
+        x: width * ratio,
+        y: height - (18 + (i % 2) * 4),
+        active: true,
+        shieldHp: shieldLayers,
+        maxShieldHp: shieldLayers,
+        hp: coreHp,
+        maxHp: coreHp
+      });
+    }
+    return rigs;
+  }
+
   function drawWakanDrillRigs(ctx) {
-    if (areBaseWakanRigsCleared()) return;
     state.wakanDrillRigs.forEach(function (rig) {
       if (!rig || !rig.active) return;
       ctx.save();
@@ -1736,27 +2306,165 @@
 
       ctx.fillStyle = '#1e293b';
       ctx.strokeStyle = '#f59e0b';
-      ctx.lineWidth = 1.6;
+      ctx.lineWidth = 1.8;
       ctx.beginPath();
-      ctx.moveTo(-14, 8);
-      ctx.lineTo(-8, -12);
-      ctx.lineTo(8, -12);
-      ctx.lineTo(14, 8);
+      ctx.moveTo(-16, 10);
+      ctx.lineTo(-9, -15);
+      ctx.lineTo(9, -15);
+      ctx.lineTo(16, 10);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
 
+      // Core HP pips
+      for (let c = 0; c < rig.hp; c++) {
+        ctx.fillStyle = '#f59e0b';
+        ctx.fillRect(-10 + c * 8, 13, 6, 3);
+      }
+
       if (rig.shieldHp > 0) {
-        ctx.strokeStyle = 'rgba(56, 189, 248, 0.85)';
-        ctx.fillStyle = 'rgba(56, 189, 248, 0.14)';
-        ctx.lineWidth = 1.8;
+        ctx.strokeStyle = rig.shieldHp > 1 ? 'rgba(56, 189, 248, 0.95)' : 'rgba(125, 211, 252, 0.72)';
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.16)';
+        ctx.lineWidth = rig.shieldHp > 1 ? 2.4 : 1.6;
         ctx.beginPath();
-        ctx.arc(0, -2, 20, Math.PI, 0);
+        ctx.arc(0, -2, 23, Math.PI, 0);
         ctx.fill();
         ctx.stroke();
       }
       ctx.restore();
     });
+  }
+
+  function spawnWakanEnemyTorpedo(sx, sy, tx, ty, homing, now) {
+    if (now - state.lastSonarPingAt > 900) {
+      state.lastSonarPingAt = now;
+      playSynthFx('sonarPing');
+    }
+    const dx = tx - sx;
+    const dy = ty - sy;
+    const dist = Math.max(1, Math.hypot(dx, dy));
+    const speed = homing ? 2.15 : 2.65;
+    state.wakanIncomingTorpedoes.push({
+      x: sx,
+      y: sy,
+      vx: (dx / dist) * speed,
+      vy: (dy / dist) * speed,
+      homing: Boolean(homing),
+      telegraphUntil: now + 950,
+      bornAt: now
+    });
+  }
+
+  function updateAndDrawWakanTorpedoesAndFlares(ctx, width, height, subX, subY, now) {
+    // Update acoustic decoy flares
+    for (let f = state.wakanDecoyFlares.length - 1; f >= 0; f--) {
+      const fl = state.wakanDecoyFlares[f];
+      fl.x += fl.vx;
+      fl.y += fl.vy;
+      fl.life -= 0.008;
+      if (fl.life <= 0 || fl.y > height - 10) {
+        state.wakanDecoyFlares.splice(f, 1);
+        continue;
+      }
+      ctx.save();
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.arc(fl.x, fl.y, 5 + Math.sin(now * 0.04) * 1.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(251, 191, 36, 0.65)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(fl.x, fl.y, 12 + (now % 400) * 0.03, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    const shieldActive = now < state.domeUntil;
+
+    for (let t = state.wakanIncomingTorpedoes.length - 1; t >= 0; t--) {
+      const torp = state.wakanIncomingTorpedoes[t];
+
+      // Sonar bearing telegraph line before warhead closes in
+      if (now < torp.telegraphUntil) {
+        ctx.save();
+        ctx.setLineDash([5, 5]);
+        ctx.strokeStyle = torp.homing ? 'rgba(244, 63, 94, 0.72)' : 'rgba(251, 191, 36, 0.65)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(torp.x, torp.y);
+        ctx.lineTo(subX, subY);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Homing warheads track active decoy flares first, then player sub
+      if (torp.homing) {
+        let lockX = subX;
+        let lockY = subY;
+        if (state.wakanDecoyFlares.length > 0) {
+          const flare = state.wakanDecoyFlares[0];
+          lockX = flare.x;
+          lockY = flare.y;
+          if (Math.hypot(torp.x - flare.x, torp.y - flare.y) < 18) {
+            state.wakanIncomingTorpedoes.splice(t, 1);
+            spawnExplosion(flare.x, flare.y, '#fbbf24', 36);
+            playSynthFx('missileBoom');
+            awardPoints(85, 4);
+            addPopup(flare.x, flare.y - 12, '🧨 FLARE SPOOFED HOMING TORPEDO!', '#fde047');
+            continue;
+          }
+        }
+        const dx = lockX - torp.x;
+        const dy = lockY - torp.y;
+        const dist = Math.max(1, Math.hypot(dx, dy));
+        torp.vx += ((dx / dist) * 2.2 - torp.vx) * 0.05;
+        torp.vy += ((dy / dist) * 2.2 - torp.vy) * 0.05;
+      }
+
+      torp.x += torp.vx;
+      torp.y += torp.vy;
+
+      if (torp.x < -30 || torp.x > width + 30 || torp.y < -30 || torp.y > height + 30) {
+        state.wakanIncomingTorpedoes.splice(t, 1);
+        continue;
+      }
+
+      const hitRadius = shieldActive ? 48 : 26;
+      if (Math.hypot(torp.x - subX, torp.y - subY) <= hitRadius) {
+        state.wakanIncomingTorpedoes.splice(t, 1);
+        state.lastHitAt = now;
+        if (shieldActive) {
+          spawnExplosion(torp.x, torp.y, '#38bdf8', 38);
+          triggerDomeOvercharge(subX, subY, '⚡ TORPEDO ABSORBED -> OVERCHARGE!');
+          awardPoints(90, 5);
+        } else {
+          state.wakanSubHull = Math.max(12, state.wakanSubHull - 16);
+          spawnExplosion(torp.x, torp.y, '#f43f5e', 44);
+          playSynthFx('missileBoom');
+          triggerScreenJuice(210, 5.4, 'rgba(244, 63, 94, 0.28)', 140);
+          addPopup(subX, subY - 22, '💥 TORPEDO IMPACT -16% HULL!', '#f87171');
+        }
+        continue;
+      }
+
+      // Draw torpedo body + wake trail
+      ctx.save();
+      ctx.translate(torp.x, torp.y);
+      ctx.fillStyle = torp.homing ? '#f43f5e' : '#f59e0b';
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.roundRect(-8, -3.5, 16, 7, 3);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(226, 232, 240, 0.55)';
+      ctx.beginPath();
+      ctx.moveTo(8, 0);
+      ctx.lineTo(18, 0);
+      ctx.stroke();
+      ctx.restore();
+    }
   }
 
   function drawWakanBossVariant(ctx, boss, width, height, subX, subY, now) {
@@ -1773,12 +2481,17 @@
     ctx.fill();
     ctx.restore();
 
-    if (now - state.lastWakanBossAttackAt > 2200) {
+    if (now - state.lastWakanBossAttackAt > 2100) {
       state.lastWakanBossAttackAt = now;
-      if (Math.random() < 0.5) {
-        spawnEnemyAttack(x - CONFIG.wakan.bossSubW * 0.42, y, subX, subY, 'electricBeam', now, boss.trim || '#c084fc');
+      const roll = Math.random();
+      if (roll < 0.42) {
+        // Straight heavy torpedo you can shoot down or dodge
+        spawnWakanEnemyTorpedo(x - CONFIG.wakan.bossSubW * 0.42, y - 8, subX, subY, false, now);
+      } else if (roll < 0.78) {
+        // Red homing warhead you can spoof with an Acoustic Flare or block with Kinetic Dome
+        spawnWakanEnemyTorpedo(x - CONFIG.wakan.bossSubW * 0.42, y + 10, subX, subY, true, now);
       } else {
-        spawnEnemyAttack(x - CONFIG.wakan.bossSubW * 0.42, y, subX, subY, 'pulse', now, boss.trim || '#f59e0b');
+        spawnEnemyAttack(x - CONFIG.wakan.bossSubW * 0.42, y, subX, subY, 'electricBeam', now, boss.trim || '#c084fc');
       }
     }
 
@@ -1816,23 +2529,44 @@
     ctx.restore();
   }
 
-  function updateAndDrawWakanDroids(ctx, width, height, now) {
-    const allRigsDown = areBaseWakanRigsCleared();
-    if (allRigsDown && !state.wakanBossUnlocked && !state.wakanBossDefeated) {
+  function updateAndDrawWakanStageAndDroids(ctx, width, height, subX, subY, now) {
+    const activeRigsCount = state.wakanDrillRigs.filter(function (r) { return r && r.active; }).length;
+
+    // Stage progression: outer_rigs (3 shielded rigs) -> deep_ambush (2 deep rigs + 4 mini-subs) -> boss_sub
+    if (state.wakanStage === 'outer_rigs' && activeRigsCount === 0) {
+      state.wakanStage = 'deep_ambush';
+      state.wakanDroidsCleared = 0;
+      state.wakanDrillRigs = spawnWakanDrillCluster(width, height, CONFIG.wakan.deepRigsCount, 2, 2);
+      state.hullPressure = Math.min(82, state.hullPressure + 24);
+      triggerScreenJuice(190, 4.2, 'rgba(14, 165, 233, 0.22)', 130);
+      addPopup(width * 0.50, height * 0.32, '🌊 STAGE 2: DEEP TRENCH SONAR AMBUSH!', '#38bdf8');
+      announceWalkieDispatch("Wakan (Trench): 'Outer rigs down! Descending into the dark trench—watch depth pressure & mini-subs!'");
+    } else if (
+      state.wakanStage === 'deep_ambush' &&
+      activeRigsCount === 0 &&
+      state.wakanDroidsCleared >= CONFIG.wakan.ambushDroidsRequired &&
+      !state.wakanBossUnlocked
+    ) {
+      state.wakanStage = 'boss_sub';
       state.wakanBossUnlocked = true;
-      state.wakanBossHp = state.wakanActiveBoss.maxHp || 1200;
+      state.wakanBossHp = state.wakanActiveBoss.maxHp || 1350;
       state.wakanBossMaxHp = state.wakanBossHp;
       state.lastWakanBossAttackAt = now - 900;
+      playSynthFx('sonarPing');
+      triggerScreenJuice(240, 5.2, 'rgba(245, 158, 11, 0.24)', 150);
+      addPopup(width * 0.55, height * 0.30, '⚠️ SONAR CONTACT: ' + state.wakanActiveBoss.name + '!', '#fde047');
       announceWalkieDispatch(state.wakanActiveBoss.banter);
     }
 
-    if (!state.wakanBossUnlocked && now - state.lastWakanDroidSpawnAt > 2500 && state.wakanDroids.length < 2) {
+    const maxDroids = state.wakanStage === 'deep_ambush' ? 3 : 2;
+    if (!state.wakanBossUnlocked && now - state.lastWakanDroidSpawnAt > 2100 && state.wakanDroids.length < maxDroids) {
       state.lastWakanDroidSpawnAt = now;
       state.wakanDroids.push({
         x: width + 32,
-        y: 56 + Math.random() * (height * 0.38),
-        vx: -1.75,
-        phase: Math.random() * Math.PI * 2
+        y: 54 + Math.random() * (height * 0.42),
+        vx: state.wakanStage === 'deep_ambush' ? -2.15 : -1.75,
+        phase: Math.random() * Math.PI * 2,
+        lastShotAt: now - 400
       });
     }
 
@@ -1840,40 +2574,159 @@
       const dr = state.wakanDroids[i];
       dr.phase += 0.06;
       dr.x += dr.vx;
-      dr.y += Math.sin(dr.phase) * 0.7;
+      dr.y += Math.sin(dr.phase) * 0.75;
       if (dr.x < -40) {
         state.wakanDroids.splice(i, 1);
         continue;
+      }
+
+      if (now - (dr.lastShotAt || 0) > 2600 && dr.x < width * 0.85 && dr.x > subX + 50) {
+        dr.lastShotAt = now;
+        spawnWakanEnemyTorpedo(dr.x - 14, dr.y, subX, subY, false, now);
       }
 
       ctx.save();
       ctx.translate(dr.x, dr.y);
       ctx.fillStyle = '#0f172a';
       ctx.strokeStyle = '#38bdf8';
-      ctx.lineWidth = 1.5;
+      ctx.lineWidth = 1.6;
       ctx.beginPath();
-      ctx.ellipse(0, 0, CONFIG.wakan.droidW * 0.46, CONFIG.wakan.droidH * 0.44, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 0, CONFIG.wakan.droidW * 0.48, CONFIG.wakan.droidH * 0.46, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
       ctx.fillStyle = '#f97316';
       ctx.beginPath();
-      ctx.arc(-4, 0, 3.2, 0, Math.PI * 2);
+      ctx.arc(-5, 0, 3.4, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
   }
 
+  function updateAndDrawWakanPressureAndKlaxon(ctx, width, height, subX, subY, now) {
+    const craft = getActiveCraftSpec('wakan');
+    const resist = craft.pressureResist || 1.0;
+
+    // Depth scales with vertical sub position (lower on screen = deeper trench)
+    const depthRatio = Math.max(0.15, Math.min(1.0, subY / Math.max(120, height - 24)));
+    state.wakanDepthMeters = Math.round(depthRatio * CONFIG.wakan.maxDepthMeters);
+
+    if (now - state.lastPressureTickAt > 240) {
+      state.lastPressureTickAt = now;
+      if (depthRatio > 0.64 || state.wakanStage === 'deep_ambush') {
+        // Deep trench builds hull pressure; ascending toward top thermal layer vents pressure
+        const delta = depthRatio > 0.64 ? (1.45 * resist) : -1.8;
+        state.hullPressure = Math.max(18, Math.min(100, state.hullPressure + delta));
+      } else {
+        state.hullPressure = Math.max(18, state.hullPressure - 2.4);
+      }
+
+      if (state.hullPressure >= 88) {
+        state.wakanSubHull = Math.max(10, state.wakanSubHull - 1.2);
+      }
+    }
+
+    const isBuckling = state.hullPressure >= 75 || state.wakanSubHull <= 28;
+    const isCritical = state.hullPressure >= 90 || state.wakanSubHull <= 20;
+
+    // Automatic Aid Sub emergency rescue when hull hits critical sink threshold
+    if (isCritical && now - state.lastEmergencyRescueAt > 18000) {
+      state.lastEmergencyRescueAt = now;
+      triggerAidAndAssist(true);
+    }
+
+    if (isBuckling) {
+      // Rhythmic submarine klaxon siren + hull creak + micro-tremor shake + pulsing strobe border
+      if (now - state.lastKlaxonAt > 1150) {
+        state.lastKlaxonAt = now;
+        playSynthFx('subKlaxon');
+        if (state.hullPressure >= 82) playSynthFx('hullCreak');
+        try {
+          if (navigator && typeof navigator.vibrate === 'function') navigator.vibrate([70, 50, 70]);
+        } catch (_) {}
+      }
+
+      state.shakeUntil = Math.max(state.shakeUntil, now + 90);
+      state.shakeIntensity = Math.max(state.shakeIntensity, isCritical ? 3.8 : 2.1);
+
+      // Leak bubbles trailing off the sub stern
+      if (Math.random() < 0.45) {
+        state.wakanBubbles.push({
+          x: subX - 32 + (Math.random() - 0.5) * 16,
+          y: subY + (Math.random() - 0.5) * 10,
+          vy: -1.4 - Math.random() * 1.2,
+          r: 2 + Math.random() * 2.5,
+          life: 1
+        });
+      }
+
+      const pulse = 0.22 + Math.abs(Math.sin(now * 0.012)) * 0.24;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(239, 68, 68, ' + (pulse + 0.35).toFixed(2) + ')';
+      ctx.lineWidth = 6;
+      ctx.strokeRect(3, 3, width - 6, height - 6);
+      ctx.fillStyle = 'rgba(239, 68, 68, ' + (pulse * 0.38).toFixed(2) + ')';
+      ctx.fillRect(0, 0, width, height);
+      ctx.restore();
+    }
+
+    for (let b = state.wakanBubbles.length - 1; b >= 0; b--) {
+      const bub = state.wakanBubbles[b];
+      bub.y += bub.vy;
+      bub.x += Math.sin(now * 0.02 + b) * 0.4;
+      bub.life -= 0.025;
+      if (bub.life <= 0) {
+        state.wakanBubbles.splice(b, 1);
+        continue;
+      }
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, bub.life);
+      ctx.strokeStyle = '#bae6fd';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(bub.x, bub.y, bub.r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Compact Trench Telemetry Bar (Hull, Pressure Gauge, Stage & Flares)
+    ctx.save();
+    ctx.fillStyle = 'rgba(9, 13, 22, 0.78)';
+    ctx.beginPath();
+    ctx.roundRect(8, 6, width - 16, 22, 6);
+    ctx.fill();
+
+    ctx.font = '900 8.5px system-ui, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillStyle = state.wakanSubHull <= 30 ? '#f87171' : '#4ade80';
+    ctx.fillText('HULL ' + Math.round(state.wakanSubHull) + '%', 14, 20);
+
+    ctx.fillStyle = isBuckling ? '#ef4444' : '#38bdf8';
+    ctx.fillText('PRESSURE ' + Math.round(state.hullPressure) + '% (' + state.wakanDepthMeters + 'm)', 76, 20);
+
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#fde047';
+    const stageTag = state.wakanStage === 'outer_rigs'
+      ? 'STAGE 1: RIGS'
+      : (state.wakanStage === 'deep_ambush' ? 'STAGE 2: DEEP AMBUSH' : 'STAGE 3: BOSS');
+    ctx.fillText(stageTag + ' • FLARES:' + state.wakanFlares, width - 14, 20);
+
+    if (isBuckling) {
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#fef08a';
+      ctx.fillText('⚠️ HULL BUCKLING — ASCEND TO VENT PRESSURE!', width * 0.5, 40);
+    }
+    ctx.restore();
+  }
+
   function renderWakanLayer(ctx, width, height, playerRect, now) {
+    boostPlayfieldScale();
     preloadCampaignSprites();
+    ensureMeritDockOverlay();
     state.perspective = 'side-scroll';
 
-    if (state.wakanDrillRigs.length < 3) {
-      state.wakanDrillRigs = [
-        { x: width * 0.26, y: height - 20, active: true, shieldHp: 1, hp: 1 },
-        { x: width * 0.52, y: height - 18, active: true, shieldHp: 1, hp: 1 },
-        { x: width * 0.78, y: height - 20, active: true, shieldHp: 1, hp: 1 }
-      ];
+    if (state.wakanDrillRigs.length === 0 && state.wakanStage === 'outer_rigs') {
+      state.wakanDrillRigs = spawnWakanDrillCluster(width, height, CONFIG.wakan.outerRigsCount, 2, 2);
     }
 
     const wave = Math.max(1, Math.min(CONFIG.wakan.totalWaves, state.wakanWave));
@@ -1881,35 +2734,83 @@
     state.wakanActiveBoss = currentBoss;
     if (state.lastAnnouncedWakanWave !== wave) {
       state.lastAnnouncedWakanWave = wave;
+      state.wakanStage = 'outer_rigs';
+      state.wakanDrillRigs = spawnWakanDrillCluster(width, height, CONFIG.wakan.outerRigsCount, 2, 2);
+      state.wakanDroidsCleared = 0;
       state.wakanBossDefeated = false;
-      state.wakanBossUnlocked = areBaseWakanRigsCleared();
+      state.wakanBossUnlocked = false;
       state.wakanBossHp = currentBoss.maxHp;
       state.wakanBossMaxHp = currentBoss.maxHp;
-      announceWalkieDispatch(currentBoss.banter);
+      announceWalkieDispatch("Wakan (Trench): 'Wave " + wave + " — Crack the 3 shielded drill rigs, survive the deep ambush, then engage " + currentBoss.name + "!'");
     }
 
     const subX = (playerRect && typeof playerRect.x === 'number') ? playerRect.x + (playerRect.w || 36) * 0.5 : width * 0.24;
-    const subY = (playerRect && typeof playerRect.y === 'number') ? playerRect.y + (playerRect.h || 36) * 0.5 : height * 0.54;
+    const subY = (playerRect && typeof playerRect.y === 'number') ? playerRect.y + (playerRect.h || 36) * 0.5 : height * 0.52;
+    state.currentCarX = subX;
+    state.currentCarY = subY;
 
-    if (now - state.lastPressureTickAt > 260) {
-      state.lastPressureTickAt = now;
-      state.hullPressure = Math.min(70, Math.max(30, state.hullPressure + Math.sin(now * 0.002) * 0.6));
-    }
+    const craft = getActiveCraftSpec('wakan');
 
     ctx.save();
+    if (now < state.shakeUntil) {
+      const mag = state.shakeIntensity || 3.5;
+      ctx.translate((Math.random() - 0.5) * mag * 2, (Math.random() - 0.5) * mag * 2);
+    }
+
+    // Darken deeper water in Stage 2 & Stage 3 with a subtle sonar cone from the player sub
+    if (state.wakanStage !== 'outer_rigs') {
+      ctx.save();
+      ctx.fillStyle = 'rgba(2, 6, 23, 0.34)';
+      ctx.fillRect(0, 0, width, height);
+      const grad = ctx.createRadialGradient(subX + 20, subY, 12, subX + 95, subY, 175);
+      grad.addColorStop(0, 'rgba(56, 189, 248, 0.22)');
+      grad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(subX + 20, subY);
+      ctx.lineTo(width, subY - 95);
+      ctx.lineTo(width, subY + 95);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
     drawWakanDrillRigs(ctx);
-    drawVehicleSprite(ctx, subX, subY, CONFIG.wakan.playerSubW, CONFIG.wakan.playerSubH, state.sprites.wakanSub, false);
+    drawVehicleSprite(
+      ctx,
+      subX,
+      subY,
+      craft.w || CONFIG.wakan.playerSubW,
+      craft.h || CONFIG.wakan.playerSubH,
+      state.sprites[craft.spriteKey] || state.sprites.wakanSub,
+      false,
+      { sector: 'wakan', tier: craft.tier }
+    );
+
+    if (now < state.domeUntil) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.16)';
+      ctx.strokeStyle = 'rgba(125, 211, 252, 0.9)';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.ellipse(subX, subY, 64, 34, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
     drawActiveAssistUnit(ctx, 'wakan', width, height, subX, subY, now);
-    updateAndDrawWakanDroids(ctx, width, height, now);
+    updateAndDrawWakanStageAndDroids(ctx, width, height, subX, subY, now);
     drawWakanBossVariant(ctx, currentBoss, width, height, subX, subY, now);
+    updateAndDrawWakanTorpedoesAndFlares(ctx, width, height, subX, subY, now);
     updateAndDrawSectorOrbs(ctx, 'wakan', width, height, subX, subY, false, now);
+    updateAndDrawWakanPressureAndKlaxon(ctx, width, height, subX, subY, now);
     ctx.restore();
 
     stepAndDrawEffects(ctx, width, height, now);
   }
 
   function updateAndDrawFleetStageObjectives(ctx, w, h, originX, originY, now) {
-    // Stage 1: Rescue 2 stranded SOS scout pods + weave through/blast asteroids
     if (state.fleetStage === 'sos_asteroids') {
       if (state.fleetSosPods.length === 0 && state.fleetSosRescued < CONFIG.fleet.sosTargetCount) {
         const remaining = CONFIG.fleet.sosTargetCount - state.fleetSosRescued;
@@ -2006,7 +2907,6 @@
       return;
     }
 
-    // Stage 2: Clear patrol droids & lock the floating Chrono Relay node
     if (state.fleetStage === 'droid_relay') {
       if (state.fleetDroids.length === 0 && state.fleetDroidsCleared < CONFIG.fleet.droidWaveCount) {
         const leftDroids = CONFIG.fleet.droidWaveCount - state.fleetDroidsCleared;
@@ -2079,7 +2979,6 @@
       return;
     }
 
-    // Stage 3: Beatable Generic Triangle Chrono Lock Vanguard Chapter Target (lower HP so it can be defeated)
     if (state.fleetStage === 'triangle_vanguard' && !state.fleetTriangleDefeated && state.fleetTriangleHp > 0) {
       const tx = w * 0.50 + Math.sin(now * 0.0018) * (w * 0.16);
       const ty = h * 0.24 + Math.sin(now * 0.0032) * 3;
@@ -2093,11 +2992,7 @@
 
       ctx.save();
       ctx.translate(tx, ty);
-      if (now < state.fleetTriangleFlashUntil) {
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
-      } else {
-        ctx.fillStyle = '#1e293b';
-      }
+      ctx.fillStyle = now < state.fleetTriangleFlashUntil ? 'rgba(255, 255, 255, 0.35)' : '#1e293b';
       ctx.strokeStyle = '#fbbf24';
       ctx.lineWidth = 2.4;
       ctx.beginPath();
@@ -2113,7 +3008,6 @@
       ctx.arc(0, -4, 9, 0, Math.PI * 2);
       ctx.fill();
 
-      // Clear HP bar for the triangle vanguard target
       const barW = 104;
       const barH = 6;
       const pct = Math.max(0, Math.min(1, state.fleetTriangleHp / (state.fleetTriangleMaxHp || CONFIG.fleet.triangleVanguardHp)));
@@ -2156,7 +3050,6 @@
       announceWalkieDispatch("Starfleet: 'Cycle " + cycle + " — Rescue 2 SOS pods, lock the relay & clear the Chrono Vanguard!'");
     }
 
-    // Time Warp star streak effect when transitioning into flagship fight
     if (now < state.fleetTimeWarpUntil) {
       ctx.save();
       ctx.strokeStyle = 'rgba(125, 211, 252, 0.78)';
@@ -2240,6 +3133,7 @@
 
   function renderUnitedBloodlineBeam(ctx, shipPositions, width, height, now) {
     boostPlayfieldScale();
+    ensureMeritDockOverlay();
     const ts = now || Date.now();
     const alreadyRenderedThisTick = Math.abs(ts - state.lastFleetRenderTs) < 12;
     if (!alreadyRenderedThisTick) {
@@ -2257,6 +3151,8 @@
     state.currentCarX = originX;
     state.currentCarY = originY;
 
+    const craft = getActiveCraftSpec('fleet');
+
     ctx.save();
     if (ts < state.shakeUntil) {
       const mag = state.shakeIntensity || 4;
@@ -2264,8 +3160,16 @@
     }
 
     drawFleetChronoLockInCampaign(ctx, w, h, originX, originY, ts);
-    // Start with 1 main Vanguard ship; flank ships warp in only during Surge / Assist
-    drawVehicleSprite(ctx, originX, originY, CONFIG.fleet.playerShipW, CONFIG.fleet.playerShipH, state.sprites.vanguardStarship, false);
+    drawVehicleSprite(
+      ctx,
+      originX,
+      originY,
+      craft.w || CONFIG.fleet.playerShipW,
+      craft.h || CONFIG.fleet.playerShipH,
+      state.sprites[craft.spriteKey] || state.sprites.vanguardStarship,
+      false,
+      { sector: 'fleet', tier: craft.tier }
+    );
     drawActiveAssistUnit(ctx, 'fleet', w, h, originX, originY, ts);
 
     if (!alreadyRenderedThisTick) {
@@ -2281,30 +3185,38 @@
 
     window.addEventListener('keydown', function (ev) {
       if (state.activeSector === 'fleet') {
+        const step = getActiveCraftSpec('fleet').bankSpeed || 26;
         if (ev.key === 'ArrowLeft' || ev.key === 'a' || ev.key === 'A') {
-          state.fleetBankOffsetPx = Math.max(-110, state.fleetBankOffsetPx - 26);
+          state.fleetBankOffsetPx = Math.max(-110, state.fleetBankOffsetPx - step);
         } else if (ev.key === 'ArrowRight' || ev.key === 'd' || ev.key === 'D') {
-          state.fleetBankOffsetPx = Math.min(110, state.fleetBankOffsetPx + 26);
+          state.fleetBankOffsetPx = Math.min(110, state.fleetBankOffsetPx + step);
         }
       }
       if (ev.key === 'c' || ev.key === 'C') launchCycleForwardScout();
       if (ev.key === 'q' || ev.key === 'Q') triggerAidAndAssist(false);
       if (ev.key === 't' || ev.key === 'T') triggerSuperTurboBoost(2400);
+      if (ev.key === 'f' || ev.key === 'F') deployWakanDecoyFlare();
+      if (ev.key === 'u' || ev.key === 'U') unlockOrSwapMeritCraft('unlock');
     }, true);
 
     document.addEventListener('click', function (ev) {
       const btn = ev.target && ev.target.closest ? ev.target.closest('button,[role="button"],.btn') : null;
       if (!btn) return;
-      if (btn.closest('#rfl-sector-squad-bar, #rfl-bridge-modal')) return;
+      if (btn.closest('#rfl-sector-squad-bar, #rfl-bridge-modal, #rfl-merit-craft-bar')) return;
       const lbl = ((btn.textContent || '') + ' ' + (btn.id || '')).toLowerCase();
 
       if (state.activeSector === 'fleet' || getActiveFleetCanvas()) {
-        if (lbl.indexOf('bank left') !== -1) state.fleetBankOffsetPx = Math.max(-110, state.fleetBankOffsetPx - 26);
-        else if (lbl.indexOf('bank right') !== -1) state.fleetBankOffsetPx = Math.min(110, state.fleetBankOffsetPx + 26);
+        const step = getActiveCraftSpec('fleet').bankSpeed || 26;
+        if (lbl.indexOf('bank left') !== -1) state.fleetBankOffsetPx = Math.max(-110, state.fleetBankOffsetPx - step);
+        else if (lbl.indexOf('bank right') !== -1) state.fleetBankOffsetPx = Math.min(110, state.fleetBankOffsetPx + step);
         else if (lbl.indexOf('3-ship surge') !== -1 || lbl.indexOf('surge') !== -1) triggerAidAndAssist(false);
       }
 
-      if (lbl.indexOf('turbo') !== -1 || lbl.indexOf('boost') !== -1) {
+      if (lbl.indexOf('flare') !== -1 || lbl.indexOf('decoy') !== -1) {
+        deployWakanDecoyFlare();
+      } else if (lbl.indexOf('upgrade') !== -1 || lbl.indexOf('hangar') !== -1) {
+        unlockOrSwapMeritCraft('unlock');
+      } else if (lbl.indexOf('turbo') !== -1 || lbl.indexOf('boost') !== -1) {
         triggerSuperTurboBoost(2400);
       } else if (lbl.indexOf('assist') !== -1 || lbl.indexOf('radio check') !== -1 || lbl.indexOf('zokito') !== -1) {
         triggerAidAndAssist(false);
@@ -2333,7 +3245,14 @@
     const o = opts || {};
 
     const resolvedSector = inferSectorFromCanvas(ctx, o);
-    if (resolvedSector) state.activeSector = resolvedSector;
+    if (resolvedSector) {
+      if (state.activeSector !== resolvedSector) {
+        state.activeSector = resolvedSector;
+        refreshMeritDockBar();
+      } else {
+        state.activeSector = resolvedSector;
+      }
+    }
     if (typeof o.lap === 'number') state.detroitLap = Math.max(1, Math.min(CONFIG.detroit.totalLaps, o.lap));
     if (typeof o.cycle === 'number') state.fleetCycle = Math.max(1, Math.min(CONFIG.fleet.totalCycles, o.cycle));
     if (typeof o.wave === 'number') state.wakanWave = Math.max(1, Math.min(CONFIG.wakan.totalWaves, o.wave));
@@ -2353,8 +3272,9 @@
   bindCampaignControlsOnce();
 
   window.RFLCampaigns = {
-    version: '2.95',
+    version: '2.96',
     config: CONFIG,
+    craftCatalog: CRAFT_CATALOG,
     state,
     updateAndRender,
     renderUnitedBloodlineBeam,
@@ -2365,6 +3285,8 @@
     launchCycleForwardScout,
     toggleHeroRig,
     triggerAidAndAssist,
+    deployWakanDecoyFlare,
+    unlockOrSwapMeritCraft,
     setSector: function (sector) {
       state.activeSector = sector;
       state.perspective = sector === 'wakan' ? 'side-scroll' : 'top-down';
@@ -2377,8 +3299,18 @@
       state.monsterTrucks = [];
       state.enemyProjectiles = [];
       state.enemyBeams = [];
+      state.wakanStage = 'outer_rigs';
+      state.wakanDrillRigs = [];
       state.wakanDroids = [];
+      state.wakanDroidsCleared = 0;
+      state.wakanDecoyFlares = [];
+      state.wakanIncomingTorpedoes = [];
+      state.wakanBubbles = [];
+      state.wakanSubHull = 100;
+      state.hullPressure = 32;
+      state.wakanFlares = getActiveCraftSpec('wakan').maxFlares || 3;
       state.wakanBossDefeated = false;
+      state.wakanBossUnlocked = false;
       state.fleetStage = 'sos_asteroids';
       state.fleetSosRescued = 0;
       state.fleetSosPods = [];
@@ -2391,7 +3323,6 @@
       state.fleetTriangleDefeated = false;
       state.fleetTimeWarpAnnounced = false;
       state.fleetBossDefeated = false;
-      state.wakanBossUnlocked = areBaseWakanRigsCleared();
       state.lastAnnouncedWakanWave = 0;
       state.lastAnnouncedFleetCycle = 0;
       state.detroitStreetKills = 0;
@@ -2401,6 +3332,7 @@
       state.domeOverchargeStacks = 0;
       state.domeOverchargeUntil = 0;
       state.assistUntil = 0;
+      refreshMeritDockBar();
     }
   };
 
