@@ -1,14 +1,14 @@
 /**
- * rfl-vanguard-campaigns.js (v3.00 - True Single-Craft Isolation +
- * Full Bottom Clearance + Wakan Dive & Visible Drill Rigs +
- * Capped Tank Dome Damage & 1-Lane Detroit Snapping)
+ * rfl-vanguard-campaigns.js (v3.02 - Transparent Starfield & Ocean Water +
+ * Full Sub Tail & Nanobot Repair Visuals + Single Ship/Sub Focus +
+ * Bottom Thruster Clearance & Capped Tank Dome Damage)
  */
 (function () {
   'use strict';
 
-  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '3.00') return;
+  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '3.02') return;
   window.RFLCampaignsLoaded = true;
-  window.RFLCampaignsVersion = '3.00';
+  window.RFLCampaignsVersion = '3.02';
 
   const REPO_PAGES_BASE = 'https://tprhodes03tr-hub.github.io/Rhodesfamilylegacy/';
   const CYCLE_UNLOCK_KEY = 'rfl_313_cycle_unlock_v1';
@@ -336,6 +336,7 @@
     assistCooldownUntil: 0,
     lastAssistVolleyAt: 0,
     lastEmergencyRescueAt: 0,
+    nanobotRepairUntil: 0,
 
     turboUntil: 0,
     turboSurgePx: 0,
@@ -993,14 +994,15 @@
         addPopup(state.currentCarX || 180, (state.currentCarY || 200) - 26, '⚡ ZOKITO ASSIST INBOUND!', '#38bdf8');
       }
     } else if (state.activeSector === 'wakan') {
-      state.wakanSubHull = Math.min(state.wakanSubMaxHull, state.wakanSubHull + (isEmergency ? 35 : 20));
+      state.nanobotRepairUntil = now + 5500;
+      state.wakanSubHull = Math.min(state.wakanSubMaxHull, state.wakanSubHull + (isEmergency ? 35 : 22));
       state.hullPressure = Math.max(25, state.hullPressure - 28);
       if (isEmergency) {
-        announceWalkieDispatch("Wakan (Trench): 'Emergency Aid Sub locked on—stabilizing hull & lifting out of crush depth!'");
-        addPopup(120, 110, '🚨 EMERGENCY SUB TOW & REPAIR!', '#f43f5e');
+        announceWalkieDispatch("Wakan (Trench): 'Nanobot repair swarm & Aid Sub locked on—rebuilding your Wakan Sub!'");
+        addPopup(120, 110, '🔧 NANOBOTS REBUILDING SUB!', '#4ade80');
       } else {
-        announceWalkieDispatch("Wakan (Trench): 'Single Aid Sub flanking in—cracking rig shields & laying depth fire!'");
-        addPopup(120, 110, '⚡ AID SUB ASSIST INBOUND!', '#38bdf8');
+        announceWalkieDispatch("Wakan (Trench): 'Nanobot swarm repairing hull while Aid Sub assists!'");
+        addPopup(120, 110, '🔧 NANOBOT HULL REPAIR + ASSIST!', '#38bdf8');
       }
     } else {
       triggerScreenJuice(150, 3.2, 'rgba(56, 189, 248, 0.18)', 110);
@@ -1147,7 +1149,6 @@
         announceWalkieDispatch("Marcus Prime (313): 'Haha, tried to box the '313 in—Kinetic Dome sent 'em flying!'");
       }
 
-      // Cap dome burst damage on the Arboral Tank so 1 dome press never one-shots the tank boss
       for (let t = state.monsterTrucks.length - 1; t >= 0; t--) {
         const mt = state.monsterTrucks[t];
         const domeDmg = mt.role === 'tank' ? 2 : 3;
@@ -1701,6 +1702,31 @@
     ctx.restore();
   }
 
+  function drawWakanNanobotsOnSub(ctx, subX, subY, now) {
+    const repairActive = now < state.nanobotRepairUntil || now < state.assistUntil || state.wakanSubHull < 65;
+    if (!repairActive) return;
+
+    ctx.save();
+    for (let i = 0; i < 4; i++) {
+      const ang = now * 0.006 + (i * Math.PI * 0.5);
+      const nx = subX + Math.cos(ang) * 44;
+      const ny = subY + Math.sin(ang) * 18;
+
+      ctx.fillStyle = '#4ade80';
+      ctx.beginPath();
+      ctx.arc(nx, ny, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = 'rgba(74, 222, 128, 0.72)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(nx, ny);
+      ctx.lineTo(subX + Math.cos(ang) * 16, subY + Math.sin(ang) * 6);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   function updateAndDrawForwardScoutCycle(ctx, width, height, anchorX, anchorY) {
     if (!state.cycleScoutActive) return;
 
@@ -1776,47 +1802,49 @@
       return;
     }
 
-    const wingX = Math.min(width - 38, anchorX + 56);
-    const wingY = sectorKey === 'wakan' ? Math.max(58, Math.min(height - 96, anchorY - 40)) : Math.max(54, Math.min(height - 90, anchorY - 16));
-
-    if (now - state.lastAssistVolleyAt > 950) {
-      state.lastAssistVolleyAt = now;
-      if (sectorKey === 'detroit') {
-        state.beams.push({ x1: wingX, y1: wingY, x2: wingX, y2: 14, color: '#fde047', width: 2.6, life: 1 });
-        if (state.droids.length > 0) {
-          const hit = state.droids.pop();
-          spawnExplosion(hit.x, hit.y, '#fde047', 30);
-          state.detroitStreetKills += 1;
-          awardPoints(90, 4);
-          addPopup(hit.x, hit.y - 10, 'ZOKITO ASSIST +90', '#fde047');
-        }
-      } else if (sectorKey === 'wakan') {
+    if (sectorKey === 'wakan') {
+      // Keep Wakan on a single main sub; assist fires from the sub's nanobot array
+      if (now - state.lastAssistVolleyAt > 950) {
+        state.lastAssistVolleyAt = now;
         const activeRig = state.wakanDrillRigs.find(function (r) { return r && r.active; });
         if (activeRig) {
-          state.beams.push({ x1: wingX, y1: wingY, x2: activeRig.x, y2: activeRig.y - 10, color: '#38bdf8', width: 2.6, life: 1 });
+          state.beams.push({ x1: anchorX + 34, y1: anchorY, x2: activeRig.x, y2: activeRig.y - 10, color: '#4ade80', width: 2.6, life: 1 });
           if (activeRig.shieldHp > 0) {
             activeRig.shieldHp -= 1;
-            addPopup(activeRig.x, activeRig.y - 20, 'AID SUB: SHIELD CRACKED!', '#38bdf8');
+            addPopup(activeRig.x, activeRig.y - 20, 'NANOBOT PULSE: SHIELD CRACKED!', '#4ade80');
           } else {
             activeRig.hp -= 1;
             if (activeRig.hp <= 0) {
               activeRig.active = false;
-              spawnExplosion(activeRig.x, activeRig.y, '#38bdf8', 34);
+              spawnExplosion(activeRig.x, activeRig.y, '#4ade80', 34);
               awardPoints(140, 8);
-              addPopup(activeRig.x, activeRig.y - 20, 'AID SUB RIG KILL +140', '#fde047');
+              addPopup(activeRig.x, activeRig.y - 20, 'NANOBOT RIG KILL +140', '#fde047');
             }
           }
         } else if (state.wakanBossUnlocked && !state.wakanBossDefeated && state.wakanBossHp > 0) {
-          state.beams.push({ x1: wingX, y1: wingY, x2: width * 0.68, y2: height * 0.42, color: '#38bdf8', width: 2.6, life: 1 });
+          state.beams.push({ x1: anchorX + 34, y1: anchorY, x2: width * 0.68, y2: height * 0.42, color: '#4ade80', width: 2.6, life: 1 });
           applyWakanBossDamage(95, width * 0.68, height * 0.42);
         }
       }
+      return;
     }
 
-    const spr = sectorKey === 'detroit' ? state.sprites.zokitoAssist : state.sprites.wakanSub;
-    const w = sectorKey === 'wakan' ? 66 : 48;
-    const h = sectorKey === 'wakan' ? 28 : 54;
-    drawVehicleSprite(ctx, wingX, wingY, w, h, spr, false);
+    const wingX = Math.min(width - 38, anchorX + 56);
+    const wingY = Math.max(54, Math.min(height - 90, anchorY - 16));
+
+    if (now - state.lastAssistVolleyAt > 950) {
+      state.lastAssistVolleyAt = now;
+      state.beams.push({ x1: wingX, y1: wingY, x2: wingX, y2: 14, color: '#fde047', width: 2.6, life: 1 });
+      if (state.droids.length > 0) {
+        const hit = state.droids.pop();
+        spawnExplosion(hit.x, hit.y, '#fde047', 30);
+        state.detroitStreetKills += 1;
+        awardPoints(90, 4);
+        addPopup(hit.x, hit.y - 10, 'ZOKITO ASSIST +90', '#fde047');
+      }
+    }
+
+    drawVehicleSprite(ctx, wingX, wingY, 48, 54, state.sprites.zokitoAssist, false);
   }
 
   function spawnEnemyAttack(sourceX, sourceY, targetX, targetY, kind, now, color) {
@@ -2328,8 +2356,8 @@
     ctx.save();
 
     const floorGrad = ctx.createLinearGradient(0, floorTop - 8, 0, height);
-    floorGrad.addColorStop(0, 'rgba(13, 148, 136, 0.32)');
-    floorGrad.addColorStop(1, 'rgba(6, 24, 38, 0.85)');
+    floorGrad.addColorStop(0, 'rgba(13, 148, 136, 0.24)');
+    floorGrad.addColorStop(1, 'rgba(6, 24, 38, 0.65)');
     ctx.fillStyle = floorGrad;
     ctx.beginPath();
     ctx.moveTo(0, height);
@@ -2346,7 +2374,7 @@
     reefSpots.forEach(function (ratio, idx) {
       const rx = width * ratio;
       const ry = floorTop + 2;
-      ctx.fillStyle = 'rgba(15, 118, 110, 0.48)';
+      ctx.fillStyle = 'rgba(15, 118, 110, 0.42)';
       ctx.beginPath();
       ctx.arc(rx, ry, 10 + (idx % 3) * 3, Math.PI, 0);
       ctx.fill();
@@ -2410,7 +2438,6 @@
       ctx.save();
       ctx.translate(rig.x, rig.y);
 
-      // Vertical sonar target beacon so drill rigs are always clearly visible
       const beaconAlpha = 0.22 + Math.abs(Math.sin((now || Date.now()) * 0.006)) * 0.25;
       ctx.strokeStyle = 'rgba(250, 204, 21, ' + beaconAlpha.toFixed(2) + ')';
       ctx.lineWidth = 2;
@@ -2585,16 +2612,9 @@
   function drawWakanBossVariant(ctx, boss, width, height, subX, subY, now) {
     if (!state.wakanBossUnlocked || state.wakanBossDefeated || state.wakanBossHp <= 0 || !boss) return;
 
-    const x = Math.min(width - CONFIG.wakan.bossSubW * 0.46, width * 0.68);
-    const y = Math.max(82, Math.min(height - 96, height * 0.42));
+    const x = Math.min(width - CONFIG.wakan.bossSubW * 0.46, width * 0.70);
+    const y = Math.max(84, Math.min(height - 96, height * 0.42));
     const bob = Math.sin(now * 0.004) * 3.5;
-
-    ctx.save();
-    ctx.fillStyle = '#071422';
-    ctx.beginPath();
-    ctx.roundRect(x - CONFIG.wakan.bossSubW * 0.56, y - CONFIG.wakan.bossSubH * 0.62, CONFIG.wakan.bossSubW * 1.12, CONFIG.wakan.bossSubH * 1.18, 16);
-    ctx.fill();
-    ctx.restore();
 
     if (now - state.lastWakanBossAttackAt > 2100) {
       state.lastWakanBossAttackAt = now;
@@ -2772,8 +2792,6 @@
       ctx.strokeStyle = 'rgba(239, 68, 68, ' + (pulse + 0.35).toFixed(2) + ')';
       ctx.lineWidth = 6;
       ctx.strokeRect(3, 3, width - 6, height - 6);
-      ctx.fillStyle = 'rgba(239, 68, 68, ' + (pulse * 0.38).toFixed(2) + ')';
-      ctx.fillRect(0, 0, width, height);
       ctx.restore();
     }
 
@@ -2854,20 +2872,14 @@
     const subW = craft.w || CONFIG.wakan.playerSubW;
     const subH = craft.h || CONFIG.wakan.playerSubH;
 
-    // Mask out any duplicate escort sub sprites drawn by Games.html on the left lane
-    ctx.save();
-    ctx.fillStyle = '#071422';
-    ctx.fillRect(0, 32, Math.min(165, width * 0.44), height - 32);
-    ctx.restore();
-
-    const minSubY = Math.max(58, height * 0.20);
+    const minSubY = Math.max(60, height * 0.22);
     const maxSubY = Math.max(minSubY + 36, height - 92);
     if (state.wakanSubTargetY === null) {
       state.wakanSubTargetY = height * 0.46;
     }
     state.wakanSubTargetY = Math.max(minSubY, Math.min(maxSubY, state.wakanSubTargetY));
 
-    const subX = Math.max(subW * 0.56, Math.min(width * 0.30, width * 0.22));
+    const subX = Math.max(subW * 0.62, Math.min(width * 0.30, width * 0.24));
     const prevY = state.currentCarY !== null ? state.currentCarY : state.wakanSubTargetY;
     const subY = prevY + (state.wakanSubTargetY - prevY) * 0.28;
     state.currentCarX = subX;
@@ -2880,25 +2892,8 @@
     }
 
     drawWakanOceanFloorAndJellyfish(ctx, width, height, now);
-
-    if (state.wakanStage !== 'outer_rigs') {
-      ctx.save();
-      ctx.fillStyle = 'rgba(2, 6, 23, 0.34)';
-      ctx.fillRect(0, 0, width, height);
-      const grad = ctx.createRadialGradient(subX + 20, subY, 12, subX + 95, subY, 175);
-      grad.addColorStop(0, 'rgba(56, 189, 248, 0.22)');
-      grad.addColorStop(1, 'rgba(56, 189, 248, 0)');
-      ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.moveTo(subX + 20, subY);
-      ctx.lineTo(width, subY - 95);
-      ctx.lineTo(width, subY + 95);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
-    }
-
     drawWakanDrillRigs(ctx, now);
+
     drawVehicleSprite(
       ctx,
       subX,
@@ -2909,6 +2904,7 @@
       false,
       { sector: 'wakan', tier: craft.tier }
     );
+    drawWakanNanobotsOnSub(ctx, subX, subY, now);
 
     if (now < state.domeUntil) {
       ctx.save();
@@ -3216,13 +3212,6 @@
     const bw = CONFIG.fleet.chronoLockW;
     const bh = CONFIG.fleet.chronoLockH;
 
-    ctx.save();
-    ctx.fillStyle = '#030712';
-    ctx.beginPath();
-    ctx.roundRect(bx - bw * 0.54, by - bh * 0.54, bw * 1.08, bh * 1.08, 12);
-    ctx.fill();
-    ctx.restore();
-
     if (now - state.lastFleetBossAttackAt > 2200) {
       state.lastFleetBossAttackAt = now;
       if (Math.random() < 0.5) {
@@ -3268,14 +3257,8 @@
     const h = height || (ctx.canvas && ctx.canvas.height) || 340;
     state.perspective = 'top-down';
 
-    // Mask out duplicate Games.html lower-screen ships so only our 1 solo fighter (plus 2 wingmen on 3-Ship Surge) renders
-    ctx.save();
-    ctx.fillStyle = '#030712';
-    ctx.fillRect(0, h * 0.52, w, h * 0.48);
-    ctx.restore();
-
     const originX = Math.max(44, Math.min(w - 44, w * 0.50 + state.fleetBankOffsetPx));
-    const originY = Math.max(h * 0.58, Math.min(h - 86, h * 0.68));
+    const originY = Math.max(h * 0.56, Math.min(h - 86, h * 0.66));
     state.currentCarX = originX;
     state.currentCarY = originY;
 
@@ -3428,7 +3411,7 @@
   bindCampaignControlsOnce();
 
   window.RFLCampaigns = {
-    version: '3.00',
+    version: '3.02',
     config: CONFIG,
     craftCatalog: CRAFT_CATALOG,
     state,
@@ -3490,6 +3473,7 @@
       state.domeOverchargeStacks = 0;
       state.domeOverchargeUntil = 0;
       state.assistUntil = 0;
+      state.nanobotRepairUntil = 0;
       refreshMeritDockBar();
     }
   };
