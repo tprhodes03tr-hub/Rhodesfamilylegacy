@@ -1,7 +1,7 @@
 (function initRFLGameTweaks() {
   "use strict";
 
-  const TWEAKS_VERSION = "4.9.36-NO-HTML-EDIT";
+  const TWEAKS_VERSION = "4.9.37-NO-HTML-EDIT";
   const CAMPAIGNS_VERSION = "2.81";
   const SPRITE_RETRY_TAG = "?v=20261211a";
   const GAUNTLET_STORAGE_KEY = "rfl_weekend_gauntlet_v1";
@@ -1389,6 +1389,10 @@
     st.companionSurgeUntil = 0;
     st.trinitySolarUntil = 0;
     st.solarWipeoutActive = false;
+    if (window.RFLCampaigns && window.RFLCampaigns.state) {
+      window.RFLCampaigns.state.assistUntil = 0;
+      window.RFLCampaigns.state.fleetTrinitySurge = false;
+    }
     syncSectorHudBar(sec);
     syncWithVanguardCampaigns();
   }
@@ -2022,6 +2026,20 @@
     campaigns.state.craftCount = craftCount;
     campaigns.state.assistActive = craftCount > 1;
     campaigns.state.trinitySurgeActive = trinityActive;
+
+    const hostObjs = [window.gameState, window.state, window.nexusState, window.RFLState, window.game];
+    for (let i = 0; i < hostObjs.length; i++) {
+      const ho = hostObjs[i];
+      if (!ho || typeof ho !== "object") continue;
+      if (!trinityActive && craftCount === 1) {
+        if (typeof ho.squadronCount === "number") ho.squadronCount = 1;
+        if (typeof ho.companionActive === "boolean") ho.companionActive = false;
+        if (typeof ho.surgeActive === "boolean") ho.surgeActive = false;
+        if (typeof ho.assistSubs === "number") ho.assistSubs = 0;
+        if (Array.isArray(ho.wingmen) && ho.wingmen.length > 0) ho.wingmen.length = 0;
+        if (Array.isArray(ho.escorts) && ho.escorts.length > 0) ho.escorts.length = 0;
+      }
+    }
 
     if (sec === "detroit") {
       const lap = st.lapNumber || 1;
