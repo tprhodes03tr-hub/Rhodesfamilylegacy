@@ -1,9 +1,9 @@
 (function initRFLGameTweaks() {
   "use strict";
 
-  const TWEAKS_VERSION = "4.9.37-NO-HTML-EDIT";
-  const CAMPAIGNS_VERSION = "2.81";
-  const SPRITE_RETRY_TAG = "?v=20261211a";
+  const TWEAKS_VERSION = "4.9.38-NO-HTML-EDIT";
+  const CAMPAIGNS_VERSION = "3.03";
+  const SPRITE_RETRY_TAG = "?v=20261211b";
   const GAUNTLET_STORAGE_KEY = "rfl_weekend_gauntlet_v1";
   const LEGACY_WALLET_KEY = "rhodes_legacy_wallet";
   const SHARED_SAVE_KEY = "rfl_legacy_save_v1";
@@ -35,9 +35,9 @@
   const CAMPAIGN_DEPTH = {
     detroit: {
       maxLaps: 15,
-      freewayStartLap: 2,
+      freewayStartLap: 99,
       neonShiftLap: 6,
-      sideScrollStartLap: 11,
+      sideScrollStartLap: 99,
       holoUnlockOrbs: 4,
       holoUnlockMiles: 8,
       launchGraceMs: 1500
@@ -152,7 +152,6 @@
     larimarViolet: { pts: 600, ore: 25, charge: 45, fill: "#c084fc", label: "Larimar-Violet Orb" }
   };
 
-  // Solo by default; extra craft only engage during active assist/rescue or Fleet Trinity Surge.
   const DETROIT_CONFIG = {
     id: "detroit",
     radarUnit: "10 MI",
@@ -350,7 +349,6 @@
     lastHudSignature: ""
   };
 
-  // Keep player craft above bottom edge so car rear, starship stern, and Wakan drill pumps stay visible.
   function clampSafeCraftY(canvasH, desiredY, spriteH) {
     const h = Math.max(140, Number(canvasH || 260));
     const halfH = Math.max(18, Number(spriteH || 40) * 0.5);
@@ -382,16 +380,87 @@
     return 1;
   }
 
-  function guardRunnerLaneBoxes(canvas) {
-    if (!canvas || canvas._rflTweaksBoxGuarded) return;
+  // Deduplicate host canvas draws so Games.html doesn't render extra cars, subs, pumps, or fleet ships on top of RFLCampaigns.
+  function installHostDuplicateRenderGuard(canvas) {
+    if (!canvas || canvas._rflHostDedupeGuarded) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    const origStrokeRect = ctx.strokeRect.bind(ctx);
+    const origDrawImage = ctx.drawImage.bind(ctx);
     const origFillRect = ctx.fillRect.bind(ctx);
+    const origStrokeRect = ctx.strokeRect.bind(ctx);
     const origStroke = ctx.stroke.bind(ctx);
-    let lastRectWasRoadBox = false;
     const origRect = ctx.rect.bind(ctx);
+    let lastRectWasRoadBox = false;
+
+    function isCampaignManagedImage(img) {
+      if (!img) return false;
+      if (window.RFLCampaigns && window.RFLCampaigns.sprites) {
+        const vals = Object.values(window.RFLCampaigns.sprites);
+        if (vals.indexOf(img) !== -1) return true;
+      }
+      const tweakVals = Object.values(state.sprites || {});
+      if (tweakVals.indexOf(img) !== -1) return true;
+      return false;
+    }
+
+    function getImgSrcLower(img) {
+      try {
+        return String((img && (img.currentSrc || img.src)) || "").toLowerCase();
+      } catch (e) {
+        return "";
+      }
+    }
+
+    ctx.drawImage = function (img) {
+      if (!isBrawlerActiveScreen() && window.RFLCampaigns && window.RFLCampaigns.state) {
+        // Always allow RFLCampaigns / RFLGameTweaks sprites through
+        if (!isCampaignManagedImage(img)) {
+          const src = getImgSrcLower(img);
+          const sec = state.activeSector;
+          const cw = canvas.width || 360;
+          const ch = canvas.height || 260;
+          const dx = arguments.length >= 5 ? Number(arguments[1]) : Number(arguments[1] || 0);
+          const dy = arguments.length >= 5 ? Number(arguments[2]) : Number(arguments[2] || 0);
+          const dw = arguments.length >= 5 ? Number(arguments[3]) : (img && img.width) || 40;
+          const dh = arguments.length >= 5 ? Number(arguments[4]) : (img && img.height) || 40;
+
+          const isHeroLikeAsset =
+            src.indexOf("helix") !== -1 ||
+            src.indexOf("marcus") !== -1 ||
+            src.indexOf("wakan") !== -1 ||
+            src.indexOf("amina") !== -1 ||
+            src.indexOf("vanguard") !== -1 ||
+            src.indexOf("zokito") !== -1 ||
+            src.indexOf("xochitl") !== -1 ||
+            src.indexOf("symbiote") !== -1 ||
+            src.indexOf("nenambi") !== -1 ||
+            src.indexOf("1796960817572") !== -1 ||
+            src.indexOf("1796360523044") !== -1 ||
+            src.indexOf("25749") !== -1 ||
+            src.indexOf("25773") !== -1 ||
+            src.indexOf("25776") !== -1 ||
+            src.indexOf("25777") !== -1;
+
+          // Block host-drawn duplicate player cars/subs/ships when RFLCampaigns owns rendering
+          if (isHeroLikeAsset) {
+            return;
+          }
+
+          // Also block unlabelled host player craft sprites positioned in the lower player zone
+          if (sec === "fleet" && dy > ch * 0.48 && dw >= 24 && dh >= 24) {
+            return;
+          }
+          if (sec === "wakan" && dx < cw * 0.44 && dw >= 32 && dh >= 16) {
+            return;
+          }
+          if (sec === "detroit" && dy > ch * 0.46 && dw >= 28 && dh >= 34) {
+            return;
+          }
+        }
+      }
+      return origDrawImage.apply(ctx, arguments);
+    };
 
     ctx.rect = function (x, y, w, h) {
       lastRectWasRoadBox =
@@ -414,41 +483,51 @@
     };
 
     ctx.strokeRect = function (x, y, w, h) {
-      if (
-        state.activeSector === "detroit" &&
-        !isBrawlerActiveScreen() &&
-        Math.abs(w) >= 22 &&
-        Math.abs(w) <= 135 &&
-        Math.abs(h) >= 26 &&
-        Math.abs(h) <= 145
-      ) {
-        return;
+      if (!isBrawlerActiveScreen()) {
+        if (
+          state.activeSector === "detroit" &&
+          Math.abs(w) >= 22 &&
+          Math.abs(w) <= 135 &&
+          Math.abs(h) >= 26 &&
+          Math.abs(h) <= 145
+        ) {
+          return;
+        }
+        // Suppress host duplicate red/teal pump boxes along bottom of Wakan Trench
+        if (state.activeSector === "wakan" && y > (canvas.height || 260) * 0.72 && Math.abs(w) >= 18 && Math.abs(h) >= 14) {
+          return;
+        }
       }
       return origStrokeRect(x, y, w, h);
     };
 
     ctx.fillRect = function (x, y, w, h) {
-      if (
-        state.activeSector === "detroit" &&
-        !isBrawlerActiveScreen() &&
-        Math.abs(w) >= 22 &&
-        Math.abs(w) <= 135 &&
-        Math.abs(h) >= 26 &&
-        Math.abs(h) <= 145 &&
-        ctx.globalAlpha < 0.7
-      ) {
-        return;
+      if (!isBrawlerActiveScreen()) {
+        if (
+          state.activeSector === "detroit" &&
+          Math.abs(w) >= 22 &&
+          Math.abs(w) <= 135 &&
+          Math.abs(h) >= 26 &&
+          Math.abs(h) <= 145 &&
+          ctx.globalAlpha < 0.7
+        ) {
+          return;
+        }
+        // Suppress host duplicate pump blocks along bottom of Wakan Trench
+        if (state.activeSector === "wakan" && y > (canvas.height || 260) * 0.72 && Math.abs(w) >= 18 && Math.abs(h) >= 14) {
+          return;
+        }
       }
       return origFillRect(x, y, w, h);
     };
 
-    canvas._rflTweaksBoxGuarded = true;
+    canvas._rflHostDedupeGuarded = true;
   }
 
   function getPrimaryCanvas() {
     const runnerCanvas = document.getElementById("runnerCanvas");
     if (runnerCanvas && runnerCanvas.width >= 180 && runnerCanvas.height >= 120 && isElementVisible(runnerCanvas)) {
-      guardRunnerLaneBoxes(runnerCanvas);
+      installHostDuplicateRenderGuard(runnerCanvas);
       return runnerCanvas;
     }
 
@@ -483,7 +562,9 @@
       if (b.score !== a.score) return b.score - a.score;
       return b.area - a.area;
     });
-    return scored[0].canvas;
+    const chosen = scored[0].canvas;
+    installHostDuplicateRenderGuard(chosen);
+    return chosen;
   }
 
   function loadSpriteChain(filenames, forceBust) {
@@ -732,7 +813,7 @@
     if (!st.missileBarrageActive && st.formationMode === "surge") st.formationMode = "solo";
     if (sec === "detroit") {
       syncLiveLapFromDom();
-      st.perspective = (st.lapNumber || 1) >= CAMPAIGN_DEPTH.detroit.sideScrollStartLap ? "side-scroll" : "top-down";
+      st.perspective = "top-down";
     } else if (sec === "fleet") {
       st.perspective = "top-down";
     } else if (sec === "wakan") {
@@ -848,13 +929,11 @@
   }
 
   function isDetroitFreewayStage() {
-    const st = state && state.sectors ? state.sectors.detroit : null;
-    const lap = syncLiveLapFromDom();
-    return lap >= CAMPAIGN_DEPTH.detroit.freewayStartLap || Boolean(st && st.bossesCleared > 0);
+    return false;
   }
 
   function getDetroitLaneCount() {
-    return isDetroitFreewayStage() ? 5 : 3;
+    return 3;
   }
 
   function getDetroitLaneX(canvas, laneIdx) {
@@ -879,7 +958,7 @@
     }
     if (window.RFLCampaigns && window.RFLCampaigns.state) {
       window.RFLCampaigns.state.currentCarX = targetX;
-      window.RFLCampaigns.state.currentLane = laneIdx;
+      window.RFLCampaigns.state.detroitLaneIdx = laneIdx;
     }
   }
 
@@ -929,7 +1008,7 @@
 
     const isSlowed = (st.slowdownUntil || 0) > now;
     const isBoosted = (st.speedBoostUntil || 0) > now || st.boostUntil > now;
-    let milesPerSec = isDetroitFreewayStage() ? 2.4 : 1.7;
+    let milesPerSec = 1.7;
     if (isSlowed) milesPerSec *= 0.45;
     else if (isBoosted) milesPerSec *= 1.45;
 
@@ -953,12 +1032,7 @@
         ? Math.max(1, Math.min(CAMPAIGN_DEPTH.detroit.maxLaps, targetLap))
         : Math.min(CAMPAIGN_DEPTH.detroit.maxLaps, prevLap + 1);
     st.lapNumber = nextLap;
-    st.perspective = nextLap >= CAMPAIGN_DEPTH.detroit.sideScrollStartLap ? "side-scroll" : "top-down";
-
-    if (prevLap < CAMPAIGN_DEPTH.detroit.freewayStartLap && nextLap >= CAMPAIGN_DEPTH.detroit.freewayStartLap) {
-      detroitRoadState.currentLane = 2;
-      detroitRoadState.holoAnnounced = true;
-    }
+    st.perspective = "top-down";
     syncSectorHudBar("detroit");
     syncWithVanguardCampaigns();
     return st.lapNumber;
@@ -1493,6 +1567,7 @@
 
   function renderCampaignOverlay(ctx, opts) {
     if (!ctx || isBrawlerActiveScreen() || !window.RFLCampaigns || typeof window.RFLCampaigns.updateAndRender !== "function") return;
+    if (ctx.canvas) installHostDuplicateRenderGuard(ctx.canvas);
     const sec = state.activeSector || "detroit";
     const st = getSectorState(sec);
     const o = opts || {};
@@ -1506,8 +1581,8 @@
       lap: typeof o.lap === "number" ? o.lap : st.lapNumber || 1,
       cycle: typeof o.cycle === "number" ? o.cycle : (st.bossStageIdx || 0) + 1,
       wave: typeof o.wave === "number" ? o.wave : st.waveNumber || 1,
-      isFreeway: sec === "detroit" ? isDetroitFreewayStage() : false,
-      laneCount: sec === "detroit" ? getDetroitLaneCount() : 3,
+      isFreeway: false,
+      laneCount: 3,
       craftCount: craftCount,
       assistActive: craftCount > 1,
       trinitySurgeActive: sec === "fleet" && Boolean(st.solarWipeoutActive && Date.now() < st.trinitySolarUntil),
@@ -1908,9 +1983,7 @@
           ? "3-Ship Surge"
           : state.matchedSurgeLabel || "3-Craft Surge";
 
-      const detroitRoadTag = isDetroitFreewayStage()
-        ? "FREEWAY 5-LN (L" + (detroitRoadState.currentLane + 1) + "/5)"
-        : "WOODWARD 3-LN (L" + (detroitRoadState.currentLane + 1) + "/3)";
+      const detroitRoadTag = "WOODWARD 3-LN (L" + (detroitRoadState.currentLane + 1) + "/3)";
 
       const stageBadge =
         sec === "wakan"
@@ -2043,14 +2116,12 @@
 
     if (sec === "detroit") {
       const lap = st.lapNumber || 1;
-      const freewayOn = isDetroitFreewayStage();
-      const sideScrollOn = lap >= CAMPAIGN_DEPTH.detroit.sideScrollStartLap;
       campaigns.state.detroitLap = lap;
-      campaigns.state.isFreeway = freewayOn;
-      campaigns.state.laneCount = getDetroitLaneCount();
+      campaigns.state.isFreeway = false;
+      campaigns.state.laneCount = 3;
       campaigns.state.lisaShieldActive = Boolean(st.lisaShieldActive);
       campaigns.state.holoDecoysActive = Boolean(craftCount > 1 && st.orbs.total >= CAMPAIGN_DEPTH.detroit.holoUnlockOrbs);
-      campaigns.state.perspective = sideScrollOn ? "side-scroll" : freewayOn ? "freeway" : "top-down";
+      campaigns.state.perspective = "top-down";
     } else if (sec === "fleet") {
       const cyc = (st.bossStageIdx || 0) + 1;
       campaigns.state.fleetCycle = cyc;
