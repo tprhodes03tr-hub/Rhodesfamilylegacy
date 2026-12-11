@@ -1,15 +1,15 @@
 (function initRFLGameTweaks() {
   "use strict";
 
-  const TWEAKS_VERSION = "4.9.35-NO-HTML-EDIT";
+  const TWEAKS_VERSION = "4.9.36-NO-HTML-EDIT";
   const CAMPAIGNS_VERSION = "2.81";
-  const SPRITE_RETRY_TAG = "?v=20261210a";
+  const SPRITE_RETRY_TAG = "?v=20261211a";
   const GAUNTLET_STORAGE_KEY = "rfl_weekend_gauntlet_v1";
   const LEGACY_WALLET_KEY = "rhodes_legacy_wallet";
   const SHARED_SAVE_KEY = "rfl_legacy_save_v1";
 
   const SPRITE_FILES = {
-    cycle: ["marcus-prime-313-cycle-helix.png", "25749.png"],
+    cycle: ["1796960817572.png", "marcus-prime-313-cycle-helix.png", "25749.png"],
     xochitl: ["xochitl-solar-striker-helix.png", "xochitl.png", "25777.png"],
     zokitoStar: ["zokito-star-interceptor-helix.png", "25776.jpg", "25777.png"],
     aminaFlagship: ["1796360523044.png", "amina-zazzau-star-flagship-helix.png", "amina-zazzau.png", "25773.png"],
@@ -152,82 +152,83 @@
     larimarViolet: { pts: 600, ore: 25, charge: 45, fill: "#c084fc", label: "Larimar-Violet Orb" }
   };
 
+  // Solo by default; extra craft only engage during active assist/rescue or Fleet Trinity Surge.
   const DETROIT_CONFIG = {
     id: "detroit",
     radarUnit: "10 MI",
     radarLabel: "⚠ SYNDICATE PURSUIT & APACHE GUNSHIPS ON GRID",
-    interceptBtn: "Cycle Holo-Decoy",
+    interceptBtn: "Zokito Assist",
     rescueBtn: "Cycle Rescue",
     formationOffsets: {
-      lead: { primary: { dx: 0, dy: 0 }, fast: { dx: 48, dy: -28 }, heavy1: { dx: -26, dy: 34 }, heavy2: { dx: -26, dy: -34 } },
-      side_by_side: { primary: { dx: 0, dy: -18 }, fast: { dx: 44, dy: 0 }, heavy1: { dx: 0, dy: 22 }, heavy2: { dx: -28, dy: 0 } },
-      surge: { primary: { dx: 12, dy: 0 }, fast: { dx: 24, dy: -30 }, heavy1: { dx: 24, dy: 30 }, heavy2: { dx: -18, dy: 0 } }
+      solo: { primary: { dx: 0, dy: 0 } },
+      assist: { primary: { dx: 0, dy: 0 }, fast: { dx: 44, dy: -22 } },
+      surge: { primary: { dx: 0, dy: 0 }, fast: { dx: 44, dy: -22 } }
     },
     pilots: {
-      primary: { id: "primary", short: "313 Car", spriteKey: null, steerStep: 0.075, radio: "Marcus Prime (313): 'Kinetic dome & 313 Helix interceptor locked in!'" },
-      fast: { id: "fast", short: "Volt Cycle", spriteKey: "cycle", steerStep: 0.095, radio: "Volt Cycle: 'Hologram cycles & flank cover active on the grid!'" },
-      heavy1: { id: "heavy1", short: "Zokito", spriteKey: "zokitoStar", steerStep: 0.074, radio: "Zokito: 'Flanking in to back you up against Syndicate raiders!'" },
-      heavy2: { id: "heavy2", short: "Zokito Escort", spriteKey: "xochitl", steerStep: 0.074, radio: "Zokito: 'Nanobots & escort standing by!'" }
+      primary: { id: "primary", short: "Helix Car", spriteKey: "cycle", steerStep: 0.075, radio: "Marcus Prime (313): 'Solo 313 Helix car active on the grid.'" },
+      fast: { id: "fast", short: "Zokito Aid", spriteKey: "zokitoStar", steerStep: 0.095, radio: "Zokito: 'Assisting Marcus Prime on the grid!'" },
+      heavy1: { id: "heavy1", short: "Zokito Aid", spriteKey: "zokitoStar", steerStep: 0.074, radio: "Zokito: 'Flanking in to assist Marcus Prime!'" },
+      heavy2: { id: "heavy2", short: "Zokito Aid", spriteKey: "zokitoStar", steerStep: 0.074, radio: "Zokito: 'Backup & rescue standing by!'" }
     },
     bosses: [
       { id: "chrono_lock", name: "CHRONO-LOCK", pts: 1800, ore: 90, highThreat: true, intro: "Marcus Prime (313): 'CHRONO-LOCK has entered the grid!'" },
       { id: "magma_weaver", name: "MAGMA-WEAVER", pts: 3200, ore: 160, highThreat: true, intro: "Marcus Prime (313): 'MAGMA-WEAVER ahead on the route!'" },
-      { id: "apex_volt", name: "APEX VOLT", pts: 4800, ore: 240, highThreat: true, intro: "Zokito: 'APEX VOLT inbound—flanking in to help!'" },
+      { id: "apex_volt", name: "APEX VOLT", pts: 4800, ore: 240, highThreat: true, intro: "Zokito: 'APEX VOLT inbound—assisting on the route!'" },
       { id: "dread_harmonic", name: "DREAD HARMONIC", pts: 6500, ore: 350, highThreat: true, intro: "Marcus Prime (313): 'HIGH-THREAT SHOWDOWN! DREAD HARMONIC on radar!'" }
     ],
-    rescueCall: "Volt Cycle: 'Hopping onto the cycle while nanobots rebuild your 313!'",
-    rescueDone: "Volt Cycle: 'Nanobots restored your 313!'"
+    rescueCall: "Zokito: 'Assisting with extraction while nanobots rebuild your 313 Helix car!'",
+    rescueDone: "Marcus Prime (313): '313 Helix car restored!'"
   };
 
   const WAKAN_CONFIG = {
     id: "wakan",
     radarUnit: "10 FATHOMS",
-    radarLabel: "⚠ FORCE-FIELD RIGS & MINI-SUBS AHEAD • NÉNAMBI & SYMBIOTE RIG",
-    interceptBtn: "Skiff Torp",
-    rescueBtn: "Cousin Extract",
+    radarLabel: "⚠ MAIN WAKAN SUB • ASSIST SUB ON CALL • DRILL PUMPS BELOW",
+    interceptBtn: "Assist Sub",
+    rescueBtn: "Sub Extract",
     formationOffsets: {
-      lead: { primary: { dx: 0, dy: 0 }, fast: { dx: 54, dy: -42 }, heavy1: { dx: -24, dy: 48 }, heavy2: { dx: -24, dy: 48 } },
-      side_by_side: { primary: { dx: 0, dy: -16 }, fast: { dx: 48, dy: -32 }, heavy1: { dx: -24, dy: 38 }, heavy2: { dx: -24, dy: 38 } },
-      surge: { primary: { dx: 14, dy: 0 }, fast: { dx: 26, dy: -36 }, heavy1: { dx: 26, dy: 36 }, heavy2: { dx: 26, dy: 36 } }
+      solo: { primary: { dx: 0, dy: 0 } },
+      assist: { primary: { dx: 0, dy: 0 }, heavy1: { dx: -28, dy: -34 } },
+      surge: { primary: { dx: 0, dy: 0 }, heavy1: { dx: -28, dy: -34 } }
     },
     pilots: {
-      primary: { id: "primary", short: "Wakan Sub", spriteKey: null, steerStep: 0.075, radio: "Wakan (Trench): 'Single Wakan Sub & sonar barrier online—targeting drill rigs!'" },
-      fast: { id: "fast", short: "Nénambi", spriteKey: "nenambiCruiser", steerStep: 0.095, radio: "Nénambi Prime: 'Resonance sonar ping locked on trench rigs!'" },
-      heavy1: { id: "heavy1", short: "Symbiote Rig", spriteKey: "symbioteRig", steerStep: 0.072, radio: "Symbiote Prime (Sundiata): 'Tractor beam & nanobots standing by!'" },
-      heavy2: { id: "heavy2", short: "Symbiote Rig", spriteKey: "symbioteRig", steerStep: 0.072, radio: "Symbiote Prime (Sundiata): 'Holding lower trench flank with full hull power!'" }
+      primary: { id: "primary", short: "Main Sub", spriteKey: null, steerStep: 0.075, radio: "Wakan (Trench): 'Main submarine running solo—trench floor & drill pumps clear below.'" },
+      fast: { id: "fast", short: "Assist Sub", spriteKey: "symbioteRig", steerStep: 0.095, radio: "Wakan (Trench): 'Assist submarine deployed for trench support!'" },
+      heavy1: { id: "heavy1", short: "Assist Sub", spriteKey: "symbioteRig", steerStep: 0.072, radio: "Wakan (Trench): 'Assist sub backing up main submarine!'" },
+      heavy2: { id: "heavy2", short: "Assist Sub", spriteKey: "symbioteRig", steerStep: 0.072, radio: "Wakan (Trench): 'Assist sub standing by!'" }
     },
     bosses: [
-      { id: "wakan_boss_01", name: "SHELF WARDEN", pts: 1500, ore: 75, highThreat: false, intro: "Wakan (Trench): 'Wave 1/15 — SHELF WARDEN guarding the first drill rigs!'" },
+      { id: "wakan_boss_01", name: "SHELF WARDEN", pts: 1500, ore: 75, highThreat: false, intro: "Wakan (Trench): 'Wave 1/15 — SHELF WARDEN guarding the first drill pumps!'" },
       { id: "wakan_boss_15", name: "GRAND MARROW LEVIATHAN", pts: 9000, ore: 450, highThreat: true, intro: "Wakan (Trench): 'FINAL WAVE 15/15 — GRAND MARROW LEVIATHAN!'" }
     ],
-    rescueCall: "Symbiote Prime: 'Tractor beam locked—extracting you while nanobots rebuild the sub!'",
-    rescueDone: "Symbiote Prime: 'Nanobots rebuilding Wakan Sub!'"
+    rescueCall: "Wakan (Trench): 'Assist sub extracting while nanobots repair the main submarine!'",
+    rescueDone: "Wakan (Trench): 'Main submarine restored!'"
   };
 
   const FLEET_CONFIG = {
     id: "fleet",
     radarUnit: "10 CLICKS",
-    radarLabel: "⚠ STAR FLEET • SOLO FIGHTER ACTIVE • TRINITY SURGE ON DEMAND",
-    interceptBtn: "Spiral Flank",
-    rescueBtn: "Amina Rescue",
+    radarLabel: "⚠ STAR FLEET • SOLO STARSHIP • ASSIST SHIP ON CALL • 3-SHIP TRINITY SURGE",
+    interceptBtn: "Assist Ship",
+    rescueBtn: "Fleet Rescue",
     formationOffsets: {
-      lead: { primary: { dx: 0, dy: 0 }, fast: { dx: 42, dy: -18 }, heavy1: { dx: -42, dy: 10 }, heavy2: { dx: -42, dy: -18 } },
-      side_by_side: { primary: { dx: 0, dy: -12 }, fast: { dx: 38, dy: 0 }, heavy1: { dx: 0, dy: 14 }, heavy2: { dx: -38, dy: 0 } },
-      surge: { primary: { dx: 0, dy: -8 }, fast: { dx: 28, dy: -10 }, heavy1: { dx: -28, dy: -10 }, heavy2: { dx: 0, dy: -22 } }
+      solo: { primary: { dx: 0, dy: 0 } },
+      assist: { primary: { dx: 0, dy: 0 }, fast: { dx: 44, dy: -16 } },
+      surge: { primary: { dx: 0, dy: 0 }, fast: { dx: 46, dy: -14 }, heavy1: { dx: -46, dy: -14 } }
     },
     pilots: {
-      primary: { id: "primary", short: "Amina Flagship", spriteKey: null, steerStep: 0.075, radio: "Amina Zazzau: 'Solo interceptor active—hit 3-Ship Surge to call wingmen!'" },
-      fast: { id: "fast", short: "Zokito", spriteKey: "zokitoStar", steerStep: 0.095, radio: "Zokito: 'Standing by for 3-Ship Surge!'" },
-      heavy1: { id: "heavy1", short: "Amina Zazzau", spriteKey: "aminaFlagship", steerStep: 0.072, radio: "Amina Zazzau: 'United Trinity Surge primed!'" },
-      heavy2: { id: "heavy2", short: "Xochitl", spriteKey: "xochitl", steerStep: 0.074, radio: "Xochitl: 'Standing by for 3-Ship Surge!'" }
+      primary: { id: "primary", short: "Main Ship", spriteKey: "aminaFlagship", steerStep: 0.075, radio: "Amina Zazzau: 'Solo starship active—call 1 assist ship or trigger 3-Ship Trinity Surge.'" },
+      fast: { id: "fast", short: "Assist Ship", spriteKey: "zokitoStar", steerStep: 0.095, radio: "Zokito: 'Single assist starship joining in support!'" },
+      heavy1: { id: "heavy1", short: "Trinity Wing", spriteKey: "xochitl", steerStep: 0.072, radio: "Xochitl: 'All 3 starships locked in for Trinity Surge!'" },
+      heavy2: { id: "heavy2", short: "Trinity Wing", spriteKey: "xochitl", steerStep: 0.074, radio: "Xochitl: 'Trinity formation active!'" }
     },
     bosses: [
-      { id: "chrono_lock", name: "CHRONO-LOCK", pts: 2500, ore: 120, highThreat: true, intro: "Amina Zazzau: 'CHRONO-LOCK on radar—fire the straight vertical beam!'" },
+      { id: "chrono_lock", name: "CHRONO-LOCK", pts: 2500, ore: 120, highThreat: true, intro: "Amina Zazzau: 'CHRONO-LOCK on radar!'" },
       { id: "prism_ghost", name: "PRISM-GHOST", pts: 4500, ore: 220, highThreat: true, intro: "Zokito: 'PRISM-GHOST inbound!'" },
       { id: "dread_harmonic", name: "DREAD HARMONIC", pts: 7500, ore: 450, highThreat: true, intro: "Amina Zazzau: 'DREAD HARMONIC on radar!'" }
     ],
-    rescueCall: "Amina Zazzau: 'Extracting you while nanobots rebuild the flagship!'",
-    rescueDone: "Amina Zazzau: 'Flagship restored!'"
+    rescueCall: "Amina Zazzau: 'Extracting while nanobots rebuild the starship!'",
+    rescueDone: "Amina Zazzau: 'Starship restored!'"
   };
 
   const SECTOR_CONFIGS = {
@@ -261,7 +262,7 @@
       distanceMeters: 0,
       lastTickAt: 0,
       leadPilot: "primary",
-      formationMode: "lead",
+      formationMode: "solo",
       perspective: "top-down",
       zoneIdx: 0,
       kineticShieldActive: false,
@@ -348,6 +349,38 @@
     lastKnownTarget: null,
     lastHudSignature: ""
   };
+
+  // Keep player craft above bottom edge so car rear, starship stern, and Wakan drill pumps stay visible.
+  function clampSafeCraftY(canvasH, desiredY, spriteH) {
+    const h = Math.max(140, Number(canvasH || 260));
+    const halfH = Math.max(18, Number(spriteH || 40) * 0.5);
+    const bottomPad = 24;
+    const minY = Math.max(44, halfH + 14);
+    const maxY = Math.max(minY, h - halfH - bottomPad);
+    return Math.max(minY, Math.min(maxY, desiredY));
+  }
+
+  function getDefaultCraftY(secId, canvasH) {
+    const h = Math.max(140, Number(canvasH || 260));
+    if (secId === "wakan") return clampSafeCraftY(h, h * 0.54, 38);
+    if (secId === "fleet") return clampSafeCraftY(h, h * 0.62, 42);
+    return clampSafeCraftY(h, h * 0.63, 44);
+  }
+
+  function getActiveCraftCountForSector(secId) {
+    const st = state.sectors[secId];
+    if (!st) return 1;
+    const now = Date.now();
+    if (secId === "fleet") {
+      if (st.solarWipeoutActive && now < st.trinitySolarUntil) return 3;
+      if ((st.fastInterceptUntil || 0) > now || st.rescuePhase === "extracted") return 2;
+      return 1;
+    }
+    if ((st.fastInterceptUntil || 0) > now || st.rescuePhase === "extracted" || (st.tractorBeamUntil || 0) > now) {
+      return 2;
+    }
+    return 1;
+  }
 
   function guardRunnerLaneBoxes(canvas) {
     if (!canvas || canvas._rflTweaksBoxGuarded) return;
@@ -496,9 +529,10 @@
     if (!ctx || !img || !img.complete || !(img.naturalWidth > 0)) return false;
     const w = width || (d === "side" ? (isTruck ? 82 : 76) : (isTruck ? 58 : 52));
     const h = height || (d === "side" ? (isTruck ? 54 : 46) : (isTruck ? 74 : 68));
+    const safeY = clampSafeCraftY((ctx.canvas && ctx.canvas.height) || 260, y, h);
     ctx.save();
     ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(img, x - w * 0.5, y - h * 0.5, w, h);
+    ctx.drawImage(img, x - w * 0.5, safeY - h * 0.5, w, h);
     ctx.restore();
     return true;
   }
@@ -596,7 +630,7 @@
       fleetSt.companionSurgeUntil = 0;
       fleetSt.trinitySolarUntil = 0;
       fleetSt.missileBarrageActive = false;
-      if (fleetSt.formationMode === "surge") fleetSt.formationMode = "lead";
+      if (fleetSt.formationMode === "surge") fleetSt.formationMode = "solo";
     }
   }
 
@@ -674,8 +708,14 @@
     const cfg = SECTOR_CONFIGS[sec] || SECTOR_CONFIGS.detroit;
     const st = state.sectors[sec] || state.sectors.detroit;
     const now = Date.now();
-    const mode = st.companionSurgeUntil > now ? "surge" : "lead";
-    return cfg.formationOffsets[mode] || cfg.formationOffsets.lead;
+    const craftCount = getActiveCraftCountForSector(sec);
+    const mode =
+      sec === "fleet" && st.solarWipeoutActive && now < st.trinitySolarUntil
+        ? "surge"
+        : craftCount > 1
+          ? "assist"
+          : "solo";
+    return cfg.formationOffsets[mode] || cfg.formationOffsets.solo;
   }
 
   function getSectorState(sectorId) {
@@ -689,7 +729,7 @@
     if (st.lisaShieldUntil && st.lisaShieldUntil <= now) st.lisaShieldActive = false;
     if (!st.solarWipeoutActive) st.trinityStrikeApplied = false;
     if (st.aerialManeuverUntil <= now) st.aerialManeuver = "idle";
-    if (!st.missileBarrageActive && st.formationMode === "surge") st.formationMode = "lead";
+    if (!st.missileBarrageActive && st.formationMode === "surge") st.formationMode = "solo";
     if (sec === "detroit") {
       syncLiveLapFromDom();
       st.perspective = (st.lapNumber || 1) >= CAMPAIGN_DEPTH.detroit.sideScrollStartLap ? "side-scroll" : "top-down";
@@ -774,13 +814,12 @@
     const w = (c && c.width) || 360;
     const h = (c && c.height) || 260;
     const originX = detroitRoadState.smoothCarX !== null ? detroitRoadState.smoothCarX : w * 0.5;
-    const originY = h * 0.72;
+    const originY = getDefaultCraftY("detroit", h);
 
     if (window.RFLCampaigns && typeof window.RFLCampaigns.fireKineticMissilesAndProjectiles === "function") {
       window.RFLCampaigns.fireKineticMissilesAndProjectiles(originX, originY, w, h);
     }
 
-    // Knock back enemies/bosses without instant-deleting the tank boss
     applyUnifiedBlastDamageAndKnockback(originX, 130, h, st, true);
     playMatriarchSurgeAudio(1.2);
     awardMarrowBonus(charge >= 100 ? 450 : 220, 20, 450);
@@ -901,7 +940,7 @@
       (st.distanceMeters >= CAMPAIGN_DEPTH.detroit.holoUnlockMiles || st.orbs.total >= CAMPAIGN_DEPTH.detroit.holoUnlockOrbs)
     ) {
       detroitRoadState.holoAnnounced = true;
-      st.fastInterceptUntil = Math.max(st.fastInterceptUntil, now + 10000);
+      st.fastInterceptUntil = Math.max(st.fastInterceptUntil, now + 6000);
     }
   }
 
@@ -1001,7 +1040,8 @@
     if (!st) return;
     st.aerialManeuver = maneuverName || "spiral_flank";
     st.aerialManeuverUntil = Date.now() + 2600;
-    st.formationMode = "lead";
+    st.fastInterceptUntil = Math.max(st.fastInterceptUntil || 0, Date.now() + 4500);
+    st.formationMode = "assist";
     awardMarrowBonus(250, 12, 250);
     syncSectorHudBar("fleet");
   }
@@ -1175,7 +1215,7 @@
       ? window.RFLCampaigns.state.fleetBankOffsetPx
       : 0;
     const fallbackX = Math.max(32, Math.min(canvasW - 32, canvasW * 0.5 + bankPx));
-    const fallbackY = canvasH * 0.72;
+    const fallbackY = getDefaultCraftY(state.activeSector || "fleet", canvasH);
 
     if (Array.isArray(fleetShips) && fleetShips.length > 0) {
       const valid = fleetShips.filter(function (s) {
@@ -1184,14 +1224,14 @@
       if (valid.length > 0) {
         const sorted = valid.slice().sort(function (a, b) { return a.x - b.x; });
         const mid = sorted[Math.floor(sorted.length / 2)];
-        return { x: mid.x, y: mid.y, ships: sorted };
+        return { x: mid.x, y: clampSafeCraftY(canvasH, mid.y, 42), ships: sorted };
       }
     }
 
     if (state.lastKnownShips && state.lastKnownShips.length > 0) {
       const sorted = state.lastKnownShips.slice().sort(function (a, b) { return a.x - b.x; });
       const mid = sorted[Math.floor(sorted.length / 2)];
-      return { x: mid.x, y: mid.y, ships: sorted };
+      return { x: mid.x, y: clampSafeCraftY(canvasH, mid.y, 42), ships: sorted };
     }
 
     return {
@@ -1203,8 +1243,9 @@
 
   function drawRotatedSpaceSprite(ctx, img, x, y, w, h, vy, isSideScroll) {
     if (!ctx || !img) return;
+    const safeY = clampSafeCraftY((ctx.canvas && ctx.canvas.height) || 260, y + h * 0.5, h) - h * 0.5;
     ctx.save();
-    ctx.translate(x + w * 0.5, y + h * 0.5);
+    ctx.translate(x + w * 0.5, safeY + h * 0.5);
     if (isSideScroll) {
       const tilt = Math.max(-0.24, Math.min(0.24, (vy || 0) * 0.04));
       ctx.rotate(Math.PI / 2 + tilt);
@@ -1302,7 +1343,7 @@
 
     const anchor = resolveMiddleShipAnchor(fleetShips, canvasW, canvasH);
     const beamX = Math.max(28, Math.min(canvasW - 28, anchor.x));
-    const yBottom = Math.max(48, Math.min(canvasH - 24, anchor.y - 20));
+    const yBottom = Math.max(48, Math.min(canvasH - 36, anchor.y - 18));
     const yTop = 16;
 
     drawStraightVerticalHelixBeam(ctx, beamX, yBottom, yTop, ts, pulse);
@@ -1343,8 +1384,13 @@
     const sec = sectorId || state.activeSector || "fleet";
     const st = state.sectors[sec];
     if (!st) return;
-    st.formationMode = "lead";
+    st.formationMode = "solo";
+    st.fastInterceptUntil = 0;
+    st.companionSurgeUntil = 0;
+    st.trinitySolarUntil = 0;
+    st.solarWipeoutActive = false;
     syncSectorHudBar(sec);
+    syncWithVanguardCampaigns();
   }
 
   function triggerCompanionSurge(sectorId) {
@@ -1396,6 +1442,7 @@
 
     awardMarrowBonus(400, 20, 400);
     syncSectorHudBar(sec);
+    syncWithVanguardCampaigns();
   }
 
   function drawUpgradedWeaponSalvos(ctx, secId, now) {
@@ -1412,7 +1459,7 @@
     const canvasH = (ctx.canvas && ctx.canvas.height) || 260;
     const anchor = resolveMiddleShipAnchor(null, canvasW, canvasH);
     const originX = secId === "detroit" && detroitRoadState.smoothCarX !== null ? detroitRoadState.smoothCarX : anchor.x;
-    const originY = anchor.y - 14;
+    const originY = clampSafeCraftY(canvasH, anchor.y - 14, 24);
     const streamCount = overdrive ? Math.max(stage.streams, 3) : stage.streams;
     const spread = overdrive ? Math.max(stage.spread, 28) : stage.spread;
     const travel = (now % stage.fireRateMs) / stage.fireRateMs;
@@ -1445,8 +1492,10 @@
     const sec = state.activeSector || "detroit";
     const st = getSectorState(sec);
     const o = opts || {};
+    const h = (ctx.canvas && ctx.canvas.height) || 260;
     const carX = sec === "detroit" ? updateDetroitLaneGlide(ctx.canvas) : null;
-    const carY = (ctx.canvas.height || 260) * 0.70;
+    const carY = getDefaultCraftY(sec, h);
+    const craftCount = getActiveCraftCountForSector(sec);
 
     window.RFLCampaigns.updateAndRender(ctx, {
       sector: o.sector || sec,
@@ -1455,7 +1504,11 @@
       wave: typeof o.wave === "number" ? o.wave : st.waveNumber || 1,
       isFreeway: sec === "detroit" ? isDetroitFreewayStage() : false,
       laneCount: sec === "detroit" ? getDetroitLaneCount() : 3,
-      playerRect: o.playerRect || (typeof carX === "number" ? { x: carX - 24, y: carY - 24, w: 48, h: 48 } : null),
+      craftCount: craftCount,
+      assistActive: craftCount > 1,
+      trinitySurgeActive: sec === "fleet" && Boolean(st.solarWipeoutActive && Date.now() < st.trinitySolarUntil),
+      safeBottomY: h - 24,
+      playerRect: o.playerRect || (typeof carX === "number" ? { x: carX - 20, y: carY - 20, w: 40, h: 40 } : null),
       shipPositions: o.shipPositions || state.lastKnownShips || null
     });
   }
@@ -1599,7 +1652,8 @@
           window.RFLCampaigns.state.fleetBankOffsetPx = nextBank;
         }
         const midX = Math.max(32, Math.min(w - 32, w * 0.5 + nextBank));
-        state.lastKnownShips = [{ x: midX, y: h * 0.72 }];
+        const safeY = getDefaultCraftY("fleet", h);
+        state.lastKnownShips = [{ x: midX, y: safeY }];
         return res;
       };
       window.moveSpaceShip._rflWrapped = true;
@@ -1624,8 +1678,15 @@
     if (!cfg || !st || !cfg.pilots[pilotKey]) return;
     ensureSpritesLoaded();
     st.leadPilot = pilotKey;
+    if (pilotKey !== "primary") {
+      st.fastInterceptUntil = Math.max(st.fastInterceptUntil || 0, Date.now() + 6000);
+      st.formationMode = "assist";
+    } else {
+      st.formationMode = "solo";
+    }
     injectWalkieLine(cfg.pilots[pilotKey].radio);
     syncSectorHudBar(sec);
+    syncWithVanguardCampaigns();
   }
 
   function triggerRadarIntercept(sectorId) {
@@ -1638,10 +1699,13 @@
     const st = state.sectors[sec];
     if (!cfg || !st) return;
     ensureSpritesLoaded();
-    st.fastInterceptUntil = Date.now() + 8000;
+    st.fastInterceptUntil = Date.now() + 7000;
+    st.formationMode = "assist";
     if (sec === "detroit") detroitRoadState.holoAnnounced = true;
+    injectWalkieLine(cfg.pilots.fast.radio);
     awardMarrowBonus(250, 10, 250);
     syncSectorHudBar(sec);
+    syncWithVanguardCampaigns();
   }
 
   function triggerHighThreatShowdown(sectorId) {
@@ -1677,11 +1741,14 @@
     st.detonatedThisRun = true;
     st.tractorBeamActive = true;
     st.tractorBeamUntil = now + 2200;
+    st.fastInterceptUntil = Math.max(st.fastInterceptUntil || 0, now + 5000);
+    st.formationMode = "assist";
     st.lisaShieldActive = true;
     st.lisaShieldUntil = now + 12000;
     injectWalkieLine(cfg.rescueCall);
     awardMarrowBonus(500, 25, 500);
     syncSectorHudBar(sec);
+    syncWithVanguardCampaigns();
   }
 
   function notifyMotherLuettaOrders(completedSector) {
@@ -1699,6 +1766,7 @@
     st.detonatedThisRun = false;
     st.rescuePhase = "idle";
     st.tractorBeamActive = false;
+    st.formationMode = "solo";
     st.leadPilot = "primary";
 
     if (sec === "detroit") {
@@ -1735,7 +1803,8 @@
       st.detonatedThisRun = false;
       st.rescuePhase = "idle";
       st.tractorBeamActive = false;
-      st.formationMode = "lead";
+      st.fastInterceptUntil = 0;
+      st.formationMode = "solo";
       st.companionSurgeUntil = 0;
       st.trinitySolarUntil = 0;
       st.trinityStrikeApplied = false;
@@ -1828,6 +1897,7 @@
       const nextBossObj = cfg.bosses[st.bossStageIdx % cfg.bosses.length];
       const gOn = state.gauntlet.enabled;
       const wpn = WEAPON_STAGES[st.weaponTier] || WEAPON_STAGES[1];
+      const craftCount = getActiveCraftCountForSector(sec);
       const showHudSurgeBtn = !(sec === "fleet" && hasExternalSurgeButton());
       const hudSurgeLabel =
         sec === "fleet"
@@ -1840,10 +1910,10 @@
 
       const stageBadge =
         sec === "wakan"
-          ? " • W" + (st.waveNumber || 1) + "/15 • Z" + ((st.zoneIdx || 0) + 1) + "/5 (" + st.rigsDestroyed + "/" + st.rigsRequired + " RIGS)"
+          ? " • W" + (st.waveNumber || 1) + "/15 • Z" + ((st.zoneIdx || 0) + 1) + "/5 (" + st.rigsDestroyed + "/" + st.rigsRequired + " RIGS) • " + craftCount + " SUB"
           : sec === "detroit"
-            ? " • LAP " + st.lapNumber + "/15 • " + detroitRoadTag + " • TIER " + st.carTier + " • " + st.orbs.total + " ORBS"
-            : " • CYC " + bossWaveNum + "/5 (" + st.perspective.toUpperCase() + ") • " + wpn.name + (nextBossObj ? " (" + nextBossObj.name + ")" : "");
+            ? " • LAP " + st.lapNumber + "/15 • " + detroitRoadTag + " • TIER " + st.carTier + " • " + craftCount + " CAR"
+            : " • CYC " + bossWaveNum + "/5 (" + craftCount + " SHIP) • " + wpn.name + (nextBossObj ? " (" + nextBossObj.name + ")" : "");
 
       const kineticReady = sec === "detroit" && ((st.kineticShieldActive && st.kineticCharge >= 40) || st.kineticCharge >= 100);
       const kineticBtnLabel = kineticReady
@@ -1852,7 +1922,7 @@
           ? "🛡 Dome ON (" + Math.round(st.kineticCharge) + "%)"
           : "🛡 Kinetic Dome (" + Math.round(st.kineticCharge || 0) + "%)";
 
-      const sig = [sec, st.leadPilot, stageBadge, kineticBtnLabel, st.weaponTier, st.formationMode, gOn ? 1 : 0, st.bossesCleared, hudSurgeLabel].join("|");
+      const sig = [sec, st.leadPilot, stageBadge, kineticBtnLabel, st.weaponTier, st.formationMode, craftCount, gOn ? 1 : 0, st.bossesCleared, hudSurgeLabel].join("|");
       if (sig === state.lastHudSignature && bar.childElementCount > 0) return;
       state.lastHudSignature = sig;
 
@@ -1875,7 +1945,7 @@
           ? '<button type="button" data-act="kinetic_shield" style="background:' + (kineticReady ? "#7e22ce" : "#3b0764") + ";color:#fef08a;border:1px solid " + (kineticReady ? "#fde047" : "#c084fc") + ';border-radius:6px;padding:4px 7px;font-weight:900;cursor:pointer">' + kineticBtnLabel + "</button>"
           : "") +
         '<button type="button" data-act="weapon_up" style="background:#14532d;color:#bbf7d0;border:1px solid #22c55e;border-radius:6px;padding:4px 7px;font-weight:900;cursor:pointer">🔫 Wpn Mk-' + st.weaponTier + "</button>" +
-        '<button type="button" data-act="formation" style="background:#172554;color:#93c5fd;border:1px solid #3b82f6;border-radius:6px;padding:4px 7px;font-weight:800;cursor:pointer">➤ Single Lead</button>' +
+        '<button type="button" data-act="formation" style="background:#172554;color:#93c5fd;border:1px solid #3b82f6;border-radius:6px;padding:4px 7px;font-weight:800;cursor:pointer">➤ Solo Craft</button>' +
         (showHudSurgeBtn
           ? '<button type="button" data-act="surge" style="background:#7c2d12;color:#fed7aa;border:1px solid #f97316;border-radius:6px;padding:4px 7px;font-weight:900;cursor:pointer">' + hudSurgeLabel + "</button>"
           : "") +
@@ -1944,8 +2014,15 @@
     const st = getSectorState(sec);
     if (!st) return;
 
+    const craftCount = getActiveCraftCountForSector(sec);
+    const trinityActive = sec === "fleet" && Boolean(st.solarWipeoutActive && Date.now() < st.trinitySolarUntil);
+
     campaigns.state.activeSector = sec;
-    campaigns.state.singleVehicleOnly = true;
+    campaigns.state.singleVehicleOnly = !trinityActive && craftCount === 1;
+    campaigns.state.craftCount = craftCount;
+    campaigns.state.assistActive = craftCount > 1;
+    campaigns.state.trinitySurgeActive = trinityActive;
+
     if (sec === "detroit") {
       const lap = st.lapNumber || 1;
       const freewayOn = isDetroitFreewayStage();
@@ -1954,7 +2031,7 @@
       campaigns.state.isFreeway = freewayOn;
       campaigns.state.laneCount = getDetroitLaneCount();
       campaigns.state.lisaShieldActive = Boolean(st.lisaShieldActive);
-      campaigns.state.holoDecoysActive = Boolean(st.fastInterceptUntil > Date.now() && st.orbs.total >= CAMPAIGN_DEPTH.detroit.holoUnlockOrbs);
+      campaigns.state.holoDecoysActive = Boolean(craftCount > 1 && st.orbs.total >= CAMPAIGN_DEPTH.detroit.holoUnlockOrbs);
       campaigns.state.perspective = sideScrollOn ? "side-scroll" : freewayOn ? "freeway" : "top-down";
     } else if (sec === "fleet") {
       const cyc = (st.bossStageIdx || 0) + 1;
@@ -1966,7 +2043,7 @@
       campaigns.state.wakanZoneIdx = st.zoneIdx;
       campaigns.state.wakanWave = st.waveNumber || 1;
       campaigns.state.rigsRequired = st.rigsRequired;
-      campaigns.state.subCount = 1;
+      campaigns.state.subCount = craftCount;
       campaigns.state.perspective = "side-scroll";
     }
   }
@@ -2013,6 +2090,8 @@
       sprites: state.sprites,
       getSectorState: getSectorState,
       getFormationOffsets: getFormationOffsets,
+      getActiveCraftCount: getActiveCraftCountForSector,
+      clampSafeCraftY: clampSafeCraftY,
       stepDetroitLane: stepDetroitLane,
       getDetroitLaneCount: getDetroitLaneCount,
       isDetroitFreewayStage: isDetroitFreewayStage,
