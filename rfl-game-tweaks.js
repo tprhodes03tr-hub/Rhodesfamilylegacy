@@ -1,7 +1,7 @@
 (function initRFLGameTweaks() {
   "use strict";
 
-  const TWEAKS_VERSION = "4.9.44-NO-HTML-EDIT";
+  const TWEAKS_VERSION = "4.9.45-NO-HTML-EDIT";
   const CAMPAIGNS_VERSION = "3.03";
   const SPRITE_RETRY_TAG = "?v=20261211b";
   const GAUNTLET_STORAGE_KEY = "rfl_weekend_gauntlet_v1";
@@ -156,6 +156,19 @@
     return Boolean(brawlerEl && isElementVisible(brawlerEl));
   }
 
+  function isCommandDeckScreen() {
+    const txt = (document.body && document.body.innerText ? document.body.innerText : "").toUpperCase();
+    const hasChapter =
+      txt.indexOf("WOODWARD AVENUE") !== -1 ||
+      txt.indexOf("DETROIT '313") !== -1 ||
+      txt.indexOf("WAKAN TRENCH") !== -1 ||
+      txt.indexOf("ABYSSAL DRILL") !== -1 ||
+      txt.indexOf("ORBITAL RELAY STATION") !== -1 ||
+      txt.indexOf("VANGUARD FLEET") !== -1;
+    if (hasChapter) return false;
+    return txt.indexOf("MARROW GLOBE NEXUS") !== -1 || txt.indexOf("GLOBAL COMMAND DECK") !== -1;
+  }
+
   function getWakanRigsForWave(waveNum) {
     const w = Math.max(1, Math.min(CAMPAIGN_DEPTH.wakan.maxWaves, Number(waveNum || 1)));
     if (w <= 3) return 3;
@@ -268,7 +281,7 @@
   }
 
   const state = {
-    activeSector: "detroit",
+    activeSector: null,
     gauntlet: loadGauntletState(),
     sectors: {
       detroit: createSectorState("detroit"),
@@ -388,7 +401,7 @@
     }
 
     ctx.drawImage = function (img) {
-      if (!isBrawlerActiveScreen() && img) {
+      if (!isBrawlerActiveScreen() && !isCommandDeckScreen() && img) {
         const dx = arguments.length >= 9 ? Number(arguments[5]) : Number(arguments[1] || 0);
         const dy = arguments.length >= 9 ? Number(arguments[6]) : Number(arguments[2] || 0);
         const dw = arguments.length >= 9 ? Number(arguments[7]) : Number(arguments[3] || img.width || 40);
@@ -396,16 +409,12 @@
         const cx = dx + dw * 0.5;
         const cy = dy + dh * 0.5;
         const ch = canvas.height || 260;
-        const cw = canvas.width || 360;
-        const sec = state.activeSector || "detroit";
+        const sec = state.activeSector;
 
-        const inPlayerCraftZone =
-          (sec === "fleet" && cy > ch * 0.36 && dw >= 22 && dh >= 22) ||
-          (sec === "wakan" && cx < cw * 0.62 && dw >= 22 && dh >= 16) ||
-          (sec === "detroit" && cy > ch * 0.36 && dw >= 22 && dh >= 22);
-
-        if (inPlayerCraftZone && isOverCraftCapOrDuplicate(sec, cx, cy, dw, dh)) {
-          return;
+        if (sec === "fleet" && cy > ch * 0.36 && dw >= 22 && dh >= 22) {
+          if (isOverCraftCapOrDuplicate(sec, cx, cy, dw, dh)) return;
+        } else if (sec === "detroit" && cy > ch * 0.38 && dw >= 26 && dh >= 26) {
+          if (isOverCraftCapOrDuplicate(sec, cx, cy, dw, dh)) return;
         }
       }
       return origDrawImage.apply(ctx, arguments);
@@ -415,6 +424,8 @@
   }
 
   function getPrimaryCanvas() {
+    if (isCommandDeckScreen()) return null;
+
     const runnerCanvas = document.getElementById("runnerCanvas");
     if (runnerCanvas && runnerCanvas.width >= 180 && runnerCanvas.height >= 120 && isElementVisible(runnerCanvas)) {
       installHostDuplicateRenderGuard(runnerCanvas);
@@ -525,7 +536,7 @@
   }
 
   function injectWalkieLine(text) {
-    if (isBrawlerActiveScreen()) return;
+    if (isBrawlerActiveScreen() || isCommandDeckScreen()) return;
     const nodes = document.querySelectorAll("div,p,span");
     for (let i = 0; i < nodes.length; i++) {
       const el = nodes[i];
@@ -545,7 +556,7 @@
   }
 
   function setFleetIntercomAndBanner(trinityText) {
-    if (isBrawlerActiveScreen()) return;
+    if (isBrawlerActiveScreen() || isCommandDeckScreen()) return;
     injectWalkieLine(trinityText);
     const candidates = document.querySelectorAll("div, p, span");
     for (let i = 0; i < candidates.length; i++) {
@@ -591,8 +602,9 @@
   }
 
   function detectSectorFromPageText() {
-    if (isBrawlerActiveScreen()) {
+    if (isBrawlerActiveScreen() || isCommandDeckScreen()) {
       clearSectorAuxTimers(state.sectors.fleet);
+      state.activeSector = null;
       return null;
     }
 
@@ -602,6 +614,11 @@
       return "detroit";
     }
 
+    const bodyText = (document.body ? document.body.innerText || "" : "").toUpperCase();
+    if (bodyText.indexOf("ORBITAL RELAY STATION") !== -1 || bodyText.indexOf("CRIMSON STAR CLUSTER") !== -1 || bodyText.indexOf("VANGUARD FLEET") !== -1) return "fleet";
+    if (bodyText.indexOf("WAKAN TRENCH") !== -1 || bodyText.indexOf("ABYSSAL DRILL") !== -1) return "wakan";
+    if (bodyText.indexOf("WOODWARD AVENUE") !== -1 || bodyText.indexOf("DETROIT '313") !== -1 || bodyText.indexOf("FISHER FREEWAY") !== -1) return "detroit";
+
     if (typeof window.game === "object" && window.game && window.game.sector) {
       const gs = String(window.game.sector).toLowerCase();
       if (gs.indexOf("wakan") !== -1 || gs.indexOf("trench") !== -1) return "wakan";
@@ -609,11 +626,7 @@
       if (gs.indexOf("detroit") !== -1 || gs.indexOf("313") !== -1 || gs.indexOf("woodward") !== -1) return "detroit";
     }
 
-    const bodyText = (document.body ? document.body.innerText || "" : "").toUpperCase();
-    if (bodyText.indexOf("ORBITAL RELAY STATION") !== -1 || bodyText.indexOf("CRIMSON STAR CLUSTER") !== -1) return "fleet";
-    if (bodyText.indexOf("WAKAN TRENCH") !== -1 || bodyText.indexOf("ABYSSAL DRILL") !== -1) return "wakan";
-    if (bodyText.indexOf("WOODWARD AVENUE") !== -1 || bodyText.indexOf("DETROIT '313") !== -1 || bodyText.indexOf("FISHER FREEWAY") !== -1) return "detroit";
-    return state.activeSector || null;
+    return null;
   }
 
   function getSectorState(sectorId) {
@@ -711,7 +724,7 @@
   }
 
   function checkAndUnstickDetroitCountdown(now) {
-    if (state.activeSector !== "detroit" || isBrawlerActiveScreen()) return;
+    if (state.activeSector !== "detroit" || isBrawlerActiveScreen() || isCommandDeckScreen()) return;
     const objs = [window.gameState, window.state, window.nexusState, window.RFLState, window.game];
     let foundCountdownState = false;
 
@@ -741,7 +754,6 @@
     if (!foundCountdownState) detroitRoadState.stuckCountdownSince = 0;
   }
 
-  /* Transparent overlay lane markers so underlying 313 car & enemy sprites remain visible */
   function drawDetroitStreetLook(ctx, st, now) {
     if (!ctx || !ctx.canvas) return;
     const w = ctx.canvas.width || 360;
@@ -985,7 +997,7 @@
   let lastSurgeDamageAt = 0;
 
   function triggerFleetAerialManeuver(maneuverName) {
-    if (isBrawlerActiveScreen()) return;
+    if (isBrawlerActiveScreen() || isCommandDeckScreen()) return;
     const st = state.sectors.fleet;
     if (!st) return;
     st.aerialManeuver = maneuverName || "spiral_flank";
@@ -997,7 +1009,7 @@
   }
 
   function executeWomenTrinityImpact(st) {
-    if (!st || st.trinityStrikeApplied || isBrawlerActiveScreen()) return;
+    if (!st || st.trinityStrikeApplied || isBrawlerActiveScreen() || isCommandDeckScreen()) return;
     st.trinityStrikeApplied = true;
     const activeCanvas = getPrimaryCanvas();
     const w = (activeCanvas && activeCanvas.width) || 360;
@@ -1008,7 +1020,7 @@
   }
 
   function playMatriarchSurgeAudio(durationSec) {
-    if (isBrawlerActiveScreen()) return;
+    if (isBrawlerActiveScreen() || isCommandDeckScreen()) return;
     try {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return;
@@ -1254,7 +1266,7 @@
 
   function drawFleetMatriarchSolar(ctx, fleetShips, targetPos, now) {
     if (!ctx) return;
-    if (isBrawlerActiveScreen() || state.activeSector !== "fleet") {
+    if (isBrawlerActiveScreen() || isCommandDeckScreen() || state.activeSector !== "fleet") {
       clearSectorAuxTimers(state.sectors.fleet);
       return;
     }
@@ -1332,7 +1344,7 @@
   }
 
   function triggerCompanionSurge(sectorId) {
-    if (isBrawlerActiveScreen()) {
+    if (isBrawlerActiveScreen() || isCommandDeckScreen()) {
       clearSectorAuxTimers(state.sectors.fleet);
       return;
     }
@@ -1382,7 +1394,7 @@
   }
 
   function drawUpgradedWeaponSalvos(ctx, secId, now) {
-    if (!ctx || isBrawlerActiveScreen()) return;
+    if (!ctx || isBrawlerActiveScreen() || isCommandDeckScreen()) return;
     const st = getSectorState(secId);
     if (!st) return;
     const tier = Math.max(1, Math.min(4, Number(st.weaponTier || 1)));
@@ -1424,7 +1436,7 @@
   }
 
   function renderCampaignOverlay(ctx, opts) {
-    if (!ctx || isBrawlerActiveScreen() || !window.RFLCampaigns || typeof window.RFLCampaigns.updateAndRender !== "function") return;
+    if (!ctx || isBrawlerActiveScreen() || isCommandDeckScreen() || !window.RFLCampaigns || typeof window.RFLCampaigns.updateAndRender !== "function") return;
     if (ctx.canvas) installHostDuplicateRenderGuard(ctx.canvas);
     const sec = state.activeSector || "detroit";
     const st = getSectorState(sec);
@@ -1454,13 +1466,14 @@
 
   function drawOverlayForContext(ctx) {
     if (!ctx || !ctx.canvas) return;
-    if (isBrawlerActiveScreen()) {
+    if (isBrawlerActiveScreen() || isCommandDeckScreen()) {
       clearSectorAuxTimers(state.sectors.fleet);
       return;
     }
 
     const now = Date.now();
-    const activeSec = state.activeSector || "detroit";
+    const activeSec = state.activeSector;
+    if (!activeSec) return;
     const detroitSt = getSectorState("detroit");
 
     if (activeSec === "detroit") {
@@ -1505,6 +1518,9 @@
             octx.clearRect(0, 0, overlay.width, overlay.height);
             drawOverlayForContext(octx);
           }
+        } else {
+          const stale = document.getElementById("rfl-tweaks-fx-overlay");
+          if (stale && stale.parentElement) stale.parentElement.removeChild(stale);
         }
       } catch (e) {}
       window.requestAnimationFrame(tickOverlay);
@@ -1537,7 +1553,7 @@
           if (!btn.dataset.rflSolarBound) {
             btn.dataset.rflSolarBound = "1";
             const interceptHandler = function (ev) {
-              if (isBrawlerActiveScreen()) return;
+              if (isBrawlerActiveScreen() || isCommandDeckScreen()) return;
               const currentLabel = (btn.textContent || "").replace(/\s+/g, " ").trim();
               if (currentLabel) state.matchedSurgeLabel = currentLabel;
               const sec = detectSectorFromPageText();
@@ -1784,7 +1800,7 @@
   function syncSectorHudBar(forceSec) {
     try {
       const existingBar = document.getElementById("rfl-sector-squad-bar");
-      if (isBrawlerActiveScreen()) {
+      if (isBrawlerActiveScreen() || isCommandDeckScreen()) {
         clearSectorAuxTimers(state.sectors.fleet);
         if (existingBar) existingBar.style.display = "none";
         return;
@@ -1793,7 +1809,10 @@
       if (Date.now() - lastHudClickAt < 250) return;
 
       const sec = forceSec || detectSectorFromPageText();
-      if (!sec) return;
+      if (!sec) {
+        if (existingBar) existingBar.style.display = "none";
+        return;
+      }
       if (sec !== "fleet") clearSectorAuxTimers(state.sectors.fleet);
       state.activeSector = sec;
 
@@ -1892,7 +1911,7 @@
     window.addEventListener(
       "keydown",
       function (ev) {
-        if (isBrawlerActiveScreen() || state.activeSector !== "detroit") return;
+        if (isBrawlerActiveScreen() || isCommandDeckScreen() || state.activeSector !== "detroit") return;
         if (ev.key === "ArrowLeft" || ev.key === "a" || ev.key === "A") stepDetroitLane(-1);
         else if (ev.key === "ArrowRight" || ev.key === "d" || ev.key === "D") stepDetroitLane(1);
       },
@@ -1902,7 +1921,7 @@
     document.addEventListener(
       "click",
       function (ev) {
-        if (isBrawlerActiveScreen() || state.activeSector !== "detroit") return;
+        if (isBrawlerActiveScreen() || isCommandDeckScreen() || state.activeSector !== "detroit") return;
         const btn = ev.target && ev.target.closest ? ev.target.closest("button,[role='button'],.btn") : null;
         if (!btn || btn.closest("#rfl-sector-squad-bar")) return;
         const lbl = ((btn.textContent || "") + " " + (btn.id || "")).toLowerCase();
@@ -1946,13 +1965,14 @@
   }
 
   function syncWithVanguardCampaigns() {
-    if (isBrawlerActiveScreen()) return;
+    if (isBrawlerActiveScreen() || isCommandDeckScreen()) return;
     installHostFunctionWrappers();
     linkWithBridgeAndCampaigns();
     const campaigns = window.RFLCampaigns;
     if (!campaigns || !campaigns.state) return;
 
-    const sec = state.activeSector || "detroit";
+    const sec = state.activeSector;
+    if (!sec) return;
     const st = getSectorState(sec);
     if (!st) return;
 
@@ -1996,8 +2016,9 @@
     startAutoSolarCanvasHook();
 
     setInterval(function () {
-      if (isBrawlerActiveScreen()) {
+      if (isBrawlerActiveScreen() || isCommandDeckScreen()) {
         clearSectorAuxTimers(state.sectors.fleet);
+        state.activeSector = null;
         syncSectorHudBar(null);
         return;
       }
