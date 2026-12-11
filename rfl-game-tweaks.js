@@ -1,7 +1,7 @@
 (function initRFLGameTweaks() {
   "use strict";
 
-  const TWEAKS_VERSION = "4.9.41-NO-HTML-EDIT";
+  const TWEAKS_VERSION = "4.9.42-NO-HTML-EDIT";
   const CAMPAIGNS_VERSION = "3.03";
   const SPRITE_RETRY_TAG = "?v=20261211b";
   const GAUNTLET_STORAGE_KEY = "rfl_weekend_gauntlet_v1";
@@ -378,12 +378,22 @@
     const st = state.sectors[secId];
     if (!st) return 1;
     const now = Date.now();
-    if (secId === "fleet") {
-      if (st.solarWipeoutActive && now < st.trinitySolarUntil) return 3;
-      if ((st.fastInterceptUntil || 0) > now || st.rescuePhase === "extracted") return 2;
+    if (st.formationMode === "solo") {
+      st.fastInterceptUntil = 0;
+      st.tractorBeamUntil = 0;
+      if (secId === "fleet") {
+        st.companionSurgeUntil = 0;
+        st.trinitySolarUntil = 0;
+        st.solarWipeoutActive = false;
+      }
       return 1;
     }
-    if ((st.fastInterceptUntil || 0) > now || st.rescuePhase === "extracted" || (st.tractorBeamUntil || 0) > now) {
+    if (secId === "fleet") {
+      if (st.solarWipeoutActive && now < st.trinitySolarUntil) return 3;
+      if ((st.fastInterceptUntil || 0) > now) return 2;
+      return 1;
+    }
+    if ((st.fastInterceptUntil || 0) > now || (st.tractorBeamUntil || 0) > now) {
       return 2;
     }
     return 1;
@@ -1016,7 +1026,6 @@
 
     ctx.save();
 
-    // Rich dark asphalt base with subtle depth vignette
     const roadGrad = ctx.createLinearGradient(0, 0, 0, h);
     roadGrad.addColorStop(0, "#0b1120");
     roadGrad.addColorStop(0.5, "#151f32");
@@ -1024,7 +1033,6 @@
     ctx.fillStyle = roadGrad;
     ctx.fillRect(roadLeft, 0, roadW, h);
 
-    // Subtle grid lines across the roadway for crisp contrast
     ctx.strokeStyle = isNeonLap ? "rgba(250, 204, 21, 0.08)" : "rgba(56, 189, 248, 0.07)";
     ctx.lineWidth = 1;
     const gridSpacing = 28;
@@ -1036,7 +1044,6 @@
       ctx.stroke();
     }
 
-    // Crisp left & right shoulder curbs
     const curbColor = isNeonLap ? "rgba(250, 204, 21, 0.72)" : "rgba(56, 189, 248, 0.72)";
     ctx.strokeStyle = curbColor;
     ctx.lineWidth = 3;
@@ -1047,7 +1054,6 @@
     ctx.lineTo(roadRight, h);
     ctx.stroke();
 
-    // Two lane dividers separating the 3 Woodward lanes with animated motion dashes
     const laneCount = getDetroitLaneCount();
     const dashLen = 18;
     const gapLen = 16;
@@ -2178,6 +2184,17 @@
     campaigns.state.trinitySurgeActive = trinityActive;
     campaigns.state.spriteScale = CRAFT_SCALE_BOOST;
 
+    if (!trinityActive && craftCount === 1) {
+      campaigns.state.assistActive = false;
+      campaigns.state.trinitySurgeActive = false;
+      campaigns.state.holoDecoysActive = false;
+      if (Array.isArray(campaigns.state.wingmen)) campaigns.state.wingmen.length = 0;
+      if (Array.isArray(campaigns.state.escorts)) campaigns.state.escorts.length = 0;
+      if (Array.isArray(campaigns.state.ships) && campaigns.state.ships.length > 1) {
+        campaigns.state.ships.length = 1;
+      }
+    }
+
     const hostObjs = [window.gameState, window.state, window.nexusState, window.RFLState, window.game];
     for (let i = 0; i < hostObjs.length; i++) {
       const ho = hostObjs[i];
@@ -2189,6 +2206,7 @@
         if (typeof ho.assistSubs === "number") ho.assistSubs = 0;
         if (Array.isArray(ho.wingmen) && ho.wingmen.length > 0) ho.wingmen.length = 0;
         if (Array.isArray(ho.escorts) && ho.escorts.length > 0) ho.escorts.length = 0;
+        if (Array.isArray(ho.ships) && ho.ships.length > 1) ho.ships.length = 1;
       }
     }
 
