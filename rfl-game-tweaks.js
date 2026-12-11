@@ -1,7 +1,7 @@
 (function initRFLGameTweaks() {
   "use strict";
 
-  const TWEAKS_VERSION = "4.9.45-NO-HTML-EDIT";
+  const TWEAKS_VERSION = "4.9.46-NO-HTML-EDIT";
   const CAMPAIGNS_VERSION = "3.03";
   const SPRITE_RETRY_TAG = "?v=20261211b";
   const GAUNTLET_STORAGE_KEY = "rfl_weekend_gauntlet_v1";
@@ -316,18 +316,19 @@
     if (!st) return 1;
     const now = Date.now();
 
-    if (st.formationMode === "solo") {
-      clearSectorAuxTimers(st);
-      return 1;
-    }
-
-    if (sec === "fleet" && st.formationMode === "surge") {
+    if (sec === "fleet" && (st.solarWipeoutActive || st.trinitySolarUntil > now || st.formationMode === "surge")) {
       if (st.trinitySolarUntil > now) {
         st.solarWipeoutActive = true;
         return 3;
       }
+      st.solarWipeoutActive = false;
+      st.formationMode = "solo";
+      return 2;
+    }
+
+    if (st.formationMode === "solo") {
       clearSectorAuxTimers(st);
-      return 1;
+      return sec === "fleet" ? 2 : 1;
     }
 
     if ((st.fastInterceptUntil || 0) > now || (st.tractorBeamUntil || 0) > now) {
@@ -335,7 +336,7 @@
     }
 
     clearSectorAuxTimers(st);
-    return 1;
+    return sec === "fleet" ? 2 : 1;
   }
 
   function getFormationOffsets(sectorId) {
@@ -389,8 +390,8 @@
       const maxAllowed = getActiveCraftCountForSector(sec);
       if (frameCraftDraws >= maxAllowed) return true;
 
-      const threshX = Math.max(28, dw * 0.75);
-      const threshY = Math.max(28, dh * 0.75);
+      const threshX = sec === "fleet" ? Math.max(44, dw * 1.1) : Math.max(28, dw * 0.75);
+      const threshY = sec === "fleet" ? Math.max(44, dh * 1.1) : Math.max(28, dh * 0.75);
       for (let i = 0; i < drawnCraftBoxes.length; i++) {
         const b = drawnCraftBoxes[i];
         if (Math.abs(b.cx - cx) < threshX && Math.abs(b.cy - cy) < threshY) return true;
@@ -411,7 +412,7 @@
         const ch = canvas.height || 260;
         const sec = state.activeSector;
 
-        if (sec === "fleet" && cy > ch * 0.36 && dw >= 22 && dh >= 22) {
+        if (sec === "fleet" && cy > ch * 0.34 && dw >= 18 && dh >= 18) {
           if (isOverCraftCapOrDuplicate(sec, cx, cy, dw, dh)) return;
         } else if (sec === "detroit" && cy > ch * 0.38 && dw >= 26 && dh >= 26) {
           if (isOverCraftCapOrDuplicate(sec, cx, cy, dw, dh)) return;
@@ -1274,8 +1275,7 @@
     const ts = now || Date.now();
     const st = getSectorState("fleet");
 
-    if (!st || !st.solarWipeoutActive || ts >= st.trinitySolarUntil) {
-      if (st) st.solarWipeoutActive = false;
+    if (!st || (!st.solarWipeoutActive && ts >= st.trinitySolarUntil)) {
       drawAndStepSurgeSparks(ctx);
       return;
     }
@@ -1348,8 +1348,8 @@
       clearSectorAuxTimers(state.sectors.fleet);
       return;
     }
-    const detected = detectSectorFromPageText();
-    const sec = sectorId || (detected === "fleet" ? "fleet" : state.activeSector) || "fleet";
+    const sec = sectorId || detectSectorFromPageText() || state.activeSector || "fleet";
+    state.activeSector = sec;
     const st = state.sectors[sec];
     if (!st) return;
 
@@ -1360,7 +1360,7 @@
 
     ensureSpritesLoaded();
     const now = Date.now();
-    const surgeMs = 3800;
+    const surgeMs = 4200;
     st.formationMode = "surge";
     st.companionSurgeUntil = now + surgeMs;
     st.trinitySolarUntil = now + surgeMs;
@@ -1369,6 +1369,13 @@
     st.solarWipeoutActive = true;
     st.trinityStrikeApplied = false;
     lastSurgeDamageAt = 0;
+
+    setTimeout(function () {
+      if (state.sectors[sec] && state.sectors[sec].trinitySolarUntil > Date.now()) {
+        state.sectors[sec].solarWipeoutActive = true;
+        state.sectors[sec].formationMode = "surge";
+      }
+    }, 60);
 
     if (window.RFLCampaigns) {
       if (typeof window.RFLCampaigns.triggerWomenTrinitySurge === "function") {
@@ -1383,7 +1390,6 @@
     playMatriarchSurgeAudio(surgeMs / 1000);
 
     if (sec === "fleet") {
-      state.activeSector = "fleet";
       executeWomenTrinityImpact(st);
       setFleetIntercomAndBanner("✦ 3-SHIP SURGE ACTIVE! Wingmen & beam locked to live flagship position!");
     }
@@ -1552,14 +1558,12 @@
           state.matchedSurgeLabel = rawText;
           if (!btn.dataset.rflSolarBound) {
             btn.dataset.rflSolarBound = "1";
-            const interceptHandler = function (ev) {
+            const interceptHandler = function () {
               if (isBrawlerActiveScreen() || isCommandDeckScreen()) return;
               const currentLabel = (btn.textContent || "").replace(/\s+/g, " ").trim();
               if (currentLabel) state.matchedSurgeLabel = currentLabel;
-              const sec = detectSectorFromPageText();
+              const sec = detectSectorFromPageText() || (currentLabel.toUpperCase().indexOf("3-SHIP") !== -1 ? "fleet" : state.activeSector);
               if (sec === "fleet" || currentLabel.toUpperCase().indexOf("3-SHIP") !== -1) {
-                ev.stopImmediatePropagation();
-                ev.preventDefault();
                 triggerCompanionSurge("fleet");
               }
             };
