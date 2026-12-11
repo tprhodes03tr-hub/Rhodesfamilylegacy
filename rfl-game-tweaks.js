@@ -1,9 +1,9 @@
 (function initRFLGameTweaks() {
   "use strict";
 
-  const TWEAKS_VERSION = "4.9.46-NO-HTML-EDIT";
+  const TWEAKS_VERSION = "4.9.47-NO-HTML-EDIT";
   const CAMPAIGNS_VERSION = "3.03";
-  const SPRITE_RETRY_TAG = "?v=20261211b";
+  const SPRITE_RETRY_TAG = "?v=20261211c";
   const GAUNTLET_STORAGE_KEY = "rfl_weekend_gauntlet_v1";
   const LEGACY_WALLET_KEY = "rhodes_legacy_wallet";
   const SHARED_SAVE_KEY = "rfl_legacy_save_v1";
@@ -66,7 +66,7 @@
   const SECTOR_CONFIGS = {
     detroit: {
       id: "detroit",
-      interceptBtn: "Zokito Assist",
+      interceptBtn: "Holo Decoy",
       rescueBtn: "Cycle Rescue",
       formationOffsets: {
         solo: { primary: { dx: 0, dy: 0 } },
@@ -74,9 +74,8 @@
         surge: { primary: { dx: 0, dy: 0 }, fast: { dx: 48, dy: -22 } }
       },
       pilots: {
-        primary: { id: "primary", short: "Helix Car", spriteKey: "cycle", radio: "Marcus Prime (313): 'Solo 313 Helix car active on the grid.'" },
-        fast: { id: "fast", short: "Zokito Aid", spriteKey: "zokitoStar", radio: "Zokito: 'Assisting Marcus Prime on the grid!'" },
-        heavy1: { id: "heavy1", short: "Flank Aid", spriteKey: "zokitoStar", radio: "Zokito: 'Flanking in to assist Marcus Prime!'" }
+        primary: { id: "primary", short: "PRIME Helix", spriteKey: "cycle", radio: "Marcus Prime (313): 'PRIME Helix car active solo on the grid.'" },
+        fast: { id: "fast", short: "Holo Decoy", spriteKey: "zokitoStar", radio: "Zokito: 'HOLO DECOY projection active beside PRIME Helix.'" }
       },
       bosses: [
         { id: "chrono_lock", name: "CHRONO-LOCK", pts: 1800, ore: 90, intro: "Marcus Prime (313): 'CHRONO-LOCK has entered the grid!'" },
@@ -84,48 +83,46 @@
         { id: "apex_volt", name: "APEX VOLT", pts: 4800, ore: 240, intro: "Zokito: 'APEX VOLT inbound—assisting on the route!'" },
         { id: "dread_harmonic", name: "DREAD HARMONIC", pts: 6500, ore: 350, intro: "Marcus Prime (313): 'HIGH-THREAT SHOWDOWN! DREAD HARMONIC on radar!'" }
       ],
-      rescueCall: "Zokito: 'Assisting with extraction while nanobots rebuild your 313 Helix car!'"
+      rescueCall: "Zokito: 'Extracting while nanobots rebuild your PRIME 313 Helix car!'"
     },
     wakan: {
       id: "wakan",
-      interceptBtn: "Assist Sub",
+      interceptBtn: "Holo Sub",
       rescueBtn: "Sub Extract",
       formationOffsets: {
         solo: { primary: { dx: 0, dy: 0 } },
-        assist: { primary: { dx: 0, dy: 0 }, heavy1: { dx: -32, dy: -36 } },
-        surge: { primary: { dx: 0, dy: 0 }, heavy1: { dx: -32, dy: -36 } }
+        assist: { primary: { dx: 0, dy: 0 }, heavy1: { dx: -36, dy: -32 } },
+        surge: { primary: { dx: 0, dy: 0 }, heavy1: { dx: -36, dy: -32 } }
       },
       pilots: {
-        primary: { id: "primary", short: "Main Sub", spriteKey: null, radio: "Wakan (Trench): 'Main submarine running solo—trench floor & drill pumps clear below.'" },
-        fast: { id: "fast", short: "Assist Sub", spriteKey: "symbioteRig", radio: "Wakan (Trench): 'Assist submarine deployed for trench support!'" },
-        heavy1: { id: "heavy1", short: "Rescue Sub", spriteKey: "symbioteRig", radio: "Wakan (Trench): 'Rescue sub standing by main submarine!'" }
+        primary: { id: "primary", short: "PRIME Sub", spriteKey: null, radio: "Wakan (Trench): 'PRIME submarine running solo with orbiting nanobots.'" },
+        fast: { id: "fast", short: "Holo Sub", spriteKey: "symbioteRig", radio: "Wakan (Trench): 'HOLO SUB projection active—PRIME sub remains true hull.'" }
       },
       bosses: [
         { id: "wakan_boss_01", name: "SHELF WARDEN", pts: 1500, ore: 75, intro: "Wakan (Trench): 'Wave 1/15 — SHELF WARDEN guarding the first drill pumps!'" },
         { id: "wakan_boss_15", name: "GRAND MARROW LEVIATHAN", pts: 9000, ore: 450, intro: "Wakan (Trench): 'FINAL WAVE 15/15 — GRAND MARROW LEVIATHAN!'" }
       ],
-      rescueCall: "Wakan (Trench): 'Assist sub extracting while nanobots repair the main submarine!'"
+      rescueCall: "Wakan (Trench): 'Extracting while nanobots repair the PRIME submarine!'"
     },
     fleet: {
       id: "fleet",
-      interceptBtn: "Assist Ship",
+      interceptBtn: "Holo Ship",
       rescueBtn: "Fleet Rescue",
       formationOffsets: {
         solo: { primary: { dx: 0, dy: 0 } },
         assist: { primary: { dx: 0, dy: 0 }, fast: { dx: 48, dy: -16 } },
-        surge: { primary: { dx: 0, dy: 0 }, fast: { dx: 52, dy: -14 }, heavy1: { dx: -52, dy: -14 } }
+        surge: { primary: { dx: 0, dy: 0 }, fast: { dx: 56, dy: -14 }, heavy1: { dx: -56, dy: -14 } }
       },
       pilots: {
-        primary: { id: "primary", short: "Main Ship", spriteKey: "aminaFlagship", radio: "Amina Zazzau: 'Solo starship active—call 1 assist ship or trigger 3-Ship Trinity Surge.'" },
-        fast: { id: "fast", short: "Assist Ship", spriteKey: "zokitoStar", radio: "Zokito: 'Single assist starship joining in support!'" },
-        heavy1: { id: "heavy1", short: "Trinity Wing", spriteKey: "xochitl", radio: "Xochitl: 'All 3 starships locked in for Trinity Surge!'" }
+        primary: { id: "primary", short: "PRIME Ship", spriteKey: "aminaFlagship", radio: "Amina Zazzau: 'PRIME flagship active solo—Trinity Surge calls the 3-ship formation & beam.'" },
+        fast: { id: "fast", short: "Holo Ship", spriteKey: "zokitoStar", radio: "Zokito: 'HOLO SHIP projection active beside PRIME flagship.'" }
       },
       bosses: [
         { id: "chrono_lock", name: "CHRONO-LOCK", pts: 2500, ore: 120, intro: "Amina Zazzau: 'CHRONO-LOCK on radar!'" },
         { id: "prism_ghost", name: "PRISM-GHOST", pts: 4500, ore: 220, intro: "Zokito: 'PRISM-GHOST inbound!'" },
         { id: "dread_harmonic", name: "DREAD HARMONIC", pts: 7500, ore: 450, intro: "Amina Zazzau: 'DREAD HARMONIC on radar!'" }
       ],
-      rescueCall: "Amina Zazzau: 'Extracting while nanobots rebuild the starship!'"
+      rescueCall: "Amina Zazzau: 'Extracting while nanobots rebuild the PRIME starship!'"
     }
   };
 
@@ -310,33 +307,35 @@
     st.solarWipeoutActive = false;
   }
 
+  // Returns 1 main PRIME craft normally; returns 3 ships ONLY when Fleet Trinity Surge is active.
   function getActiveCraftCountForSector(secId) {
     const sec = secId || state.activeSector || "detroit";
     const st = state.sectors[sec];
     if (!st) return 1;
     const now = Date.now();
 
-    if (sec === "fleet" && (st.solarWipeoutActive || st.trinitySolarUntil > now || st.formationMode === "surge")) {
-      if (st.trinitySolarUntil > now) {
+    if (sec === "fleet") {
+      if (st.trinitySolarUntil > now || st.companionSurgeUntil > now) {
         st.solarWipeoutActive = true;
+        st.formationMode = "surge";
         return 3;
       }
       st.solarWipeoutActive = false;
-      st.formationMode = "solo";
-      return 2;
-    }
-
-    if (st.formationMode === "solo") {
-      clearSectorAuxTimers(st);
-      return sec === "fleet" ? 2 : 1;
+      st.missileBarrageActive = false;
+      if (st.formationMode === "surge") st.formationMode = "solo";
     }
 
     if ((st.fastInterceptUntil || 0) > now || (st.tractorBeamUntil || 0) > now) {
       return 2;
     }
 
+    if (st.formationMode === "solo") {
+      clearSectorAuxTimers(st);
+      return 1;
+    }
+
     clearSectorAuxTimers(st);
-    return sec === "fleet" ? 2 : 1;
+    return 1;
   }
 
   function getFormationOffsets(sectorId) {
@@ -415,6 +414,8 @@
         if (sec === "fleet" && cy > ch * 0.34 && dw >= 18 && dh >= 18) {
           if (isOverCraftCapOrDuplicate(sec, cx, cy, dw, dh)) return;
         } else if (sec === "detroit" && cy > ch * 0.38 && dw >= 26 && dh >= 26) {
+          if (isOverCraftCapOrDuplicate(sec, cx, cy, dw, dh)) return;
+        } else if (sec === "wakan" && cx < (canvas.width || 360) * 0.55 && dw >= 22 && dh >= 18) {
           if (isOverCraftCapOrDuplicate(sec, cx, cy, dw, dh)) return;
         }
       }
@@ -814,8 +815,7 @@
       (st.distanceMeters >= CAMPAIGN_DEPTH.detroit.holoUnlockMiles || st.orbs.total >= CAMPAIGN_DEPTH.detroit.holoUnlockOrbs)
     ) {
       detroitRoadState.holoAnnounced = true;
-      st.formationMode = "assist";
-      st.fastInterceptUntil = Math.max(st.fastInterceptUntil, now + 6000);
+      st.fastInterceptUntil = Math.max(st.fastInterceptUntil, now + 4500);
     }
   }
 
@@ -944,8 +944,7 @@
       st.slowdownUntil = 0;
       st.speedBoostUntil = Math.max(st.speedBoostUntil || 0, now + 3500);
     } else if (key === "lightBlue") {
-      st.formationMode = "assist";
-      st.fastInterceptUntil = Math.max(st.fastInterceptUntil, now + 4500);
+      st.fastInterceptUntil = Math.max(st.fastInterceptUntil || 0, now + 4500);
       st.kineticCharge = Math.min(100, (st.kineticCharge || 0) + 18 * amt);
     } else if (key === "gold") {
       st.orbMagnetUntil = Math.max(st.orbMagnetUntil || 0, now + 4500);
@@ -1003,7 +1002,6 @@
     if (!st) return;
     st.aerialManeuver = maneuverName || "spiral_flank";
     st.aerialManeuverUntil = Date.now() + 2600;
-    st.formationMode = "assist";
     st.fastInterceptUntil = Math.max(st.fastInterceptUntil || 0, Date.now() + 4500);
     awardMarrowBonus(250, 12, 250);
     syncSectorHudBar("fleet");
@@ -1265,6 +1263,36 @@
     ctx.restore();
   }
 
+  function drawPrimeAndHoloBadges(ctx, sec, anchorX, anchorY, craftCount, now) {
+    if (!ctx) return;
+    ctx.save();
+    ctx.font = "700 10px system-ui,-apple-system,sans-serif";
+    ctx.textAlign = "center";
+
+    // Mark the main craft clearly as PRIME
+    ctx.fillStyle = "rgba(11, 17, 32, 0.78)";
+    ctx.fillRect(anchorX - 24, anchorY + 28, 48, 13);
+    ctx.strokeStyle = "#facc15";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(anchorX - 24, anchorY + 28, 48, 13);
+    ctx.fillStyle = "#fef08a";
+    ctx.fillText("PRIME", anchorX, anchorY + 38);
+
+    // If a hologram/decoy or wingman is active, draw a translucent hologram ring/tag so it never looks like a duplicate PRIME hull
+    if (craftCount >= 2) {
+      const holoX = anchorX + 54;
+      const holoY = anchorY - 12;
+      ctx.globalAlpha = 0.52 + 0.14 * Math.sin(now * 0.012);
+      ctx.strokeStyle = "#38bdf8";
+      ctx.setLineDash([4, 3]);
+      ctx.strokeRect(holoX - 24, holoY - 18, 48, 36);
+      ctx.setLineDash([]);
+      ctx.fillStyle = "#7dd3fc";
+      ctx.fillText("HOLO", holoX, holoY + 26);
+    }
+    ctx.restore();
+  }
+
   function drawFleetMatriarchSolar(ctx, fleetShips, targetPos, now) {
     if (!ctx) return;
     if (isBrawlerActiveScreen() || isCommandDeckScreen() || state.activeSector !== "fleet") {
@@ -1274,6 +1302,13 @@
 
     const ts = now || Date.now();
     const st = getSectorState("fleet");
+    const canvasW = (ctx.canvas && ctx.canvas.width) || 360;
+    const canvasH = (ctx.canvas && ctx.canvas.height) || 260;
+    const anchor = resolveMiddleShipAnchor(fleetShips, canvasW, canvasH);
+    const beamX = Math.max(28, Math.min(canvasW - 28, anchor.x));
+    const craftCount = getActiveCraftCountForSector("fleet");
+
+    drawPrimeAndHoloBadges(ctx, "fleet", beamX, anchor.y, craftCount, ts);
 
     if (!st || (!st.solarWipeoutActive && ts >= st.trinitySolarUntil)) {
       drawAndStepSurgeSparks(ctx);
@@ -1284,15 +1319,10 @@
     if (targetPos && typeof targetPos.x === "number") state.lastKnownTarget = targetPos;
 
     if (ts % 260 < 40) {
-      setFleetIntercomAndBanner("✦ 3-SHIP SURGE ACTIVE! Wingmen & beam locked to live flagship position!");
+      setFleetIntercomAndBanner("✦ TRINITY SURGE ACTIVE! 3-Ship formation & Solar Helix beam locked!");
     }
 
     const pulse = 0.9 + 0.24 * Math.sin(ts * 0.025);
-    const canvasW = (ctx.canvas && ctx.canvas.width) || 360;
-    const canvasH = (ctx.canvas && ctx.canvas.height) || 260;
-
-    const anchor = resolveMiddleShipAnchor(fleetShips, canvasW, canvasH);
-    const beamX = Math.max(28, Math.min(canvasW - 28, anchor.x));
     const yBottom = Math.max(48, Math.min(canvasH - 36, anchor.y - 18));
     const yTop = 16;
 
@@ -1338,6 +1368,9 @@
     if (window.RFLCampaigns && window.RFLCampaigns.state) {
       window.RFLCampaigns.state.assistUntil = 0;
       window.RFLCampaigns.state.fleetTrinitySurge = false;
+      window.RFLCampaigns.state.trinitySurgeActive = false;
+      window.RFLCampaigns.state.craftCount = 1;
+      window.RFLCampaigns.state.singleVehicleOnly = true;
     }
     syncSectorHudBar(sec);
     syncWithVanguardCampaigns();
@@ -1360,7 +1393,7 @@
 
     ensureSpritesLoaded();
     const now = Date.now();
-    const surgeMs = 4200;
+    const surgeMs = 4500;
     st.formationMode = "surge";
     st.companionSurgeUntil = now + surgeMs;
     st.trinitySolarUntil = now + surgeMs;
@@ -1380,9 +1413,13 @@
     if (window.RFLCampaigns) {
       if (typeof window.RFLCampaigns.triggerWomenTrinitySurge === "function") {
         window.RFLCampaigns.triggerWomenTrinitySurge(surgeMs);
-      } else if (window.RFLCampaigns.state) {
+      }
+      if (window.RFLCampaigns.state) {
         window.RFLCampaigns.state.trinityBeamIsSurge = true;
         window.RFLCampaigns.state.trinityBeamUntil = now + surgeMs;
+        window.RFLCampaigns.state.trinitySurgeActive = sec === "fleet";
+        window.RFLCampaigns.state.craftCount = sec === "fleet" ? 3 : 1;
+        window.RFLCampaigns.state.singleVehicleOnly = sec !== "fleet";
         window.RFLCampaigns.state.lastFleetHitAt = 0;
       }
     }
@@ -1391,7 +1428,7 @@
 
     if (sec === "fleet") {
       executeWomenTrinityImpact(st);
-      setFleetIntercomAndBanner("✦ 3-SHIP SURGE ACTIVE! Wingmen & beam locked to live flagship position!");
+      setFleetIntercomAndBanner("✦ TRINITY SURGE ACTIVE! 3-Ship formation & Solar Helix beam locked!");
     }
 
     awardMarrowBonus(400, 20, 400);
@@ -1461,6 +1498,7 @@
       isFreeway: false,
       laneCount: 3,
       craftCount: craftCount,
+      singleVehicleOnly: craftCount === 1,
       assistActive: craftCount > 1,
       trinitySurgeActive: sec === "fleet" && craftCount === 3,
       safeBottomY: h - 22,
@@ -1487,8 +1525,13 @@
       updateDetroitLaneGlide(ctx.canvas);
       checkAndUnstickDetroitCountdown(now);
       drawDetroitStreetLook(ctx, detroitSt, now);
+      const cx = detroitRoadState.smoothCarX !== null ? detroitRoadState.smoothCarX : (ctx.canvas.width || 360) * 0.5;
+      drawPrimeAndHoloBadges(ctx, "detroit", cx, getDefaultCraftY("detroit", ctx.canvas.height || 260), getActiveCraftCountForSector("detroit"), now);
     } else if (activeSec === "fleet") {
       drawFleetMatriarchSolar(ctx, null, null, now);
+    } else if (activeSec === "wakan") {
+      const subX = (ctx.canvas.width || 360) * 0.24;
+      drawPrimeAndHoloBadges(ctx, "wakan", subX, getDefaultCraftY("wakan", ctx.canvas.height || 260), getActiveCraftCountForSector("wakan"), now);
     }
     drawUpgradedWeaponSalvos(ctx, activeSec, now);
   }
@@ -1630,7 +1673,7 @@
       clearSectorAuxTimers(st);
     } else {
       st.leadPilot = pilotKey;
-      st.fastInterceptUntil = Math.max(st.fastInterceptUntil || 0, Date.now() + 6000);
+      st.fastInterceptUntil = Math.max(st.fastInterceptUntil || 0, Date.now() + 4500);
       st.formationMode = "assist";
     }
     injectWalkieLine(cfg.pilots[pilotKey].radio);
@@ -1648,7 +1691,7 @@
     const st = state.sectors[sec];
     if (!cfg || !st) return;
     ensureSpritesLoaded();
-    st.fastInterceptUntil = Date.now() + 7000;
+    st.fastInterceptUntil = Date.now() + 5000;
     st.formationMode = "assist";
     if (sec === "detroit") detroitRoadState.holoAnnounced = true;
     injectWalkieLine(cfg.pilots.fast.radio);
@@ -1692,7 +1735,7 @@
     st.detonatedThisRun = true;
     st.tractorBeamActive = true;
     st.tractorBeamUntil = now + 2200;
-    st.fastInterceptUntil = Math.max(st.fastInterceptUntil || 0, now + 5000);
+    st.fastInterceptUntil = Math.max(st.fastInterceptUntil || 0, now + 4500);
     st.formationMode = "assist";
     st.lisaShieldActive = true;
     st.lisaShieldUntil = now + 12000;
@@ -1845,10 +1888,10 @@
 
       const stageBadge =
         sec === "wakan"
-          ? " • W" + (st.waveNumber || 1) + "/15 • Z" + ((st.zoneIdx || 0) + 1) + "/5 (" + st.rigsDestroyed + "/" + st.rigsRequired + " RIGS) • " + craftCount + " SUB"
+          ? " • W" + (st.waveNumber || 1) + "/15 • Z" + ((st.zoneIdx || 0) + 1) + "/5 (" + st.rigsDestroyed + "/" + st.rigsRequired + " RIGS) • " + craftCount + " PRIME SUB"
           : sec === "detroit"
-            ? " • LAP " + st.lapNumber + "/15 • WOODWARD 3-LN (L" + (detroitRoadState.currentLane + 1) + "/3) • TIER " + st.carTier + " • " + craftCount + " CAR"
-            : " • CYC " + bossWaveNum + "/5 (" + craftCount + " SHIP) • " + wpn.name + (nextBossObj ? " (" + nextBossObj.name + ")" : "");
+            ? " • LAP " + st.lapNumber + "/15 • WOODWARD 3-LN (L" + (detroitRoadState.currentLane + 1) + "/3) • TIER " + st.carTier + " • " + craftCount + " PRIME CAR"
+            : " • CYC " + bossWaveNum + "/5 (" + craftCount + (craftCount === 3 ? " SURGE SHIPS)" : " PRIME SHIP)") + " • " + wpn.name + (nextBossObj ? " (" + nextBossObj.name + ")" : "");
 
       const kineticReady = sec === "detroit" && ((st.kineticShieldActive && st.kineticCharge >= 40) || st.kineticCharge >= 100);
       const kineticBtnLabel = kineticReady
@@ -1892,7 +1935,7 @@
           ? '<button type="button" data-act="kinetic_shield" style="background:' + (kineticReady ? "#7e22ce" : "#3b0764") + ";color:#fef08a;border:1px solid " + (kineticReady ? "#fde047" : "#c084fc") + ';border-radius:6px;padding:4px 7px;font-weight:900;cursor:pointer">' + kineticBtnLabel + "</button>"
           : "") +
         '<button type="button" data-act="weapon_up" style="background:#14532d;color:#bbf7d0;border:1px solid #22c55e;border-radius:6px;padding:4px 7px;font-weight:900;cursor:pointer">🔫 Wpn Mk-' + st.weaponTier + "</button>" +
-        '<button type="button" data-act="formation" style="background:#172554;color:#93c5fd;border:1px solid #3b82f6;border-radius:6px;padding:4px 7px;font-weight:800;cursor:pointer">➤ Solo Craft</button>' +
+        '<button type="button" data-act="formation" style="background:#172554;color:#93c5fd;border:1px solid #3b82f6;border-radius:6px;padding:4px 7px;font-weight:800;cursor:pointer">➤ Solo PRIME</button>' +
         (showHudSurgeBtn
           ? '<button type="button" data-act="surge" style="background:#7c2d12;color:#fed7aa;border:1px solid #f97316;border-radius:6px;padding:4px 7px;font-weight:900;cursor:pointer">' + hudSurgeLabel + "</button>"
           : "") +
@@ -1960,10 +2003,11 @@
       if (typeof ho.surgeActive === "boolean") ho.surgeActive = trinityActive;
       if (typeof ho.assistSubs === "number") ho.assistSubs = craftCount > 1 ? 1 : 0;
 
-      if (!trinityActive && craftCount === 1) {
+      if (!trinityActive && craftCount <= 1) {
         if (Array.isArray(ho.wingmen)) ho.wingmen.length = 0;
         if (Array.isArray(ho.escorts)) ho.escorts.length = 0;
         if (Array.isArray(ho.ships) && ho.ships.length > 1) ho.ships.length = 1;
+        if (Array.isArray(ho.subs) && ho.subs.length > 1) ho.subs.length = 1;
       }
     }
   }
