@@ -1,7 +1,7 @@
 (function initRFLGameTweaks() {
   "use strict";
 
-  const TWEAKS_VERSION = "4.9.43-NO-HTML-EDIT";
+  const TWEAKS_VERSION = "4.9.44-NO-HTML-EDIT";
   const CAMPAIGNS_VERSION = "3.03";
   const SPRITE_RETRY_TAG = "?v=20261211b";
   const GAUNTLET_STORAGE_KEY = "rfl_weekend_gauntlet_v1";
@@ -76,8 +76,7 @@
       pilots: {
         primary: { id: "primary", short: "Helix Car", spriteKey: "cycle", radio: "Marcus Prime (313): 'Solo 313 Helix car active on the grid.'" },
         fast: { id: "fast", short: "Zokito Aid", spriteKey: "zokitoStar", radio: "Zokito: 'Assisting Marcus Prime on the grid!'" },
-        heavy1: { id: "heavy1", short: "Zokito Aid", spriteKey: "zokitoStar", radio: "Zokito: 'Flanking in to assist Marcus Prime!'" },
-        heavy2: { id: "heavy2", short: "Zokito Aid", spriteKey: "zokitoStar", radio: "Zokito: 'Backup & rescue standing by!'" }
+        heavy1: { id: "heavy1", short: "Flank Aid", spriteKey: "zokitoStar", radio: "Zokito: 'Flanking in to assist Marcus Prime!'" }
       },
       bosses: [
         { id: "chrono_lock", name: "CHRONO-LOCK", pts: 1800, ore: 90, intro: "Marcus Prime (313): 'CHRONO-LOCK has entered the grid!'" },
@@ -99,8 +98,7 @@
       pilots: {
         primary: { id: "primary", short: "Main Sub", spriteKey: null, radio: "Wakan (Trench): 'Main submarine running solo—trench floor & drill pumps clear below.'" },
         fast: { id: "fast", short: "Assist Sub", spriteKey: "symbioteRig", radio: "Wakan (Trench): 'Assist submarine deployed for trench support!'" },
-        heavy1: { id: "heavy1", short: "Assist Sub", spriteKey: "symbioteRig", radio: "Wakan (Trench): 'Assist sub backing up main submarine!'" },
-        heavy2: { id: "heavy2", short: "Assist Sub", spriteKey: "symbioteRig", radio: "Wakan (Trench): 'Assist sub standing by!'" }
+        heavy1: { id: "heavy1", short: "Rescue Sub", spriteKey: "symbioteRig", radio: "Wakan (Trench): 'Rescue sub standing by main submarine!'" }
       },
       bosses: [
         { id: "wakan_boss_01", name: "SHELF WARDEN", pts: 1500, ore: 75, intro: "Wakan (Trench): 'Wave 1/15 — SHELF WARDEN guarding the first drill pumps!'" },
@@ -120,8 +118,7 @@
       pilots: {
         primary: { id: "primary", short: "Main Ship", spriteKey: "aminaFlagship", radio: "Amina Zazzau: 'Solo starship active—call 1 assist ship or trigger 3-Ship Trinity Surge.'" },
         fast: { id: "fast", short: "Assist Ship", spriteKey: "zokitoStar", radio: "Zokito: 'Single assist starship joining in support!'" },
-        heavy1: { id: "heavy1", short: "Trinity Wing", spriteKey: "xochitl", radio: "Xochitl: 'All 3 starships locked in for Trinity Surge!'" },
-        heavy2: { id: "heavy2", short: "Trinity Wing", spriteKey: "xochitl", radio: "Xochitl: 'Trinity formation active!'" }
+        heavy1: { id: "heavy1", short: "Trinity Wing", spriteKey: "xochitl", radio: "Xochitl: 'All 3 starships locked in for Trinity Surge!'" }
       },
       bosses: [
         { id: "chrono_lock", name: "CHRONO-LOCK", pts: 2500, ore: 120, intro: "Amina Zazzau: 'CHRONO-LOCK on radar!'" },
@@ -155,21 +152,8 @@
 
   function isBrawlerActiveScreen() {
     if (document.getElementById("skyCanvas")) return false;
-    const p = window.location.pathname.toLowerCase();
-    const txt = (document.body && document.body.innerText ? document.body.innerText : "").toLowerCase();
-    return (
-      p.indexOf("vanguard") !== -1 ||
-      txt.indexOf("syndicate forces") !== -1 ||
-      txt.indexOf("juracán vortex") !== -1 ||
-      txt.indexOf("juracan vortex") !== -1 ||
-      txt.indexOf("unified combat portal") !== -1 ||
-      txt.indexOf("side brawler") !== -1 ||
-      txt.indexOf("hero vs. villain") !== -1 ||
-      txt.indexOf("apex finale") !== -1 ||
-      txt.indexOf("citadel interior") !== -1 ||
-      txt.indexOf("three primes trinity surge") !== -1 ||
-      txt.indexOf("tag: sundiata") !== -1
-    );
+    const brawlerEl = document.getElementById("portal-brawler") || document.querySelector("[data-screen='brawler'], [data-mode='brawler']");
+    return Boolean(brawlerEl && isElementVisible(brawlerEl));
   }
 
   function getWakanRigsForWave(waveNum) {
@@ -214,6 +198,7 @@
   let lastDistanceTickAt = 0;
   let lastSalvoHeliHitAt = 0;
   let currentRafStamp = 0;
+  let lastHudClickAt = 0;
 
   function createSectorState(secId) {
     return {
@@ -312,7 +297,6 @@
     st.solarWipeoutActive = false;
   }
 
-  /* Single source of truth for active craft count per sector */
   function getActiveCraftCountForSector(secId) {
     const sec = secId || state.activeSector || "detroit";
     const st = state.sectors[sec];
@@ -378,22 +362,9 @@
     if (!ctx) return;
 
     const origDrawImage = ctx.drawImage.bind(ctx);
-    const origFillRect = ctx.fillRect.bind(ctx);
-    const origStrokeRect = ctx.strokeRect.bind(ctx);
-    const origStroke = ctx.stroke.bind(ctx);
-    const origRect = ctx.rect.bind(ctx);
-    let lastRectWasRoadBox = false;
     let lastDrawStamp = -1;
     let frameCraftDraws = 0;
     const drawnCraftBoxes = [];
-
-    function isCampaignManagedImage(img) {
-      if (!img) return false;
-      if (window.RFLCampaigns && window.RFLCampaigns.sprites && Object.values(window.RFLCampaigns.sprites).indexOf(img) !== -1) {
-        return true;
-      }
-      return Object.values(state.sprites || {}).indexOf(img) !== -1;
-    }
 
     function isOverCraftCapOrDuplicate(sec, cx, cy, dw, dh) {
       const stamp = currentRafStamp || Math.floor(performance.now() / 16);
@@ -405,8 +376,8 @@
       const maxAllowed = getActiveCraftCountForSector(sec);
       if (frameCraftDraws >= maxAllowed) return true;
 
-      const threshX = Math.max(34, dw * 0.85);
-      const threshY = Math.max(34, dh * 0.85);
+      const threshX = Math.max(28, dw * 0.75);
+      const threshY = Math.max(28, dh * 0.75);
       for (let i = 0; i < drawnCraftBoxes.length; i++) {
         const b = drawnCraftBoxes[i];
         if (Math.abs(b.cx - cx) < threshX && Math.abs(b.cy - cy) < threshY) return true;
@@ -417,11 +388,11 @@
     }
 
     ctx.drawImage = function (img) {
-      if (!isBrawlerActiveScreen()) {
+      if (!isBrawlerActiveScreen() && img) {
         const dx = arguments.length >= 9 ? Number(arguments[5]) : Number(arguments[1] || 0);
         const dy = arguments.length >= 9 ? Number(arguments[6]) : Number(arguments[2] || 0);
-        const dw = arguments.length >= 9 ? Number(arguments[7]) : Number(arguments[3] || (img && img.width) || 40);
-        const dh = arguments.length >= 9 ? Number(arguments[8]) : Number(arguments[4] || (img && img.height) || 40);
+        const dw = arguments.length >= 9 ? Number(arguments[7]) : Number(arguments[3] || img.width || 40);
+        const dh = arguments.length >= 9 ? Number(arguments[8]) : Number(arguments[4] || img.height || 40);
         const cx = dx + dw * 0.5;
         const cy = dy + dh * 0.5;
         const ch = canvas.height || 260;
@@ -429,52 +400,15 @@
         const sec = state.activeSector || "detroit";
 
         const inPlayerCraftZone =
-          (sec === "fleet" && cy > ch * 0.34 && dw >= 18 && dh >= 18) ||
-          (sec === "wakan" && cx < cw * 0.66 && dw >= 20 && dh >= 14) ||
-          (sec === "detroit" && cy > ch * 0.34 && dw >= 20 && dh >= 20);
+          (sec === "fleet" && cy > ch * 0.36 && dw >= 22 && dh >= 22) ||
+          (sec === "wakan" && cx < cw * 0.62 && dw >= 22 && dh >= 16) ||
+          (sec === "detroit" && cy > ch * 0.36 && dw >= 22 && dh >= 22);
 
-        if (inPlayerCraftZone) {
-          if (!isCampaignManagedImage(img) && window.RFLCampaigns) return;
-          if (isOverCraftCapOrDuplicate(sec, cx, cy, dw, dh)) return;
+        if (inPlayerCraftZone && isOverCraftCapOrDuplicate(sec, cx, cy, dw, dh)) {
+          return;
         }
       }
       return origDrawImage.apply(ctx, arguments);
-    };
-
-    ctx.rect = function (x, y, w, h) {
-      lastRectWasRoadBox =
-        state.activeSector === "detroit" &&
-        !isBrawlerActiveScreen() &&
-        Math.abs(w) >= 22 &&
-        Math.abs(w) <= 135 &&
-        Math.abs(h) >= 26 &&
-        Math.abs(h) <= 145;
-      return origRect(x, y, w, h);
-    };
-
-    ctx.stroke = function () {
-      if (lastRectWasRoadBox) {
-        lastRectWasRoadBox = false;
-        ctx.beginPath();
-        return;
-      }
-      return origStroke.apply(ctx, arguments);
-    };
-
-    ctx.strokeRect = function (x, y, w, h) {
-      if (!isBrawlerActiveScreen()) {
-        if (state.activeSector === "detroit" && Math.abs(w) >= 22 && Math.abs(w) <= 135 && Math.abs(h) >= 26 && Math.abs(h) <= 145) return;
-        if (state.activeSector === "wakan" && y > (canvas.height || 260) * 0.72 && Math.abs(w) >= 18 && Math.abs(h) >= 14) return;
-      }
-      return origStrokeRect(x, y, w, h);
-    };
-
-    ctx.fillRect = function (x, y, w, h) {
-      if (!isBrawlerActiveScreen()) {
-        if (state.activeSector === "detroit" && Math.abs(w) >= 22 && Math.abs(w) <= 135 && Math.abs(h) >= 26 && Math.abs(h) <= 145 && ctx.globalAlpha < 0.7) return;
-        if (state.activeSector === "wakan" && y > (canvas.height || 260) * 0.72 && Math.abs(w) >= 18 && Math.abs(h) >= 14) return;
-      }
-      return origFillRect(x, y, w, h);
     };
 
     canvas._rflHostDedupeGuarded = true;
@@ -807,6 +741,7 @@
     if (!foundCountdownState) detroitRoadState.stuckCountdownSince = 0;
   }
 
+  /* Transparent overlay lane markers so underlying 313 car & enemy sprites remain visible */
   function drawDetroitStreetLook(ctx, st, now) {
     if (!ctx || !ctx.canvas) return;
     const w = ctx.canvas.width || 360;
@@ -817,26 +752,8 @@
     const roadW = Math.max(120, roadRight - roadLeft);
 
     ctx.save();
-    const roadGrad = ctx.createLinearGradient(0, 0, 0, h);
-    roadGrad.addColorStop(0, "#0b1120");
-    roadGrad.addColorStop(0.5, "#151f32");
-    roadGrad.addColorStop(1, "#0d1526");
-    ctx.fillStyle = roadGrad;
-    ctx.fillRect(roadLeft, 0, roadW, h);
-
-    ctx.strokeStyle = isNeonLap ? "rgba(250, 204, 21, 0.08)" : "rgba(56, 189, 248, 0.07)";
-    ctx.lineWidth = 1;
-    const gridSpacing = 28;
-    const scrollOffset = (now * 0.14) % gridSpacing;
-    for (let gy = scrollOffset; gy < h; gy += gridSpacing) {
-      ctx.beginPath();
-      ctx.moveTo(roadLeft + 4, gy);
-      ctx.lineTo(roadRight - 4, gy);
-      ctx.stroke();
-    }
-
-    ctx.strokeStyle = isNeonLap ? "rgba(250, 204, 21, 0.72)" : "rgba(56, 189, 248, 0.72)";
-    ctx.lineWidth = 3;
+    ctx.strokeStyle = isNeonLap ? "rgba(250, 204, 21, 0.52)" : "rgba(56, 189, 248, 0.45)";
+    ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(roadLeft, 0);
     ctx.lineTo(roadLeft, h);
@@ -850,8 +767,8 @@
     const dashShift = (now * 0.24) % (dashLen + gapLen);
     for (let i = 1; i < laneCount; i++) {
       const dividerX = roadLeft + (roadW / laneCount) * i;
-      ctx.strokeStyle = isNeonLap ? "rgba(253, 224, 71, 0.65)" : "rgba(226, 232, 240, 0.55)";
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = isNeonLap ? "rgba(253, 224, 71, 0.45)" : "rgba(226, 232, 240, 0.35)";
+      ctx.lineWidth = 1.5;
       ctx.setLineDash([dashLen, gapLen]);
       ctx.lineDashOffset = -dashShift;
       ctx.beginPath();
@@ -1847,6 +1764,7 @@
     bar.querySelectorAll("button[data-act]").forEach(function (btn) {
       btn.onclick = function (ev) {
         if (ev) ev.stopPropagation();
+        lastHudClickAt = Date.now();
         const act = btn.getAttribute("data-act");
         if (act.indexOf("lead:") === 0) setLeadPilot(sec, act.split(":")[1]);
         else if (act === "kinetic_shield") {
@@ -1871,6 +1789,8 @@
         if (existingBar) existingBar.style.display = "none";
         return;
       }
+
+      if (Date.now() - lastHudClickAt < 250) return;
 
       const sec = forceSec || detectSectorFromPageText();
       if (!sec) return;
@@ -1918,11 +1838,25 @@
       if (sig === state.lastHudSignature && bar.childElementCount > 0) return;
       state.lastHudSignature = sig;
 
-      function chipStyle(key) {
-        return st.leadPilot === key
-          ? "background:#f59e0b;color:#090d16;border:1px solid #fef08a;border-radius:6px;padding:4px 7px;font-weight:900;cursor:pointer"
-          : "background:#1e293b;color:#e2e8f0;border:1px solid #475569;border-radius:6px;padding:4px 7px;font-weight:800;cursor:pointer";
-      }
+      const uniquePilots = [];
+      const seenLabels = new Set();
+      ["primary", "fast", "heavy1"].forEach(function (key) {
+        const p = cfg.pilots[key];
+        if (p && !seenLabels.has(p.short)) {
+          seenLabels.add(p.short);
+          uniquePilots.push(p);
+        }
+      });
+
+      const pilotButtonsHtml = uniquePilots
+        .map(function (p) {
+          const isActive = st.leadPilot === p.id;
+          const style = isActive
+            ? "background:#f59e0b;color:#090d16;border:1px solid #fef08a;border-radius:6px;padding:4px 7px;font-weight:900;cursor:pointer"
+            : "background:#1e293b;color:#e2e8f0;border:1px solid #475569;border-radius:6px;padding:4px 7px;font-weight:800;cursor:pointer";
+          return '<button type="button" data-act="lead:' + p.id + '" style="' + style + '">' + p.short + "</button>";
+        })
+        .join("");
 
       bar.innerHTML =
         '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px">' +
@@ -1930,9 +1864,7 @@
         '<span style="color:#38bdf8">TWEAKS v' + TWEAKS_VERSION + (gOn ? " • GAUNTLET x2" : " • Cleared: " + st.bossesCleared) + "</span>" +
         "</div>" +
         '<div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center">' +
-        '<button type="button" data-act="lead:primary" style="' + chipStyle("primary") + '">' + cfg.pilots.primary.short + "</button>" +
-        '<button type="button" data-act="lead:fast" style="' + chipStyle("fast") + '">' + cfg.pilots.fast.short + "</button>" +
-        '<button type="button" data-act="lead:heavy1" style="' + chipStyle("heavy1") + '">' + cfg.pilots.heavy1.short + "</button>" +
+        pilotButtonsHtml +
         (sec === "detroit"
           ? '<button type="button" data-act="kinetic_shield" style="background:' + (kineticReady ? "#7e22ce" : "#3b0764") + ";color:#fef08a;border:1px solid " + (kineticReady ? "#fde047" : "#c084fc") + ';border-radius:6px;padding:4px 7px;font-weight:900;cursor:pointer">' + kineticBtnLabel + "</button>"
           : "") +
@@ -1942,7 +1874,7 @@
           ? '<button type="button" data-act="surge" style="background:#7c2d12;color:#fed7aa;border:1px solid #f97316;border-radius:6px;padding:4px 7px;font-weight:900;cursor:pointer">' + hudSurgeLabel + "</button>"
           : "") +
         '<button type="button" data-act="intercept" style="background:#311042;color:#fef08a;border:1px solid #a855f7;border-radius:6px;padding:4px 7px;font-weight:800;cursor:pointer">' + cfg.interceptBtn + "</button>" +
-        '<button type="button" data-act="showdown" style="background:#451a03;color:#fde047;border:1px solid #f59e0b;border-radius:6px;padding:4px 7px;font-weight:800;cursor:pointer">Boss Wave</button>' +
+        '<button type="button" data-act="showdown" style="background:#451a03;color:#fde047;border:1px solid #f59e0b;border-radius:6px;padding:4px 7px;font-weight:800;cursor:pointer">Boss Wave</button>" +
         '<button type="button" data-act="rescue" style="background:#082f49;color:#7dd3fc;border:1px solid #38bdf8;border-radius:6px;padding:4px 7px;font-weight:800;cursor:pointer">' + cfg.rescueBtn + "</button>" +
         '<button type="button" data-act="gauntlet" style="background:' + (gOn ? "#991b1b" : "#1e293b") + ";color:" + (gOn ? "#fef08a" : "#cbd5e1") + ';border:1px solid #f59e0b;border-radius:6px;padding:4px 7px;font-weight:800;cursor:pointer">' +
         (gOn ? "⚔ Gauntlet: ON" : "⚔ Gauntlet") +
@@ -2079,7 +2011,7 @@
       bindExistingSurgeButtons();
       syncSectorHudBar(sec);
       syncWithVanguardCampaigns();
-    }, 350);
+    }, 750);
 
     window.RFLGameTweaks = {
       version: TWEAKS_VERSION,
