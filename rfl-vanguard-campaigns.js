@@ -1,12 +1,12 @@
 /**
- * rfl-vanguard-campaigns.js (v3.20 - 313 Car Scale & Pop, Wakan Rig Logic, Star Fleet Beam & Boss Damage Fix)
+ * rfl-vanguard-campaigns.js (v3.21 - 313 Trucks Ahead / Cars Behind, Zokito Low-Hull Rescue, Wakan Rig Logic, Star Fleet Beam & Boss Damage Fix)
  */
 (function () {
   'use strict';
 
-  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '3.20') return;
+  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '3.21') return;
   window.RFLCampaignsLoaded = true;
-  window.RFLCampaignsVersion = '3.20';
+  window.RFLCampaignsVersion = '3.21';
 
   const REPO_PAGES_BASE = 'https://tprhodes03tr-hub.github.io/Rhodesfamilylegacy/';
   const CYCLE_UNLOCK_KEY = 'rfl_313_cycle_unlock_v1';
@@ -17,6 +17,8 @@
   const CHAPTER1_TANK_BOSS_KILLS = 3;
   const WAVE_DURATION_MS = 6500;
   const DROID_WAVE_COUNT = 5;
+  const ZOKITO_LOW_HULL_THRESHOLD = 28;
+  const ZOKITO_RESCUE_COOLDOWN_MS = 14000;
 
   const UPLOADED_DETROIT_FILES = {
     pursuitCar: 'Screenshot_20261210_125859_Chrome.png',
@@ -143,6 +145,7 @@
     craftUpgrades: savedProg.upgrades,
     assistUntil: 0,
     assistCooldownUntil: 0,
+    zokitoRescueCooldownUntil: 0,
     fleetTrinitySurge: false,
     trinityBeamUntil: 0,
     turboUntil: 0,
@@ -636,7 +639,7 @@
       if (dist < shoveRadius + 38) {
         const pushDir = dx >= 0 ? 1 : -1;
         state.enemyCar.vx += pushDir * 10.5;
-        state.enemyCar.vy += dy >= 0 ? 3.5 : -3.5;
+        state.enemyCar.vy += dy >= 0 ? 4.2 : -2.2;
         state.enemyCar.laneIdx = pushDir > 0
           ? Math.min(2, state.detroitLaneIdx + 1)
           : Math.max(0, state.detroitLaneIdx - 1);
@@ -656,7 +659,7 @@
       if (dist2 < shoveRadius + 42) {
         const pushDir2 = dx2 >= 0 ? 1 : -1;
         state.enemyTruck.vx += pushDir2 * 9.5;
-        state.enemyTruck.vy += dy2 >= 0 ? 3.8 : -3.8;
+        state.enemyTruck.vy += dy2 >= 0 ? 2.5 : -4.2;
         state.enemyTruck.laneIdx = pushDir2 > 0
           ? Math.min(2, state.detroitLaneIdx + 1)
           : Math.max(0, state.detroitLaneIdx - 1);
@@ -675,6 +678,22 @@
         dr.y -= 16;
       }
     }
+  }
+
+  function deployZokitoLowHullRescue(now, px, py) {
+    const ts = now || Date.now();
+    if (ts < state.zokitoRescueCooldownUntil) return false;
+    state.zokitoRescueCooldownUntil = ts + ZOKITO_RESCUE_COOLDOWN_MS;
+    state.assistUntil = Math.max(state.assistUntil, ts + 4500);
+    state.domeUntil = Math.max(state.domeUntil, ts + 2400);
+    state.playerHull = Math.min(100, Math.max(state.playerHull + 28, 52));
+    const rx = typeof px === 'number' ? px : (state.currentCarX || 180);
+    const ry = typeof py === 'number' ? py : (state.currentCarY || 180);
+    knockBackAttackersFromDome(rx, ry);
+    triggerScreenShake(300, 4.5, ts);
+    addSparks(rx, ry, '#38bdf8', 14);
+    addPopup(rx, ry - 38, '🚀 ZOKITO RESCUE! +HULL & SHIELD', '#38bdf8');
+    return true;
   }
 
   function updateAndDrawEnemyProjectiles(ctx, width, height, targetX, targetY) {
@@ -702,6 +721,9 @@
             triggerScreenShake(220, 3.5, now);
             addPopup(targetX, targetY - 22, '-' + (p.dmg || 7) + ' HULL', '#f87171');
             addSparks(p.x, p.y, '#f87171', 6);
+            if (state.activeSector === 'detroit' && state.playerHull <= ZOKITO_LOW_HULL_THRESHOLD) {
+              deployZokitoLowHullRescue(now, targetX, targetY);
+            }
           }
           state.enemyProjectiles.splice(i, 1);
           continue;
@@ -1110,8 +1132,12 @@
       state.prevDetroitLaneIdx = playerLane;
     }
     state.currentCarX += (targetX - state.currentCarX) * 0.34;
-    const anchorY = Math.max(110, Math.min(height - 76, height * 0.64));
+    const anchorY = Math.max(122, Math.min(height - 86, height * 0.66));
     state.currentCarY = anchorY;
+
+    if (state.playerHull <= ZOKITO_LOW_HULL_THRESHOLD) {
+      deployZokitoLowHullRescue(now, state.currentCarX, state.currentCarY);
+    }
 
     if (now - state.lastDroidSpawnAt > 2100 && state.streetDroids.length < 3) {
       state.lastDroidSpawnAt = now;
@@ -1147,6 +1173,9 @@
           triggerScreenShake(220, 3.6, now);
           addSparks(dr.x, dr.y, '#fb923c', 7);
           addPopup(dr.x, dr.y - 12, 'DROID HIT -4 HULL', '#fb923c');
+          if (state.playerHull <= ZOKITO_LOW_HULL_THRESHOLD) {
+            deployZokitoLowHullRescue(now, state.currentCarX, state.currentCarY);
+          }
         }
       }
 
@@ -1216,11 +1245,57 @@
       ctx.restore();
     }
 
+    // Trucks AHEAD (forward zone above Marcus Prime)
+    if (state.enemyTruck.x === null) {
+      state.enemyTruck.laneIdx = 0;
+      state.enemyTruck.x = laneCenterX(0);
+      state.enemyTruck.y = 44;
+    }
+    if (now >= state.enemyTruck.respawnAt) {
+      if (now >= state.enemyTruck.nextLaneShiftAt) {
+        state.enemyTruck.nextLaneShiftAt = now + 2600;
+        state.enemyTruck.laneIdx = Math.floor(Math.random() * laneCount);
+      }
+      const truckTargetX = laneCenterX(state.enemyTruck.laneIdx);
+      const aheadLimitY = Math.max(66, anchorY - 76);
+      const aheadMinY = 34;
+      const desiredTruckY = aheadMinY + ((aheadLimitY - aheadMinY) * (0.55 + 0.45 * Math.sin(now * 0.0018)));
+      state.enemyTruck.x += (truckTargetX - state.enemyTruck.x) * 0.075 + state.enemyTruck.vx;
+      state.enemyTruck.y += (desiredTruckY - state.enemyTruck.y) * 0.06 + (turboActive ? 1.6 : 0.75) + state.enemyTruck.vy;
+      state.enemyTruck.y = Math.max(aheadMinY, Math.min(aheadLimitY, state.enemyTruck.y));
+      state.enemyTruck.vx *= 0.80;
+      state.enemyTruck.vy *= 0.80;
+
+      const truckDist = Math.hypot(state.enemyTruck.x - state.currentCarX, state.enemyTruck.y - state.currentCarY);
+      if (truckDist < 84 && now - state.lastBoxShakeAt > 750) {
+        state.lastBoxShakeAt = now;
+        triggerScreenShake(240, 3.8, now);
+        addPopup(state.currentCarX, state.currentCarY - 46, '⚠ AHEAD RIG PRESSURE!', '#fb923c');
+      }
+      if (truckDist < 58) {
+        if (domeActive || craft.ramArmor) {
+          knockBackAttackersFromDome(state.currentCarX, state.currentCarY);
+        } else {
+          state.playerHull = Math.max(10, state.playerHull - 2);
+          addSparks(state.currentCarX, state.currentCarY, '#ef4444', 5);
+        }
+      }
+
+      drawVehicleSprite(ctx, state.enemyTruck.x, state.enemyTruck.y, CONFIG.detroit.enemyTruckW, CONFIG.detroit.enemyTruckH, state.sprites.ouroborosTruck, 'truck');
+      drawBossHealthBar(ctx, state.enemyTruck.x, state.enemyTruck.y - CONFIG.detroit.enemyTruckH * 0.5 - 8, 60, state.enemyTruck.hp, state.enemyTruck.maxHp, 'AHEAD RIG', '#ef4444');
+
+      if (now - state.enemyTruck.lastShotAt > 1900) {
+        state.enemyTruck.lastShotAt = now;
+        emitEnemyProjectile(state.enemyTruck.x, state.enemyTruck.y + 32, state.currentCarX, state.currentCarY, '#ef4444', 9);
+      }
+    }
+
+    // Pursuit Cars BEHIND (rear zone below Marcus Prime)
     if (state.enemyCar.x === null) {
       state.enemyCar.laneIdx = 2;
       state.enemyCar.targetLaneIdx = 2;
       state.enemyCar.x = laneCenterX(2);
-      state.enemyCar.y = Math.min(height - 54, anchorY + 18);
+      state.enemyCar.y = Math.min(height - 48, anchorY + 76);
       state.enemyCar.modeUntil = now + 2400;
     }
     if (now >= state.enemyCar.respawnAt) {
@@ -1230,29 +1305,29 @@
           state.enemyCar.targetLaneIdx = playerLane;
           state.enemyCar.modeUntil = now + 900;
         } else if (state.enemyCar.aiMode === 'telegraph') {
-          state.enemyCar.aiMode = 'intercept';
+          state.enemyCar.aiMode = 'press';
           state.enemyCar.laneIdx = state.enemyCar.targetLaneIdx;
           state.enemyCar.modeUntil = now + 1800;
         } else {
           state.enemyCar.aiMode = 'stalk';
-          const retreatLanes = [0, 1, 2].filter(function (l) { return l !== playerLane && l !== state.enemyTruck.laneIdx; });
-          state.enemyCar.laneIdx = retreatLanes.length > 0 ? retreatLanes[0] : ((playerLane + 1) % laneCount);
+          const rearLanes = [0, 1, 2].filter(function (l) { return l !== playerLane; });
+          state.enemyCar.laneIdx = rearLanes.length > 0 ? rearLanes[0] : ((playerLane + 1) % laneCount);
           state.enemyCar.targetLaneIdx = state.enemyCar.laneIdx;
           state.enemyCar.modeUntil = now + 2400;
         }
       }
 
       const carTargetX = laneCenterX(state.enemyCar.laneIdx);
-      const carTargetY = state.enemyCar.aiMode === 'intercept'
-        ? Math.max(76, anchorY - 36)
-        : Math.min(height - 52, anchorY + 22);
+      const behindMinY = Math.min(height - 54, anchorY + 66);
+      const behindMaxY = Math.max(behindMinY + 12, height - 42);
+      const carTargetY = state.enemyCar.aiMode === 'press' ? behindMinY : behindMaxY;
 
       state.enemyCar.x += (carTargetX - state.enemyCar.x) * 0.085 + state.enemyCar.vx;
       state.enemyCar.y += (carTargetY - state.enemyCar.y) * 0.065 + state.enemyCar.vy;
       state.enemyCar.vx *= 0.80;
       state.enemyCar.vy *= 0.80;
       state.enemyCar.x = Math.max(roadLeft + 24, Math.min(roadRight - 24, state.enemyCar.x));
-      state.enemyCar.y = Math.max(60, Math.min(height - 42, state.enemyCar.y));
+      state.enemyCar.y = Math.max(behindMinY, Math.min(behindMaxY, state.enemyCar.y));
 
       if (state.enemyCar.aiMode === 'telegraph') {
         const warnX = laneCenterX(state.enemyCar.targetLaneIdx);
@@ -1260,16 +1335,16 @@
         ctx.strokeStyle = 'rgba(248, 113, 113, 0.85)';
         ctx.lineWidth = 2;
         ctx.setLineDash([6, 6]);
-        ctx.strokeRect(warnX - 24, anchorY - 58, 48, 96);
+        ctx.strokeRect(warnX - 24, behindMinY - 22, 48, 56);
         ctx.font = '800 7.5px system-ui, sans-serif';
         ctx.textAlign = 'center';
         ctx.fillStyle = '#fca5a5';
-        ctx.fillText('LANE CUT!', warnX, anchorY - 63);
+        ctx.fillText('REAR PRESS!', warnX, behindMinY - 26);
         ctx.restore();
       }
 
       const carDist = Math.hypot(state.enemyCar.x - state.currentCarX, state.enemyCar.y - state.currentCarY);
-      if (carDist < 72 && now - state.lastBoxShakeAt > 750) {
+      if (carDist < 74 && now - state.lastBoxShakeAt > 750) {
         state.lastBoxShakeAt = now;
         triggerScreenShake(220, 3.5, now);
       }
@@ -1283,52 +1358,11 @@
       }
 
       drawVehicleSprite(ctx, state.enemyCar.x, state.enemyCar.y, CONFIG.detroit.enemyCarW, CONFIG.detroit.enemyCarH, state.sprites.ouroborosCar, 'car');
-      drawBossHealthBar(ctx, state.enemyCar.x, state.enemyCar.y - CONFIG.detroit.enemyCarH * 0.5 - 8, 54, state.enemyCar.hp, state.enemyCar.maxHp, 'PURSUER', '#f97316');
+      drawBossHealthBar(ctx, state.enemyCar.x, state.enemyCar.y - CONFIG.detroit.enemyCarH * 0.5 - 8, 54, state.enemyCar.hp, state.enemyCar.maxHp, 'BEHIND CAR', '#f97316');
 
       if (now - state.enemyCar.lastShotAt > 1650) {
         state.enemyCar.lastShotAt = now;
         emitEnemyProjectile(state.enemyCar.x, state.enemyCar.y - 26, state.currentCarX, state.currentCarY, '#fb923c', 7);
-      }
-    }
-
-    if (state.enemyTruck.x === null) {
-      state.enemyTruck.laneIdx = 0;
-      state.enemyTruck.x = laneCenterX(0);
-      state.enemyTruck.y = 58;
-    }
-    if (now >= state.enemyTruck.respawnAt) {
-      const truckTargetX = laneCenterX(state.enemyTruck.laneIdx);
-      state.enemyTruck.x += (truckTargetX - state.enemyTruck.x) * 0.08 + state.enemyTruck.vx;
-      state.enemyTruck.y += (turboActive ? 2.4 : 1.45) + state.enemyTruck.vy;
-      state.enemyTruck.vx *= 0.80;
-      state.enemyTruck.vy *= 0.80;
-      if (state.enemyTruck.y > height + 40) {
-        state.enemyTruck.y = -32;
-        const openLanes = [0, 1, 2].filter(function (l) { return l !== state.enemyCar.laneIdx; });
-        state.enemyTruck.laneIdx = openLanes[Math.floor(Math.random() * openLanes.length)];
-      }
-
-      const truckDist = Math.hypot(state.enemyTruck.x - state.currentCarX, state.enemyTruck.y - state.currentCarY);
-      if (truckDist < 76 && now - state.lastBoxShakeAt > 750) {
-        state.lastBoxShakeAt = now;
-        triggerScreenShake(240, 3.8, now);
-        addPopup(state.currentCarX, state.currentCarY - 42, '⚠ BOX-IN PRESSURE!', '#fb923c');
-      }
-      if (truckDist < 56) {
-        if (domeActive || craft.ramArmor) {
-          knockBackAttackersFromDome(state.currentCarX, state.currentCarY);
-        } else {
-          state.playerHull = Math.max(10, state.playerHull - 2);
-          addSparks(state.currentCarX, state.currentCarY, '#ef4444', 5);
-        }
-      }
-
-      drawVehicleSprite(ctx, state.enemyTruck.x, state.enemyTruck.y, CONFIG.detroit.enemyTruckW, CONFIG.detroit.enemyTruckH, state.sprites.ouroborosTruck, 'truck');
-      drawBossHealthBar(ctx, state.enemyTruck.x, state.enemyTruck.y - CONFIG.detroit.enemyTruckH * 0.5 - 8, 60, state.enemyTruck.hp, state.enemyTruck.maxHp, 'RIG TRUCK', '#ef4444');
-
-      if (now - state.enemyTruck.lastShotAt > 1900) {
-        state.enemyTruck.lastShotAt = now;
-        emitEnemyProjectile(state.enemyTruck.x, state.enemyTruck.y + 32, state.currentCarX, state.currentCarY, '#ef4444', 9);
       }
     }
 
@@ -1413,7 +1447,7 @@
         if (state.enemyTruck.hp <= 0) {
           state.enemyTruck.hp = state.enemyTruck.maxHp;
           state.enemyTruck.respawnAt = now + 3800;
-          state.enemyTruck.y = -32;
+          state.enemyTruck.y = 34;
           state.pursuitKills += 1;
           state.campaignPoints += 400;
           saveProgress(state.campaignPoints, state.cycleUnlocked, state.craftUpgrades);
@@ -1446,7 +1480,7 @@
     }
 
     if (now < state.assistUntil) {
-      drawVehicleSprite(ctx, Math.min(roadRight - 22, state.currentCarX + 58), anchorY - 12, 52, 60, state.sprites.zokitoAssist);
+      drawVehicleSprite(ctx, Math.min(roadRight - 22, state.currentCarX + 58), anchorY - 12, 54, 62, state.sprites.zokitoAssist);
     }
 
     drawKineticDomeOverlay(ctx, state.currentCarX, state.currentCarY, 50, state.domeAbsorbedHits, now);
@@ -1641,7 +1675,7 @@
   preloadCampaignSprites();
 
   window.RFLCampaigns = {
-    version: '3.20',
+    version: '3.21',
     config: CONFIG,
     craftCatalog: CRAFT_CATALOG,
     state,
