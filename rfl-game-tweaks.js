@@ -1,8 +1,8 @@
 (function initRFLGameTweaks() {
   "use strict";
 
-  const TWEAKS_VERSION = "4.9.62-WAKAN-FLEET-SOLO-BEAM";
-  const SPRITE_RETRY_TAG = "?v=20261211t";
+  const TWEAKS_VERSION = "4.9.63-SOURCE-HOOK-SYNC";
+  const SPRITE_RETRY_TAG = "?v=20261211u";
   const GAUNTLET_STORAGE_KEY = "rfl_weekend_gauntlet_v1";
   const LEGACY_WALLET_KEY = "rhodes_legacy_wallet";
   const SHARED_SAVE_KEY = "rfl_legacy_save_v1";
@@ -298,8 +298,6 @@
     if (staleBar && staleBar.parentElement) staleBar.parentElement.removeChild(staleBar);
   }
 
-  // Strictly 1 main craft in tweaks for fleet (so Trinity press never adds extra ships),
-  // and 1 main sub + at most 1 assist sub in Wakan when triggered.
   function getActiveCraftCountForSector(secId) {
     const sec = secId || state.activeSector || "detroit";
     const st = state.sectors[sec];
@@ -1038,7 +1036,27 @@
     } catch (e) {}
   }
 
+  function patchCampaignRendererIfPresent() {
+    const camp = window.RFLCampaigns;
+    if (!camp || typeof camp.updateAndRender !== "function" || camp.updateAndRender._rflPatched) return;
+    const origUpdateAndRender = camp.updateAndRender;
+    camp.updateAndRender = function (ctx, opts) {
+      const nextOpts = Object.assign({}, opts || {});
+      nextOpts.trinityBeamCount = 1;
+      nextOpts.singleBeamOnly = true;
+      nextOpts.spawnExtraShipsOnTrinity = false;
+      nextOpts.suppressDuplicateShips = true;
+      if (nextOpts.sector === "wakan") {
+        nextOpts.maxCraftCount = 2;
+        if (Number(nextOpts.craftCount || 1) > 2) nextOpts.craftCount = 2;
+      }
+      return origUpdateAndRender.call(this, ctx, nextOpts);
+    };
+    camp.updateAndRender._rflPatched = true;
+  }
+
   function installHostFunctionWrappers() {
+    patchCampaignRendererIfPresent();
     if (typeof window.triggerFleetCompanionSurge === "function" && !window.triggerFleetCompanionSurge._rflWrapped) {
       const origSurge = window.triggerFleetCompanionSurge;
       window.triggerFleetCompanionSurge = function () {
@@ -1110,6 +1128,7 @@
     if (window.RFLGameTweaks && window.RFLCampaigns) {
       window.RFLGameTweaks.campaigns = window.RFLCampaigns;
       window.RFLCampaigns.tweaks = window.RFLGameTweaks;
+      patchCampaignRendererIfPresent();
     }
   }
 
