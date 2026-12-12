@@ -1,13 +1,14 @@
 (function initRFLGameTweaks() {
   "use strict";
 
-  const TWEAKS_VERSION = "4.9.51-HUB-GUARD";
-  const SPRITE_RETRY_TAG = "?v=20261211g";
+  const TWEAKS_VERSION = "4.9.52-BEAM-FIX";
+  const SPRITE_RETRY_TAG = "?v=20261211h";
   const GAUNTLET_STORAGE_KEY = "rfl_weekend_gauntlet_v1";
   const LEGACY_WALLET_KEY = "rhodes_legacy_wallet";
   const SHARED_SAVE_KEY = "rfl_legacy_save_v1";
   const CRAFT_SCALE_BOOST = 1.35;
   const USE_VANGUARD_CAMPAIGNS = true;
+  const SURGE_DURATION_MS = 4500;
 
   const SPRITE_FILES = {
     cycle: ["1796960817572.png", "marcus-prime-313-cycle-helix.png", "25749.png"],
@@ -519,16 +520,15 @@
 
     ensureSpritesLoaded();
     const now = Date.now();
-    const surgeMs = 5000;
     st.formationMode = sec === "fleet" ? "surge" : "solo";
-    st.companionSurgeUntil = now + surgeMs;
-    st.trinitySolarUntil = now + surgeMs;
-    st.weaponOverdriveUntil = now + surgeMs;
+    st.companionSurgeUntil = now + SURGE_DURATION_MS;
+    st.trinitySolarUntil = now + SURGE_DURATION_MS;
+    st.weaponOverdriveUntil = now + SURGE_DURATION_MS;
     st.missileBarrageActive = true;
     st.solarWipeoutActive = true;
 
     if (window.RFLCampaigns && typeof window.RFLCampaigns.triggerWomenTrinitySurge === "function") {
-      try { window.RFLCampaigns.triggerWomenTrinitySurge(surgeMs); } catch (e) {}
+      try { window.RFLCampaigns.triggerWomenTrinitySurge(SURGE_DURATION_MS); } catch (e) {}
     }
 
     awardMarrowBonus(400, 20, 400);
@@ -626,6 +626,8 @@
             btn.dataset.rflSolarBound = "1";
             const interceptHandler = function () {
               if (isBrawlerActiveScreen() || isCommandDeckScreen()) return;
+              const st = state.sectors.fleet;
+              if (st && st.trinitySolarUntil > Date.now()) return;
               triggerCompanionSurge("fleet");
             };
             btn.addEventListener("pointerdown", interceptHandler, true);
@@ -668,7 +670,7 @@
     if (!st) return;
     ensureSpritesLoaded();
     if (sec === "detroit") {
-      st.fastInterceptUntil = Date.now() + 5000;
+      st.fastInterceptUntil = Date.now() + 4500;
       st.formationMode = "assist";
       if (window.RFLCampaigns && typeof window.RFLCampaigns.triggerAidAndAssist === "function") {
         window.RFLCampaigns.triggerAidAndAssist(false);
