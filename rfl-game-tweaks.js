@@ -1,8 +1,8 @@
 (function initRFLGameTweaks() {
   "use strict";
 
-  const TWEAKS_VERSION = "4.9.52-BEAM-FIX";
-  const SPRITE_RETRY_TAG = "?v=20261211h";
+  const TWEAKS_VERSION = "4.9.53-SOLO-LOCK";
+  const SPRITE_RETRY_TAG = "?v=20261211i";
   const GAUNTLET_STORAGE_KEY = "rfl_weekend_gauntlet_v1";
   const LEGACY_WALLET_KEY = "rhodes_legacy_wallet";
   const SHARED_SAVE_KEY = "rfl_legacy_save_v1";
@@ -25,6 +25,12 @@
     ouroborosTruckSide: ["ouroboros-truck-side.png"],
     chronolockShipDown: ["chronolock-ship-down.png"],
     chronolockShipSide: ["chronolock-ship-side.png"]
+  };
+
+  const SECTOR_SPRITE_LOCK = {
+    detroit: "cycle",
+    wakan: "symbioteRig",
+    fleet: "aminaFlagship"
   };
 
   const WEAPON_STAGES = {
@@ -253,6 +259,12 @@
     st.solarWipeoutActive = false;
   }
 
+  function clearAllSectorsExcept(keepSec) {
+    Object.keys(state.sectors).forEach(function (k) {
+      if (k !== keepSec) clearSectorAuxTimers(state.sectors[k]);
+    });
+  }
+
   function removeAllOverlays() {
     const staleOverlay = document.getElementById("rfl-tweaks-fx-overlay");
     if (staleOverlay && staleOverlay.parentElement) staleOverlay.parentElement.removeChild(staleOverlay);
@@ -272,6 +284,8 @@
         st.formationMode = "surge";
         return 3;
       }
+      st.trinitySolarUntil = 0;
+      st.companionSurgeUntil = 0;
       st.solarWipeoutActive = false;
       st.missileBarrageActive = false;
       st.formationMode = "solo";
@@ -287,6 +301,12 @@
     st.tractorBeamUntil = 0;
     st.formationMode = "solo";
     return 1;
+  }
+
+  function getLockedSpriteForSector(secId) {
+    const sec = secId || state.activeSector || "detroit";
+    const key = SECTOR_SPRITE_LOCK[sec] || "cycle";
+    return state.sprites[key] || null;
   }
 
   function getFormationOffsets(sectorId) {
@@ -308,13 +328,8 @@
   function getDefaultCraftY(secId, canvasH) {
     const h = Math.max(140, Number(canvasH || 260));
     if (secId === "wakan") return clampSafeCraftY(h, h * 0.54, 52);
-    if (secId === "fleet") return clampSafeCraftY(h, h * 0.62, 56);
-    return clampSafeCraftY(h, h * 0.63, 60);
-  }
-
-  function getBoostedCraftSize(baseW, baseH, minDim) {
-    const floorDim = minDim || 52;
-    return { w: Math.max(floorDim, Math.round((baseW || 44) * CRAFT_SCALE_BOOST)), h: Math.max(floorDim, Math.round((baseH || 44) * CRAFT_SCALE_BOOST)) };
+    if (secId === "fleet") return clampSafeCraftY(h, h * 0.68, 56);
+    return clampSafeCraftY(h, h * 0.68, 60);
   }
 
   function getPrimaryCanvas() {
@@ -336,6 +351,41 @@
     if (candidates.length === 0) return null;
     candidates.sort(function (a, b) { return b.width * b.height - a.width * a.height; });
     return candidates[0];
+  }
+
+  function resolveLiveMainShipPosition(canvas, sec) {
+    const w = (canvas && canvas.width) || 360;
+    const h = (canvas && canvas.height) || 260;
+    const defaultY = getDefaultCraftY(sec, h);
+
+    // Check host game globals first so the Trinity beam & assists anchor to the REAL main ship
+    const hostPlayers = [
+      window.player,
+      window.heroShip,
+      window.fleetPlayer,
+      window.runnerPlayer,
+      window.RFLCampaigns && window.RFLCampaigns.state && window.RFLCampaigns.state.mainShip
+    ];
+    for (let i = 0; i < hostPlayers.length; i++) {
+      const p = hostPlayers[i];
+      if (p && typeof p.x === "number" && !isNaN(p.x)) {
+        const px = p.x > 0 && p.x <= 1 ? p.x * w : p.x;
+        const py = typeof p.y === "number" && !isNaN(p.y) ? (p.y > 0 && p.y <= 1 ? p.y * h : p.y) : defaultY;
+        return { x: px, y: py };
+      }
+    }
+
+    if (sec === "detroit" && typeof detroitRoadState.smoothCarX === "number") {
+      return { x: detroitRoadState.smoothCarX, y: defaultY };
+    }
+
+    if (state.lastKnownShips && state.lastKnownShips.primary) {
+      return state.lastKnownShips.primary;
+    }
+
+    // In Chapter 3 Vanguard Fleet, main flagship sits in the lower-left/center-left formation slot
+    const fallbackX = sec === "fleet" ? Math.round(w * 0.28) : (sec === "wakan" ? Math.round(w * 0.24) : Math.round(w * 0.5));
+    return { x: fallbackX, y: defaultY };
   }
 
   function loadSpriteChain(filenames, forceBust) {
@@ -426,7 +476,7 @@
 
   function detectSectorFromPageText() {
     if (isBrawlerActiveScreen() || isCommandDeckScreen()) {
-      clearSectorAuxTimers(state.sectors.fleet);
+      clearAllSectorsExcept(null);
       state.activeSector = null;
       return null;
     }
@@ -510,17 +560,20 @@
 
   function triggerCompanionSurge(sectorId) {
     if (isBrawlerActiveScreen() || isCommandDeckScreen()) {
-      clearSectorAuxTimers(state.sectors.fleet);
+      clearAllSectorsExcept(null);
       return;
     }
     const sec = sectorId || detectSectorFromPageText() || state.activeSector || "fleet";
-    state.activeSector = sec;
-    const st = state.sectors[sec];
+    if (sec !== "fleet") return; // Trinity Surge is strictly locked to Vanguard Fleet (Chapter 3)
+    state.activeSector = "fleet";
+    clearAllSectorsExcept("fleet");
+
+    const st = state.sectors.fleet;
     if (!st) return;
 
     ensureSpritesLoaded();
     const now = Date.now();
-    st.formationMode = sec === "fleet" ? "surge" : "solo";
+    st.formationMode = "surge";
     st.companionSurgeUntil = now + SURGE_DURATION_MS;
     st.trinitySolarUntil = now + SURGE_DURATION_MS;
     st.weaponOverdriveUntil = now + SURGE_DURATION_MS;
@@ -532,7 +585,7 @@
     }
 
     awardMarrowBonus(400, 20, 400);
-    syncSectorHudBar(sec);
+    syncSectorHudBar("fleet");
     syncWithVanguardCampaigns();
   }
 
@@ -545,6 +598,8 @@
     const h = (ctx.canvas && ctx.canvas.height) || 260;
     const craftCount = getActiveCraftCountForSector(sec);
     const trinityActive = sec === "fleet" && craftCount === 3;
+    const liveMain = resolveLiveMainShipPosition(ctx.canvas, sec);
+    const shipPositions = o.shipPositions || { primary: liveMain };
 
     window.RFLCampaigns.updateAndRender(ctx, {
       sector: o.sector || sec,
@@ -557,9 +612,12 @@
       singleVehicleOnly: craftCount === 1,
       assistActive: craftCount === 2,
       trinitySurgeActive: trinityActive,
+      suppressOverlayGrid: sec === "detroit",
+      suppressExtraShips: craftCount === 1,
+      lockedSprite: getLockedSpriteForSector(sec),
       safeBottomY: h - 22,
       spriteScale: CRAFT_SCALE_BOOST,
-      shipPositions: o.shipPositions || state.lastKnownShips || null
+      shipPositions: shipPositions
     });
   }
 
@@ -590,13 +648,30 @@
           return;
         }
         const c = getPrimaryCanvas();
-        if (c && state.activeSector) {
-          const overlay = getOrCreateTweaksOverlayCanvas(c);
-          const octx = overlay ? overlay.getContext("2d") : null;
-          if (octx) {
-            octx.clearRect(0, 0, overlay.width, overlay.height);
-            if (state.activeSector === "detroit") updateDetroitLaneGlide(c);
-            renderCampaignOverlay(octx, { sector: state.activeSector });
+        const sec = state.activeSector;
+        if (c && sec) {
+          if (sec === "detroit") updateDetroitLaneGlide(c);
+          const craftCount = getActiveCraftCountForSector(sec);
+          const st = getSectorState(sec);
+          // Only draw the FX overlay when an active FX (Trinity Surge, Zokito Assist, or Kinetic Dome) is running
+          // so the base canvas never gets covered by duplicate ships or road-blocking grid bars
+          const needsOverlay =
+            (sec === "fleet" && craftCount === 3) ||
+            (sec === "detroit" && (craftCount === 2 || st.kineticShieldActive));
+
+          if (needsOverlay) {
+            const overlay = getOrCreateTweaksOverlayCanvas(c);
+            const octx = overlay ? overlay.getContext("2d") : null;
+            if (octx) {
+              octx.clearRect(0, 0, overlay.width, overlay.height);
+              renderCampaignOverlay(octx, { sector: sec });
+            }
+          } else {
+            const staleOverlay = document.getElementById("rfl-tweaks-fx-overlay");
+            if (staleOverlay) {
+              const sctx = staleOverlay.getContext("2d");
+              if (sctx) sctx.clearRect(0, 0, staleOverlay.width, staleOverlay.height);
+            }
           }
         } else {
           removeAllOverlays();
@@ -626,6 +701,8 @@
             btn.dataset.rflSolarBound = "1";
             const interceptHandler = function () {
               if (isBrawlerActiveScreen() || isCommandDeckScreen()) return;
+              const sec = detectSectorFromPageText() || state.activeSector;
+              if (sec !== "fleet") return;
               const st = state.sectors.fleet;
               if (st && st.trinitySolarUntil > Date.now()) return;
               triggerCompanionSurge("fleet");
@@ -689,14 +766,19 @@
 
   function triggerSoloOnly(sectorId) {
     const sec = sectorId || state.activeSector || "detroit";
-    const st = state.sectors[sec];
-    if (!st) return;
-    clearSectorAuxTimers(st);
+    clearAllSectorsExcept(null);
     if (window.RFLCampaigns && window.RFLCampaigns.state) {
       window.RFLCampaigns.state.assistUntil = 0;
       window.RFLCampaigns.state.fleetTrinitySurge = false;
       window.RFLCampaigns.state.trinityBeamUntil = 0;
       window.RFLCampaigns.state.trinitySurgeActive = false;
+      window.RFLCampaigns.state.singleVehicleOnly = true;
+      window.RFLCampaigns.state.craftCount = 1;
+    }
+    const staleOverlay = document.getElementById("rfl-tweaks-fx-overlay");
+    if (staleOverlay) {
+      const sctx = staleOverlay.getContext("2d");
+      if (sctx) sctx.clearRect(0, 0, staleOverlay.width, staleOverlay.height);
     }
     syncSectorHudBar(sec);
     syncWithVanguardCampaigns();
@@ -730,7 +812,7 @@
     try {
       const existingBar = document.getElementById("rfl-sector-squad-bar");
       if (isBrawlerActiveScreen() || isCommandDeckScreen()) {
-        clearSectorAuxTimers(state.sectors.fleet);
+        clearAllSectorsExcept(null);
         state.activeSector = null;
         if (existingBar) existingBar.style.display = "none";
         return;
@@ -742,7 +824,10 @@
         if (existingBar) existingBar.style.display = "none";
         return;
       }
-      if (sec !== "fleet") clearSectorAuxTimers(state.sectors.fleet);
+      if (state.activeSector !== sec) {
+        clearAllSectorsExcept(sec);
+        state.lastKnownShips = null;
+      }
       state.activeSector = sec;
 
       const cfg = SECTOR_CONFIGS[sec];
@@ -751,7 +836,7 @@
       if (!bar) {
         bar = document.createElement("div");
         bar.id = "rfl-sector-squad-bar";
-        bar.style.cssText = "margin:6px auto;max-width:440px;background:#0b1120;border:1.5px solid #38bdf8;border-radius:9px;padding:6px 8px;color:#f8fafc;font:700 10px/1.2 system-ui,-apple-system,sans-serif;display:flex;flex-direction:column;gap:5px";
+        bar.style.cssText = "margin:4px auto;max-width:440px;background:#0b1120;border:1px solid #38bdf8;border-radius:7px;padding:4px 6px;color:#f8fafc;font:700 10px/1.1 system-ui,-apple-system,sans-serif;display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap";
         const anchorCanvas = getPrimaryCanvas();
         if (anchorCanvas && anchorCanvas.parentElement) anchorCanvas.parentElement.insertBefore(bar, anchorCanvas);
         else if (document.body) document.body.appendChild(bar);
@@ -759,26 +844,23 @@
       bar.style.display = "flex";
 
       const craftCount = getActiveCraftCountForSector(sec);
-      const showHudSurgeBtn = !(sec === "fleet" && hasExternalSurgeButton());
+      const showHudSurgeBtn = sec === "fleet" && !hasExternalSurgeButton();
       const sig = [sec, craftCount, showHudSurgeBtn ? 1 : 0, st.trinitySolarUntil > Date.now() ? 1 : 0].join("|");
       if (sig === state.lastHudSignature && bar.childElementCount > 0) return;
       state.lastHudSignature = sig;
 
       bar.innerHTML =
-        '<div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">' +
-        '<span style="color:#fde047">👑 ' + cfg.pilots.primary.short.toUpperCase() + " • CRAFT: " + craftCount + "</span>" +
-        '<span style="color:#38bdf8">TWEAKS v' + TWEAKS_VERSION + "</span>" +
-        "</div>" +
-        '<div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center">' +
-        '<button type="button" data-act="solo" style="background:#172554;color:#93c5fd;border:1px solid #3b82f6;border-radius:6px;padding:4px 7px;font-weight:800;cursor:pointer">➤ Solo Only</button>' +
+        '<span style="color:#fde047;white-space:nowrap">👑 ' + cfg.pilots.primary.short.toUpperCase() + " (" + craftCount + ")</span>" +
+        '<div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap">' +
+        '<button type="button" data-act="solo" style="background:#172554;color:#93c5fd;border:1px solid #3b82f6;border-radius:5px;padding:3px 6px;font-weight:800;cursor:pointer">➤ Solo</button>' +
         (sec !== "fleet"
-          ? '<button type="button" data-act="intercept" style="background:#311042;color:#fef08a;border:1px solid #a855f7;border-radius:6px;padding:4px 7px;font-weight:800;cursor:pointer">' + cfg.interceptBtn + "</button>"
+          ? '<button type="button" data-act="intercept" style="background:#311042;color:#fef08a;border:1px solid #a855f7;border-radius:5px;padding:3px 6px;font-weight:800;cursor:pointer">' + cfg.interceptBtn + "</button>"
           : "") +
         (showHudSurgeBtn
-          ? '<button type="button" data-act="surge" style="background:#7c2d12;color:#fed7aa;border:1px solid #f97316;border-radius:6px;padding:4px 7px;font-weight:900;cursor:pointer">' + state.matchedSurgeLabel + "</button>"
+          ? '<button type="button" data-act="surge" style="background:#7c2d12;color:#fed7aa;border:1px solid #f97316;border-radius:5px;padding:3px 6px;font-weight:900;cursor:pointer">' + state.matchedSurgeLabel + "</button>"
           : "") +
         (sec === "detroit"
-          ? '<button type="button" data-act="kinetic_shield" style="background:#3b0764;color:#fef08a;border:1px solid #c084fc;border-radius:6px;padding:4px 7px;font-weight:900;cursor:pointer">🛡 Kinetic Dome</button>'
+          ? '<button type="button" data-act="kinetic_shield" style="background:#3b0764;color:#fef08a;border:1px solid #c084fc;border-radius:5px;padding:3px 6px;font-weight:900;cursor:pointer">🛡 Dome</button>'
           : "") +
         "</div>";
 
@@ -807,11 +889,18 @@
     const sec = state.activeSector;
     if (!sec) return;
     const craftCount = getActiveCraftCountForSector(sec);
+    const c = getPrimaryCanvas();
+    const liveMain = resolveLiveMainShipPosition(c, sec);
+
     campaigns.state.activeSector = sec;
     campaigns.state.singleVehicleOnly = craftCount === 1;
     campaigns.state.craftCount = craftCount;
     campaigns.state.assistActive = craftCount === 2;
     campaigns.state.trinitySurgeActive = sec === "fleet" && craftCount === 3;
+    campaigns.state.suppressOverlayGrid = sec === "detroit";
+    campaigns.state.lockedSpriteKey = SECTOR_SPRITE_LOCK[sec] || "cycle";
+    campaigns.state.lockedSprite = getLockedSpriteForSector(sec);
+    campaigns.state.mainShip = liveMain;
     campaigns.state.spriteScale = CRAFT_SCALE_BOOST;
   }
 
@@ -823,7 +912,7 @@
 
     setInterval(function () {
       if (isBrawlerActiveScreen() || isCommandDeckScreen()) {
-        clearSectorAuxTimers(state.sectors.fleet);
+        clearAllSectorsExcept(null);
         state.activeSector = null;
         removeAllOverlays();
         syncSectorHudBar(null);
@@ -832,7 +921,10 @@
       installHostFunctionWrappers();
       const sec = detectSectorFromPageText();
       if (sec) {
-        if (state.activeSector === "fleet" && sec !== "fleet") clearSectorAuxTimers(state.sectors.fleet);
+        if (state.activeSector !== sec) {
+          clearAllSectorsExcept(sec);
+          state.lastKnownShips = null;
+        }
         state.activeSector = sec;
       }
       bindExistingSurgeButtons();
@@ -851,6 +943,7 @@
       getSectorState: getSectorState,
       getFormationOffsets: getFormationOffsets,
       getActiveCraftCount: getActiveCraftCountForSector,
+      getLockedSprite: getLockedSpriteForSector,
       clampSafeCraftY: clampSafeCraftY,
       stepDetroitLane: stepDetroitLane,
       getDetroitLaneCount: getDetroitLaneCount,
