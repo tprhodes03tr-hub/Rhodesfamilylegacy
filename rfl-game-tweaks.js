@@ -1,8 +1,8 @@
 (function initRFLGameTweaks() {
   "use strict";
 
-  const TWEAKS_VERSION = "4.9.50-SOLO-TRINITY";
-  const SPRITE_RETRY_TAG = "?v=20261211f";
+  const TWEAKS_VERSION = "4.9.51-HUB-GUARD";
+  const SPRITE_RETRY_TAG = "?v=20261211g";
   const GAUNTLET_STORAGE_KEY = "rfl_weekend_gauntlet_v1";
   const LEGACY_WALLET_KEY = "rhodes_legacy_wallet";
   const SHARED_SAVE_KEY = "rfl_legacy_save_v1";
@@ -122,6 +122,7 @@
 
   function isCommandDeckScreen() {
     const txt = (document.body && document.body.innerText ? document.body.innerText : "").toUpperCase();
+    if (txt.indexOf("VANGUARD DOSSIER") !== -1 || txt.indexOf("LAUNCH SECTOR") !== -1) return true;
     const hasChapter =
       txt.indexOf("WOODWARD AVENUE") !== -1 ||
       txt.indexOf("DETROIT '313") !== -1 ||
@@ -163,7 +164,6 @@
   }
 
   const detroitRoadState = { currentLane: 1, lastSteerAt: 0, lastKineticToggleAt: 0, smoothCarX: null, stuckCountdownSince: 0 };
-  let lastDistanceTickAt = 0;
   let lastHudClickAt = 0;
 
   function createSectorState(secId) {
@@ -252,6 +252,13 @@
     st.solarWipeoutActive = false;
   }
 
+  function removeAllOverlays() {
+    const staleOverlay = document.getElementById("rfl-tweaks-fx-overlay");
+    if (staleOverlay && staleOverlay.parentElement) staleOverlay.parentElement.removeChild(staleOverlay);
+    const staleBar = document.getElementById("rfl-sector-squad-bar");
+    if (staleBar) staleBar.style.display = "none";
+  }
+
   function getActiveCraftCountForSector(secId) {
     const sec = secId || state.activeSector || "detroit";
     const st = state.sectors[sec];
@@ -310,7 +317,7 @@
   }
 
   function getPrimaryCanvas() {
-    if (isCommandDeckScreen()) return null;
+    if (isCommandDeckScreen() || isBrawlerActiveScreen()) return null;
     const runnerCanvas = document.getElementById("runnerCanvas");
     if (runnerCanvas && runnerCanvas.width >= 180 && runnerCanvas.height >= 120 && isElementVisible(runnerCanvas)) return runnerCanvas;
 
@@ -531,7 +538,8 @@
 
   function renderCampaignOverlay(ctx, opts) {
     if (!ctx || isBrawlerActiveScreen() || isCommandDeckScreen() || !USE_VANGUARD_CAMPAIGNS || !window.RFLCampaigns || typeof window.RFLCampaigns.updateAndRender !== "function") return;
-    const sec = state.activeSector || "detroit";
+    const sec = state.activeSector;
+    if (!sec) return;
     const st = getSectorState(sec);
     const o = opts || {};
     const h = (ctx.canvas && ctx.canvas.height) || 260;
@@ -576,15 +584,22 @@
     state.solarOverlayWired = true;
     function tickOverlay() {
       try {
+        if (isBrawlerActiveScreen() || isCommandDeckScreen()) {
+          removeAllOverlays();
+          window.requestAnimationFrame(tickOverlay);
+          return;
+        }
         const c = getPrimaryCanvas();
-        if (c) {
+        if (c && state.activeSector) {
           const overlay = getOrCreateTweaksOverlayCanvas(c);
           const octx = overlay ? overlay.getContext("2d") : null;
           if (octx) {
             octx.clearRect(0, 0, overlay.width, overlay.height);
             if (state.activeSector === "detroit") updateDetroitLaneGlide(c);
-            renderCampaignOverlay(octx, { sector: state.activeSector || detectSectorFromPageText() || "detroit" });
+            renderCampaignOverlay(octx, { sector: state.activeSector });
           }
+        } else {
+          removeAllOverlays();
         }
       } catch (e) {}
       window.requestAnimationFrame(tickOverlay);
@@ -714,6 +729,7 @@
       const existingBar = document.getElementById("rfl-sector-squad-bar");
       if (isBrawlerActiveScreen() || isCommandDeckScreen()) {
         clearSectorAuxTimers(state.sectors.fleet);
+        state.activeSector = null;
         if (existingBar) existingBar.style.display = "none";
         return;
       }
@@ -807,6 +823,7 @@
       if (isBrawlerActiveScreen() || isCommandDeckScreen()) {
         clearSectorAuxTimers(state.sectors.fleet);
         state.activeSector = null;
+        removeAllOverlays();
         syncSectorHudBar(null);
         return;
       }
