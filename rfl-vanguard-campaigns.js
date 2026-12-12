@@ -1,19 +1,20 @@
 /**
- * rfl-vanguard-campaigns.js (v3.15 - Wakan Seafloor Rigs & Depth Pressure + Centered Fleet Surge & Temporal Armor)
+ * rfl-vanguard-campaigns.js (v3.16 - Clean Marcus Truck Lane Spacing, Visible Pursuer Car, Earlier Tank Boss & Clean Wakan Rig Bars)
  */
 (function () {
   'use strict';
 
-  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '3.15') return;
+  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '3.16') return;
   window.RFLCampaignsLoaded = true;
-  window.RFLCampaignsVersion = '3.15';
+  window.RFLCampaignsVersion = '3.16';
 
   const REPO_PAGES_BASE = 'https://tprhodes03tr-hub.github.io/Rhodesfamilylegacy/';
   const CYCLE_UNLOCK_KEY = 'rfl_313_cycle_unlock_v1';
   const CYCLE_POINTS_KEY = 'rfl_313_campaign_pts_v1';
   const MERIT_UPGRADES_KEY = 'rfl_merit_craft_upgrades_v1';
   const BEAM_DRAIN_PER_TICK = 11.5;
-  const CHAPTER1_TANK_BOSS_LAP = 12;
+  const CHAPTER1_TANK_BOSS_LAP = 3;
+  const CHAPTER1_TANK_BOSS_KILLS = 3;
   const WAVE_DURATION_MS = 5000;
   const DROID_WAVE_COUNT = 5;
 
@@ -60,12 +61,12 @@
       cycleUnlockPoints: 3000,
       topDownCarW: 66,
       topDownCarH: 94,
-      enemyCarW: 70,
-      enemyCarH: 102,
-      enemyTruckW: 78,
-      enemyTruckH: 112,
-      enemyTankW: 98,
-      enemyTankH: 124
+      enemyCarW: 68,
+      enemyCarH: 98,
+      enemyTruckW: 74,
+      enemyTruckH: 106,
+      enemyTankW: 96,
+      enemyTankH: 120
     },
     wakan: {
       totalWaves: 15,
@@ -125,6 +126,7 @@
     perspective: 'top-down',
     detroitLap: 1,
     detroitLaneIdx: 1,
+    pursuitKills: 0,
     lastSteerStepAt: 0,
     campaignPoints: savedProg.pts,
     cycleUnlocked: savedProg.unlocked,
@@ -329,8 +331,8 @@
 
   function drawBossHealthBar(ctx, x, y, w, hp, maxHp, label, accentColor, shieldPct) {
     const pct = Math.max(0, Math.min(1, (hp || 0) / (maxHp || 100)));
-    const barW = Math.max(76, w);
-    const barH = 6;
+    const barW = Math.max(64, w);
+    const barH = 5.5;
     ctx.save();
     ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
     ctx.fillRect(x - barW * 0.5, y, barW, barH);
@@ -338,16 +340,16 @@
     ctx.fillRect(x - barW * 0.5, y, barW * pct, barH);
     if (typeof shieldPct === 'number' && shieldPct > 0) {
       ctx.fillStyle = 'rgba(56, 189, 248, 0.85)';
-      ctx.fillRect(x - barW * 0.5, y - 3, barW * Math.min(1, shieldPct), 2.5);
+      ctx.fillRect(x - barW * 0.5, y - 2.5, barW * Math.min(1, shieldPct), 2);
     }
     ctx.strokeStyle = 'rgba(255,255,255,0.35)';
     ctx.lineWidth = 1;
     ctx.strokeRect(x - barW * 0.5, y, barW, barH);
     if (label) {
-      ctx.font = '800 8px system-ui, sans-serif';
+      ctx.font = '800 7.5px system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.fillStyle = '#fef08a';
-      ctx.fillText(label, x, y - 5);
+      ctx.fillText(label, x, y - 3);
     }
     ctx.restore();
   }
@@ -415,12 +417,11 @@
     }
   }
 
-  // Seafloor drill rigs aligned with the ocean bed at the bottom of the trench
   function initDrillRigs(width, height) {
     const cols = 3;
     const margin = Math.max(76, Math.floor(width * 0.30));
     const span = Math.max(110, width - margin - 46);
-    const floorY = Math.max(165, Math.round(height - 34));
+    const floorY = Math.max(165, Math.round(height - 32));
     state.drillRigs = [];
     for (let i = 0; i < cols; i++) {
       state.drillRigs.push({
@@ -620,7 +621,6 @@
     const ampMult = 1 + state.domeAbsorbedHits * 0.35;
 
     if (state.fleetPhase === 'boss') {
-      // Trinity Surge shatters Chrono-Lock's temporal shield and drains true hull directly
       state.bossShield = 0;
       state.bossHp = Math.max(0, state.bossHp - BEAM_DRAIN_PER_TICK * ampMult);
       state.bossPower = Math.max(0, state.bossPower - BEAM_DRAIN_PER_TICK * ampMult);
@@ -698,7 +698,6 @@
     const dmg = Math.round((boosted ? 48 : 24) * (1 + chargeStacks * 0.35));
 
     if (state.activeSector === 'wakan') {
-      // Homing / forward trench torpedoes aimed toward enemy sub and seafloor drill rigs
       const targetRig = state.drillRigs.find(function (r) { return !r.destroyed; });
       const aimVy = targetRig ? 1.85 : -0.35;
       state.playerShots.push({
@@ -754,7 +753,6 @@
     }
   }
 
-  // Always lock Trinity Surge to the CENTER main ship (never off-center left/right)
   function resolveMainFleetOrigin(w, h, shipH) {
     const mx = Math.max(64, Math.min(w - 64, w * 0.50 + state.fleetBankOffsetPx));
     const my = Math.max(h * 0.50, Math.min(h - shipH * 0.5 - 26, h * 0.64));
@@ -820,7 +818,6 @@
       }
     }
 
-    // Regular missiles in Starfleet: chip outer temporal shield, then require 3-Ship Trinity Surge for true Chrono-Lock defeat
     for (let s = state.playerShots.length - 1; s >= 0; s--) {
       const sh = state.playerShots[s];
       sh.x += sh.vx;
@@ -835,7 +832,6 @@
           addSparks(sh.x, sh.y, '#38bdf8', 6);
           addPopup(bossX, bossY + 34, 'TEMPORAL SHIELD -8', '#38bdf8');
         } else {
-          // True Chrono-Lock hull resists regular missiles — Trinity Surge is the finisher
           state.bossHp = Math.max(15, state.bossHp - 1);
           addSparks(sh.x, sh.y, '#c084fc', 5);
           addPopup(bossX, bossY + 34, 'ARMOR LOCKED • FIRE 3-SHIP SURGE!', '#fde047');
@@ -914,7 +910,7 @@
     state.detroitLap = lap;
 
     const laneCount = 3;
-    const margin = Math.max(36, Math.floor(width * 0.15));
+    const margin = Math.max(42, Math.floor(width * 0.16));
     const usableW = Math.max(140, width - margin * 2);
     const laneX = function (idx) { return margin + (usableW / (laneCount - 1)) * idx; };
     const playerLane = Math.max(0, Math.min(laneCount - 1, state.detroitLaneIdx));
@@ -922,25 +918,26 @@
 
     if (state.currentCarX === null) state.currentCarX = targetX;
     state.currentCarX += (targetX - state.currentCarX) * 0.34;
-    const anchorY = Math.max(96, Math.min(height - 72, height * 0.58));
+    const anchorY = Math.max(108, Math.min(height - 76, height * 0.62));
     state.currentCarY = anchorY;
 
-    const flankLane = playerLane === 1 ? 2 : 0;
-    const carDesiredX = laneX(flankLane);
-    const carDesiredY = Math.min(height - 54, anchorY + 24);
+    // 1. Pursuit Syndicate Car: flanks in a distinct lane away from player and rig truck
+    const carLane = playerLane === 0 ? 2 : (playerLane === 2 ? 0 : 2);
+    const carDesiredX = laneX(carLane);
+    const carDesiredY = Math.min(height - 54, anchorY + 12);
     if (state.enemyCar.x === null) {
       state.enemyCar.x = laneX(2);
-      state.enemyCar.y = height - 48;
+      state.enemyCar.y = Math.min(height - 56, anchorY + 14);
     }
     if (now >= state.enemyCar.respawnAt) {
-      state.enemyCar.x += (carDesiredX - state.enemyCar.x) * 0.07 + state.enemyCar.vx;
-      state.enemyCar.y += (carDesiredY - state.enemyCar.y) * 0.07 + state.enemyCar.vy;
+      state.enemyCar.x += (carDesiredX - state.enemyCar.x) * 0.06 + state.enemyCar.vx;
+      state.enemyCar.y += (carDesiredY - state.enemyCar.y) * 0.06 + state.enemyCar.vy;
       state.enemyCar.vx *= 0.82;
       state.enemyCar.vy *= 0.82;
       state.enemyCar.x = Math.max(margin, Math.min(width - margin, state.enemyCar.x));
-      state.enemyCar.y = Math.max(54, Math.min(height - 36, state.enemyCar.y));
+      state.enemyCar.y = Math.max(60, Math.min(height - 42, state.enemyCar.y));
 
-      if (Math.hypot(state.enemyCar.x - state.currentCarX, state.enemyCar.y - state.currentCarY) < 52) {
+      if (Math.hypot(state.enemyCar.x - state.currentCarX, state.enemyCar.y - state.currentCarY) < 48) {
         if (now < state.domeUntil || craft.ramArmor) {
           knockBackAttackersFromDome(state.currentCarX, state.currentCarY);
         } else {
@@ -950,35 +947,38 @@
       }
 
       drawVehicleSprite(ctx, state.enemyCar.x, state.enemyCar.y, CONFIG.detroit.enemyCarW, CONFIG.detroit.enemyCarH, state.sprites.ouroborosCar, 'car');
-      drawBossHealthBar(ctx, state.enemyCar.x, state.enemyCar.y - CONFIG.detroit.enemyCarH * 0.5 - 8, 56, state.enemyCar.hp, state.enemyCar.maxHp, 'PURSUER', '#f97316');
+      drawBossHealthBar(ctx, state.enemyCar.x, state.enemyCar.y - CONFIG.detroit.enemyCarH * 0.5 - 8, 54, state.enemyCar.hp, state.enemyCar.maxHp, 'PURSUER', '#f97316');
 
-      if (now - state.enemyCar.lastShotAt > 1450) {
+      if (now - state.enemyCar.lastShotAt > 1550) {
         state.enemyCar.lastShotAt = now;
         emitEnemyProjectile(state.enemyCar.x, state.enemyCar.y - 26, state.currentCarX, state.currentCarY, '#fb923c', 7);
       }
     }
 
+    // 2. Rig Truck: cruises down-road in a non-overlapping lane so switching lanes gives clear shooting room
     if (now >= state.enemyTruck.nextLaneShiftAt) {
-      state.enemyTruck.laneIdx = (playerLane + 1) % laneCount;
-      state.enemyTruck.nextLaneShiftAt = now + 3200;
+      const otherLanes = [0, 1, 2].filter(function (l) { return l !== playerLane && l !== carLane; });
+      state.enemyTruck.laneIdx = otherLanes.length > 0 ? otherLanes[0] : ((playerLane + 1) % laneCount);
+      state.enemyTruck.nextLaneShiftAt = now + 3800;
     }
     const truckLaneX = laneX(state.enemyTruck.laneIdx);
     if (state.enemyTruck.x === null) {
       state.enemyTruck.x = laneX(0);
-      state.enemyTruck.y = 48;
+      state.enemyTruck.y = 58;
     }
     if (now >= state.enemyTruck.respawnAt) {
-      state.enemyTruck.x += (truckLaneX - state.enemyTruck.x) * 0.05 + state.enemyTruck.vx;
-      state.enemyTruck.y += 1.65 + state.enemyTruck.vy;
+      state.enemyTruck.x += (truckLaneX - state.enemyTruck.x) * 0.045 + state.enemyTruck.vx;
+      state.enemyTruck.y += 1.25 + state.enemyTruck.vy;
       state.enemyTruck.vx *= 0.82;
       state.enemyTruck.vy *= 0.82;
-      if (state.enemyTruck.y > height - 45) {
-        state.enemyTruck.y = 44;
-        state.enemyTruck.laneIdx = playerLane;
-        state.enemyTruck.nextLaneShiftAt = now + 2800;
+      if (state.enemyTruck.y > height - 48) {
+        state.enemyTruck.y = 54;
+        const nextLanes = [0, 1, 2].filter(function (l) { return l !== playerLane; });
+        state.enemyTruck.laneIdx = nextLanes[Math.floor(Math.random() * nextLanes.length)];
+        state.enemyTruck.nextLaneShiftAt = now + 3600;
       }
 
-      if (Math.hypot(state.enemyTruck.x - state.currentCarX, state.enemyTruck.y - state.currentCarY) < 58) {
+      if (Math.hypot(state.enemyTruck.x - state.currentCarX, state.enemyTruck.y - state.currentCarY) < 52) {
         if (now < state.domeUntil || craft.ramArmor) {
           knockBackAttackersFromDome(state.currentCarX, state.currentCarY);
         } else {
@@ -988,16 +988,21 @@
       }
 
       drawVehicleSprite(ctx, state.enemyTruck.x, state.enemyTruck.y, CONFIG.detroit.enemyTruckW, CONFIG.detroit.enemyTruckH, state.sprites.ouroborosTruck, 'truck');
-      drawBossHealthBar(ctx, state.enemyTruck.x, state.enemyTruck.y - CONFIG.detroit.enemyTruckH * 0.5 - 8, 64, state.enemyTruck.hp, state.enemyTruck.maxHp, 'RIG TRUCK', '#ef4444');
+      drawBossHealthBar(ctx, state.enemyTruck.x, state.enemyTruck.y - CONFIG.detroit.enemyTruckH * 0.5 - 8, 60, state.enemyTruck.hp, state.enemyTruck.maxHp, 'RIG TRUCK', '#ef4444');
 
-      if (now - state.enemyTruck.lastShotAt > 1750) {
+      if (now - state.enemyTruck.lastShotAt > 1800) {
         state.enemyTruck.lastShotAt = now;
         emitEnemyProjectile(state.enemyTruck.x, state.enemyTruck.y + 32, state.currentCarX, state.currentCarY, '#ef4444', 9);
       }
     }
 
-    const isLateChapterBoss = Boolean(o.tankBossActive || lap >= CHAPTER1_TANK_BOSS_LAP);
-    if (isLateChapterBoss && !state.enemyTank.defeated) {
+    // 3. Chapter 1 Green Tank Boss: triggers at Lap 3+ OR after 3 pursuit takedowns
+    const shouldSpawnTank = Boolean(
+      o.tankBossActive ||
+      lap >= CHAPTER1_TANK_BOSS_LAP ||
+      state.pursuitKills >= CHAPTER1_TANK_BOSS_KILLS
+    );
+    if (shouldSpawnTank && !state.enemyTank.defeated) {
       if (!state.tankBossAnnounced) {
         state.tankBossAnnounced = true;
         state.enemyTank.active = true;
@@ -1008,7 +1013,7 @@
       if (state.enemyTank.x === null) state.enemyTank.x = laneX(1);
       if (state.enemyTank.y === null) state.enemyTank.y = 76;
       state.enemyTank.x += (laneX(1) - state.enemyTank.x) * 0.06;
-      state.enemyTank.y = Math.min(Math.max(78, Math.round(height * 0.25)), state.enemyTank.y + 1.8);
+      state.enemyTank.y = Math.min(Math.max(78, Math.round(height * 0.24)), state.enemyTank.y + 1.8);
       drawVehicleSprite(ctx, state.enemyTank.x, state.enemyTank.y, CONFIG.detroit.enemyTankW, CONFIG.detroit.enemyTankH, state.sprites.ouroborosTank, 'tank');
       drawBossHealthBar(ctx, state.enemyTank.x, state.enemyTank.y - CONFIG.detroit.enemyTankH * 0.5 - 10, 82, state.enemyTank.hp, state.enemyTank.maxHp, 'TANK BOSS', '#4ade80');
 
@@ -1016,11 +1021,6 @@
         state.enemyTank.lastShotAt = now;
         emitEnemyProjectile(state.enemyTank.x, state.enemyTank.y + 38, state.currentCarX, state.currentCarY, '#4ade80', 11);
       }
-    } else if (!isLateChapterBoss) {
-      state.enemyTank.y = -50;
-      state.enemyTank.active = false;
-      state.enemyTank.defeated = false;
-      state.tankBossAnnounced = false;
     }
 
     if (now - state.lastPlayerShotAt > 420) {
@@ -1031,7 +1031,7 @@
         y: state.currentCarY - craft.h * 0.45,
         vx: 0,
         vy: -7.2,
-        dmg: Math.round(22 * (craft.dmgMult || 1) * chargeMult),
+        dmg: Math.round(24 * (craft.dmgMult || 1) * chargeMult),
         missile: state.domeAbsorbedHits > 0,
         life: 65
       });
@@ -1051,6 +1051,7 @@
         if (state.enemyCar.hp <= 0) {
           state.enemyCar.hp = state.enemyCar.maxHp;
           state.enemyCar.respawnAt = now + 3200;
+          state.pursuitKills += 1;
           state.campaignPoints += 250;
           saveProgress(state.campaignPoints, state.cycleUnlocked, state.craftUpgrades);
           addPopup(state.enemyCar.x, state.enemyCar.y - 16, '💥 CAR WRECKED +250!', '#fde047');
@@ -1063,7 +1064,8 @@
         if (state.enemyTruck.hp <= 0) {
           state.enemyTruck.hp = state.enemyTruck.maxHp;
           state.enemyTruck.respawnAt = now + 3800;
-          state.enemyTruck.y = 44;
+          state.enemyTruck.y = 54;
+          state.pursuitKills += 1;
           state.campaignPoints += 400;
           saveProgress(state.campaignPoints, state.cycleUnlocked, state.craftUpgrades);
           addPopup(state.enemyTruck.x, state.enemyTruck.y - 16, '💥 RIG DESTROYED +400!', '#4ade80');
@@ -1104,7 +1106,6 @@
   }
 
   function updateWakanTrenchAndCombat(ctx, width, height, now) {
-    // Clear any leftover aerial droids so nothing floats from the ceiling in Wakan water
     state.droids = [];
 
     const craft = getActiveCraftSpec('wakan');
@@ -1117,7 +1118,6 @@
     state.currentCarX = subX;
     state.currentCarY = subY;
 
-    // Depth & Hull Pressure calculation based on sub depth (Y position)
     const depthRatio = Math.max(0, Math.min(1, (subY - 38) / Math.max(60, height - 72)));
     state.wakanDepthMeters = Math.round(160 + depthRatio * 820);
     const pressureOverload = state.wakanDepthMeters > CONFIG.wakan.safeDepthMeters;
@@ -1136,20 +1136,17 @@
       initDrillRigs(width, height);
     }
 
-    // Seafloor drill rig status bars (aligned directly above the ocean-bed rigs at the bottom)
     for (let r = 0; r < state.drillRigs.length; r++) {
       const rig = state.drillRigs[r];
       if (rig.destroyed) continue;
-      drawBossHealthBar(ctx, rig.x, rig.y - 26, 44, rig.hp, rig.maxHp, 'RIG #' + rig.id, '#f59e0b');
+      drawBossHealthBar(ctx, rig.x, rig.y - 16, 38, rig.hp, rig.maxHp, 'RIG #' + rig.id, '#f59e0b');
     }
 
-    // Single main Wakan sub (plus 1 assist sub only when assist is actively triggered)
     drawVehicleSprite(ctx, subX, subY, subW, subH, state.sprites[craft.spriteKey] || state.sprites.wakanSub);
     if (now < state.assistUntil) {
       drawVehicleSprite(ctx, Math.max(36, subX - 42), Math.min(height - 32, subY + 26), subW * 0.72, subH * 0.72, state.sprites.wakanSub);
     }
 
-    // Depth & Hull Pressure readout pill
     ctx.save();
     ctx.font = '800 8.5px system-ui, sans-serif';
     ctx.textAlign = 'left';
@@ -1281,7 +1278,7 @@
   preloadCampaignSprites();
 
   window.RFLCampaigns = {
-    version: '3.15',
+    version: '3.16',
     config: CONFIG,
     craftCatalog: CRAFT_CATALOG,
     state,
