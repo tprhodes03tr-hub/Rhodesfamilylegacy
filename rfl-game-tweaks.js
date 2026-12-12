@@ -1,8 +1,8 @@
 (function initRFLGameTweaks() {
   "use strict";
 
-  const TWEAKS_VERSION = "4.9.53-SOLO-LOCK";
-  const SPRITE_RETRY_TAG = "?v=20261211i";
+  const TWEAKS_VERSION = "4.9.54-SINGLE-BEAM";
+  const SPRITE_RETRY_TAG = "?v=20261211j";
   const GAUNTLET_STORAGE_KEY = "rfl_weekend_gauntlet_v1";
   const LEGACY_WALLET_KEY = "rhodes_legacy_wallet";
   const SHARED_SAVE_KEY = "rfl_legacy_save_v1";
@@ -93,8 +93,8 @@
       id: "fleet",
       interceptBtn: "Flank Shift",
       rescueBtn: "Fleet Rescue",
-      formationOffsets: { solo: { primary: { dx: 0, dy: 0 } }, assist: { primary: { dx: 0, dy: 0 } }, surge: { primary: { dx: 0, dy: 0 }, fast: { dx: 54, dy: -12 }, heavy1: { dx: -54, dy: -12 } } },
-      pilots: { primary: { id: "primary", short: "PRIME Ship", spriteKey: "aminaFlagship", radio: "Amina Zazzau: 'PRIME flagship active—Trinity Surge fires Solar Helix beam.'" } },
+      formationOffsets: { solo: { primary: { dx: 0, dy: 0 } }, assist: { primary: { dx: 0, dy: 0 } }, surge: { primary: { dx: 0, dy: 0 } } },
+      pilots: { primary: { id: "primary", short: "PRIME Ship", spriteKey: "aminaFlagship", radio: "Amina Zazzau: 'PRIME flagship active—single centered Trinity beam.'" } },
       bosses: [
         { id: "chrono_lock", name: "CHRONO-LOCK", pts: 2500, ore: 120, intro: "Amina Zazzau: 'CHRONO-LOCK on radar!'" },
         { id: "prism_ghost", name: "PRISM-GHOST", pts: 4500, ore: 220, intro: "Amina Zazzau: 'PRISM-GHOST inbound!'" },
@@ -282,7 +282,7 @@
       if (st.trinitySolarUntil > now || st.companionSurgeUntil > now) {
         st.solarWipeoutActive = true;
         st.formationMode = "surge";
-        return 3;
+        return 1; // Keep single primary ship in tweaks so base 3-ship fleet isn't doubled
       }
       st.trinitySolarUntil = 0;
       st.companionSurgeUntil = 0;
@@ -313,7 +313,7 @@
     const sec = sectorId || state.activeSector || "detroit";
     const cfg = SECTOR_CONFIGS[sec] || SECTOR_CONFIGS.detroit;
     const count = getActiveCraftCountForSector(sec);
-    const key = sec === "fleet" && count >= 3 ? "surge" : (count === 2 ? "assist" : "solo");
+    const key = count === 2 ? "assist" : "solo";
     return cfg.formationOffsets[key] || cfg.formationOffsets.solo;
   }
 
@@ -358,13 +358,19 @@
     const h = (canvas && canvas.height) || 260;
     const defaultY = getDefaultCraftY(sec, h);
 
-    // Check host game globals first so the Trinity beam & assists anchor to the REAL main ship
+    // Check known ship positions or center of fleet formation for a single centered Trinity beam
+    if (sec === "fleet") {
+      const campMain = window.RFLCampaigns && window.RFLCampaigns.state && window.RFLCampaigns.state.mainShip;
+      if (campMain && typeof campMain.x === "number" && !isNaN(campMain.x)) {
+        return { x: campMain.x, y: typeof campMain.y === "number" ? campMain.y : defaultY };
+      }
+      return { x: Math.round(w * 0.5), y: defaultY };
+    }
+
     const hostPlayers = [
       window.player,
       window.heroShip,
-      window.fleetPlayer,
-      window.runnerPlayer,
-      window.RFLCampaigns && window.RFLCampaigns.state && window.RFLCampaigns.state.mainShip
+      window.runnerPlayer
     ];
     for (let i = 0; i < hostPlayers.length; i++) {
       const p = hostPlayers[i];
@@ -383,9 +389,7 @@
       return state.lastKnownShips.primary;
     }
 
-    // In Chapter 3 Vanguard Fleet, main flagship sits in the lower-left/center-left formation slot
-    const fallbackX = sec === "fleet" ? Math.round(w * 0.28) : (sec === "wakan" ? Math.round(w * 0.24) : Math.round(w * 0.5));
-    return { x: fallbackX, y: defaultY };
+    return { x: Math.round(w * 0.5), y: defaultY };
   }
 
   function loadSpriteChain(filenames, forceBust) {
@@ -564,7 +568,7 @@
       return;
     }
     const sec = sectorId || detectSectorFromPageText() || state.activeSector || "fleet";
-    if (sec !== "fleet") return; // Trinity Surge is strictly locked to Vanguard Fleet (Chapter 3)
+    if (sec !== "fleet") return;
     state.activeSector = "fleet";
     clearAllSectorsExcept("fleet");
 
@@ -573,15 +577,16 @@
 
     ensureSpritesLoaded();
     const now = Date.now();
-    st.formationMode = "surge";
+    st.formationMode = "solo";
     st.companionSurgeUntil = now + SURGE_DURATION_MS;
     st.trinitySolarUntil = now + SURGE_DURATION_MS;
     st.weaponOverdriveUntil = now + SURGE_DURATION_MS;
     st.missileBarrageActive = true;
     st.solarWipeoutActive = true;
 
-    if (window.RFLCampaigns && typeof window.RFLCampaigns.triggerWomenTrinitySurge === "function") {
-      try { window.RFLCampaigns.triggerWomenTrinitySurge(SURGE_DURATION_MS); } catch (e) {}
+    if (window.RFLCampaigns && window.RFLCampaigns.state) {
+      window.RFLCampaigns.state.singleBeamOnly = true;
+      window.RFLCampaigns.state.suppressDuplicateShips = true;
     }
 
     awardMarrowBonus(400, 20, 400);
@@ -597,9 +602,8 @@
     const o = opts || {};
     const h = (ctx.canvas && ctx.canvas.height) || 260;
     const craftCount = getActiveCraftCountForSector(sec);
-    const trinityActive = sec === "fleet" && craftCount === 3;
+    const trinityActive = sec === "fleet" && st.trinitySolarUntil > Date.now();
     const liveMain = resolveLiveMainShipPosition(ctx.canvas, sec);
-    const shipPositions = o.shipPositions || { primary: liveMain };
 
     window.RFLCampaigns.updateAndRender(ctx, {
       sector: o.sector || sec,
@@ -608,16 +612,18 @@
       wave: typeof o.wave === "number" ? o.wave : st.waveNumber || 1,
       isFreeway: false,
       laneCount: 3,
-      craftCount: craftCount,
-      singleVehicleOnly: craftCount === 1,
+      craftCount: 1,
+      singleVehicleOnly: true,
+      suppressDuplicateShips: true,
+      singleBeamOnly: true,
       assistActive: craftCount === 2,
       trinitySurgeActive: trinityActive,
-      suppressOverlayGrid: sec === "detroit",
-      suppressExtraShips: craftCount === 1,
+      beamOriginX: liveMain.x,
+      suppressOverlayGrid: true,
       lockedSprite: getLockedSpriteForSector(sec),
       safeBottomY: h - 22,
       spriteScale: CRAFT_SCALE_BOOST,
-      shipPositions: shipPositions
+      shipPositions: { primary: liveMain }
     });
   }
 
@@ -653,10 +659,8 @@
           if (sec === "detroit") updateDetroitLaneGlide(c);
           const craftCount = getActiveCraftCountForSector(sec);
           const st = getSectorState(sec);
-          // Only draw the FX overlay when an active FX (Trinity Surge, Zokito Assist, or Kinetic Dome) is running
-          // so the base canvas never gets covered by duplicate ships or road-blocking grid bars
           const needsOverlay =
-            (sec === "fleet" && craftCount === 3) ||
+            (sec === "fleet" && st.trinitySolarUntil > Date.now()) ||
             (sec === "detroit" && (craftCount === 2 || st.kineticShieldActive));
 
           if (needsOverlay) {
@@ -836,31 +840,31 @@
       if (!bar) {
         bar = document.createElement("div");
         bar.id = "rfl-sector-squad-bar";
-        bar.style.cssText = "margin:4px auto;max-width:440px;background:#0b1120;border:1px solid #38bdf8;border-radius:7px;padding:4px 6px;color:#f8fafc;font:700 10px/1.1 system-ui,-apple-system,sans-serif;display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap";
+        bar.style.cssText = "margin:3px auto;max-width:440px;background:#0b1120;border:1px solid #38bdf8;border-radius:6px;padding:3px 6px;color:#f8fafc;font:700 9px/1.1 system-ui,-apple-system,sans-serif;display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap";
         const anchorCanvas = getPrimaryCanvas();
         if (anchorCanvas && anchorCanvas.parentElement) anchorCanvas.parentElement.insertBefore(bar, anchorCanvas);
         else if (document.body) document.body.appendChild(bar);
       }
       bar.style.display = "flex";
 
-      const craftCount = getActiveCraftCountForSector(sec);
       const showHudSurgeBtn = sec === "fleet" && !hasExternalSurgeButton();
-      const sig = [sec, craftCount, showHudSurgeBtn ? 1 : 0, st.trinitySolarUntil > Date.now() ? 1 : 0].join("|");
+      const surgeActive = sec === "fleet" && st.trinitySolarUntil > Date.now();
+      const sig = [sec, showHudSurgeBtn ? 1 : 0, surgeActive ? 1 : 0].join("|");
       if (sig === state.lastHudSignature && bar.childElementCount > 0) return;
       state.lastHudSignature = sig;
 
       bar.innerHTML =
-        '<span style="color:#fde047;white-space:nowrap">👑 ' + cfg.pilots.primary.short.toUpperCase() + " (" + craftCount + ")</span>" +
-        '<div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap">' +
-        '<button type="button" data-act="solo" style="background:#172554;color:#93c5fd;border:1px solid #3b82f6;border-radius:5px;padding:3px 6px;font-weight:800;cursor:pointer">➤ Solo</button>' +
+        '<span style="color:#fde047;white-space:nowrap">👑 ' + cfg.pilots.primary.short.toUpperCase() + "</span>" +
+        '<div style="display:flex;gap:3px;align-items:center;flex-wrap:wrap">' +
+        '<button type="button" data-act="solo" style="background:#172554;color:#93c5fd;border:1px solid #3b82f6;border-radius:4px;padding:2px 5px;font-weight:800;cursor:pointer">➤ Solo</button>' +
         (sec !== "fleet"
-          ? '<button type="button" data-act="intercept" style="background:#311042;color:#fef08a;border:1px solid #a855f7;border-radius:5px;padding:3px 6px;font-weight:800;cursor:pointer">' + cfg.interceptBtn + "</button>"
+          ? '<button type="button" data-act="intercept" style="background:#311042;color:#fef08a;border:1px solid #a855f7;border-radius:4px;padding:2px 5px;font-weight:800;cursor:pointer">' + cfg.interceptBtn + "</button>"
           : "") +
         (showHudSurgeBtn
-          ? '<button type="button" data-act="surge" style="background:#7c2d12;color:#fed7aa;border:1px solid #f97316;border-radius:5px;padding:3px 6px;font-weight:900;cursor:pointer">' + state.matchedSurgeLabel + "</button>"
+          ? '<button type="button" data-act="surge" style="background:#7c2d12;color:#fed7aa;border:1px solid #f97316;border-radius:4px;padding:2px 5px;font-weight:900;cursor:pointer">' + state.matchedSurgeLabel + "</button>"
           : "") +
         (sec === "detroit"
-          ? '<button type="button" data-act="kinetic_shield" style="background:#3b0764;color:#fef08a;border:1px solid #c084fc;border-radius:5px;padding:3px 6px;font-weight:900;cursor:pointer">🛡 Dome</button>'
+          ? '<button type="button" data-act="kinetic_shield" style="background:#3b0764;color:#fef08a;border:1px solid #c084fc;border-radius:4px;padding:2px 5px;font-weight:900;cursor:pointer">🛡 Dome</button>'
           : "") +
         "</div>";
 
@@ -888,16 +892,20 @@
 
     const sec = state.activeSector;
     if (!sec) return;
+    const st = state.sectors[sec];
     const craftCount = getActiveCraftCountForSector(sec);
     const c = getPrimaryCanvas();
     const liveMain = resolveLiveMainShipPosition(c, sec);
 
     campaigns.state.activeSector = sec;
-    campaigns.state.singleVehicleOnly = craftCount === 1;
-    campaigns.state.craftCount = craftCount;
+    campaigns.state.singleVehicleOnly = true;
+    campaigns.state.suppressDuplicateShips = true;
+    campaigns.state.singleBeamOnly = true;
+    campaigns.state.craftCount = 1;
     campaigns.state.assistActive = craftCount === 2;
-    campaigns.state.trinitySurgeActive = sec === "fleet" && craftCount === 3;
-    campaigns.state.suppressOverlayGrid = sec === "detroit";
+    campaigns.state.trinitySurgeActive = sec === "fleet" && st && st.trinitySolarUntil > Date.now();
+    campaigns.state.beamOriginX = liveMain.x;
+    campaigns.state.suppressOverlayGrid = true;
     campaigns.state.lockedSpriteKey = SECTOR_SPRITE_LOCK[sec] || "cycle";
     campaigns.state.lockedSprite = getLockedSpriteForSector(sec);
     campaigns.state.mainShip = liveMain;
