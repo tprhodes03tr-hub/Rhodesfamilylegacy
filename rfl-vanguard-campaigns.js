@@ -1,12 +1,12 @@
 /**
- * rfl-vanguard-campaigns.js (v3.17 - Marcus Prime '313 Woodward Street Visuals, Telegraphed Pursuit AI & Orbs)
+ * rfl-vanguard-campaigns.js (v3.19 - Wakan Crush-Depth Shake, 313 Box-In Shake & Turbo/Dome Droid Blast-Through)
  */
 (function () {
   'use strict';
 
-  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '3.17') return;
+  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '3.19') return;
   window.RFLCampaignsLoaded = true;
-  window.RFLCampaignsVersion = '3.17';
+  window.RFLCampaignsVersion = '3.19';
 
   const REPO_PAGES_BASE = 'https://tprhodes03tr-hub.github.io/Rhodesfamilylegacy/';
   const CYCLE_UNLOCK_KEY = 'rfl_313_cycle_unlock_v1';
@@ -130,8 +130,14 @@
     pursuitKills: 0,
     roadScrollY: 0,
     marcusOrbs: [],
+    streetDroids: [],
+    lastDroidSpawnAt: 0,
     lastOrbSpawnAt: 0,
     lastSteerStepAt: 0,
+    lastBoxShakeAt: 0,
+    shakeUntil: 0,
+    shakeMag: 0,
+    domeRoarUntil: 0,
     campaignPoints: savedProg.pts,
     cycleUnlocked: savedProg.unlocked,
     craftUpgrades: savedProg.upgrades,
@@ -143,7 +149,6 @@
     playerHull: 100,
     currentCarX: null,
     currentCarY: null,
-    // Telegraphed Syndicate Pursuer AI ('stalk' -> 'telegraph' -> 'intercept')
     enemyCar: {
       x: null,
       y: null,
@@ -197,6 +202,25 @@
     sparks: [],
     sprites: {}
   };
+
+  function triggerScreenShake(durationMs, magnitude, now) {
+    const ts = now || Date.now();
+    state.shakeUntil = Math.max(state.shakeUntil, ts + (durationMs || 320));
+    state.shakeMag = Math.max(state.shakeMag, magnitude || 4.5);
+  }
+
+  function applyCanvasShake(ctx, now) {
+    const ts = now || Date.now();
+    if (ts >= state.shakeUntil) {
+      state.shakeMag = 0;
+      return;
+    }
+    const rem = Math.max(0.15, (state.shakeUntil - ts) / 450);
+    const mag = state.shakeMag * Math.min(1, rem);
+    const dx = (Math.random() * 2 - 1) * mag;
+    const dy = (Math.random() * 2 - 1) * mag;
+    ctx.translate(dx, dy);
+  }
 
   function isHubOrDossierPage() {
     const txt = ((document.body && document.body.innerText) || '').toUpperCase();
@@ -327,22 +351,32 @@
   }
 
   function drawKineticDomeOverlay(ctx, x, y, radius, absorbedCount, now) {
-    if (typeof x !== 'number' || typeof y !== 'number' || now >= state.domeUntil) return;
-    const pulse = 1 + Math.sin(now * 0.015) * 0.05;
-    const r = (radius || 46) * pulse;
+    const roarActive = now < state.domeRoarUntil;
+    if (typeof x !== 'number' || typeof y !== 'number' || (now >= state.domeUntil && !roarActive)) {
+      window.__RFL_CAMPAIGN_DOME_ACTIVE = false;
+      return;
+    }
+    window.__RFL_CAMPAIGN_DOME_ACTIVE = true;
+    const pulse = 1 + Math.sin(now * 0.018) * (roarActive ? 0.14 : 0.04);
+    const r = (radius || 46) * (roarActive ? 1.25 : 1) * pulse;
     ctx.save();
-    ctx.strokeStyle = absorbedCount > 0 ? '#fde047' : '#38bdf8';
-    ctx.fillStyle = absorbedCount > 0 ? 'rgba(250, 204, 21, 0.14)' : 'rgba(56, 189, 248, 0.12)';
-    ctx.lineWidth = absorbedCount > 0 ? 3 : 2.2;
+    ctx.strokeStyle = roarActive || absorbedCount > 0 ? '#fde047' : '#38bdf8';
+    ctx.fillStyle = roarActive ? 'rgba(251, 146, 60, 0.22)' : (absorbedCount > 0 ? 'rgba(250, 204, 21, 0.16)' : 'rgba(56, 189, 248, 0.13)');
+    ctx.lineWidth = roarActive || absorbedCount > 0 ? 3.5 : 2.4;
     ctx.beginPath();
     ctx.arc(x, y, r, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
-    if (absorbedCount > 0) {
-      ctx.font = '800 8px system-ui, sans-serif';
+    if (roarActive) {
+      ctx.font = '900 8.5px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#fde047';
+      ctx.fillText('🔥 DOME ROAR!', x, y - r - 6);
+    } else if (absorbedCount > 0) {
+      ctx.font = '900 8px system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.fillStyle = '#fef08a';
-      ctx.fillText('CHARGE x' + absorbedCount, x, y + r + 10);
+      ctx.fillText('DOME x' + absorbedCount, x, y - r - 5);
     }
     ctx.restore();
   }
@@ -372,19 +406,15 @@
     ctx.restore();
   }
 
-  // Enhanced Woodward Avenue Cyber-Asphalt, Curb Rails & Outer Detroit Silhouettes
   function drawWoodwardAvenueStreet(ctx, width, height, roadLeft, roadRight, laneCount, turboActive, now) {
-    const speed = turboActive ? 11.5 : 5.2;
+    const speed = turboActive ? 13.5 : 5.4;
     state.roadScrollY = (state.roadScrollY + speed) % 80;
 
     ctx.save();
-
-    // Outer Detroit corridor shoulder (outside road rails only)
     ctx.fillStyle = '#070b14';
     ctx.fillRect(0, 0, roadLeft, height);
     ctx.fillRect(roadRight, 0, width - roadRight, height);
 
-    // Subtle passing Detroit building blocks & amber/cyan streetlamps along outer margins
     const blockStep = 80;
     for (let y = -blockStep + state.roadScrollY; y < height + blockStep; y += blockStep) {
       if (roadLeft > 18) {
@@ -409,7 +439,6 @@
       }
     }
 
-    // Main Woodward Avenue asphalt surface
     const roadW = roadRight - roadLeft;
     const grad = ctx.createLinearGradient(roadLeft, 0, roadRight, 0);
     grad.addColorStop(0, '#0f172a');
@@ -418,20 +447,18 @@
     ctx.fillStyle = grad;
     ctx.fillRect(roadLeft, 0, roadW, height);
 
-    // Subtle asphalt speed-grain lines
-    ctx.strokeStyle = turboActive ? 'rgba(56, 189, 248, 0.14)' : 'rgba(148, 163, 184, 0.08)';
+    ctx.strokeStyle = turboActive ? 'rgba(56, 189, 248, 0.16)' : 'rgba(148, 163, 184, 0.08)';
     ctx.lineWidth = 1;
     for (let g = 1; g <= 4; g++) {
       const gx = roadLeft + (roadW * g) / 5;
       for (let gy = -40 + (state.roadScrollY * 1.5) % 40; gy < height; gy += 40) {
         ctx.beginPath();
         ctx.moveTo(gx, gy);
-        ctx.lineTo(gx, gy + (turboActive ? 22 : 12));
+        ctx.lineTo(gx, gy + (turboActive ? 24 : 12));
         ctx.stroke();
       }
     }
 
-    // Lane dividers
     ctx.strokeStyle = turboActive ? 'rgba(56, 189, 248, 0.65)' : 'rgba(148, 163, 184, 0.42)';
     ctx.lineWidth = 2;
     ctx.setLineDash([22, 22]);
@@ -445,7 +472,6 @@
     }
     ctx.setLineDash([]);
 
-    // Glowing Woodward curb rails
     const pulse = 0.78 + Math.sin(now * 0.01) * 0.18;
     ctx.strokeStyle = turboActive ? 'rgba(250, 204, 21, ' + pulse + ')' : 'rgba(56, 189, 248, ' + pulse + ')';
     ctx.lineWidth = 3;
@@ -584,41 +610,69 @@
     });
   }
 
+  function launchDomeCounterMissiles(px, py, count) {
+    const num = Math.max(1, Math.min(4, count || 2));
+    for (let i = 0; i < num; i++) {
+      const spread = (i - (num - 1) * 0.5) * 1.4;
+      state.playerShots.push({
+        x: px + spread * 6,
+        y: py - 18,
+        vx: spread,
+        vy: -8.8,
+        dmg: 46,
+        missile: true,
+        life: 80
+      });
+    }
+  }
+
   function knockBackAttackersFromDome(px, py) {
-    const knockDist = 68;
+    const shoveRadius = 86;
+    const now = Date.now();
     if (state.enemyCar.x !== null && state.enemyCar.y !== null) {
       const dx = state.enemyCar.x - px;
       const dy = state.enemyCar.y - py;
       const dist = Math.hypot(dx, dy);
-      if (dist < knockDist + 32) {
-        const ang = Math.atan2(dy || 1, dx || 1);
-        state.enemyCar.vx += Math.cos(ang) * 4.5;
-        state.enemyCar.vy += Math.sin(ang) * 4.5;
-        state.enemyCar.hp = Math.max(0, state.enemyCar.hp - 24);
+      if (dist < shoveRadius + 38) {
+        const pushDir = dx >= 0 ? 1 : -1;
+        state.enemyCar.vx += pushDir * 10.5;
+        state.enemyCar.vy += dy >= 0 ? 3.5 : -3.5;
+        state.enemyCar.laneIdx = pushDir > 0
+          ? Math.min(2, state.detroitLaneIdx + 1)
+          : Math.max(0, state.detroitLaneIdx - 1);
+        state.enemyCar.targetLaneIdx = state.enemyCar.laneIdx;
         state.enemyCar.aiMode = 'stalk';
-        state.enemyCar.modeUntil = Date.now() + 2200;
-        addPopup(state.enemyCar.x, state.enemyCar.y - 20, 'DOME KNOCKBACK!', '#38bdf8');
+        state.enemyCar.modeUntil = now + 2400;
+        state.enemyCar.hp = Math.max(0, state.enemyCar.hp - 30);
+        triggerScreenShake(280, 4.5, now);
+        addSparks(state.enemyCar.x, state.enemyCar.y, '#38bdf8', 10);
+        addPopup(state.enemyCar.x, state.enemyCar.y - 22, '⚡ SHOVED OUT (-30)!', '#38bdf8');
       }
     }
     if (state.enemyTruck.x !== null && state.enemyTruck.y !== null) {
       const dx2 = state.enemyTruck.x - px;
       const dy2 = state.enemyTruck.y - py;
       const dist2 = Math.hypot(dx2, dy2);
-      if (dist2 < knockDist + 36) {
-        const ang2 = Math.atan2(dy2 || -1, dx2 || 1);
-        state.enemyTruck.vx += Math.cos(ang2) * 3.5;
-        state.enemyTruck.vy += Math.sin(ang2) * 3.5;
-        state.enemyTruck.hp = Math.max(0, state.enemyTruck.hp - 26);
-        addPopup(state.enemyTruck.x, state.enemyTruck.y - 20, 'DOME PUSH!', '#fde047');
+      if (dist2 < shoveRadius + 42) {
+        const pushDir2 = dx2 >= 0 ? 1 : -1;
+        state.enemyTruck.vx += pushDir2 * 9.5;
+        state.enemyTruck.vy += dy2 >= 0 ? 3.8 : -3.8;
+        state.enemyTruck.laneIdx = pushDir2 > 0
+          ? Math.min(2, state.detroitLaneIdx + 1)
+          : Math.max(0, state.detroitLaneIdx - 1);
+        state.enemyTruck.hp = Math.max(0, state.enemyTruck.hp - 32);
+        triggerScreenShake(300, 5, now);
+        addSparks(state.enemyTruck.x, state.enemyTruck.y, '#fde047', 10);
+        addPopup(state.enemyTruck.x, state.enemyTruck.y - 22, '⚡ TRUCK SHOVED (-32)!', '#fde047');
       }
     }
     for (let d = 0; d < state.droids.length; d++) {
       const dr = state.droids[d];
       const ddx = dr.x - px;
       const ddy = dr.y - py;
-      if (Math.hypot(ddx, ddy) < knockDist + 24) {
-        dr.x += ddx >= 0 ? 18 : -18;
-        dr.y -= 14;
+      if (Math.hypot(ddx, ddy) < shoveRadius + 26) {
+        dr.x += ddx >= 0 ? 22 : -22;
+        dr.y -= 16;
       }
     }
   }
@@ -633,15 +687,19 @@
 
       if (typeof targetX === 'number' && typeof targetY === 'number') {
         const shielded = now < state.domeUntil;
-        const hitRadius = shielded ? 46 : 26;
+        const hitRadius = shielded ? 48 : 26;
         if (Math.hypot(p.x - targetX, p.y - targetY) < hitRadius) {
           if (shielded) {
             state.domeAbsorbedHits = Math.min(6, state.domeAbsorbedHits + 1);
-            addPopup(targetX, targetY - 26, '⚡ DOME ABSORBED (' + state.domeAbsorbedHits + 'x)', '#fde047');
-            addSparks(p.x, p.y, '#fde047', 8);
+            addPopup(targetX, targetY - 26, '⚡ ABSORBED (' + state.domeAbsorbedHits + '/6)', '#fde047');
+            addSparks(p.x, p.y, '#fde047', 9);
             knockBackAttackersFromDome(targetX, targetY);
+            if (state.domeAbsorbedHits % 2 === 0) {
+              launchDomeCounterMissiles(targetX, targetY, 2);
+            }
           } else {
             state.playerHull = Math.max(10, state.playerHull - (p.dmg || 8));
+            triggerScreenShake(240, 3.8, now);
             addPopup(targetX, targetY - 22, '-' + (p.dmg || 8) + ' HULL', '#f87171');
             addSparks(p.x, p.y, '#f87171', 6);
           }
@@ -789,10 +847,15 @@
   function activateKineticDome(durationMs) {
     if (isHubOrDossierPage() || !state.activeSector) return;
     const now = Date.now();
-    state.domeUntil = Math.max(state.domeUntil, now + (typeof durationMs === 'number' ? durationMs : 4500));
+    const dur = typeof durationMs === 'number' ? durationMs : 4500;
+    state.domeUntil = Math.max(state.domeUntil, now + dur);
+    state.domeRoarUntil = Math.max(state.domeRoarUntil, now + 900);
+    triggerScreenShake(340, 5.2, now);
     if (typeof state.currentCarX === 'number' && typeof state.currentCarY === 'number') {
       knockBackAttackersFromDome(state.currentCarX, state.currentCarY);
-      addPopup(state.currentCarX, state.currentCarY - 32, '🛡 KINETIC DOME ACTIVE!', '#38bdf8');
+      launchDomeCounterMissiles(state.currentCarX, state.currentCarY, state.domeAbsorbedHits > 0 ? 3 : 2);
+      addPopup(state.currentCarX, state.currentCarY - 32, '🔥 DOME ROAR & PUSHBACK!', '#fde047');
+      addSparks(state.currentCarX, state.currentCarY, '#fde047', 12);
     }
   }
 
@@ -802,7 +865,7 @@
     const y1 = typeof py === 'number' ? py : (state.currentCarY || 180);
     const chargeStacks = state.domeAbsorbedHits;
     const boosted = chargeStacks > 0;
-    const dmg = Math.round((boosted ? 48 : 24) * (1 + chargeStacks * 0.35));
+    const dmg = Math.round((boosted ? 54 : 26) * (1 + chargeStacks * 0.4));
 
     if (state.activeSector === 'wakan') {
       const targetRig = state.drillRigs.find(function (r) { return !r.destroyed; });
@@ -837,17 +900,17 @@
       x2: x1,
       y2: 12,
       color: boosted ? '#fde047' : '#38bdf8',
-      width: boosted ? 6.5 : 3.2,
+      width: boosted ? 7 : 3.4,
       life: 1
     });
 
-    const offsets = boosted ? [-14, 0, 14] : [-8, 8];
+    const offsets = boosted ? [-16, -6, 6, 16] : [-8, 8];
     for (let i = 0; i < offsets.length; i++) {
       state.playerShots.push({
         x: x1 + offsets[i],
         y: y1 - 16,
-        vx: offsets[i] * 0.04,
-        vy: boosted ? -9.2 : -7.8,
+        vx: offsets[i] * 0.045,
+        vy: boosted ? -9.4 : -7.8,
         dmg: dmg,
         missile: true,
         life: 75
@@ -855,7 +918,7 @@
     }
 
     if (boosted) {
-      addPopup(x1, y1 - 36, '🚀 OVERCHARGED DOME SALVO!', '#fde047');
+      addPopup(x1, y1 - 36, '🚀 ABSORBED COUNTER-SALVO!', '#fde047');
       state.domeAbsorbedHits = 0;
     }
   }
@@ -890,6 +953,7 @@
     }
 
     ctx.save();
+    applyCanvasShake(ctx, ts);
 
     const bossX = Math.round(w * 0.50 + Math.sin(ts * 0.0014) * (w * 0.14));
     const bossY = Math.max(70, Math.round(h * 0.24));
@@ -1016,6 +1080,8 @@
     const lap = typeof o.lap === 'number' ? o.lap : state.detroitLap;
     state.detroitLap = lap;
     const turboActive = now < state.turboUntil;
+    const domeActive = now < state.domeUntil;
+    const roarActive = turboActive || domeActive || now < state.domeRoarUntil;
 
     const laneCount = 3;
     const roadLeft = Math.max(26, Math.floor(width * 0.11));
@@ -1026,7 +1092,9 @@
       return roadLeft + (roadW / laneCount) * (clamped + 0.5);
     };
 
-    // Draw Woodward Avenue street, curbs, and outer Detroit corridor
+    ctx.save();
+    applyCanvasShake(ctx, now);
+
     drawWoodwardAvenueStreet(ctx, width, height, roadLeft, roadRight, laneCount, turboActive, now);
 
     const playerLane = Math.max(0, Math.min(laneCount - 1, state.detroitLaneIdx));
@@ -1040,7 +1108,70 @@
     const anchorY = Math.max(108, Math.min(height - 72, height * 0.64));
     state.currentCarY = anchorY;
 
-    // Collectible Marcus Prime Orbs along Woodward lanes
+    // Street Droids trying to block/attack on Woodward lanes: zoom past with turbo/dome roar to smash right through them!
+    if (now - state.lastDroidSpawnAt > 2100 && state.streetDroids.length < 3) {
+      state.lastDroidSpawnAt = now;
+      const dLane = Math.floor(Math.random() * laneCount);
+      state.streetDroids.push({
+        x: laneCenterX(dLane),
+        y: 22,
+        vx: 0,
+        vy: 2.35,
+        hp: 25
+      });
+    }
+    for (let sd = state.streetDroids.length - 1; sd >= 0; sd--) {
+      const dr = state.streetDroids[sd];
+      dr.x += dr.vx;
+      dr.y += dr.vy + (turboActive ? 2.6 : 0);
+      dr.vx *= 0.85;
+
+      const distToCar = Math.hypot(dr.x - state.currentCarX, dr.y - state.currentCarY);
+      if (distToCar < 48) {
+        if (roarActive) {
+          // Zooming past with turbo/dome roar blasts straight through attacking droids!
+          state.campaignPoints += 175;
+          saveProgress(state.campaignPoints, state.cycleUnlocked, state.craftUpgrades);
+          triggerScreenShake(220, 4, now);
+          addSparks(dr.x, dr.y, '#fde047', 11);
+          addPopup(dr.x, dr.y - 14, '💥 ROAR BLAST +175!', '#fde047');
+          state.streetDroids.splice(sd, 1);
+          continue;
+        } else {
+          dr.vx += dr.x >= state.currentCarX ? 5.5 : -5.5;
+          dr.vy = -2.2;
+          state.playerHull = Math.max(10, state.playerHull - 4);
+          triggerScreenShake(220, 3.6, now);
+          addSparks(dr.x, dr.y, '#fb923c', 7);
+          addPopup(dr.x, dr.y - 12, 'DROID HIT -4 HULL', '#fb923c');
+        }
+      }
+
+      if (dr.y > height + 24 || dr.y < -36) {
+        state.streetDroids.splice(sd, 1);
+        continue;
+      }
+
+      ctx.save();
+      ctx.translate(dr.x, dr.y);
+      ctx.fillStyle = '#1e293b';
+      ctx.strokeStyle = '#fb923c';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, 12);
+      ctx.lineTo(13, -10);
+      ctx.lineTo(0, -4);
+      ctx.lineTo(-13, -10);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    if (domeActive) {
+      knockBackAttackersFromDome(state.currentCarX, state.currentCarY);
+    }
+
     if (now - state.lastOrbSpawnAt > 1750 && state.marcusOrbs.length < 4) {
       state.lastOrbSpawnAt = now;
       const orbLane = Math.floor(Math.random() * laneCount);
@@ -1082,8 +1213,6 @@
       ctx.restore();
     }
 
-    // 1. Telegraphed Syndicate Pursuer Car AI:
-    // 'stalk' (paces cleanly in a lane) -> 'telegraph' (flashes hazard chevrons) -> 'intercept' (commits to lane run)
     if (state.enemyCar.x === null) {
       state.enemyCar.laneIdx = 2;
       state.enemyCar.targetLaneIdx = 2;
@@ -1117,12 +1246,11 @@
 
       state.enemyCar.x += (carTargetX - state.enemyCar.x) * 0.085 + state.enemyCar.vx;
       state.enemyCar.y += (carTargetY - state.enemyCar.y) * 0.065 + state.enemyCar.vy;
-      state.enemyCar.vx *= 0.82;
-      state.enemyCar.vy *= 0.82;
+      state.enemyCar.vx *= 0.80;
+      state.enemyCar.vy *= 0.80;
       state.enemyCar.x = Math.max(roadLeft + 24, Math.min(roadRight - 24, state.enemyCar.x));
       state.enemyCar.y = Math.max(60, Math.min(height - 42, state.enemyCar.y));
 
-      // Draw lane-shift telegraph warning before Pursuer cuts into player's lane
       if (state.enemyCar.aiMode === 'telegraph') {
         const warnX = laneCenterX(state.enemyCar.targetLaneIdx);
         ctx.save();
@@ -1137,8 +1265,13 @@
         ctx.restore();
       }
 
-      if (Math.hypot(state.enemyCar.x - state.currentCarX, state.enemyCar.y - state.currentCarY) < 48) {
-        if (now < state.domeUntil || craft.ramArmor) {
+      const carDist = Math.hypot(state.enemyCar.x - state.currentCarX, state.enemyCar.y - state.currentCarY);
+      if (carDist < 68 && now - state.lastBoxShakeAt > 750) {
+        state.lastBoxShakeAt = now;
+        triggerScreenShake(220, 3.5, now);
+      }
+      if (carDist < 48) {
+        if (domeActive || craft.ramArmor) {
           knockBackAttackersFromDome(state.currentCarX, state.currentCarY);
         } else {
           state.playerHull = Math.max(10, state.playerHull - 1);
@@ -1155,7 +1288,6 @@
       }
     }
 
-    // 2. Rig Truck: holds a single predictable hazard lane down the avenue
     if (state.enemyTruck.x === null) {
       state.enemyTruck.laneIdx = 0;
       state.enemyTruck.x = laneCenterX(0);
@@ -1165,16 +1297,22 @@
       const truckTargetX = laneCenterX(state.enemyTruck.laneIdx);
       state.enemyTruck.x += (truckTargetX - state.enemyTruck.x) * 0.08 + state.enemyTruck.vx;
       state.enemyTruck.y += (turboActive ? 2.4 : 1.45) + state.enemyTruck.vy;
-      state.enemyTruck.vx *= 0.82;
-      state.enemyTruck.vy *= 0.82;
+      state.enemyTruck.vx *= 0.80;
+      state.enemyTruck.vy *= 0.80;
       if (state.enemyTruck.y > height + 40) {
         state.enemyTruck.y = -32;
         const openLanes = [0, 1, 2].filter(function (l) { return l !== state.enemyCar.laneIdx; });
         state.enemyTruck.laneIdx = openLanes[Math.floor(Math.random() * openLanes.length)];
       }
 
-      if (Math.hypot(state.enemyTruck.x - state.currentCarX, state.enemyTruck.y - state.currentCarY) < 52) {
-        if (now < state.domeUntil || craft.ramArmor) {
+      const truckDist = Math.hypot(state.enemyTruck.x - state.currentCarX, state.enemyTruck.y - state.currentCarY);
+      if (truckDist < 72 && now - state.lastBoxShakeAt > 750) {
+        state.lastBoxShakeAt = now;
+        triggerScreenShake(240, 3.8, now);
+        addPopup(state.currentCarX, state.currentCarY - 38, '⚠ BOX-IN PRESSURE!', '#fb923c');
+      }
+      if (truckDist < 52) {
+        if (domeActive || craft.ramArmor) {
           knockBackAttackersFromDome(state.currentCarX, state.currentCarY);
         } else {
           state.playerHull = Math.max(10, state.playerHull - 2);
@@ -1191,7 +1329,6 @@
       }
     }
 
-    // 3. Chapter 1 Green Tank Boss: arrives at Lap 3+ OR after 3 pursuit takedowns
     const shouldSpawnTank = Boolean(
       o.tankBossActive ||
       lap >= CHAPTER1_TANK_BOSS_LAP ||
@@ -1218,28 +1355,27 @@
       }
     }
 
-    // Player Helix Car / Volt Cycle / War-Hemi SUV with golden helix ground glow & nitro flames
     ctx.save();
-    ctx.fillStyle = turboActive ? 'rgba(250, 204, 21, 0.24)' : 'rgba(56, 189, 248, 0.16)';
+    ctx.fillStyle = roarActive ? 'rgba(250, 204, 21, 0.26)' : 'rgba(56, 189, 248, 0.16)';
     ctx.beginPath();
     ctx.ellipse(state.currentCarX, state.currentCarY + 4, craft.w * 0.56, craft.h * 0.52, 0, 0, Math.PI * 2);
     ctx.fill();
-    const flameH = turboActive ? 26 + Math.sin(now * 0.05) * 6 : 12 + Math.sin(now * 0.03) * 3;
-    ctx.fillStyle = turboActive ? '#fde047' : '#38bdf8';
-    ctx.fillRect(state.currentCarX - 11, state.currentCarY + craft.h * 0.44, 5, flameH);
-    ctx.fillRect(state.currentCarX + 6, state.currentCarY + craft.h * 0.44, 5, flameH);
+    const flameH = roarActive ? 30 + Math.sin(now * 0.055) * 7 : 12 + Math.sin(now * 0.03) * 3;
+    ctx.fillStyle = roarActive ? '#fde047' : '#38bdf8';
+    ctx.fillRect(state.currentCarX - 11, state.currentCarY + craft.h * 0.44, 5.5, flameH);
+    ctx.fillRect(state.currentCarX + 5.5, state.currentCarY + craft.h * 0.44, 5.5, flameH);
     ctx.restore();
     drawVehicleSprite(ctx, state.currentCarX, state.currentCarY, craft.w, craft.h, state.sprites[craft.spriteKey] || state.sprites.marcusCarHelix, 'car');
 
     if (now - state.lastPlayerShotAt > 420) {
       state.lastPlayerShotAt = now;
-      const chargeMult = 1 + state.domeAbsorbedHits * 0.35;
+      const chargeMult = 1 + state.domeAbsorbedHits * 0.4;
       state.playerShots.push({
         x: state.currentCarX,
         y: state.currentCarY - craft.h * 0.45,
         vx: 0,
         vy: -7.5,
-        dmg: Math.round(24 * (craft.dmgMult || 1) * chargeMult),
+        dmg: Math.round(26 * (craft.dmgMult || 1) * chargeMult),
         missile: state.domeAbsorbedHits > 0,
         life: 65
       });
@@ -1312,6 +1448,7 @@
     drawKineticDomeOverlay(ctx, state.currentCarX, state.currentCarY, 46, state.domeAbsorbedHits, now);
     updateAndDrawEnemyProjectiles(ctx, width, height, state.currentCarX, state.currentCarY);
     updateAndDrawSparks(ctx);
+    ctx.restore();
   }
 
   function updateWakanTrenchAndCombat(ctx, width, height, now) {
@@ -1331,6 +1468,11 @@
     state.wakanDepthMeters = Math.round(160 + depthRatio * 820);
     const pressureOverload = state.wakanDepthMeters > CONFIG.wakan.safeDepthMeters;
 
+    if (pressureOverload) {
+      const pressureMag = Math.min(6.5, 2.2 + ((state.wakanDepthMeters - CONFIG.wakan.safeDepthMeters) / 220) * 3.5);
+      triggerScreenShake(260, pressureMag, now);
+    }
+
     if (pressureOverload && now - state.lastPressureTickAt > 1600) {
       state.lastPressureTickAt = now;
       const dmg = Math.max(1, Math.round(3 * (craft.pressureResist || 1)));
@@ -1340,6 +1482,9 @@
       state.lastPressureTickAt = now;
       state.wakanHullIntegrity = Math.min(100, state.wakanHullIntegrity + 2);
     }
+
+    ctx.save();
+    applyCanvasShake(ctx, now);
 
     if (state.drillRigs.length === 0) {
       initDrillRigs(width, height);
@@ -1448,6 +1593,7 @@
     drawKineticDomeOverlay(ctx, subX, subY, 44, state.domeAbsorbedHits, now);
     updateAndDrawEnemyProjectiles(ctx, width, height, subX, subY);
     updateAndDrawSparks(ctx);
+    ctx.restore();
   }
 
   function updateAndRender(ctx, opts) {
@@ -1487,7 +1633,7 @@
   preloadCampaignSprites();
 
   window.RFLCampaigns = {
-    version: '3.17',
+    version: '3.19',
     config: CONFIG,
     craftCatalog: CRAFT_CATALOG,
     state,
@@ -1503,7 +1649,16 @@
       state.wakanBossHp = state.wakanBossMaxHp;
       initDrillRigs(360, 260);
     },
-    triggerSuperTurboBoost: function (ms) { state.turboUntil = Math.max(state.turboUntil, Date.now() + (ms || 2200)); },
+    triggerSuperTurboBoost: function (ms) {
+      const now = Date.now();
+      state.turboUntil = Math.max(state.turboUntil, now + (ms || 2400));
+      state.domeRoarUntil = Math.max(state.domeRoarUntil, now + 1100);
+      triggerScreenShake(320, 4.8, now);
+      if (typeof state.currentCarX === 'number' && typeof state.currentCarY === 'number') {
+        addPopup(state.currentCarX, state.currentCarY - 30, '🔥 TURBO ROAR!', '#fde047');
+        addSparks(state.currentCarX, state.currentCarY + 26, '#fb923c', 10);
+      }
+    },
     launchCycleForwardScout: function () { return true; },
     toggleHeroRig: function () { return true; },
     triggerAidAndAssist,
