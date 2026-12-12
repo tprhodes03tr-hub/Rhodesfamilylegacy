@@ -1,12 +1,12 @@
 /**
- * rfl-vanguard-campaigns.js (v3.16 - Clean Marcus Truck Lane Spacing, Visible Pursuer Car, Earlier Tank Boss & Clean Wakan Rig Bars)
+ * rfl-vanguard-campaigns.js (v3.17 - Marcus Prime '313 Woodward Street Visuals, Telegraphed Pursuit AI & Orbs)
  */
 (function () {
   'use strict';
 
-  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '3.16') return;
+  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '3.17') return;
   window.RFLCampaignsLoaded = true;
-  window.RFLCampaignsVersion = '3.16';
+  window.RFLCampaignsVersion = '3.17';
 
   const REPO_PAGES_BASE = 'https://tprhodes03tr-hub.github.io/Rhodesfamilylegacy/';
   const CYCLE_UNLOCK_KEY = 'rfl_313_cycle_unlock_v1';
@@ -126,7 +126,11 @@
     perspective: 'top-down',
     detroitLap: 1,
     detroitLaneIdx: 1,
+    prevDetroitLaneIdx: 1,
     pursuitKills: 0,
+    roadScrollY: 0,
+    marcusOrbs: [],
+    lastOrbSpawnAt: 0,
     lastSteerStepAt: 0,
     campaignPoints: savedProg.pts,
     cycleUnlocked: savedProg.unlocked,
@@ -139,7 +143,21 @@
     playerHull: 100,
     currentCarX: null,
     currentCarY: null,
-    enemyCar: { x: null, y: null, vx: 0, vy: 0, hp: 90, maxHp: 90, respawnAt: 0, lastShotAt: 0 },
+    // Telegraphed Syndicate Pursuer AI ('stalk' -> 'telegraph' -> 'intercept')
+    enemyCar: {
+      x: null,
+      y: null,
+      vx: 0,
+      vy: 0,
+      laneIdx: 2,
+      targetLaneIdx: 2,
+      aiMode: 'stalk',
+      modeUntil: 0,
+      hp: 90,
+      maxHp: 90,
+      respawnAt: 0,
+      lastShotAt: 0
+    },
     enemyTruck: { x: null, y: null, vx: 0, vy: 0, laneIdx: 0, nextLaneShiftAt: 0, hp: 140, maxHp: 140, respawnAt: 0, lastShotAt: 0 },
     enemyTank: { x: null, y: null, hp: 240, maxHp: 240, active: false, defeated: false, lastShotAt: 0 },
     lastPlayerShotAt: 0,
@@ -354,6 +372,93 @@
     ctx.restore();
   }
 
+  // Enhanced Woodward Avenue Cyber-Asphalt, Curb Rails & Outer Detroit Silhouettes
+  function drawWoodwardAvenueStreet(ctx, width, height, roadLeft, roadRight, laneCount, turboActive, now) {
+    const speed = turboActive ? 11.5 : 5.2;
+    state.roadScrollY = (state.roadScrollY + speed) % 80;
+
+    ctx.save();
+
+    // Outer Detroit corridor shoulder (outside road rails only)
+    ctx.fillStyle = '#070b14';
+    ctx.fillRect(0, 0, roadLeft, height);
+    ctx.fillRect(roadRight, 0, width - roadRight, height);
+
+    // Subtle passing Detroit building blocks & amber/cyan streetlamps along outer margins
+    const blockStep = 80;
+    for (let y = -blockStep + state.roadScrollY; y < height + blockStep; y += blockStep) {
+      if (roadLeft > 18) {
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+        ctx.fillRect(4, y + 6, roadLeft - 10, 54);
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.22)';
+        ctx.fillRect(8, y + 14, Math.max(4, roadLeft - 20), 4);
+        ctx.fillStyle = '#fbbf24';
+        ctx.beginPath();
+        ctx.arc(roadLeft - 4, y + 8, 2.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      if (width - roadRight > 18) {
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+        ctx.fillRect(roadRight + 6, y + 22, width - roadRight - 10, 54);
+        ctx.fillStyle = 'rgba(251, 191, 36, 0.22)';
+        ctx.fillRect(roadRight + 10, y + 30, Math.max(4, width - roadRight - 20), 4);
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath();
+        ctx.arc(roadRight + 4, y + 24, 2.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // Main Woodward Avenue asphalt surface
+    const roadW = roadRight - roadLeft;
+    const grad = ctx.createLinearGradient(roadLeft, 0, roadRight, 0);
+    grad.addColorStop(0, '#0f172a');
+    grad.addColorStop(0.5, '#162033');
+    grad.addColorStop(1, '#0f172a');
+    ctx.fillStyle = grad;
+    ctx.fillRect(roadLeft, 0, roadW, height);
+
+    // Subtle asphalt speed-grain lines
+    ctx.strokeStyle = turboActive ? 'rgba(56, 189, 248, 0.14)' : 'rgba(148, 163, 184, 0.08)';
+    ctx.lineWidth = 1;
+    for (let g = 1; g <= 4; g++) {
+      const gx = roadLeft + (roadW * g) / 5;
+      for (let gy = -40 + (state.roadScrollY * 1.5) % 40; gy < height; gy += 40) {
+        ctx.beginPath();
+        ctx.moveTo(gx, gy);
+        ctx.lineTo(gx, gy + (turboActive ? 22 : 12));
+        ctx.stroke();
+      }
+    }
+
+    // Lane dividers
+    ctx.strokeStyle = turboActive ? 'rgba(56, 189, 248, 0.65)' : 'rgba(148, 163, 184, 0.42)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([22, 22]);
+    ctx.lineDashOffset = -state.roadScrollY;
+    for (let l = 1; l < laneCount; l++) {
+      const lx = roadLeft + (roadW / laneCount) * l;
+      ctx.beginPath();
+      ctx.moveTo(lx, 0);
+      ctx.lineTo(lx, height);
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+
+    // Glowing Woodward curb rails
+    const pulse = 0.78 + Math.sin(now * 0.01) * 0.18;
+    ctx.strokeStyle = turboActive ? 'rgba(250, 204, 21, ' + pulse + ')' : 'rgba(56, 189, 248, ' + pulse + ')';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(roadLeft, 0);
+    ctx.lineTo(roadLeft, height);
+    ctx.moveTo(roadRight, 0);
+    ctx.lineTo(roadRight, height);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
   function drawTrinitySolarHelixBeam(ctx, x, yBottom, yTop, now) {
     const steps = 28;
     const amp = 13 + Math.sin(now * 0.03) * 2.5;
@@ -489,7 +594,9 @@
         const ang = Math.atan2(dy || 1, dx || 1);
         state.enemyCar.vx += Math.cos(ang) * 4.5;
         state.enemyCar.vy += Math.sin(ang) * 4.5;
-        state.enemyCar.hp = Math.max(0, state.enemyCar.hp - 18);
+        state.enemyCar.hp = Math.max(0, state.enemyCar.hp - 24);
+        state.enemyCar.aiMode = 'stalk';
+        state.enemyCar.modeUntil = Date.now() + 2200;
         addPopup(state.enemyCar.x, state.enemyCar.y - 20, 'DOME KNOCKBACK!', '#38bdf8');
       }
     }
@@ -501,7 +608,7 @@
         const ang2 = Math.atan2(dy2 || -1, dx2 || 1);
         state.enemyTruck.vx += Math.cos(ang2) * 3.5;
         state.enemyTruck.vy += Math.sin(ang2) * 3.5;
-        state.enemyTruck.hp = Math.max(0, state.enemyTruck.hp - 22);
+        state.enemyTruck.hp = Math.max(0, state.enemyTruck.hp - 26);
         addPopup(state.enemyTruck.x, state.enemyTruck.y - 20, 'DOME PUSH!', '#fde047');
       }
     }
@@ -908,34 +1015,127 @@
     const craft = getActiveCraftSpec('detroit');
     const lap = typeof o.lap === 'number' ? o.lap : state.detroitLap;
     state.detroitLap = lap;
+    const turboActive = now < state.turboUntil;
 
     const laneCount = 3;
-    const margin = Math.max(42, Math.floor(width * 0.16));
-    const usableW = Math.max(140, width - margin * 2);
-    const laneX = function (idx) { return margin + (usableW / (laneCount - 1)) * idx; };
-    const playerLane = Math.max(0, Math.min(laneCount - 1, state.detroitLaneIdx));
-    const targetX = laneX(playerLane);
+    const roadLeft = Math.max(26, Math.floor(width * 0.11));
+    const roadRight = width - roadLeft;
+    const roadW = Math.max(160, roadRight - roadLeft);
+    const laneCenterX = function (idx) {
+      const clamped = Math.max(0, Math.min(laneCount - 1, idx));
+      return roadLeft + (roadW / laneCount) * (clamped + 0.5);
+    };
 
+    // Draw Woodward Avenue street, curbs, and outer Detroit corridor
+    drawWoodwardAvenueStreet(ctx, width, height, roadLeft, roadRight, laneCount, turboActive, now);
+
+    const playerLane = Math.max(0, Math.min(laneCount - 1, state.detroitLaneIdx));
+    const targetX = laneCenterX(playerLane);
     if (state.currentCarX === null) state.currentCarX = targetX;
+    if (playerLane !== state.prevDetroitLaneIdx) {
+      addSparks(state.currentCarX, (state.currentCarY || height * 0.64) + 34, '#38bdf8', 5);
+      state.prevDetroitLaneIdx = playerLane;
+    }
     state.currentCarX += (targetX - state.currentCarX) * 0.34;
-    const anchorY = Math.max(108, Math.min(height - 76, height * 0.62));
+    const anchorY = Math.max(108, Math.min(height - 72, height * 0.64));
     state.currentCarY = anchorY;
 
-    // 1. Pursuit Syndicate Car: flanks in a distinct lane away from player and rig truck
-    const carLane = playerLane === 0 ? 2 : (playerLane === 2 ? 0 : 2);
-    const carDesiredX = laneX(carLane);
-    const carDesiredY = Math.min(height - 54, anchorY + 12);
+    // Collectible Marcus Prime Orbs along Woodward lanes
+    if (now - state.lastOrbSpawnAt > 1750 && state.marcusOrbs.length < 4) {
+      state.lastOrbSpawnAt = now;
+      const orbLane = Math.floor(Math.random() * laneCount);
+      state.marcusOrbs.push({
+        x: laneCenterX(orbLane),
+        y: 18,
+        r: 8,
+        pulse: Math.random() * 6
+      });
+    }
+    for (let ob = state.marcusOrbs.length - 1; ob >= 0; ob--) {
+      const orb = state.marcusOrbs[ob];
+      orb.y += turboActive ? 7.8 : 4.2;
+      if (Math.hypot(orb.x - state.currentCarX, orb.y - state.currentCarY) < 42) {
+        state.campaignPoints += 100;
+        saveProgress(state.campaignPoints, state.cycleUnlocked, state.craftUpgrades);
+        addPopup(orb.x, orb.y - 12, '+100 PRIME ORB', '#fde047');
+        addSparks(orb.x, orb.y, '#fde047', 6);
+        state.marcusOrbs.splice(ob, 1);
+        continue;
+      }
+      if (orb.y > height + 16) {
+        state.marcusOrbs.splice(ob, 1);
+        continue;
+      }
+      ctx.save();
+      const glow = 1 + Math.sin(now * 0.012 + orb.pulse) * 0.18;
+      ctx.fillStyle = 'rgba(250, 204, 21, 0.28)';
+      ctx.beginPath();
+      ctx.arc(orb.x, orb.y, orb.r * 1.65 * glow, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.arc(orb.x, orb.y, orb.r * 0.85, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 1. Telegraphed Syndicate Pursuer Car AI:
+    // 'stalk' (paces cleanly in a lane) -> 'telegraph' (flashes hazard chevrons) -> 'intercept' (commits to lane run)
     if (state.enemyCar.x === null) {
-      state.enemyCar.x = laneX(2);
-      state.enemyCar.y = Math.min(height - 56, anchorY + 14);
+      state.enemyCar.laneIdx = 2;
+      state.enemyCar.targetLaneIdx = 2;
+      state.enemyCar.x = laneCenterX(2);
+      state.enemyCar.y = Math.min(height - 54, anchorY + 18);
+      state.enemyCar.modeUntil = now + 2400;
     }
     if (now >= state.enemyCar.respawnAt) {
-      state.enemyCar.x += (carDesiredX - state.enemyCar.x) * 0.06 + state.enemyCar.vx;
-      state.enemyCar.y += (carDesiredY - state.enemyCar.y) * 0.06 + state.enemyCar.vy;
+      if (now >= state.enemyCar.modeUntil) {
+        if (state.enemyCar.aiMode === 'stalk') {
+          state.enemyCar.aiMode = 'telegraph';
+          state.enemyCar.targetLaneIdx = playerLane;
+          state.enemyCar.modeUntil = now + 900;
+        } else if (state.enemyCar.aiMode === 'telegraph') {
+          state.enemyCar.aiMode = 'intercept';
+          state.enemyCar.laneIdx = state.enemyCar.targetLaneIdx;
+          state.enemyCar.modeUntil = now + 1800;
+        } else {
+          state.enemyCar.aiMode = 'stalk';
+          const retreatLanes = [0, 1, 2].filter(function (l) { return l !== playerLane && l !== state.enemyTruck.laneIdx; });
+          state.enemyCar.laneIdx = retreatLanes.length > 0 ? retreatLanes[0] : ((playerLane + 1) % laneCount);
+          state.enemyCar.targetLaneIdx = state.enemyCar.laneIdx;
+          state.enemyCar.modeUntil = now + 2400;
+        }
+      }
+
+      const carTargetX = laneCenterX(state.enemyCar.laneIdx);
+      const carTargetY = state.enemyCar.aiMode === 'intercept'
+        ? Math.max(76, anchorY - 36)
+        : Math.min(height - 52, anchorY + 22);
+
+      state.enemyCar.x += (carTargetX - state.enemyCar.x) * 0.085 + state.enemyCar.vx;
+      state.enemyCar.y += (carTargetY - state.enemyCar.y) * 0.065 + state.enemyCar.vy;
       state.enemyCar.vx *= 0.82;
       state.enemyCar.vy *= 0.82;
-      state.enemyCar.x = Math.max(margin, Math.min(width - margin, state.enemyCar.x));
+      state.enemyCar.x = Math.max(roadLeft + 24, Math.min(roadRight - 24, state.enemyCar.x));
       state.enemyCar.y = Math.max(60, Math.min(height - 42, state.enemyCar.y));
+
+      // Draw lane-shift telegraph warning before Pursuer cuts into player's lane
+      if (state.enemyCar.aiMode === 'telegraph') {
+        const warnX = laneCenterX(state.enemyCar.targetLaneIdx);
+        ctx.save();
+        ctx.strokeStyle = 'rgba(248, 113, 113, 0.85)';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 6]);
+        ctx.strokeRect(warnX - 24, anchorY - 58, 48, 96);
+        ctx.font = '800 7.5px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#fca5a5';
+        ctx.fillText('LANE CUT!', warnX, anchorY - 63);
+        ctx.restore();
+      }
 
       if (Math.hypot(state.enemyCar.x - state.currentCarX, state.enemyCar.y - state.currentCarY) < 48) {
         if (now < state.domeUntil || craft.ramArmor) {
@@ -949,33 +1149,28 @@
       drawVehicleSprite(ctx, state.enemyCar.x, state.enemyCar.y, CONFIG.detroit.enemyCarW, CONFIG.detroit.enemyCarH, state.sprites.ouroborosCar, 'car');
       drawBossHealthBar(ctx, state.enemyCar.x, state.enemyCar.y - CONFIG.detroit.enemyCarH * 0.5 - 8, 54, state.enemyCar.hp, state.enemyCar.maxHp, 'PURSUER', '#f97316');
 
-      if (now - state.enemyCar.lastShotAt > 1550) {
+      if (now - state.enemyCar.lastShotAt > 1650) {
         state.enemyCar.lastShotAt = now;
         emitEnemyProjectile(state.enemyCar.x, state.enemyCar.y - 26, state.currentCarX, state.currentCarY, '#fb923c', 7);
       }
     }
 
-    // 2. Rig Truck: cruises down-road in a non-overlapping lane so switching lanes gives clear shooting room
-    if (now >= state.enemyTruck.nextLaneShiftAt) {
-      const otherLanes = [0, 1, 2].filter(function (l) { return l !== playerLane && l !== carLane; });
-      state.enemyTruck.laneIdx = otherLanes.length > 0 ? otherLanes[0] : ((playerLane + 1) % laneCount);
-      state.enemyTruck.nextLaneShiftAt = now + 3800;
-    }
-    const truckLaneX = laneX(state.enemyTruck.laneIdx);
+    // 2. Rig Truck: holds a single predictable hazard lane down the avenue
     if (state.enemyTruck.x === null) {
-      state.enemyTruck.x = laneX(0);
+      state.enemyTruck.laneIdx = 0;
+      state.enemyTruck.x = laneCenterX(0);
       state.enemyTruck.y = 58;
     }
     if (now >= state.enemyTruck.respawnAt) {
-      state.enemyTruck.x += (truckLaneX - state.enemyTruck.x) * 0.045 + state.enemyTruck.vx;
-      state.enemyTruck.y += 1.25 + state.enemyTruck.vy;
+      const truckTargetX = laneCenterX(state.enemyTruck.laneIdx);
+      state.enemyTruck.x += (truckTargetX - state.enemyTruck.x) * 0.08 + state.enemyTruck.vx;
+      state.enemyTruck.y += (turboActive ? 2.4 : 1.45) + state.enemyTruck.vy;
       state.enemyTruck.vx *= 0.82;
       state.enemyTruck.vy *= 0.82;
-      if (state.enemyTruck.y > height - 48) {
-        state.enemyTruck.y = 54;
-        const nextLanes = [0, 1, 2].filter(function (l) { return l !== playerLane; });
-        state.enemyTruck.laneIdx = nextLanes[Math.floor(Math.random() * nextLanes.length)];
-        state.enemyTruck.nextLaneShiftAt = now + 3600;
+      if (state.enemyTruck.y > height + 40) {
+        state.enemyTruck.y = -32;
+        const openLanes = [0, 1, 2].filter(function (l) { return l !== state.enemyCar.laneIdx; });
+        state.enemyTruck.laneIdx = openLanes[Math.floor(Math.random() * openLanes.length)];
       }
 
       if (Math.hypot(state.enemyTruck.x - state.currentCarX, state.enemyTruck.y - state.currentCarY) < 52) {
@@ -990,13 +1185,13 @@
       drawVehicleSprite(ctx, state.enemyTruck.x, state.enemyTruck.y, CONFIG.detroit.enemyTruckW, CONFIG.detroit.enemyTruckH, state.sprites.ouroborosTruck, 'truck');
       drawBossHealthBar(ctx, state.enemyTruck.x, state.enemyTruck.y - CONFIG.detroit.enemyTruckH * 0.5 - 8, 60, state.enemyTruck.hp, state.enemyTruck.maxHp, 'RIG TRUCK', '#ef4444');
 
-      if (now - state.enemyTruck.lastShotAt > 1800) {
+      if (now - state.enemyTruck.lastShotAt > 1900) {
         state.enemyTruck.lastShotAt = now;
         emitEnemyProjectile(state.enemyTruck.x, state.enemyTruck.y + 32, state.currentCarX, state.currentCarY, '#ef4444', 9);
       }
     }
 
-    // 3. Chapter 1 Green Tank Boss: triggers at Lap 3+ OR after 3 pursuit takedowns
+    // 3. Chapter 1 Green Tank Boss: arrives at Lap 3+ OR after 3 pursuit takedowns
     const shouldSpawnTank = Boolean(
       o.tankBossActive ||
       lap >= CHAPTER1_TANK_BOSS_LAP ||
@@ -1008,11 +1203,11 @@
         state.enemyTank.active = true;
         state.enemyTank.hp = state.enemyTank.maxHp;
         loadSprite('ouroborosTank', UPLOADED_DETROIT_FILES.arboralTank, 'ouroboros-tank-front.png');
-        addPopup(laneX(1), 54, '⚠ CHAPTER 1 BOSS: OUROBOROS TANK!', '#4ade80');
+        addPopup(laneCenterX(1), 54, '⚠ CHAPTER 1 BOSS: OUROBOROS TANK!', '#4ade80');
       }
-      if (state.enemyTank.x === null) state.enemyTank.x = laneX(1);
+      if (state.enemyTank.x === null) state.enemyTank.x = laneCenterX(1);
       if (state.enemyTank.y === null) state.enemyTank.y = 76;
-      state.enemyTank.x += (laneX(1) - state.enemyTank.x) * 0.06;
+      state.enemyTank.x += (laneCenterX(1) - state.enemyTank.x) * 0.06;
       state.enemyTank.y = Math.min(Math.max(78, Math.round(height * 0.24)), state.enemyTank.y + 1.8);
       drawVehicleSprite(ctx, state.enemyTank.x, state.enemyTank.y, CONFIG.detroit.enemyTankW, CONFIG.detroit.enemyTankH, state.sprites.ouroborosTank, 'tank');
       drawBossHealthBar(ctx, state.enemyTank.x, state.enemyTank.y - CONFIG.detroit.enemyTankH * 0.5 - 10, 82, state.enemyTank.hp, state.enemyTank.maxHp, 'TANK BOSS', '#4ade80');
@@ -1023,6 +1218,19 @@
       }
     }
 
+    // Player Helix Car / Volt Cycle / War-Hemi SUV with golden helix ground glow & nitro flames
+    ctx.save();
+    ctx.fillStyle = turboActive ? 'rgba(250, 204, 21, 0.24)' : 'rgba(56, 189, 248, 0.16)';
+    ctx.beginPath();
+    ctx.ellipse(state.currentCarX, state.currentCarY + 4, craft.w * 0.56, craft.h * 0.52, 0, 0, Math.PI * 2);
+    ctx.fill();
+    const flameH = turboActive ? 26 + Math.sin(now * 0.05) * 6 : 12 + Math.sin(now * 0.03) * 3;
+    ctx.fillStyle = turboActive ? '#fde047' : '#38bdf8';
+    ctx.fillRect(state.currentCarX - 11, state.currentCarY + craft.h * 0.44, 5, flameH);
+    ctx.fillRect(state.currentCarX + 6, state.currentCarY + craft.h * 0.44, 5, flameH);
+    ctx.restore();
+    drawVehicleSprite(ctx, state.currentCarX, state.currentCarY, craft.w, craft.h, state.sprites[craft.spriteKey] || state.sprites.marcusCarHelix, 'car');
+
     if (now - state.lastPlayerShotAt > 420) {
       state.lastPlayerShotAt = now;
       const chargeMult = 1 + state.domeAbsorbedHits * 0.35;
@@ -1030,7 +1238,7 @@
         x: state.currentCarX,
         y: state.currentCarY - craft.h * 0.45,
         vx: 0,
-        vy: -7.2,
+        vy: -7.5,
         dmg: Math.round(24 * (craft.dmgMult || 1) * chargeMult),
         missile: state.domeAbsorbedHits > 0,
         life: 65
@@ -1051,6 +1259,7 @@
         if (state.enemyCar.hp <= 0) {
           state.enemyCar.hp = state.enemyCar.maxHp;
           state.enemyCar.respawnAt = now + 3200;
+          state.enemyCar.aiMode = 'stalk';
           state.pursuitKills += 1;
           state.campaignPoints += 250;
           saveProgress(state.campaignPoints, state.cycleUnlocked, state.craftUpgrades);
@@ -1064,7 +1273,7 @@
         if (state.enemyTruck.hp <= 0) {
           state.enemyTruck.hp = state.enemyTruck.maxHp;
           state.enemyTruck.respawnAt = now + 3800;
-          state.enemyTruck.y = 54;
+          state.enemyTruck.y = -32;
           state.pursuitKills += 1;
           state.campaignPoints += 400;
           saveProgress(state.campaignPoints, state.cycleUnlocked, state.craftUpgrades);
@@ -1097,7 +1306,7 @@
     }
 
     if (now < state.assistUntil) {
-      drawVehicleSprite(ctx, Math.min(width - 36, state.currentCarX + 58), anchorY - 12, 48, 56, state.sprites.zokitoAssist);
+      drawVehicleSprite(ctx, Math.min(roadRight - 22, state.currentCarX + 54), anchorY - 12, 48, 56, state.sprites.zokitoAssist);
     }
 
     drawKineticDomeOverlay(ctx, state.currentCarX, state.currentCarY, 46, state.domeAbsorbedHits, now);
@@ -1278,7 +1487,7 @@
   preloadCampaignSprites();
 
   window.RFLCampaigns = {
-    version: '3.16',
+    version: '3.17',
     config: CONFIG,
     craftCatalog: CRAFT_CATALOG,
     state,
