@@ -1,22 +1,23 @@
 /**
- * rfl-vanguard-campaigns.js (v3.06 - Clean Street + Main-Ship Trinity Beam + Timed Surge)
+ * rfl-vanguard-campaigns.js (v3.07 - Full Enemy/Boss Sprites + Single Beam + Wakan Solo/Assist)
  */
 (function () {
   'use strict';
 
-  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '3.06') return;
+  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '3.07') return;
   window.RFLCampaignsLoaded = true;
-  window.RFLCampaignsVersion = '3.06';
+  window.RFLCampaignsVersion = '3.07';
 
   const REPO_PAGES_BASE = 'https://tprhodes03tr-hub.github.io/Rhodesfamilylegacy/';
   const CYCLE_UNLOCK_KEY = 'rfl_313_cycle_unlock_v1';
   const CYCLE_POINTS_KEY = 'rfl_313_campaign_pts_v1';
   const MERIT_UPGRADES_KEY = 'rfl_merit_craft_upgrades_v1';
+  const BEAM_DRAIN_PER_TICK = 4.5;
 
   const UPLOADED_DETROIT_FILES = {
-    pursuitCar: 'Screenshot_20261210_125859_Chrome.png',
-    pursuitTruck: 'Screenshot_20261209_224635_Chrome.png',
-    arboralTank: '1796936787369.png',
+    pursuitCar: 'ouroboros-car-rear.png',
+    pursuitTruck: 'ouroboros-truck-front.png',
+    arboralTank: 'ouroboros-tank-front.png',
     warHemiSlot: '1796960817572.png'
   };
 
@@ -27,7 +28,7 @@
   };
 
   const UPLOADED_FLEET_FILES = {
-    chronolockShip: 'Screenshot_20261209_145148_Google(3)(1).png',
+    chronolockShip: 'chronolock-ship-down.png',
     dreadHarmonicShip: 'Screenshot_20261209_145148_Google(2)(1).png',
     tier2ShipSlot: 'vanguard-starship-tier2-helix.png'
   };
@@ -109,6 +110,10 @@
     wakanSubTargetY: null,
     wakanFlares: 3,
     domeUntil: 0,
+    bossHp: 100,
+    bossMaxHp: 100,
+    bossPower: 100,
+    lastDrainAt: 0,
     beams: [],
     popups: [],
     sparks: [],
@@ -131,7 +136,13 @@
     const prefix = (window.RFLBridge && typeof window.RFLBridge.getRootPrefix === 'function')
       ? window.RFLBridge.getRootPrefix()
       : './';
-    return Array.from(new Set([prefix + fileName, './' + fileName, '../' + fileName, REPO_PAGES_BASE + fileName]));
+    return Array.from(new Set([
+      prefix + fileName,
+      prefix + 'assets/' + fileName,
+      './' + fileName,
+      '../' + fileName,
+      REPO_PAGES_BASE + fileName
+    ]));
   }
 
   function loadSprite(key, primaryFile, fallbackFile) {
@@ -139,7 +150,6 @@
     const candidates = getSpriteCandidates(primaryFile);
     if (fallbackFile) candidates.push.apply(candidates, getSpriteCandidates(fallbackFile));
     const img = new Image();
-    img.crossOrigin = 'anonymous';
     let idx = 0;
     img.onload = function () { img._rflReady = true; };
     img.onerror = function () {
@@ -156,11 +166,21 @@
     loadSprite('marcusCarHelix', 'marcus-prime-313-helix.png', UPLOADED_DETROIT_FILES.warHemiSlot);
     loadSprite('marcusCycleHelix', 'marcus-prime-313-cycle-helix.png', '25749.png');
     loadSprite('marcusHemiHelix', UPLOADED_DETROIT_FILES.warHemiSlot, 'marcus-prime-313-helix.png');
-    loadSprite('zokitoAssist', 'zokito-star-interceptor-helix.png');
-    loadSprite('wakanSub', 'wakan-sub-side-helix.png');
+    loadSprite('zokitoAssist', 'zokito-star-interceptor-helix.png', '25776.jpg');
+
+    loadSprite('ouroborosCar', UPLOADED_DETROIT_FILES.pursuitCar, 'ouroboros-car-front.png');
+    loadSprite('ouroborosTruck', UPLOADED_DETROIT_FILES.pursuitTruck, 'ouroboros-truck-front.png');
+    loadSprite('ouroborosTank', UPLOADED_DETROIT_FILES.arboralTank, '27285.jpg');
+
+    loadSprite('wakanSub', 'wakan-sub-side-helix.png', '25771.png');
     loadSprite('wakanSubTier2', UPLOADED_WAKAN_FILES.tier2SubSlot, 'wakan-sub-side-helix.png');
-    loadSprite('vanguardStarship', 'vanguard-starship-top-helix.png');
+    loadSprite('wakanChronolockSub', UPLOADED_WAKAN_FILES.chronolockSub, 'chronolock-ship-side.png');
+    loadSprite('wakanDreadSub', UPLOADED_WAKAN_FILES.dreadHarmonicSub, 'chronolock-ship-down.png');
+
+    loadSprite('vanguardStarship', 'vanguard-starship-top-helix.png', '1796360523044.png');
     loadSprite('vanguardStarshipTier2', UPLOADED_FLEET_FILES.tier2ShipSlot, 'vanguard-starship-top-helix.png');
+    loadSprite('chronolockShip', UPLOADED_FLEET_FILES.chronolockShip, 'Screenshot_20261209_145148_Google(3)(1).png');
+    loadSprite('dreadHarmonicShip', UPLOADED_FLEET_FILES.dreadHarmonicShip, 'Screenshot_20261209_145148_Google(2)(1).png');
   }
 
   function isSpriteReady(spr) {
@@ -182,12 +202,13 @@
   }
 
   function drawVehicleSprite(ctx, x, y, w, h, spr) {
-    if (!isSpriteReady(spr)) return;
+    if (!isSpriteReady(spr)) return false;
     ctx.save();
     ctx.translate(x, y);
     ctx.imageSmoothingEnabled = true;
     ctx.drawImage(spr, -w * 0.5, -h * 0.5, w, h);
     ctx.restore();
+    return true;
   }
 
   function drawTrinitySolarHelixBeam(ctx, x, yBottom, yTop, now) {
@@ -238,6 +259,49 @@
     ctx.restore();
   }
 
+  function drainBossAndEnemiesAlongBeam(beamX, width) {
+    const now = Date.now();
+    if (now - state.lastDrainAt < 120) return;
+    state.lastDrainAt = now;
+
+    const w = width || 360;
+    const tol = Math.max(30, w * 0.14);
+
+    state.bossHp = Math.max(0, state.bossHp - BEAM_DRAIN_PER_TICK);
+    state.bossPower = Math.max(0, state.bossPower - BEAM_DRAIN_PER_TICK);
+    if (state.bossHp <= 0) {
+      state.bossHp = state.bossMaxHp;
+      state.bossPower = 100;
+      state.campaignPoints += 500;
+      saveProgress(state.campaignPoints, state.cycleUnlocked, state.craftUpgrades);
+      addPopup(beamX, 42, '⚡ CHRONO-LOCK POWER DRAINED!', '#4ade80');
+    }
+
+    const bosses = [window.activeBoss, window.chronoLockBoss, window.fleetBoss];
+    for (let i = 0; i < bosses.length; i++) {
+      const b = bosses[i];
+      if (!b) continue;
+      const bx = typeof b.x === 'number' ? (b.x > 0 && b.x <= 1 ? b.x * w : b.x) : beamX;
+      if (Math.abs(bx - beamX) <= tol) {
+        if (typeof b.hp === 'number') b.hp = Math.max(0, b.hp - BEAM_DRAIN_PER_TICK);
+        if (typeof b.power === 'number') b.power = Math.max(0, b.power - BEAM_DRAIN_PER_TICK);
+      }
+    }
+
+    const enemies = Array.isArray(window.enemies) ? window.enemies : (Array.isArray(window.fleetEnemies) ? window.fleetEnemies : null);
+    if (enemies) {
+      for (let j = 0; j < enemies.length; j++) {
+        const en = enemies[j];
+        if (!en) continue;
+        const ex = typeof en.x === 'number' ? (en.x > 0 && en.x <= 1 ? en.x * w : en.x) : 0;
+        if (Math.abs(ex - beamX) <= tol) {
+          if (typeof en.hp === 'number') en.hp = Math.max(0, en.hp - BEAM_DRAIN_PER_TICK);
+          else en.destroyed = true;
+        }
+      }
+    }
+  }
+
   function triggerWomenTrinitySurge(durationMs) {
     if (isHubOrDossierPage()) return;
     const now = Date.now();
@@ -245,7 +309,6 @@
     state.activeSector = 'fleet';
     state.fleetTrinitySurge = true;
     state.trinityBeamUntil = now + dur;
-    state.assistUntil = now + dur;
     state.domeUntil = now + dur;
     addPopup(state.currentCarX || 180, (state.currentCarY || 180) - 28, '✦ TRINITY SURGE BEAM!', '#fde047');
   }
@@ -273,6 +336,11 @@
   }
 
   function resolveMainFleetOrigin(shipPositions, w, h, shipH) {
+    if (typeof optsBeamX === 'number' && !isNaN(optsBeamX)) {
+      const bx = Math.max(36, Math.min(w - 36, optsBeamX));
+      const by = Math.max(h * 0.50, Math.min(h - shipH * 0.5 - 26, h * 0.62));
+      return { x: bx, y: by };
+    }
     if (Array.isArray(shipPositions) && shipPositions.length > 0) {
       const valid = shipPositions.filter(function (p) { return p && typeof p.x === 'number'; });
       if (valid.length > 0) {
@@ -290,6 +358,8 @@
     return { x: mx, y: my };
   }
 
+  let optsBeamX = null;
+
   function renderUnitedBloodlineBeam(ctx, shipPositions, width, height, now, opts) {
     if (isHubOrDossierPage()) return;
     const ts = now || Date.now();
@@ -297,6 +367,7 @@
     const h = height || (ctx.canvas && ctx.canvas.height) || 300;
     const craft = getActiveCraftSpec('fleet');
     const shipH = craft.h || CONFIG.fleet.playerShipH;
+    optsBeamX = opts && typeof opts.beamOriginX === 'number' ? opts.beamOriginX : null;
     const origin = resolveMainFleetOrigin(shipPositions, w, h, shipH);
     state.currentCarX = origin.x;
     state.currentCarY = origin.y;
@@ -309,16 +380,16 @@
     const surgeActive = Boolean(beamStillActive && (state.fleetTrinitySurge || (opts && opts.trinitySurgeActive)));
 
     ctx.save();
-    if (surgeActive && ts < state.assistUntil) {
-      const portX = Math.max(28, origin.x - Math.max(58, w * 0.18));
-      const stbdX = Math.min(w - 28, origin.x + Math.max(58, w * 0.18));
-      const wingY = Math.min(h - 96, origin.y + 2);
-      drawVehicleSprite(ctx, portX, wingY, CONFIG.fleet.wingShipW, CONFIG.fleet.wingShipH, state.sprites.vanguardStarship, false);
-      drawVehicleSprite(ctx, stbdX, wingY, CONFIG.fleet.wingShipW, CONFIG.fleet.wingShipH, state.sprites.vanguardStarship, false);
-    }
 
-    // Draw the Trinity Solar Helix beam anchored directly to the main ship
+    // Draw Chrono-Lock & Dread Harmonic enemy ships in space
+    const bossX = Math.round(w * 0.68);
+    const bossY = Math.max(44, Math.round(h * 0.24));
+    drawVehicleSprite(ctx, bossX, bossY, 54, 54, state.sprites.chronolockShip);
+    drawVehicleSprite(ctx, Math.round(w * 0.28), Math.max(42, Math.round(h * 0.20)), 44, 44, state.sprites.dreadHarmonicShip);
+
+    // Draw single centered Trinity Solar Helix beam anchored directly to the main ship and drain boss power
     if (surgeActive) {
+      drainBossAndEnemiesAlongBeam(origin.x, w);
       drawTrinitySolarHelixBeam(ctx, origin.x, Math.max(48, origin.y - shipH * 0.45), 14, ts);
     }
 
@@ -362,15 +433,24 @@
     state.activeSector = sec;
 
     if (sec === 'detroit') {
-      // Do not draw a duplicate street car over Marcus Prime's street; only show Zokito assist when explicitly active
       const laneCount = 3;
       const margin = Math.max(34, Math.floor(width * 0.14));
       const usableW = Math.max(140, width - margin * 2);
-      const targetX = margin + (usableW / (laneCount - 1)) * Math.max(0, Math.min(laneCount - 1, state.detroitLaneIdx));
+      const laneX = function (idx) { return margin + (usableW / (laneCount - 1)) * idx; };
+      const targetX = laneX(Math.max(0, Math.min(laneCount - 1, state.detroitLaneIdx)));
       if (state.currentCarX === null) state.currentCarX = targetX;
       state.currentCarX += (targetX - state.currentCarX) * 0.34;
       const anchorY = Math.max(88, Math.min(height - 64, height * 0.56));
       state.currentCarY = anchorY;
+
+      // Draw Ouroboros car, truck & tank sprites
+      const scrollY = ((now * 0.08) % (height + 80)) - 20;
+      drawVehicleSprite(ctx, laneX(0), scrollY, 34, 48, state.sprites.ouroborosCar);
+      drawVehicleSprite(ctx, laneX(2), ((scrollY + 95) % (height + 80)) - 20, 44, 62, state.sprites.ouroborosTruck);
+      if (o.tankBossActive) {
+        drawVehicleSprite(ctx, laneX(1), Math.max(54, Math.round(height * 0.24)), 58, 76, state.sprites.ouroborosTank);
+      }
+
       if (now < state.assistUntil) {
         drawVehicleSprite(ctx, Math.min(width - 36, state.currentCarX + 54), anchorY - 12, 46, 52, state.sprites.zokitoAssist);
       }
@@ -384,7 +464,16 @@
       const subY = prevY + (state.wakanSubTargetY - prevY) * 0.28;
       state.currentCarX = subX;
       state.currentCarY = subY;
+
+      // 1 main Wakan sub + at most 1 assist sub when triggered
       drawVehicleSprite(ctx, subX, subY, subW, subH, state.sprites[craft.spriteKey] || state.sprites.wakanSub);
+      if (now < state.assistUntil) {
+        drawVehicleSprite(ctx, Math.max(38, subX - 46), Math.min(height - 32, subY + 28), subW * 0.72, subH * 0.72, state.sprites.wakanSub);
+      }
+
+      // Rival Chrono-Lock & Dread Harmonic subs
+      drawVehicleSprite(ctx, Math.round(width * 0.72), Math.max(46, Math.round(height * 0.36)), 64, 34, state.sprites.wakanChronolockSub);
+      drawVehicleSprite(ctx, Math.round(width * 0.78), Math.min(height - 46, Math.round(height * 0.64)), 66, 36, state.sprites.wakanDreadSub);
     } else if (sec === 'fleet') {
       renderUnitedBloodlineBeam(ctx, o.shipPositions, width, height, now, o);
     }
@@ -393,7 +482,7 @@
   preloadCampaignSprites();
 
   window.RFLCampaigns = {
-    version: '3.06',
+    version: '3.07',
     config: CONFIG,
     craftCatalog: CRAFT_CATALOG,
     state,
