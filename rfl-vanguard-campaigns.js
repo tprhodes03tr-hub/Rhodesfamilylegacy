@@ -1,12 +1,12 @@
 /**
- * rfl-vanguard-campaigns.js (v3.05 - Strict Sector Guard + Solo Main Craft + Trinity Beam)
+ * rfl-vanguard-campaigns.js (v3.06 - Clean Street + Main-Ship Trinity Beam + Timed Surge)
  */
 (function () {
   'use strict';
 
-  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '3.05') return;
+  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '3.06') return;
   window.RFLCampaignsLoaded = true;
-  window.RFLCampaignsVersion = '3.05';
+  window.RFLCampaignsVersion = '3.06';
 
   const REPO_PAGES_BASE = 'https://tprhodes03tr-hub.github.io/Rhodesfamilylegacy/';
   const CYCLE_UNLOCK_KEY = 'rfl_313_cycle_unlock_v1';
@@ -241,12 +241,12 @@
   function triggerWomenTrinitySurge(durationMs) {
     if (isHubOrDossierPage()) return;
     const now = Date.now();
-    const dur = typeof durationMs === 'number' ? durationMs : 5000;
+    const dur = typeof durationMs === 'number' ? Math.min(5000, durationMs) : 4500;
     state.activeSector = 'fleet';
     state.fleetTrinitySurge = true;
-    state.trinityBeamUntil = Math.max(state.trinityBeamUntil, now + dur);
-    state.assistUntil = Math.max(state.assistUntil, now + dur);
-    state.domeUntil = Math.max(state.domeUntil, now + dur);
+    state.trinityBeamUntil = now + dur;
+    state.assistUntil = now + dur;
+    state.domeUntil = now + dur;
     addPopup(state.currentCarX || 180, (state.currentCarY || 180) - 28, '✦ TRINITY SURGE BEAM!', '#fde047');
   }
 
@@ -254,9 +254,9 @@
     if (isHubOrDossierPage() || !state.activeSector) return false;
     const now = Date.now();
     if (!isEmergency && now < state.assistCooldownUntil) return false;
-    state.assistUntil = now + 5000;
+    state.assistUntil = now + 4500;
     state.assistCooldownUntil = now + 8500;
-    if (state.activeSector === 'fleet') triggerWomenTrinitySurge(5000);
+    if (state.activeSector === 'fleet') triggerWomenTrinitySurge(4500);
     return true;
   }
 
@@ -272,6 +272,24 @@
     state.beams.push({ x1: x1, y1: y1, x2: x1, y2: 12, color: '#38bdf8', width: 3.2, life: 1 });
   }
 
+  function resolveMainFleetOrigin(shipPositions, w, h, shipH) {
+    if (Array.isArray(shipPositions) && shipPositions.length > 0) {
+      const valid = shipPositions.filter(function (p) { return p && typeof p.x === 'number'; });
+      if (valid.length > 0) {
+        const sorted = valid.slice().sort(function (a, b) { return a.x - b.x; });
+        const mainShip = sorted[Math.floor(sorted.length / 2)];
+        const mx = Math.max(44, Math.min(w - 44, mainShip.x));
+        const my = typeof mainShip.y === 'number'
+          ? Math.max(h * 0.45, Math.min(h - shipH * 0.5 - 26, mainShip.y))
+          : Math.max(h * 0.50, Math.min(h - shipH * 0.5 - 26, h * 0.60));
+        return { x: mx, y: my };
+      }
+    }
+    const mx = Math.max(44, Math.min(w - 44, w * 0.50 + state.fleetBankOffsetPx));
+    const my = Math.max(h * 0.50, Math.min(h - shipH * 0.5 - 26, h * 0.60));
+    return { x: mx, y: my };
+  }
+
   function renderUnitedBloodlineBeam(ctx, shipPositions, width, height, now, opts) {
     if (isHubOrDossierPage()) return;
     const ts = now || Date.now();
@@ -279,27 +297,29 @@
     const h = height || (ctx.canvas && ctx.canvas.height) || 300;
     const craft = getActiveCraftSpec('fleet');
     const shipH = craft.h || CONFIG.fleet.playerShipH;
-    const originX = Math.max(44, Math.min(w - 44, w * 0.50 + state.fleetBankOffsetPx));
-    const originY = Math.max(h * 0.50, Math.min(h - shipH * 0.5 - 26, h * 0.60));
-    state.currentCarX = originX;
-    state.currentCarY = originY;
+    const origin = resolveMainFleetOrigin(shipPositions, w, h, shipH);
+    state.currentCarX = origin.x;
+    state.currentCarY = origin.y;
 
-    const surgeActive = Boolean((opts && opts.trinitySurgeActive) || state.fleetTrinitySurge || ts < state.trinityBeamUntil);
-    if (!surgeActive && ts >= state.trinityBeamUntil) state.fleetTrinitySurge = false;
+    const beamStillActive = ts < state.trinityBeamUntil;
+    if (!beamStillActive) {
+      state.fleetTrinitySurge = false;
+    }
+
+    const surgeActive = Boolean(beamStillActive && (state.fleetTrinitySurge || (opts && opts.trinitySurgeActive)));
 
     ctx.save();
-    drawVehicleSprite(ctx, originX, originY, craft.w || CONFIG.fleet.playerShipW, shipH, state.sprites[craft.spriteKey] || state.sprites.vanguardStarship, false);
-
     if (surgeActive && ts < state.assistUntil) {
-      const portX = Math.max(28, originX - Math.max(58, w * 0.18));
-      const stbdX = Math.min(w - 28, originX + Math.max(58, w * 0.18));
-      const wingY = Math.min(h - 96, originY + 2);
+      const portX = Math.max(28, origin.x - Math.max(58, w * 0.18));
+      const stbdX = Math.min(w - 28, origin.x + Math.max(58, w * 0.18));
+      const wingY = Math.min(h - 96, origin.y + 2);
       drawVehicleSprite(ctx, portX, wingY, CONFIG.fleet.wingShipW, CONFIG.fleet.wingShipH, state.sprites.vanguardStarship, false);
       drawVehicleSprite(ctx, stbdX, wingY, CONFIG.fleet.wingShipW, CONFIG.fleet.wingShipH, state.sprites.vanguardStarship, false);
     }
 
+    // Draw the Trinity Solar Helix beam anchored directly to the main ship
     if (surgeActive) {
-      drawTrinitySolarHelixBeam(ctx, originX, Math.max(48, originY - 18), 14, ts);
+      drawTrinitySolarHelixBeam(ctx, origin.x, Math.max(48, origin.y - shipH * 0.45), 14, ts);
     }
 
     for (let b = state.beams.length - 1; b >= 0; b--) {
@@ -342,7 +362,7 @@
     state.activeSector = sec;
 
     if (sec === 'detroit') {
-      const craft = getActiveCraftSpec('detroit');
+      // Do not draw a duplicate street car over Marcus Prime's street; only show Zokito assist when explicitly active
       const laneCount = 3;
       const margin = Math.max(34, Math.floor(width * 0.14));
       const usableW = Math.max(140, width - margin * 2);
@@ -351,7 +371,6 @@
       state.currentCarX += (targetX - state.currentCarX) * 0.34;
       const anchorY = Math.max(88, Math.min(height - 64, height * 0.56));
       state.currentCarY = anchorY;
-      drawVehicleSprite(ctx, state.currentCarX, anchorY, craft.w || CONFIG.detroit.topDownCarW, craft.h || CONFIG.detroit.topDownCarH, state.sprites[craft.spriteKey] || state.sprites.marcusCarHelix);
       if (now < state.assistUntil) {
         drawVehicleSprite(ctx, Math.min(width - 36, state.currentCarX + 54), anchorY - 12, 46, 52, state.sprites.zokitoAssist);
       }
@@ -374,7 +393,7 @@
   preloadCampaignSprites();
 
   window.RFLCampaigns = {
-    version: '3.05',
+    version: '3.06',
     config: CONFIG,
     craftCatalog: CRAFT_CATALOG,
     state,
