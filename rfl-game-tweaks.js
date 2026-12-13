@@ -1,8 +1,8 @@
 (function initRFLGameTweaks() {
   "use strict";
 
-  const TWEAKS_VERSION = "4.9.68-WAKAN-SINGLE-ASSIST-FISH";
-  const SPRITE_RETRY_TAG = "?v=20261212e";
+  const TWEAKS_VERSION = "4.9.69-CLEAN-WAKAN-TREE-RESCUE";
+  const SPRITE_RETRY_TAG = "?v=20261212f";
   const GAUNTLET_STORAGE_KEY = "rfl_weekend_gauntlet_v1";
   const LEGACY_WALLET_KEY = "rhodes_legacy_wallet";
   const SHARED_SAVE_KEY = "rfl_legacy_save_v1";
@@ -153,6 +153,11 @@
       txt.indexOf("VANGUARD FLEET") !== -1;
     if (hasChapter) return false;
     return txt.indexOf("MARROW GLOBE NEXUS") !== -1 || txt.indexOf("GLOBAL COMMAND DECK") !== -1;
+  }
+
+  function isWakanCountdownOrBannerActive() {
+    const txt = (document.body && document.body.innerText ? document.body.innerText : "").toUpperCase();
+    return txt.indexOf("ANCESTRAL OVERDRIVE") !== -1 || txt.indexOf("ZONE 1 • 3 DRILL RIGS") !== -1;
   }
 
   function getWakanRigsForWave(waveNum) {
@@ -387,7 +392,7 @@
       const sec = state.activeSector;
       if (sec !== "fleet" && sec !== "wakan") return false;
       const pts = ctx._rflPathPts;
-      if (!Array.isArray(pts) || pts.length < 3 || pts.length > 14) return false;
+      if (!Array.isArray(pts) || pts.length < 3 || pts.length > 20) return false;
 
       let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
       for (let i = 0; i < pts.length; i++) {
@@ -403,25 +408,13 @@
       const cw = canvas.width || 360;
       const ch = canvas.height || 260;
 
-      if (bw >= 24 && bw <= 170 && bh >= 18 && bh <= 145) {
+      if (bw >= 22 && bw <= 180 && bh >= 16 && bh <= 155) {
         if (sec === "fleet" && cy < ch * 0.52) {
           state.piggybackTarget.fleet = { active: true, x: cx, y: cy, seenAt: Date.now() };
-          if (isFill) {
-            ctx.save();
-            ctx.fillStyle = "rgba(15, 23, 42, 0.01)";
-            ctx.fillRect(cx - 4, cy - 4, 8, 8);
-            ctx.restore();
-          }
           return true;
         }
-        if (sec === "wakan" && cx > cw * 0.35 && cy < ch * 0.72) {
+        if (sec === "wakan" && cx > cw * 0.30 && cy < ch * 0.76) {
           state.piggybackTarget.wakan = { active: true, x: cx, y: cy, seenAt: Date.now() };
-          if (isFill) {
-            ctx.save();
-            ctx.fillStyle = "rgba(15, 23, 42, 0.01)";
-            ctx.fillRect(cx - 4, cy - 4, 8, 8);
-            ctx.restore();
-          }
           return true;
         }
       }
@@ -442,7 +435,6 @@
       return origStroke.apply(this, arguments);
     };
 
-    // Enforce 1 main sub + at most 1 assist sub in Wakan, turning extra smaller sub draws into fish
     proto.drawImage = function (img, dx, dy, dw, dh) {
       const canvas = this && this.canvas;
       if (canvas && canvas.id !== "rfl-tweaks-fx-overlay" && state.activeSector === "wakan") {
@@ -452,15 +444,32 @@
           state.wakanFrameSubDraws = 0;
         }
         const src = (img && (img.currentSrc || img.src)) || "";
-        const isSubAsset = /wakan-sub|25771|symbiote|sub/i.test(src);
+        const isEnemySubAsset = /wakan-chronolock|wakan-dread|chronolock|dread|145128_Google/i.test(src);
+        const isPlayerSubAsset = /wakan-sub|25771|symbiote/i.test(src);
         const wArg = typeof dw === "number" ? dw : (img && img.width) || 0;
         const hArg = typeof dh === "number" ? dh : (img && img.height) || 0;
-        if (isSubAsset && wArg > 0 && hArg > 0) {
+        const cx = (typeof dx === "number" ? dx : 0) + wArg * 0.5;
+        const cy = (typeof dy === "number" ? dy : 0) + hArg * 0.5;
+        const cw = canvas.width || 360;
+        const ch = canvas.height || 260;
+
+        // Keep the center Golden Tree area clear during countdown/start banner
+        if (isWakanCountdownOrBannerActive() && Math.hypot(cx - cw * 0.5, cy - ch * 0.45) < Math.min(cw, ch) * 0.34) {
+          return;
+        }
+
+        if (isEnemySubAsset && wArg > 0 && hArg > 0) {
+          // Only allow 1 enemy sub draw per frame so two enemy subs don't flash/double-stack
+          if (state.wakanFrameSubDraws >= 1) {
+            return;
+          }
           state.wakanFrameSubDraws += 1;
+          state.piggybackTarget.wakan = { active: true, x: cx, y: cy, seenAt: now };
+        } else if (isPlayerSubAsset && wArg > 0 && hArg > 0) {
           const allowSecond = state.sectors.wakan && state.sectors.wakan.wakanAssistUntil > now;
           const maxAllowed = 1 + (allowSecond ? MAX_WAKAN_ASSIST_SUBS : 0);
           if (state.wakanFrameSubDraws > maxAllowed || (wArg < 46 && hArg < 32)) {
-            registerTrenchFish((dx || 100) + wArg * 0.5, (dy || 100) + hArg * 0.5);
+            registerTrenchFish(cx, cy);
             return;
           }
         }
@@ -576,7 +585,7 @@
     return false;
   }
 
-  // Render strictly 1 main sub + at most 1 assist sub (never 2-3 stacked subs)
+  // Render strictly 1 main sub + at most 1 assist sub (anchored near the bottom when rescuing)
   function drawWakanFormation(ctx, canvas, mainPos) {
     if (!ctx || !canvas) return;
     const h = canvas.height || 260;
@@ -586,7 +595,8 @@
 
     drawWakanSubSprite(ctx, baseX, baseY, 62, 42);
     if (craftCount > 1) {
-      drawWakanSubSprite(ctx, Math.max(46, baseX - 52), clampSafeCraftY(h, baseY + 28, 36), 44, 30);
+      const bottomRescueY = Math.max(baseY + 26, h - 38);
+      drawWakanSubSprite(ctx, Math.max(54, baseX - 24), bottomRescueY, 48, 32);
     }
   }
 
@@ -737,7 +747,7 @@
     const now = Date.now();
     if (now - state.lastWakanDrainAt < 140) return;
     state.lastWakanDrainAt = now;
-    if (state.activeSector !== "wakan") return;
+    if (state.activeSector !== "wakan" || isWakanCountdownOrBannerActive()) return;
     normalizeCampaignWakanBaseline(window.RFLCampaigns);
     damageWakanSubBoss(BEAM_DRAIN_PER_TICK, canvas);
   }
@@ -1065,7 +1075,6 @@
     syncWithVanguardCampaigns();
   }
 
-  // Allow at most 1 assist sub in Wakan
   function triggerWakanAssist() {
     const st = state.sectors.wakan;
     if (!st) return;
@@ -1148,7 +1157,7 @@
       sec === "wakan" && craftCount > 1
         ? {
             primary: liveMain,
-            assist: { x: Math.max(46, liveMain.x - 52), y: clampSafeCraftY(h, liveMain.y + 28, 36) }
+            assist: { x: Math.max(54, liveMain.x - 24), y: Math.max(liveMain.y + 26, h - 38) }
           }
         : { primary: liveMain };
 
@@ -1234,22 +1243,20 @@
             applyTrinityBeamDamageTick(resolveLiveMainShipPosition(c, "fleet").x, c);
           }
 
+          const bannerActive = sec === "wakan" && isWakanCountdownOrBannerActive();
           const fleetPiggy = sec === "fleet" && state.piggybackTarget.fleet.active && (now - state.piggybackTarget.fleet.seenAt < 900);
-          const wakanPiggy = sec === "wakan" && (
-            (state.piggybackTarget.wakan.active && (now - state.piggybackTarget.wakan.seenAt < 900)) ||
-            Boolean(window.RFLCampaigns && window.RFLCampaigns.state && window.RFLCampaigns.state.wakanBossHp > 0)
-          );
+          const wakanPiggy = sec === "wakan" && !bannerActive && state.piggybackTarget.wakan.active && (now - state.piggybackTarget.wakan.seenAt < 900);
 
-          if (sec === "wakan") {
+          if (sec === "wakan" && !bannerActive) {
             applyWakanBeamAndTorpedoDamageTick(c);
           }
 
-          const hasFish = sec === "wakan" && state.trenchFishList.length > 0;
+          const hasFish = sec === "wakan" && !bannerActive && state.trenchFishList.length > 0;
           const needsOverlay =
             fleetPiggy ||
             wakanPiggy ||
             hasFish ||
-            (sec === "wakan" && craftCount > 1) ||
+            (sec === "wakan" && !bannerActive && craftCount > 1) ||
             (sec === "detroit" && (craftCount === 2 || detroitRoadState.tankBossActive));
 
           if (needsOverlay) {
@@ -1276,19 +1283,17 @@
 
               if (wakanPiggy) {
                 const isWakanDread = window.RFLCampaigns && window.RFLCampaigns.state && window.RFLCampaigns.state.activeWakanBossIdx === 1;
-                const wx = state.piggybackTarget.wakan.active ? state.piggybackTarget.wakan.x : Math.round(c.width * 0.72);
-                const wy = state.piggybackTarget.wakan.active ? state.piggybackTarget.wakan.y : Math.round(c.height * 0.42);
                 drawWakanEnemySub(
                   octx,
                   isWakanDread ? "dread" : "chronolock",
-                  wx,
-                  wy,
+                  state.piggybackTarget.wakan.x,
+                  state.piggybackTarget.wakan.y,
                   148,
                   78
                 );
               }
 
-              if (sec === "wakan" && craftCount > 1) {
+              if (sec === "wakan" && !bannerActive && craftCount > 1) {
                 drawWakanFormation(octx, c, resolveLiveMainShipPosition(c, "wakan"));
               } else if (sec === "detroit" && detroitRoadState.tankBossActive) {
                 drawOuroborosChallengeUnits(octx, c);
