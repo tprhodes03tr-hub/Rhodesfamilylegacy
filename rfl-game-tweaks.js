@@ -1,13 +1,15 @@
 (function initRFLGameTweaks() {
   "use strict";
 
-  const TWEAKS_VERSION = "4.9.70-LEAN-BASELINE";
-  const SPRITE_RETRY_TAG = "?v=20261212g";
+  const TWEAKS_VERSION = "4.9.71-LEAN-SYNC";
+  const REPO_PAGES_BASE = "https://tprhodes03tr-hub.github.io/Rhodesfamilylegacy/";
+  const SPRITE_RETRY_TAG = "?v=20261213a";
   const GAUNTLET_STORAGE_KEY = "rfl_weekend_gauntlet_v1";
   const LEGACY_WALLET_KEY = "rhodes_legacy_wallet";
   const SHARED_SAVE_KEY = "rfl_legacy_save_v1";
   const USE_VANGUARD_CAMPAIGNS = true;
   const SURGE_DURATION_MS = 4500;
+  const SURGE_BONUS_COOLDOWN_MS = 2500;
   const ASSIST_DURATION_MS = 4500;
   const MAX_WAKAN_ASSIST_SUBS = 1;
 
@@ -48,7 +50,6 @@
 
   function isCommandDeckScreen() {
     const txt = ((document.body && document.body.innerText) || "").toUpperCase();
-    if (txt.indexOf("VANGUARD DOSSIER") !== -1 || txt.indexOf("LAUNCH SECTOR") !== -1) return true;
     const hasChapter =
       txt.indexOf("WOODWARD AVENUE") !== -1 ||
       txt.indexOf("DETROIT '313") !== -1 ||
@@ -57,6 +58,7 @@
       txt.indexOf("ORBITAL RELAY STATION") !== -1 ||
       txt.indexOf("VANGUARD FLEET") !== -1;
     if (hasChapter) return false;
+    if (txt.indexOf("VANGUARD DOSSIER") !== -1 || txt.indexOf("LAUNCH SECTOR") !== -1) return true;
     return txt.indexOf("MARROW GLOBE NEXUS") !== -1 || txt.indexOf("GLOBAL COMMAND DECK") !== -1;
   }
 
@@ -83,6 +85,7 @@
     lastBankStepAt: 0,
     wakanAssistUntil: 0,
     trinitySolarUntil: 0,
+    lastSurgeBonusAt: 0,
     domBound: false
   };
 
@@ -103,14 +106,16 @@
       candidates.push(prefix + "assets/" + fn + bust);
       if (prefix !== "./") candidates.push("./" + fn + bust);
       if (prefix !== "../") candidates.push("../" + fn + bust);
+      candidates.push(REPO_PAGES_BASE + fn + bust);
     });
+    const uniqueCandidates = Array.from(new Set(candidates));
     const img = new Image();
     let idx = 0;
     img.onerror = function () {
       idx += 1;
-      if (idx < candidates.length) img.src = candidates[idx];
+      if (idx < uniqueCandidates.length) img.src = uniqueCandidates[idx];
     };
-    if (candidates.length > 0) img.src = candidates[0];
+    if (uniqueCandidates.length > 0) img.src = uniqueCandidates[0];
     return img;
   }
 
@@ -125,16 +130,25 @@
   function ensureCampaignLayerLoaded() {
     if (!USE_VANGUARD_CAMPAIGNS) return;
     if (window.RFLCampaigns || document.getElementById("rfl-vanguard-campaigns-script")) return;
+    const sources = Array.from(new Set([
+      getRootPrefix() + "rfl-vanguard-campaigns.js",
+      "./rfl-vanguard-campaigns.js",
+      REPO_PAGES_BASE + "rfl-vanguard-campaigns.js"
+    ]));
+    let srcIdx = 0;
     const tag = document.createElement("script");
     tag.id = "rfl-vanguard-campaigns-script";
-    tag.src = getRootPrefix() + "rfl-vanguard-campaigns.js";
+    tag.src = sources[0];
     tag.defer = true;
     tag.onload = function () {
       linkWithBridgeAndCampaigns();
       syncWithVanguardCampaigns();
     };
     tag.onerror = function () {
-      if (tag.src.indexOf("../") !== -1) tag.src = "./rfl-vanguard-campaigns.js";
+      srcIdx += 1;
+      if (srcIdx < sources.length) {
+        tag.src = sources[srcIdx];
+      }
     };
     (document.head || document.body || document.documentElement).appendChild(tag);
   }
@@ -163,15 +177,14 @@
   }
 
   function detectSectorFromPageText() {
-    if (isCommandDeckScreen()) {
-      state.activeSector = null;
-      return null;
-    }
+    if (isCommandDeckScreen()) return null;
+
     const runnerPortal = document.getElementById("portal-runner");
     const runnerCanvas = document.getElementById("runnerCanvas");
     if (runnerPortal && !runnerPortal.classList.contains("hidden") && runnerCanvas && isElementVisible(runnerCanvas)) {
       return "detroit";
     }
+
     const bodyText = ((document.body && document.body.innerText) || "").toUpperCase();
     if (bodyText.indexOf("ORBITAL RELAY STATION") !== -1 || bodyText.indexOf("CRIMSON STAR CLUSTER") !== -1 || bodyText.indexOf("VANGUARD FLEET") !== -1) {
       return "fleet";
@@ -203,14 +216,18 @@
     state.lastBankStepAt = now;
     const step = dir < 0 ? -1 : dir > 0 ? 1 : 0;
     if (!step) return;
-    state.fleetBankOffsetPx = Math.max(-110, Math.min(110, state.fleetBankOffsetPx + step * 32));
+    const canvas = document.getElementById("spaceCanvas") || document.getElementById("fleetCanvas");
+    const cw = (canvas && canvas.width) || 360;
+    const maxBank = Math.max(70, Math.round(cw * 0.34));
+    const bankStep = Math.max(24, Math.round(cw * 0.11));
+    state.fleetBankOffsetPx = Math.max(-maxBank, Math.min(maxBank, state.fleetBankOffsetPx + step * bankStep));
     if (window.RFLCampaigns && window.RFLCampaigns.state) {
       window.RFLCampaigns.state.fleetBankOffsetPx = state.fleetBankOffsetPx;
     }
   }
 
   function triggerWakanAssist() {
-    ensureSpritesLoaded();
+    ensureSpritesLoaded(false);
     state.wakanAssistUntil = Date.now() + ASSIST_DURATION_MS;
     if (window.RFLCampaigns && window.RFLCampaigns.state) {
       window.RFLCampaigns.state.maxCraftCount = 1 + MAX_WAKAN_ASSIST_SUBS;
@@ -223,14 +240,14 @@
 
   function triggerCompanionSurge(sectorId) {
     if (isCommandDeckScreen()) return;
-    const sec = sectorId || detectSectorFromPageText() || state.activeSector || "fleet";
+    const sec = sectorId || detectSectorFromPageText() || state.activeSector;
     if (sec === "wakan") {
       triggerWakanAssist();
       return;
     }
     if (sec !== "fleet") return;
     state.activeSector = "fleet";
-    ensureSpritesLoaded();
+    ensureSpritesLoaded(false);
     const now = Date.now();
     state.trinitySolarUntil = now + SURGE_DURATION_MS;
     if (window.RFLCampaigns && typeof window.RFLCampaigns.triggerWomenTrinitySurge === "function") {
@@ -243,7 +260,10 @@
       window.RFLCampaigns.state.spawnExtraShipsOnTrinity = false;
       window.RFLCampaigns.state.suppressDuplicateShips = true;
     }
-    awardMarrowBonus(400, 20, 400);
+    if (now - state.lastSurgeBonusAt >= SURGE_BONUS_COOLDOWN_MS) {
+      state.lastSurgeBonusAt = now;
+      awardMarrowBonus(400, 20, 400);
+    }
     syncWithVanguardCampaigns();
   }
 
@@ -256,10 +276,13 @@
       const btn = ev.target && ev.target.closest ? ev.target.closest("button, [role='button']") : null;
       if (!btn) return;
       const label = (btn.innerText || btn.textContent || "").toUpperCase();
-      if (label.indexOf("BANK LEFT") !== -1) stepFleetBank(-1);
-      else if (label.indexOf("BANK RIGHT") !== -1) stepFleetBank(1);
-      else if (label.indexOf("3-SHIP") !== -1 || label.indexOf("SURGE") !== -1 || label.indexOf("TRINITY") !== -1) {
-        if ((detectSectorFromPageText() || state.activeSector) === "fleet") triggerCompanionSurge("fleet");
+      const sec = detectSectorFromPageText() || state.activeSector;
+      if (sec === "fleet" && label.indexOf("BANK LEFT") !== -1) {
+        stepFleetBank(-1);
+      } else if (sec === "fleet" && label.indexOf("BANK RIGHT") !== -1) {
+        stepFleetBank(1);
+      } else if (label.indexOf("3-SHIP SURGE") !== -1 || label.indexOf("TRINITY") !== -1) {
+        if (sec === "fleet") triggerCompanionSurge("fleet");
       }
     }, true);
 
@@ -284,26 +307,37 @@
     if (window.RFLGameTweaks && window.RFLCampaigns) {
       window.RFLGameTweaks.campaigns = window.RFLCampaigns;
       window.RFLCampaigns.tweaks = window.RFLGameTweaks;
+      window.RFLCampaigns.tweakSprites = state.sprites;
     }
   }
 
   function syncWithVanguardCampaigns() {
-    if (!USE_VANGUARD_CAMPAIGNS || isCommandDeckScreen()) return;
+    if (!USE_VANGUARD_CAMPAIGNS) return;
     linkWithBridgeAndCampaigns();
     const camp = window.RFLCampaigns;
     if (!camp || !camp.state) return;
 
+    if (isCommandDeckScreen() || !state.activeSector) {
+      if (typeof camp.setSector === "function" && camp.state.activeSector !== null) {
+        camp.setSector(null);
+      }
+      return;
+    }
+
     const sec = state.activeSector;
-    if (!sec) return;
     const now = Date.now();
     const wakanAssistActive = sec === "wakan" && state.wakanAssistUntil > now;
 
+    if (typeof camp.setSector === "function" && camp.state.activeSector !== sec) {
+      camp.setSector(sec);
+    }
     camp.state.activeSector = sec;
     camp.state.fleetBankOffsetPx = state.fleetBankOffsetPx;
     camp.state.detroitLaneIdx = state.detroitLaneIdx;
     camp.state.maxCraftCount = sec === "wakan" ? 1 + MAX_WAKAN_ASSIST_SUBS : 1;
     camp.state.craftCount = sec === "wakan" && wakanAssistActive ? 1 + MAX_WAKAN_ASSIST_SUBS : 1;
     camp.state.assistActive = wakanAssistActive;
+    camp.state.assistUntil = wakanAssistActive ? state.wakanAssistUntil : camp.state.assistUntil;
     camp.state.singleBeamOnly = true;
     camp.state.trinityBeamCount = 1;
     camp.state.spawnExtraShipsOnTrinity = false;
@@ -318,16 +352,10 @@
 
     setInterval(function () {
       cleanupStaleOverlays();
-      if (isCommandDeckScreen()) {
-        state.activeSector = null;
-        return;
-      }
       const sec = detectSectorFromPageText();
-      if (sec) {
-        if (state.activeSector !== sec) {
-          state.activeSector = sec;
-          state.fleetBankOffsetPx = 0;
-        }
+      if (state.activeSector !== sec) {
+        state.activeSector = sec;
+        state.fleetBankOffsetPx = 0;
       }
       syncWithVanguardCampaigns();
     }, 800);
@@ -344,6 +372,7 @@
       reloadSprites: function () {
         state.sprites = {};
         ensureSpritesLoaded(true);
+        linkWithBridgeAndCampaigns();
       }
     };
 
