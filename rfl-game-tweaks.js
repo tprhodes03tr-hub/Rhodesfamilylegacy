@@ -1,8 +1,8 @@
 (function initRFLGameTweaks() {
   "use strict";
 
-  const TWEAKS_VERSION = "4.9.63-SOURCE-HOOK-SYNC";
-  const SPRITE_RETRY_TAG = "?v=20261211u";
+  const TWEAKS_VERSION = "4.9.65-SINGLE-DOME-CLEAN-WAKAN";
+  const SPRITE_RETRY_TAG = "?v=20261212b";
   const GAUNTLET_STORAGE_KEY = "rfl_weekend_gauntlet_v1";
   const LEGACY_WALLET_KEY = "rhodes_legacy_wallet";
   const SHARED_SAVE_KEY = "rfl_legacy_save_v1";
@@ -10,29 +10,29 @@
   const USE_VANGUARD_CAMPAIGNS = true;
   const SURGE_DURATION_MS = 4500;
   const ASSIST_DURATION_MS = 4500;
-  const BEAM_DRAIN_PER_TICK = 4.5;
+  const BEAM_DRAIN_PER_TICK = 6.5;
 
   const SPRITE_FILES = {
     cycle: ["1796960817572.png", "marcus-prime-313-helix.png", "marcus-prime-313-cycle-helix.png", "25749.png"],
     xochitl: ["25777.png", "xochitl-solar-striker-helix.png", "xochitl.png"],
     zokitoStar: ["25776.jpg", "25777.png", "zokito-star-interceptor-helix.png"],
     aminaFlagship: ["1796360523044.png", "vanguard-starship-top-helix.png", "amina-zazzau-star-flagship-helix.png", "25773.png", "amina-zazzau.png"],
-    symbioteRig: ["wakan-sub-side-helix.png", "25771.png", "symbiote-trench-rig-helix.png", "sundidata-prime.png", "sundiate.jpg"],
+    symbioteRig: ["wakan-sub-side-helix.png", "25771.png", "symbiote-trench-rig-helix.png", "sundiata-prime.png", "sundiate.jpg"],
     nenambiCruiser: ["25769.png", "nenambi-resonance-cruiser-helix.png", "nenambi.png"],
-    wakanEnemyChronolock: ["wakan-chronolock-sub.png", "chronolock-sub.png", "chronolock-ship-side.png", "chronolock-ship-down.png"],
-    wakanEnemyDread: ["wakan-dread-harmonic-sub.png", "dread-harmonic-sub.png", "dread-harmonic.png", "27311.jpg"],
-    spaceEnemyRaider: ["syndicate-raider.png", "space-enemy-fighter.png", "chronolock-ship-down.png", "27315.jpg"],
-    ouroborosCarFront: ["ouroboros-car-rear.png", "ouroboros-car-front.png", "ouroboros-car.png"],
-    ouroborosCarRear: ["ouroboros-car-rear.png", "ouroboros-car.png"],
-    ouroborosCarSide: ["ouroboros-car-rear.png", "ouroboros-car-side.png", "ouroboros-car.png"],
-    ouroborosTruckFront: ["ouroboros-truck-front.png", "ouroboros-truck.png"],
-    ouroborosTruckRear: ["ouroboros-truck-front.png", "ouroboros-truck.png"],
-    ouroborosTruckSide: ["ouroboros-truck-front.png", "ouroboros-truck-side.png", "ouroboros-truck.png"],
-    ouroborosTankFront: ["ouroboros-tank-front.png", "ouroboros-tank.png", "27285.jpg"],
-    ouroborosTankSide: ["ouroboros-tank-side.png", "ouroboros-tank-front.png", "ouroboros-tank.png"],
-    chronolockShipDown: ["chronolock-ship-down.png", "chrono-lock-boss.png", "chronolock.png"],
-    chronolockShipSide: ["chronolock-ship-down.png", "chronolock-ship-side.png", "chronolock.png"],
-    bossLeviathan: ["chronolock-ship-down.png", "marrow-leviathan.png", "dread-harmonic.png", "magma-weaver.png"]
+    wakanEnemyChronolock: ["Screenshot_20261209_145128_Google(2)(1).png", "wakan-chronolock-sub.png", "chronolock-sub.png", "chronolock-ship-side.png"],
+    wakanEnemyDread: ["Screenshot_20261209_145128_Google(3)(1).png", "wakan-dread-harmonic-sub.png", "dread-harmonic-sub.png", "dread-harmonic.png"],
+    spaceEnemyRaider: ["chronolock-ship-down.png", "syndicate-raider.png", "space-enemy-fighter.png"],
+    ouroborosCarFront: ["Screenshot_20261210_125859_Chrome.png", "ouroboros-car-rear.png", "ouroboros-car-front.png"],
+    ouroborosCarRear: ["Screenshot_20261210_125859_Chrome.png", "ouroboros-car-rear.png"],
+    ouroborosCarSide: ["Screenshot_20261210_125859_Chrome.png", "ouroboros-car-rear.png", "ouroboros-car-side.png"],
+    ouroborosTruckFront: ["Screenshot_20261209_224635_Chrome.png", "ouroboros-truck-front.png", "ouroboros-truck.png"],
+    ouroborosTruckRear: ["Screenshot_20261209_224635_Chrome.png", "ouroboros-truck-front.png"],
+    ouroborosTruckSide: ["Screenshot_20261209_224635_Chrome.png", "ouroboros-truck-front.png", "ouroboros-truck-side.png"],
+    ouroborosTankFront: ["1796936787369.png", "ouroboros-tank-front.png", "ouroboros-tank.png"],
+    ouroborosTankSide: ["1796936787369.png", "ouroboros-tank-side.png", "ouroboros-tank-front.png"],
+    chronolockShipDown: ["chronolock-ship-down.png", "Screenshot_20261209_145148_Google(3)(1).png", "chrono-lock-boss.png"],
+    chronolockShipSide: ["chronolock-ship-down.png", "Screenshot_20261209_145148_Google(3)(1).png", "chronolock-ship-side.png"],
+    bossLeviathan: ["Screenshot_20261209_145148_Google(2)(1).png", "chronolock-ship-down.png", "marrow-leviathan.png", "dread-harmonic.png"]
   };
 
   const SECTOR_SPRITE_LOCK = {
@@ -168,20 +168,6 @@
     return CAMPAIGN_DEPTH.wakan.zones[Math.min(CAMPAIGN_DEPTH.wakan.zones.length - 1, Math.floor((w - 1) / 3))];
   }
 
-  function syncWakanWaveState(st, nextWave) {
-    if (!st) return CAMPAIGN_DEPTH.wakan.zones[0];
-    const w = Math.max(1, Math.min(CAMPAIGN_DEPTH.wakan.maxWaves, Number(nextWave || 1)));
-    const z = getWakanZoneForWave(w);
-    st.waveNumber = w;
-    st.lapNumber = w;
-    st.zoneIdx = z.zone - 1;
-    st.rigsRequired = getWakanRigsForWave(w);
-    st.rigsDestroyed = 0;
-    st.rigForceFieldActive = true;
-    st.rigShieldHitsRemaining = 2;
-    return z;
-  }
-
   const detroitRoadState = {
     currentLane: 1,
     lastSteerAt: 0,
@@ -267,7 +253,10 @@
     solarOverlayWired: false,
     matchedSurgeLabel: "3-Ship Surge",
     lastKnownShips: null,
-    lastDrainTickAt: 0
+    lastDrainTickAt: 0,
+    fleetBankOffsetPx: 0,
+    lastBankStepAt: 0,
+    domBound: false
   };
 
   function clearSectorAuxTimers(st) {
@@ -491,67 +480,46 @@
     drawOuroborosUnit(ctx, "truck", lane1, ((t + 60) % (h + 90)) - 30, 44, 62);
   }
 
-  function applyTrinityBeamDamageTick(beamX, canvas) {
-    const now = Date.now();
-    if (now - state.lastDrainTickAt < 120) return;
-    state.lastDrainTickAt = now;
-
+  function damageActiveFleetBoss(dmgAmount, canvas) {
     const st = state.sectors.fleet;
-    if (!st || st.trinitySolarUntil <= now) return;
+    const dmg = Math.max(6, Number(dmgAmount || 18));
+    st.bossPower = Math.max(0, (typeof st.bossPower === "number" ? st.bossPower : 100) - dmg * 0.65);
 
-    const w = (canvas && canvas.width) || 360;
-    const beamTolerance = Math.max(28, w * 0.14);
-    let drainedSomething = false;
+    if (window.RFLCampaigns && window.RFLCampaigns.state) {
+      const cState = window.RFLCampaigns.state;
+      if (typeof cState.bossShield === "number" && cState.bossShield > 0) {
+        cState.bossShield = Math.max(0, cState.bossShield - dmg * 0.6);
+      } else if (typeof cState.bossHp === "number") {
+        cState.bossHp = Math.max(0, cState.bossHp - dmg);
+        if (cState.bossHp <= 0 && typeof window.RFLCampaigns.advanceFleetBossSequence === "function") {
+          const w = (canvas && canvas.width) || 360;
+          const h = (canvas && canvas.height) || 260;
+          window.RFLCampaigns.advanceFleetBossSequence(resolveLiveMainShipPosition(canvas, "fleet").x, w, h, Date.now());
+        }
+      }
+      if (typeof cState.bossPower === "number") {
+        cState.bossPower = Math.max(0, cState.bossPower - dmg);
+      }
+    }
 
-    const candidateBosses = [
-      window.activeBoss,
-      window.chronoLockBoss,
-      window.fleetBoss,
-      window.RFLCampaigns && window.RFLCampaigns.state && window.RFLCampaigns.state.boss
-    ];
+    const candidateBosses = [window.activeBoss, window.chronoLockBoss, window.fleetBoss];
     for (let i = 0; i < candidateBosses.length; i++) {
       const b = candidateBosses[i];
       if (!b) continue;
-      const bx = typeof b.x === "number" ? (b.x > 0 && b.x <= 1 ? b.x * w : b.x) : beamX;
-      if (Math.abs(bx - beamX) <= beamTolerance) {
-        if (typeof b.hp === "number") {
-          b.hp = Math.max(0, b.hp - BEAM_DRAIN_PER_TICK);
-          drainedSomething = true;
-        }
-        if (typeof b.power === "number") {
-          b.power = Math.max(0, b.power - BEAM_DRAIN_PER_TICK);
-          drainedSomething = true;
-        }
-      }
+      if (typeof b.hp === "number") b.hp = Math.max(0, b.hp - dmg);
+      if (typeof b.power === "number") b.power = Math.max(0, b.power - dmg);
     }
 
     const hostEnemies = Array.isArray(window.enemies)
       ? window.enemies
       : (Array.isArray(window.fleetEnemies) ? window.fleetEnemies : null);
     if (hostEnemies) {
-      for (let j = 0; j < hostEnemies.length; j++) {
+      for (let j = hostEnemies.length - 1; j >= 0; j--) {
         const en = hostEnemies[j];
         if (!en) continue;
-        const ex = typeof en.x === "number" ? (en.x > 0 && en.x <= 1 ? en.x * w : en.x) : 0;
-        if (Math.abs(ex - beamX) <= beamTolerance) {
-          if (typeof en.hp === "number") en.hp = Math.max(0, en.hp - BEAM_DRAIN_PER_TICK);
-          else en.destroyed = true;
-          drainedSomething = true;
-        }
+        if (typeof en.hp === "number") en.hp = Math.max(0, en.hp - dmg);
+        else en.destroyed = true;
       }
-    }
-
-    st.bossPower = Math.max(0, (typeof st.bossPower === "number" ? st.bossPower : 100) - BEAM_DRAIN_PER_TICK * 0.8);
-    if (window.RFLCampaigns && window.RFLCampaigns.state) {
-      const cState = window.RFLCampaigns.state;
-      if (typeof cState.bossHp === "number") cState.bossHp = Math.max(0, cState.bossHp - BEAM_DRAIN_PER_TICK);
-      if (typeof cState.bossPower === "number") cState.bossPower = Math.max(0, cState.bossPower - BEAM_DRAIN_PER_TICK);
-      cState.beamDrainingBoss = true;
-      cState.beamDamagePerTick = BEAM_DRAIN_PER_TICK;
-    }
-
-    if (drainedSomething) {
-      awardMarrowBonus(25, 1, 25);
     }
 
     if (st.bossPower <= 0 && !st.trinityStrikeApplied) {
@@ -560,6 +528,77 @@
       st.bossPower = st.bossMaxPower || 100;
       awardMarrowBonus(600, 30, 600);
     }
+  }
+
+  function applyTrinityBeamDamageTick(beamX, canvas) {
+    const now = Date.now();
+    if (now - state.lastDrainTickAt < 110) return;
+    state.lastDrainTickAt = now;
+
+    const st = state.sectors.fleet;
+    if (!st || st.trinitySolarUntil <= now) return;
+
+    damageActiveFleetBoss(BEAM_DRAIN_PER_TICK, canvas);
+    awardMarrowBonus(25, 1, 25);
+  }
+
+  function fireRegularWeaponSalvo() {
+    if (isBrawlerActiveScreen() || isCommandDeckScreen()) return;
+    const sec = detectSectorFromPageText() || state.activeSector;
+    const c = getPrimaryCanvas();
+    const pos = resolveLiveMainShipPosition(c, sec || "fleet");
+
+    if (window.RFLCampaigns && typeof window.RFLCampaigns.fireKineticMissilesAndProjectiles === "function") {
+      window.RFLCampaigns.fireKineticMissilesAndProjectiles(pos.x, pos.y);
+    }
+    if (sec === "fleet") {
+      damageActiveFleetBoss(18, c);
+    }
+  }
+
+  function stepFleetBank(dir, canvas) {
+    const now = Date.now();
+    if (now - state.lastBankStepAt < 140) return;
+    state.lastBankStepAt = now;
+    const w = (canvas && canvas.width) || 360;
+    const maxOffset = Math.max(70, Math.round(w * 0.34));
+    const stepPx = Math.max(24, Math.round(w * 0.11));
+    const d = dir < 0 ? -1 : dir > 0 ? 1 : 0;
+    if (!d) return;
+    state.fleetBankOffsetPx = Math.max(-maxOffset, Math.min(maxOffset, state.fleetBankOffsetPx + d * stepPx));
+    syncWithVanguardCampaigns();
+  }
+
+  function attachFleetAndWeaponListeners() {
+    if (state.domBound || typeof document === "undefined") return;
+    state.domBound = true;
+
+    document.addEventListener("click", function (ev) {
+      if (isBrawlerActiveScreen() || isCommandDeckScreen()) return;
+      const btn = ev.target && ev.target.closest ? ev.target.closest("button, [role='button']") : null;
+      if (!btn) return;
+      const label = (btn.innerText || btn.textContent || "").toUpperCase();
+      const canvas = getPrimaryCanvas();
+
+      if (label.indexOf("BANK LEFT") !== -1) {
+        stepFleetBank(-1, canvas);
+      } else if (label.indexOf("BANK RIGHT") !== -1) {
+        stepFleetBank(1, canvas);
+      } else if (label.indexOf("FIRE WEAPONS") !== -1 || label.indexOf("FIRE") !== -1) {
+        fireRegularWeaponSalvo();
+      }
+    }, true);
+
+    document.addEventListener("keydown", function (ev) {
+      if (isBrawlerActiveScreen() || isCommandDeckScreen()) return;
+      const sec = detectSectorFromPageText() || state.activeSector;
+      const canvas = getPrimaryCanvas();
+      if (sec === "fleet") {
+        if (ev.key === "ArrowLeft" || ev.key === "a" || ev.key === "A") stepFleetBank(-1, canvas);
+        else if (ev.key === "ArrowRight" || ev.key === "d" || ev.key === "D") stepFleetBank(1, canvas);
+        else if (ev.key === " " || ev.code === "Space") fireRegularWeaponSalvo();
+      }
+    }, true);
   }
 
   function getFormationOffsets(sectorId) {
@@ -581,8 +620,8 @@
   function getDefaultCraftY(secId, canvasH) {
     const h = Math.max(140, Number(canvasH || 260));
     if (secId === "wakan") return clampSafeCraftY(h, h * 0.54, 52);
-    if (secId === "fleet") return clampSafeCraftY(h, h * 0.68, 56);
-    return clampSafeCraftY(h, h * 0.68, 60);
+    if (secId === "fleet") return clampSafeCraftY(h, h * 0.64, 56);
+    return clampSafeCraftY(h, h * 0.66, 60);
   }
 
   function getPrimaryCanvas() {
@@ -612,11 +651,8 @@
     const defaultY = getDefaultCraftY(sec, h);
 
     if (sec === "fleet") {
-      const campMain = window.RFLCampaigns && window.RFLCampaigns.state && window.RFLCampaigns.state.mainShip;
-      if (campMain && typeof campMain.x === "number" && !isNaN(campMain.x)) {
-        return { x: campMain.x, y: typeof campMain.y === "number" ? campMain.y : defaultY };
-      }
-      return { x: Math.round(w * 0.5), y: defaultY };
+      const centeredX = Math.max(48, Math.min(w - 48, Math.round(w * 0.5 + state.fleetBankOffsetPx)));
+      return { x: centeredX, y: defaultY };
     }
 
     const hostPlayers = [
@@ -845,6 +881,9 @@
 
     ensureSpritesLoaded();
     const now = Date.now();
+    const c = getPrimaryCanvas();
+    const liveMain = resolveLiveMainShipPosition(c, "fleet");
+
     st.formationMode = "solo";
     st.companionSurgeUntil = now + SURGE_DURATION_MS;
     st.trinitySolarUntil = now + SURGE_DURATION_MS;
@@ -854,6 +893,12 @@
     st.solarWipeoutActive = true;
 
     if (window.RFLCampaigns && window.RFLCampaigns.state) {
+      window.RFLCampaigns.state.fleetBankOffsetPx = state.fleetBankOffsetPx;
+      window.RFLCampaigns.state.currentCarX = liveMain.x;
+      window.RFLCampaigns.state.currentCarY = liveMain.y;
+      window.RFLCampaigns.state.fleetTrinitySurge = true;
+      window.RFLCampaigns.state.trinityBeamUntil = now + SURGE_DURATION_MS;
+      window.RFLCampaigns.state.domeUntil = now + SURGE_DURATION_MS;
       window.RFLCampaigns.state.singleBeamOnly = true;
       window.RFLCampaigns.state.suppressDuplicateShips = true;
       window.RFLCampaigns.state.spawnExtraShipsOnTrinity = false;
@@ -888,8 +933,6 @@
           }
         : { primary: liveMain };
 
-    const drawOverlayBeam = sec !== "fleet";
-
     window.RFLCampaigns.updateAndRender(ctx, {
       sector: o.sector || sec,
       lap: typeof o.lap === "number" ? o.lap : st.lapNumber || 1,
@@ -903,11 +946,12 @@
       suppressDuplicateShips: true,
       spawnExtraShipsOnTrinity: false,
       singleBeamOnly: true,
-      trinityBeamCount: drawOverlayBeam ? 1 : 0,
+      trinityBeamCount: 1,
       beamDamagePerTick: BEAM_DRAIN_PER_TICK,
       assistActive: craftCount === 2,
-      trinitySurgeActive: drawOverlayBeam && trinityActive,
+      trinitySurgeActive: trinityActive,
       beamOriginX: liveMain.x,
+      playerX: liveMain.x,
       suppressOverlayGrid: true,
       tankBossActive: detroitRoadState.tankBossActive,
       lockedSprite: getLockedSpriteForSector(sec),
@@ -971,7 +1015,7 @@
           }
           const needsOverlay =
             (sec === "wakan" && craftCount === 2) ||
-            (sec === "detroit" && (craftCount === 2 || st.kineticShieldActive || detroitRoadState.tankBossActive));
+            (sec === "detroit" && (craftCount === 2 || detroitRoadState.tankBossActive));
 
           if (needsOverlay) {
             const overlay = getOrCreateTweaksOverlayCanvas(c);
@@ -1024,8 +1068,6 @@
               if (isBrawlerActiveScreen() || isCommandDeckScreen()) return;
               const sec = detectSectorFromPageText() || state.activeSector;
               if (sec !== "fleet") return;
-              const st = state.sectors.fleet;
-              if (st && st.trinitySolarUntil > Date.now()) return;
               triggerCompanionSurge("fleet");
             };
             btn.addEventListener("pointerdown", interceptHandler, true);
@@ -1041,11 +1083,20 @@
     if (!camp || typeof camp.updateAndRender !== "function" || camp.updateAndRender._rflPatched) return;
     const origUpdateAndRender = camp.updateAndRender;
     camp.updateAndRender = function (ctx, opts) {
+      const c = (ctx && ctx.canvas) || getPrimaryCanvas();
+      const liveMain = resolveLiveMainShipPosition(c, state.activeSector || "fleet");
       const nextOpts = Object.assign({}, opts || {});
       nextOpts.trinityBeamCount = 1;
       nextOpts.singleBeamOnly = true;
       nextOpts.spawnExtraShipsOnTrinity = false;
       nextOpts.suppressDuplicateShips = true;
+      nextOpts.playerX = liveMain.x;
+      nextOpts.beamOriginX = liveMain.x;
+      if (camp.state) {
+        camp.state.fleetBankOffsetPx = state.fleetBankOffsetPx;
+        camp.state.currentCarX = liveMain.x;
+        camp.state.currentCarY = liveMain.y;
+      }
       if (nextOpts.sector === "wakan") {
         nextOpts.maxCraftCount = 2;
         if (Number(nextOpts.craftCount || 1) > 2) nextOpts.craftCount = 2;
@@ -1147,6 +1198,9 @@
     const liveMain = resolveLiveMainShipPosition(c, sec);
 
     campaigns.state.activeSector = sec;
+    campaigns.state.fleetBankOffsetPx = state.fleetBankOffsetPx;
+    campaigns.state.currentCarX = liveMain.x;
+    campaigns.state.currentCarY = liveMain.y;
     campaigns.state.singleVehicleOnly = craftCount === 1;
     campaigns.state.suppressDuplicateShips = true;
     campaigns.state.spawnExtraShipsOnTrinity = false;
@@ -1182,6 +1236,7 @@
   function bootTweaks() {
     ensureCampaignLayerLoaded();
     ensureSpritesLoaded(false);
+    attachFleetAndWeaponListeners();
     installHostFunctionWrappers();
     startAutoSolarCanvasHook();
 
@@ -1201,6 +1256,7 @@
         if (state.activeSector !== sec) {
           clearAllSectorsExcept(sec);
           state.lastKnownShips = null;
+          state.fleetBankOffsetPx = 0;
         }
         state.activeSector = sec;
       }
@@ -1231,6 +1287,8 @@
       recordDetroitEscortClear: recordDetroitEscortClear,
       clampSafeCraftY: clampSafeCraftY,
       stepDetroitLane: stepDetroitLane,
+      stepFleetBank: stepFleetBank,
+      fireRegularWeaponSalvo: fireRegularWeaponSalvo,
       getDetroitLaneCount: getDetroitLaneCount,
       handleKineticShieldButton: handleKineticShieldButton,
       renderCampaignOverlay: renderCampaignOverlay,
