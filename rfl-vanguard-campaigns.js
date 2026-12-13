@@ -1,12 +1,12 @@
 /**
- * rfl-vanguard-campaigns.js (v3.24 - Single Kinetic Dome, Clean Wakan Sub Sprites, 313 Trucks Ahead/Cars Behind & Zokito Low-Hull Rescue)
+ * rfl-vanguard-campaigns.js (v3.25 - Solo Main Ship, Centered Trinity Beam, Clean Wakan Sub Sprites, 313 Pursuit & Zokito Rescue)
  */
 (function () {
   'use strict';
 
-  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '3.24') return;
+  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '3.25') return;
   window.RFLCampaignsLoaded = true;
-  window.RFLCampaignsVersion = '3.24';
+  window.RFLCampaignsVersion = '3.25';
 
   const REPO_PAGES_BASE = 'https://tprhodes03tr-hub.github.io/Rhodesfamilylegacy/';
   const CYCLE_UNLOCK_KEY = 'rfl_313_cycle_unlock_v1';
@@ -84,9 +84,7 @@
       playerShipW: 64,
       playerShipH: 72,
       enemyBossW: 118,
-      enemyBossH: 124,
-      wingShipW: 42,
-      wingShipH: 48
+      enemyBossH: 124
     }
   };
 
@@ -204,7 +202,8 @@
     popups: [],
     sparks: [],
     sprites: {},
-    domHooksAttached: false
+    domHooksAttached: false,
+    standaloneRafId: null
   };
 
   function getActiveCanvasSize(preferredId, fallbackW, fallbackH) {
@@ -502,7 +501,7 @@
 
   function drawTrinitySolarHelixBeam(ctx, x, yBottom, yTop, now) {
     const steps = 28;
-    const amp = 13 + Math.sin(now * 0.03) * 2.5;
+    const amp = 12 + Math.sin(now * 0.03) * 2.2;
     const phase = now * 0.02;
 
     ctx.save();
@@ -872,10 +871,9 @@
     window.__RFL_CAMPAIGN_ACTIVE_SECTOR = 'fleet';
     state.fleetTrinitySurge = true;
     state.trinityBeamUntil = now + dur;
-    state.domeUntil = now + dur;
     const centerX = state.currentCarX || 180;
     const centerY = state.currentCarY || 180;
-    addPopup(centerX, centerY - 28, '✦ 3-SHIP TRINITY SURGE!', '#fde047');
+    addPopup(centerX, centerY - 28, '✦ TRINITY BEAM ON MAIN SHIP!', '#fde047');
   }
 
   function triggerAidAndAssist(isEmergency) {
@@ -1014,17 +1012,11 @@
     }, true);
   }
 
-  function resolveMainFleetOrigin(w, h, shipH, shipPositions) {
-    let baseX = w * 0.50;
-    let baseY = h * 0.64;
-    if (Array.isArray(shipPositions) && shipPositions.length > 0 && shipPositions[0] && typeof shipPositions[0].x === 'number') {
-      baseX = shipPositions[0].x > 0 && shipPositions[0].x <= 1 ? shipPositions[0].x * w : shipPositions[0].x;
-      if (typeof shipPositions[0].y === 'number') {
-        baseY = shipPositions[0].y > 0 && shipPositions[0].y <= 1 ? shipPositions[0].y * h : shipPositions[0].y;
-      }
-    }
+  function resolveMainFleetOrigin(w, h, shipH) {
+    const baseX = w * 0.50;
+    const baseY = h * 0.72;
     const mx = Math.max(52, Math.min(w - 52, Math.round(baseX + state.fleetBankOffsetPx)));
-    const my = Math.max(h * 0.50, Math.min(h - shipH * 0.5 - 26, Math.round(baseY)));
+    const my = Math.max(h * 0.54, Math.min(h - shipH * 0.5 - 22, Math.round(baseY)));
     return { x: mx, y: my };
   }
 
@@ -1073,8 +1065,9 @@
     const w = width || (ctx.canvas && ctx.canvas.width) || 360;
     const h = height || (ctx.canvas && ctx.canvas.height) || 300;
     const craft = getActiveCraftSpec('fleet');
+    const shipW = craft.w || CONFIG.fleet.playerShipW;
     const shipH = craft.h || CONFIG.fleet.playerShipH;
-    const origin = resolveMainFleetOrigin(w, h, shipH, shipPositions);
+    const origin = resolveMainFleetOrigin(w, h, shipH);
     state.currentCarX = origin.x;
     state.currentCarY = origin.y;
 
@@ -1093,8 +1086,14 @@
     ctx.save();
     applyCanvasShake(ctx, ts);
 
+    // Mask bottom ship strip so side wingman ships don't double-render alongside solo main ship
+    const stripY = Math.max(h * 0.56, origin.y - shipH * 0.65);
+    ctx.clearRect(0, stripY, w, h - stripY);
+    ctx.fillStyle = '#050811';
+    ctx.fillRect(0, stripY, w, h - stripY);
+
     const bossX = Math.round(w * 0.50 + Math.sin(ts * 0.0014) * (w * 0.14));
-    const bossY = Math.max(70, Math.round(h * 0.24));
+    const bossY = Math.max(66, Math.round(h * 0.22));
 
     if (state.fleetPhase === 'boss') {
       const isDreadTurn = state.activeFleetBossIdx === 1;
@@ -1178,15 +1177,13 @@
       ctx.fillRect(sh.x - 2.5, sh.y - 7, 5, 14);
     }
 
-    if (surgeActive) {
-      const lockGap = Math.max(44, craft.w * 0.80);
-      const leftX = Math.max(32, origin.x - lockGap);
-      const rightX = Math.min(w - 32, origin.x + lockGap);
-      drawVehicleSprite(ctx, leftX, origin.y + 8, CONFIG.fleet.wingShipW, CONFIG.fleet.wingShipH, state.sprites.vanguardStarship);
-      drawVehicleSprite(ctx, rightX, origin.y + 8, CONFIG.fleet.wingShipW, CONFIG.fleet.wingShipH, state.sprites.vanguardStarship);
+    // Draw ONLY the solo main ship (no left/right side ships)
+    drawVehicleSprite(ctx, origin.x, origin.y, shipW, shipH, state.sprites[craft.spriteKey] || state.sprites.vanguardStarship);
 
+    // Put Trinity beam right on the main ship's nose
+    if (surgeActive) {
       drainBossAndEnemiesAlongBeam(origin.x, w, h, ts);
-      drawTrinitySolarHelixBeam(ctx, origin.x, Math.max(46, origin.y - shipH * 0.45), 14, ts);
+      drawTrinitySolarHelixBeam(ctx, origin.x, Math.max(40, origin.y - shipH * 0.48), 10, ts);
     }
 
     drawKineticDomeOverlay(ctx, origin.x, origin.y, 46, state.domeAbsorbedHits, ts);
@@ -1786,11 +1783,32 @@
     ctx.restore();
   }
 
+  function startStandaloneFleetLoop() {
+    if (state.standaloneRafId || typeof document === 'undefined') return;
+    function step() {
+      if (state.enabled && !isHubOrDossierPage() && state.activeSector === 'fleet') {
+        const canvas = document.getElementById('spaceCanvas') || document.getElementById('fleetCanvas');
+        if (canvas && canvas.getContext && canvas.offsetParent !== null) {
+          const ctx = canvas.getContext('2d');
+          if (ctx) {
+            renderUnitedBloodlineBeam(ctx, null, canvas.width, canvas.height, Date.now(), {
+              sector: 'fleet',
+              trinitySurgeActive: state.fleetTrinitySurge && Date.now() < state.trinityBeamUntil
+            });
+          }
+        }
+      }
+      state.standaloneRafId = window.requestAnimationFrame(step);
+    }
+    state.standaloneRafId = window.requestAnimationFrame(step);
+  }
+
   preloadCampaignSprites();
   attachControlHooks();
+  startStandaloneFleetLoop();
 
   window.RFLCampaigns = {
-    version: '3.24',
+    version: '3.25',
     config: CONFIG,
     craftCatalog: CRAFT_CATALOG,
     state,
