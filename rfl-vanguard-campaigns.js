@@ -1,12 +1,12 @@
 /**
- * rfl-vanguard-campaigns.js (v3.23 - Single Kinetic Dome, Clean Wakan Sub Sprites, 313 Trucks Ahead/Cars Behind & Zokito Low-Hull Rescue)
+ * rfl-vanguard-campaigns.js (v3.24 - Single Kinetic Dome, Clean Wakan Sub Sprites, 313 Trucks Ahead/Cars Behind & Zokito Low-Hull Rescue)
  */
 (function () {
   'use strict';
 
-  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '3.23') return;
+  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '3.24') return;
   window.RFLCampaignsLoaded = true;
-  window.RFLCampaignsVersion = '3.23';
+  window.RFLCampaignsVersion = '3.24';
 
   const REPO_PAGES_BASE = 'https://tprhodes03tr-hub.github.io/Rhodesfamilylegacy/';
   const CYCLE_UNLOCK_KEY = 'rfl_313_cycle_unlock_v1';
@@ -206,6 +206,17 @@
     sprites: {},
     domHooksAttached: false
   };
+
+  function getActiveCanvasSize(preferredId, fallbackW, fallbackH) {
+    const el = (preferredId && document.getElementById(preferredId)) ||
+      document.getElementById('subCanvas') ||
+      document.getElementById('spaceCanvas') ||
+      document.getElementById('fleetCanvas') ||
+      document.getElementById('runnerCanvas');
+    const w = (el && el.width) || fallbackW || 360;
+    const h = (el && el.height) || fallbackH || 260;
+    return { w: w, h: h };
+  }
 
   function triggerScreenShake(durationMs, magnitude, now) {
     const ts = now || Date.now();
@@ -553,10 +564,13 @@
   }
 
   function initDrillRigs(width, height) {
+    const dims = getActiveCanvasSize('subCanvas', width, height);
+    const w = dims.w;
+    const h = dims.h;
     const cols = 3;
-    const margin = Math.max(76, Math.floor(width * 0.30));
-    const span = Math.max(110, width - margin - 46);
-    const floorY = Math.max(165, Math.round(height - 32));
+    const margin = Math.max(76, Math.floor(w * 0.30));
+    const span = Math.max(110, w - margin - 46);
+    const floorY = Math.max(165, Math.round(h - 32));
     state.drillRigs = [];
     for (let i = 0; i < cols; i++) {
       state.drillRigs.push({
@@ -855,6 +869,7 @@
     const now = Date.now();
     const dur = typeof durationMs === 'number' ? Math.min(5200, durationMs) : 4600;
     state.activeSector = 'fleet';
+    window.__RFL_CAMPAIGN_ACTIVE_SECTOR = 'fleet';
     state.fleetTrinitySurge = true;
     state.trinityBeamUntil = now + dur;
     state.domeUntil = now + dur;
@@ -999,9 +1014,17 @@
     }, true);
   }
 
-  function resolveMainFleetOrigin(w, h, shipH) {
-    const mx = Math.max(52, Math.min(w - 52, Math.round(w * 0.50 + state.fleetBankOffsetPx)));
-    const my = Math.max(h * 0.50, Math.min(h - shipH * 0.5 - 26, Math.round(h * 0.64)));
+  function resolveMainFleetOrigin(w, h, shipH, shipPositions) {
+    let baseX = w * 0.50;
+    let baseY = h * 0.64;
+    if (Array.isArray(shipPositions) && shipPositions.length > 0 && shipPositions[0] && typeof shipPositions[0].x === 'number') {
+      baseX = shipPositions[0].x > 0 && shipPositions[0].x <= 1 ? shipPositions[0].x * w : shipPositions[0].x;
+      if (typeof shipPositions[0].y === 'number') {
+        baseY = shipPositions[0].y > 0 && shipPositions[0].y <= 1 ? shipPositions[0].y * h : shipPositions[0].y;
+      }
+    }
+    const mx = Math.max(52, Math.min(w - 52, Math.round(baseX + state.fleetBankOffsetPx)));
+    const my = Math.max(h * 0.50, Math.min(h - shipH * 0.5 - 26, Math.round(baseY)));
     return { x: mx, y: my };
   }
 
@@ -1051,7 +1074,7 @@
     const h = height || (ctx.canvas && ctx.canvas.height) || 300;
     const craft = getActiveCraftSpec('fleet');
     const shipH = craft.h || CONFIG.fleet.playerShipH;
-    const origin = resolveMainFleetOrigin(w, h, shipH);
+    const origin = resolveMainFleetOrigin(w, h, shipH, shipPositions);
     state.currentCarX = origin.x;
     state.currentCarY = origin.y;
 
@@ -1183,18 +1206,6 @@
       ctx.stroke();
     }
 
-    ctx.globalAlpha = 1;
-    ctx.font = '900 10.5px system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    for (let j = state.popups.length - 1; j >= 0; j--) {
-      const pop = state.popups[j];
-      pop.y += pop.vy;
-      pop.alpha -= 0.025;
-      if (pop.alpha <= 0) { state.popups.splice(j, 1); continue; }
-      ctx.globalAlpha = Math.max(0, pop.alpha);
-      ctx.fillStyle = pop.color;
-      ctx.fillText(pop.text, pop.x, pop.y);
-    }
     ctx.restore();
   }
 
@@ -1734,7 +1745,10 @@
   }
 
   function updateAndRender(ctx, opts) {
-    if (!state.enabled || !ctx || isHubOrDossierPage()) return;
+    if (!state.enabled || !ctx || isHubOrDossierPage()) {
+      window.__RFL_CAMPAIGN_ACTIVE_SECTOR = null;
+      return;
+    }
     preloadCampaignSprites();
     attachControlHooks();
     const now = Date.now();
@@ -1742,8 +1756,12 @@
     const height = ctx.canvas.height;
     const o = opts || {};
     const sec = inferSectorFromCanvas(ctx, o);
-    if (!sec) return;
+    if (!sec) {
+      window.__RFL_CAMPAIGN_ACTIVE_SECTOR = null;
+      return;
+    }
     state.activeSector = sec;
+    window.__RFL_CAMPAIGN_ACTIVE_SECTOR = sec;
 
     if (sec === 'detroit') {
       updateDetroitPursuitAndCombat(ctx, width, height, now, o);
@@ -1772,7 +1790,7 @@
   attachControlHooks();
 
   window.RFLCampaigns = {
-    version: '3.23',
+    version: '3.24',
     config: CONFIG,
     craftCatalog: CRAFT_CATALOG,
     state,
@@ -1783,10 +1801,20 @@
     fireKineticMissilesAndProjectiles,
     advanceFleetBossSequence,
     advanceWakanBossSequence,
+    resetDetroitRun: function () {
+      state.pursuitKills = 0;
+      state.tankBossAnnounced = false;
+      state.enemyTank.active = false;
+      state.enemyTank.defeated = false;
+      state.enemyTank.hp = state.enemyTank.maxHp;
+      state.enemyTank.x = null;
+      state.enemyTank.y = null;
+    },
     nextWakanEnemySub: function () {
+      const dims = getActiveCanvasSize('subCanvas', 360, 260);
       state.activeWakanBossIdx = (state.activeWakanBossIdx + 1) % 2;
       state.wakanBossHp = state.wakanBossMaxHp;
-      initDrillRigs(360, 260);
+      initDrillRigs(dims.w, dims.h);
     },
     triggerSuperTurboBoost: function (ms) {
       const now = Date.now();
@@ -1806,13 +1834,15 @@
     unlockOrSwapMeritCraft: function () { saveProgress(state.campaignPoints, state.cycleUnlocked, state.craftUpgrades); return true; },
     setSector: function (sector) {
       state.activeSector = isHubOrDossierPage() ? null : sector;
+      window.__RFL_CAMPAIGN_ACTIVE_SECTOR = state.activeSector;
       if (sector !== 'fleet') {
         state.fleetTrinitySurge = false;
         state.trinityBeamUntil = 0;
       }
       if (sector === 'wakan') {
+        const dims = getActiveCanvasSize('subCanvas', 360, 260);
         state.droids = [];
-        if (state.drillRigs.length === 0) initDrillRigs(360, 260);
+        if (state.drillRigs.length === 0) initDrillRigs(dims.w, dims.h);
       }
     }
   };
