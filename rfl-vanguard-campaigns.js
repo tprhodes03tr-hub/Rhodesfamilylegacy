@@ -1,12 +1,12 @@
 /**
- * rfl-vanguard-campaigns.js (v3.22 - Live Ship X Tracking for Trinity Beam, Regular Fire Boss Hitbox Sync, Generic Boss Suppression, 313 Trucks Ahead/Cars Behind & Zokito Rescue)
+ * rfl-vanguard-campaigns.js (v3.23 - Single Kinetic Dome, Clean Wakan Sub Sprites, 313 Trucks Ahead/Cars Behind & Zokito Low-Hull Rescue)
  */
 (function () {
   'use strict';
 
-  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '3.22') return;
+  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '3.23') return;
   window.RFLCampaignsLoaded = true;
-  window.RFLCampaignsVersion = '3.22';
+  window.RFLCampaignsVersion = '3.23';
 
   const REPO_PAGES_BASE = 'https://tprhodes03tr-hub.github.io/Rhodesfamilylegacy/';
   const CYCLE_UNLOCK_KEY = 'rfl_313_cycle_unlock_v1';
@@ -718,7 +718,7 @@
               launchDomeCounterMissiles(targetX, targetY, 2);
             }
           } else {
-            state.playerHull = Math.max(10, state.playerHull - (p.dmg || 7));
+            state.playerHull = Math.max(15, state.playerHull - (p.dmg || 7));
             triggerScreenShake(220, 3.5, now);
             addPopup(targetX, targetY - 22, '-' + (p.dmg || 7) + ' HULL', '#f87171');
             addSparks(p.x, p.y, '#f87171', 6);
@@ -999,35 +999,9 @@
     }, true);
   }
 
-  function resolveMainFleetOrigin(w, h, shipH, shipPositions, opts) {
-    let liveX = null;
-    let liveY = null;
-
-    if (opts && typeof opts.playerX === 'number') {
-      liveX = opts.playerX <= 1 && opts.playerX > 0 ? opts.playerX * w : opts.playerX;
-    } else if (Array.isArray(shipPositions) && shipPositions.length > 0) {
-      const mid = shipPositions[Math.floor(shipPositions.length / 2)];
-      if (mid && typeof mid.x === 'number') {
-        liveX = mid.x <= 1 && mid.x > 0 ? mid.x * w : mid.x;
-      }
-      if (mid && typeof mid.y === 'number') {
-        liveY = mid.y <= 1 && mid.y > 0 ? mid.y * h : mid.y;
-      }
-    } else if (typeof window.fleetShipX === 'number') {
-      liveX = window.fleetShipX;
-    } else if (typeof window.playerShipX === 'number') {
-      liveX = window.playerShipX;
-    } else if (window.playerShip && typeof window.playerShip.x === 'number') {
-      liveX = window.playerShip.x;
-    }
-
-    const mx = liveX !== null
-      ? Math.max(52, Math.min(w - 52, liveX))
-      : Math.max(52, Math.min(w - 52, w * 0.50 + state.fleetBankOffsetPx));
-    const my = liveY !== null
-      ? Math.max(h * 0.48, Math.min(h - shipH * 0.5 - 22, liveY))
-      : Math.max(h * 0.50, Math.min(h - shipH * 0.5 - 26, h * 0.64));
-
+  function resolveMainFleetOrigin(w, h, shipH) {
+    const mx = Math.max(52, Math.min(w - 52, Math.round(w * 0.50 + state.fleetBankOffsetPx)));
+    const my = Math.max(h * 0.50, Math.min(h - shipH * 0.5 - 26, Math.round(h * 0.64)));
     return { x: mx, y: my };
   }
 
@@ -1077,7 +1051,7 @@
     const h = height || (ctx.canvas && ctx.canvas.height) || 300;
     const craft = getActiveCraftSpec('fleet');
     const shipH = craft.h || CONFIG.fleet.playerShipH;
-    const origin = resolveMainFleetOrigin(w, h, shipH, shipPositions, opts);
+    const origin = resolveMainFleetOrigin(w, h, shipH);
     state.currentCarX = origin.x;
     state.currentCarY = origin.y;
 
@@ -1291,7 +1265,7 @@
         } else {
           dr.vx += dr.x >= state.currentCarX ? 5.5 : -5.5;
           dr.vy = -2.2;
-          state.playerHull = Math.max(10, state.playerHull - 4);
+          state.playerHull = Math.max(15, state.playerHull - 4);
           triggerScreenShake(220, 3.6, now);
           addSparks(dr.x, dr.y, '#fb923c', 7);
           addPopup(dr.x, dr.y - 12, 'DROID HIT -4 HULL', '#fb923c');
@@ -1397,7 +1371,7 @@
         if (domeActive || craft.ramArmor) {
           knockBackAttackersFromDome(state.currentCarX, state.currentCarY);
         } else {
-          state.playerHull = Math.max(10, state.playerHull - 2);
+          state.playerHull = Math.max(15, state.playerHull - 2);
           addSparks(state.currentCarX, state.currentCarY, '#ef4444', 5);
         }
       }
@@ -1472,7 +1446,7 @@
         if (domeActive || craft.ramArmor) {
           knockBackAttackersFromDome(state.currentCarX, state.currentCarY);
         } else {
-          state.playerHull = Math.max(10, state.playerHull - 1);
+          state.playerHull = Math.max(15, state.playerHull - 1);
           addSparks(state.currentCarX, state.currentCarY, '#f97316', 4);
         }
       }
@@ -1635,7 +1609,7 @@
     if (pressureOverload && now - state.lastPressureTickAt > 1800) {
       state.lastPressureTickAt = now;
       const dmg = Math.max(1, Math.round(2 * (craft.pressureResist || 1)));
-      state.wakanHullIntegrity = Math.max(10, state.wakanHullIntegrity - dmg);
+      state.wakanHullIntegrity = Math.max(15, state.wakanHullIntegrity - dmg);
       addPopup(subX, subY - 26, '⚠ CRUSH DEPTH ' + state.wakanDepthMeters + 'm (-' + dmg + ' HULL)', '#f87171');
     } else if (!pressureOverload && state.wakanHullIntegrity < 100 && now - state.lastPressureTickAt > 2000) {
       state.lastPressureTickAt = now;
@@ -1798,7 +1772,7 @@
   attachControlHooks();
 
   window.RFLCampaigns = {
-    version: '3.22',
+    version: '3.23',
     config: CONFIG,
     craftCatalog: CRAFT_CATALOG,
     state,
