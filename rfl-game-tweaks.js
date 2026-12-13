@@ -1,9 +1,9 @@
 (function initRFLGameTweaks() {
   "use strict";
 
-  const TWEAKS_VERSION = "4.9.71-LEAN-SYNC";
+  const TWEAKS_VERSION = "4.9.72-SOLO-BEAM";
   const REPO_PAGES_BASE = "https://tprhodes03tr-hub.github.io/Rhodesfamilylegacy/";
-  const SPRITE_RETRY_TAG = "?v=20261213a";
+  const SPRITE_RETRY_TAG = "?v=20261213b";
   const GAUNTLET_STORAGE_KEY = "rfl_weekend_gauntlet_v1";
   const LEGACY_WALLET_KEY = "rhodes_legacy_wallet";
   const SHARED_SAVE_KEY = "rfl_legacy_save_v1";
@@ -86,7 +86,8 @@
     wakanAssistUntil: 0,
     trinitySolarUntil: 0,
     lastSurgeBonusAt: 0,
-    domBound: false
+    domBound: false,
+    rafId: null
   };
 
   function cleanupStaleOverlays() {
@@ -198,6 +199,120 @@
     return null;
   }
 
+  function getFleetCanvas() {
+    const candidates = ["spaceCanvas", "fleetCanvas", "vanguardCanvas", "gameCanvas"];
+    for (let i = 0; i < candidates.length; i += 1) {
+      const el = document.getElementById(candidates[i]);
+      if (el && el.tagName === "CANVAS" && isElementVisible(el)) return el;
+    }
+    const canvases = Array.from(document.querySelectorAll("canvas"));
+    return canvases.find(function (c) {
+      return isElementVisible(c) && c.id !== "runnerCanvas";
+    }) || null;
+  }
+
+  function drawSoloShipAndTrinityBeam() {
+    if (state.activeSector !== "fleet" || isCommandDeckScreen()) return;
+    const canvas = getFleetCanvas();
+    if (!canvas) return;
+    const ctx = canvas.getContext && canvas.getContext("2d");
+    if (!ctx) return;
+
+    const w = canvas.width || 360;
+    const h = canvas.height || 240;
+    const now = Date.now();
+    const surgeActive = state.trinitySolarUntil > now;
+
+    // Ship row sits in the lower portion of the fleet view; clear side wingmen so only 1 main ship shows
+    const shipY = Math.round(h * 0.74);
+    const mainX = Math.max(48, Math.min(w - 48, Math.round(w * 0.5 + state.fleetBankOffsetPx)));
+    const wingSpan = Math.max(44, Math.round(w * 0.19));
+    const clearW = Math.max(36, Math.round(w * 0.14));
+    const clearH = Math.max(44, Math.round(h * 0.22));
+
+    ctx.save();
+    // Clear left and right wingman slots at bottom deck
+    [mainX - wingSpan, mainX + wingSpan].forEach(function (wx) {
+      ctx.clearRect(wx - clearW * 0.5, shipY - clearH * 0.55, clearW, clearH);
+      ctx.fillStyle = "#050811";
+      ctx.fillRect(wx - clearW * 0.5, shipY - clearH * 0.55, clearW, clearH);
+    });
+
+    // Draw solo main ship centered at mainX
+    const mainImg = state.sprites.aminaFlagship;
+    const drawW = Math.max(34, Math.min(64, Math.round(w * 0.13)));
+    const drawH = Math.round(drawW * 1.15);
+
+    ctx.clearRect(mainX - drawW * 0.65, shipY - drawH * 0.6, drawW * 1.3, drawH * 1.2);
+    ctx.fillStyle = "#050811";
+    ctx.fillRect(mainX - drawW * 0.65, shipY - drawH * 0.6, drawW * 1.3, drawH * 1.2);
+
+    if (mainImg && mainImg.complete && mainImg.naturalWidth > 0) {
+      ctx.drawImage(mainImg, mainX - drawW * 0.5, shipY - drawH * 0.5, drawW, drawH);
+    } else {
+      ctx.fillStyle = "#38bdf8";
+      ctx.beginPath();
+      ctx.moveTo(mainX, shipY - drawH * 0.5);
+      ctx.lineTo(mainX + drawW * 0.45, shipY + drawH * 0.45);
+      ctx.lineTo(mainX, shipY + drawH * 0.25);
+      ctx.lineTo(mainX - drawW * 0.45, shipY + drawH * 0.45);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Fire Trinity beam straight up from the main ship's nose when Surge is active
+    if (surgeActive) {
+      const noseY = shipY - drawH * 0.48;
+      const topY = 8;
+      const pulse = 0.75 + 0.25 * Math.sin(now / 55);
+
+      const grad = ctx.createLinearGradient(mainX, noseY, mainX, topY);
+      grad.addColorStop(0, "rgba(255, 255, 255, 0.95)");
+      grad.addColorStop(0.35, "rgba(56, 189, 248, 0.85)");
+      grad.addColorStop(0.7, "rgba(251, 191, 36, 0.75)");
+      grad.addColorStop(1, "rgba(244, 63, 94, 0.15)");
+
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = Math.max(8, Math.round(drawW * 0.28 * pulse));
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(mainX, noseY);
+      ctx.lineTo(mainX, topY);
+      ctx.stroke();
+
+      // Inner core beam
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.95)";
+      ctx.lineWidth = Math.max(3, Math.round(drawW * 0.09));
+      ctx.beginPath();
+      ctx.moveTo(mainX, noseY);
+      ctx.lineTo(mainX, topY);
+      ctx.stroke();
+
+      // Helix / Trinity nodes along the main ship's beam
+      const steps = 7;
+      for (let i = 1; i <= steps; i += 1) {
+        const t = i / (steps + 1);
+        const ny = noseY - (noseY - topY) * t;
+        const sway = Math.sin(now / 70 + i * 1.1) * (drawW * 0.24);
+        ctx.fillStyle = i % 2 === 0 ? "#fde047" : "#38bdf8";
+        ctx.beginPath();
+        ctx.arc(mainX + sway, ny, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    ctx.restore();
+  }
+
+  function startSoloRenderLoop() {
+    if (state.rafId) return;
+    function tick() {
+      drawSoloShipAndTrinityBeam();
+      state.rafId = window.requestAnimationFrame(tick);
+    }
+    state.rafId = window.requestAnimationFrame(tick);
+  }
+
   function stepDetroitLane(dir) {
     const now = Date.now();
     if (now - state.lastSteerAt < 180) return;
@@ -216,7 +331,7 @@
     state.lastBankStepAt = now;
     const step = dir < 0 ? -1 : dir > 0 ? 1 : 0;
     if (!step) return;
-    const canvas = document.getElementById("spaceCanvas") || document.getElementById("fleetCanvas");
+    const canvas = getFleetCanvas();
     const cw = (canvas && canvas.width) || 360;
     const maxBank = Math.max(70, Math.round(cw * 0.34));
     const bankStep = Math.max(24, Math.round(cw * 0.11));
@@ -257,6 +372,8 @@
       window.RFLCampaigns.state.fleetBankOffsetPx = state.fleetBankOffsetPx;
       window.RFLCampaigns.state.trinityBeamCount = 1;
       window.RFLCampaigns.state.singleBeamOnly = true;
+      window.RFLCampaigns.state.soloMainShipOnly = true;
+      window.RFLCampaigns.state.trinityAnchorToMainShip = true;
       window.RFLCampaigns.state.spawnExtraShipsOnTrinity = false;
       window.RFLCampaigns.state.suppressDuplicateShips = true;
     }
@@ -265,6 +382,7 @@
       awardMarrowBonus(400, 20, 400);
     }
     syncWithVanguardCampaigns();
+    drawSoloShipAndTrinityBeam();
   }
 
   function attachControlListeners() {
@@ -281,7 +399,7 @@
         stepFleetBank(-1);
       } else if (sec === "fleet" && label.indexOf("BANK RIGHT") !== -1) {
         stepFleetBank(1);
-      } else if (label.indexOf("3-SHIP SURGE") !== -1 || label.indexOf("TRINITY") !== -1) {
+      } else if (label.indexOf("3-SHIP SURGE") !== -1 || label.indexOf("TRINITY") !== -1 || label.indexOf("SURGE") !== -1) {
         if (sec === "fleet") triggerCompanionSurge("fleet");
       }
     }, true);
@@ -339,6 +457,8 @@
     camp.state.assistActive = wakanAssistActive;
     camp.state.assistUntil = wakanAssistActive ? state.wakanAssistUntil : camp.state.assistUntil;
     camp.state.singleBeamOnly = true;
+    camp.state.soloMainShipOnly = true;
+    camp.state.trinityAnchorToMainShip = true;
     camp.state.trinityBeamCount = 1;
     camp.state.spawnExtraShipsOnTrinity = false;
     camp.state.suppressDuplicateShips = true;
@@ -349,6 +469,7 @@
     ensureCampaignLayerLoaded();
     ensureSpritesLoaded(false);
     attachControlListeners();
+    startSoloRenderLoop();
 
     setInterval(function () {
       cleanupStaleOverlays();
