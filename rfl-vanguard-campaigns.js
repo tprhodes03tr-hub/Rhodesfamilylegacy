@@ -1,18 +1,18 @@
 /**
- * rfl-vanguard-campaigns.js (v3.25 - Solo Main Ship, Centered Trinity Beam, Clean Wakan Sub Sprites, 313 Pursuit & Zokito Rescue)
+ * rfl-vanguard-campaigns.js (v3.27 - Killable Generic Chrono Lock, Starfield Strip & Solo Main Ship)
  */
 (function () {
   'use strict';
 
-  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '3.25') return;
+  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '3.27') return;
   window.RFLCampaignsLoaded = true;
-  window.RFLCampaignsVersion = '3.25';
+  window.RFLCampaignsVersion = '3.27';
 
   const REPO_PAGES_BASE = 'https://tprhodes03tr-hub.github.io/Rhodesfamilylegacy/';
   const CYCLE_UNLOCK_KEY = 'rfl_313_cycle_unlock_v1';
   const CYCLE_POINTS_KEY = 'rfl_313_campaign_pts_v1';
   const MERIT_UPGRADES_KEY = 'rfl_merit_craft_upgrades_v1';
-  const BEAM_DRAIN_PER_TICK = 14.5;
+  const BEAM_DRAIN_PER_TICK = 18.5;
   const CHAPTER1_TANK_BOSS_LAP = 3;
   const CHAPTER1_TANK_BOSS_KILLS = 3;
   const WAVE_DURATION_MS = 6500;
@@ -186,9 +186,9 @@
     activeWakanBossIdx: 0,
     wakanChaptersCleared: 0,
     drillRigs: [],
-    bossHp: 140,
-    bossMaxHp: 140,
-    bossShield: 24,
+    bossHp: 120,
+    bossMaxHp: 120,
+    bossShield: 0,
     bossMaxShield: 24,
     bossPower: 100,
     wakanBossHp: 120,
@@ -362,6 +362,28 @@
     ctx.stroke();
     ctx.restore();
     return true;
+  }
+
+  function drawStarfieldBand(ctx, x, y, w, h, now) {
+    ctx.save();
+    ctx.fillStyle = '#030712';
+    ctx.fillRect(x, y, w, h);
+    const starCount = Math.max(24, Math.floor((w * h) / 360));
+    for (let i = 0; i < starCount; i++) {
+      const seedA = (i * 73 + 19) % 1000;
+      const seedB = (i * 137 + 41) % 1000;
+      const sx = x + ((seedA / 1000) * w);
+      const sy = y + (((seedB / 1000) * h + (now * 0.015 * (1 + (i % 3)))) % h);
+      const twinkle = 0.45 + 0.55 * Math.sin(now * 0.004 + i * 1.7);
+      const r = i % 7 === 0 ? 1.7 : (i % 3 === 0 ? 1.2 : 0.8);
+      ctx.fillStyle = i % 5 === 0
+        ? 'rgba(186, 230, 253, ' + twinkle.toFixed(2) + ')'
+        : 'rgba(255, 255, 255, ' + twinkle.toFixed(2) + ')';
+      ctx.beginPath();
+      ctx.arc(sx, sy, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
   }
 
   function drawKineticDomeOverlay(ctx, x, y, radius, absorbedCount, now) {
@@ -586,7 +608,7 @@
   function advanceFleetBossSequence(beamX, width, height, now) {
     state.activeFleetBossIdx = (state.activeFleetBossIdx + 1) % 2;
     state.bossHp = state.bossMaxHp;
-    state.bossShield = state.bossMaxShield;
+    state.bossShield = 0;
     state.bossPower = 100;
     state.fleetChaptersCleared += 1;
     state.fleetPhase = 'wave';
@@ -812,19 +834,71 @@
     }
   }
 
-  function suppressGenericBossEntities() {
-    const legacyBosses = [window.activeBoss, window.chronoLockBoss, window.fleetBoss, window.subBoss];
+  function stripInvulnerabilityFromObject(obj, forceKill) {
+    if (!obj || typeof obj !== 'object') return false;
+    let mutated = false;
+    ['invulnerable', 'invincible', 'godMode', 'immune', 'isInvulnerable'].forEach(function (k) {
+      if (obj[k]) {
+        obj[k] = false;
+        mutated = true;
+      }
+    });
+    if (typeof obj.shield === 'number' && obj.shield > 0) {
+      obj.shield = 0;
+      mutated = true;
+    }
+    if (forceKill) {
+      if (typeof obj.hp === 'number') obj.hp = 0;
+      if (typeof obj.health === 'number') obj.health = 0;
+      if (typeof obj.power === 'number') obj.power = 0;
+      obj.destroyed = true;
+      obj.dead = true;
+      obj.active = false;
+      obj.visible = false;
+      mutated = true;
+    }
+    return mutated;
+  }
+
+  function suppressGenericBossEntities(forceKillAll) {
+    const legacyBosses = [
+      window.boss,
+      window.enemyBoss,
+      window.activeBoss,
+      window.chronoLockBoss,
+      window.fleetBoss,
+      window.subBoss
+    ];
+    let hitGeneric = false;
     for (let i = 0; i < legacyBosses.length; i++) {
       const b = legacyBosses[i];
       if (!b) continue;
-      if (typeof b.hp === 'number') b.hp = 0;
-      if (typeof b.health === 'number') b.health = 0;
-      if (typeof b.power === 'number') b.power = 0;
-      b.destroyed = true;
-      b.active = false;
-      b.visible = false;
-      b.y = -9999;
+      hitGeneric = true;
+      stripInvulnerabilityFromObject(b, Boolean(forceKillAll || state.bossHp <= 0));
+      if (forceKillAll || state.bossHp <= 0) {
+        b.y = -9999;
+      }
     }
+
+    const pools = [window.enemies, window.fleetEnemies, window.bosses];
+    for (let p = 0; p < pools.length; p++) {
+      const arr = pools[p];
+      if (!Array.isArray(arr)) continue;
+      for (let j = arr.length - 1; j >= 0; j--) {
+        const en = arr[j];
+        if (!en) continue;
+        const nameHint = String(en.name || en.type || en.id || en.label || '').toUpperCase();
+        const looksLikeGenericBoss = Boolean(en.isBoss || en.boss || nameHint.indexOf('CHRONO') !== -1 || nameHint.indexOf('BOSS') !== -1);
+        if (looksLikeGenericBoss || forceKillAll || state.bossHp <= 0) {
+          hitGeneric = true;
+          stripInvulnerabilityFromObject(en, Boolean(forceKillAll || state.bossHp <= 0));
+          if (typeof en.hp === 'number' && en.hp <= 0) {
+            arr.splice(j, 1);
+          }
+        }
+      }
+    }
+    return hitGeneric;
   }
 
   function drainBossAndEnemiesAlongBeam(beamX, width, height, now) {
@@ -833,17 +907,19 @@
     state.lastDrainAt = ts;
 
     const w = width || 360;
-    const tol = Math.max(68, w * 0.30);
+    const tol = Math.max(76, w * 0.34);
     const ampMult = 1 + state.domeAbsorbedHits * 0.35;
 
-    suppressGenericBossEntities();
+    const hadGeneric = suppressGenericBossEntities(false);
 
     if (state.fleetPhase === 'boss') {
       state.bossShield = 0;
-      state.bossHp = Math.max(0, state.bossHp - BEAM_DRAIN_PER_TICK * ampMult);
-      state.bossPower = Math.max(0, state.bossPower - BEAM_DRAIN_PER_TICK * ampMult);
+      const drainAmt = BEAM_DRAIN_PER_TICK * ampMult * (hadGeneric ? 1.5 : 1);
+      state.bossHp = Math.max(0, state.bossHp - drainAmt);
+      state.bossPower = Math.max(0, state.bossPower - drainAmt);
       addSparks(beamX, Math.max(66, Math.round(height * 0.24)), '#fde047', 6);
       if (state.bossHp <= 0) {
+        suppressGenericBossEntities(true);
         state.domeAbsorbedHits = 0;
         advanceFleetBossSequence(beamX, w, height, ts);
       }
@@ -854,10 +930,15 @@
       for (let j = enemies.length - 1; j >= 0; j--) {
         const en = enemies[j];
         if (!en) continue;
+        stripInvulnerabilityFromObject(en, false);
         const ex = typeof en.x === 'number' ? (en.x > 0 && en.x <= 1 ? en.x * w : en.x) : beamX;
         if (Math.abs(ex - beamX) <= tol) {
-          if (typeof en.hp === 'number') en.hp = Math.max(0, en.hp - BEAM_DRAIN_PER_TICK * ampMult);
-          else en.destroyed = true;
+          if (typeof en.hp === 'number') {
+            en.hp = Math.max(0, en.hp - BEAM_DRAIN_PER_TICK * ampMult * 1.5);
+            if (en.hp <= 0) en.destroyed = true;
+          } else {
+            en.destroyed = true;
+          }
         }
       }
     }
@@ -907,7 +988,7 @@
     const y1 = typeof py === 'number' ? py : (state.currentCarY || 180);
     const chargeStacks = state.domeAbsorbedHits;
     const boosted = chargeStacks > 0;
-    const dmg = Math.round((boosted ? 56 : 30) * (1 + chargeStacks * 0.4));
+    const dmg = Math.round((boosted ? 62 : 34) * (1 + chargeStacks * 0.4));
 
     if (state.activeSector === 'wakan') {
       const targetRig = state.drillRigs.find(function (r) { return !r.destroyed; });
@@ -1022,19 +1103,16 @@
 
   function damageFleetBoss(rawDmg, hitX, hitY, bossX, bossY, w, h, ts) {
     if (state.fleetPhase !== 'boss') return;
-    if (state.bossShield > 0) {
-      state.bossShield = Math.max(0, state.bossShield - 12);
-      addSparks(hitX, hitY, '#38bdf8', 6);
-      addPopup(bossX, bossY + 34, 'SHIELD -12', '#38bdf8');
-    } else {
-      const hullDmg = Math.max(14, Math.round((rawDmg || 22) * 0.85));
-      state.bossHp = Math.max(0, state.bossHp - hullDmg);
-      addSparks(hitX, hitY, '#fde047', 6);
-      addPopup(bossX, bossY + 34, '-' + hullDmg + ' HULL', '#fde047');
-      if (state.bossHp <= 0) {
-        state.domeAbsorbedHits = 0;
-        advanceFleetBossSequence(bossX, w, h, ts);
-      }
+    suppressGenericBossEntities(false);
+    state.bossShield = 0;
+    const hullDmg = Math.max(20, Math.round((rawDmg || 26) * 1.15));
+    state.bossHp = Math.max(0, state.bossHp - hullDmg);
+    addSparks(hitX, hitY, '#fde047', 6);
+    addPopup(bossX, bossY + 34, '-' + hullDmg + ' HULL', '#fde047');
+    if (state.bossHp <= 0) {
+      suppressGenericBossEntities(true);
+      state.domeAbsorbedHits = 0;
+      advanceFleetBossSequence(bossX, w, h, ts);
     }
   }
 
@@ -1048,8 +1126,8 @@
         if (!b || typeof b.x !== 'number' || typeof b.y !== 'number') continue;
         const bx = b.x > 0 && b.x <= 1 ? b.x * w : b.x;
         const by = b.y > 0 && b.y <= 1 ? b.y * h : b.y;
-        if (Math.hypot(bx - bossX, by - bossY) < 74) {
-          damageFleetBoss(24, bx, by, bossX, bossY, w, h, ts);
+        if (Math.hypot(bx - bossX, by - bossY) < 82) {
+          damageFleetBoss(28, bx, by, bossX, bossY, w, h, ts);
           arr.splice(i, 1);
         }
       }
@@ -1059,7 +1137,7 @@
   function renderUnitedBloodlineBeam(ctx, shipPositions, width, height, now, opts) {
     if (isHubOrDossierPage()) return;
     attachControlHooks();
-    suppressGenericBossEntities();
+    suppressGenericBossEntities(false);
 
     const ts = now || Date.now();
     const w = width || (ctx.canvas && ctx.canvas.width) || 360;
@@ -1086,11 +1164,11 @@
     ctx.save();
     applyCanvasShake(ctx, ts);
 
-    // Mask bottom ship strip so side wingman ships don't double-render alongside solo main ship
-    const stripY = Math.max(h * 0.56, origin.y - shipH * 0.65);
-    ctx.clearRect(0, stripY, w, h - stripY);
-    ctx.fillStyle = '#050811';
-    ctx.fillRect(0, stripY, w, h - stripY);
+    // Clear lower ship strip and restore stars so side wingman ships don't double-render
+    const stripY = Math.max(h * 0.50, origin.y - shipH * 0.75);
+    const stripH = Math.max(24, h - stripY);
+    ctx.clearRect(0, stripY, w, stripH);
+    drawStarfieldBand(ctx, 0, stripY, w, stripH, ts);
 
     const bossX = Math.round(w * 0.50 + Math.sin(ts * 0.0014) * (w * 0.14));
     const bossY = Math.max(66, Math.round(h * 0.22));
@@ -1128,7 +1206,7 @@
       }
     }
 
-    if (ts - state.lastPlayerShotAt > 420) {
+    if (ts - state.lastPlayerShotAt > 400) {
       state.lastPlayerShotAt = ts;
       const chargeMult = 1 + state.domeAbsorbedHits * 0.35;
       state.playerShots.push({
@@ -1136,7 +1214,7 @@
         y: origin.y - shipH * 0.45,
         vx: 0,
         vy: -8.2,
-        dmg: Math.round(24 * (craft.dmgMult || 1) * chargeMult),
+        dmg: Math.round(28 * (craft.dmgMult || 1) * chargeMult),
         missile: state.domeAbsorbedHits > 0,
         life: 70
       });
@@ -1149,9 +1227,9 @@
       sh.life -= 1;
       let hit = false;
 
-      if (state.fleetPhase === 'boss' && Math.hypot(sh.x - bossX, sh.y - bossY) < 74) {
+      if (state.fleetPhase === 'boss' && Math.hypot(sh.x - bossX, sh.y - bossY) < 82) {
         hit = true;
-        damageFleetBoss(sh.dmg || 24, sh.x, sh.y, bossX, bossY, w, h, ts);
+        damageFleetBoss(sh.dmg || 28, sh.x, sh.y, bossX, bossY, w, h, ts);
       } else if (state.fleetPhase === 'wave') {
         for (let d = state.droids.length - 1; d >= 0; d--) {
           const dr = state.droids[d];
@@ -1592,7 +1670,7 @@
 
   function updateWakanTrenchAndCombat(ctx, width, height, now) {
     attachControlHooks();
-    suppressGenericBossEntities();
+    suppressGenericBossEntities(false);
     state.droids = [];
 
     const craft = getActiveCraftSpec('wakan');
@@ -1808,7 +1886,7 @@
   startStandaloneFleetLoop();
 
   window.RFLCampaigns = {
-    version: '3.25',
+    version: '3.27',
     config: CONFIG,
     craftCatalog: CRAFT_CATALOG,
     state,
