@@ -1,25 +1,24 @@
 /**
- * rfl-detroit-313.js (v2.3.0 - Marcus Prime '313 Grid Module:
- * Straight-to-S-Curve road progression, Sunny/Clear -> Haze -> Rain weather shifts,
- * Distinct Car / Motorcycle / Semi-Rig engine voices,
- * Missile launch + Kinetic Dome absorption build-up & near-miss boom + micro-shake,
- * 5-button Gas / 30 MPH Tactical Brake / 300 MPH Turbo,
- * Single active vehicle selector, and Monster-scaled Ironclad Boss)
+ * rfl-detroit-313.js (v2.4.0 - Marcus Prime '313 Grid Module:
+ * Straight Woodward runway -> progressive S-curves, Sunny -> Haze -> Rain weather,
+ * Guaranteed visible pursuit cars, Jeeps/trucks & Syndicate units with sprite fallbacks,
+ * Tank boss first -> grounded post-Tank Ironclad, 1797278648893.png tactical sheet support,
+ * Distinct Car / Motorcycle / Semi sounds, Dome absorption & micro-shake)
  */
 (function initMarcusPrime313Grid() {
   "use strict";
 
-  if (window.RFLDetroit313Loaded && window.RFLDetroit313Version === "2.3.0") return;
+  if (window.RFLDetroit313Loaded && window.RFLDetroit313Version === "2.4.0") return;
   window.RFLDetroit313Loaded = true;
-  window.RFLDetroit313Version = "2.3.0";
+  window.RFLDetroit313Version = "2.4.0";
 
-  const MODULE_VERSION = "2.3.0";
+  const MODULE_VERSION = "2.4.0";
   const REPO_PAGES_BASE = "https://tprhodes03tr-hub.github.io/Rhodesfamilylegacy/";
 
   const RIG_OPTIONS = [
-    { id: "car", label: "'313 Helix Car", shortLabel: "313 CAR", topMph: 265, turboMph: 305, handling: 0.38 },
-    { id: "cycle", label: "'313 Motorcycle", shortLabel: "313 CYCLE", topMph: 275, turboMph: 315, handling: 0.45 },
-    { id: "semi", label: "Heavy Semi Rig", shortLabel: "SEMI RIG", topMph: 235, turboMph: 280, handling: 0.30 }
+    { id: "car", label: "'313 Helix Car", shortLabel: "313 CAR", topMph: 265, turboMph: 305, handling: 0.38, sheetRow: 0 },
+    { id: "cycle", label: "'313 Motorcycle", shortLabel: "313 CYCLE", topMph: 275, turboMph: 315, handling: 0.45, sheetRow: 1 },
+    { id: "semi", label: "Heavy Semi Rig", shortLabel: "SEMI RIG", topMph: 235, turboMph: 280, handling: 0.30, sheetRow: 2 }
   ];
 
   const GRID_CONFIG = {
@@ -27,10 +26,12 @@
     freewayStartLap: 2,
     woodwardLanes: 3,
     freewayLanes: 5,
-    carW: 56,
-    carH: 80,
-    truckW: 66,
-    truckH: 90,
+    carW: 58,
+    carH: 82,
+    truckW: 68,
+    truckH: 92,
+    tankW: 96,
+    tankH: 116,
     semiBlockadeW: 80,
     semiBlockadeH: 134,
     outriderW: 46,
@@ -42,10 +43,10 @@
     ironcladW: 138,
     ironcladH: 126,
     cycleSize: 84,
-    orbSpawnMs: 1400,
-    hazardSpawnMs: 1550,
-    heliSpawnMs: 9200,
-    streetKillsForBoss: 6,
+    orbSpawnMs: 1350,
+    hazardSpawnMs: 1350,
+    heliSpawnMs: 8800,
+    streetKillsForTank: 4,
     semiUnlockScore: 2500
   };
 
@@ -83,6 +84,7 @@
     roadScrollPx: 0,
     curvePhase: 0,
     curveStrength: 0,
+    curveAnnounced: false,
     weatherIdx: 0,
     rainDrops: [],
     shakeUntil: 0,
@@ -101,6 +103,9 @@
     electricBeams: [],
     kineticCharge: 40,
     streetKills: 0,
+    tankActive: false,
+    tankDefeated: false,
+    tank: null,
     bossActive: false,
     boss: null,
     lastRadioAt: 0,
@@ -135,7 +140,6 @@
     gridState.shakeMag = Math.max(gridState.shakeMag, magnitude || 3.2);
   }
 
-  // Distinct Detroit Engine Audio (Hemi V8 Car / High-Rev Motorcycle / Heavy Diesel Semi) + Missile & Dome Impact Audio
   const engineAudio = {
     ctx: null,
     osc: null,
@@ -181,21 +185,18 @@
       let baseVol = 0.028;
 
       if (rigId === "cycle") {
-        // High-revving twin-cylinder motorcycle whine
         this.osc.type = "triangle";
         this.subOsc.type = "sawtooth";
         baseFreq = 86 + ratio * 155;
         subMult = 1.5;
         baseVol = 0.024;
       } else if (rigId === "semi") {
-        // Deep heavy diesel semi growl
         this.osc.type = "sawtooth";
         this.subOsc.type = "square";
         baseFreq = 34 + ratio * 62;
         subMult = 0.5;
         baseVol = 0.034;
       } else {
-        // Throaty Hemi / V8 Helix car rumble
         this.osc.type = "sawtooth";
         this.subOsc.type = "triangle";
         baseFreq = 46 + ratio * 96;
@@ -249,7 +250,6 @@
         const now = this.ctx.currentTime;
         const step = Math.max(1, Math.min(6, chargeLevel || 1));
 
-        // Low-end kinetic thump
         const thump = this.ctx.createOscillator();
         const tg = this.ctx.createGain();
         thump.type = "sine";
@@ -262,7 +262,6 @@
         thump.start(now);
         thump.stop(now + 0.25);
 
-        // Rising harmonic absorption buildup ping
         const ping = this.ctx.createOscillator();
         const pg = this.ctx.createGain();
         ping.type = "triangle";
@@ -354,12 +353,14 @@
     loadSprite("helixCar", "marcus-prime-313-helix.png", "1796960817572.png");
     loadSprite("helixSuv", "1796960817572.png", "marcus-prime-313-helix.png");
     loadSprite("cycleHelix", "marcus-prime-313-cycle-helix.png");
+    loadSprite("tacticalVehicleSheet", "1797278648893.png", "1796960817572.png");
     loadSprite("zokitoStar", "zokito-star-interceptor-helix.png");
 
-    loadSprite("carFront", "ouroboros-car-front.png");
-    loadSprite("carRear", "ouroboros-car-rear.png");
-    loadSprite("truckFront", "ouroboros-truck-front.png");
-    loadSprite("truckRear", "ouroboros-truck-rear.png");
+    loadSprite("carFront", "ouroboros-car-front.png", "ouroboros-car-rear.png");
+    loadSprite("carRear", "ouroboros-car-rear.png", "ouroboros-car-front.png");
+    loadSprite("truckFront", "ouroboros-truck-front.png", "ouroboros-truck-rear.png");
+    loadSprite("truckRear", "ouroboros-truck-rear.png", "ouroboros-truck-front.png");
+    loadSprite("tankBoss", "1796936787369.png", "ouroboros-tank-front.png");
     loadSprite("ironclad", "ironclad.png");
 
     loadSprite("syndicateHeliSheet", "1797267075040.png");
@@ -370,13 +371,47 @@
     return Boolean(spr && spr.complete && spr.naturalWidth > 0 && !spr._rflFailed);
   }
 
-  function drawVehicleSprite(ctx, spr, dx, dy, dw, dh) {
-    if (!ctx || !isReady(spr)) return false;
+  // Always renders either the loaded sprite or a distinct fallback silhouette so vehicles never vanish
+  function drawVehicleWithFallback(ctx, spr, cx, cy, dw, dh, kind) {
+    if (!ctx) return;
+    if (isReady(spr)) {
+      ctx.save();
+      ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(spr, cx - dw * 0.5, cy - dh * 0.5, dw, dh);
+      ctx.restore();
+      return;
+    }
     ctx.save();
-    ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(spr, dx, dy, dw, dh);
+    ctx.translate(cx, cy);
+    if (kind === "tank") {
+      ctx.fillStyle = "#166534";
+      ctx.strokeStyle = "#4ade80";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.roundRect(-dw * 0.45, -dh * 0.45, dw * 0.9, dh * 0.9, 8);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#22c55e";
+      ctx.fillRect(-10, 0, 8, dh * 0.45);
+      ctx.fillRect(2, 0, 8, dh * 0.45);
+    } else if (kind === "truck") {
+      ctx.fillStyle = "#7f1d1d";
+      ctx.strokeStyle = "#f87171";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(-dw * 0.42, -dh * 0.45, dw * 0.84, dh * 0.9, 7);
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = "#1e293b";
+      ctx.strokeStyle = "#fb923c";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(-dw * 0.4, -dh * 0.45, dw * 0.8, dh * 0.9, 6);
+      ctx.fill();
+      ctx.stroke();
+    }
     ctx.restore();
-    return true;
   }
 
   function drawHeliCell(ctx, col, row, cx, cy, dw, dh) {
@@ -562,7 +597,7 @@
     return isFreewayActive() ? GRID_CONFIG.freewayLanes : GRID_CONFIG.woodwardLanes;
   }
 
-  // Starts as a straight Woodward run (0.0 -> 0.45 mi) then smoothly ramps into S-curves
+  // Straight Woodward opening run (< 0.85 miles), then smoothly ramps into S-curves
   function getRoadCurveOffset(y, h) {
     const normY = Math.max(0, Math.min(1, y / Math.max(1, h)));
     const maxAmp = isFreewayActive() ? 24 : 28;
@@ -747,8 +782,8 @@
     const ts = now || Date.now();
     if (ts - gridState.lastRadioAt < 12000) return;
     const wakanLines = [
-      "Wakan (Trench): 'Watch the sky on '313, cousin—Ouroboros gunships and 18-wheelers rolling in!'",
-      "Wakan (Trench): 'How you holding up through those S-curves on Woodward, Marcus?'",
+      "Wakan (Trench): 'Watch the sky on '313, cousin—Ouroboros gunships, rigs, and tanks rolling in!'",
+      "Wakan (Trench): 'Straight avenue opening into the S-curves ahead, Marcus—stay sharp!'",
       "Wakan (Trench): 'Keep that Detroit engine roaring, cousin—Syndicate blockade ahead!'"
     ];
     const marcusLines = [
@@ -962,7 +997,6 @@
     const dtSec = Math.min(0.1, Math.max(0.008, (now - gridState.lastMileTickAt) / 1000));
     gridState.lastMileTickAt = now;
 
-    // Throttle / 30 MPH Tactical Brake / 300 MPH Turbo physics
     const rigSpec = RIG_OPTIONS.find(function (r) { return r.id === gridState.preferredRig; }) || RIG_OPTIONS[0];
     const cruiseMph = freeway ? 195 : 175;
     let targetMph = cruiseMph;
@@ -983,12 +1017,16 @@
     gridState.miles += dtSec * (gridState.speedMph / 60);
     gridState.roadScrollPx = (gridState.roadScrollPx + 6.8 * speedRatio) % 256;
 
-    // Straight Woodward launch for first ~0.55 miles, then smoothly ramp into S-curves
-    const targetCurveStrength = gridState.miles < 0.55 ? 0 : Math.min(1, (gridState.miles - 0.55) / 1.1);
+    // Straight Woodward opening run (< 0.85 mi), then smoothly transition into S-curves
+    const targetCurveStrength = gridState.miles < 0.85 ? 0 : Math.min(1, (gridState.miles - 0.85) / 1.1);
     gridState.curveStrength += (targetCurveStrength - gridState.curveStrength) * Math.min(1, dtSec * 1.4);
     gridState.curvePhase += dtSec * 0.85 * speedRatio * gridState.curveStrength;
+    if (!gridState.curveAnnounced && gridState.curveStrength > 0.35) {
+      gridState.curveAnnounced = true;
+      addPopup(w * 0.5, h * 0.45, "↪ WOODWARD S-CURVE AHEAD!", "#fde047");
+    }
 
-    // Progressive weather cycle: Sunny -> Haze -> Rain as miles climb
+    // Progressive weather cycle: Sunny -> Haze -> Rain
     const nextWeatherIdx = Math.min(WEATHER_STAGES.length - 1, Math.floor(gridState.miles / 1.4) % WEATHER_STAGES.length);
     if (nextWeatherIdx !== gridState.weatherIdx) {
       gridState.weatherIdx = nextWeatherIdx;
@@ -1024,12 +1062,27 @@
       });
     }
 
-    // Spawn Monster-Scaled Ironclad Siege Boss
-    if (!gridState.bossActive && gridState.streetKills >= GRID_CONFIG.streetKillsForBoss) {
+    // Step 1 Boss: Twin-Cannon Tank comes in first after street pursuit kills
+    if (!gridState.tankActive && !gridState.tankDefeated && gridState.streetKills >= GRID_CONFIG.streetKillsForTank) {
+      gridState.tankActive = true;
+      gridState.tank = {
+        x: w * 0.5,
+        y: 84,
+        hp: 14,
+        maxHp: 14,
+        fireCd: 2.0,
+        phase: 0
+      };
+      announceRadio("Wakan (Trench): 'Ouroboros Twin-Cannon Tank blocking the avenue—take it down first!'", true);
+      addPopup(w * 0.5, 52, "⚠ TWIN-CANNON TANK ROADBLOCK!", "#4ade80");
+    }
+
+    // Step 2 Boss: Ironclad enters AFTER the Tank is defeated
+    if (gridState.tankDefeated && !gridState.bossActive && (!gridState.boss || gridState.boss.hp > 0)) {
       gridState.bossActive = true;
       gridState.boss = {
         x: w * 0.5,
-        y: 78,
+        y: 88,
         hp: 22,
         maxHp: 22,
         missileCd: 2.3,
@@ -1040,19 +1093,26 @@
         laserHitDone: false,
         phase: 0
       };
-      announceRadio("Wakan (Trench): 'MONSTER IRONCLAD on the grid—use your Electric Dome to reflect his arm cannons!'", true);
+      announceRadio("Wakan (Trench): 'TANK DOWN—IRONCLAD hitting the road! Watch his arm cannons and twin lasers!'", true);
+      addPopup(w * 0.5, 56, "⚠ TANK CLEARED — IRONCLAD ON ROAD!", "#f59e0b");
     }
 
-    // Spawn traffic & heavy Syndicate units
+    // Spawn traffic, Jeeps/trucks, and Syndicate units
     const totalTraffic = gridState.cars.length + gridState.trucks.length + gridState.syndicateUnits.length;
-    const spawnInterval = Math.max(720, GRID_CONFIG.hazardSpawnMs / Math.max(0.7, speedRatio * 0.85));
+    const spawnInterval = Math.max(680, GRID_CONFIG.hazardSpawnMs / Math.max(0.75, speedRatio * 0.85));
     if (now - gridState.lastHazardSpawnAt > spawnInterval && totalTraffic < (freeway ? 6 : 5)) {
       gridState.lastHazardSpawnAt = now;
       const laneIdx = Math.floor(Math.random() * getLaneCount());
       const roll = Math.random();
-      if (roll < 0.46) {
-        spawnSyndicateHeavyUnit(primaryCanvas);
-      } else if (roll < 0.74) {
+      if (roll < 0.34) {
+        gridState.cars.push({
+          laneIdx: laneIdx,
+          x: getLaneX(primaryCanvas, laneIdx, 22),
+          y: -24,
+          vy: 2.65 * speedRatio,
+          facing: Math.random() < 0.5 ? "front" : "rear"
+        });
+      } else if (roll < 0.64) {
         gridState.trucks.push({
           laneIdx: laneIdx,
           x: getLaneX(primaryCanvas, laneIdx, 22),
@@ -1062,13 +1122,7 @@
           hp: 2
         });
       } else {
-        gridState.cars.push({
-          laneIdx: laneIdx,
-          x: getLaneX(primaryCanvas, laneIdx, 22),
-          y: -24,
-          vy: 2.65 * speedRatio,
-          facing: "front"
-        });
+        spawnSyndicateHeavyUnit(primaryCanvas);
       }
     }
 
@@ -1203,7 +1257,33 @@
       if (hl.life <= 0) gridState.helicopters.splice(hIdx, 1);
     }
 
-    // Monster-Scaled Ironclad Arm-Cannon Missile Barrage + Twin Arm Lasers
+    // Twin-Cannon Tank Boss update (before Ironclad)
+    if (gridState.tankActive && gridState.tank && !gridState.tankDefeated) {
+      const tk = gridState.tank;
+      tk.phase += dtSec * 1.3;
+      tk.x = w * 0.5 + Math.sin(tk.phase) * (w * 0.22);
+      tk.fireCd -= dtSec;
+      if (tk.fireCd <= 0) {
+        tk.fireCd = 2.1;
+        const ang = Math.atan2(py - (tk.y + 34), px - tk.x);
+        engineAudio.playMissileLaunch();
+        [-0.14, 0.14].forEach(function (off) {
+          gridState.enemyShots.push({
+            x: tk.x + off * 90,
+            y: tk.y + 34,
+            vx: Math.cos(ang + off) * 4.1,
+            vy: Math.sin(ang + off) * 4.1,
+            color: "#4ade80",
+            isMissile: true,
+            source: "tank",
+            srcX: tk.x,
+            srcY: tk.y
+          });
+        });
+      }
+    }
+
+    // Grounded Ironclad Siege Boss update (after Tank is defeated)
     if (gridState.bossActive && gridState.boss) {
       const b = gridState.boss;
       b.phase += dtSec * 1.65;
@@ -1252,6 +1332,7 @@
               addPopup(b.x, b.y - 22, "🏆 IRONCLAD VAPORIZED +750!", "#fde047");
               gridState.bossActive = false;
               gridState.boss = null;
+              gridState.tankDefeated = false;
               gridState.streetKills = 0;
               if (!campaignsActive) awardRewards(750, 35);
             }
@@ -1272,14 +1353,12 @@
       }
     }
 
-    // Enemy missiles & shots: Kinetic Dome absorption boom/buildup + near-miss detonation beside car
     for (let sIdx = gridState.enemyShots.length - 1; sIdx >= 0; sIdx--) {
       const es = gridState.enemyShots[sIdx];
       es.x += es.vx;
       es.y += es.vy;
       const distToCar = Math.hypot(es.x - px, es.y - py);
 
-      // Direct hit on car / Kinetic Dome
       if (distToCar < 32) {
         if (now < gridState.domeUntil) {
           gridState.domeCharge = Math.min(6, gridState.domeCharge + 1);
@@ -1291,10 +1370,20 @@
 
           if (gridState.domeCharge >= 3) {
             gridState.domeCharge = 0;
-            const targetX = gridState.boss ? gridState.boss.x : (es.srcX || px);
-            const targetY = gridState.boss ? gridState.boss.y : (es.srcY || 60);
+            const targetX = gridState.boss ? gridState.boss.x : (gridState.tank ? gridState.tank.x : (es.srcX || px));
+            const targetY = gridState.boss ? gridState.boss.y : (gridState.tank ? gridState.tank.y : (es.srcY || 60));
             fireElectricCounterBeam(px, py, targetX, targetY);
-            if (gridState.boss) {
+            if (gridState.tankActive && gridState.tank) {
+              gridState.tank.hp -= 3;
+              if (gridState.tank.hp <= 0) {
+                engineAudio.playBoom(1.1);
+                gridState.tankActive = false;
+                gridState.tank = null;
+                gridState.tankDefeated = true;
+                addPopup(targetX, targetY - 18, "💥 TANK WRECKED +500!", "#4ade80");
+                if (!campaignsActive) awardRewards(500, 22);
+              }
+            } else if (gridState.boss) {
               gridState.boss.hp -= 3;
               if (gridState.boss.hp <= 0) {
                 engineAudio.playBoom(1.2);
@@ -1303,6 +1392,7 @@
                 addPopup(gridState.boss.x, gridState.boss.y - 22, "🏆 IRONCLAD DESTROYED +750!", "#fde047");
                 gridState.bossActive = false;
                 gridState.boss = null;
+                gridState.tankDefeated = false;
                 gridState.streetKills = 0;
                 if (!campaignsActive) awardRewards(750, 35);
               }
@@ -1318,7 +1408,6 @@
         continue;
       }
 
-      // Near-miss explosion beside the car (passes right alongside at py)
       if (!es.nearMissDone && Math.abs(es.y - py) < 16 && distToCar >= 32 && distToCar < 62) {
         es.nearMissDone = true;
         engineAudio.playBoom(0.55);
@@ -1331,7 +1420,6 @@
       }
     }
 
-    // Player projectiles
     for (let pIdx = gridState.projectiles.length - 1; pIdx >= 0; pIdx--) {
       const pr = gridState.projectiles[pIdx];
       pr.x += pr.vx;
@@ -1362,6 +1450,25 @@
         }
       }
 
+      if (!hit && gridState.tankActive && gridState.tank) {
+        const tk = gridState.tank;
+        if (Math.hypot(tk.x - pr.x, tk.y - pr.y) < 54) {
+          tk.hp -= pr.dmg || 1;
+          addSparks(pr.x, pr.y, "#4ade80", 8);
+          if (tk.hp <= 0) {
+            engineAudio.playBoom(1.1);
+            triggerMicroShake(300, 4.6, now);
+            addSparks(tk.x, tk.y, "#4ade80", 24);
+            addPopup(tk.x, tk.y - 20, "💥 TWIN-CANNON TANK DESTROYED +500!", "#4ade80");
+            gridState.tankActive = false;
+            gridState.tank = null;
+            gridState.tankDefeated = true;
+            if (!campaignsActive) awardRewards(500, 22);
+          }
+          hit = true;
+        }
+      }
+
       if (!hit && gridState.bossActive && gridState.boss) {
         const b = gridState.boss;
         if (Math.hypot(b.x - pr.x, b.y - pr.y) < 62) {
@@ -1374,6 +1481,7 @@
             addPopup(b.x, b.y - 22, "🏆 IRONCLAD SIEGE TANK DESTROYED +750!", "#fde047");
             gridState.bossActive = false;
             gridState.boss = null;
+            gridState.tankDefeated = false;
             gridState.streetKills = 0;
             if (!campaignsActive) awardRewards(750, 35);
           }
@@ -1437,7 +1545,6 @@
     }
   }
 
-  // Straight-to-S-Curve Detroit Street with Sunny -> Haze -> Rain Weather
   function drawCurvedRoadway(ctx, primaryCanvas, w, h, freeway, laneCount) {
     const steps = 16;
     const roadHalfW = w * (freeway ? 0.45 : 0.40);
@@ -1581,18 +1688,22 @@
     }
 
     const rig = gridState.preferredRig;
+    const tacSheet = gridState.sprites.tacticalVehicleSheet;
     if (rig === "cycle" && isReady(gridState.sprites.cycleHelix)) {
-      drawVehicleSprite(ctx, gridState.sprites.cycleHelix, vx - GRID_CONFIG.cycleSize * 0.5, vy - GRID_CONFIG.cycleSize * 0.5, GRID_CONFIG.cycleSize, GRID_CONFIG.cycleSize);
+      drawVehicleWithFallback(ctx, gridState.sprites.cycleHelix, vx, vy, GRID_CONFIG.cycleSize, GRID_CONFIG.cycleSize, "car");
       return;
     }
-    if (rig === "semi" && isReady(gridState.sprites.helixSuv)) {
-      drawVehicleSprite(ctx, gridState.sprites.helixSuv, vx - 38, vy - 50, 76, 100);
+    if (rig === "semi" && isReady(tacSheet)) {
+      const cw = tacSheet.naturalWidth / 7;
+      const ch = tacSheet.naturalHeight / 3;
+      ctx.save();
+      ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(tacSheet, 0, 2 * ch, cw, ch, vx - 40, vy - 50, 80, 100);
+      ctx.restore();
       return;
     }
     const carSpr = isReady(gridState.sprites.helixCar) ? gridState.sprites.helixCar : gridState.sprites.helixSuv;
-    if (isReady(carSpr)) {
-      drawVehicleSprite(ctx, carSpr, vx - 35, vy - 47, 70, 94);
-    }
+    drawVehicleWithFallback(ctx, carSpr, vx, vy, 70, 94, "car");
   }
 
   function render313Overlay(ctx, primaryCanvas, now) {
@@ -1625,7 +1736,6 @@
 
     ctx.save();
 
-    // Apply micro-shake when missiles impact the dome, detonate nearby, or hit the hull
     if (now < gridState.shakeUntil) {
       const rem = Math.max(0.15, (gridState.shakeUntil - now) / 260);
       const mag = gridState.shakeMag * Math.min(1, rem);
@@ -1678,18 +1788,18 @@
 
     gridState.cars.forEach(function (car) {
       const spr = car.facing === "front" ? gridState.sprites.carFront : gridState.sprites.carRear;
-      if (!isReady(spr)) return;
-      drawVehicleSprite(ctx, spr, car.x - GRID_CONFIG.carW * 0.5, car.y - GRID_CONFIG.carH * 0.5, GRID_CONFIG.carW, GRID_CONFIG.carH);
+      drawVehicleWithFallback(ctx, spr, car.x, car.y, GRID_CONFIG.carW, GRID_CONFIG.carH, "car");
     });
 
     gridState.trucks.forEach(function (trk) {
       const spr = trk.facing === "front" ? gridState.sprites.truckFront : gridState.sprites.truckRear;
-      if (!isReady(spr)) return;
-      drawVehicleSprite(ctx, spr, trk.x - GRID_CONFIG.truckW * 0.5, trk.y - GRID_CONFIG.truckH * 0.5, GRID_CONFIG.truckW, GRID_CONFIG.truckH);
+      drawVehicleWithFallback(ctx, spr, trk.x, trk.y, GRID_CONFIG.truckW, GRID_CONFIG.truckH, "truck");
     });
 
     gridState.syndicateUnits.forEach(function (u) {
-      drawFleetCellVertical(ctx, u.sheetCol, u.sheetRow, u.x, u.y, u.w, u.h, true);
+      if (!drawFleetCellVertical(ctx, u.sheetCol, u.sheetRow, u.x, u.y, u.w, u.h, true)) {
+        drawVehicleWithFallback(ctx, null, u.x, u.y, u.w, u.h, "truck");
+      }
     });
 
     const px = gridState.smoothCarX;
@@ -1707,9 +1817,28 @@
       ctx.stroke();
       ctx.restore();
 
-      drawHeliCell(ctx, hl.col, hl.row, hl.x, hl.y, GRID_CONFIG.heliW, GRID_CONFIG.heliH);
+      if (!drawHeliCell(ctx, hl.col, hl.row, hl.x, hl.y, GRID_CONFIG.heliW, GRID_CONFIG.heliH)) {
+        drawVehicleWithFallback(ctx, null, hl.x, hl.y, 44, 28, "car");
+      }
     });
 
+    // Twin-Cannon Tank Boss (before Ironclad)
+    if (gridState.tankActive && gridState.tank && !gridState.tankDefeated) {
+      const tk = gridState.tank;
+      drawVehicleWithFallback(ctx, gridState.sprites.tankBoss, tk.x, tk.y, GRID_CONFIG.tankW, GRID_CONFIG.tankH, "tank");
+      ctx.save();
+      ctx.fillStyle = "rgba(9, 13, 22, 0.9)";
+      ctx.fillRect(tk.x - 44, tk.y - GRID_CONFIG.tankH * 0.5 - 12, 88, 7);
+      ctx.fillStyle = "#4ade80";
+      ctx.fillRect(tk.x - 44, tk.y - GRID_CONFIG.tankH * 0.5 - 12, 88 * Math.max(0, tk.hp / tk.maxHp), 7);
+      ctx.font = "900 8px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#86efac";
+      ctx.fillText("TWIN-CANNON TANK", tk.x, tk.y - GRID_CONFIG.tankH * 0.5 - 16);
+      ctx.restore();
+    }
+
+    // Grounded Ironclad Siege Boss (after Tank is defeated)
     if (gridState.bossActive && gridState.boss) {
       const b = gridState.boss;
 
@@ -1744,16 +1873,7 @@
       ctx.stroke();
       ctx.restore();
 
-      if (isReady(gridState.sprites.ironclad)) {
-        drawVehicleSprite(
-          ctx,
-          gridState.sprites.ironclad,
-          b.x - GRID_CONFIG.ironcladW * 0.5,
-          b.y - GRID_CONFIG.ironcladH * 0.5,
-          GRID_CONFIG.ironcladW,
-          GRID_CONFIG.ironcladH
-        );
-      }
+      drawVehicleWithFallback(ctx, gridState.sprites.ironclad, b.x, b.y, GRID_CONFIG.ironcladW, GRID_CONFIG.ironcladH, "tank");
 
       ctx.save();
       ctx.fillStyle = "rgba(9, 13, 22, 0.9)";
@@ -1860,19 +1980,18 @@
 
     drawWeatherOverlay(ctx, w, h);
 
-    // Top-left Speedometer / Brake / Weather indicator & Top-right Active Ride pill
     const weather = WEATHER_STAGES[gridState.weatherIdx] || WEATHER_STAGES[0];
+    const roadTag = gridState.curveStrength > 0.25 ? "S-CURVE" : "STRAIGHT";
     ctx.globalAlpha = 1;
     ctx.fillStyle = "rgba(9, 13, 22, 0.86)";
-    ctx.fillRect(8, 8, 172, 22);
+    ctx.fillRect(8, 8, 198, 22);
     ctx.strokeStyle = isBraking ? "#ef4444" : (isTurbo ? "#fde047" : "#38bdf8");
     ctx.lineWidth = 1.2;
-    ctx.strokeRect(8, 8, 172, 22);
-    ctx.font = "900 9.5px system-ui, sans-serif";
+    ctx.strokeRect(8, 8, 198, 22);
+    ctx.font = "900 9px system-ui, sans-serif";
     ctx.textAlign = "left";
     ctx.fillStyle = isBraking ? "#fca5a5" : (isTurbo ? "#fde047" : "#7dd3fc");
-    const modeTag = isBraking ? "BRAKE" : (freeway ? "5-LN FWY" : "WOODWARD");
-    ctx.fillText(Math.round(gridState.speedMph) + " MPH • " + modeTag + " • " + weather.label, 14, 22);
+    ctx.fillText(Math.round(gridState.speedMph) + " MPH • " + roadTag + " • " + weather.label, 14, 22);
 
     ctx.fillStyle = "rgba(9, 13, 22, 0.86)";
     ctx.fillRect(w - 116, 8, 108, 22);
@@ -1969,7 +2088,7 @@
           cycleRig();
           return;
         }
-        if (relY < 38 && relX < 180) {
+        if (relY < 38 && relX < 198) {
           gridState.brakeHeld = true;
           return;
         }
