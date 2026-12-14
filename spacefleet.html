@@ -38,6 +38,7 @@
       display: flex; justify-content: space-between; align-items: center;
       pointer-events: none; gap: 5px; flex-wrap: wrap;
       background: linear-gradient(180deg, rgba(3,5,12,0.94) 0%, rgba(3,5,12,0) 100%);
+      z-index: 6;
     }
     .hud-pill {
       background: rgba(12, 18, 36, 0.9);
@@ -54,7 +55,7 @@
       position: absolute; top: 72px; left: 50%; transform: translateX(-50%);
       width: 90%;
       display: none; flex-direction: column; gap: 3px;
-      pointer-events: none;
+      pointer-events: none; z-index: 6;
     }
     #boss-title {
       font-size: 10.5px; font-weight: 800; text-transform: uppercase;
@@ -82,7 +83,7 @@
       color: #ffd166; font-size: 14px; font-weight: 900;
       letter-spacing: 1.2px; text-transform: uppercase;
       text-align: center; pointer-events: none;
-      opacity: 0; transition: opacity 0.3s ease;
+      opacity: 0; transition: opacity 0.3s ease; z-index: 7;
     }
 
     /* Bottom Action & Directional Controls */
@@ -241,6 +242,7 @@
   const bossTitle = document.getElementById('boss-title');
   const bossBarFill = document.getElementById('boss-bar-fill');
   const stageBanner = document.getElementById('stage-banner');
+  const btnHub = document.getElementById('btn-hub');
   const btnAssist = document.getElementById('btn-assist');
   const btnTrinity = document.getElementById('btn-trinity');
   const btnFire = document.getElementById('btn-fire');
@@ -258,6 +260,44 @@
     H = canvas.height = Math.max(460, Math.round(rect.height));
   }
   window.addEventListener('resize', resizeArena);
+
+  // RFL Bridge helper (syncs points, ore/metal, and deck navigation)
+  function syncRFLRewards(pts, ore) {
+    const p = Math.max(0, Math.round(Number(pts || 0)));
+    const o = Math.max(0, Math.round(Number(ore || 0)));
+    if (!p && !o) return;
+    try {
+      if (window.RFLBridge && typeof window.RFLBridge.syncWallet === 'function') {
+        window.RFLBridge.syncWallet(p, o, p);
+      } else if (window.RFLBridge && typeof window.RFLBridge.addPoints === 'function') {
+        window.RFLBridge.addPoints(p);
+      } else {
+        const raw = localStorage.getItem('rhodes_legacy_wallet');
+        if (raw) {
+          const w = JSON.parse(raw);
+          w.hubPoints = (w.hubPoints || 0) + p;
+          w.legacyScore = (w.legacyScore || 0) + p;
+          w.larimarOre = (w.larimarOre || 0) + o;
+          localStorage.setItem('rhodes_legacy_wallet', JSON.stringify(w));
+        }
+      }
+    } catch (_) {}
+  }
+
+  function returnToCommandDeck(ev) {
+    state.running = false;
+    try {
+      if (window.parent && window.parent !== window && typeof window.parent.postMessage === 'function') {
+        window.parent.postMessage({ type: 'RFL_RETURN_TO_DECK', sector: 'fleet' }, '*');
+      }
+      if (window.RFLBridge && typeof window.RFLBridge.navigateHubRoute === 'function') {
+        ev.preventDefault();
+        window.RFLBridge.navigateHubRoute('Games.html');
+      }
+    } catch (_) {}
+  }
+
+  btnHub.addEventListener('click', returnToCommandDeck);
 
   // Built-in Web Audio Synth FX
   const audio = {
@@ -335,7 +375,6 @@
     return obj;
   }
 
-  // Exact repository ship filenames from your screenshots
   const sprites = {
     playerTop: loadSprite('vanguard-starship-top-helix.png'),
     wingman1: loadSprite('nenambi-resonance-cruiser-helix.png'),
@@ -460,7 +499,6 @@
     showBanner('STAGE 1: SOLO TOP-DOWN PATROL');
   }
 
-  // Controls: Keyboard + Touch Drag + On-Screen D-Pad
   const keys = {};
   const dpadState = { left: false, right: false, up: false, down: false };
 
@@ -947,6 +985,7 @@
           if (en.hp <= 0) {
             const pts = en.pts || 50;
             state.score += pts;
+            syncRFLRewards(pts, 2);
             audio.explosion();
             addFloatingText(en.x, en.y, `+${pts} PTS`, en.tier ? en.tier.color : '#ffd166');
             if (Math.random() < 0.48) {
@@ -969,6 +1008,7 @@
           hit = true;
           if (ast.hp <= 0) {
             state.score += 30;
+            syncRFLRewards(30, 3);
             audio.explosion();
             addFloatingText(ast.x, ast.y, '+30', '#adb5bd');
             if (Math.random() < 0.45) spawnPickup('metal', ast.x, ast.y);
@@ -989,6 +1029,7 @@
       if (Math.hypot(a.x - player.x, a.y - player.y) < a.r + 18) {
         if (player.mirrorShield > 0) {
           state.score += 50;
+          syncRFLRewards(50, 2);
           audio.powerup();
           addFloatingText(a.x, a.y, 'MIRROR SHATTER +50', '#00f5d4');
           spawnExplosion(a.x, a.y, '#00f5d4', 10);
@@ -1013,16 +1054,19 @@
         if (p.kind === 'droid') {
           state.rescuedDroids += 1;
           state.score += 100;
+          syncRFLRewards(100, 5);
           addTrinity(18);
           addFloatingText(p.x, p.y, 'DROID RESCUED +100', '#00f5d4');
         } else if (p.kind === 'metal') {
           state.metal += 15;
           state.score += 50;
+          syncRFLRewards(50, 15);
           addTrinity(10);
           addFloatingText(p.x, p.y, '+15 METAL', '#ffd166');
         } else if (p.kind === 'mirror_orb') {
           player.mirrorShield = Math.min(18, player.mirrorShield + 8);
           state.score += 75;
+          syncRFLRewards(75, 4);
           addTrinity(20);
           addFloatingText(p.x, p.y, 'MIRROR ORB SHIELD!', '#90e0ef');
         } else if (p.kind === 'upgrade') {
@@ -1034,6 +1078,7 @@
             state.score += 150;
             addFloatingText(p.x, p.y, 'MAX MK-3 + HULL REPAIR!', '#ffd166');
           }
+          syncRFLRewards(150, 8);
           addTrinity(22);
         }
         spawnExplosion(p.x, p.y, '#00f5d4', 8);
@@ -1115,6 +1160,7 @@
         audio.explosion();
         spawnExplosion(b.x, b.y, '#ffd166', 28);
         state.score += 1200;
+        syncRFLRewards(1200, 30);
         addFloatingText(b.x, b.y, `${b.name.toUpperCase()} +1200!`, '#ffd166');
         state.bosses.splice(i, 1);
       }
@@ -1206,19 +1252,8 @@
   function finishVictory() {
     state.running = false;
     const rewardPts = state.score + state.metal * 10 + state.rescuedDroids * 50;
-    try {
-      if (window.RFLBridge && typeof window.RFLBridge.addPoints === 'function') {
-        window.RFLBridge.addPoints(rewardPts);
-      } else {
-        const raw = localStorage.getItem('rhodes_legacy_wallet');
-        if (raw) {
-          const w = JSON.parse(raw);
-          w.hubPoints = (w.hubPoints || 0) + rewardPts;
-          w.legacyScore = (w.legacyScore || 0) + rewardPts;
-          localStorage.setItem('rhodes_legacy_wallet', JSON.stringify(w));
-        }
-      }
-    } catch (e) {}
+    const rewardOre = state.metal + state.rescuedDroids * 5;
+    syncRFLRewards(rewardPts, rewardOre);
 
     ovTitle.textContent = 'Orbital Sector Secured!';
     ovDesc.innerHTML = `Chrono Lock, Dread Harmonic, and Magna-Weaver defeated! Final Score: <strong>${state.score.toLocaleString()}</strong> — Earned <strong>+${rewardPts.toLocaleString()} Hub Points</strong>.`;
@@ -1471,6 +1506,23 @@
     update(dt);
     render();
     requestAnimationFrame(loop);
+  }
+
+  // Expose RFL controller so Command Deck / rfl-bridge.js can orchestrate cleanly
+  window.RFLSpaceFleet = {
+    launch() {
+      overlay.style.display = 'none';
+      resetGame();
+    },
+    stop() {
+      state.running = false;
+    },
+    getState() {
+      return Object.assign({}, state, { hullHp: player.hp });
+    }
+  };
+  if (window.RFLBridge) {
+    window.RFLBridge.spaceFleet = window.RFLSpaceFleet;
   }
 
   resizeArena();
