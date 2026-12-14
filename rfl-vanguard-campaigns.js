@@ -1,13 +1,13 @@
 /**
- * rfl-vanguard-campaigns.js (v3.31 - Command Deck First, Detroit Lane Steering,
+ * rfl-vanguard-campaigns.js (v3.32 - Command Deck First, Detroit Lane Steering,
  * wakan-trench.html & spacefleet.html Routing, Deck Hook & RFLBridge Sync)
  */
 (function () {
   'use strict';
 
-  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '3.31') return;
+  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '3.32') return;
   window.RFLCampaignsLoaded = true;
-  window.RFLCampaignsVersion = '3.31';
+  window.RFLCampaignsVersion = '3.32';
 
   const REPO_PAGES_BASE = 'https://tprhodes03tr-hub.github.io/Rhodesfamilylegacy/';
   const STANDALONE_SPACEFLEET_URL = 'spacefleet.html';
@@ -378,11 +378,18 @@
     return txt.indexOf('VANGUARD DOSSIER') !== -1 || txt.indexOf('LAUNCH SECTOR') !== -1;
   }
 
+  // Always keep Command Deck (including Mother Luetta briefing & Marrow Globe Nexus) first until a sector is picked
   function isCommandDeckHubVisible() {
-    if (!isCommandDeckPage()) return false;
     if (state.userSelectedSector) return false;
     const txt = ((document.body && document.body.innerText) || '').toUpperCase();
-    return txt.indexOf('GLOBAL COMMAND DECK') !== -1 || txt.indexOf('MARROW GLOBE NEXUS') !== -1;
+    if (
+      txt.indexOf('GLOBAL COMMAND DECK') !== -1 ||
+      txt.indexOf('MARROW GLOBE NEXUS') !== -1 ||
+      txt.indexOf('MOTHER LUETTA ORDERS') !== -1
+    ) {
+      return true;
+    }
+    return isCommandDeckPage();
   }
 
   function getActiveCraftSpec(sectorKey) {
@@ -461,7 +468,7 @@
   function inferSectorFromCanvas(ctx, opts) {
     if (isHubOrDossierPage() || isCommandDeckHubVisible()) return null;
     if (opts && opts.sector) return opts.sector;
-    if (isCommandDeckPage() && !state.userSelectedSector) return null;
+    if (!state.userSelectedSector && !isStandaloneWakansubPage() && !isStandaloneSpacefleetPage()) return null;
     const id = (ctx && ctx.canvas && ctx.canvas.id) || '';
     if (id === 'subCanvas') return state.userSelectedSector || isStandaloneWakansubPage() ? 'wakan' : null;
     if (id === 'spaceCanvas' || id === 'fleetCanvas') return 'fleet';
@@ -1149,6 +1156,8 @@
         return;
       }
 
+      if (!state.userSelectedSector) return;
+
       if (combinedLabel.indexOf('BANK LEFT') !== -1) {
         if (state.activeSector === 'detroit') stepDetroitLane(-1);
         else stepFleetBank(-1, ((document.getElementById('spaceCanvas') || document.getElementById('fleetCanvas')) && (document.getElementById('spaceCanvas') || document.getElementById('fleetCanvas')).width) || 360);
@@ -1171,6 +1180,7 @@
     }, true);
 
     document.addEventListener('keydown', function (ev) {
+      if (!state.userSelectedSector && !isStandaloneWakansubPage() && !isStandaloneSpacefleetPage()) return;
       const canvas = document.getElementById('spaceCanvas') || document.getElementById('fleetCanvas');
       const cw = (canvas && canvas.width) || 360;
       if (ev.key === 'ArrowLeft' || ev.key === 'a' || ev.key === 'A') {
@@ -1230,7 +1240,7 @@
   }
 
   function renderUnitedBloodlineBeam(ctx, shipPositions, width, height, now, opts) {
-    if (isHubOrDossierPage() || isStandaloneSpacefleetPage()) return;
+    if (isHubOrDossierPage() || isStandaloneSpacefleetPage() || isCommandDeckHubVisible()) return;
     attachControlHooks();
     suppressGenericBossEntities();
 
@@ -1766,7 +1776,7 @@
   }
 
   function updateWakanTrenchAndCombat(ctx, width, height, now) {
-    if (isStandaloneWakansubPage() || isCommandDeckHubVisible()) return;
+    if (isStandaloneWakansubPage() || isCommandDeckHubVisible() || !state.userSelectedSector) return;
     attachControlHooks();
     suppressGenericBossEntities();
     state.droids = [];
@@ -1956,7 +1966,7 @@
   attachControlHooks();
 
   window.RFLCampaigns = {
-    version: '3.31',
+    version: '3.32',
     config: CONFIG,
     craftCatalog: CRAFT_CATALOG,
     state,
