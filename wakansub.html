@@ -273,6 +273,7 @@
   const bossTitle = document.getElementById('boss-title');
   const bossBarFill = document.getElementById('boss-bar-fill');
   const stageBanner = document.getElementById('stage-banner');
+  const btnHub = document.getElementById('btn-hub');
   const btnAssist = document.getElementById('btn-assist');
   const btnRescue = document.getElementById('btn-rescue');
   const btnFlare = document.getElementById('btn-flare');
@@ -294,6 +295,44 @@
     layoutCitiesAndRigs();
   }
   window.addEventListener('resize', resizeArena);
+
+  // RFL Bridge helper (syncs points, marrow/metal, and deck navigation)
+  function syncRFLRewards(pts, ore) {
+    const p = Math.max(0, Math.round(Number(pts || 0)));
+    const o = Math.max(0, Math.round(Number(ore || 0)));
+    if (!p && !o) return;
+    try {
+      if (window.RFLBridge && typeof window.RFLBridge.syncWallet === 'function') {
+        window.RFLBridge.syncWallet(p, o, p);
+      } else if (window.RFLBridge && typeof window.RFLBridge.addPoints === 'function') {
+        window.RFLBridge.addPoints(p);
+      } else {
+        const raw = localStorage.getItem('rhodes_legacy_wallet');
+        if (raw) {
+          const w = JSON.parse(raw);
+          w.hubPoints = (w.hubPoints || 0) + p;
+          w.legacyScore = (w.legacyScore || 0) + p;
+          w.larimarOre = (w.larimarOre || 0) + o;
+          localStorage.setItem('rhodes_legacy_wallet', JSON.stringify(w));
+        }
+      }
+    } catch (_) {}
+  }
+
+  function returnToCommandDeck(ev) {
+    state.running = false;
+    try {
+      if (window.parent && window.parent !== window && typeof window.parent.postMessage === 'function') {
+        window.parent.postMessage({ type: 'RFL_RETURN_TO_DECK', sector: 'wakan' }, '*');
+      }
+      if (window.RFLBridge && typeof window.RFLBridge.navigateHubRoute === 'function') {
+        ev.preventDefault();
+        window.RFLBridge.navigateHubRoute('Games.html');
+      }
+    } catch (_) {}
+  }
+
+  btnHub.addEventListener('click', returnToCommandDeck);
 
   // Submarine Web Audio Engine (Sonar, Torpedoes, Lock Warning, Pressure Creak, Blasts)
   const audio = {
@@ -567,7 +606,6 @@
       });
     }
 
-    // Hammerhead sharks, tiger sharks, and octopuses floating/gliding through the trench
     const creatures = ['hammerhead', 'tiger_shark', 'octopus'];
     state.seaLife = [];
     for (let c = 0; c < 5; c++) {
@@ -582,7 +620,6 @@
       });
     }
 
-    // Coral reef clusters along the seabed
     state.reefs = [];
     for (let r = 0; r < 7; r++) {
       state.reefs.push({
@@ -636,7 +673,6 @@
     }
   }
 
-  // Guarding Syndicate droids scaled up slightly (bigger than specks, smaller than subs/rigs)
   function spawnRigGuardOrStingray() {
     if (state.bossSpawned) return;
     const aliveRigs = state.rigs.filter(r => !r.destroyed);
@@ -959,6 +995,7 @@
             if (en.hp <= 0) {
               state.score += en.pts;
               state.metalPoints += 10;
+              syncRFLRewards(en.pts, 10);
               audio.explosion();
               spawnParticles(en.x, en.y, '#38bdf8', 12);
               addPopup(en.x, en.y - 14, `+${en.pts} | +10 MTL`, '#38bdf8');
@@ -978,6 +1015,7 @@
                 state.score += 350;
                 state.metalPoints += 35;
                 state.marrowBalls += 2;
+                syncRFLRewards(350, 35);
                 audio.explosion();
                 spawnParticles(rig.x, rig.y, '#4ade80', 16);
                 addPopup(rig.x, rig.y - 20, `RIG #${rig.id} DOWN!`, '#4ade80');
@@ -1036,7 +1074,6 @@
       if (Math.random() < dt * 0.65) sub.hp = Math.max(10, sub.hp - 1.5);
     }
 
-    // Ocean ecosystem motion
     for (const b of state.bubbles) {
       b.y -= b.vy * dt;
       if (b.y < 0) { b.y = H; b.x = Math.random() * W; }
@@ -1059,7 +1096,6 @@
       if (sl.vx < 0 && sl.x < -55) sl.x = W + 55;
     }
 
-    // Spawn Marrow Balls, Metal Points, Guard Droids & Enemy Torpedoes
     if (!state.bossSpawned && spawnAcc >= 1.35) {
       spawnAcc = 0;
       if (state.pickups.length < 4 && Math.random() < 0.55) {
@@ -1093,7 +1129,6 @@
       fireTorpedoSalvo();
     }
 
-    // Collect Marrow Balls & Metal Points
     for (let i = state.pickups.length - 1; i >= 0; i--) {
       const p = state.pickups[i];
       p.x += p.vx * dt;
@@ -1104,11 +1139,13 @@
           state.marrowBalls += 1;
           state.score += 75;
           sub.hp = Math.min(sub.maxHp, sub.hp + 6);
+          syncRFLRewards(75, 5);
           addPopup(p.x, p.y - 14, '+1 MARROW BALL', '#fde047');
         } else {
           state.metalPoints += 15;
           state.score += 60;
           state.sonarEnergy = Math.min(100, state.sonarEnergy + 15);
+          syncRFLRewards(60, 15);
           addPopup(p.x, p.y - 14, '+15 METAL PTS', '#38bdf8');
         }
         state.pickups.splice(i, 1);
@@ -1117,7 +1154,6 @@
       if (p.y > H - 115) state.pickups.splice(i, 1);
     }
 
-    // Update Player & Assist Torpedoes
     for (let i = state.torpedoes.length - 1; i >= 0; i--) {
       const t = state.torpedoes[i];
       t.x += t.vx * dt;
@@ -1137,6 +1173,7 @@
           if (en.hp <= 0) {
             state.score += en.pts;
             state.metalPoints += 10;
+            syncRFLRewards(en.pts, 10);
             audio.explosion();
             spawnParticles(en.x, en.y, '#fde047', 12);
             addPopup(en.x, en.y - 14, `+${en.pts} | +10 MTL`, '#fde047');
@@ -1163,6 +1200,7 @@
               state.score += 350;
               state.metalPoints += 35;
               state.marrowBalls += 2;
+              syncRFLRewards(350, 35);
               audio.explosion();
               state.shakeTimer = 0.25;
               state.shakeMag = 4.5;
@@ -1198,7 +1236,6 @@
       if (hit) state.torpedoes.splice(i, 1);
     }
 
-    // Guarding Syndicate Droids actively step between player and their assigned drill rig
     for (let j = state.enemies.length - 1; j >= 0; j--) {
       const en = state.enemies[j];
       en.orbitPhase += dt * 2.4;
@@ -1363,19 +1400,8 @@
     lockWarning.style.display = 'none';
     const intactCount = state.cities.filter(c => c.intact).length;
     const rewardPts = state.score + intactCount * 250 + state.marrowBalls * 50 + state.metalPoints * 5;
-    try {
-      if (window.RFLBridge && typeof window.RFLBridge.addPoints === 'function') {
-        window.RFLBridge.addPoints(rewardPts);
-      } else {
-        const raw = localStorage.getItem('rhodes_legacy_wallet');
-        if (raw) {
-          const w = JSON.parse(raw);
-          w.hubPoints = (w.hubPoints || 0) + rewardPts;
-          w.legacyScore = (w.legacyScore || 0) + rewardPts;
-          localStorage.setItem('rhodes_legacy_wallet', JSON.stringify(w));
-        }
-      }
-    } catch (e) {}
+    const rewardOre = state.metalPoints + state.marrowBalls * 5;
+    syncRFLRewards(rewardPts, rewardOre);
 
     ovTitle.textContent = 'Wakan Trench Secured!';
     ovDesc.innerHTML = `All <strong>5 Drill Rigs</strong> and the <strong>Syndicate Apex Submarine</strong> defeated with <strong>${intactCount}/3 Electric Cities</strong> online! Earned <strong>+${rewardPts.toLocaleString()} Hub Points</strong>.`;
@@ -1405,13 +1431,12 @@
     if (sl.kind === 'hammerhead') {
       ctx.fillStyle = '#64748b';
       ctx.beginPath(); ctx.ellipse(0, 0, 18, 5.5, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillRect(14, -9, 4, 18); // hammerhead T-bar
+      ctx.fillRect(14, -9, 4, 18);
     } else if (sl.kind === 'tiger_shark') {
       ctx.fillStyle = '#475569';
       ctx.beginPath(); ctx.ellipse(0, 0, 20, 6.5, 0, 0, Math.PI * 2); ctx.fill();
       ctx.beginPath(); ctx.moveTo(-2, -6); ctx.lineTo(4, -14); ctx.lineTo(7, -6); ctx.closePath(); ctx.fill();
     } else {
-      // Octopus
       ctx.fillStyle = '#e879f9';
       ctx.beginPath(); ctx.arc(0, -3, 8, Math.PI, 0); ctx.fill();
       ctx.strokeStyle = '#e879f9';
@@ -1441,7 +1466,6 @@
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, H);
 
-    // Seabed + Reefs
     ctx.fillStyle = '#040c1a';
     ctx.fillRect(0, H - 96, W, 96);
     for (const rf of state.reefs) {
@@ -1489,7 +1513,6 @@
       ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill();
     }
 
-    // Marrow Balls & Metal Points
     for (const p of state.pickups) {
       ctx.save();
       ctx.translate(p.x, p.y);
@@ -1525,7 +1548,6 @@
       ctx.restore();
     }
 
-    // Drill Rigs + Force-Field Domes
     for (const rig of state.rigs) {
       ctx.save();
       ctx.translate(rig.x, rig.y);
@@ -1667,6 +1689,24 @@
     update(dt);
     render();
     requestAnimationFrame(loop);
+  }
+
+  // Expose RFL controller so Command Deck / rfl-bridge.js can orchestrate cleanly
+  window.RFLWakanSub = {
+    launch() {
+      overlay.style.display = 'none';
+      resetMission();
+    },
+    stop() {
+      state.running = false;
+      lockWarning.style.display = 'none';
+    },
+    getState() {
+      return Object.assign({}, state, { hullHp: sub.hp });
+    }
+  };
+  if (window.RFLBridge) {
+    window.RFLBridge.wakanSub = window.RFLWakanSub;
   }
 
   resizeArena();
