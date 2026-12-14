@@ -98,6 +98,40 @@
       opacity: 0; transition: opacity 0.3s ease; z-index: 7;
     }
 
+    /* Golden Tree Helix Countdown */
+    #countdown-layer {
+      position: absolute; inset: 0;
+      display: none; flex-direction: column; justify-content: center; align-items: center;
+      background: rgba(2, 8, 19, 0.65);
+      pointer-events: none; z-index: 15; text-align: center;
+    }
+    #countdown-tree-ring {
+      position: relative;
+      width: 132px; height: 132px;
+      border-radius: 50%;
+      border: 2px solid rgba(253, 224, 71, 0.8);
+      background: radial-gradient(circle, rgba(253, 224, 71, 0.22) 0%, rgba(8, 22, 42, 0.88) 75%);
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 0 32px rgba(253, 224, 71, 0.45);
+      margin-bottom: 10px;
+    }
+    #countdown-tree-img {
+      width: 100px; height: 100px; object-fit: contain;
+      opacity: 0.48;
+    }
+    #countdown-num {
+      position: absolute;
+      font-size: 44px; font-weight: 900; color: #fde047;
+      text-shadow: 0 0 16px rgba(0, 0, 0, 0.9);
+    }
+    #countdown-label {
+      font-size: 11px; font-weight: 800; letter-spacing: 1px;
+      text-transform: uppercase; color: #38bdf8;
+      background: rgba(5, 16, 34, 0.9);
+      padding: 5px 14px; border-radius: 999px;
+      border: 1px solid rgba(56, 189, 248, 0.45);
+    }
+
     /* Bottom Action & Directional Controls */
     #hud-bottom {
       position: absolute; bottom: 12px; left: 10px; right: 10px;
@@ -211,6 +245,14 @@
 
   <div id="stage-banner">DESCENDING INTO WAKAN TRENCH</div>
 
+  <div id="countdown-layer">
+    <div id="countdown-tree-ring">
+      <img id="countdown-tree-img" src="packed-marrow-tree.png" alt="Golden Helix Tree" />
+      <div id="countdown-num">3</div>
+    </div>
+    <div id="countdown-label">WAKAN TRENCH — PREPARING DIVE</div>
+  </div>
+
   <div id="hud-bottom">
     <div class="ctrl-col">
       <div class="ctrl-row">
@@ -273,6 +315,8 @@
   const bossTitle = document.getElementById('boss-title');
   const bossBarFill = document.getElementById('boss-bar-fill');
   const stageBanner = document.getElementById('stage-banner');
+  const countdownLayer = document.getElementById('countdown-layer');
+  const countdownNum = document.getElementById('countdown-num');
   const btnHub = document.getElementById('btn-hub');
   const btnAssist = document.getElementById('btn-assist');
   const btnRescue = document.getElementById('btn-rescue');
@@ -321,6 +365,8 @@
 
   function returnToCommandDeck(ev) {
     state.running = false;
+    state.countingDown = false;
+    countdownLayer.style.display = 'none';
     try {
       if (window.parent && window.parent !== window && typeof window.parent.postMessage === 'function') {
         window.parent.postMessage({ type: 'RFL_RETURN_TO_DECK', sector: 'wakan' }, '*');
@@ -472,6 +518,9 @@
 
   const state = {
     running: false,
+    countingDown: false,
+    countdownVal: 3,
+    countdownAcc: 0,
     score: 0,
     marrowBalls: 0,
     metalPoints: 0,
@@ -712,10 +761,8 @@
     return { name: `ABYSSAL TRENCH (${Math.round(depth)}m)`, topColor: '#030d1f', botColor: '#01040c' };
   }
 
-  function resetMission() {
+  function prepareMissionState() {
     audio.unlock();
-    audio.sonarPing(200);
-    state.running = true;
     state.score = 0;
     state.marrowBalls = 0;
     state.metalPoints = 0;
@@ -761,6 +808,23 @@
     spawnRigGuardOrStingray();
     spawnOceanPickup('marrow', W * 0.45, 95);
     spawnOceanPickup('metal', W * 0.68, 120);
+  }
+
+  function beginCountdown() {
+    prepareMissionState();
+    state.running = false;
+    state.countingDown = true;
+    state.countdownVal = 3;
+    state.countdownAcc = 0;
+    countdownNum.textContent = '3';
+    countdownLayer.style.display = 'flex';
+    audio.sonarPing(200);
+  }
+
+  function resetMission() {
+    prepareMissionState();
+    state.running = true;
+    audio.sonarPing(200);
     showBanner('BREAK DOMES • SHUT DOWN ALL 5 DRILL RIGS');
   }
 
@@ -868,7 +932,7 @@
   });
   ovBtn.addEventListener('click', () => {
     overlay.style.display = 'none';
-    resetMission();
+    beginCountdown();
   });
 
   function summonAssistSub() {
@@ -970,6 +1034,25 @@
   let spawnAcc = 0;
 
   function update(dt) {
+    if (state.countingDown) {
+      state.countdownAcc += dt;
+      if (state.countdownAcc >= 0.85) {
+        state.countdownAcc = 0;
+        state.countdownVal -= 1;
+        if (state.countdownVal > 0) {
+          countdownNum.textContent = String(state.countdownVal);
+          audio.sonarPing(200);
+        } else {
+          countdownLayer.style.display = 'none';
+          state.countingDown = false;
+          state.running = true;
+          audio.flare();
+          showBanner('BREAK DOMES • SHUT DOWN ALL 5 DRILL RIGS');
+        }
+      }
+      return;
+    }
+
     if (!state.running) return;
     spawnAcc += dt;
     state.sonarPingTimer += dt;
@@ -1695,10 +1778,12 @@
   window.RFLWakanSub = {
     launch() {
       overlay.style.display = 'none';
-      resetMission();
+      beginCountdown();
     },
     stop() {
       state.running = false;
+      state.countingDown = false;
+      countdownLayer.style.display = 'none';
       lockWarning.style.display = 'none';
     },
     getState() {
