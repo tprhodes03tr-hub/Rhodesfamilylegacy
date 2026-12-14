@@ -1,18 +1,25 @@
 /**
- * rfl-detroit-313.js (v1.1.0 - Marcus Prime '313 Grid Module:
+ * rfl-detroit-313.js (v1.2.0 - Marcus Prime '313 Grid Module:
+ * single active player vehicle with starting-vehicle selector,
  * expands freeway lanes & backdrop without switching to a side-brawler,
- * adds vehicle choices + color-tier glows, Wakan <-> Marcus walkie-talkie,
+ * color-tier glows, Wakan <-> Marcus walkie-talkie,
  * and Zokito tractor-beam rescue + sacrificial blast)
  */
 (function initMarcusPrime313Grid() {
   "use strict";
 
-  if (window.RFLDetroit313Loaded && window.RFLDetroit313Version === "1.1.0") return;
+  if (window.RFLDetroit313Loaded && window.RFLDetroit313Version === "1.2.0") return;
   window.RFLDetroit313Loaded = true;
-  window.RFLDetroit313Version = "1.1.0";
+  window.RFLDetroit313Version = "1.2.0";
 
-  const MODULE_VERSION = "1.1.0";
+  const MODULE_VERSION = "1.2.0";
   const REPO_PAGES_BASE = "https://tprhodes03tr-hub.github.io/Rhodesfamilylegacy/";
+
+  const RIG_OPTIONS = [
+    { id: "car", label: "'313 Helix Car", shortLabel: "313 CAR" },
+    { id: "cycle", label: "'313 Motorcycle", shortLabel: "313 CYCLE" },
+    { id: "semi", label: "Heavy Semi Rig", shortLabel: "SEMI RIG" }
+  ];
 
   const GRID_CONFIG = {
     totalLaps: 15,
@@ -51,11 +58,12 @@
 
   const gridState = {
     active: false,
+    startingRigChosen: false,
     lap: 1,
     miles: 0,
     lastMileTickAt: 0,
     freewayForced: false,
-    preferredRig: "car", // "cycle" | "car" | "semi"
+    preferredRig: "car", // "cycle" | "car" | "semi" — only ONE active at a time
     unlockedSemi: false,
     colorTierIdx: 0,
     currentLane: 1,
@@ -187,6 +195,11 @@
     }
 
     return Boolean(runnerCanvas && runnerCanvas.offsetParent !== null);
+  }
+
+  function isRunBreached() {
+    const txt = (document.body && document.body.innerText ? document.body.innerText : "").toUpperCase();
+    return txt.indexOf("INTERCEPTOR DESTROYED") !== -1 || txt.indexOf("RESTART PURSUIT") !== -1;
   }
 
   function findPrimaryCanvas() {
@@ -343,6 +356,94 @@
     return 0;
   }
 
+  function canUseSemi() {
+    return gridState.unlockedSemi || getWalletPoints() >= GRID_CONFIG.semiUnlockScore;
+  }
+
+  function setStartingRig(rigId, announce) {
+    const valid = rigId === "cycle" || rigId === "semi" || rigId === "car" ? rigId : "car";
+    if (valid === "semi" && !canUseSemi()) {
+      addPopup(180, 120, "SEMI LOCKED (2,500 PTS)", "#f87171");
+      return false;
+    }
+    // Strictly one active rig at a time—replaces any prior choice
+    gridState.preferredRig = valid;
+    gridState.startingRigChosen = true;
+    syncRigPickerUI();
+
+    const c = findPrimaryCanvas();
+    const px = gridState.smoothCarX !== null ? gridState.smoothCarX : ((c && c.width) || 360) * 0.5;
+    const py = ((c && c.height) || 260) * 0.74;
+    const opt = RIG_OPTIONS.find(function (r) { return r.id === valid; }) || RIG_OPTIONS[0];
+    addPopup(px, py - 26, "SELECTED: " + opt.label.toUpperCase(), "#38bdf8");
+    if (announce) {
+      announceRadio("Marcus Prime (313): 'Rolling out in the " + opt.label + "—solo ride locked in!'", true);
+    }
+    return true;
+  }
+
+  function syncRigPickerUI() {
+    const bar = document.getElementById("rfl-313-rig-picker");
+    if (!bar) return;
+    const semiReady = canUseSemi();
+    const btns = bar.querySelectorAll("button[data-rig]");
+    btns.forEach(function (btn) {
+      const rig = btn.getAttribute("data-rig");
+      const active = gridState.preferredRig === rig;
+      const locked = rig === "semi" && !semiReady;
+      btn.disabled = locked;
+      btn.style.opacity = locked ? "0.45" : "1";
+      btn.style.background = active ? "rgba(56, 189, 248, 0.28)" : "rgba(15, 23, 42, 0.85)";
+      btn.style.borderColor = active ? "#38bdf8" : "rgba(148, 163, 184, 0.35)";
+      btn.style.color = active ? "#e0f2fe" : "#cbd5e1";
+      if (rig === "semi") {
+        btn.textContent = locked ? "SEMI (2500)" : "SEMI RIG";
+      }
+    });
+  }
+
+  function ensureRigPickerUI(primaryCanvas) {
+    if (!primaryCanvas || !primaryCanvas.parentElement) return;
+    const parent = primaryCanvas.parentElement;
+    let bar = document.getElementById("rfl-313-rig-picker");
+    if (!bar) {
+      bar = document.createElement("div");
+      bar.id = "rfl-313-rig-picker";
+      bar.style.cssText =
+        "display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 8px;margin-top:6px;border-radius:8px;background:rgba(9,13,22,0.88);border:1px solid rgba(56,189,248,0.28);font-family:system-ui,sans-serif;";
+
+      const title = document.createElement("span");
+      title.textContent = "START RIDE:";
+      title.style.cssText = "font-size:10px;font-weight:900;letter-spacing:0.05em;color:#94a3b8;white-space:nowrap;";
+      bar.appendChild(title);
+
+      const group = document.createElement("div");
+      group.style.cssText = "display:flex;align-items:center;gap:6px;flex-wrap:wrap;";
+
+      RIG_OPTIONS.forEach(function (opt) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.setAttribute("data-rig", opt.id);
+        b.textContent = opt.shortLabel;
+        b.style.cssText =
+          "padding:4px 8px;border-radius:6px;border:1px solid rgba(148,163,184,0.35);font-size:10px;font-weight:800;cursor:pointer;letter-spacing:0.03em;";
+        b.addEventListener("click", function (ev) {
+          ev.stopPropagation();
+          setStartingRig(opt.id, true);
+        });
+        group.appendChild(b);
+      });
+
+      bar.appendChild(group);
+    }
+
+    if (bar.parentElement !== parent) {
+      parent.appendChild(bar);
+    }
+    bar.style.display = isDetroitContextActive() ? "flex" : "none";
+    syncRigPickerUI();
+  }
+
   function awardRewards(pts, ore) {
     const mult = (COLOR_TIERS[gridState.colorTierIdx] || COLOR_TIERS[0]).mult;
     const p = Math.round(Number(pts || 0) * mult);
@@ -355,11 +456,11 @@
       }
     } catch (_) {}
 
-    // Advance color tier glow & check Semi Truck unlock on marrow/hub points
     const totalPts = getWalletPoints() + p;
     gridState.colorTierIdx = Math.min(COLOR_TIERS.length - 1, Math.floor(totalPts / 1500));
     if (!gridState.unlockedSemi && totalPts >= GRID_CONFIG.semiUnlockScore) {
       gridState.unlockedSemi = true;
+      syncRigPickerUI();
       announceRadio("Wakan (Trench): 'Yo cousin, your marrow points unlocked the Heavy Semi Truck on '313!'");
     }
   }
@@ -410,17 +511,13 @@
 
   function cycleRig() {
     const order = ["car", "cycle"];
-    if (gridState.unlockedSemi || getWalletPoints() >= GRID_CONFIG.semiUnlockScore) {
+    if (canUseSemi()) {
       gridState.unlockedSemi = true;
       order.push("semi");
     }
     const idx = order.indexOf(gridState.preferredRig);
-    gridState.preferredRig = order[(idx + 1) % order.length];
-    const c = findPrimaryCanvas();
-    const px = gridState.smoothCarX !== null ? gridState.smoothCarX : ((c && c.width) || 360) * 0.5;
-    const py = ((c && c.height) || 260) * 0.74;
-    const label = gridState.preferredRig === "semi" ? "HEAVY SEMI RIG" : (gridState.preferredRig === "cycle" ? "313 MOTORCYCLE" : "MARCUS '313 HELIX");
-    addPopup(px, py - 26, "RIDE: " + label, "#fde047");
+    const nextRig = order[(idx + 1) % order.length];
+    setStartingRig(nextRig, false);
   }
 
   function triggerZokitoTractorRescue() {
@@ -457,7 +554,6 @@
     addPopup(oldX, py - 30, "ZOKITO TRACTOR RESCUE & BLAST!", "#38bdf8");
     announceRadio("Wakan (Trench): 'Zokito pulled you clear—let that decoy rig blow!'", true);
 
-    // Detonate nearby pursuer cars & trucks behind/around old position
     for (let d = gridState.cars.length - 1; d >= 0; d--) {
       if (Math.hypot(gridState.cars[d].x - oldX, gridState.cars[d].y - py) < 120) {
         addSparks(gridState.cars[d].x, gridState.cars[d].y, "#fde047", 10);
@@ -709,10 +805,40 @@
     }
   }
 
+  function drawSingleActivePlayerRig(ctx, px, py, tierSpec) {
+    // Strictly draw ONE vehicle—never stack car + truck + cycle together
+    ctx.save();
+    ctx.strokeStyle = tierSpec.glow;
+    ctx.shadowColor = tierSpec.glow;
+    ctx.shadowBlur = 12;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.ellipse(px, py, 32, 44, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+
+    const rig = gridState.preferredRig;
+    if (rig === "cycle" && isReady(gridState.sprites.cycleHelix)) {
+      drawVehicleSprite(ctx, gridState.sprites.cycleHelix, px - GRID_CONFIG.cycleSize * 0.5, py - GRID_CONFIG.cycleSize * 0.5, GRID_CONFIG.cycleSize, GRID_CONFIG.cycleSize);
+      return;
+    }
+    if (rig === "semi" && isReady(gridState.sprites.truckFront)) {
+      drawVehicleSprite(ctx, gridState.sprites.truckFront, px - GRID_CONFIG.semiW * 0.5, py - GRID_CONFIG.semiH * 0.5, GRID_CONFIG.semiW, GRID_CONFIG.semiH);
+      return;
+    }
+    if (isReady(gridState.sprites.helixSuv)) {
+      drawVehicleSprite(ctx, gridState.sprites.helixSuv, px - 34, py - 46, 68, 92);
+    }
+  }
+
   function render313Overlay(ctx, primaryCanvas, now) {
     if (!ctx || !primaryCanvas) return;
     const w = primaryCanvas.width || 360;
     const h = primaryCanvas.height || 260;
+    ctx.clearRect(0, 0, w, h);
+
+    if (isRunBreached()) return;
+
     const freeway = isFreewayActive();
     const laneCount = getLaneCount();
 
@@ -726,10 +852,8 @@
 
     updateGridEntities(w, h, now);
 
-    ctx.clearRect(0, 0, w, h);
     ctx.save();
 
-    // Expanded Freeway backdrop & multi-lane markings when on Freeway
     if (freeway) {
       const fwGrad = ctx.createLinearGradient(0, 0, 0, h);
       fwGrad.addColorStop(0, "rgba(14, 116, 144, 0.24)");
@@ -745,7 +869,6 @@
       ctx.moveTo(w - 12, 0); ctx.lineTo(w - 12, h);
       ctx.stroke();
 
-      // Dashed divider lines between the expanded freeway lanes
       ctx.strokeStyle = "rgba(253, 224, 71, 0.24)";
       ctx.setLineDash([16, 16]);
       ctx.lineDashOffset = -gridState.roadScrollPx;
@@ -788,25 +911,7 @@
     const px = gridState.smoothCarX;
     const py = h * 0.74;
     const tierSpec = COLOR_TIERS[gridState.colorTierIdx] || COLOR_TIERS[0];
-
-    // Color-tier glow aura around active ride
-    ctx.save();
-    ctx.strokeStyle = tierSpec.glow;
-    ctx.shadowColor = tierSpec.glow;
-    ctx.shadowBlur = 12;
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.ellipse(px, py, 32, 44, 0, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.restore();
-
-    if (gridState.preferredRig === "cycle" && isReady(gridState.sprites.cycleHelix)) {
-      ctx.drawImage(gridState.sprites.cycleHelix, px - GRID_CONFIG.cycleSize * 0.5, py - GRID_CONFIG.cycleSize * 0.5, GRID_CONFIG.cycleSize, GRID_CONFIG.cycleSize);
-    } else if (gridState.preferredRig === "semi" && isReady(gridState.sprites.truckFront)) {
-      ctx.drawImage(gridState.sprites.truckFront, px - GRID_CONFIG.semiW * 0.5, py - GRID_CONFIG.semiH * 0.5, GRID_CONFIG.semiW, GRID_CONFIG.semiH);
-    } else if (isReady(gridState.sprites.helixSuv)) {
-      ctx.drawImage(gridState.sprites.helixSuv, px - 34, py - 46, 68, 92);
-    }
+    drawSingleActivePlayerRig(ctx, px, py, tierSpec);
 
     if (gridState.rescueBeam) {
       ctx.save();
@@ -883,19 +988,24 @@
       const active = isDetroitContextActive();
       gridState.active = active;
       const ov = document.getElementById("rfl-detroit-313-overlay");
+      const bar = document.getElementById("rfl-313-rig-picker");
 
       if (active) {
         preload313Sprites();
         const primary = findPrimaryCanvas();
         guardRunnerCanvasAgainstBoxDrawings(primary);
+        ensureRigPickerUI(primary);
         const overlay = ensureOverlayCanvas(primary);
         if (primary && overlay) {
           const octx = overlay.getContext("2d");
           if (octx) render313Overlay(octx, primary, Date.now());
         }
-      } else if (ov) {
-        const octx = ov.getContext("2d");
-        if (octx) octx.clearRect(0, 0, ov.width, ov.height);
+      } else {
+        if (ov) {
+          const octx = ov.getContext("2d");
+          if (octx) octx.clearRect(0, 0, ov.width, ov.height);
+        }
+        if (bar) bar.style.display = "none";
       }
     } catch (_) {}
 
@@ -929,7 +1039,7 @@
       } else if (lbl.indexOf("fire") !== -1 || lbl.indexOf("missile") !== -1 || lbl.indexOf("volt") !== -1) {
         fireVolley(Date.now());
       } else if (lbl.indexOf("cycle") !== -1 || lbl.indexOf("bike") !== -1 || lbl.indexOf("semi") !== -1 || lbl.indexOf("rig") !== -1) {
-        cycleRig();
+        if (!btn.hasAttribute("data-rig")) cycleRig();
       }
     }, true);
   }
@@ -946,6 +1056,7 @@
     version: MODULE_VERSION,
     config: GRID_CONFIG,
     state: gridState,
+    setStartingRig: setStartingRig,
     steerLane: steerLane,
     cycleRig: cycleRig,
     triggerZokitoTractorRescue: triggerZokitoTractorRescue,
