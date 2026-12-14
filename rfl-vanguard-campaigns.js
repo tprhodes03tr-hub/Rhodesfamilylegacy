@@ -1,13 +1,13 @@
 /**
- * rfl-vanguard-campaigns.js (v3.28 - Command Deck First, Detroit Lane Steering,
- * wakan-trench.html Routing, Deck Navigation Hook & RFLBridge Wallet Sync)
+ * rfl-vanguard-campaigns.js (v3.29 - Command Deck First, Detroit Lane Steering,
+ * wakan-trench.html & spacefleet.html Routing, Deck Hook & RFLBridge Sync)
  */
 (function () {
   'use strict';
 
-  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '3.28') return;
+  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '3.29') return;
   window.RFLCampaignsLoaded = true;
-  window.RFLCampaignsVersion = '3.28';
+  window.RFLCampaignsVersion = '3.29';
 
   const REPO_PAGES_BASE = 'https://tprhodes03tr-hub.github.io/Rhodesfamilylegacy/';
   const STANDALONE_SPACEFLEET_URL = 'spacefleet.html';
@@ -1928,7 +1928,7 @@
   attachControlHooks();
 
   window.RFLCampaigns = {
-    version: '3.28',
+    version: '3.29',
     config: CONFIG,
     craftCatalog: CRAFT_CATALOG,
     state,
