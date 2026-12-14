@@ -1,15 +1,16 @@
 /**
- * rfl-vanguard-campaigns.js (v3.24 - Standalone spacefleet.html Routing, Single Kinetic Dome, Clean Wakan Sub Sprites, 313 Trucks Ahead/Cars Behind & Zokito Low-Hull Rescue)
+ * rfl-vanguard-campaigns.js (v3.25 - Standalone spacefleet.html & wakansub.html Routing, Single Kinetic Dome, Clean Wakan Sub Sprites, 313 Trucks Ahead/Cars Behind & Zokito Low-Hull Rescue)
  */
 (function () {
   'use strict';
 
-  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '3.24') return;
+  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '3.25') return;
   window.RFLCampaignsLoaded = true;
-  window.RFLCampaignsVersion = '3.24';
+  window.RFLCampaignsVersion = '3.25';
 
   const REPO_PAGES_BASE = 'https://tprhodes03tr-hub.github.io/Rhodesfamilylegacy/';
   const STANDALONE_SPACEFLEET_URL = 'spacefleet.html';
+  const STANDALONE_WAKANSUB_URL = 'wakansub.html';
   const CYCLE_UNLOCK_KEY = 'rfl_313_cycle_unlock_v1';
   const CYCLE_POINTS_KEY = 'rfl_313_campaign_pts_v1';
   const MERIT_UPGRADES_KEY = 'rfl_merit_craft_upgrades_v1';
@@ -30,7 +31,11 @@
 
   const UPLOADED_WAKAN_FILES = {
     chronolockSub: 'Screenshot_20261209_145128_Google(2)(1).png',
-    dreadHarmonicSub: 'Screenshot_20261209_145128_Google(3)(1).png',
+    dreadHarmonicSub: 'dread-harmonic-sub.png',
+    trenchRigHelix: 'symbiote-trench-rig-helix.png',
+    miniSubSheet: '1797215592033.png',
+    stingraySheet: '1797215607468.png',
+    citySheet: '1797215669351.png',
     tier2SubSlot: 'wakan-sub-tier2-helix.png'
   };
 
@@ -208,17 +213,30 @@
     domHooksAttached: false
   };
 
+  function getRootPrefixSafe() {
+    return (window.RFLBridge && typeof window.RFLBridge.getRootPrefix === 'function')
+      ? (window.RFLBridge.getRootPrefix() || './')
+      : './';
+  }
+
   function isStandaloneSpacefleetPage() {
     if (window.__RFL_STANDALONE_SPACEFLEET__ === true) return true;
     const p = ((window.location && window.location.pathname) || '').toLowerCase();
     return p.indexOf('spacefleet') !== -1;
   }
 
+  function isStandaloneWakansubPage() {
+    if (window.__RFL_STANDALONE_WAKANSUB__ === true) return true;
+    const p = ((window.location && window.location.pathname) || '').toLowerCase();
+    return p.indexOf('wakansub') !== -1 || p.indexOf('wakan-sub') !== -1;
+  }
+
   function resolveSpacefleetUrl() {
-    const prefix = (window.RFLBridge && typeof window.RFLBridge.getRootPrefix === 'function')
-      ? window.RFLBridge.getRootPrefix()
-      : './';
-    return (prefix || './') + STANDALONE_SPACEFLEET_URL;
+    return getRootPrefixSafe() + STANDALONE_SPACEFLEET_URL;
+  }
+
+  function resolveWakansubUrl() {
+    return getRootPrefixSafe() + STANDALONE_WAKANSUB_URL;
   }
 
   function launchStandaloneSpacefleet(ev) {
@@ -233,6 +251,18 @@
     return true;
   }
 
+  function launchStandaloneWakansub(ev) {
+    if (isStandaloneWakansubPage()) return false;
+    if (ev) {
+      if (typeof ev.preventDefault === 'function') ev.preventDefault();
+      if (typeof ev.stopImmediatePropagation === 'function') ev.stopImmediatePropagation();
+    }
+    state.activeSector = 'wakan';
+    saveProgress(state.campaignPoints, state.cycleUnlocked, state.craftUpgrades);
+    window.location.href = resolveWakansubUrl();
+    return true;
+  }
+
   function isSpaceFleetTriggerText(rawText) {
     const t = (rawText || '').toLowerCase();
     return (
@@ -240,6 +270,17 @@
       t.indexOf('star fleet') !== -1 ||
       t.indexOf('fleet intercept') !== -1 ||
       t.indexOf('orbital relay') !== -1
+    );
+  }
+
+  function isWakanSubTriggerText(rawText) {
+    const t = (rawText || '').toLowerCase();
+    return (
+      t.indexOf('wakan trench') !== -1 ||
+      t.indexOf('wakan sub') !== -1 ||
+      t.indexOf('trench sub') !== -1 ||
+      t.indexOf('abyssal drill') !== -1 ||
+      t.indexOf('wakan') !== -1
     );
   }
 
@@ -275,9 +316,7 @@
   }
 
   function getSpriteCandidates(fileName) {
-    const prefix = (window.RFLBridge && typeof window.RFLBridge.getRootPrefix === 'function')
-      ? window.RFLBridge.getRootPrefix()
-      : './';
+    const prefix = getRootPrefixSafe();
     return Array.from(new Set([
       fileName,
       './' + fileName,
@@ -326,7 +365,11 @@
     loadSprite('wakanSub', 'wakan-sub-side-helix.png', '25771.png');
     loadSprite('wakanSubTier2', UPLOADED_WAKAN_FILES.tier2SubSlot, 'wakan-sub-side-helix.png');
     loadSprite('wakanChronolockSub', UPLOADED_WAKAN_FILES.chronolockSub, 'chronolock-ship-side.png');
-    loadSprite('wakanDreadSub', UPLOADED_WAKAN_FILES.dreadHarmonicSub, 'chronolock-ship-down.png');
+    loadSprite('wakanDreadSub', UPLOADED_WAKAN_FILES.dreadHarmonicSub, 'Screenshot_20261209_145128_Google(3)(1).png');
+    loadSprite('wakanRigHelix', UPLOADED_WAKAN_FILES.trenchRigHelix, 'wakan-sub-side-helix.png');
+    loadSprite('wakanMiniSubs', UPLOADED_WAKAN_FILES.miniSubSheet, 'wakan-sub-side-helix.png');
+    loadSprite('wakanStingrays', UPLOADED_WAKAN_FILES.stingraySheet, UPLOADED_WAKAN_FILES.dreadHarmonicSub);
+    loadSprite('wakanCities', UPLOADED_WAKAN_FILES.citySheet, 'wakan-sub-side-helix.png');
 
     loadSprite('vanguardStarship', 'vanguard-starship-top-helix.png', '1796360523044.png');
     loadSprite('vanguardStarshipTier2', UPLOADED_FLEET_FILES.tier2ShipSlot, 'vanguard-starship-top-helix.png');
@@ -1019,6 +1062,11 @@
         return;
       }
 
+      if (!isStandaloneWakansubPage() && isWakanSubTriggerText(combinedLabel)) {
+        launchStandaloneWakansub(ev);
+        return;
+      }
+
       if (combinedLabel.indexOf('BANK LEFT') !== -1) {
         stepFleetBank(-1, ((document.getElementById('spaceCanvas') || document.getElementById('fleetCanvas')) && (document.getElementById('spaceCanvas') || document.getElementById('fleetCanvas')).width) || 360);
       } else if (combinedLabel.indexOf('BANK RIGHT') !== -1) {
@@ -1633,6 +1681,7 @@
   }
 
   function updateWakanTrenchAndCombat(ctx, width, height, now) {
+    if (isStandaloneWakansubPage()) return;
     attachControlHooks();
     suppressGenericBossEntities();
     state.droids = [];
@@ -1797,7 +1846,7 @@
 
     if (sec === 'detroit') {
       updateDetroitPursuitAndCombat(ctx, width, height, now, o);
-    } else if (sec === 'wakan') {
+    } else if (sec === 'wakan' && !isStandaloneWakansubPage()) {
       updateWakanTrenchAndCombat(ctx, width, height, now);
     } else if (sec === 'fleet' && !isStandaloneSpacefleetPage()) {
       renderUnitedBloodlineBeam(ctx, o.shipPositions, width, height, now, o);
@@ -1822,7 +1871,7 @@
   attachControlHooks();
 
   window.RFLCampaigns = {
-    version: '3.24',
+    version: '3.25',
     config: CONFIG,
     craftCatalog: CRAFT_CATALOG,
     state,
@@ -1834,6 +1883,7 @@
     advanceFleetBossSequence,
     advanceWakanBossSequence,
     launchStandaloneSpacefleet,
+    launchStandaloneWakansub,
     nextWakanEnemySub: function () {
       state.activeWakanBossIdx = (state.activeWakanBossIdx + 1) % 2;
       state.wakanBossHp = state.wakanBossMaxHp;
@@ -1858,6 +1908,10 @@
     setSector: function (sector) {
       if (sector === 'fleet' && !isStandaloneSpacefleetPage()) {
         launchStandaloneSpacefleet();
+        return;
+      }
+      if (sector === 'wakan' && !isStandaloneWakansubPage()) {
+        launchStandaloneWakansub();
         return;
       }
       state.activeSector = isHubOrDossierPage() ? null : sector;
