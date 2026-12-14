@@ -87,29 +87,30 @@
 
     /* Bottom Action & Directional Controls */
     #hud-bottom {
-      position: absolute; bottom: 10px; left: 10px; right: 10px;
+      position: absolute; bottom: 14px; left: 10px; right: 10px;
       display: flex; justify-content: space-between; align-items: flex-end;
-      pointer-events: none; gap: 8px;
+      pointer-events: none; gap: 6px; z-index: 12;
     }
     .ctrl-col { display: flex; flex-direction: column; gap: 6px; pointer-events: auto; }
     .ctrl-row { display: flex; gap: 6px; align-items: center; }
     .action-btn {
       border: 1px solid rgba(255,255,255,0.28);
-      border-radius: 10px;
-      padding: 8px 10px;
-      font-size: 11px; font-weight: 800; letter-spacing: 0.4px;
+      border-radius: 9px;
+      padding: 7px 9px;
+      font-size: 10px; font-weight: 800; letter-spacing: 0.35px;
       text-transform: uppercase; cursor: pointer;
-      color: #fff; background: rgba(16, 24, 48, 0.92);
+      color: #fff; background: rgba(16, 24, 48, 0.94);
       box-shadow: 0 3px 10px rgba(0,0,0,0.55);
+      line-height: 1.15;
     }
     .action-btn:active { transform: scale(0.94); }
     .action-btn:disabled { opacity: 0.42; cursor: not-allowed; }
     .dpad-btn {
-      width: 40px; height: 38px; padding: 0;
+      width: 36px; height: 34px; padding: 0;
       display: inline-flex; justify-content: center; align-items: center;
-      font-size: 14px; font-weight: 900;
-      background: rgba(18, 28, 56, 0.92);
-      border-color: rgba(255, 209, 102, 0.5);
+      font-size: 13px; font-weight: 900;
+      background: rgba(18, 28, 56, 0.95);
+      border-color: rgba(255, 209, 102, 0.6);
       color: #ffd166;
     }
     #btn-trinity {
@@ -340,8 +341,8 @@
     wingman2: loadSprite('zokito-star-interceptor-helix.png'),
     chronoDown: loadSprite('chronolock-ship-down.png'),
     chronoSide: loadSprite('chronolock-ship-side.png'),
-    dreadHarmonic: loadSprite('dread-harmonic.png'),
-    magnaWeaver: loadSprite('villain_malakor.png'),
+    dreadHarmonic: loadSprite('1797213398280.png'),
+    magnaWeaver: loadSprite('1797213398280.png'),
     droidsTop: loadSprite('1797213377392.png'),
     droidsSide: loadSprite('1797213398280.png')
   };
@@ -666,9 +667,9 @@
     state.enemies = [];
     hudMode.textContent = 'FINAL FLEET DOGFIGHT';
     bossHud.style.display = 'flex';
-    bossTitle.textContent = 'STRIKE FLEET: CHRONO LOCK, DREAD HARMONIC & MAGNA-WEAVER';
+    bossTitle.textContent = 'STRIKE FLEET: CHRONO LOCK, DREAD CRUISER & SYNDICATE FLAGSHIP';
 
-    const baseX = W - Math.min(115, W * 0.25);
+    const baseX = W - Math.min(105, W * 0.24);
     state.bosses = [
       {
         id: 'chronolock_side',
@@ -678,39 +679,41 @@
         x: W + 100,
         targetX: baseX,
         y: H * 0.25,
-        w: 124,
-        h: 98,
-        vy: 80,
+        w: 118,
+        h: 82,
+        vy: 75,
         hp: 720,
         maxHp: 720,
         fireCd: 1.15
       },
       {
         id: 'dread_harmonic_side',
-        name: 'Dread Harmonic',
+        name: 'Dread Harmonic Cruiser',
         sprite: sprites.dreadHarmonic,
-        rotateLeft: true,
+        sheetCol: 1,
+        sheetRow: 0,
         x: W + 150,
-        targetX: baseX - 24,
+        targetX: baseX - 18,
         y: H * 0.48,
-        w: 132,
-        h: 106,
-        vy: -88,
+        w: 104,
+        h: 74,
+        vy: -82,
         hp: 820,
         maxHp: 820,
         fireCd: 1.0
       },
       {
         id: 'magna_weaver_side',
-        name: 'Magna-Weaver',
+        name: 'Syndicate Flagship',
         sprite: sprites.magnaWeaver,
-        rotateLeft: true,
+        sheetCol: 0,
+        sheetRow: 2,
         x: W + 200,
-        targetX: baseX + 8,
-        y: H * 0.71,
-        w: 128,
-        h: 102,
-        vy: 72,
+        targetX: baseX - 8,
+        y: H * 0.70,
+        w: 104,
+        h: 74,
+        vy: 68,
         hp: 780,
         maxHp: 780,
         fireCd: 1.25
@@ -1344,10 +1347,18 @@
     }
 
     for (const b of state.bosses) {
-      let rot = 0;
-      if (b.rotate180) rot = Math.PI;
-      if (b.rotateLeft) rot = -Math.PI / 2;
-      drawSpriteEntity(b.sprite, b.x, b.y, b.w, b.h, rot, '#ff2a5f');
+      if (typeof b.sheetCol === 'number' && b.sprite && b.sprite.ready && b.sprite.canvas) {
+        const cw = b.sprite.canvas.width / 2;
+        const ch = b.sprite.canvas.height / 3;
+        ctx.save();
+        ctx.translate(b.x, b.y);
+        ctx.drawImage(b.sprite.canvas, b.sheetCol * cw, b.sheetRow * ch, cw, ch, -b.w * 0.5, -b.h * 0.5, b.w, b.h);
+        ctx.restore();
+      } else {
+        let rot = 0;
+        if (b.rotate180) rot = Math.PI;
+        drawSpriteEntity(b.sprite, b.x, b.y, b.w, b.h, rot, '#ff2a5f');
+      }
     }
 
     if (state.assistActive && state.perspective === 'sidescroll') {
