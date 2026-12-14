@@ -86,6 +86,40 @@
       opacity: 0; transition: opacity 0.3s ease; z-index: 7;
     }
 
+    /* Golden Tree Helix Countdown */
+    #countdown-layer {
+      position: absolute; inset: 0;
+      display: none; flex-direction: column; justify-content: center; align-items: center;
+      background: rgba(3, 6, 16, 0.65);
+      pointer-events: none; z-index: 15; text-align: center;
+    }
+    #countdown-tree-ring {
+      position: relative;
+      width: 132px; height: 132px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 209, 102, 0.85);
+      background: radial-gradient(circle, rgba(255, 209, 102, 0.24) 0%, rgba(12, 18, 36, 0.9) 75%);
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 0 32px rgba(255, 209, 102, 0.45);
+      margin-bottom: 10px;
+    }
+    #countdown-tree-img {
+      width: 100px; height: 100px; object-fit: contain;
+      opacity: 0.48;
+    }
+    #countdown-num {
+      position: absolute;
+      font-size: 44px; font-weight: 900; color: #ffd166;
+      text-shadow: 0 0 16px rgba(0, 0, 0, 0.9);
+    }
+    #countdown-label {
+      font-size: 11px; font-weight: 800; letter-spacing: 1px;
+      text-transform: uppercase; color: #00f5d4;
+      background: rgba(8, 13, 28, 0.9);
+      padding: 5px 14px; border-radius: 999px;
+      border: 1px solid rgba(255, 209, 102, 0.45);
+    }
+
     /* Bottom Action & Directional Controls */
     #hud-bottom {
       position: absolute; bottom: 14px; left: 10px; right: 10px;
@@ -186,6 +220,14 @@
 
   <div id="stage-banner">STAGE 1: VANGUARD SOLO PATROL</div>
 
+  <div id="countdown-layer">
+    <div id="countdown-tree-ring">
+      <img id="countdown-tree-img" src="packed-marrow-tree.png" alt="Golden Helix Tree" />
+      <div id="countdown-num">3</div>
+    </div>
+    <div id="countdown-label">SPACE FLEET — LAUNCH SEQUENCE</div>
+  </div>
+
   <div id="hud-bottom">
     <div class="ctrl-col">
       <div class="ctrl-row">
@@ -242,6 +284,8 @@
   const bossTitle = document.getElementById('boss-title');
   const bossBarFill = document.getElementById('boss-bar-fill');
   const stageBanner = document.getElementById('stage-banner');
+  const countdownLayer = document.getElementById('countdown-layer');
+  const countdownNum = document.getElementById('countdown-num');
   const btnHub = document.getElementById('btn-hub');
   const btnAssist = document.getElementById('btn-assist');
   const btnTrinity = document.getElementById('btn-trinity');
@@ -261,7 +305,6 @@
   }
   window.addEventListener('resize', resizeArena);
 
-  // RFL Bridge helper (syncs points, ore/metal, and deck navigation)
   function syncRFLRewards(pts, ore) {
     const p = Math.max(0, Math.round(Number(pts || 0)));
     const o = Math.max(0, Math.round(Number(ore || 0)));
@@ -286,6 +329,8 @@
 
   function returnToCommandDeck(ev) {
     state.running = false;
+    state.countingDown = false;
+    countdownLayer.style.display = 'none';
     try {
       if (window.parent && window.parent !== window && typeof window.parent.postMessage === 'function') {
         window.parent.postMessage({ type: 'RFL_RETURN_TO_DECK', sector: 'fleet' }, '*');
@@ -299,7 +344,6 @@
 
   btnHub.addEventListener('click', returnToCommandDeck);
 
-  // Built-in Web Audio Synth FX
   const audio = {
     ctx: null,
     enabled: true,
@@ -395,6 +439,9 @@
 
   const state = {
     running: false,
+    countingDown: false,
+    countdownVal: 3,
+    countdownAcc: 0,
     stage: 'topdown_patrol',
     perspective: 'topdown',
     score: 0,
@@ -458,10 +505,8 @@
     state.floatingTexts.push({ x, y, text, color, life: 0.95, maxLife: 0.95 });
   }
 
-  function resetGame() {
+  function prepareMissionState() {
     audio.unlock();
-    audio.powerup();
-    state.running = true;
     state.stage = 'topdown_patrol';
     state.perspective = 'topdown';
     state.score = 0;
@@ -496,6 +541,23 @@
     btnAssist.disabled = false;
     btnAssist.textContent = 'ASSIST SQUAD';
     initStars();
+  }
+
+  function beginCountdown() {
+    prepareMissionState();
+    state.running = false;
+    state.countingDown = true;
+    state.countdownVal = 3;
+    state.countdownAcc = 0;
+    countdownNum.textContent = '3';
+    countdownLayer.style.display = 'flex';
+    audio.powerup();
+  }
+
+  function resetGame() {
+    prepareMissionState();
+    state.running = true;
+    audio.powerup();
     showBanner('STAGE 1: SOLO TOP-DOWN PATROL');
   }
 
@@ -544,7 +606,7 @@
 
   ovBtn.addEventListener('click', () => {
     overlay.style.display = 'none';
-    resetGame();
+    beginCountdown();
   });
 
   function triggerTrinityBeam() {
@@ -831,6 +893,25 @@
   let spawnAcc = 0;
 
   function update(dt) {
+    if (state.countingDown) {
+      state.countdownAcc += dt;
+      if (state.countdownAcc >= 0.85) {
+        state.countdownAcc = 0;
+        state.countdownVal -= 1;
+        if (state.countdownVal > 0) {
+          countdownNum.textContent = String(state.countdownVal);
+          audio.powerup();
+        } else {
+          countdownLayer.style.display = 'none';
+          state.countingDown = false;
+          state.running = true;
+          audio.powerup();
+          showBanner('STAGE 1: SOLO TOP-DOWN PATROL');
+        }
+      }
+      return;
+    }
+
     if (!state.running) return;
     state.stageTimer += dt;
     spawnAcc += dt;
@@ -1508,14 +1589,15 @@
     requestAnimationFrame(loop);
   }
 
-  // Expose RFL controller so Command Deck / rfl-bridge.js can orchestrate cleanly
   window.RFLSpaceFleet = {
     launch() {
       overlay.style.display = 'none';
-      resetGame();
+      beginCountdown();
     },
     stop() {
       state.running = false;
+      state.countingDown = false;
+      countdownLayer.style.display = 'none';
     },
     getState() {
       return Object.assign({}, state, { hullHp: player.hp });
