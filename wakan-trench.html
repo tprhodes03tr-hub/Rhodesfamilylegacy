@@ -49,6 +49,7 @@
     }
     .hud-pill span { color: #fde047; }
     .hud-pill .cyan { color: #38bdf8; }
+    .hud-pill .nano { color: #4ade80; }
     .hud-pill .warn { color: #fb7185; }
 
     /* Lock-On Warning Pill */
@@ -134,7 +135,7 @@
 
     /* Lifted, Compact Action & Directional Controls */
     #hud-bottom {
-      position: absolute; bottom: 24px; left: 10px; right: 10px;
+      position: absolute; bottom: 20px; left: 10px; right: 10px;
       display: flex; justify-content: space-between; align-items: flex-end;
       pointer-events: none; gap: 6px; z-index: 12;
     }
@@ -195,7 +196,7 @@
     /* Compact Floating Start Card */
     #overlay {
       position: absolute; inset: 0;
-      background: rgba(2, 8, 19, 0.55);
+      background: rgba(2, 8, 19, 0.65);
       display: flex; justify-content: center; align-items: center;
       padding: 18px; z-index: 20;
     }
@@ -231,7 +232,7 @@
 
   <div id="hud-top">
     <div class="hud-pill">ZONE: <span id="hud-zone" class="cyan">SUNLIT SHELF (200m)</span></div>
-    <div class="hud-pill">HULL: <span id="hud-hp">100%</span> | CITIES: <span id="hud-cities">3/3</span></div>
+    <div class="hud-pill">HULL: <span id="hud-hp">100%</span> | NANO: <span id="hud-nano" class="nano">2</span> | CITIES: <span id="hud-cities">3/3</span></div>
     <div class="hud-pill">RIGS: <span id="hud-rigs">0/5</span> | MARROW: <span id="hud-marrow">0</span> | METAL: <span id="hud-metal">0</span></div>
     <div class="hud-pill">SCORE: <span id="hud-score">0</span> | FLARES: <span id="hud-flares">3</span> | SONAR: <span id="hud-sonar" class="cyan">100%</span></div>
   </div>
@@ -263,7 +264,7 @@
       <div class="ctrl-row">
         <button class="action-btn dpad-btn" data-dir="left" title="Reverse / Back">◀</button>
         <button class="action-btn dpad-btn" data-dir="up" title="Ascend">▲</button>
-        <button class="action-btn dpad-btn" data-dir="down" title="Dive">▼</button>
+        <button class="action-btn dpad-btn" data-dir="down" title="Dive Deeper">▼</button>
         <button class="action-btn dpad-btn" data-dir="right" title="Forward">▶</button>
       </div>
     </div>
@@ -276,7 +277,7 @@
       </div>
       <div class="ctrl-row">
         <button id="btn-mode" class="action-btn">TRP: SALVO</button>
-        <button id="btn-torpedo" class="action-btn">FIRE TRP</button>
+        <button id="btn-torpedo" class="action-btn">AUTO: ON</button>
       </div>
     </div>
   </div>
@@ -285,7 +286,7 @@
     <div class="brief-card">
       <h1 id="ov-title">Wakan Trench Sub</h1>
       <p id="ov-desc">
-        Break each drill rig's <strong>force-field dome</strong> while evading <strong>guarding Syndicate droids</strong> and <strong>incoming torpedoes</strong>. Drop <strong>Flares</strong> to decoy locks, switch <strong>Torpedo Barrages</strong> (Salvo / Breach / Sonic), collect <strong>Marrow Balls &amp; Metal Points</strong>, and defend all <strong>3 underwater cities</strong> before the <strong>Syndicate Apex Submarine</strong> surfaces!
+        Aim at the <strong>5 Drill Rigs</strong> above the trench floor to shatter their <strong>force-field domes</strong> while using <strong>Homing Torpedoes</strong>, <strong>Flares</strong>, and <strong>Hull Nanobots</strong>. Dive deeper only when you choose with <strong>▼ / Down</strong>, and protect all <strong>3 underwater cities</strong> before the <strong>Syndicate Apex Submarine</strong> surfaces!
       </p>
       <button id="ov-btn" class="start-btn">DIVE INTO TRENCH</button>
     </div>
@@ -294,8 +295,6 @@
 
 <script>
 (() => {
-  window.__RFL_STANDALONE_WAKANSUB__ = true;
-
   const wrap = document.getElementById('game-wrap');
   const canvas = document.getElementById('subCanvas');
   const ctx = canvas.getContext('2d');
@@ -303,6 +302,7 @@
   // HUD refs
   const hudZone = document.getElementById('hud-zone');
   const hudHp = document.getElementById('hud-hp');
+  const hudNano = document.getElementById('hud-nano');
   const hudCities = document.getElementById('hud-cities');
   const hudRigs = document.getElementById('hud-rigs');
   const hudMarrow = document.getElementById('hud-marrow');
@@ -332,6 +332,50 @@
 
   let W = 420;
   let H = 740;
+  function layoutCitiesAndRigs() {
+    const seabedY = H - 122;
+    const cityDefs = [
+      { name: 'NEXUS DOME', cellCol: 0, cellRow: 0 },
+      { name: 'HELIX SPIRE', cellCol: 1, cellRow: 0 },
+      { name: 'ALPHA GRID', cellCol: 0, cellRow: 1 }
+    ];
+    const cStart = W * 0.16;
+    const cSpan = Math.max(150, W * 0.68);
+    state.cities = cityDefs.map((def, idx) => ({
+      name: def.name,
+      cellCol: def.cellCol,
+      cellRow: def.cellRow,
+      x: cStart + (cSpan / Math.max(1, cityDefs.length - 1)) * idx,
+      y: seabedY - 24,
+      w: 104,
+      h: 72,
+      hp: 100,
+      maxHp: 100,
+      intact: true
+    }));
+
+    const prevRigs = state.rigs || [];
+    const rStart = W * 0.11;
+    const rSpan = Math.max(180, W * 0.78);
+    state.rigs = [];
+    for (let i = 0; i < TOTAL_RIGS; i++) {
+      const prev = prevRigs[i];
+      const staggerY = (i % 2 === 0) ? -68 : -96;
+      state.rigs.push({
+        id: i + 1,
+        x: rStart + (rSpan / (TOTAL_RIGS - 1)) * i,
+        y: seabedY + staggerY,
+        w: 50,
+        h: 44,
+        domeHp: prev ? prev.domeHp : 55,
+        maxDomeHp: 55,
+        hp: prev ? prev.hp : 75,
+        maxHp: 75,
+        destroyed: prev ? Boolean(prev.destroyed) : false
+      });
+    }
+  }
+
   function resizeArena() {
     const rect = wrap.getBoundingClientRect();
     W = canvas.width = Math.max(300, Math.round(rect.width));
@@ -367,6 +411,7 @@
     state.running = false;
     state.countingDown = false;
     countdownLayer.style.display = 'none';
+    lockWarning.style.display = 'none';
     try {
       if (window.parent && window.parent !== window && typeof window.parent.postMessage === 'function') {
         window.parent.postMessage({ type: 'RFL_RETURN_TO_DECK', sector: 'wakan' }, '*');
@@ -392,12 +437,12 @@
       }
       if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
     },
-    sonarPing(depthM = 300) {
+    sonarPing(depthM = 200) {
       if (!this.enabled || !this.ctx) return;
       const now = this.ctx.currentTime;
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
-      const freq = Math.max(760, 1180 - (depthM - 200) * 0.42);
+      const freq = Math.max(760, 1180 - Math.max(0, depthM - 200) * 0.42);
       osc.type = 'sine';
       osc.frequency.setValueAtTime(freq, now);
       osc.frequency.exponentialRampToValueAtTime(freq * 0.92, now + 0.55);
@@ -484,6 +529,19 @@
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
       osc.connect(gain); gain.connect(this.ctx.destination);
       osc.start(now); osc.stop(now + 0.24);
+    },
+    nanobotRepair() {
+      if (!this.enabled || !this.ctx) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(540, now);
+      osc.frequency.exponentialRampToValueAtTime(1240, now + 0.26);
+      gain.gain.setValueAtTime(0.09, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+      osc.connect(gain); gain.connect(this.ctx.destination);
+      osc.start(now); osc.stop(now + 0.3);
     }
   };
 
@@ -503,7 +561,6 @@
 
   const sprites = {
     playerSub: loadSprite('wakan-sub-side-helix.png'),
-    assistSub: loadSprite('wakan-sub-side-helix.png'),
     dreadSub: loadSprite('dread-harmonic-sub.png'),
     gnawbiteSub: loadSprite('gnawbite-sub.png'),
     trenchRigHelix: loadSprite('symbiote-trench-rig-helix.png'),
@@ -514,7 +571,7 @@
 
   const SAFE_DEPTH_M = 650;
   const TOTAL_RIGS = 5;
-  const TRP_MODES = ['SALVO', 'BREACH', 'SONIC'];
+  const TRP_MODES = ['SALVO', 'BREACH', 'SONIC', 'HOMING'];
 
   const state = {
     running: false,
@@ -527,6 +584,8 @@
     rigsShutDown: 0,
     depthM: 200,
     maxReachedDepthM: 200,
+    nanobotCharges: 2,
+    nanobotSwarmTimer: 0,
     flares: 3,
     trpModeIdx: 0,
     sonarEnergy: 100,
@@ -563,9 +622,9 @@
 
   const sub = {
     x: 96,
-    y: 165,
+    y: 155,
     targetX: 96,
-    targetY: 165,
+    targetY: 155,
     w: 92,
     h: 46,
     hp: 100,
@@ -605,9 +664,9 @@
     state.pickups.push({
       kind,
       x: x ?? (40 + Math.random() * Math.max(60, W - 80)),
-      y: y ?? 75,
+      y: y ?? 80,
       vx: (Math.random() - 0.5) * 28,
-      vy: 42 + Math.random() * 22,
+      vy: 36 + Math.random() * 18,
       r: 10
     });
   }
@@ -636,7 +695,7 @@
       }
       state.fishSchools.push({
         x: Math.random() * W,
-        y: 90 + Math.random() * (H * 0.36),
+        y: 90 + Math.random() * (H * 0.32),
         vx: (s % 2 === 0 ? 1 : -1) * (24 + Math.random() * 18),
         color: s % 2 === 0 ? 'rgba(125, 211, 252, 0.55)' : 'rgba(253, 224, 71, 0.45)',
         members
@@ -647,7 +706,7 @@
     for (let j = 0; j < 6; j++) {
       state.jellyfish.push({
         x: 30 + Math.random() * (W - 60),
-        y: H * 0.3 + Math.random() * (H * 0.42),
+        y: H * 0.26 + Math.random() * (H * 0.36),
         vy: 10 + Math.random() * 12,
         pulse: Math.random() * Math.PI * 2,
         r: 9 + Math.random() * 5,
@@ -663,7 +722,7 @@
       state.seaLife.push({
         kind,
         x: Math.random() * W,
-        y: 110 + Math.random() * (H * 0.45),
+        y: 110 + Math.random() * (H * 0.38),
         vx: dir * (22 + Math.random() * 24),
         phase: Math.random() * Math.PI * 2
       });
@@ -673,51 +732,9 @@
     for (let r = 0; r < 7; r++) {
       state.reefs.push({
         x: W * (0.08 + (r / 6) * 0.84),
-        y: H - 96,
-        h: 16 + (r % 3) * 8,
+        y: H - 114,
+        h: 14 + (r % 3) * 6,
         color: r % 2 === 0 ? '#fb7185' : '#2dd4bf'
-      });
-    }
-  }
-
-  function layoutCitiesAndRigs() {
-    const floorY = H - 104;
-    const cityDefs = [
-      { name: 'NEXUS DOME', cellCol: 0, cellRow: 0 },
-      { name: 'HELIX SPIRE', cellCol: 1, cellRow: 0 },
-      { name: 'ALPHA GRID', cellCol: 0, cellRow: 1 }
-    ];
-    const cStart = W * 0.17;
-    const cSpan = Math.max(140, W * 0.66);
-    state.cities = cityDefs.map((def, idx) => ({
-      name: def.name,
-      cellCol: def.cellCol,
-      cellRow: def.cellRow,
-      x: cStart + (cSpan / Math.max(1, cityDefs.length - 1)) * idx,
-      y: floorY - 22,
-      w: 118,
-      h: 88,
-      hp: 100,
-      maxHp: 100,
-      intact: true
-    }));
-
-    const prevDestroyed = state.rigs.map(r => r.destroyed);
-    const rStart = W * 0.14;
-    const rSpan = Math.max(160, W * 0.72);
-    state.rigs = [];
-    for (let i = 0; i < TOTAL_RIGS; i++) {
-      state.rigs.push({
-        id: i + 1,
-        x: rStart + (rSpan / (TOTAL_RIGS - 1)) * i,
-        y: floorY - 24,
-        w: 48,
-        h: 44,
-        domeHp: 55,
-        maxDomeHp: 55,
-        hp: 75,
-        maxHp: 75,
-        destroyed: Boolean(prevDestroyed[i])
       });
     }
   }
@@ -738,16 +755,16 @@
       guardRigId: guardRig.id,
       col,
       row,
-      x: Math.min(W - 44, guardRig.x + (Math.random() - 0.5) * 70),
-      y: Math.max(92, guardRig.y - 75 - Math.random() * 85),
+      x: Math.min(W - 44, guardRig.x + (Math.random() - 0.5) * 64),
+      y: Math.max(96, guardRig.y - 72 - Math.random() * 75),
       orbitCenterX: guardRig.x,
-      orbitCenterY: guardRig.y - 82,
+      orbitCenterY: guardRig.y - 80,
       orbitPhase: Math.random() * Math.PI * 2,
       w: isStingray ? 66 : 56,
       h: isStingray ? 44 : 40,
       hp: isStingray ? 52 : 34,
       pts: isStingray ? 90 : 50,
-      fireCd: 1.4 + Math.random() * 0.8
+      fireCd: 1.45 + Math.random() * 0.8
     });
   }
 
@@ -769,9 +786,11 @@
     state.rigsShutDown = 0;
     state.depthM = 200;
     state.maxReachedDepthM = 200;
+    state.nanobotCharges = 2;
+    state.nanobotSwarmTimer = 0;
     state.flares = 3;
-    state.trpModeIdx = 0;
-    btnMode.textContent = 'TRP: SALVO';
+    state.trpModeIdx = 3; // Default to HOMING so player shots reliably track drill rigs
+    btnMode.textContent = `TRP: ${TRP_MODES[state.trpModeIdx]}`;
     state.sonarEnergy = 100;
     state.sonarBeamTimer = 0;
     state.assistActive = false;
@@ -795,7 +814,7 @@
     state.boss = null;
 
     sub.x = Math.min(96, W * 0.22);
-    sub.y = 145;
+    sub.y = 155;
     sub.targetX = sub.x;
     sub.targetY = sub.y;
     sub.hp = 100;
@@ -821,11 +840,17 @@
     audio.sonarPing(200);
   }
 
-  function resetMission() {
-    prepareMissionState();
-    state.running = true;
-    audio.sonarPing(200);
-    showBanner('BREAK DOMES • SHUT DOWN ALL 5 DRILL RIGS');
+  function deployEmergencyNanobots() {
+    if (state.nanobotCharges <= 0) return false;
+    state.nanobotCharges -= 1;
+    state.nanobotSwarmTimer = 2.4;
+    sub.hp = Math.min(sub.maxHp, sub.hp + 40);
+    sub.invuln = Math.max(sub.invuln, 1.4);
+    audio.nanobotRepair();
+    spawnParticles(sub.x, sub.y, '#4ade80', 18);
+    spawnParticles(sub.x, sub.y, '#38bdf8', 10);
+    addPopup(sub.x, sub.y - 26, 'NANOBOT SWARM — HULL WELDED +40%!', '#4ade80');
+    return true;
   }
 
   const keys = {};
@@ -860,7 +885,7 @@
     const relX = clientX - rect.left;
     const relY = clientY - rect.top;
     sub.targetX = Math.max(48, Math.min(W - 48, relX));
-    sub.targetY = Math.max(76, Math.min(H - 165, relY));
+    sub.targetY = Math.max(82, Math.min(H - 225, relY));
   }
   canvas.addEventListener('pointerdown', e => setTargetFromPointer(e.clientX, e.clientY));
   canvas.addEventListener('pointermove', e => {
@@ -881,7 +906,7 @@
     const oldX = sub.x;
     const oldY = sub.y;
     const safeX = oldX < W * 0.5 ? Math.min(W - 75, oldX + 95) : Math.max(75, oldX - 95);
-    const safeY = Math.max(92, Math.min(H - 180, oldY - 38));
+    const safeY = Math.max(92, Math.min(H - 235, oldY - 38));
 
     sub.x = safeX;
     sub.y = safeY;
@@ -938,10 +963,10 @@
   function summonAssistSub() {
     if (!state.running || state.assistActive || state.assistCooldown > 0) return;
     state.assistActive = true;
-    state.assistTimer = 14.0;
+    state.assistTimer = 15.0;
     state.assistCooldown = 20.0;
     audio.sonarPing(state.depthM);
-    showBanner('VANGUARD ASSIST SUB DEPLOYED!');
+    showBanner('VANGUARD INTERCEPTOR WINGMAN DEPLOYED!');
   }
 
   function launchDecoyFlare() {
@@ -967,44 +992,78 @@
     showBanner('SONAR PULSE BEAM FIRED!');
   }
 
+  function findBestTarget(fromX, fromY) {
+    if (state.boss) return state.boss;
+    const aliveRigs = state.rigs.filter(r => !r.destroyed);
+    if (aliveRigs.length > 0) {
+      let bestRig = aliveRigs[0];
+      let bestScore = Infinity;
+      for (const r of aliveRigs) {
+        const d = Math.hypot(r.x - fromX, r.y - fromY);
+        const aheadPenalty = r.x < fromX - 24 ? 140 : 0;
+        if (d + aheadPenalty < bestScore) {
+          bestScore = d + aheadPenalty;
+          bestRig = r;
+        }
+      }
+      return bestRig;
+    }
+    if (state.enemies.length > 0) {
+      let bestEn = state.enemies[0];
+      let bestDist = Infinity;
+      for (const en of state.enemies) {
+        const d = Math.hypot(en.x - fromX, en.y - fromY);
+        if (d < bestDist) { bestDist = d; bestEn = en; }
+      }
+      return bestEn;
+    }
+    return null;
+  }
+
   function fireTorpedoSalvo() {
     if (!state.running) return;
     audio.torpedo();
     const mode = TRP_MODES[state.trpModeIdx];
+    const target = findBestTarget(sub.x, sub.y);
+    const homing = mode === 'HOMING';
 
-    let aimTarget = state.boss;
-    if (!aimTarget) {
-      const aliveRigs = state.rigs.filter(r => !r.destroyed);
-      if (aliveRigs.length > 0) {
-        aliveRigs.sort((a, b) => Math.hypot(a.x - sub.x, a.y - sub.y) - Math.hypot(b.x - sub.x, b.y - sub.y));
-        aimTarget = aliveRigs[0];
-      } else if (state.enemies.length > 0) {
-        aimTarget = state.enemies[0];
-      }
-    }
-
-    let baseVy = 0;
-    if (aimTarget) {
-      const dx = aimTarget.x - sub.x;
-      const dy = aimTarget.y - sub.y;
+    let vx = 520;
+    let vy = 0;
+    if (target) {
+      const dx = target.x - sub.x;
+      const dy = target.y - sub.y;
       const dist = Math.max(1, Math.hypot(dx, dy));
-      baseVy = (dy / dist) * 520;
+      const spd = homing ? 540 : 510;
+      vx = (dx / dist) * spd;
+      vy = (dy / dist) * spd;
     }
 
     if (mode === 'BREACH') {
-      state.torpedoes.push({ x: sub.x + 42, y: sub.y + 3, vx: 560, vy: baseVy, dmg: 38, domeMult: 2.2, color: '#fb923c' });
+      state.torpedoes.push({ x: sub.x + 42, y: sub.y + 3, vx, vy, dmg: 38, domeMult: 2.3, color: '#fb923c', homing: false });
     } else if (mode === 'SONIC') {
-      [-70, 0, 70].forEach(vyOff => {
-        state.torpedoes.push({ x: sub.x + 38, y: sub.y + 3, vx: 510, vy: baseVy + vyOff, dmg: 24, domeMult: 1.4, color: '#38bdf8' });
+      [-75, 0, 75].forEach(vyOff => {
+        state.torpedoes.push({ x: sub.x + 38, y: sub.y + 3, vx, vy: vy + vyOff, dmg: 24, domeMult: 1.4, color: '#38bdf8', homing: false });
       });
+    } else if (homing) {
+      state.torpedoes.push({ x: sub.x + 40, y: sub.y + 4, vx, vy, dmg: 32, domeMult: 1.75, color: '#fde047', homing: true });
     } else {
-      state.torpedoes.push({ x: sub.x + 38, y: sub.y + 4, vx: 520, vy: baseVy, dmg: 28, domeMult: 1.1, color: '#38bdf8' });
+      state.torpedoes.push({ x: sub.x + 38, y: sub.y + 4, vx, vy, dmg: 28, domeMult: 1.2, color: '#38bdf8', homing: false });
     }
 
     if (state.assistActive) {
       const ax = Math.max(44, sub.x - 42);
-      const ay = Math.min(H - 165, sub.y + 34);
-      state.torpedoes.push({ x: ax + 34, y: ay + 2, vx: 500, vy: baseVy * 0.9, dmg: 22, domeMult: 1.1, color: '#fde047' });
+      const ay = Math.min(H - 225, sub.y + 34);
+      const aTarget = findBestTarget(ax, ay);
+      let avx = 500;
+      let avy = vy * 0.85;
+      if (aTarget) {
+        const dx = aTarget.x - ax;
+        const dy = aTarget.y - ay;
+        const dist = Math.max(1, Math.hypot(dx, dy));
+        avx = (dx / dist) * 510;
+        avy = (dy / dist) * 510;
+      }
+      state.torpedoes.push({ x: ax + 34, y: ay + 2, vx: avx, vy: avy, dmg: 24, domeMult: 1.3, color: '#4ade80', homing: true });
     }
   }
 
@@ -1018,7 +1077,7 @@
       sprite: sprites.dreadSub,
       x: W + 110,
       targetX: W - Math.min(120, W * 0.26),
-      y: H * 0.36,
+      y: H * 0.34,
       vy: 68,
       w: 156,
       h: 84,
@@ -1057,6 +1116,7 @@
     spawnAcc += dt;
     state.sonarPingTimer += dt;
     state.sonarEnergy = Math.min(100, state.sonarEnergy + 12 * dt);
+    if (state.nanobotSwarmTimer > 0) state.nanobotSwarmTimer = Math.max(0, state.nanobotSwarmTimer - dt);
     if (state.pressureWarnCd > 0) state.pressureWarnCd = Math.max(0, state.pressureWarnCd - dt);
     if (state.lockAlertCd > 0) state.lockAlertCd = Math.max(0, state.lockAlertCd - dt);
     if (state.assistCooldown > 0) state.assistCooldown = Math.max(0, state.assistCooldown - dt);
@@ -1129,6 +1189,7 @@
     if (state.shakeTimer > 0) state.shakeTimer = Math.max(0, state.shakeTimer - dt);
     if (sub.invuln > 0) sub.invuln -= dt;
 
+    // Player-driven movement only (no automatic downward falling pull)
     const spd = 235;
     if (keys['arrowleft'] || keys['a'] || dpadState.left) sub.targetX -= spd * dt;
     if (keys['arrowright'] || keys['d'] || dpadState.right) sub.targetX += spd * dt;
@@ -1136,11 +1197,11 @@
     if (keys['arrowdown'] || keys['s'] || dpadState.down) sub.targetY += spd * dt;
 
     sub.targetX = Math.max(48, Math.min(W - 48, sub.targetX));
-    sub.targetY = Math.max(76, Math.min(H - 165, sub.targetY));
+    sub.targetY = Math.max(82, Math.min(H - 225, sub.targetY));
     sub.x += (sub.targetX - sub.x) * Math.min(1, dt * 8.5);
     sub.y += (sub.targetY - sub.y) * Math.min(1, dt * 8.5);
 
-    const depthRatio = Math.max(0, Math.min(1, (sub.y - 76) / Math.max(80, H - 241)));
+    const depthRatio = Math.max(0, Math.min(1, (sub.y - 82) / Math.max(80, H - 307)));
     const currentDepth = 200 + depthRatio * 800;
     state.maxReachedDepthM = Math.max(state.maxReachedDepthM, currentDepth);
     state.depthM = Math.round(currentDepth);
@@ -1154,7 +1215,10 @@
         audio.pressureCreak();
         addPopup(sub.x, sub.y - 26, 'HIGH PRESSURE — PULL UP!', '#fb7185');
       }
-      if (Math.random() < dt * 0.65) sub.hp = Math.max(10, sub.hp - 1.5);
+      if (Math.random() < dt * 0.65) {
+        sub.hp = Math.max(10, sub.hp - 1.5);
+        if (sub.hp <= 25 && state.nanobotCharges > 0) deployEmergencyNanobots();
+      }
     }
 
     for (const b of state.bubbles) {
@@ -1169,7 +1233,7 @@
     for (const jf of state.jellyfish) {
       jf.pulse += dt * 3.2;
       jf.y -= (jf.vy + Math.sin(jf.pulse) * 6) * dt;
-      if (jf.y < 55) { jf.y = H - 125; jf.x = 30 + Math.random() * (W - 60); }
+      if (jf.y < 55) { jf.y = H - 155; jf.x = 30 + Math.random() * (W - 60); }
     }
     for (const sl of state.seaLife) {
       sl.phase += dt * 2.2;
@@ -1221,7 +1285,11 @@
         if (p.kind === 'marrow') {
           state.marrowBalls += 1;
           state.score += 75;
-          sub.hp = Math.min(sub.maxHp, sub.hp + 6);
+          sub.hp = Math.min(sub.maxHp, sub.hp + 8);
+          if (state.marrowBalls % 3 === 0) {
+            state.nanobotCharges = Math.min(3, state.nanobotCharges + 1);
+            addPopup(p.x, p.y - 26, '+1 NANOBOT CHARGE', '#4ade80');
+          }
           syncRFLRewards(75, 5);
           addPopup(p.x, p.y - 14, '+1 MARROW BALL', '#fde047');
         } else {
@@ -1234,14 +1302,28 @@
         state.pickups.splice(i, 1);
         continue;
       }
-      if (p.y > H - 115) state.pickups.splice(i, 1);
+      if (p.y > H - 155) state.pickups.splice(i, 1);
     }
 
     for (let i = state.torpedoes.length - 1; i >= 0; i--) {
       const t = state.torpedoes[i];
+      if (t.homing) {
+        const tgt = findBestTarget(t.x, t.y);
+        if (tgt) {
+          const desiredAng = Math.atan2(tgt.y - t.y, tgt.x - t.x);
+          const curSpd = Math.max(460, Math.hypot(t.vx, t.vy));
+          const curAng = Math.atan2(t.vy, t.vx);
+          let diff = desiredAng - curAng;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          const nextAng = curAng + Math.max(-7.5 * dt, Math.min(7.5 * dt, diff));
+          t.vx = Math.cos(nextAng) * curSpd;
+          t.vy = Math.sin(nextAng) * curSpd;
+        }
+      }
       t.x += t.vx * dt;
       t.y += t.vy * dt;
-      if (t.x > W + 30 || t.y < -30 || t.y > H + 30) {
+      if (t.x > W + 35 || t.x < -35 || t.y < -35 || t.y > H + 35) {
         state.torpedoes.splice(i, 1);
         continue;
       }
@@ -1249,7 +1331,7 @@
 
       for (let j = state.enemies.length - 1; j >= 0; j--) {
         const en = state.enemies[j];
-        if (Math.abs(t.x - en.x) < en.w * 0.5 && Math.abs(t.y - en.y) < en.h * 0.5) {
+        if (Math.abs(t.x - en.x) < en.w * 0.55 && Math.abs(t.y - en.y) < en.h * 0.55) {
           en.hp -= t.dmg;
           hit = true;
           spawnParticles(t.x, t.y, '#c084fc', 5);
@@ -1268,12 +1350,12 @@
       if (hit) { state.torpedoes.splice(i, 1); continue; }
 
       for (const rig of state.rigs) {
-        if (!rig.destroyed && Math.abs(t.x - rig.x) < rig.w * 0.72 && Math.abs(t.y - rig.y) < rig.h * 0.72) {
+        if (!rig.destroyed && Math.hypot(t.x - rig.x, t.y - rig.y) < 42) {
           hit = true;
           if (rig.domeHp > 0) {
             rig.domeHp = Math.max(0, rig.domeHp - t.dmg * (t.domeMult || 1));
             spawnParticles(t.x, t.y, '#38bdf8', 6);
-            addPopup(rig.x, rig.y - 26, rig.domeHp <= 0 ? 'DOME SHATTERED!' : `DOME ${Math.round(rig.domeHp)}`, '#38bdf8');
+            addPopup(rig.x, rig.y - 36, rig.domeHp <= 0 ? 'DOME SHATTERED!' : `DOME ${Math.round(rig.domeHp)}`, '#38bdf8');
           } else {
             rig.hp -= t.dmg;
             spawnParticles(t.x, t.y, '#fbbf24', 6);
@@ -1288,7 +1370,7 @@
               state.shakeTimer = 0.25;
               state.shakeMag = 4.5;
               spawnParticles(rig.x, rig.y, '#4ade80', 16);
-              addPopup(rig.x, rig.y - 20, `RIG #${rig.id} DOWN +2 MARROW!`, '#4ade80');
+              addPopup(rig.x, rig.y - 26, `RIG #${rig.id} DOWN +2 MARROW!`, '#4ade80');
             }
           }
           break;
@@ -1327,10 +1409,10 @@
       let cy = en.orbitCenterY;
       if (anchorRig) {
         cx = (anchorRig.x + sub.x) * 0.5;
-        cy = Math.max(88, Math.min(H - 180, (anchorRig.y + sub.y) * 0.5 - 24));
+        cy = Math.max(92, Math.min(H - 220, (anchorRig.y + sub.y) * 0.5 - 24));
       }
       const goalX = Math.max(36, Math.min(W - 36, cx + Math.cos(en.orbitPhase) * 44));
-      const goalY = Math.max(84, Math.min(H - 175, cy + Math.sin(en.orbitPhase * 1.4) * 28));
+      const goalY = Math.max(88, Math.min(H - 215, cy + Math.sin(en.orbitPhase * 1.4) * 28));
       en.x += (goalX - en.x) * Math.min(1, dt * 3.8);
       en.y += (goalY - en.y) * Math.min(1, dt * 3.8);
 
@@ -1349,7 +1431,7 @@
     if (state.boss) {
       state.boss.x += (state.boss.targetX - state.boss.x) * Math.min(1, dt * 2.5);
       state.boss.y += state.boss.vy * dt;
-      if (state.boss.y < 95 || state.boss.y > H - 180) state.boss.vy *= -1;
+      if (state.boss.y < 95 || state.boss.y > H - 220) state.boss.vy *= -1;
       state.boss.fireCd -= dt;
       if (state.boss.fireCd <= 0) {
         state.boss.fireCd = 1.25;
@@ -1398,7 +1480,7 @@
 
       let cityHit = false;
       for (const c of state.cities) {
-        if (c.intact && Math.hypot(et.x - c.x, et.y - c.y) < 44) {
+        if (c.intact && Math.hypot(et.x - c.x, et.y - c.y) < 38) {
           c.hp = Math.max(0, c.hp - 10);
           cityHit = true;
           spawnParticles(et.x, et.y, '#38bdf8', 6);
@@ -1421,6 +1503,14 @@
           state.shakeMag = 4;
           spawnParticles(et.x, et.y, '#fb7185', 9);
           addPopup(sub.x, sub.y - 20, `-${et.dmg} HULL`, '#fb7185');
+
+          // Emergency hull-repair nanobots save the sub before it blows up
+          if (sub.hp <= 25 && state.nanobotCharges > 0) {
+            deployEmergencyNanobots();
+            state.enemyTorpedoes.splice(i, 1);
+            continue;
+          }
+
           if (sub.hp <= 0) {
             state.running = false;
             lockWarning.style.display = 'none';
@@ -1460,6 +1550,7 @@
     const z = getZoneInfo(state.maxReachedDepthM);
     hudZone.textContent = z.name;
     hudHp.textContent = `${Math.round(sub.hp)}%`;
+    hudNano.textContent = String(state.nanobotCharges);
     const intactCount = state.cities.filter(c => c.intact).length;
     hudCities.textContent = `${intactCount}/${state.cities.length}`;
     hudRigs.textContent = `${state.rigsShutDown}/${TOTAL_RIGS}`;
@@ -1512,6 +1603,68 @@
     ctx.restore();
   }
 
+  // Distinct Vanguard Interceptor Wingman Sub (differs from Wakan player sub)
+  function drawAssistWingman(ax, ay) {
+    ctx.save();
+    ctx.translate(ax, ay);
+    // Twin hydro-fins & golden-amber vanguard hull
+    ctx.fillStyle = '#f59e0b';
+    ctx.strokeStyle = '#fde047';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(-36, 0);
+    ctx.lineTo(-14, -13);
+    ctx.lineTo(24, -9);
+    ctx.lineTo(38, 0);
+    ctx.lineTo(24, 9);
+    ctx.lineTo(-14, 13);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Forward canopy & cyan sensor stripe
+    ctx.fillStyle = '#22d3ee';
+    ctx.beginPath();
+    ctx.ellipse(14, -1, 10, 4.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Rear tail stabilizer & prop glow
+    ctx.fillStyle = '#fb7185';
+    ctx.beginPath();
+    ctx.moveTo(-28, -4);
+    ctx.lineTo(-40, -14);
+    ctx.lineTo(-34, 0);
+    ctx.lineTo(-40, 14);
+    ctx.lineTo(-28, 4);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.font = 'bold 8px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#fde047';
+    ctx.fillText('WINGMAN', 0, -17);
+    ctx.restore();
+  }
+
+  function drawNanobotSwarm(x, y, t) {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(74, 222, 128, 0.55)';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.arc(x, y, 36 + Math.sin(t * 10) * 3, 0, Math.PI * 2);
+    ctx.stroke();
+    for (let i = 0; i < 8; i++) {
+      const ang = t * 6.5 + (i / 8) * Math.PI * 2;
+      const nx = x + Math.cos(ang) * 34;
+      const ny = y + Math.sin(ang) * 22;
+      ctx.fillStyle = i % 2 === 0 ? '#4ade80' : '#38bdf8';
+      ctx.beginPath();
+      ctx.arc(nx, ny, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
   function drawSeaCreature(sl) {
     ctx.save();
     ctx.translate(sl.x, sl.y);
@@ -1542,6 +1695,7 @@
 
   function render() {
     const z = getZoneInfo(state.maxReachedDepthM);
+    const seabedY = H - 122;
     ctx.save();
     ctx.clearRect(0, 0, W, H);
 
@@ -1556,12 +1710,12 @@
     ctx.fillRect(0, 0, W, H);
 
     ctx.fillStyle = '#040c1a';
-    ctx.fillRect(0, H - 96, W, 96);
+    ctx.fillRect(0, seabedY + 8, W, H - seabedY);
     for (const rf of state.reefs) {
       ctx.fillStyle = rf.color;
       ctx.globalAlpha = 0.55;
       ctx.beginPath();
-      ctx.arc(rf.x, rf.y, rf.h * 0.55, Math.PI, 0);
+      ctx.arc(rf.x, seabedY + 8, rf.h * 0.55, Math.PI, 0);
       ctx.fill();
     }
     ctx.globalAlpha = 1;
@@ -1628,12 +1782,12 @@
         ctx.fillStyle = c.intact ? 'rgba(56, 189, 248, 0.25)' : 'rgba(100, 116, 139, 0.25)';
         ctx.strokeStyle = c.intact ? '#38bdf8' : '#fb7185';
         ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.arc(0, 0, 42, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.arc(0, 0, 38, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
       }
-      ctx.font = 'bold 9px sans-serif';
+      ctx.font = 'bold 8.5px sans-serif';
       ctx.textAlign = 'center';
       ctx.fillStyle = c.intact ? '#bae6fd' : '#fda4af';
-      ctx.fillText(c.name, 0, c.h * 0.5 + 11);
+      ctx.fillText(c.name, 0, c.h * 0.5 + 10);
       ctx.restore();
     }
 
@@ -1735,7 +1889,11 @@
     }
 
     if (state.assistActive) {
-      drawSprite(sprites.assistSub, Math.max(44, sub.x - 42), Math.min(H - 165, sub.y + 34), 86, 44, '#fde047', false, 'rgba(253, 224, 71, 0.55)');
+      drawAssistWingman(Math.max(46, sub.x - 42), Math.min(H - 225, sub.y + 34));
+    }
+
+    if (state.nanobotSwarmTimer > 0) {
+      drawNanobotSwarm(sub.x, sub.y, performance.now() * 0.001);
     }
 
     if (sub.invuln <= 0 || Math.floor(sub.invuln * 16) % 2 === 0) {
