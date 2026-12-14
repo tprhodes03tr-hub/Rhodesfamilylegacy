@@ -1,13 +1,13 @@
 /**
- * rfl-vanguard-campaigns.js (v3.29 - Command Deck First, Detroit Lane Steering,
+ * rfl-vanguard-campaigns.js (v3.31 - Command Deck First, Detroit Lane Steering,
  * wakan-trench.html & spacefleet.html Routing, Deck Hook & RFLBridge Sync)
  */
 (function () {
   'use strict';
 
-  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '3.29') return;
+  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '3.31') return;
   window.RFLCampaignsLoaded = true;
-  window.RFLCampaignsVersion = '3.29';
+  window.RFLCampaignsVersion = '3.31';
 
   const REPO_PAGES_BASE = 'https://tprhodes03tr-hub.github.io/Rhodesfamilylegacy/';
   const STANDALONE_SPACEFLEET_URL = 'spacefleet.html';
@@ -84,8 +84,8 @@
       playerSubH: 46,
       enemySubW: 136,
       enemySubH: 70,
-      safeDepthMeters: 540,
-      maxDepthMeters: 980
+      safeDepthMeters: 650,
+      maxDepthMeters: 1000
     },
     fleet: {
       totalCycles: 5,
@@ -132,6 +132,7 @@
 
   const state = {
     enabled: true,
+    userSelectedSector: false,
     activeSector: null,
     perspective: 'top-down',
     detroitLap: 1,
@@ -181,7 +182,7 @@
     tankBossAnnounced: false,
     fleetBankOffsetPx: 0,
     wakanSubTargetY: null,
-    wakanDepthMeters: 260,
+    wakanDepthMeters: 200,
     wakanHullIntegrity: 100,
     lastPressureTickAt: 0,
     wakanFlares: 3,
@@ -254,6 +255,11 @@
     return p.indexOf('wakansub') !== -1 || p.indexOf('wakan-trench') !== -1 || p.indexOf('wakan-sub') !== -1;
   }
 
+  function isCommandDeckPage() {
+    const p = ((window.location && window.location.pathname) || '').toLowerCase();
+    return p.indexOf('games.html') !== -1 || p === '/' || p.endsWith('/');
+  }
+
   function resolveSpacefleetUrl() {
     return getRootPrefixSafe() + STANDALONE_SPACEFLEET_URL;
   }
@@ -267,10 +273,20 @@
       if (typeof ev.preventDefault === 'function') ev.preventDefault();
       if (typeof ev.stopImmediatePropagation === 'function') ev.stopImmediatePropagation();
     }
+    state.userSelectedSector = false;
     state.activeSector = null;
     state.fleetTrinitySurge = false;
     state.trinityBeamUntil = 0;
+    try {
+      if (window.RFLWakanSub && typeof window.RFLWakanSub.stop === 'function') {
+        window.RFLWakanSub.stop();
+      }
+      if (window.location && window.location.hash && window.location.hash.toLowerCase().indexOf('wakan') !== -1) {
+        history.replaceState(null, '', window.location.pathname + window.location.search);
+      }
+    } catch (_) {}
     saveProgress(state.campaignPoints, state.cycleUnlocked, state.craftUpgrades);
+    if (isCommandDeckPage()) return true;
     if (window.RFLBridge && typeof window.RFLBridge.navigateHubRoute === 'function') {
       window.RFLBridge.navigateHubRoute(COMMAND_DECK_URL);
     } else {
@@ -285,6 +301,7 @@
       if (typeof ev.preventDefault === 'function') ev.preventDefault();
       if (typeof ev.stopImmediatePropagation === 'function') ev.stopImmediatePropagation();
     }
+    state.userSelectedSector = true;
     state.activeSector = 'fleet';
     saveProgress(state.campaignPoints, state.cycleUnlocked, state.craftUpgrades);
     window.location.href = resolveSpacefleetUrl();
@@ -297,6 +314,7 @@
       if (typeof ev.preventDefault === 'function') ev.preventDefault();
       if (typeof ev.stopImmediatePropagation === 'function') ev.stopImmediatePropagation();
     }
+    state.userSelectedSector = true;
     state.activeSector = 'wakan';
     saveProgress(state.campaignPoints, state.cycleUnlocked, state.craftUpgrades);
     window.location.href = resolveWakansubUrl();
@@ -358,6 +376,13 @@
   function isHubOrDossierPage() {
     const txt = ((document.body && document.body.innerText) || '').toUpperCase();
     return txt.indexOf('VANGUARD DOSSIER') !== -1 || txt.indexOf('LAUNCH SECTOR') !== -1;
+  }
+
+  function isCommandDeckHubVisible() {
+    if (!isCommandDeckPage()) return false;
+    if (state.userSelectedSector) return false;
+    const txt = ((document.body && document.body.innerText) || '').toUpperCase();
+    return txt.indexOf('GLOBAL COMMAND DECK') !== -1 || txt.indexOf('MARROW GLOBE NEXUS') !== -1;
   }
 
   function getActiveCraftSpec(sectorKey) {
@@ -434,10 +459,11 @@
   }
 
   function inferSectorFromCanvas(ctx, opts) {
-    if (isHubOrDossierPage()) return null;
+    if (isHubOrDossierPage() || isCommandDeckHubVisible()) return null;
     if (opts && opts.sector) return opts.sector;
+    if (isCommandDeckPage() && !state.userSelectedSector) return null;
     const id = (ctx && ctx.canvas && ctx.canvas.id) || '';
-    if (id === 'subCanvas') return 'wakan';
+    if (id === 'subCanvas') return state.userSelectedSector || isStandaloneWakansubPage() ? 'wakan' : null;
     if (id === 'spaceCanvas' || id === 'fleetCanvas') return 'fleet';
     if (id === 'runnerCanvas') return 'detroit';
     return null;
@@ -685,15 +711,15 @@
 
   function initDrillRigs(width, height) {
     const cols = 3;
-    const margin = Math.max(76, Math.floor(width * 0.30));
-    const span = Math.max(110, width - margin - 46);
-    const floorY = Math.max(165, Math.round(height - 32));
+    const margin = Math.max(82, Math.floor(width * 0.28));
+    const span = Math.max(120, width - margin - 46);
+    const floorY = Math.max(145, Math.round(height - 54));
     state.drillRigs = [];
     for (let i = 0; i < cols; i++) {
       state.drillRigs.push({
         id: i + 1,
         x: margin + (span / (cols - 1)) * i,
-        y: floorY,
+        y: floorY - (i % 2 === 0 ? 14 : 26),
         hp: 75,
         maxHp: 75,
         destroyed: false
@@ -987,6 +1013,7 @@
     }
     const now = Date.now();
     const dur = typeof durationMs === 'number' ? Math.min(5200, durationMs) : 4600;
+    state.userSelectedSector = true;
     state.activeSector = 'fleet';
     state.fleetTrinitySurge = true;
     state.trinityBeamUntil = now + dur;
@@ -1031,25 +1058,25 @@
 
     if (state.activeSector === 'wakan') {
       const targetRig = state.drillRigs.find(function (r) { return !r.destroyed; });
-      const aimVy = targetRig ? 1.85 : -0.35;
+      const aimVy = targetRig ? 2.15 : -0.35;
       state.playerShots.push({
         x: x1 + 36,
         y: y1,
-        vx: 7.4,
+        vx: 7.5,
         vy: aimVy,
         dmg: dmg,
         missile: true,
-        life: 80
+        life: 85
       });
       if (boosted) {
         state.playerShots.push({
           x: x1 + 36,
           y: y1 - 8,
-          vx: 7.6,
-          vy: -0.4,
+          vx: 7.7,
+          vy: aimVy * 0.85,
           dmg: dmg,
           missile: true,
-          life: 80
+          life: 85
         });
         state.domeAbsorbedHits = 0;
       }
@@ -1739,7 +1766,7 @@
   }
 
   function updateWakanTrenchAndCombat(ctx, width, height, now) {
-    if (isStandaloneWakansubPage()) return;
+    if (isStandaloneWakansubPage() || isCommandDeckHubVisible()) return;
     attachControlHooks();
     suppressGenericBossEntities();
     state.droids = [];
@@ -1748,14 +1775,14 @@
     const subW = craft.w || CONFIG.wakan.playerSubW;
     const subH = craft.h || CONFIG.wakan.playerSubH;
     const subX = Math.max(subW * 0.62, Math.min(width * 0.28, width * 0.22));
-    if (state.wakanSubTargetY === null) state.wakanSubTargetY = height * 0.50;
+    if (state.wakanSubTargetY === null) state.wakanSubTargetY = height * 0.42;
     const prevY = state.currentCarY !== null ? state.currentCarY : state.wakanSubTargetY;
-    const subY = Math.max(38, Math.min(height - 34, prevY + (state.wakanSubTargetY - prevY) * 0.28));
+    const subY = Math.max(38, Math.min(height - 96, prevY + (state.wakanSubTargetY - prevY) * 0.28));
     state.currentCarX = subX;
     state.currentCarY = subY;
 
-    const depthRatio = Math.max(0, Math.min(1, (subY - 38) / Math.max(60, height - 72)));
-    state.wakanDepthMeters = Math.round(160 + depthRatio * 820);
+    const depthRatio = Math.max(0, Math.min(1, (subY - 38) / Math.max(60, height - 134)));
+    state.wakanDepthMeters = Math.round(200 + depthRatio * 800);
     const pressureOverload = state.wakanDepthMeters > CONFIG.wakan.safeDepthMeters;
 
     if (pressureOverload) {
@@ -1789,7 +1816,7 @@
 
     drawVehicleSprite(ctx, subX, subY, subW, subH, state.sprites[craft.spriteKey] || state.sprites.wakanSub);
     if (now < state.assistUntil) {
-      drawVehicleSprite(ctx, Math.max(36, subX - 42), Math.min(height - 32, subY + 26), subW * 0.72, subH * 0.72, state.sprites.wakanSub);
+      drawVehicleSprite(ctx, Math.max(36, subX - 42), Math.min(height - 96, subY + 26), subW * 0.72, subH * 0.72, state.sprites.wakanChronolockSub);
     }
 
     ctx.save();
@@ -1803,7 +1830,7 @@
     const enemySubSprite = isWakanDread ? state.sprites.wakanDreadSub : state.sprites.wakanChronolockSub;
     const enemySubLabel = (isWakanDread ? 'DREAD HARMONIC' : 'CHRONO-LOCK') + (activeRigCount > 0 ? ' (GUARD)' : ' (BOSS)');
     const enemySubX = Math.round(width * 0.72);
-    const enemySubY = Math.max(66, Math.round(height * 0.42 + Math.sin(now * 0.002) * 16));
+    const enemySubY = Math.max(66, Math.round(height * 0.36 + Math.sin(now * 0.002) * 14));
 
     drawVehicleSprite(ctx, enemySubX, enemySubY, CONFIG.wakan.enemySubW, CONFIG.wakan.enemySubH, enemySubSprite);
     drawBossHealthBar(ctx, enemySubX, enemySubY - CONFIG.wakan.enemySubH * 0.5 - 10, 108, state.wakanBossHp, state.wakanBossMaxHp, enemySubLabel, '#ef4444');
@@ -1819,15 +1846,15 @@
       state.lastPlayerShotAt = now;
       const chargeMult = 1 + state.domeAbsorbedHits * 0.35;
       const activeRig = state.drillRigs.find(function (item) { return !item.destroyed; });
-      const aimRig = activeRig && subY > height * 0.54;
+      const aimVy = activeRig ? 2.15 : -0.25;
       state.playerShots.push({
         x: subX + subW * 0.5,
         y: subY,
-        vx: 7.4,
-        vy: aimRig ? 2.1 : -0.25,
+        vx: 7.5,
+        vy: aimVy,
         dmg: Math.round(28 * (craft.dmgMult || 1) * chargeMult),
-        missile: state.domeAbsorbedHits > 0,
-        life: 80
+        missile: true,
+        life: 85
       });
     }
 
@@ -1853,7 +1880,7 @@
       } else {
         for (let r = 0; r < state.drillRigs.length; r++) {
           const rig = state.drillRigs[r];
-          if (!rig.destroyed && Math.hypot(sh.x - rig.x, sh.y - rig.y) < 36) {
+          if (!rig.destroyed && Math.hypot(sh.x - rig.x, sh.y - rig.y) < 38) {
             rig.hp = Math.max(0, rig.hp - sh.dmg);
             consumed = true;
             addSparks(rig.x, rig.y, '#fbbf24', 6);
@@ -1890,7 +1917,7 @@
   }
 
   function updateAndRender(ctx, opts) {
-    if (!state.enabled || !ctx || isHubOrDossierPage()) return;
+    if (!state.enabled || !ctx || isHubOrDossierPage() || isCommandDeckHubVisible()) return;
     preloadCampaignSprites();
     attachControlHooks();
     const now = Date.now();
@@ -1899,6 +1926,7 @@
     const o = opts || {};
     const sec = inferSectorFromCanvas(ctx, o);
     if (!sec) return;
+    state.userSelectedSector = true;
     state.activeSector = sec;
 
     if (sec === 'detroit') {
@@ -1928,7 +1956,7 @@
   attachControlHooks();
 
   window.RFLCampaigns = {
-    version: '3.29',
+    version: '3.31',
     config: CONFIG,
     craftCatalog: CRAFT_CATALOG,
     state,
@@ -1964,6 +1992,11 @@
     deployWakanDecoyFlare: function () { return true; },
     unlockOrSwapMeritCraft: function () { saveProgress(state.campaignPoints, state.cycleUnlocked, state.craftUpgrades); return true; },
     setSector: function (sector) {
+      if (!sector) {
+        state.userSelectedSector = false;
+        state.activeSector = null;
+        return;
+      }
       if (sector === 'fleet' && !isStandaloneSpacefleetPage()) {
         launchStandaloneSpacefleet();
         return;
@@ -1972,6 +2005,7 @@
         launchStandaloneWakansub();
         return;
       }
+      state.userSelectedSector = true;
       state.activeSector = isHubOrDossierPage() ? null : sector;
       if (sector !== 'fleet') {
         state.fleetTrinitySurge = false;
