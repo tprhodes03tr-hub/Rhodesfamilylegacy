@@ -1,19 +1,19 @@
 /**
- * rfl-detroit-313.js (v2.2.0 - Marcus Prime '313 Grid Module:
- * Wider, brighter high-contrast Detroit S-curve grid,
- * Existing-5-button Gas / 30 MPH Tactical Brake / 300 MPH Turbo + V8/Helix engine roar,
- * Single active vehicle selector (no duplicate car ghosting),
- * Monster-scaled Ironclad Boss (138x126) with arm-cannon missile barrages & twin lasers,
- * and Kinetic Dome absorption + high-voltage Electric Beam counterattack)
+ * rfl-detroit-313.js (v2.3.0 - Marcus Prime '313 Grid Module:
+ * Straight-to-S-Curve road progression, Sunny/Clear -> Haze -> Rain weather shifts,
+ * Distinct Car / Motorcycle / Semi-Rig engine voices,
+ * Missile launch + Kinetic Dome absorption build-up & near-miss boom + micro-shake,
+ * 5-button Gas / 30 MPH Tactical Brake / 300 MPH Turbo,
+ * Single active vehicle selector, and Monster-scaled Ironclad Boss)
  */
 (function initMarcusPrime313Grid() {
   "use strict";
 
-  if (window.RFLDetroit313Loaded && window.RFLDetroit313Version === "2.2.0") return;
+  if (window.RFLDetroit313Loaded && window.RFLDetroit313Version === "2.3.0") return;
   window.RFLDetroit313Loaded = true;
-  window.RFLDetroit313Version = "2.2.0";
+  window.RFLDetroit313Version = "2.3.0";
 
-  const MODULE_VERSION = "2.2.0";
+  const MODULE_VERSION = "2.3.0";
   const REPO_PAGES_BASE = "https://tprhodes03tr-hub.github.io/Rhodesfamilylegacy/";
 
   const RIG_OPTIONS = [
@@ -63,6 +63,12 @@
     { name: "Tier 4 • Sovereign Violet", glow: "#c084fc", mult: 1.5 }
   ];
 
+  const WEATHER_STAGES = [
+    { id: "sunny", label: "SUNNY GRID", skyTop: "#133b6e", skyBot: "#0c2344", hazeAlpha: 0, rainCount: 0 },
+    { id: "haze", label: "DETROIT HAZE", skyTop: "#2b2a4c", skyBot: "#141c33", hazeAlpha: 0.16, rainCount: 0 },
+    { id: "rain", label: "STORM RAIN", skyTop: "#091526", skyBot: "#050b14", hazeAlpha: 0.10, rainCount: 38 }
+  ];
+
   const gridState = {
     active: false,
     lap: 1,
@@ -76,6 +82,13 @@
     smoothCarX: null,
     roadScrollPx: 0,
     curvePhase: 0,
+    curveStrength: 0,
+    weatherIdx: 0,
+    rainDrops: [],
+    shakeUntil: 0,
+    shakeMag: 0,
+    lastShakeAt: 0,
+    domeRippleUntil: 0,
     speedMph: 175,
     gasHeld: false,
     brakeHeld: false,
@@ -114,7 +127,15 @@
     lastTickTs: 0
   };
 
-  // Web Audio Detroit V8 / Helix Engine Roar & Electric Counter Effects
+  function triggerMicroShake(durationMs, magnitude, now) {
+    const ts = now || Date.now();
+    if (ts - gridState.lastShakeAt < 240 && magnitude <= gridState.shakeMag) return;
+    gridState.lastShakeAt = ts;
+    gridState.shakeUntil = Math.max(gridState.shakeUntil, ts + (durationMs || 180));
+    gridState.shakeMag = Math.max(gridState.shakeMag, magnitude || 3.2);
+  }
+
+  // Distinct Detroit Engine Audio (Hemi V8 Car / High-Rev Motorcycle / Heavy Diesel Semi) + Missile & Dome Impact Audio
   const engineAudio = {
     ctx: null,
     osc: null,
@@ -147,18 +168,45 @@
         }
       } catch (_) {}
     },
-    updateRpm(mph, isTurbo, isBraking, active) {
+    updateRpm(mph, isTurbo, isBraking, active, rigId) {
       if (!this.started || !this.ctx || !this.gain) return;
       const now = this.ctx.currentTime;
       if (!active || mph < 5) {
         this.gain.gain.setTargetAtTime(0.0001, now, 0.08);
         return;
       }
-      const ratio = Math.max(0, Math.min(1.2, mph / 300));
-      const baseFreq = 46 + ratio * 96 + (isTurbo ? 28 : 0) - (isBraking ? 16 : 0);
-      const targetVol = isTurbo ? 0.05 : (isBraking ? 0.018 : 0.028);
-      this.osc.frequency.setTargetAtTime(baseFreq, now, 0.06);
-      this.subOsc.frequency.setTargetAtTime(baseFreq * 0.5, now, 0.06);
+      const ratio = Math.max(0, Math.min(1.25, mph / 300));
+      let baseFreq = 48 + ratio * 94;
+      let subMult = 0.5;
+      let baseVol = 0.028;
+
+      if (rigId === "cycle") {
+        // High-revving twin-cylinder motorcycle whine
+        this.osc.type = "triangle";
+        this.subOsc.type = "sawtooth";
+        baseFreq = 86 + ratio * 155;
+        subMult = 1.5;
+        baseVol = 0.024;
+      } else if (rigId === "semi") {
+        // Deep heavy diesel semi growl
+        this.osc.type = "sawtooth";
+        this.subOsc.type = "square";
+        baseFreq = 34 + ratio * 62;
+        subMult = 0.5;
+        baseVol = 0.034;
+      } else {
+        // Throaty Hemi / V8 Helix car rumble
+        this.osc.type = "sawtooth";
+        this.subOsc.type = "triangle";
+        baseFreq = 46 + ratio * 96;
+        subMult = 0.5;
+        baseVol = 0.030;
+      }
+
+      const finalFreq = baseFreq + (isTurbo ? 30 : 0) - (isBraking ? 16 : 0);
+      const targetVol = isTurbo ? baseVol * 1.7 : (isBraking ? baseVol * 0.65 : baseVol);
+      this.osc.frequency.setTargetAtTime(finalFreq, now, 0.06);
+      this.subOsc.frequency.setTargetAtTime(finalFreq * subMult, now, 0.06);
       this.gain.gain.setTargetAtTime(targetVol, now, 0.07);
     },
     playShot(isTurbo) {
@@ -178,6 +226,57 @@
         o.stop(now + 0.13);
       } catch (_) {}
     },
+    playMissileLaunch() {
+      if (!this.ctx) return;
+      try {
+        const now = this.ctx.currentTime;
+        const o = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        o.type = "sawtooth";
+        o.frequency.setValueAtTime(220, now);
+        o.frequency.exponentialRampToValueAtTime(640, now + 0.16);
+        g.gain.setValueAtTime(0.045, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+        o.connect(g);
+        g.connect(this.ctx.destination);
+        o.start(now);
+        o.stop(now + 0.19);
+      } catch (_) {}
+    },
+    playDomeAbsorbImpact(chargeLevel) {
+      if (!this.ctx) return;
+      try {
+        const now = this.ctx.currentTime;
+        const step = Math.max(1, Math.min(6, chargeLevel || 1));
+
+        // Low-end kinetic thump
+        const thump = this.ctx.createOscillator();
+        const tg = this.ctx.createGain();
+        thump.type = "sine";
+        thump.frequency.setValueAtTime(135, now);
+        thump.frequency.exponentialRampToValueAtTime(42, now + 0.22);
+        tg.gain.setValueAtTime(0.095, now);
+        tg.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+        thump.connect(tg);
+        tg.connect(this.ctx.destination);
+        thump.start(now);
+        thump.stop(now + 0.25);
+
+        // Rising harmonic absorption buildup ping
+        const ping = this.ctx.createOscillator();
+        const pg = this.ctx.createGain();
+        ping.type = "triangle";
+        const startHz = 360 + step * 110;
+        ping.frequency.setValueAtTime(startHz, now);
+        ping.frequency.exponentialRampToValueAtTime(startHz * 1.45, now + 0.20);
+        pg.gain.setValueAtTime(0.055, now);
+        pg.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+        ping.connect(pg);
+        pg.connect(this.ctx.destination);
+        ping.start(now);
+        ping.stop(now + 0.23);
+      } catch (_) {}
+    },
     playElectricBeam() {
       if (!this.ctx) return;
       try {
@@ -195,7 +294,7 @@
         o.stop(now + 0.31);
       } catch (_) {}
     },
-    playBoom() {
+    playBoom(volScale) {
       if (!this.ctx) return;
       try {
         const now = this.ctx.currentTime;
@@ -204,7 +303,7 @@
         o.type = "sawtooth";
         o.frequency.setValueAtTime(125, now);
         o.frequency.exponentialRampToValueAtTime(32, now + 0.28);
-        g.gain.setValueAtTime(0.09, now);
+        g.gain.setValueAtTime(0.09 * (volScale || 1), now);
         g.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
         o.connect(g);
         g.connect(this.ctx.destination);
@@ -377,7 +476,6 @@
     return candidates[0];
   }
 
-  // Widen & heighten the Detroit '313 arena so the road and street feel open & bright
   function expandDetroitArena(primaryCanvas) {
     if (!primaryCanvas) return;
     const parent = primaryCanvas.parentElement;
@@ -423,7 +521,6 @@
     return ov;
   }
 
-  // Mute duplicate base-canvas vehicles & dim overlays so our illuminated road & single active ride shine
   function guardRunnerCanvasAgainstDoubleSprites(primaryCanvas) {
     if (!primaryCanvas || primaryCanvas._rflDoubleGuarded) return;
     const ctx = primaryCanvas.getContext("2d");
@@ -465,9 +562,11 @@
     return isFreewayActive() ? GRID_CONFIG.freewayLanes : GRID_CONFIG.woodwardLanes;
   }
 
+  // Starts as a straight Woodward run (0.0 -> 0.45 mi) then smoothly ramps into S-curves
   function getRoadCurveOffset(y, h) {
     const normY = Math.max(0, Math.min(1, y / Math.max(1, h)));
-    const amp = isFreewayActive() ? 22 : 28;
+    const maxAmp = isFreewayActive() ? 24 : 28;
+    const amp = maxAmp * gridState.curveStrength;
     return Math.sin(gridState.curvePhase - normY * 3.0) * amp;
   }
 
@@ -524,6 +623,7 @@
     const c = findPrimaryCanvas();
     const px = gridState.smoothCarX !== null ? gridState.smoothCarX : ((c && c.width) || 380) * 0.5;
     const py = ((c && c.height) || 440) * 0.78;
+    triggerMicroShake(220, 3.0, now);
     addSparks(px - 14, py + 34, "#38bdf8", 12);
     addSparks(px + 14, py + 34, "#fde047", 12);
     addPopup(px, py - 34, "🔥 300 MPH TURBO OVERDRIVE!", "#fde047");
@@ -693,7 +793,8 @@
       life: 1.0
     };
 
-    engineAudio.playBoom();
+    engineAudio.playBoom(1.1);
+    triggerMicroShake(320, 4.8, now);
     addSparks(oldX, py - 20, "#38bdf8", 20);
     addSparks(oldX, py - 20, "#fde047", 16);
     addPopup(oldX, py - 34, "ZOKITO TRACTOR RESCUE & BLAST!", "#38bdf8");
@@ -720,6 +821,7 @@
   function activateKineticDome(durationMs) {
     const now = Date.now();
     gridState.domeUntil = Math.max(gridState.domeUntil, now + (durationMs || 5400));
+    gridState.domeCharge = 0;
     if (window.RFLBridge && typeof window.RFLBridge.triggerShield === "function") {
       window.RFLBridge.triggerShield(durationMs || 5400);
     }
@@ -730,9 +832,9 @@
     addPopup(px, py - 28, "🛡 ELECTRIC KINETIC DOME!", "#7dd3fc");
   }
 
-  // Fires high-voltage Electric Beam + Shockwave back at Ironclad / threats when Dome absorbs fire
   function fireElectricCounterBeam(fromX, fromY, targetX, targetY) {
     engineAudio.playElectricBeam();
+    triggerMicroShake(260, 4.2, Date.now());
     gridState.electricBeams.push({
       x1: fromX,
       y1: fromY - 26,
@@ -876,11 +978,21 @@
     }
 
     const speedRatio = Math.max(0.16, gridState.speedMph / 160);
-    engineAudio.updateRpm(gridState.speedMph, isTurbo, isBraking, true);
+    engineAudio.updateRpm(gridState.speedMph, isTurbo, isBraking, true, gridState.preferredRig);
 
     gridState.miles += dtSec * (gridState.speedMph / 60);
     gridState.roadScrollPx = (gridState.roadScrollPx + 6.8 * speedRatio) % 256;
-    gridState.curvePhase += dtSec * 0.85 * speedRatio;
+
+    // Straight Woodward launch for first ~0.55 miles, then smoothly ramp into S-curves
+    const targetCurveStrength = gridState.miles < 0.55 ? 0 : Math.min(1, (gridState.miles - 0.55) / 1.1);
+    gridState.curveStrength += (targetCurveStrength - gridState.curveStrength) * Math.min(1, dtSec * 1.4);
+    gridState.curvePhase += dtSec * 0.85 * speedRatio * gridState.curveStrength;
+
+    // Progressive weather cycle: Sunny -> Haze -> Rain as miles climb
+    const nextWeatherIdx = Math.min(WEATHER_STAGES.length - 1, Math.floor(gridState.miles / 1.4) % WEATHER_STAGES.length);
+    if (nextWeatherIdx !== gridState.weatherIdx) {
+      gridState.weatherIdx = nextWeatherIdx;
+    }
 
     triggerCousinCheckIn(now);
 
@@ -1036,7 +1148,8 @@
 
       const hitRadius = u.kind === "semi_blockade" ? 46 : 34;
       if (Math.hypot(u.x - px, u.y - py) < hitRadius && (now < gridState.domeUntil || gridState.preferredRig === "semi")) {
-        engineAudio.playBoom();
+        engineAudio.playBoom(1.0);
+        triggerMicroShake(220, 3.6, now);
         addSparks(u.x, u.y, "#fde047", 16);
         addPopup(u.x, u.y - 18, "BLOCKADE SHATTERED +" + u.pts, "#fde047");
         gridState.syndicateUnits.splice(uIdx, 1);
@@ -1074,6 +1187,7 @@
       if (hl.fireCd <= 0 && hl.life > 1.5) {
         hl.fireCd = 2.1;
         const ang = Math.atan2(py - hl.y, px - hl.x);
+        engineAudio.playMissileLaunch();
         gridState.enemyShots.push({
           x: hl.x,
           y: hl.y + 24,
@@ -1095,10 +1209,10 @@
       b.phase += dtSec * 1.65;
       b.x = w * 0.5 + Math.sin(b.phase) * (w * 0.27);
 
-      // 1. Arm-Cannon 4-Missile Spread Barrage
       b.missileCd -= dtSec;
       if (b.missileCd <= 0) {
         b.missileCd = 2.4;
+        engineAudio.playMissileLaunch();
         const baseAng = Math.atan2(py - (b.y + 24), px - b.x);
         const offsets = [-0.26, -0.09, 0.09, 0.26];
         offsets.forEach(function (off, idx) {
@@ -1118,7 +1232,6 @@
         });
       }
 
-      // 2. Telegraphed Twin Arm-Cannon Lasers
       if (b.laserTelegraph > 0) {
         b.laserTelegraph -= dtSec;
         if (b.laserTelegraph <= 0) {
@@ -1130,11 +1243,11 @@
         if (!b.laserHitDone && Math.abs(px - b.laserLaneX) < 34) {
           b.laserHitDone = true;
           if (now < gridState.domeUntil) {
-            // Absorb Ironclad's twin laser and fire high-voltage Electric Beam straight back!
             fireElectricCounterBeam(px, py, b.x, b.y);
             b.hp -= 4;
             if (b.hp <= 0) {
-              engineAudio.playBoom();
+              engineAudio.playBoom(1.2);
+              triggerMicroShake(340, 5.2, now);
               addSparks(b.x, b.y, "#fde047", 28);
               addPopup(b.x, b.y - 22, "🏆 IRONCLAD VAPORIZED +750!", "#fde047");
               gridState.bossActive = false;
@@ -1143,6 +1256,8 @@
               if (!campaignsActive) awardRewards(750, 35);
             }
           } else {
+            engineAudio.playBoom(1.0);
+            triggerMicroShake(280, 4.5, now);
             addSparks(px, py, "#ef4444", 16);
             addPopup(px, py - 24, "⚠ IRONCLAD TWIN LASER HIT!", "#fb7185");
           }
@@ -1157,34 +1272,60 @@
       }
     }
 
+    // Enemy missiles & shots: Kinetic Dome absorption boom/buildup + near-miss detonation beside car
     for (let sIdx = gridState.enemyShots.length - 1; sIdx >= 0; sIdx--) {
       const es = gridState.enemyShots[sIdx];
       es.x += es.vx;
       es.y += es.vy;
-      if (Math.hypot(es.x - px, es.y - py) < 28) {
+      const distToCar = Math.hypot(es.x - px, es.y - py);
+
+      // Direct hit on car / Kinetic Dome
+      if (distToCar < 32) {
         if (now < gridState.domeUntil) {
-          // Absorb missile/shot into Kinetic Dome & counter with Electric Beam + reflected bolt!
-          const targetX = gridState.boss ? gridState.boss.x : (es.srcX || px);
-          const targetY = gridState.boss ? gridState.boss.y : (es.srcY || 60);
-          fireElectricCounterBeam(px, py, targetX, targetY);
-          if (gridState.boss) {
-            gridState.boss.hp -= 2;
-            if (gridState.boss.hp <= 0) {
-              engineAudio.playBoom();
-              addSparks(gridState.boss.x, gridState.boss.y, "#fde047", 28);
-              addPopup(gridState.boss.x, gridState.boss.y - 22, "🏆 IRONCLAD DESTROYED +750!", "#fde047");
-              gridState.bossActive = false;
-              gridState.boss = null;
-              gridState.streetKills = 0;
-              if (!campaignsActive) awardRewards(750, 35);
+          gridState.domeCharge = Math.min(6, gridState.domeCharge + 1);
+          gridState.domeRippleUntil = now + 260;
+          engineAudio.playDomeAbsorbImpact(gridState.domeCharge);
+          triggerMicroShake(180, 3.4, now);
+          addSparks(es.x, es.y, "#38bdf8", 12);
+          addPopup(px, py - 32, "💥 DOME ABSORB (" + gridState.domeCharge + "/3)", "#7dd3fc");
+
+          if (gridState.domeCharge >= 3) {
+            gridState.domeCharge = 0;
+            const targetX = gridState.boss ? gridState.boss.x : (es.srcX || px);
+            const targetY = gridState.boss ? gridState.boss.y : (es.srcY || 60);
+            fireElectricCounterBeam(px, py, targetX, targetY);
+            if (gridState.boss) {
+              gridState.boss.hp -= 3;
+              if (gridState.boss.hp <= 0) {
+                engineAudio.playBoom(1.2);
+                triggerMicroShake(340, 5.2, now);
+                addSparks(gridState.boss.x, gridState.boss.y, "#fde047", 28);
+                addPopup(gridState.boss.x, gridState.boss.y - 22, "🏆 IRONCLAD DESTROYED +750!", "#fde047");
+                gridState.bossActive = false;
+                gridState.boss = null;
+                gridState.streetKills = 0;
+                if (!campaignsActive) awardRewards(750, 35);
+              }
             }
           }
         } else {
-          addSparks(px, py, "#fb7185", 10);
+          engineAudio.playBoom(0.95);
+          triggerMicroShake(240, 4.2, now);
+          addSparks(px, py, "#fb7185", 14);
+          addPopup(px, py - 24, "💥 MISSILE IMPACT!", "#fb7185");
         }
         gridState.enemyShots.splice(sIdx, 1);
         continue;
       }
+
+      // Near-miss explosion beside the car (passes right alongside at py)
+      if (!es.nearMissDone && Math.abs(es.y - py) < 16 && distToCar >= 32 && distToCar < 62) {
+        es.nearMissDone = true;
+        engineAudio.playBoom(0.55);
+        triggerMicroShake(140, 2.2, now);
+        addSparks(es.x, es.y, "#fb923c", 9);
+      }
+
       if (es.y > h + 30 || es.x < -30 || es.x > w + 30) {
         gridState.enemyShots.splice(sIdx, 1);
       }
@@ -1208,7 +1349,8 @@
           hl.hp -= pr.dmg || 1;
           addSparks(pr.x, pr.y, "#fbbf24", 8);
           if (hl.hp <= 0) {
-            engineAudio.playBoom();
+            engineAudio.playBoom(1.0);
+            triggerMicroShake(240, 3.8, now);
             addSparks(hl.x, hl.y, "#fde047", 20);
             addPopup(hl.x, hl.y - 16, "🚁 SYNDICATE GUNSHIP DOWN +400!", "#fde047");
             gridState.helicopters.splice(hIdx, 1);
@@ -1226,7 +1368,8 @@
           b.hp -= pr.dmg || 1;
           addSparks(pr.x, pr.y, "#fb923c", 8);
           if (b.hp <= 0) {
-            engineAudio.playBoom();
+            engineAudio.playBoom(1.2);
+            triggerMicroShake(340, 5.2, now);
             addSparks(b.x, b.y, "#fde047", 28);
             addPopup(b.x, b.y - 22, "🏆 IRONCLAD SIEGE TANK DESTROYED +750!", "#fde047");
             gridState.bossActive = false;
@@ -1245,7 +1388,7 @@
             u.hp -= pr.dmg || 1;
             addSparks(pr.x, pr.y, "#38bdf8", 8);
             if (u.hp <= 0) {
-              engineAudio.playBoom();
+              engineAudio.playBoom(0.9);
               addSparks(u.x, u.y, "#fde047", 14);
               addPopup(u.x, u.y - 14, "+" + u.pts + " UNIT DESTROYED", "#fde047");
               gridState.syndicateUnits.splice(uIdx, 1);
@@ -1294,20 +1437,19 @@
     }
   }
 
-  // Bright, high-contrast illuminated Detroit S-Curve Street & Freeway
+  // Straight-to-S-Curve Detroit Street with Sunny -> Haze -> Rain Weather
   function drawCurvedRoadway(ctx, primaryCanvas, w, h, freeway, laneCount) {
     const steps = 16;
     const roadHalfW = w * (freeway ? 0.45 : 0.40);
+    const weather = WEATHER_STAGES[gridState.weatherIdx] || WEATHER_STAGES[0];
 
     ctx.save();
-    // Bright midnight-blue city backdrop outside the road shoulders
     const cityBg = ctx.createLinearGradient(0, 0, 0, h);
-    cityBg.addColorStop(0, "#0b1e38");
-    cityBg.addColorStop(1, "#071326");
+    cityBg.addColorStop(0, weather.skyTop);
+    cityBg.addColorStop(1, weather.skyBot);
     ctx.fillStyle = cityBg;
     ctx.fillRect(0, 0, w, h);
 
-    // Illuminated asphalt ribbon
     ctx.beginPath();
     for (let s = 0; s <= steps; s++) {
       const y = (s / steps) * h;
@@ -1329,7 +1471,6 @@
     ctx.fillStyle = roadGrad;
     ctx.fill();
 
-    // Vivid glowing cyan & gold outer rails
     ctx.shadowColor = freeway ? "#38bdf8" : "#fde047";
     ctx.shadowBlur = 10;
     ctx.strokeStyle = freeway ? "#38bdf8" : "#fde047";
@@ -1346,7 +1487,6 @@
     });
     ctx.shadowBlur = 0;
 
-    // Bright dashed lane dividers
     ctx.strokeStyle = "rgba(254, 240, 138, 0.52)";
     ctx.lineWidth = 2;
     ctx.setLineDash([18, 16]);
@@ -1365,6 +1505,43 @@
     ctx.restore();
   }
 
+  function drawWeatherOverlay(ctx, w, h) {
+    const weather = WEATHER_STAGES[gridState.weatherIdx] || WEATHER_STAGES[0];
+    if (weather.hazeAlpha > 0) {
+      ctx.save();
+      ctx.fillStyle = "rgba(148, 163, 184, " + weather.hazeAlpha + ")";
+      ctx.fillRect(0, 0, w, h);
+      ctx.restore();
+    }
+    if (weather.rainCount > 0) {
+      if (gridState.rainDrops.length < weather.rainCount) {
+        while (gridState.rainDrops.length < weather.rainCount) {
+          gridState.rainDrops.push({
+            x: Math.random() * w,
+            y: Math.random() * h,
+            len: 10 + Math.random() * 10,
+            spd: 11 + Math.random() * 6
+          });
+        }
+      }
+      ctx.save();
+      ctx.strokeStyle = "rgba(125, 211, 252, 0.45)";
+      ctx.lineWidth = 1.2;
+      for (let r = 0; r < gridState.rainDrops.length; r++) {
+        const drop = gridState.rainDrops[r];
+        drop.x -= 1.8;
+        drop.y += drop.spd;
+        if (drop.y > h) { drop.y = -12; drop.x = Math.random() * w; }
+        if (drop.x < 0) drop.x += w;
+        ctx.beginPath();
+        ctx.moveTo(drop.x, drop.y);
+        ctx.lineTo(drop.x - 2.2, drop.y + drop.len);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+
   function drawSingleActivePlayerRig(ctx, px, py, tierSpec, isTurbo, isBraking) {
     const vibeMag = isTurbo ? 2.2 : (gridState.speedMph > 200 ? 1.1 : 0.35);
     const vx = px + (Math.random() * 2 - 1) * vibeMag;
@@ -1380,7 +1557,6 @@
     ctx.stroke();
     ctx.restore();
 
-    // Red brake tail-lights when slowing to 30 MPH; blue/gold afterburner on Turbo
     if (isBraking) {
       ctx.save();
       ctx.fillStyle = "#ef4444";
@@ -1426,7 +1602,7 @@
     ctx.clearRect(0, 0, w, h);
 
     if (isRunBreached()) {
-      engineAudio.updateRpm(0, false, false, false);
+      engineAudio.updateRpm(0, false, false, false, gridState.preferredRig);
       return;
     }
 
@@ -1448,6 +1624,13 @@
     updateGridEntities(primaryCanvas, w, h, now);
 
     ctx.save();
+
+    // Apply micro-shake when missiles impact the dome, detonate nearby, or hit the hull
+    if (now < gridState.shakeUntil) {
+      const rem = Math.max(0.15, (gridState.shakeUntil - now) / 260);
+      const mag = gridState.shakeMag * Math.min(1, rem);
+      ctx.translate((Math.random() * 2 - 1) * mag, (Math.random() * 2 - 1) * mag);
+    }
 
     drawCurvedRoadway(ctx, primaryCanvas, w, h, freeway, laneCount);
 
@@ -1527,7 +1710,6 @@
       drawHeliCell(ctx, hl.col, hl.row, hl.x, hl.y, GRID_CONFIG.heliW, GRID_CONFIG.heliH);
     });
 
-    // Monster-Scaled Ironclad Siege Boss + Dual Arm-Cannon Lasers
     if (gridState.bossActive && gridState.boss) {
       const b = gridState.boss;
 
@@ -1543,7 +1725,6 @@
           ctx.shadowBlur = 14;
           ctx.lineWidth = 5;
         }
-        // Twin arm-cannon laser beams
         [-38, 38].forEach(function (armOff) {
           ctx.beginPath();
           ctx.moveTo(b.x + armOff, b.y + 22);
@@ -1553,7 +1734,6 @@
         ctx.restore();
       }
 
-      // Monster threat aura
       ctx.save();
       ctx.strokeStyle = "rgba(239, 68, 68, 0.72)";
       ctx.shadowColor = "#ef4444";
@@ -1575,7 +1755,6 @@
         );
       }
 
-      // Boss HP bar
       ctx.save();
       ctx.fillStyle = "rgba(9, 13, 22, 0.9)";
       ctx.fillRect(b.x - 52, b.y - GRID_CONFIG.ironcladH * 0.5 - 12, 104, 8);
@@ -1588,7 +1767,6 @@
       ctx.restore();
     }
 
-    // High-Voltage Electric Beam Counterattacks
     gridState.electricBeams.forEach(function (eb) {
       ctx.save();
       ctx.globalAlpha = Math.max(0, eb.life / 0.42);
@@ -1627,14 +1805,16 @@
     }
 
     if (now < gridState.domeUntil) {
+      const impactRipple = now < gridState.domeRippleUntil;
+      const domeR = impactRipple ? 53 : 48;
       ctx.save();
-      ctx.fillStyle = "rgba(56, 189, 248, 0.2)";
-      ctx.strokeStyle = "#7dd3fc";
-      ctx.shadowColor = "#38bdf8";
-      ctx.shadowBlur = 14;
-      ctx.lineWidth = 2.6;
+      ctx.fillStyle = impactRipple ? "rgba(250, 204, 21, 0.28)" : "rgba(56, 189, 248, 0.2)";
+      ctx.strokeStyle = impactRipple ? "#fde047" : "#7dd3fc";
+      ctx.shadowColor = impactRipple ? "#fde047" : "#38bdf8";
+      ctx.shadowBlur = impactRipple ? 20 : 14;
+      ctx.lineWidth = impactRipple ? 3.6 : 2.6;
       ctx.beginPath();
-      ctx.arc(px, py, 48, 0, Math.PI * 2);
+      ctx.arc(px, py, domeR, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
       ctx.restore();
@@ -1678,18 +1858,21 @@
       ctx.fill();
     }
 
-    // Top-left Speedometer / Brake indicator & Top-right Active Ride pill
+    drawWeatherOverlay(ctx, w, h);
+
+    // Top-left Speedometer / Brake / Weather indicator & Top-right Active Ride pill
+    const weather = WEATHER_STAGES[gridState.weatherIdx] || WEATHER_STAGES[0];
     ctx.globalAlpha = 1;
     ctx.fillStyle = "rgba(9, 13, 22, 0.86)";
-    ctx.fillRect(8, 8, 148, 22);
+    ctx.fillRect(8, 8, 172, 22);
     ctx.strokeStyle = isBraking ? "#ef4444" : (isTurbo ? "#fde047" : "#38bdf8");
     ctx.lineWidth = 1.2;
-    ctx.strokeRect(8, 8, 148, 22);
-    ctx.font = "900 10px system-ui, sans-serif";
+    ctx.strokeRect(8, 8, 172, 22);
+    ctx.font = "900 9.5px system-ui, sans-serif";
     ctx.textAlign = "left";
     ctx.fillStyle = isBraking ? "#fca5a5" : (isTurbo ? "#fde047" : "#7dd3fc");
     const modeTag = isBraking ? "BRAKE" : (freeway ? "5-LN FWY" : "WOODWARD");
-    ctx.fillText(Math.round(gridState.speedMph) + " MPH • " + modeTag, 14, 22);
+    ctx.fillText(Math.round(gridState.speedMph) + " MPH • " + modeTag + " • " + weather.label, 14, 22);
 
     ctx.fillStyle = "rgba(9, 13, 22, 0.86)";
     ctx.fillRect(w - 116, 8, 108, 22);
@@ -1737,7 +1920,7 @@
           if (octx) render313Overlay(octx, primary, Date.now());
         }
       } else {
-        engineAudio.updateRpm(0, false, false, false);
+        engineAudio.updateRpm(0, false, false, false, gridState.preferredRig);
         if (ov) {
           const octx = ov.getContext("2d");
           if (octx) octx.clearRect(0, 0, ov.width, ov.height);
@@ -1773,7 +1956,6 @@
       else if (ev.key === "Shift") gridState.turboHeld = false;
     }, true);
 
-    // Hold-based button states for existing 5 bottom controls (Steer Left+Right = Brake, Turbo = 300 MPH Gas)
     document.addEventListener("pointerdown", function (ev) {
       if (!isDetroitContextActive()) return;
       engineAudio.unlock();
@@ -1787,7 +1969,7 @@
           cycleRig();
           return;
         }
-        if (relY < 38 && relX < 160) {
+        if (relY < 38 && relX < 180) {
           gridState.brakeHeld = true;
           return;
         }
