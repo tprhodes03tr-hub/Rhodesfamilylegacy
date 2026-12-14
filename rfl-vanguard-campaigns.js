@@ -1,16 +1,17 @@
 /**
- * rfl-vanguard-campaigns.js (v3.26 - Standalone spacefleet.html & wakansub.html Routing, Single Kinetic Dome, Clean Wakan Sub Sprites, 313 Trucks Ahead/Cars Behind & Zokito Low-Hull Rescue)
+ * rfl-vanguard-campaigns.js (v3.27 - Command Deck First, Tighter Wakan/Fleet Routing, Single Kinetic Dome, Clean Wakan Sub Sprites, 313 Trucks Ahead/Cars Behind & Zokito Low-Hull Rescue)
  */
 (function () {
   'use strict';
 
-  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '3.26') return;
+  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '3.27') return;
   window.RFLCampaignsLoaded = true;
-  window.RFLCampaignsVersion = '3.26';
+  window.RFLCampaignsVersion = '3.27';
 
   const REPO_PAGES_BASE = 'https://tprhodes03tr-hub.github.io/Rhodesfamilylegacy/';
   const STANDALONE_SPACEFLEET_URL = 'spacefleet.html';
   const STANDALONE_WAKANSUB_URL = 'wakansub.html';
+  const COMMAND_DECK_URL = 'Games.html';
   const CYCLE_UNLOCK_KEY = 'rfl_313_cycle_unlock_v1';
   const CYCLE_POINTS_KEY = 'rfl_313_campaign_pts_v1';
   const MERIT_UPGRADES_KEY = 'rfl_merit_craft_upgrades_v1';
@@ -239,6 +240,16 @@
     return getRootPrefixSafe() + STANDALONE_WAKANSUB_URL;
   }
 
+  function openCommandDeck(ev) {
+    if (ev) {
+      if (typeof ev.preventDefault === 'function') ev.preventDefault();
+      if (typeof ev.stopImmediatePropagation === 'function') ev.stopImmediatePropagation();
+    }
+    saveProgress(state.campaignPoints, state.cycleUnlocked, state.craftUpgrades);
+    window.location.href = getRootPrefixSafe() + COMMAND_DECK_URL;
+    return true;
+  }
+
   function launchStandaloneSpacefleet(ev) {
     if (isStandaloneSpacefleetPage()) return false;
     if (ev) {
@@ -276,13 +287,14 @@
   }
 
   function isWakanSubTriggerText(rawText) {
-    const t = (rawText || '').toLowerCase();
+    const t = (rawText || '').toLowerCase().trim();
     return (
+      t.indexOf('2. wakan sub') !== -1 ||
       t.indexOf('wakan trench') !== -1 ||
       t.indexOf('wakan sub') !== -1 ||
       t.indexOf('trench sub') !== -1 ||
       t.indexOf('abyssal drill') !== -1 ||
-      t.indexOf('wakan') !== -1
+      t === 'wakan sub'
     );
   }
 
@@ -1873,7 +1885,7 @@
   attachControlHooks();
 
   window.RFLCampaigns = {
-    version: '3.26',
+    version: '3.27',
     config: CONFIG,
     craftCatalog: CRAFT_CATALOG,
     state,
@@ -1886,6 +1898,7 @@
     advanceWakanBossSequence,
     launchStandaloneSpacefleet,
     launchStandaloneWakansub,
+    openCommandDeck,
     nextWakanEnemySub: function () {
       state.activeWakanBossIdx = (state.activeWakanBossIdx + 1) % 2;
       state.wakanBossHp = state.wakanBossMaxHp;
