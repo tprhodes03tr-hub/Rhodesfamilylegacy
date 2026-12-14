@@ -1,18 +1,18 @@
 /**
- * rfl-detroit-313.js (v2.4.0 - Marcus Prime '313 Grid Module:
+ * rfl-detroit-313.js (v2.4.1 - Marcus Prime '313 Grid Module:
  * Straight Woodward runway -> progressive S-curves, Sunny -> Haze -> Rain weather,
- * Guaranteed visible pursuit cars, Jeeps/trucks & Syndicate units with sprite fallbacks,
+ * Exact repo sprite filenames for pursuit car, truck/Jeep & twin-cannon tank,
  * Tank boss first -> grounded post-Tank Ironclad, 1797278648893.png tactical sheet support,
  * Distinct Car / Motorcycle / Semi sounds, Dome absorption & micro-shake)
  */
 (function initMarcusPrime313Grid() {
   "use strict";
 
-  if (window.RFLDetroit313Loaded && window.RFLDetroit313Version === "2.4.0") return;
+  if (window.RFLDetroit313Loaded && window.RFLDetroit313Version === "2.4.1") return;
   window.RFLDetroit313Loaded = true;
-  window.RFLDetroit313Version = "2.4.0";
+  window.RFLDetroit313Version = "2.4.1";
 
-  const MODULE_VERSION = "2.4.0";
+  const MODULE_VERSION = "2.4.1";
   const REPO_PAGES_BASE = "https://tprhodes03tr-hub.github.io/Rhodesfamilylegacy/";
 
   const RIG_OPTIONS = [
@@ -356,10 +356,10 @@
     loadSprite("tacticalVehicleSheet", "1797278648893.png", "1796960817572.png");
     loadSprite("zokitoStar", "zokito-star-interceptor-helix.png");
 
-    loadSprite("carFront", "ouroboros-car-front.png", "ouroboros-car-rear.png");
-    loadSprite("carRear", "ouroboros-car-rear.png", "ouroboros-car-front.png");
-    loadSprite("truckFront", "ouroboros-truck-front.png", "ouroboros-truck-rear.png");
-    loadSprite("truckRear", "ouroboros-truck-rear.png", "ouroboros-truck-front.png");
+    loadSprite("carFront", "Screenshot_20261210_125859_Chrome.png", "ouroboros-car-rear.png");
+    loadSprite("carRear", "Screenshot_20261210_125859_Chrome.png", "ouroboros-car-rear.png");
+    loadSprite("truckFront", "Screenshot_20261209_224635_Chrome.png", "ouroboros-truck-front.png");
+    loadSprite("truckRear", "Screenshot_20261209_224635_Chrome.png", "ouroboros-truck-rear.png");
     loadSprite("tankBoss", "1796936787369.png", "ouroboros-tank-front.png");
     loadSprite("ironclad", "ironclad.png");
 
@@ -371,7 +371,6 @@
     return Boolean(spr && spr.complete && spr.naturalWidth > 0 && !spr._rflFailed);
   }
 
-  // Always renders either the loaded sprite or a distinct fallback silhouette so vehicles never vanish
   function drawVehicleWithFallback(ctx, spr, cx, cy, dw, dh, kind) {
     if (!ctx) return;
     if (isReady(spr)) {
@@ -597,7 +596,6 @@
     return isFreewayActive() ? GRID_CONFIG.freewayLanes : GRID_CONFIG.woodwardLanes;
   }
 
-  // Straight Woodward opening run (< 0.85 miles), then smoothly ramps into S-curves
   function getRoadCurveOffset(y, h) {
     const normY = Math.max(0, Math.min(1, y / Math.max(1, h)));
     const maxAmp = isFreewayActive() ? 24 : 28;
@@ -1017,7 +1015,6 @@
     gridState.miles += dtSec * (gridState.speedMph / 60);
     gridState.roadScrollPx = (gridState.roadScrollPx + 6.8 * speedRatio) % 256;
 
-    // Straight Woodward opening run (< 0.85 mi), then smoothly transition into S-curves
     const targetCurveStrength = gridState.miles < 0.85 ? 0 : Math.min(1, (gridState.miles - 0.85) / 1.1);
     gridState.curveStrength += (targetCurveStrength - gridState.curveStrength) * Math.min(1, dtSec * 1.4);
     gridState.curvePhase += dtSec * 0.85 * speedRatio * gridState.curveStrength;
@@ -1026,7 +1023,6 @@
       addPopup(w * 0.5, h * 0.45, "↪ WOODWARD S-CURVE AHEAD!", "#fde047");
     }
 
-    // Progressive weather cycle: Sunny -> Haze -> Rain
     const nextWeatherIdx = Math.min(WEATHER_STAGES.length - 1, Math.floor(gridState.miles / 1.4) % WEATHER_STAGES.length);
     if (nextWeatherIdx !== gridState.weatherIdx) {
       gridState.weatherIdx = nextWeatherIdx;
@@ -1046,7 +1042,6 @@
       }
     }
 
-    // Spawn Marrow Orbs
     if (now - gridState.lastOrbSpawnAt > GRID_CONFIG.orbSpawnMs && gridState.orbs.length < 4) {
       gridState.lastOrbSpawnAt = now;
       const keys = Object.keys(ORB_SPECS);
@@ -1062,7 +1057,6 @@
       });
     }
 
-    // Step 1 Boss: Twin-Cannon Tank comes in first after street pursuit kills
     if (!gridState.tankActive && !gridState.tankDefeated && gridState.streetKills >= GRID_CONFIG.streetKillsForTank) {
       gridState.tankActive = true;
       gridState.tank = {
@@ -1077,7 +1071,6 @@
       addPopup(w * 0.5, 52, "⚠ TWIN-CANNON TANK ROADBLOCK!", "#4ade80");
     }
 
-    // Step 2 Boss: Ironclad enters AFTER the Tank is defeated
     if (gridState.tankDefeated && !gridState.bossActive && (!gridState.boss || gridState.boss.hp > 0)) {
       gridState.bossActive = true;
       gridState.boss = {
@@ -1097,7 +1090,6 @@
       addPopup(w * 0.5, 56, "⚠ TANK CLEARED — IRONCLAD ON ROAD!", "#f59e0b");
     }
 
-    // Spawn traffic, Jeeps/trucks, and Syndicate units
     const totalTraffic = gridState.cars.length + gridState.trucks.length + gridState.syndicateUnits.length;
     const spawnInterval = Math.max(680, GRID_CONFIG.hazardSpawnMs / Math.max(0.75, speedRatio * 0.85));
     if (now - gridState.lastHazardSpawnAt > spawnInterval && totalTraffic < (freeway ? 6 : 5)) {
@@ -1257,7 +1249,6 @@
       if (hl.life <= 0) gridState.helicopters.splice(hIdx, 1);
     }
 
-    // Twin-Cannon Tank Boss update (before Ironclad)
     if (gridState.tankActive && gridState.tank && !gridState.tankDefeated) {
       const tk = gridState.tank;
       tk.phase += dtSec * 1.3;
@@ -1283,7 +1274,6 @@
       }
     }
 
-    // Grounded Ironclad Siege Boss update (after Tank is defeated)
     if (gridState.bossActive && gridState.boss) {
       const b = gridState.boss;
       b.phase += dtSec * 1.65;
@@ -1822,7 +1812,6 @@
       }
     });
 
-    // Twin-Cannon Tank Boss (before Ironclad)
     if (gridState.tankActive && gridState.tank && !gridState.tankDefeated) {
       const tk = gridState.tank;
       drawVehicleWithFallback(ctx, gridState.sprites.tankBoss, tk.x, tk.y, GRID_CONFIG.tankW, GRID_CONFIG.tankH, "tank");
@@ -1838,7 +1827,6 @@
       ctx.restore();
     }
 
-    // Grounded Ironclad Siege Boss (after Tank is defeated)
     if (gridState.bossActive && gridState.boss) {
       const b = gridState.boss;
 
