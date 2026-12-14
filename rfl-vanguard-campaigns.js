@@ -1,16 +1,17 @@
 /**
- * rfl-vanguard-campaigns.js (v3.27 - Command Deck First, Tighter Wakan/Fleet Routing, Single Kinetic Dome, Clean Wakan Sub Sprites, 313 Trucks Ahead/Cars Behind & Zokito Low-Hull Rescue)
+ * rfl-vanguard-campaigns.js (v3.28 - Command Deck First, Detroit Lane Steering,
+ * wakan-trench.html Routing, Deck Navigation Hook & RFLBridge Wallet Sync)
  */
 (function () {
   'use strict';
 
-  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '3.27') return;
+  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '3.28') return;
   window.RFLCampaignsLoaded = true;
-  window.RFLCampaignsVersion = '3.27';
+  window.RFLCampaignsVersion = '3.28';
 
   const REPO_PAGES_BASE = 'https://tprhodes03tr-hub.github.io/Rhodesfamilylegacy/';
   const STANDALONE_SPACEFLEET_URL = 'spacefleet.html';
-  const STANDALONE_WAKANSUB_URL = 'wakansub.html';
+  const STANDALONE_WAKANSUB_URL = 'wakan-trench.html';
   const COMMAND_DECK_URL = 'Games.html';
   const CYCLE_UNLOCK_KEY = 'rfl_313_cycle_unlock_v1';
   const CYCLE_POINTS_KEY = 'rfl_313_campaign_pts_v1';
@@ -214,6 +215,27 @@
     domHooksAttached: false
   };
 
+  function syncCampaignWallet(pts, ore) {
+    const p = Math.max(0, Math.round(Number(pts || 0)));
+    const o = Math.max(0, Math.round(Number(ore || 0)));
+    state.campaignPoints = Math.max(0, state.campaignPoints + p);
+    saveProgress(state.campaignPoints, state.cycleUnlocked, state.craftUpgrades);
+    try {
+      if (window.RFLBridge && typeof window.RFLBridge.syncWallet === 'function') {
+        window.RFLBridge.syncWallet(p, o, p);
+      } else if (window.RFLBridge && typeof window.RFLBridge.addPoints === 'function') {
+        window.RFLBridge.addPoints(p);
+      }
+    } catch (_) {}
+  }
+
+  function stepDetroitLane(delta) {
+    const now = Date.now();
+    if (now - state.lastSteerStepAt < 105) return;
+    state.lastSteerStepAt = now;
+    state.detroitLaneIdx = Math.max(0, Math.min(2, state.detroitLaneIdx + delta));
+  }
+
   function getRootPrefixSafe() {
     return (window.RFLBridge && typeof window.RFLBridge.getRootPrefix === 'function')
       ? (window.RFLBridge.getRootPrefix() || './')
@@ -229,7 +251,7 @@
   function isStandaloneWakansubPage() {
     if (window.__RFL_STANDALONE_WAKANSUB__ === true) return true;
     const p = ((window.location && window.location.pathname) || '').toLowerCase();
-    return p.indexOf('wakansub') !== -1 || p.indexOf('wakan-sub') !== -1;
+    return p.indexOf('wakansub') !== -1 || p.indexOf('wakan-trench') !== -1 || p.indexOf('wakan-sub') !== -1;
   }
 
   function resolveSpacefleetUrl() {
@@ -245,8 +267,15 @@
       if (typeof ev.preventDefault === 'function') ev.preventDefault();
       if (typeof ev.stopImmediatePropagation === 'function') ev.stopImmediatePropagation();
     }
+    state.activeSector = null;
+    state.fleetTrinitySurge = false;
+    state.trinityBeamUntil = 0;
     saveProgress(state.campaignPoints, state.cycleUnlocked, state.craftUpgrades);
-    window.location.href = getRootPrefixSafe() + COMMAND_DECK_URL;
+    if (window.RFLBridge && typeof window.RFLBridge.navigateHubRoute === 'function') {
+      window.RFLBridge.navigateHubRoute(COMMAND_DECK_URL);
+    } else {
+      window.location.href = getRootPrefixSafe() + COMMAND_DECK_URL;
+    }
     return true;
   }
 
@@ -295,6 +324,15 @@
       t.indexOf('trench sub') !== -1 ||
       t.indexOf('abyssal drill') !== -1 ||
       t === 'wakan sub'
+    );
+  }
+
+  function isCommandDeckTriggerText(rawText) {
+    const t = (rawText || '').toLowerCase().trim();
+    return (
+      t.indexOf('← deck') !== -1 ||
+      t.indexOf('← hub') !== -1 ||
+      t.indexOf('command deck') !== -1
     );
   }
 
@@ -672,8 +710,7 @@
     state.fleetPhase = 'wave';
     state.fleetWaveUntil = (now || Date.now()) + WAVE_DURATION_MS;
     spawnDroidWave(width || 360);
-    state.campaignPoints += 800;
-    saveProgress(state.campaignPoints, state.cycleUnlocked, state.craftUpgrades);
+    syncCampaignWallet(800, 20);
     const nextName = state.activeFleetBossIdx === 0 ? 'CHRONO-LOCK' : 'DREAD HARMONIC';
     addPopup(beamX, 46, '💥 BOSS DESTROYED! CH.' + (state.fleetChaptersCleared + 1) + ' • ' + nextName + ' NEXT!', '#4ade80');
   }
@@ -685,8 +722,7 @@
     state.wakanPhase = 'rigs';
     state.wakanWaveUntil = (now || Date.now()) + WAVE_DURATION_MS;
     initDrillRigs(width || 360, height || 260);
-    state.campaignPoints += 800;
-    saveProgress(state.campaignPoints, state.cycleUnlocked, state.craftUpgrades);
+    syncCampaignWallet(800, 20);
     const nextSub = state.activeWakanBossIdx === 0 ? 'CHRONO-LOCK SUB' : 'DREAD HARMONIC SUB';
     addPopup(x, 42, '💥 SECTOR CLEARED! ' + nextSub + ' DEFENDING NEXT RIGS!', '#38bdf8');
   }
@@ -1071,6 +1107,11 @@
         el.id || ''
       ].join(' ').toUpperCase();
 
+      if (isCommandDeckTriggerText(combinedLabel)) {
+        openCommandDeck(ev);
+        return;
+      }
+
       if (!isStandaloneSpacefleetPage() && isSpaceFleetTriggerText(combinedLabel)) {
         launchStandaloneSpacefleet(ev);
         return;
@@ -1082,9 +1123,15 @@
       }
 
       if (combinedLabel.indexOf('BANK LEFT') !== -1) {
-        stepFleetBank(-1, ((document.getElementById('spaceCanvas') || document.getElementById('fleetCanvas')) && (document.getElementById('spaceCanvas') || document.getElementById('fleetCanvas')).width) || 360);
+        if (state.activeSector === 'detroit') stepDetroitLane(-1);
+        else stepFleetBank(-1, ((document.getElementById('spaceCanvas') || document.getElementById('fleetCanvas')) && (document.getElementById('spaceCanvas') || document.getElementById('fleetCanvas')).width) || 360);
       } else if (combinedLabel.indexOf('BANK RIGHT') !== -1) {
-        stepFleetBank(1, ((document.getElementById('spaceCanvas') || document.getElementById('fleetCanvas')) && (document.getElementById('spaceCanvas') || document.getElementById('fleetCanvas')).width) || 360);
+        if (state.activeSector === 'detroit') stepDetroitLane(1);
+        else stepFleetBank(1, ((document.getElementById('spaceCanvas') || document.getElementById('fleetCanvas')) && (document.getElementById('spaceCanvas') || document.getElementById('fleetCanvas')).width) || 360);
+      } else if (combinedLabel.indexOf('STEER LEFT') !== -1 || combinedLabel === 'LEFT') {
+        if (state.activeSector === 'detroit') stepDetroitLane(-1);
+      } else if (combinedLabel.indexOf('STEER RIGHT') !== -1 || combinedLabel === 'RIGHT') {
+        if (state.activeSector === 'detroit') stepDetroitLane(1);
       } else if (combinedLabel.indexOf('FIRE WEAPONS') !== -1 || combinedLabel.indexOf('FIRE') !== -1) {
         if (state.activeSector === 'fleet' || state.activeSector === 'wakan') {
           fireKineticMissilesAndProjectiles(state.currentCarX, state.currentCarY);
@@ -1100,9 +1147,11 @@
       const canvas = document.getElementById('spaceCanvas') || document.getElementById('fleetCanvas');
       const cw = (canvas && canvas.width) || 360;
       if (ev.key === 'ArrowLeft' || ev.key === 'a' || ev.key === 'A') {
-        if (state.activeSector === 'fleet') stepFleetBank(-1, cw);
+        if (state.activeSector === 'detroit') stepDetroitLane(-1);
+        else if (state.activeSector === 'fleet') stepFleetBank(-1, cw);
       } else if (ev.key === 'ArrowRight' || ev.key === 'd' || ev.key === 'D') {
-        if (state.activeSector === 'fleet') stepFleetBank(1, cw);
+        if (state.activeSector === 'detroit') stepDetroitLane(1);
+        else if (state.activeSector === 'fleet') stepFleetBank(1, cw);
       } else if (ev.key === ' ' || ev.code === 'Space') {
         if (state.activeSector === 'fleet' || state.activeSector === 'wakan') {
           fireKineticMissilesAndProjectiles(state.currentCarX, state.currentCarY);
@@ -1367,8 +1416,7 @@
       const distToCar = Math.hypot(dr.x - state.currentCarX, dr.y - state.currentCarY);
       if (distToCar < 52) {
         if (roarActive) {
-          state.campaignPoints += 175;
-          saveProgress(state.campaignPoints, state.cycleUnlocked, state.craftUpgrades);
+          syncCampaignWallet(175, 6);
           triggerScreenShake(220, 4, now);
           addSparks(dr.x, dr.y, '#fde047', 11);
           addPopup(dr.x, dr.y - 14, '💥 ROAR BLAST +175!', '#fde047');
@@ -1426,8 +1474,7 @@
       const orb = state.marcusOrbs[ob];
       orb.y += turboActive ? 7.8 : 4.2;
       if (Math.hypot(orb.x - state.currentCarX, orb.y - state.currentCarY) < 46) {
-        state.campaignPoints += 100;
-        saveProgress(state.campaignPoints, state.cycleUnlocked, state.craftUpgrades);
+        syncCampaignWallet(100, 4);
         addPopup(orb.x, orb.y - 12, '+100 PRIME ORB', '#fde047');
         addSparks(orb.x, orb.y, '#fde047', 6);
         state.marcusOrbs.splice(ob, 1);
@@ -1640,8 +1687,7 @@
           state.enemyCar.respawnAt = now + 3200;
           state.enemyCar.aiMode = 'stalk';
           state.pursuitKills += 1;
-          state.campaignPoints += 250;
-          saveProgress(state.campaignPoints, state.cycleUnlocked, state.craftUpgrades);
+          syncCampaignWallet(250, 8);
           addPopup(state.enemyCar.x, state.enemyCar.y - 16, '💥 CAR WRECKED +250!', '#fde047');
           addSparks(state.enemyCar.x, state.enemyCar.y, '#f97316', 14);
         }
@@ -1654,8 +1700,7 @@
           state.enemyTruck.respawnAt = now + 3800;
           state.enemyTruck.y = 34;
           state.pursuitKills += 1;
-          state.campaignPoints += 400;
-          saveProgress(state.campaignPoints, state.cycleUnlocked, state.craftUpgrades);
+          syncCampaignWallet(400, 14);
           addPopup(state.enemyTruck.x, state.enemyTruck.y - 16, '💥 RIG DESTROYED +400!', '#4ade80');
           addSparks(state.enemyTruck.x, state.enemyTruck.y, '#ef4444', 16);
         }
@@ -1666,8 +1711,7 @@
         if (state.enemyTank.hp <= 0) {
           state.enemyTank.hp = 0;
           state.enemyTank.defeated = true;
-          state.campaignPoints += 1000;
-          saveProgress(state.campaignPoints, state.cycleUnlocked, state.craftUpgrades);
+          syncCampaignWallet(1000, 30);
           addPopup(state.enemyTank.x, state.enemyTank.y - 20, '💥 TANK BOSS DESTROYED +1000!', '#4ade80');
           addSparks(state.enemyTank.x, state.enemyTank.y, '#4ade80', 20);
         }
@@ -1816,8 +1860,7 @@
             if (rig.hp <= 0) {
               rig.destroyed = true;
               const depthBonus = pressureOverload ? 500 : 350;
-              state.campaignPoints += depthBonus;
-              saveProgress(state.campaignPoints, state.cycleUnlocked, state.craftUpgrades);
+              syncCampaignWallet(depthBonus, 12);
               addPopup(rig.x, rig.y - 28, '💥 RIG #' + rig.id + ' SHUT DOWN +' + depthBonus + '!', '#4ade80');
               if (state.drillRigs.every(function (item) { return item.destroyed; })) {
                 state.domeAbsorbedHits = 0;
@@ -1885,7 +1928,7 @@
   attachControlHooks();
 
   window.RFLCampaigns = {
-    version: '3.27',
+    version: '3.28',
     config: CONFIG,
     craftCatalog: CRAFT_CATALOG,
     state,
