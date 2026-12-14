@@ -1,49 +1,53 @@
 /**
- * rfl-detroit-313.js (v1.0.3 - Cleaned Marcus Prime '313 Grid Module:
- * suppresses road-lane box outlines on runnerCanvas, keeps Detroit '313
- * strictly to Ouroboros cars/trucks & 313 rigs, and guards mode transitions)
+ * rfl-detroit-313.js (v1.1.0 - Marcus Prime '313 Grid Module:
+ * expands freeway lanes & backdrop without switching to a side-brawler,
+ * adds vehicle choices + color-tier glows, Wakan <-> Marcus walkie-talkie,
+ * and Zokito tractor-beam rescue + sacrificial blast)
  */
 (function initMarcusPrime313Grid() {
   "use strict";
 
-  if (window.RFLDetroit313Loaded && window.RFLDetroit313Version === "1.0.3") return;
+  if (window.RFLDetroit313Loaded && window.RFLDetroit313Version === "1.1.0") return;
   window.RFLDetroit313Loaded = true;
-  window.RFLDetroit313Version = "1.0.3";
+  window.RFLDetroit313Version = "1.1.0";
 
-  const MODULE_VERSION = "1.0.3";
+  const MODULE_VERSION = "1.1.0";
   const REPO_PAGES_BASE = "https://tprhodes03tr-hub.github.io/Rhodesfamilylegacy/";
 
   const GRID_CONFIG = {
     totalLaps: 15,
     freewayStartLap: 2,
-    sideScrollStartLap: 11,
     woodwardLanes: 3,
     freewayLanes: 5,
-    sideScrollLaneRatios: [0.34, 0.52, 0.70, 0.85],
-    roadTopRatio: 0.23,
-    roadBotRatio: 0.91,
-    carW: 54,
-    carH: 78,
-    sideCarW: 86,
-    sideCarH: 50,
-    truckW: 62,
-    truckH: 82,
-    sideTruckW: 96,
-    sideTruckH: 56,
-    cycleSize: 84,
-    ironcladHeight: 112,
-    orbSpawnMs: 1650,
-    hazardSpawnMs: 1850,
-    villainAttackMs: 2050,
-    streetKillsForBoss: 6
+    roadTopRatio: 0.22,
+    roadBotRatio: 0.92,
+    carW: 56,
+    carH: 80,
+    truckW: 66,
+    truckH: 88,
+    semiW: 74,
+    semiH: 102,
+    cycleSize: 86,
+    orbSpawnMs: 1500,
+    hazardSpawnMs: 1650,
+    villainAttackMs: 1950,
+    streetKillsForBoss: 6,
+    semiUnlockScore: 2500
   };
 
   const ORB_SPECS = {
-    yellow: { pts: 100, ore: 3, charge: 10, fill: "#fde047", stroke: "#fef08a", label: "Yellow Orb" },
+    yellow: { pts: 100, ore: 3, charge: 12, fill: "#fde047", stroke: "#fef08a", label: "Yellow Marrow Orb" },
     lightBlue: { pts: 200, ore: 8, charge: 22, fill: "#38bdf8", stroke: "#bae6fd", label: "Light-Blue Orb" },
-    gold: { pts: 450, ore: 20, charge: 35, fill: "#f59e0b", stroke: "#fde68a", label: "Gold Orb" },
+    gold: { pts: 450, ore: 20, charge: 35, fill: "#f59e0b", stroke: "#fde68a", label: "Gold Marrow Orb" },
     larimarViolet: { pts: 600, ore: 25, charge: 45, fill: "#c084fc", stroke: "#e9d5ff", label: "Larimar-Violet Orb" }
   };
+
+  const COLOR_TIERS = [
+    { name: "Tier 1 • Grid Cyan", glow: "#38bdf8", mult: 1.0 },
+    { name: "Tier 2 • Marrow Emerald", glow: "#34d399", mult: 1.15 },
+    { name: "Tier 3 • Solar Gold", glow: "#fbbf24", mult: 1.3 },
+    { name: "Tier 4 • Sovereign Violet", glow: "#c084fc", mult: 1.5 }
+  ];
 
   const gridState = {
     active: false,
@@ -51,11 +55,11 @@
     miles: 0,
     lastMileTickAt: 0,
     freewayForced: false,
-    sideScrollForced: false,
-    preferredRig: "car",
+    preferredRig: "car", // "cycle" | "car" | "semi"
+    unlockedSemi: false,
+    colorTierIdx: 0,
     currentLane: 1,
     smoothCarX: null,
-    sideLaneIdx: 1,
     roadScrollPx: 0,
     streetKills: 0,
     bossActive: false,
@@ -64,6 +68,9 @@
     kineticCharge: 0,
     domeUntil: 0,
     turboUntil: 0,
+    lastRadioAt: 0,
+    lastRescueAt: 0,
+    rescueBeam: null,
     lastSteerAt: 0,
     lastFireAt: 0,
     lastOrbSpawnAt: 0,
@@ -122,12 +129,11 @@
   function preload313Sprites() {
     loadSprite("carFront", "ouroboros-car-front.png");
     loadSprite("carRear", "ouroboros-car-rear.png");
-    loadSprite("carSide", "ouroboros-car-side.png");
     loadSprite("truckFront", "ouroboros-truck-front.png");
     loadSprite("truckRear", "ouroboros-truck-rear.png");
-    loadSprite("truckSide", "ouroboros-truck-side.png");
+    loadSprite("helixSuv", "1796960817572.png", "27449.png");
     loadSprite("cycleHelix", "marcus-prime-313-cycle-helix.png", "25749.png");
-    loadSprite("zokitoStar", "zokito-star-interceptor-helix.png");
+    loadSprite("zokitoStar", "zokito-star-interceptor-helix.png", "25878.jpg");
     loadSprite("ironclad", "ironclad.png");
   }
 
@@ -232,10 +238,6 @@
     return ov;
   }
 
-  /**
-   * Guards runnerCanvas against stray box/rectangle placeholders drawn in the
-   * road lane area when real Ouroboros car/truck sprites are available.
-   */
   function guardRunnerCanvasAgainstBoxDrawings(primaryCanvas) {
     if (!primaryCanvas || primaryCanvas._rflBoxGuarded) return;
     const ctx = primaryCanvas.getContext("2d");
@@ -256,8 +258,9 @@
     return gridState.freewayForced || gridState.lap >= GRID_CONFIG.freewayStartLap;
   }
 
+  // Keep '313 Grid purely in driving/pursuit mode (never side-brawler)
   function isSideScrollActive() {
-    return Boolean(gridState.sideScrollForced);
+    return false;
   }
 
   function getLaneCount() {
@@ -267,8 +270,9 @@
   function getLaneX(canvas, laneIdx) {
     const w = (canvas && canvas.width) || 360;
     const count = getLaneCount();
-    const margin = Math.max(36, Math.floor(w * 0.14));
-    const usableW = Math.max(150, w - margin * 2);
+    const freeway = isFreewayActive();
+    const margin = Math.max(freeway ? 22 : 36, Math.floor(w * (freeway ? 0.09 : 0.14)));
+    const usableW = Math.max(160, w - margin * 2);
     const clamped = Math.max(0, Math.min(count - 1, laneIdx));
     return margin + (usableW / Math.max(1, count - 1)) * clamped;
   }
@@ -293,12 +297,6 @@
     const now = Date.now();
     if (now - gridState.lastSteerAt < 105) return;
     gridState.lastSteerAt = now;
-
-    if (isSideScrollActive()) {
-      const maxRow = GRID_CONFIG.sideScrollLaneRatios.length - 1;
-      gridState.sideLaneIdx = Math.max(0, Math.min(maxRow, gridState.sideLaneIdx + delta));
-      return;
-    }
 
     const maxLane = getLaneCount() - 1;
     gridState.currentLane = Math.max(0, Math.min(maxLane, gridState.currentLane + delta));
@@ -334,8 +332,20 @@
     });
   }
 
+  function getWalletPoints() {
+    try {
+      const raw = localStorage.getItem("rhodes_legacy_wallet");
+      if (raw) {
+        const w = JSON.parse(raw);
+        return Number(w.hubPoints || w.legacyScore || 0);
+      }
+    } catch (_) {}
+    return 0;
+  }
+
   function awardRewards(pts, ore) {
-    const p = Number(pts || 0);
+    const mult = (COLOR_TIERS[gridState.colorTierIdx] || COLOR_TIERS[0]).mult;
+    const p = Math.round(Number(pts || 0) * mult);
     const o = Number(ore || 0);
     try {
       if (window.RFLBridge && typeof window.RFLBridge.syncWallet === "function") {
@@ -344,10 +354,21 @@
         window.addLegacyPoints(p);
       }
     } catch (_) {}
+
+    // Advance color tier glow & check Semi Truck unlock on marrow/hub points
+    const totalPts = getWalletPoints() + p;
+    gridState.colorTierIdx = Math.min(COLOR_TIERS.length - 1, Math.floor(totalPts / 1500));
+    if (!gridState.unlockedSemi && totalPts >= GRID_CONFIG.semiUnlockScore) {
+      gridState.unlockedSemi = true;
+      announceRadio("Wakan (Trench): 'Yo cousin, your marrow points unlocked the Heavy Semi Truck on '313!'");
+    }
   }
 
-  function announceRadio(msg) {
+  function announceRadio(msg, force) {
     if (!msg) return;
+    const now = Date.now();
+    if (!force && now - gridState.lastRadioAt < 5500) return;
+    gridState.lastRadioAt = now;
     try {
       const nodes = document.querySelectorAll("div, p, span");
       for (let i = 0; i < nodes.length; i++) {
@@ -365,6 +386,99 @@
         }
       }
     } catch (_) {}
+  }
+
+  function triggerCousinCheckIn(now) {
+    const ts = now || Date.now();
+    if (ts - gridState.lastRadioAt < 11000) return;
+    const wakanLines = [
+      "Wakan (Trench): 'How you holding up on that '313 grid, cousin? Watch the lanes!'",
+      "Wakan (Trench): 'Yo Marcus, tides are steady down here—how's the '313 pursuit looking?'",
+      "Wakan (Trench): 'Keep that marrow charged, cousin—Syndicate heat is climbing on '313!'"
+    ];
+    const marcusLines = [
+      "Marcus Prime (313): 'I got it, cousin! Grid's humming and I'm holding the line!'",
+      "Marcus Prime (313): 'Got it locked down over here, Wakan—keep holding your trench!'",
+      "Marcus Prime (313): 'I'm good, cousin—marrow's flowing and these Syndicate rigs ain't passing!'"
+    ];
+    const pick = Math.floor(Math.random() * wakanLines.length);
+    announceRadio(wakanLines[pick], true);
+    setTimeout(function () {
+      announceRadio(marcusLines[pick], true);
+    }, 2400);
+  }
+
+  function cycleRig() {
+    const order = ["car", "cycle"];
+    if (gridState.unlockedSemi || getWalletPoints() >= GRID_CONFIG.semiUnlockScore) {
+      gridState.unlockedSemi = true;
+      order.push("semi");
+    }
+    const idx = order.indexOf(gridState.preferredRig);
+    gridState.preferredRig = order[(idx + 1) % order.length];
+    const c = findPrimaryCanvas();
+    const px = gridState.smoothCarX !== null ? gridState.smoothCarX : ((c && c.width) || 360) * 0.5;
+    const py = ((c && c.height) || 260) * 0.74;
+    const label = gridState.preferredRig === "semi" ? "HEAVY SEMI RIG" : (gridState.preferredRig === "cycle" ? "313 MOTORCYCLE" : "MARCUS '313 HELIX");
+    addPopup(px, py - 26, "RIDE: " + label, "#fde047");
+  }
+
+  function triggerZokitoTractorRescue() {
+    const now = Date.now();
+    if (now - gridState.lastRescueAt < 9000) return;
+    gridState.lastRescueAt = now;
+
+    const c = findPrimaryCanvas();
+    const w = (c && c.width) || 360;
+    const h = (c && c.height) || 260;
+    const oldX = gridState.smoothCarX !== null ? gridState.smoothCarX : w * 0.5;
+    const py = h * 0.74;
+    const maxLane = getLaneCount() - 1;
+    const safeLane = gridState.currentLane < maxLane ? gridState.currentLane + 1 : Math.max(0, gridState.currentLane - 1);
+    const safeX = getLaneX(c, safeLane);
+
+    gridState.currentLane = safeLane;
+    gridState.smoothCarX = safeX;
+    syncPlayerCoordinates(safeX, safeLane);
+    activateKineticDome(4200);
+
+    gridState.rescueBeam = {
+      fromX: Math.min(w - 28, safeX + 46),
+      fromY: py - 58,
+      toX: safeX,
+      toY: py,
+      blastX: oldX,
+      blastY: py - 18,
+      life: 1.0
+    };
+
+    addSparks(oldX, py - 18, "#38bdf8", 18);
+    addSparks(oldX, py - 18, "#fde047", 14);
+    addPopup(oldX, py - 30, "ZOKITO TRACTOR RESCUE & BLAST!", "#38bdf8");
+    announceRadio("Wakan (Trench): 'Zokito pulled you clear—let that decoy rig blow!'", true);
+
+    // Detonate nearby pursuer cars & trucks behind/around old position
+    for (let d = gridState.cars.length - 1; d >= 0; d--) {
+      if (Math.hypot(gridState.cars[d].x - oldX, gridState.cars[d].y - py) < 120) {
+        addSparks(gridState.cars[d].x, gridState.cars[d].y, "#fde047", 10);
+        gridState.cars.splice(d, 1);
+        gridState.streetKills += 1;
+        awardRewards(140, 6);
+      }
+    }
+    for (let k = gridState.trucks.length - 1; k >= 0; k--) {
+      const trk = gridState.trucks[k];
+      if (Math.hypot(trk.x - oldX, trk.y - py) < 130) {
+        trk.hp -= 2;
+        addSparks(trk.x, trk.y, "#fb923c", 12);
+        if (trk.hp <= 0) {
+          if (trk.isBoss) gridState.bossActive = false;
+          gridState.trucks.splice(k, 1);
+          gridState.streetKills += 1;
+          awardRewards(250, 12);
+        }
+      }
+    }
   }
 
   function activateKineticDome(durationMs) {
@@ -388,15 +502,15 @@
     const c = findPrimaryCanvas();
     const w = (c && c.width) || 360;
     const h = (c && c.height) || 260;
-    const side = isSideScrollActive();
-    const ox = gridState.smoothCarX !== null ? gridState.smoothCarX : (side ? w * 0.24 : w * 0.5);
-    const oy = side ? h * GRID_CONFIG.sideScrollLaneRatios[gridState.sideLaneIdx] : h * 0.74;
+    const ox = gridState.smoothCarX !== null ? gridState.smoothCarX : w * 0.5;
+    const oy = h * 0.74;
 
     gridState.projectiles.push({
-      x: ox + (side ? 24 : 0),
-      y: oy - (side ? 0 : 22),
-      vx: side ? 7.5 : 0,
-      vy: side ? 0 : -7.5,
+      x: ox,
+      y: oy - 24,
+      vx: 0,
+      vy: -7.8,
+      dmg: gridState.preferredRig === "semi" ? 2 : 1,
       color: "#fde047"
     });
   }
@@ -405,7 +519,7 @@
     const spec = ORB_SPECS[orbKey] || ORB_SPECS.yellow;
     gridState.kineticCharge = Math.min(100, gridState.kineticCharge + spec.charge);
     if (orbKey === "yellow" || orbKey === "gold") {
-      gridState.turboUntil = Math.max(gridState.turboUntil, Date.now() + 2200);
+      gridState.turboUntil = Math.max(gridState.turboUntil, Date.now() + 2400);
     }
     if (orbKey === "larimarViolet") {
       activateKineticDome(5000);
@@ -414,7 +528,6 @@
   }
 
   function updateGridEntities(w, h, now) {
-    const side = isSideScrollActive();
     const freeway = isFreewayActive();
     const isTurbo = now < gridState.turboUntil;
     const campaignsActive = Boolean(window.RFLCampaigns && window.RFLCampaigns.state && window.RFLCampaigns.state.enabled);
@@ -422,8 +535,15 @@
     if (!gridState.lastMileTickAt) gridState.lastMileTickAt = now;
     const dtSec = Math.min(0.25, Math.max(0, (now - gridState.lastMileTickAt) / 1000));
     gridState.lastMileTickAt = now;
-    gridState.miles += dtSec * (freeway ? 2.4 : 1.7) * (isTurbo ? 1.45 : 1.0);
-    gridState.roadScrollPx = (gridState.roadScrollPx + (isTurbo ? 12 : 5.5)) % 256;
+    gridState.miles += dtSec * (freeway ? 2.9 : 1.75) * (isTurbo ? 1.5 : 1.0);
+    gridState.roadScrollPx = (gridState.roadScrollPx + (freeway ? 9.5 : 6.0) * (isTurbo ? 1.65 : 1.0)) % 256;
+
+    triggerCousinCheckIn(now);
+
+    if (gridState.rescueBeam) {
+      gridState.rescueBeam.life -= dtSec * 1.4;
+      if (gridState.rescueBeam.life <= 0) gridState.rescueBeam = null;
+    }
 
     if (now - gridState.lastOrbSpawnAt > GRID_CONFIG.orbSpawnMs && gridState.orbs.length < 4) {
       gridState.lastOrbSpawnAt = now;
@@ -431,100 +551,77 @@
       const picked = keys[Math.floor(Math.random() * keys.length)];
       const c = findPrimaryCanvas();
       const laneIdx = Math.floor(Math.random() * getLaneCount());
-      const rowRatio = GRID_CONFIG.sideScrollLaneRatios[Math.floor(Math.random() * GRID_CONFIG.sideScrollLaneRatios.length)];
       gridState.orbs.push({
         key: picked,
-        x: side ? w + 18 : getLaneX(c, laneIdx),
-        y: side ? h * rowRatio : 16,
-        vx: side ? -(isTurbo ? 7.8 : 4.2) : 0,
-        vy: side ? 0 : (isTurbo ? 6.5 : 3.2),
+        x: getLaneX(c, laneIdx),
+        y: 18,
+        vx: 0,
+        vy: freeway ? (isTurbo ? 7.6 : 4.4) : (isTurbo ? 6.5 : 3.4),
         r: 7.5
       });
     }
 
-    if (!side && !gridState.bossActive && gridState.streetKills >= GRID_CONFIG.streetKillsForBoss) {
+    if (!gridState.bossActive && gridState.streetKills >= GRID_CONFIG.streetKillsForBoss) {
       gridState.bossActive = true;
       gridState.bossHp = gridState.bossMaxHp;
       gridState.trucks.push({
         x: w * 0.5,
-        y: 28,
+        y: 30,
         vx: 0,
-        vy: 1.0,
+        vy: 1.15,
         facing: "front",
         hp: gridState.bossMaxHp,
         isBoss: true
       });
-      announceRadio("Marcus Prime (313): 'Ouroboros Syndicate boss truck locked on—clear him to push the grid!'");
+      announceRadio("Wakan (Trench): 'Big Syndicate boss truck rolling in on '313—you good, Marcus?'", true);
     }
 
     const totalTraffic = gridState.cars.length + gridState.trucks.length;
-    if (now - gridState.lastHazardSpawnAt > GRID_CONFIG.hazardSpawnMs && totalTraffic < 5) {
+    const spawnInterval = freeway ? GRID_CONFIG.hazardSpawnMs * 0.85 : GRID_CONFIG.hazardSpawnMs;
+    if (now - gridState.lastHazardSpawnAt > spawnInterval && totalTraffic < (freeway ? 6 : 5)) {
       gridState.lastHazardSpawnAt = now;
       const c = findPrimaryCanvas();
       const laneIdx = Math.floor(Math.random() * getLaneCount());
-      const rowRatio = GRID_CONFIG.sideScrollLaneRatios[Math.floor(Math.random() * GRID_CONFIG.sideScrollLaneRatios.length)];
       const spawnTruck = Math.random() < 0.46;
+      const oncoming = gridState.cars.filter(function (e) { return e.facing === "front"; }).length +
+        gridState.trucks.filter(function (e) { return e.facing === "front"; }).length < 3;
+      const facing = oncoming ? "front" : "rear";
+      const lx = getLaneX(c, laneIdx);
+      const spdBoost = freeway ? 1.25 : 1.0;
 
-      if (side) {
-        if (spawnTruck) {
-          gridState.trucks.push({
-            x: w + 42,
-            y: h * rowRatio,
-            vx: -2.4,
-            vy: 0,
-            facing: "side",
-            hp: 3,
-            isBoss: false
-          });
-        } else {
-          gridState.cars.push({
-            x: w + 34,
-            y: h * rowRatio,
-            vx: -3.2,
-            vy: 0,
-            facing: "side"
-          });
-        }
+      if (spawnTruck) {
+        gridState.trucks.push({
+          x: lx,
+          y: oncoming ? 22 : h - 22,
+          vx: 0,
+          vy: (oncoming ? 2.2 : -1.55) * spdBoost,
+          facing: facing,
+          hp: 2,
+          isBoss: false
+        });
       } else {
-        const oncoming = gridState.cars.filter(function (e) { return e.facing === "front"; }).length +
-          gridState.trucks.filter(function (e) { return e.facing === "front"; }).length < 3;
-        const facing = oncoming ? "front" : "rear";
-        const lx = getLaneX(c, laneIdx);
-
-        if (spawnTruck) {
-          gridState.trucks.push({
-            x: lx,
-            y: oncoming ? 22 : h - 22,
-            vx: 0,
-            vy: oncoming ? 2.1 : -1.45,
-            facing: facing,
-            hp: 2,
-            isBoss: false
-          });
-        } else {
-          gridState.cars.push({
-            x: lx,
-            y: oncoming ? 22 : h - 22,
-            vx: 0,
-            vy: oncoming ? 2.6 : -1.75,
-            facing: facing
-          });
-        }
+        gridState.cars.push({
+          x: lx,
+          y: oncoming ? 22 : h - 22,
+          vx: 0,
+          vy: (oncoming ? 2.75 : -1.85) * spdBoost,
+          facing: facing
+        });
       }
     }
 
-    const px = gridState.smoothCarX !== null ? gridState.smoothCarX : (side ? w * 0.24 : w * 0.5);
-    const py = side ? h * GRID_CONFIG.sideScrollLaneRatios[gridState.sideLaneIdx] : h * 0.74;
+    const px = gridState.smoothCarX !== null ? gridState.smoothCarX : w * 0.5;
+    const py = h * 0.74;
 
     for (let i = gridState.orbs.length - 1; i >= 0; i--) {
       const orb = gridState.orbs[i];
       orb.x += orb.vx;
       orb.y += orb.vy;
-      if (orb.x < -30 || orb.x > w + 30 || orb.y < -30 || orb.y > h + 30) {
+      if (orb.y < -30 || orb.y > h + 30) {
         gridState.orbs.splice(i, 1);
         continue;
       }
-      if (Math.hypot(orb.x - px, orb.y - py) <= orb.r + 24) {
+      if (Math.hypot(orb.x - px, orb.y - py) <= orb.r + 26) {
         const spec = ORB_SPECS[orb.key] || ORB_SPECS.yellow;
         if (!campaignsActive) collectOrb(orb.key);
         addSparks(orb.x, orb.y, spec.fill, 8);
@@ -537,7 +634,15 @@
       const car = gridState.cars[cIdx];
       car.x += car.vx;
       car.y += car.vy;
-      if (car.x < -50 || car.x > w + 50 || car.y < -50 || car.y > h + 50) {
+      if (Math.hypot(car.x - px, car.y - py) < 34 && now < gridState.domeUntil) {
+        addSparks(car.x, car.y, "#38bdf8", 12);
+        addPopup(car.x, car.y - 14, "DOME REPEL +100", "#7dd3fc");
+        gridState.cars.splice(cIdx, 1);
+        gridState.streetKills += 1;
+        if (!campaignsActive) awardRewards(100, 4);
+        continue;
+      }
+      if (car.y < -50 || car.y > h + 50) {
         gridState.cars.splice(cIdx, 1);
       }
     }
@@ -548,9 +653,9 @@
       trk.y += trk.vy;
       if (trk.isBoss && trk.y > h * 0.28) {
         trk.vy = 0;
-        trk.x += Math.sin(now * 0.002) * 1.4;
+        trk.x += Math.sin(now * 0.0022) * 1.65;
       }
-      if (trk.x < -60 || trk.x > w + 60 || trk.y < -60 || trk.y > h + 60) {
+      if (trk.y < -60 || trk.y > h + 60) {
         gridState.trucks.splice(tIdx, 1);
       }
     }
@@ -559,14 +664,14 @@
       const pr = gridState.projectiles[pIdx];
       pr.x += pr.vx;
       pr.y += pr.vy;
-      if (pr.x < -20 || pr.x > w + 20 || pr.y < -20 || pr.y > h + 20) {
+      if (pr.y < -20 || pr.y > h + 20) {
         gridState.projectiles.splice(pIdx, 1);
         continue;
       }
 
       let hit = false;
       for (let d = gridState.cars.length - 1; d >= 0; d--) {
-        if (Math.hypot(gridState.cars[d].x - pr.x, gridState.cars[d].y - pr.y) < 30) {
+        if (Math.hypot(gridState.cars[d].x - pr.x, gridState.cars[d].y - pr.y) < 32) {
           addSparks(gridState.cars[d].x, gridState.cars[d].y, "#38bdf8", 10);
           gridState.cars.splice(d, 1);
           gridState.streetKills += 1;
@@ -579,8 +684,8 @@
       if (!hit) {
         for (let k = gridState.trucks.length - 1; k >= 0; k--) {
           const mt = gridState.trucks[k];
-          if (Math.hypot(mt.x - pr.x, mt.y - pr.y) < 36) {
-            mt.hp -= 1;
+          if (Math.hypot(mt.x - pr.x, mt.y - pr.y) < 38) {
+            mt.hp -= pr.dmg || 1;
             addSparks(pr.x, pr.y, "#fbbf24", 10);
             if (mt.hp <= 0) {
               if (mt.isBoss) {
@@ -608,10 +713,10 @@
     if (!ctx || !primaryCanvas) return;
     const w = primaryCanvas.width || 360;
     const h = primaryCanvas.height || 260;
-    const side = isSideScrollActive();
     const freeway = isFreewayActive();
+    const laneCount = getLaneCount();
 
-    const maxLane = getLaneCount() - 1;
+    const maxLane = laneCount - 1;
     gridState.currentLane = Math.max(0, Math.min(maxLane, gridState.currentLane));
     const goalX = getLaneX(primaryCanvas, gridState.currentLane);
     if (gridState.smoothCarX === null) gridState.smoothCarX = goalX;
@@ -624,15 +729,34 @@
     ctx.clearRect(0, 0, w, h);
     ctx.save();
 
+    // Expanded Freeway backdrop & multi-lane markings when on Freeway
     if (freeway) {
-      ctx.strokeStyle = "rgba(56, 189, 248, 0.32)";
+      const fwGrad = ctx.createLinearGradient(0, 0, 0, h);
+      fwGrad.addColorStop(0, "rgba(14, 116, 144, 0.24)");
+      fwGrad.addColorStop(0.55, "rgba(15, 23, 42, 0.14)");
+      fwGrad.addColorStop(1, "rgba(30, 27, 75, 0.26)");
+      ctx.fillStyle = fwGrad;
+      ctx.fillRect(0, 0, w, h);
+
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.42)";
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(14, 0);
-      ctx.lineTo(14, h);
-      ctx.moveTo(w - 14, 0);
-      ctx.lineTo(w - 14, h);
+      ctx.moveTo(12, 0); ctx.lineTo(12, h);
+      ctx.moveTo(w - 12, 0); ctx.lineTo(w - 12, h);
       ctx.stroke();
+
+      // Dashed divider lines between the expanded freeway lanes
+      ctx.strokeStyle = "rgba(253, 224, 71, 0.24)";
+      ctx.setLineDash([16, 16]);
+      ctx.lineDashOffset = -gridState.roadScrollPx;
+      for (let i = 0; i < laneCount - 1; i++) {
+        const divX = (getLaneX(primaryCanvas, i) + getLaneX(primaryCanvas, i + 1)) * 0.5;
+        ctx.beginPath();
+        ctx.moveTo(divX, 0);
+        ctx.lineTo(divX, h);
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
     }
 
     gridState.orbs.forEach(function (orb) {
@@ -647,41 +771,55 @@
     });
 
     gridState.cars.forEach(function (car) {
-      const spr = side
-        ? gridState.sprites.carSide
-        : (car.facing === "front" ? gridState.sprites.carFront : gridState.sprites.carRear);
+      const spr = car.facing === "front" ? gridState.sprites.carFront : gridState.sprites.carRear;
       if (!isReady(spr)) return;
-      const dw = side ? GRID_CONFIG.sideCarW : GRID_CONFIG.carW;
-      const dh = side ? GRID_CONFIG.sideCarH : GRID_CONFIG.carH;
-      ctx.save();
-      ctx.translate(car.x, car.y);
-      if (side && car.vx > 0) ctx.scale(-1, 1);
-      drawVehicleSprite(ctx, spr, -dw * 0.5, -dh * 0.5, dw, dh);
-      ctx.restore();
+      drawVehicleSprite(ctx, spr, car.x - GRID_CONFIG.carW * 0.5, car.y - GRID_CONFIG.carH * 0.5, GRID_CONFIG.carW, GRID_CONFIG.carH);
     });
 
     gridState.trucks.forEach(function (trk) {
-      const spr = side
-        ? gridState.sprites.truckSide
-        : (trk.facing === "front" ? gridState.sprites.truckFront : gridState.sprites.truckRear);
+      const spr = trk.facing === "front" ? gridState.sprites.truckFront : gridState.sprites.truckRear;
       if (!isReady(spr)) return;
-      const scale = trk.isBoss ? 1.22 : 1.0;
-      const dw = Math.round((side ? GRID_CONFIG.sideTruckW : GRID_CONFIG.truckW) * scale);
-      const dh = Math.round((side ? GRID_CONFIG.sideTruckH : GRID_CONFIG.truckH) * scale);
-      ctx.save();
-      ctx.translate(trk.x, trk.y);
-      if (side && trk.vx > 0) ctx.scale(-1, 1);
-      drawVehicleSprite(ctx, spr, -dw * 0.5, -dh * 0.5, dw, dh);
-      ctx.restore();
+      const scale = trk.isBoss ? 1.25 : 1.0;
+      const dw = Math.round(GRID_CONFIG.truckW * scale);
+      const dh = Math.round(GRID_CONFIG.truckH * scale);
+      drawVehicleSprite(ctx, spr, trk.x - dw * 0.5, trk.y - dh * 0.5, dw, dh);
     });
 
     const px = gridState.smoothCarX;
-    const py = side ? h * GRID_CONFIG.sideScrollLaneRatios[gridState.sideLaneIdx] : h * 0.74;
+    const py = h * 0.74;
+    const tierSpec = COLOR_TIERS[gridState.colorTierIdx] || COLOR_TIERS[0];
+
+    // Color-tier glow aura around active ride
+    ctx.save();
+    ctx.strokeStyle = tierSpec.glow;
+    ctx.shadowColor = tierSpec.glow;
+    ctx.shadowBlur = 12;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.ellipse(px, py, 32, 44, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+
     if (gridState.preferredRig === "cycle" && isReady(gridState.sprites.cycleHelix)) {
+      ctx.drawImage(gridState.sprites.cycleHelix, px - GRID_CONFIG.cycleSize * 0.5, py - GRID_CONFIG.cycleSize * 0.5, GRID_CONFIG.cycleSize, GRID_CONFIG.cycleSize);
+    } else if (gridState.preferredRig === "semi" && isReady(gridState.sprites.truckFront)) {
+      ctx.drawImage(gridState.sprites.truckFront, px - GRID_CONFIG.semiW * 0.5, py - GRID_CONFIG.semiH * 0.5, GRID_CONFIG.semiW, GRID_CONFIG.semiH);
+    } else if (isReady(gridState.sprites.helixSuv)) {
+      ctx.drawImage(gridState.sprites.helixSuv, px - 34, py - 46, 68, 92);
+    }
+
+    if (gridState.rescueBeam) {
       ctx.save();
-      ctx.translate(px, py);
-      if (side) ctx.rotate(Math.PI * 0.5);
-      ctx.drawImage(gridState.sprites.cycleHelix, -GRID_CONFIG.cycleSize * 0.5, -GRID_CONFIG.cycleSize * 0.5, GRID_CONFIG.cycleSize, GRID_CONFIG.cycleSize);
+      ctx.globalAlpha = Math.max(0, gridState.rescueBeam.life);
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(gridState.rescueBeam.fromX, gridState.rescueBeam.fromY);
+      ctx.lineTo(gridState.rescueBeam.toX, gridState.rescueBeam.toY);
+      ctx.stroke();
+      if (isReady(gridState.sprites.zokitoStar)) {
+        ctx.drawImage(gridState.sprites.zokitoStar, gridState.rescueBeam.fromX - 24, gridState.rescueBeam.fromY - 24, 48, 48);
+      }
       ctx.restore();
     }
 
@@ -690,7 +828,7 @@
       ctx.strokeStyle = "rgba(125, 211, 252, 0.85)";
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(px, py, 38, 0, Math.PI * 2);
+      ctx.arc(px, py, 44, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
     }
@@ -773,6 +911,8 @@
       if (ev.key === "ArrowLeft" || ev.key === "a" || ev.key === "A") steerLane(-1);
       else if (ev.key === "ArrowRight" || ev.key === "d" || ev.key === "D") steerLane(1);
       else if (ev.key === " ") fireVolley(Date.now());
+      else if (ev.key === "e" || ev.key === "E") triggerZokitoTractorRescue();
+      else if (ev.key === "c" || ev.key === "C") cycleRig();
     }, true);
 
     document.addEventListener("click", function (ev) {
@@ -782,12 +922,14 @@
       const lbl = ((btn.textContent || "") + " " + (btn.id || "")).toLowerCase();
       if (lbl.indexOf("steer left") !== -1 || lbl === "left") steerLane(-1);
       else if (lbl.indexOf("steer right") !== -1 || lbl === "right") steerLane(1);
+      else if (lbl.indexOf("radio") !== -1 || lbl.indexOf("walkie") !== -1) triggerCousinCheckIn(Date.now() + 20000);
+      else if (lbl.indexOf("rescue") !== -1 || lbl.indexOf("zokito") !== -1) triggerZokitoTractorRescue();
       else if (lbl.indexOf("shield") !== -1 || lbl.indexOf("dome") !== -1 || lbl.indexOf("shockwave") !== -1) {
         activateKineticDome(5200);
       } else if (lbl.indexOf("fire") !== -1 || lbl.indexOf("missile") !== -1 || lbl.indexOf("volt") !== -1) {
         fireVolley(Date.now());
-      } else if (lbl.indexOf("cycle") !== -1 || lbl.indexOf("bike") !== -1) {
-        gridState.preferredRig = gridState.preferredRig === "car" ? "cycle" : "car";
+      } else if (lbl.indexOf("cycle") !== -1 || lbl.indexOf("bike") !== -1 || lbl.indexOf("semi") !== -1 || lbl.indexOf("rig") !== -1) {
+        cycleRig();
       }
     }, true);
   }
@@ -805,6 +947,8 @@
     config: GRID_CONFIG,
     state: gridState,
     steerLane: steerLane,
+    cycleRig: cycleRig,
+    triggerZokitoTractorRescue: triggerZokitoTractorRescue,
     toggleFreeway: function (forceVal) {
       gridState.freewayForced = typeof forceVal === "boolean" ? forceVal : !gridState.freewayForced;
     },
