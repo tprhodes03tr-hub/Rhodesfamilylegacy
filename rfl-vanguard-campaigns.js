@@ -1,12 +1,12 @@
 /**
- * rfl-vanguard-campaigns.js (v3.25 - Standalone spacefleet.html & wakansub.html Routing, Single Kinetic Dome, Clean Wakan Sub Sprites, 313 Trucks Ahead/Cars Behind & Zokito Low-Hull Rescue)
+ * rfl-vanguard-campaigns.js (v3.26 - Standalone spacefleet.html & wakansub.html Routing, Single Kinetic Dome, Clean Wakan Sub Sprites, 313 Trucks Ahead/Cars Behind & Zokito Low-Hull Rescue)
  */
 (function () {
   'use strict';
 
-  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '3.25') return;
+  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '3.26') return;
   window.RFLCampaignsLoaded = true;
-  window.RFLCampaignsVersion = '3.25';
+  window.RFLCampaignsVersion = '3.26';
 
   const REPO_PAGES_BASE = 'https://tprhodes03tr-hub.github.io/Rhodesfamilylegacy/';
   const STANDALONE_SPACEFLEET_URL = 'spacefleet.html';
@@ -264,12 +264,14 @@
   }
 
   function isSpaceFleetTriggerText(rawText) {
-    const t = (rawText || '').toLowerCase();
+    const t = (rawText || '').toLowerCase().trim();
     return (
       t.indexOf('space fleet') !== -1 ||
       t.indexOf('star fleet') !== -1 ||
       t.indexOf('fleet intercept') !== -1 ||
-      t.indexOf('orbital relay') !== -1
+      t.indexOf('orbital relay') !== -1 ||
+      t.indexOf('3. fleet') !== -1 ||
+      t === 'fleet'
     );
   }
 
@@ -1871,7 +1873,7 @@
   attachControlHooks();
 
   window.RFLCampaigns = {
-    version: '3.25',
+    version: '3.26',
     config: CONFIG,
     craftCatalog: CRAFT_CATALOG,
     state,
