@@ -335,14 +335,15 @@
     return obj;
   }
 
+  // Exact repository ship filenames from your screenshots
   const sprites = {
     playerTop: loadSprite('vanguard-starship-top-helix.png'),
     wingman1: loadSprite('nenambi-resonance-cruiser-helix.png'),
     wingman2: loadSprite('zokito-star-interceptor-helix.png'),
-    chronoDown: loadSprite('chronolock-ship-down.png'),
-    chronoSide: loadSprite('chronolock-ship-side.png'),
-    dreadHarmonic: loadSprite('1797213398280.png'),
-    magnaWeaver: loadSprite('1797213398280.png'),
+    chronoDown: loadSprite('Screenshot_20261209_170234_Chrome.png'),
+    chronoSide: loadSprite('Screenshot_20261209_170318_Chrome.png'),
+    dreadHarmonic: loadSprite('Screenshot_20261209_145148_Google(3)(1).png'),
+    magnaWeaver: loadSprite('Screenshot_20261209_145148_Google(2)(1).png'),
     droidsTop: loadSprite('1797213377392.png'),
     droidsSide: loadSprite('1797213398280.png')
   };
@@ -363,6 +364,7 @@
     trinityCharge: 50,
     trinityTimer: 0,
     assistActive: false,
+    assistTimer: 0,
     autoFire: true,
     stageTimer: 0,
     portalY: -120,
@@ -429,6 +431,7 @@
     state.trinityCharge = 50;
     state.trinityTimer = 0;
     state.assistActive = false;
+    state.assistTimer = 0;
     state.stageTimer = 0;
     state.asteroids = [];
     state.pickups = [];
@@ -451,8 +454,8 @@
 
     bossHud.style.display = 'none';
     hudMode.textContent = 'TOP-DOWN PATROL';
-    btnAssist.disabled = true;
-    btnAssist.textContent = 'ASSIST LOCKED';
+    btnAssist.disabled = false;
+    btnAssist.textContent = 'ASSIST SQUAD';
     initStars();
     showBanner('STAGE 1: SOLO TOP-DOWN PATROL');
   }
@@ -464,7 +467,7 @@
   window.addEventListener('keydown', e => {
     keys[e.key.toLowerCase()] = true;
     if (e.key === ' ' && state.trinityCharge >= 100) triggerTrinityBeam();
-    if (e.key.toLowerCase() === 'q' && state.perspective === 'sidescroll' && !state.assistActive) summonAssistSquad();
+    if (e.key.toLowerCase() === 'q' && !state.assistActive) summonAssistSquad();
   });
   window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
 
@@ -515,28 +518,29 @@
   }
 
   function summonAssistSquad() {
-    if (!state.running || state.perspective !== 'sidescroll' || state.assistActive) return;
+    if (!state.running || state.assistActive) return;
     state.assistActive = true;
+    state.assistTimer = 9.0;
     audio.powerup();
     state.wingmen = [
       {
         name: 'Nanami Prime',
         sprite: sprites.wingman1,
-        x: -50, y: player.y - 70,
-        offsetX: -20, offsetY: -68,
+        x: player.x - 42, y: player.y + 24,
+        offsetX: -36, offsetY: 16,
         phase: 0, fireCd: 0.25, color: '#00f5d4'
       },
       {
         name: 'Symbiotic Prime',
         sprite: sprites.wingman2,
-        x: -50, y: player.y + 70,
-        offsetX: -20, offsetY: 68,
-        phase: Math.PI, fireCd: 0.35, color: '#ffd166'
+        x: player.x + 42, y: player.y + 24,
+        offsetX: 36, offsetY: 16,
+        phase: Math.PI, fireCd: 0.32, color: '#ffd166'
       }
     ];
     btnAssist.disabled = true;
     btnAssist.textContent = 'SQUAD ACTIVE';
-    showBanner('VANGUARD WINGMEN IN DOGFIGHT FORMATION!');
+    showBanner('ASSIST SQUADRON DEPLOYED!');
   }
 
   function spawnAsteroid() {
@@ -566,23 +570,27 @@
 
   function spawnTopDownDroidSquad() {
     const tier = DROID_TIERS[Math.floor(Math.random() * DROID_TIERS.length)];
-    const count = tier.pts === 20 ? 3 : (tier.pts === 50 ? 2 : 1);
-    const startX = 50 + Math.random() * Math.max(50, W - 180);
+    const count = tier.pts === 20 ? 3 : (tier.pts === 50 ? 2 : 2);
+    const startX = 64 + Math.random() * Math.max(40, W - 190);
+    const gangDir = Math.random() < 0.5 ? -1 : 1;
     for (let i = 0; i < count; i++) {
       state.enemies.push({
         type: 'droid_top',
         tier,
+        gangIdx: i,
         col: tier.col + (i % 2),
-        x: startX + i * 48,
-        y: -45 - (i % 2) * 20,
-        w: tier.pts === 100 ? 46 : 38,
-        h: tier.pts === 100 ? 46 : 38,
-        vx: (Math.random() < 0.5 ? -1 : 1) * 70,
-        vy: tier.speed,
+        x: startX + i * 52,
+        y: -48 - i * 26,
+        w: tier.pts === 100 ? 58 : 48,
+        h: tier.pts === 100 ? 58 : 48,
+        vx: gangDir * 95,
+        vy: tier.speed * 1.05,
+        weavePhase: i * 1.15,
+        strafeTimer: 1.4 + i * 0.55,
         hp: tier.hp,
         maxHp: tier.hp,
         pts: tier.pts,
-        fireCd: 1.1 + Math.random() * 0.9
+        fireCd: 0.95 + i * 0.35
       });
     }
   }
@@ -590,23 +598,24 @@
   function spawnSideDroidWave() {
     const tier = DROID_TIERS[Math.floor(Math.random() * DROID_TIERS.length)];
     const count = tier.pts === 20 ? 3 : 2;
-    const baseY = 95 + Math.random() * Math.max(80, H - 270);
+    const baseY = 110 + Math.random() * Math.max(70, H - 290);
     for (let i = 0; i < count; i++) {
       state.enemies.push({
         type: 'droid_side',
         tier,
+        gangIdx: i,
         row: tier.row,
         col: i % 2,
-        x: W + 45 + i * 52,
-        y: Math.max(82, Math.min(H - 125, baseY + (i - 1) * 42)),
-        w: tier.pts === 100 ? 52 : 44,
-        h: tier.pts === 100 ? 42 : 34,
-        vx: -(tier.speed * 1.55),
-        waveOffset: i * 0.8,
+        x: W + 48 + i * 56,
+        y: Math.max(88, Math.min(H - 140, baseY + (i - 1) * 48)),
+        w: tier.pts === 100 ? 64 : 54,
+        h: tier.pts === 100 ? 52 : 44,
+        vx: -(tier.speed * 1.65),
+        waveOffset: i * 1.05,
         hp: tier.hp,
         maxHp: tier.hp,
         pts: tier.pts,
-        fireCd: 1.1 + Math.random() * 0.9
+        fireCd: 1.0 + i * 0.3
       });
     }
   }
@@ -675,12 +684,12 @@
         id: 'chronolock_side',
         name: 'Chrono Lock',
         sprite: sprites.chronoSide,
-        rotate180: false,
+        rotateLeft: false,
         x: W + 100,
         targetX: baseX,
         y: H * 0.25,
-        w: 118,
-        h: 82,
+        w: 122,
+        h: 86,
         vy: 75,
         hp: 720,
         maxHp: 720,
@@ -690,13 +699,12 @@
         id: 'dread_harmonic_side',
         name: 'Dread Harmonic Cruiser',
         sprite: sprites.dreadHarmonic,
-        sheetCol: 1,
-        sheetRow: 0,
+        rotateLeft: true,
         x: W + 150,
         targetX: baseX - 18,
         y: H * 0.48,
-        w: 104,
-        h: 74,
+        w: 108,
+        h: 96,
         vy: -82,
         hp: 820,
         maxHp: 820,
@@ -706,13 +714,12 @@
         id: 'magna_weaver_side',
         name: 'Syndicate Flagship',
         sprite: sprites.magnaWeaver,
-        sheetCol: 0,
-        sheetRow: 2,
+        rotateLeft: true,
         x: W + 200,
         targetX: baseX - 8,
         y: H * 0.70,
-        w: 104,
-        h: 74,
+        w: 108,
+        h: 96,
         vy: 68,
         hp: 780,
         maxHp: 780,
@@ -821,29 +828,49 @@
       firePlayerSalvo();
     }
 
-    if (state.assistActive && state.perspective === 'sidescroll') {
-      state.wingmen.forEach(w => {
-        w.phase += dt * 2.4;
-        const targetRef = state.bosses[0] || state.enemies[0];
-        const swoopX = targetRef ? Math.sin(w.phase) * 70 : Math.cos(w.phase) * 28;
-        const swoopY = Math.cos(w.phase * 1.3) * 34;
-        const goalX = Math.max(36, Math.min(W * 0.65, player.x + w.offsetX + swoopX));
-        const goalY = Math.max(76, Math.min(H - 115, player.y + w.offsetY + swoopY));
-        w.x += (goalX - w.x) * Math.min(1, dt * 5.5);
-        w.y += (goalY - w.y) * Math.min(1, dt * 5.5);
-
-        w.fireCd -= dt;
-        if (w.fireCd <= 0) {
-          w.fireCd = 0.28;
-          let vy = 0;
-          if (targetRef) {
-            const dy = targetRef.y - w.y;
-            const dx = Math.max(80, targetRef.x - w.x);
-            vy = (dy / dx) * 520;
+    if (state.assistActive) {
+      state.assistTimer -= dt;
+      if (state.assistTimer <= 0) {
+        state.assistActive = false;
+        state.wingmen = [];
+        btnAssist.disabled = false;
+        btnAssist.textContent = 'ASSIST SQUAD';
+      } else {
+        state.wingmen.forEach((w, idx) => {
+          w.phase += dt * 2.6;
+          const targetRef = state.bosses[0] || state.enemies[0];
+          const sideSign = idx === 0 ? -1 : 1;
+          if (state.perspective === 'topdown') {
+            const goalX = Math.max(32, Math.min(W - 32, player.x + sideSign * 42 + Math.sin(w.phase) * 22));
+            const goalY = Math.max(84, Math.min(H - 120, player.y + 18 + Math.cos(w.phase) * 14));
+            w.x += (goalX - w.x) * Math.min(1, dt * 6);
+            w.y += (goalY - w.y) * Math.min(1, dt * 6);
+            w.fireCd -= dt;
+            if (w.fireCd <= 0) {
+              w.fireCd = 0.26;
+              state.playerBullets.push({ x: w.x, y: w.y - 18, vx: 0, vy: -580, dmg: 16, color: w.color });
+            }
+          } else {
+            const swoopX = targetRef ? Math.sin(w.phase) * 65 : Math.cos(w.phase) * 28;
+            const swoopY = Math.cos(w.phase * 1.3) * 34;
+            const goalX = Math.max(36, Math.min(W * 0.65, player.x - 24 + swoopX));
+            const goalY = Math.max(82, Math.min(H - 120, player.y + sideSign * 56 + swoopY));
+            w.x += (goalX - w.x) * Math.min(1, dt * 5.5);
+            w.y += (goalY - w.y) * Math.min(1, dt * 5.5);
+            w.fireCd -= dt;
+            if (w.fireCd <= 0) {
+              w.fireCd = 0.28;
+              let vy = 0;
+              if (targetRef) {
+                const dy = targetRef.y - w.y;
+                const dx = Math.max(80, targetRef.x - w.x);
+                vy = (dy / dx) * 520;
+              }
+              state.playerBullets.push({ x: w.x + 20, y: w.y, vx: 560, vy, dmg: 16, color: w.color });
+            }
           }
-          state.playerBullets.push({ x: w.x + 20, y: w.y, vx: 560, vy, dmg: 16, color: w.color });
-        }
-      });
+        });
+      }
     }
 
     if (state.trinityTimer > 0) {
@@ -1019,23 +1046,37 @@
     for (let i = state.enemies.length - 1; i >= 0; i--) {
       const en = state.enemies[i];
       if (en.type === 'droid_top') {
-        en.x += en.vx * dt;
-        en.y += en.vy * dt;
-        if (en.x < 32 || en.x > W - 32) en.vx *= -1;
+        en.weavePhase += dt * 3.2;
+        en.strafeTimer -= dt;
+        const leadBias = en.strafeTimer <= 0 ? Math.sign(player.x - en.x) * 65 : 0;
+        en.x += (en.vx + Math.cos(en.weavePhase) * 75 + leadBias) * dt;
+        en.y += (en.vy + Math.sin(en.weavePhase * 1.4) * 28) * dt;
+        if (en.x < 34 || en.x > W - 34) {
+          en.vx *= -1;
+          en.x = Math.max(34, Math.min(W - 34, en.x));
+        }
         en.fireCd -= dt;
         if (en.fireCd <= 0) {
-          en.fireCd = 1.65;
-          state.enemyBullets.push({ x: en.x, y: en.y + 18, vx: 0, vy: 260, color: '#ff4d6d' });
+          en.fireCd = 1.35;
+          const aimX = ((player.x - en.x) / Math.max(120, player.y - en.y)) * 130;
+          state.enemyBullets.push({ x: en.x, y: en.y + 20, vx: aimX, vy: 275, color: '#ff4d6d' });
         }
         if (en.y > H + 50) state.enemies.splice(i, 1);
       } else {
-        en.waveOffset += dt * 3.5;
+        en.waveOffset += dt * 3.8;
+        const swoopY = Math.sin(en.waveOffset + en.gangIdx * 0.9) * 95;
         en.x += en.vx * dt;
-        en.y += Math.sin(en.waveOffset) * 68 * dt;
+        en.y += swoopY * dt;
+        en.y = Math.max(82, Math.min(H - 130, en.y));
         en.fireCd -= dt;
         if (en.fireCd <= 0) {
-          en.fireCd = 1.55;
-          state.enemyBullets.push({ x: en.x - 20, y: en.y, vx: -295, vy: 0, color: '#ff4d6d' });
+          en.fireCd = 1.35;
+          const ang = Math.atan2(player.y - en.y, player.x - en.x);
+          state.enemyBullets.push({
+            x: en.x - 22, y: en.y,
+            vx: Math.cos(ang) * 305, vy: Math.sin(ang) * 305,
+            color: '#ff4d6d'
+          });
         }
         if (en.x < -60) state.enemies.splice(i, 1);
       }
@@ -1347,21 +1388,13 @@
     }
 
     for (const b of state.bosses) {
-      if (typeof b.sheetCol === 'number' && b.sprite && b.sprite.ready && b.sprite.canvas) {
-        const cw = b.sprite.canvas.width / 2;
-        const ch = b.sprite.canvas.height / 3;
-        ctx.save();
-        ctx.translate(b.x, b.y);
-        ctx.drawImage(b.sprite.canvas, b.sheetCol * cw, b.sheetRow * ch, cw, ch, -b.w * 0.5, -b.h * 0.5, b.w, b.h);
-        ctx.restore();
-      } else {
-        let rot = 0;
-        if (b.rotate180) rot = Math.PI;
-        drawSpriteEntity(b.sprite, b.x, b.y, b.w, b.h, rot, '#ff2a5f');
-      }
+      let rot = 0;
+      if (b.rotate180) rot = Math.PI;
+      else if (b.rotateLeft) rot = -Math.PI / 2;
+      drawSpriteEntity(b.sprite, b.x, b.y, b.w, b.h, rot, '#ff2a5f');
     }
 
-    if (state.assistActive && state.perspective === 'sidescroll') {
+    if (state.assistActive) {
       for (const w of state.wingmen) {
         drawSpriteEntity(w.sprite, w.x, w.y, 40, 40, Math.PI / 2, w.color);
       }
