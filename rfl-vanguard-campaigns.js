@@ -1,13 +1,14 @@
 /**
- * rfl-vanguard-campaigns.js (v3.32 - Command Deck First, Detroit Lane Steering,
- * wakan-trench.html & spacefleet.html Routing, Deck Hook & RFLBridge Sync)
+ * rfl-vanguard-campaigns.js (v3.33 - Globe-First Guard, Detroit Progression,
+ * Shootable Helicopters & Lock-On, Grounded Post-Tank Ironclad, Zokito Detonation,
+ * Car -> Cycle -> Semi Progression & Nanobot Repair)
  */
 (function () {
   'use strict';
 
-  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '3.32') return;
+  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '3.33') return;
   window.RFLCampaignsLoaded = true;
-  window.RFLCampaignsVersion = '3.32';
+  window.RFLCampaignsVersion = '3.33';
 
   const REPO_PAGES_BASE = 'https://tprhodes03tr-hub.github.io/Rhodesfamilylegacy/';
   const STANDALONE_SPACEFLEET_URL = 'spacefleet.html';
@@ -16,13 +17,15 @@
   const CYCLE_UNLOCK_KEY = 'rfl_313_cycle_unlock_v1';
   const CYCLE_POINTS_KEY = 'rfl_313_campaign_pts_v1';
   const MERIT_UPGRADES_KEY = 'rfl_merit_craft_upgrades_v1';
+
   const BEAM_DRAIN_PER_TICK = 14.5;
   const CHAPTER1_TANK_BOSS_LAP = 3;
   const CHAPTER1_TANK_BOSS_KILLS = 3;
   const WAVE_DURATION_MS = 6500;
   const DROID_WAVE_COUNT = 5;
-  const ZOKITO_LOW_HULL_THRESHOLD = 28;
-  const ZOKITO_RESCUE_COOLDOWN_MS = 14000;
+  const ZOKITO_LOW_HULL_THRESHOLD = 32;
+  const ZOKITO_RESCUE_COOLDOWN_MS = 12000;
+  const NANOBOT_REPAIR_COOLDOWN_MS = 9500;
 
   const UPLOADED_DETROIT_FILES = {
     pursuitCar: 'Screenshot_20261210_125859_Chrome.png',
@@ -49,9 +52,9 @@
 
   const CRAFT_CATALOG = {
     detroit: [
-      { tier: 0, id: 'car', label: 'HELIX CAR', cost: 0, spriteKey: 'marcusCarHelix', w: 78, h: 112, dmgMult: 1.15, speedMult: 1.05, ramArmor: false, desc: 'Woodward Interceptor' },
-      { tier: 1, id: 'cycle', label: 'T1: VOLT CYCLE', cost: 3000, spriteKey: 'marcusCycleHelix', w: 68, h: 96, dmgMult: 1.35, speedMult: 1.35, ramArmor: false, desc: 'Lane Weaver & Scout' },
-      { tier: 2, id: 'hemi', label: 'T2: WAR-HEMI SUV', cost: 6500, spriteKey: 'marcusHemiHelix', w: 84, h: 118, dmgMult: 1.75, speedMult: 1.18, ramArmor: true, desc: '313 Hemi Jeep' }
+      { tier: 0, id: 'car', label: '313 HELIX CAR', cost: 0, spriteKey: 'marcusCarHelix', w: 78, h: 112, dmgMult: 1.15, speedMult: 1.05, ramArmor: false, desc: 'Woodward Interceptor' },
+      { tier: 1, id: 'cycle', label: 'T1: VOLT CYCLE', cost: 3000, spriteKey: 'marcusCycleHelix', w: 68, h: 98, dmgMult: 1.38, speedMult: 1.38, ramArmor: false, desc: 'High-Speed Lane Striker' },
+      { tier: 2, id: 'semi', label: 'T2: VANGUARD SEMI', cost: 6500, spriteKey: 'marcusHemiHelix', w: 88, h: 124, dmgMult: 1.82, speedMult: 1.16, ramArmor: true, desc: 'Heavy Semi-Rig Juggernaut' }
     ],
     wakan: [
       { tier: 0, id: 'sub_base', label: 'WAKAN SUB', cost: 0, spriteKey: 'wakanSub', w: 92, h: 46, dmgMult: 1.15, pressureResist: 1.0, maxFlares: 3, desc: 'Vanguard Trench Sub' },
@@ -76,7 +79,9 @@
       enemyTruckW: 74,
       enemyTruckH: 106,
       enemyTankW: 98,
-      enemyTankH: 122
+      enemyTankH: 122,
+      ironcladW: 86,
+      ironcladH: 96
     },
     wakan: {
       totalWaves: 15,
@@ -101,7 +106,11 @@
   function loadSavedProgress() {
     let pts = 0;
     let cycleUnlocked = false;
-    let upgrades = { detroit: { maxTier: 0, activeTier: 0 }, wakan: { maxTier: 0, activeTier: 0 }, fleet: { maxTier: 0, activeTier: 0 } };
+    let upgrades = {
+      detroit: { maxTier: 0, activeTier: 0 },
+      wakan: { maxTier: 0, activeTier: 0 },
+      fleet: { maxTier: 0, activeTier: 0 }
+    };
     try {
       pts = Math.max(0, Number(localStorage.getItem(CYCLE_POINTS_KEY) || 0));
       cycleUnlocked = localStorage.getItem(CYCLE_UNLOCK_KEY) === '1' || pts >= CONFIG.detroit.cycleUnlockPoints;
@@ -132,6 +141,7 @@
 
   const state = {
     enabled: true,
+    globeFirstBoot: true,
     userSelectedSector: false,
     activeSector: null,
     perspective: 'top-down',
@@ -142,6 +152,9 @@
     roadScrollY: 0,
     marcusOrbs: [],
     streetDroids: [],
+    helicopters: [],
+    lastHeliSpawnAt: 0,
+    lockedTarget: null,
     lastDroidSpawnAt: 0,
     lastOrbSpawnAt: 0,
     lastSteerStepAt: 0,
@@ -149,6 +162,13 @@
     shakeUntil: 0,
     shakeMag: 0,
     domeRoarUntil: 0,
+    recoilUntil: 0,
+    recoilOffsetY: 0,
+    detonationWaveUntil: 0,
+    detonationRadius: 0,
+    nanobotRepairUntil: 0,
+    lastNanobotRepairAt: 0,
+    vehicleStageAnnounced: { cycle: false, semi: false },
     campaignPoints: savedProg.pts,
     cycleUnlocked: savedProg.unlocked,
     craftUpgrades: savedProg.upgrades,
@@ -175,8 +195,32 @@
       respawnAt: 0,
       lastShotAt: 0
     },
-    enemyTruck: { x: null, y: null, vx: 0, vy: 0, laneIdx: 0, nextLaneShiftAt: 0, hp: 120, maxHp: 120, respawnAt: 0, lastShotAt: 0 },
-    enemyTank: { x: null, y: null, hp: 200, maxHp: 200, active: false, defeated: false, lastShotAt: 0 },
+    enemyTruck: {
+      x: null,
+      y: null,
+      vx: 0,
+      vy: 0,
+      laneIdx: 0,
+      nextLaneShiftAt: 0,
+      hp: 120,
+      maxHp: 120,
+      respawnAt: 0,
+      lastShotAt: 0
+    },
+    enemyTank: { x: null, y: null, hp: 220, maxHp: 220, active: false, defeated: false, lastShotAt: 0 },
+    ironclad: {
+      x: null,
+      y: null,
+      vx: 0,
+      hp: 280,
+      maxHp: 280,
+      active: false,
+      defeated: false,
+      announced: false,
+      stridePhase: 0,
+      nextAttackAt: 0,
+      lastShotAt: 0
+    },
     lastPlayerShotAt: 0,
     playerShots: [],
     tankBossAnnounced: false,
@@ -268,23 +312,40 @@
     return getRootPrefixSafe() + STANDALONE_WAKANSUB_URL;
   }
 
+  function hideWakanOverlaysOnGlobe() {
+    if (typeof document === 'undefined') return;
+    try {
+      if (window.RFLWakanSub && typeof window.RFLWakanSub.stop === 'function') {
+        window.RFLWakanSub.stop();
+      }
+      const candidates = document.querySelectorAll('[id*="wakan" i], [data-sector="wakan"], [data-mode="wakan"], .sub-container');
+      candidates.forEach(function (el) {
+        if (el.id === 'subCanvas') return;
+        const hasGlobe = el.querySelector && el.querySelector('#globeCanvas, [id*="globe" i]');
+        if (hasGlobe) return;
+        if (!state.userSelectedSector || state.activeSector !== 'wakan') {
+          el.classList.add('hidden');
+        }
+      });
+    } catch (_) {}
+  }
+
   function openCommandDeck(ev) {
     if (ev) {
       if (typeof ev.preventDefault === 'function') ev.preventDefault();
       if (typeof ev.stopImmediatePropagation === 'function') ev.stopImmediatePropagation();
     }
+    state.globeFirstBoot = true;
     state.userSelectedSector = false;
     state.activeSector = null;
     state.fleetTrinitySurge = false;
     state.trinityBeamUntil = 0;
     try {
-      if (window.RFLWakanSub && typeof window.RFLWakanSub.stop === 'function') {
-        window.RFLWakanSub.stop();
-      }
       if (window.location && window.location.hash && window.location.hash.toLowerCase().indexOf('wakan') !== -1) {
         history.replaceState(null, '', window.location.pathname + window.location.search);
       }
     } catch (_) {}
+    hideWakanOverlaysOnGlobe();
     saveProgress(state.campaignPoints, state.cycleUnlocked, state.craftUpgrades);
     if (isCommandDeckPage()) return true;
     if (window.RFLBridge && typeof window.RFLBridge.navigateHubRoute === 'function') {
@@ -301,6 +362,7 @@
       if (typeof ev.preventDefault === 'function') ev.preventDefault();
       if (typeof ev.stopImmediatePropagation === 'function') ev.stopImmediatePropagation();
     }
+    state.globeFirstBoot = false;
     state.userSelectedSector = true;
     state.activeSector = 'fleet';
     saveProgress(state.campaignPoints, state.cycleUnlocked, state.craftUpgrades);
@@ -314,6 +376,7 @@
       if (typeof ev.preventDefault === 'function') ev.preventDefault();
       if (typeof ev.stopImmediatePropagation === 'function') ev.stopImmediatePropagation();
     }
+    state.globeFirstBoot = false;
     state.userSelectedSector = true;
     state.activeSector = 'wakan';
     saveProgress(state.campaignPoints, state.cycleUnlocked, state.craftUpgrades);
@@ -325,8 +388,7 @@
     const t = (rawText || '').toLowerCase().trim();
     return (
       t.indexOf('space fleet') !== -1 ||
-      t.indexOf('star fleet') !== -1 ||
-      t.indexOf('fleet intercept') !== -1 ||
+      t.indexOf('starfleet') !== -1 ||
       t.indexOf('orbital relay') !== -1 ||
       t.indexOf('3. fleet') !== -1 ||
       t === 'fleet'
@@ -350,7 +412,9 @@
     return (
       t.indexOf('← deck') !== -1 ||
       t.indexOf('← hub') !== -1 ||
-      t.indexOf('command deck') !== -1
+      t.indexOf('command deck') !== -1 ||
+      t.indexOf('marrow matrix') !== -1 ||
+      t.indexOf('merodechs') !== -1
     );
   }
 
@@ -378,18 +442,16 @@
     return txt.indexOf('VANGUARD DOSSIER') !== -1 || txt.indexOf('LAUNCH SECTOR') !== -1;
   }
 
-  // Always keep Command Deck (including Mother Luetta briefing & Marrow Globe Nexus) first until a sector is picked
+  // Marrow Matrix / 3D Globe stays in control until a sector is explicitly chosen
   function isCommandDeckHubVisible() {
     if (state.userSelectedSector) return false;
+    if (isCommandDeckPage()) return true;
     const txt = ((document.body && document.body.innerText) || '').toUpperCase();
-    if (
+    return (
       txt.indexOf('GLOBAL COMMAND DECK') !== -1 ||
       txt.indexOf('MARROW GLOBE NEXUS') !== -1 ||
       txt.indexOf('MOTHER LUETTA ORDERS') !== -1
-    ) {
-      return true;
-    }
-    return isCommandDeckPage();
+    );
   }
 
   function getActiveCraftSpec(sectorKey) {
@@ -397,6 +459,50 @@
     const list = CRAFT_CATALOG[sec] || CRAFT_CATALOG.detroit;
     const upg = state.craftUpgrades[sec] || { maxTier: 0, activeTier: 0 };
     return list[Math.min(list.length - 1, Math.max(0, upg.activeTier || 0))];
+  }
+
+  function advanceDetroitVehicleProgression(lap, kills, now) {
+    const detUpg = state.craftUpgrades.detroit;
+    if (!detUpg) return;
+    if (!state.vehicleStageAnnounced.cycle && (lap >= 2 || kills >= 2)) {
+      state.vehicleStageAnnounced.cycle = true;
+      detUpg.maxTier = Math.max(detUpg.maxTier, 1);
+      detUpg.activeTier = 1;
+      saveProgress(state.campaignPoints, state.cycleUnlocked, state.craftUpgrades);
+      addPopup(state.currentCarX || 180, (state.currentCarY || 180) - 42, '🏍 VOLT CYCLE ENGAGED!', '#38bdf8');
+    }
+    if (!state.vehicleStageAnnounced.semi && (lap >= 3 || state.enemyTank.defeated)) {
+      state.vehicleStageAnnounced.semi = true;
+      detUpg.maxTier = Math.max(detUpg.maxTier, 2);
+      detUpg.activeTier = 2;
+      saveProgress(state.campaignPoints, state.cycleUnlocked, state.craftUpgrades);
+      addPopup(state.currentCarX || 180, (state.currentCarY || 180) - 42, '🚛 VANGUARD SEMI RIG ENGAGED!', '#fde047');
+    }
+  }
+
+  function triggerNanobotCarRepair(now, px, py, amount) {
+    const ts = now || Date.now();
+    if (ts - state.lastNanobotRepairAt < NANOBOT_REPAIR_COOLDOWN_MS) return false;
+    state.lastNanobotRepairAt = ts;
+    state.nanobotRepairUntil = ts + 2200;
+    const heal = amount || 34;
+    state.playerHull = Math.min(100, state.playerHull + heal);
+    const rx = typeof px === 'number' ? px : (state.currentCarX || 180);
+    const ry = typeof py === 'number' ? py : (state.currentCarY || 180);
+    addSparks(rx, ry, '#34d399', 14);
+    addPopup(rx, ry - 34, '🤖 NANOBOTS REPAIRED +' + heal + ' HULL', '#34d399');
+    return true;
+  }
+
+  function resetDetroitCarReadyForNextRound(px, py, now) {
+    const ts = now || Date.now();
+    state.recoilUntil = 0;
+    state.recoilOffsetY = 0;
+    state.detonationWaveUntil = 0;
+    state.detonationRadius = 0;
+    state.playerHull = Math.max(state.playerHull, 85);
+    triggerNanobotCarRepair(ts, px, py, 20);
+    addPopup(px || 180, (py || 180) - 46, '⚡ 313 CAR LOCKED & WAITING FOR NEXT WAVE', '#38bdf8');
   }
 
   function getSpriteCandidates(fileName) {
@@ -516,6 +622,137 @@
     ctx.stroke();
     ctx.restore();
     return true;
+  }
+
+  // Grounded Ironclad rendered with contact shadow, heavy footsteps, and road/arena stance
+  function drawGroundedIronclad(ctx, iron, now) {
+    if (!iron || !iron.active || iron.defeated || iron.x === null || iron.y === null) return;
+    const stepBob = Math.abs(Math.sin(now * 0.008 + iron.stridePhase)) * 5;
+    const w = CONFIG.detroit.ironcladW;
+    const h = CONFIG.detroit.ironcladH;
+    const drawY = iron.y - stepBob;
+
+    ctx.save();
+    // Grounded contact shadow directly beneath Ironclad's feet on the pavement
+    ctx.fillStyle = 'rgba(2, 6, 23, 0.72)';
+    ctx.beginPath();
+    ctx.ellipse(iron.x, iron.y + h * 0.44, w * 0.56, 13, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Heavy armor chassis grounded on road
+    ctx.translate(iron.x, drawY);
+    ctx.fillStyle = '#573b24';
+    ctx.strokeStyle = '#f59e0b';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.roundRect(-w * 0.36, -h * 0.42, w * 0.72, h * 0.66, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    // Shoulder pauldrons & core visor
+    ctx.fillStyle = '#785232';
+    ctx.fillRect(-w * 0.48, -h * 0.36, w * 0.22, h * 0.30);
+    ctx.fillRect(w * 0.26, -h * 0.36, w * 0.22, h * 0.30);
+
+    ctx.fillStyle = '#fef08a';
+    ctx.fillRect(-w * 0.16, -h * 0.24, w * 0.32, 6);
+
+    // Heavy grounded legs
+    const legShift = Math.sin(now * 0.008 + iron.stridePhase) * 6;
+    ctx.fillStyle = '#3f2c1c';
+    ctx.fillRect(-w * 0.26, h * 0.20 + legShift * 0.4, w * 0.20, h * 0.24);
+    ctx.fillRect(w * 0.06, h * 0.20 - legShift * 0.4, w * 0.20, h * 0.24);
+    ctx.restore();
+
+    drawBossHealthBar(ctx, iron.x, drawY - h * 0.5 - 12, 86, iron.hp, iron.maxHp, 'IRONCLAD (GROUNDED)', '#f59e0b');
+  }
+
+  function updateAndDrawHelicopters(ctx, width, height, px, py, now) {
+    if (now - state.lastHeliSpawnAt > 2600 && state.helicopters.length < 2) {
+      state.lastHeliSpawnAt = now;
+      const hx = 56 + Math.random() * Math.max(80, width - 112);
+      const hy = 34 + Math.random() * Math.max(24, Math.min(82, height * 0.24));
+      state.helicopters.push({
+        x: hx,
+        baseX: hx,
+        y: hy,
+        hp: 55,
+        maxHp: 55,
+        phase: Math.random() * Math.PI * 2,
+        lastShotAt: now + 700
+      });
+    }
+
+    let bestTarget = null;
+    let bestDist = Infinity;
+
+    for (let i = state.helicopters.length - 1; i >= 0; i--) {
+      const h = state.helicopters[i];
+      h.x = h.baseX + Math.sin(now * 0.0024 + h.phase) * 44;
+      h.x = Math.max(36, Math.min(width - 36, h.x));
+
+      const d = Math.hypot(h.x - px, h.y - py);
+      if (d < bestDist) {
+        bestDist = d;
+        bestTarget = h;
+      }
+
+      if (now - h.lastShotAt > 1750) {
+        h.lastShotAt = now;
+        emitEnemyProjectile(h.x, h.y + 14, px, py, '#f43f5e', 7);
+      }
+
+      ctx.save();
+      ctx.translate(h.x, h.y);
+      // Spinning rotor blur
+      const rotorW = 22 + Math.abs(Math.sin(now * 0.035 + h.phase)) * 18;
+      ctx.strokeStyle = '#67e8f9';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-rotorW, -14);
+      ctx.lineTo(rotorW, -14);
+      ctx.stroke();
+
+      // Chopper fuselage & tail
+      ctx.fillStyle = '#1e293b';
+      ctx.strokeStyle = '#f43f5e';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 20, 11, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(16, -2.5, 14, 5);
+      ctx.restore();
+
+      drawBossHealthBar(ctx, h.x, h.y - 24, 42, h.hp, h.maxHp, 'CHOPPER', '#f43f5e');
+    }
+
+    state.lockedTarget = bestTarget;
+
+    // Draw clear lock-on reticle on targeted helicopter
+    if (bestTarget) {
+      ctx.save();
+      ctx.translate(bestTarget.x, bestTarget.y);
+      const pulse = 1 + Math.sin(now * 0.02) * 0.1;
+      const r = 24 * pulse;
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#ef4444';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-r - 5, 0); ctx.lineTo(-r + 4, 0);
+      ctx.moveTo(r - 4, 0); ctx.lineTo(r + 5, 0);
+      ctx.moveTo(0, -r - 5); ctx.lineTo(0, -r + 4);
+      ctx.moveTo(0, r - 4); ctx.lineTo(0, r + 5);
+      ctx.stroke();
+      ctx.restore();
+    }
   }
 
   function drawKineticDomeOverlay(ctx, x, y, radius, absorbedCount, now) {
@@ -776,7 +1013,7 @@
     });
   }
 
-  function launchDomeCounterMissiles(px, py, count) {
+  function launchDomeCounterMissiles(px, py, count, homingTarget) {
     const num = Math.max(1, Math.min(4, count || 2));
     for (let i = 0; i < num; i++) {
       const spread = (i - (num - 1) * 0.5) * 1.4;
@@ -787,7 +1024,8 @@
         vy: -8.8,
         dmg: 46,
         missile: true,
-        life: 80
+        homing: Boolean(homingTarget),
+        life: 85
       });
     }
   }
@@ -799,37 +1037,37 @@
       const dx = state.enemyCar.x - px;
       const dy = state.enemyCar.y - py;
       const dist = Math.hypot(dx, dy);
-      if (dist < shoveRadius + 38) {
+      if (dist < shoveRadius + 46) {
         const pushDir = dx >= 0 ? 1 : -1;
-        state.enemyCar.vx += pushDir * 10.5;
-        state.enemyCar.vy += dy >= 0 ? 4.2 : -2.2;
+        state.enemyCar.vx += pushDir * 11.5;
+        state.enemyCar.vy += 5.5;
+        state.enemyCar.hp = Math.max(0, state.enemyCar.hp - 36);
         state.enemyCar.laneIdx = pushDir > 0
           ? Math.min(2, state.detroitLaneIdx + 1)
           : Math.max(0, state.detroitLaneIdx - 1);
         state.enemyCar.targetLaneIdx = state.enemyCar.laneIdx;
         state.enemyCar.aiMode = 'stalk';
         state.enemyCar.modeUntil = now + 2400;
-        state.enemyCar.hp = Math.max(0, state.enemyCar.hp - 30);
         triggerScreenShake(280, 4.5, now);
         addSparks(state.enemyCar.x, state.enemyCar.y, '#38bdf8', 10);
-        addPopup(state.enemyCar.x, state.enemyCar.y - 22, '⚡ SHOVED OUT (-30)!', '#38bdf8');
+        addPopup(state.enemyCar.x, state.enemyCar.y - 22, '⚡ SHOVED OUT (-36)!', '#38bdf8');
       }
     }
     if (state.enemyTruck.x !== null && state.enemyTruck.y !== null) {
       const dx2 = state.enemyTruck.x - px;
       const dy2 = state.enemyTruck.y - py;
       const dist2 = Math.hypot(dx2, dy2);
-      if (dist2 < shoveRadius + 42) {
+      if (dist2 < shoveRadius + 50) {
         const pushDir2 = dx2 >= 0 ? 1 : -1;
-        state.enemyTruck.vx += pushDir2 * 9.5;
-        state.enemyTruck.vy += dy2 >= 0 ? 2.5 : -4.2;
+        state.enemyTruck.vx += pushDir2 * 10.5;
+        state.enemyTruck.vy -= 4.8;
+        state.enemyTruck.hp = Math.max(0, state.enemyTruck.hp - 38);
         state.enemyTruck.laneIdx = pushDir2 > 0
           ? Math.min(2, state.detroitLaneIdx + 1)
           : Math.max(0, state.detroitLaneIdx - 1);
-        state.enemyTruck.hp = Math.max(0, state.enemyTruck.hp - 32);
         triggerScreenShake(300, 5, now);
         addSparks(state.enemyTruck.x, state.enemyTruck.y, '#fde047', 10);
-        addPopup(state.enemyTruck.x, state.enemyTruck.y - 22, '⚡ TRUCK SHOVED (-32)!', '#fde047');
+        addPopup(state.enemyTruck.x, state.enemyTruck.y - 22, '⚡ TRUCK SHOVED (-38)!', '#fde047');
       }
     }
     for (let d = 0; d < state.droids.length; d++) {
@@ -843,19 +1081,52 @@
     }
   }
 
+  // Zokito rescue: Marcus Prime car floats/recoils back with shockwave detonation against pursuers
   function deployZokitoLowHullRescue(now, px, py) {
     const ts = now || Date.now();
     if (ts < state.zokitoRescueCooldownUntil) return false;
     state.zokitoRescueCooldownUntil = ts + ZOKITO_RESCUE_COOLDOWN_MS;
-    state.assistUntil = Math.max(state.assistUntil, ts + 4500);
-    state.domeUntil = Math.max(state.domeUntil, ts + 2400);
-    state.playerHull = Math.min(100, Math.max(state.playerHull + 28, 52));
+    state.assistUntil = Math.max(state.assistUntil, ts + 4800);
+    state.domeUntil = Math.max(state.domeUntil, ts + 2600);
+    state.recoilUntil = ts + 950;
+    state.recoilOffsetY = 26;
+    state.detonationWaveUntil = ts + 850;
+    state.detonationRadius = 24;
+
     const rx = typeof px === 'number' ? px : (state.currentCarX || 180);
     const ry = typeof py === 'number' ? py : (state.currentCarY || 180);
+
+    // Detonate / blast pursuing cars and trucks around the rear/flanks
+    if (state.enemyCar.x !== null && state.enemyCar.y !== null && Math.hypot(state.enemyCar.x - rx, state.enemyCar.y - ry) < 155) {
+      state.enemyCar.hp = Math.max(0, state.enemyCar.hp - 65);
+      state.enemyCar.vy += 8.5;
+      addSparks(state.enemyCar.x, state.enemyCar.y, '#fb923c', 14);
+      addPopup(state.enemyCar.x, state.enemyCar.y - 20, '💥 PURSUER BLASTED!', '#fb923c');
+      if (state.enemyCar.hp <= 0) {
+        state.enemyCar.hp = state.enemyCar.maxHp;
+        state.enemyCar.respawnAt = ts + 3200;
+        state.pursuitKills += 1;
+        syncCampaignWallet(250, 8);
+      }
+    }
+    if (state.enemyTruck.x !== null && state.enemyTruck.y !== null && Math.hypot(state.enemyTruck.x - rx, state.enemyTruck.y - ry) < 165) {
+      state.enemyTruck.hp = Math.max(0, state.enemyTruck.hp - 70);
+      state.enemyTruck.vy -= 7.5;
+      addSparks(state.enemyTruck.x, state.enemyTruck.y, '#fde047', 14);
+      addPopup(state.enemyTruck.x, state.enemyTruck.y - 20, '💥 TRUCK DETONATED!', '#fde047');
+      if (state.enemyTruck.hp <= 0) {
+        state.enemyTruck.hp = state.enemyTruck.maxHp;
+        state.enemyTruck.respawnAt = ts + 3800;
+        state.pursuitKills += 1;
+        syncCampaignWallet(400, 14);
+      }
+    }
+
     knockBackAttackersFromDome(rx, ry);
-    triggerScreenShake(300, 4.5, ts);
-    addSparks(rx, ry, '#38bdf8', 14);
-    addPopup(rx, ry - 38, '🚀 ZOKITO RESCUE! +HULL & SHIELD', '#38bdf8');
+    triggerNanobotCarRepair(ts, rx, ry, 36);
+    triggerScreenShake(360, 5.5, ts);
+    addSparks(rx, ry, '#38bdf8', 16);
+    addPopup(rx, ry - 44, '🚀 ZOKITO RESCUE + DETONATION WAVE!', '#38bdf8');
     return true;
   }
 
@@ -877,13 +1148,16 @@
             addSparks(p.x, p.y, '#fde047', 9);
             knockBackAttackersFromDome(targetX, targetY);
             if (state.domeAbsorbedHits % 2 === 0) {
-              launchDomeCounterMissiles(targetX, targetY, 2);
+              launchDomeCounterMissiles(targetX, targetY, 2, state.lockedTarget);
             }
           } else {
             state.playerHull = Math.max(15, state.playerHull - (p.dmg || 7));
             triggerScreenShake(220, 3.5, now);
             addPopup(targetX, targetY - 22, '-' + (p.dmg || 7) + ' HULL', '#f87171');
             addSparks(p.x, p.y, '#f87171', 6);
+            if (state.playerHull <= 42) {
+              triggerNanobotCarRepair(now, targetX, targetY, 26);
+            }
             if (state.activeSector === 'detroit' && state.playerHull <= ZOKITO_LOW_HULL_THRESHOLD) {
               deployZokitoLowHullRescue(now, targetX, targetY);
             }
@@ -1020,6 +1294,7 @@
     }
     const now = Date.now();
     const dur = typeof durationMs === 'number' ? Math.min(5200, durationMs) : 4600;
+    state.globeFirstBoot = false;
     state.userSelectedSector = true;
     state.activeSector = 'fleet';
     state.fleetTrinitySurge = true;
@@ -1036,7 +1311,11 @@
     if (!isEmergency && now < state.assistCooldownUntil) return false;
     state.assistUntil = now + 4500;
     state.assistCooldownUntil = now + 8500;
-    if (state.activeSector === 'fleet' && isStandaloneSpacefleetPage()) triggerWomenTrinitySurge(4600);
+    if (state.activeSector === 'detroit') {
+      deployZokitoLowHullRescue(now, state.currentCarX, state.currentCarY);
+    } else if (state.activeSector === 'fleet' && isStandaloneSpacefleetPage()) {
+      triggerWomenTrinitySurge(4600);
+    }
     return true;
   }
 
@@ -1049,7 +1328,7 @@
     triggerScreenShake(340, 5.2, now);
     if (typeof state.currentCarX === 'number' && typeof state.currentCarY === 'number') {
       knockBackAttackersFromDome(state.currentCarX, state.currentCarY);
-      launchDomeCounterMissiles(state.currentCarX, state.currentCarY, state.domeAbsorbedHits > 0 ? 3 : 2);
+      launchDomeCounterMissiles(state.currentCarX, state.currentCarY, state.domeAbsorbedHits > 0 ? 3 : 2, state.lockedTarget);
       addPopup(state.currentCarX, state.currentCarY - 32, '🔥 DOME ROAR & PUSHBACK!', '#fde047');
       addSparks(state.currentCarX, state.currentCarY, '#fde047', 12);
     }
@@ -1090,32 +1369,38 @@
       return;
     }
 
+    const boxInActive =
+      state.enemyCar.x !== null && state.enemyCar.y !== null &&
+      state.enemyTruck.x !== null && state.enemyTruck.y !== null &&
+      Math.abs(state.enemyCar.x - x1) < 95 && Math.abs(state.enemyTruck.x - x1) < 95;
+
     state.beams.push({
       x1: x1,
       y1: y1,
-      x2: x1,
-      y2: 12,
+      x2: state.lockedTarget ? state.lockedTarget.x : x1,
+      y2: state.lockedTarget ? state.lockedTarget.y : 12,
       color: boosted ? '#fde047' : '#38bdf8',
       width: boosted ? 7 : 3.4,
       life: 1
     });
 
-    const offsets = boosted ? [-16, -6, 6, 16] : [-8, 8];
+    const offsets = boosted || boxInActive ? [-18, -6, 6, 18] : [-8, 8];
     for (let i = 0; i < offsets.length; i++) {
       state.playerShots.push({
         x: x1 + offsets[i],
         y: y1 - 16,
-        vx: offsets[i] * 0.045,
-        vy: boosted ? -9.4 : -7.8,
+        vx: offsets[i] * 0.05,
+        vy: boosted ? -9.4 : -8.0,
         dmg: dmg,
         missile: true,
-        life: 75
+        homing: Boolean(state.lockedTarget || boxInActive),
+        life: 80
       });
     }
 
-    if (boosted) {
-      addPopup(x1, y1 - 36, '🚀 ABSORBED COUNTER-SALVO!', '#fde047');
-      state.domeAbsorbedHits = 0;
+    if (boosted || boxInActive) {
+      addPopup(x1, y1 - 36, boxInActive ? '🎯 BOX-IN HOMING SALVO!' : '🚀 ABSORBED COUNTER-SALVO!', '#fde047');
+      if (boosted) state.domeAbsorbedHits = 0;
     }
   }
 
@@ -1128,6 +1413,11 @@
   function attachControlHooks() {
     if (state.domHooksAttached || typeof document === 'undefined') return;
     state.domHooksAttached = true;
+
+    // Ensure globe / command deck is first on Games.html load
+    if (isCommandDeckPage() && !state.userSelectedSector) {
+      hideWakanOverlaysOnGlobe();
+    }
 
     document.addEventListener('click', function (ev) {
       const el = ev.target && ev.target.closest ? ev.target.closest('button, a, [role="button"], [data-sector], [data-mode], [data-campaign], .sector-card, .node-btn') : null;
@@ -1156,6 +1446,18 @@
         return;
       }
 
+      if (
+        combinedLabel.indexOf('1. DETROIT') !== -1 ||
+        combinedLabel.indexOf('MARCUS PRIME') !== -1 ||
+        combinedLabel.indexOf('BRAWLER') !== -1 ||
+        combinedLabel.indexOf('CARD CLASH') !== -1 ||
+        combinedLabel.indexOf('START CAMPAIGN') !== -1 ||
+        combinedLabel.indexOf('LAUNCH SECTOR') !== -1
+      ) {
+        state.globeFirstBoot = false;
+        state.userSelectedSector = true;
+      }
+
       if (!state.userSelectedSector) return;
 
       if (combinedLabel.indexOf('BANK LEFT') !== -1) {
@@ -1168,13 +1470,13 @@
         if (state.activeSector === 'detroit') stepDetroitLane(-1);
       } else if (combinedLabel.indexOf('STEER RIGHT') !== -1 || combinedLabel === 'RIGHT') {
         if (state.activeSector === 'detroit') stepDetroitLane(1);
-      } else if (combinedLabel.indexOf('FIRE WEAPONS') !== -1 || combinedLabel.indexOf('FIRE') !== -1) {
-        if (state.activeSector === 'fleet' || state.activeSector === 'wakan') {
+      } else if (combinedLabel.indexOf('FIRE WEAPONS') !== -1 || combinedLabel.indexOf('FIRE') !== -1 || combinedLabel.indexOf('VOLT BEAMS') !== -1) {
+        if (state.activeSector === 'detroit' || state.activeSector === 'fleet' || state.activeSector === 'wakan') {
           fireKineticMissilesAndProjectiles(state.currentCarX, state.currentCarY);
         }
       } else if (combinedLabel.indexOf('3-SHIP SURGE') !== -1 || combinedLabel.indexOf('TRINITY') !== -1) {
         triggerWomenTrinitySurge(4600);
-      } else if (combinedLabel.indexOf('AEGIS SHIELD') !== -1 || combinedLabel.indexOf('SHIELD') !== -1) {
+      } else if (combinedLabel.indexOf('AEGIS SHIELD') !== -1 || combinedLabel.indexOf('SHIELD') !== -1 || combinedLabel.indexOf('SHOCKWAVE') !== -1) {
         activateKineticDome(4500);
       }
     }, true);
@@ -1190,7 +1492,7 @@
         if (state.activeSector === 'detroit') stepDetroitLane(1);
         else if (state.activeSector === 'fleet') stepFleetBank(1, cw);
       } else if (ev.key === ' ' || ev.code === 'Space') {
-        if (state.activeSector === 'fleet' || state.activeSector === 'wakan') {
+        if (state.activeSector === 'detroit' || state.activeSector === 'fleet' || state.activeSector === 'wakan') {
           fireKineticMissilesAndProjectiles(state.currentCarX, state.currentCarY);
         }
       }
@@ -1397,9 +1699,11 @@
   }
 
   function updateDetroitPursuitAndCombat(ctx, width, height, now, o) {
-    const craft = getActiveCraftSpec('detroit');
     const lap = typeof o.lap === 'number' ? o.lap : state.detroitLap;
     state.detroitLap = lap;
+    advanceDetroitVehicleProgression(lap, state.pursuitKills, now);
+
+    const craft = getActiveCraftSpec('detroit');
     const turboActive = now < state.turboUntil;
     const domeActive = now < state.domeUntil;
     const roarActive = turboActive || domeActive || now < state.domeRoarUntil;
@@ -1426,12 +1730,37 @@
       state.prevDetroitLaneIdx = playerLane;
     }
     state.currentCarX += (targetX - state.currentCarX) * 0.34;
-    const anchorY = Math.max(122, Math.min(height - 86, height * 0.66));
+
+    if (now < state.recoilUntil) {
+      state.recoilOffsetY += (24 - state.recoilOffsetY) * 0.25;
+    } else {
+      state.recoilOffsetY *= 0.82;
+    }
+
+    const baseAnchorY = Math.max(122, Math.min(height - 86, height * 0.66));
+    const anchorY = Math.min(height - 56, baseAnchorY + state.recoilOffsetY);
     state.currentCarY = anchorY;
+
+    // Expanding detonation ring when Zokito rescues / Marcus Prime car blasts back
+    if (now < state.detonationWaveUntil) {
+      state.detonationRadius += 8.5;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(251, 146, 60, 0.85)';
+      ctx.fillStyle = 'rgba(251, 146, 60, 0.14)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(state.currentCarX, state.currentCarY, state.detonationRadius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
 
     if (state.playerHull <= ZOKITO_LOW_HULL_THRESHOLD) {
       deployZokitoLowHullRescue(now, state.currentCarX, state.currentCarY);
     }
+
+    // Shootable helicopters hovering above with lock-on reticle
+    updateAndDrawHelicopters(ctx, width, height, state.currentCarX, state.currentCarY, now);
 
     if (now - state.lastDroidSpawnAt > 2100 && state.streetDroids.length < 3) {
       state.lastDroidSpawnAt = now;
@@ -1452,7 +1781,7 @@
 
       const distToCar = Math.hypot(dr.x - state.currentCarX, dr.y - state.currentCarY);
       if (distToCar < 52) {
-        if (roarActive) {
+        if (roarActive || craft.ramArmor) {
           syncCampaignWallet(175, 6);
           triggerScreenShake(220, 4, now);
           addSparks(dr.x, dr.y, '#fde047', 11);
@@ -1656,6 +1985,7 @@
       }
     }
 
+    // Stage A Boss: Twin-Cannon Tank
     const shouldSpawnTank = Boolean(
       o.tankBossActive ||
       lap >= CHAPTER1_TANK_BOSS_LAP ||
@@ -1667,7 +1997,7 @@
         state.enemyTank.active = true;
         state.enemyTank.hp = state.enemyTank.maxHp;
         loadSprite('ouroborosTank', UPLOADED_DETROIT_FILES.arboralTank, 'ouroboros-tank-front.png');
-        addPopup(laneCenterX(1), 54, '⚠ CHAPTER 1 BOSS: OUROBOROS TANK!', '#4ade80');
+        addPopup(laneCenterX(1), 54, '⚠ TANK BOSS: OUROBOROS TANK!', '#4ade80');
       }
       if (state.enemyTank.x === null) state.enemyTank.x = laneCenterX(1);
       if (state.enemyTank.y === null) state.enemyTank.y = 76;
@@ -1682,11 +2012,45 @@
       }
     }
 
+    // Stage B Boss: Grounded Ironclad enters AFTER the Tank is defeated
+    if (state.enemyTank.defeated && !state.ironclad.defeated) {
+      if (!state.ironclad.announced) {
+        state.ironclad.announced = true;
+        state.ironclad.active = true;
+        state.ironclad.hp = state.ironclad.maxHp;
+        state.ironclad.x = laneCenterX(1);
+        state.ironclad.y = Math.max(108, Math.round(height * 0.34));
+        triggerScreenShake(360, 5.2, now);
+        addPopup(state.ironclad.x, 58, '⚠ TANK CLEARED — IRONCLAD GROUNDED ON ROAD!', '#f59e0b');
+      }
+      if (state.ironclad.x !== null && state.ironclad.y !== null) {
+        const patrolX = laneCenterX(1) + Math.sin(now * 0.0018) * (roadW * 0.24);
+        state.ironclad.x += (patrolX - state.ironclad.x) * 0.07;
+        state.ironclad.y = Math.max(108, Math.min(Math.round(height * 0.38), Math.round(height * 0.34)));
+        drawGroundedIronclad(ctx, state.ironclad, now);
+
+        if (now - state.ironclad.lastShotAt > 1350) {
+          state.ironclad.lastShotAt = now;
+          emitEnemyProjectile(state.ironclad.x, state.ironclad.y + 24, state.currentCarX, state.currentCarY, '#f59e0b', 12);
+        }
+      }
+    }
+
+    // Player 313 vehicle + nanobot aura + rear recoil hover
     ctx.save();
     ctx.fillStyle = roarActive ? 'rgba(250, 204, 21, 0.30)' : 'rgba(56, 189, 248, 0.18)';
     ctx.beginPath();
     ctx.ellipse(state.currentCarX, state.currentCarY + 4, craft.w * 0.60, craft.h * 0.54, 0, 0, Math.PI * 2);
     ctx.fill();
+
+    if (now < state.nanobotRepairUntil) {
+      ctx.strokeStyle = 'rgba(52, 211, 153, 0.85)';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(state.currentCarX, state.currentCarY, craft.h * 0.52 + Math.sin(now * 0.025) * 4, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
     const flameH = roarActive ? 34 + Math.sin(now * 0.055) * 8 : 14 + Math.sin(now * 0.03) * 3.5;
     ctx.fillStyle = roarActive ? '#fde047' : '#38bdf8';
     ctx.fillRect(state.currentCarX - 13, state.currentCarY + craft.h * 0.44, 6.5, flameH);
@@ -1694,28 +2058,59 @@
     ctx.restore();
     drawVehicleSprite(ctx, state.currentCarX, state.currentCarY, craft.w, craft.h, state.sprites[craft.spriteKey] || state.sprites.marcusCarHelix, 'car');
 
-    if (now - state.lastPlayerShotAt > 400) {
+    if (now - state.lastPlayerShotAt > 380) {
       state.lastPlayerShotAt = now;
       const chargeMult = 1 + state.domeAbsorbedHits * 0.4;
       state.playerShots.push({
         x: state.currentCarX,
         y: state.currentCarY - craft.h * 0.45,
         vx: 0,
-        vy: -7.8,
+        vy: -8.0,
         dmg: Math.round(28 * (craft.dmgMult || 1) * chargeMult),
-        missile: state.domeAbsorbedHits > 0,
-        life: 65
+        missile: state.domeAbsorbedHits > 0 || Boolean(state.lockedTarget),
+        homing: Boolean(state.lockedTarget),
+        life: 75
       });
     }
 
     for (let s = state.playerShots.length - 1; s >= 0; s--) {
       const sh = state.playerShots[s];
+      if (sh.homing && state.lockedTarget && state.lockedTarget.hp > 0) {
+        const dxH = state.lockedTarget.x - sh.x;
+        const dyH = state.lockedTarget.y - sh.y;
+        const distH = Math.max(1, Math.hypot(dxH, dyH));
+        sh.vx += (dxH / distH) * 0.85;
+        sh.vy += (dyH / distH) * 0.85;
+        const spdH = Math.hypot(sh.vx, sh.vy);
+        if (spdH > 8.8) {
+          sh.vx = (sh.vx / spdH) * 8.8;
+          sh.vy = (sh.vy / spdH) * 8.8;
+        }
+      }
       sh.x += sh.vx;
       sh.y += sh.vy;
       sh.life -= 1;
       let hitSomething = false;
 
-      if (now >= state.enemyCar.respawnAt && state.enemyCar.x !== null && Math.hypot(sh.x - state.enemyCar.x, sh.y - state.enemyCar.y) < 42) {
+      // Check shootable helicopters first
+      for (let hi = state.helicopters.length - 1; hi >= 0; hi--) {
+        const hel = state.helicopters[hi];
+        if (Math.hypot(sh.x - hel.x, sh.y - hel.y) < 32) {
+          hel.hp -= sh.dmg;
+          hitSomething = true;
+          addSparks(sh.x, sh.y, '#f43f5e', 6);
+          if (hel.hp <= 0) {
+            state.helicopters.splice(hi, 1);
+            state.pursuitKills += 1;
+            syncCampaignWallet(300, 10);
+            addPopup(hel.x, hel.y - 14, '🚁 CHOPPER DOWN +300!', '#fde047');
+            addSparks(hel.x, hel.y, '#fb923c', 14);
+          }
+          break;
+        }
+      }
+
+      if (!hitSomething && now >= state.enemyCar.respawnAt && state.enemyCar.x !== null && Math.hypot(sh.x - state.enemyCar.x, sh.y - state.enemyCar.y) < 42) {
         state.enemyCar.hp -= sh.dmg;
         hitSomething = true;
         addSparks(sh.x, sh.y, '#fb923c', 5);
@@ -1728,7 +2123,7 @@
           addPopup(state.enemyCar.x, state.enemyCar.y - 16, '💥 CAR WRECKED +250!', '#fde047');
           addSparks(state.enemyCar.x, state.enemyCar.y, '#f97316', 14);
         }
-      } else if (now >= state.enemyTruck.respawnAt && state.enemyTruck.x !== null && Math.hypot(sh.x - state.enemyTruck.x, sh.y - state.enemyTruck.y) < 48) {
+      } else if (!hitSomething && now >= state.enemyTruck.respawnAt && state.enemyTruck.x !== null && Math.hypot(sh.x - state.enemyTruck.x, sh.y - state.enemyTruck.y) < 48) {
         state.enemyTruck.hp -= sh.dmg;
         hitSomething = true;
         addSparks(sh.x, sh.y, '#ef4444', 5);
@@ -1741,7 +2136,7 @@
           addPopup(state.enemyTruck.x, state.enemyTruck.y - 16, '💥 RIG DESTROYED +400!', '#4ade80');
           addSparks(state.enemyTruck.x, state.enemyTruck.y, '#ef4444', 16);
         }
-      } else if (state.enemyTank.active && !state.enemyTank.defeated && state.enemyTank.x !== null && Math.hypot(sh.x - state.enemyTank.x, sh.y - state.enemyTank.y) < 56) {
+      } else if (!hitSomething && state.enemyTank.active && !state.enemyTank.defeated && state.enemyTank.x !== null && Math.hypot(sh.x - state.enemyTank.x, sh.y - state.enemyTank.y) < 56) {
         state.enemyTank.hp -= sh.dmg;
         hitSomething = true;
         addSparks(sh.x, sh.y, '#4ade80', 6);
@@ -1751,6 +2146,18 @@
           syncCampaignWallet(1000, 30);
           addPopup(state.enemyTank.x, state.enemyTank.y - 20, '💥 TANK BOSS DESTROYED +1000!', '#4ade80');
           addSparks(state.enemyTank.x, state.enemyTank.y, '#4ade80', 20);
+        }
+      } else if (!hitSomething && state.ironclad.active && !state.ironclad.defeated && state.ironclad.x !== null && state.ironclad.y !== null && Math.hypot(sh.x - state.ironclad.x, sh.y - state.ironclad.y) < 54) {
+        state.ironclad.hp -= sh.dmg;
+        hitSomething = true;
+        addSparks(sh.x, sh.y, '#f59e0b', 7);
+        if (state.ironclad.hp <= 0) {
+          state.ironclad.hp = 0;
+          state.ironclad.defeated = true;
+          state.ironclad.active = false;
+          syncCampaignWallet(1500, 45);
+          addPopup(state.ironclad.x, state.ironclad.y - 22, '💥 IRONCLAD DEFEATED +1500!', '#fde047');
+          addSparks(state.ironclad.x, state.ironclad.y, '#f59e0b', 22);
         }
       }
 
@@ -1936,6 +2343,7 @@
     const o = opts || {};
     const sec = inferSectorFromCanvas(ctx, o);
     if (!sec) return;
+    state.globeFirstBoot = false;
     state.userSelectedSector = true;
     state.activeSector = sec;
 
@@ -1966,7 +2374,7 @@
   attachControlHooks();
 
   window.RFLCampaigns = {
-    version: '3.32',
+    version: '3.33',
     config: CONFIG,
     craftCatalog: CRAFT_CATALOG,
     state,
@@ -1980,6 +2388,8 @@
     launchStandaloneSpacefleet,
     launchStandaloneWakansub,
     openCommandDeck,
+    resetDetroitCarReadyForNextRound,
+    triggerNanobotCarRepair,
     nextWakanEnemySub: function () {
       state.activeWakanBossIdx = (state.activeWakanBossIdx + 1) % 2;
       state.wakanBossHp = state.wakanBossMaxHp;
@@ -1995,16 +2405,29 @@
         addSparks(state.currentCarX, state.currentCarY + 26, '#fb923c', 10);
       }
     },
-    launchCycleForwardScout: function () { return true; },
-    toggleHeroRig: function () { return true; },
+    launchCycleForwardScout: function () {
+      state.craftUpgrades.detroit.maxTier = Math.max(state.craftUpgrades.detroit.maxTier, 1);
+      state.craftUpgrades.detroit.activeTier = 1;
+      saveProgress(state.campaignPoints, state.cycleUnlocked, state.craftUpgrades);
+      return true;
+    },
+    toggleHeroRig: function () {
+      const det = state.craftUpgrades.detroit;
+      det.maxTier = Math.max(det.maxTier, 2);
+      det.activeTier = det.activeTier === 2 ? 0 : 2;
+      saveProgress(state.campaignPoints, state.cycleUnlocked, state.craftUpgrades);
+      return true;
+    },
     triggerAidAndAssist,
     triggerWomenTrinitySurge,
     deployWakanDecoyFlare: function () { return true; },
     unlockOrSwapMeritCraft: function () { saveProgress(state.campaignPoints, state.cycleUnlocked, state.craftUpgrades); return true; },
     setSector: function (sector) {
       if (!sector) {
+        state.globeFirstBoot = true;
         state.userSelectedSector = false;
         state.activeSector = null;
+        hideWakanOverlaysOnGlobe();
         return;
       }
       if (sector === 'fleet' && !isStandaloneSpacefleetPage()) {
@@ -2015,11 +2438,15 @@
         launchStandaloneWakansub();
         return;
       }
+      state.globeFirstBoot = false;
       state.userSelectedSector = true;
       state.activeSector = isHubOrDossierPage() ? null : sector;
       if (sector !== 'fleet') {
         state.fleetTrinitySurge = false;
         state.trinityBeamUntil = 0;
+      }
+      if (sector === 'detroit') {
+        resetDetroitCarReadyForNextRound(state.currentCarX, state.currentCarY, Date.now());
       }
       if (sector === 'wakan') {
         state.droids = [];
