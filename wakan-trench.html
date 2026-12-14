@@ -54,7 +54,7 @@
 
     /* Lock-On Warning Pill */
     #lock-warning {
-      position: absolute; top: 58px; left: 50%; transform: translateX(-50%);
+      position: absolute; top: 64px; left: 50%; transform: translateX(-50%);
       padding: 4px 12px; border-radius: 999px;
       background: rgba(190, 18, 60, 0.92);
       border: 1px solid #fda4af;
@@ -65,7 +65,7 @@
 
     /* Boss Bar */
     #boss-hud {
-      position: absolute; top: 82px; left: 50%; transform: translateX(-50%);
+      position: absolute; top: 88px; left: 50%; transform: translateX(-50%);
       width: 90%;
       display: none; flex-direction: column; gap: 3px;
       pointer-events: none; z-index: 6;
@@ -135,17 +135,17 @@
 
     /* Lifted, Compact Action & Directional Controls */
     #hud-bottom {
-      position: absolute; bottom: 20px; left: 10px; right: 10px;
+      position: absolute; bottom: 14px; left: 8px; right: 8px;
       display: flex; justify-content: space-between; align-items: flex-end;
-      pointer-events: none; gap: 6px; z-index: 12;
+      pointer-events: none; gap: 4px; z-index: 12;
     }
-    .ctrl-col { display: flex; flex-direction: column; gap: 6px; pointer-events: auto; }
-    .ctrl-row { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
+    .ctrl-col { display: flex; flex-direction: column; gap: 5px; pointer-events: auto; }
+    .ctrl-row { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
     .action-btn {
       border: 1px solid rgba(255,255,255,0.28);
-      border-radius: 9px;
-      padding: 8px 10px;
-      font-size: 9.5px; font-weight: 800; letter-spacing: 0.3px;
+      border-radius: 8px;
+      padding: 6px 8px;
+      font-size: 9px; font-weight: 800; letter-spacing: 0.25px;
       text-transform: uppercase; cursor: pointer;
       color: #fff; background: rgba(10, 24, 46, 0.94);
       box-shadow: 0 3px 10px rgba(0,0,0,0.55);
@@ -154,9 +154,9 @@
     .action-btn:active { transform: scale(0.94); }
     .action-btn:disabled { opacity: 0.42; cursor: not-allowed; }
     .dpad-btn {
-      width: 36px; height: 34px; padding: 0;
+      width: 34px; height: 32px; padding: 0;
       display: inline-flex; justify-content: center; align-items: center;
-      font-size: 12px; font-weight: 900;
+      font-size: 11.5px; font-weight: 900;
       background: rgba(12, 32, 62, 0.95);
       border-color: rgba(56, 189, 248, 0.6);
       color: #bae6fd;
@@ -196,12 +196,12 @@
     /* Compact Floating Start Card */
     #overlay {
       position: absolute; inset: 0;
-      background: rgba(2, 8, 19, 0.65);
+      background: rgba(2, 8, 19, 0.68);
       display: flex; justify-content: center; align-items: center;
       padding: 18px; z-index: 20;
     }
     .brief-card {
-      background: rgba(5, 16, 34, 0.95);
+      background: rgba(5, 16, 34, 0.96);
       border: 1px solid rgba(56, 189, 248, 0.65);
       border-radius: 16px;
       padding: 20px 18px;
@@ -295,6 +295,7 @@
 
 <script>
 (() => {
+  const REPO_PAGES_BASE = 'https://tprhodes03tr-hub.github.io/Rhodesfamilylegacy/';
   const wrap = document.getElementById('game-wrap');
   const canvas = document.getElementById('subCanvas');
   const ctx = canvas.getContext('2d');
@@ -333,7 +334,7 @@
   let W = 420;
   let H = 740;
   function layoutCitiesAndRigs() {
-    const seabedY = H - 122;
+    const seabedY = H - 134;
     const cityDefs = [
       { name: 'NEXUS DOME', cellCol: 0, cellRow: 0 },
       { name: 'HELIX SPIRE', cellCol: 1, cellRow: 0 },
@@ -346,9 +347,9 @@
       cellCol: def.cellCol,
       cellRow: def.cellRow,
       x: cStart + (cSpan / Math.max(1, cityDefs.length - 1)) * idx,
-      y: seabedY - 24,
-      w: 104,
-      h: 72,
+      y: seabedY - 22,
+      w: 98,
+      h: 66,
       hp: 100,
       maxHp: 100,
       intact: true
@@ -384,7 +385,6 @@
   }
   window.addEventListener('resize', resizeArena);
 
-  // RFL Bridge helper (syncs points, marrow/metal, and deck navigation)
   function syncRFLRewards(pts, ore) {
     const p = Math.max(0, Math.round(Number(pts || 0)));
     const o = Math.max(0, Math.round(Number(ore || 0)));
@@ -412,6 +412,7 @@
     state.countingDown = false;
     countdownLayer.style.display = 'none';
     lockWarning.style.display = 'none';
+    overlay.style.display = 'flex';
     try {
       if (window.parent && window.parent !== window && typeof window.parent.postMessage === 'function') {
         window.parent.postMessage({ type: 'RFL_RETURN_TO_DECK', sector: 'wakan' }, '*');
@@ -425,7 +426,6 @@
 
   btnHub.addEventListener('click', returnToCommandDeck);
 
-  // Submarine Web Audio Engine (Sonar, Torpedoes, Lock Warning, Pressure Creak, Blasts)
   const audio = {
     ctx: null,
     enabled: true,
@@ -551,16 +551,31 @@
     if (audio.enabled) { audio.unlock(); audio.sonarPing(state.depthM); }
   });
 
-  function loadSprite(src) {
+  function getSpritePaths(fileName) {
+    const p = window.location.pathname.toLowerCase();
+    const prefix = p.indexOf('/vanguard/') !== -1 || p.endsWith('/vanguard') ? '../' : './';
+    return Array.from(new Set([prefix + fileName, './' + fileName, '../' + fileName, REPO_PAGES_BASE + fileName]));
+  }
+
+  function loadSprite(fileName) {
+    const paths = getSpritePaths(fileName);
     const img = new Image();
+    img.crossOrigin = 'anonymous';
     const obj = { img, ready: false };
+    let idx = 0;
     img.onload = () => { obj.ready = true; };
-    img.src = src;
+    img.onerror = () => {
+      idx += 1;
+      if (idx < paths.length) img.src = paths[idx];
+    };
+    img.src = paths[0];
     return obj;
   }
 
+  // Vanguard sub & rig sprites (avoiding generic placeholder shapes)
   const sprites = {
     playerSub: loadSprite('wakan-sub-side-helix.png'),
+    assistSub: loadSprite('nenambi-resonance-cruiser-helix.png'),
     dreadSub: loadSprite('dread-harmonic-sub.png'),
     gnawbiteSub: loadSprite('gnawbite-sub.png'),
     trenchRigHelix: loadSprite('symbiote-trench-rig-helix.png'),
@@ -587,7 +602,7 @@
     nanobotCharges: 2,
     nanobotSwarmTimer: 0,
     flares: 3,
-    trpModeIdx: 0,
+    trpModeIdx: 3,
     sonarEnergy: 100,
     sonarBeamTimer: 0,
     autoFire: true,
@@ -732,7 +747,7 @@
     for (let r = 0; r < 7; r++) {
       state.reefs.push({
         x: W * (0.08 + (r / 6) * 0.84),
-        y: H - 114,
+        y: H - 134,
         h: 14 + (r % 3) * 6,
         color: r % 2 === 0 ? '#fb7185' : '#2dd4bf'
       });
@@ -789,7 +804,7 @@
     state.nanobotCharges = 2;
     state.nanobotSwarmTimer = 0;
     state.flares = 3;
-    state.trpModeIdx = 3; // Default to HOMING so player shots reliably track drill rigs
+    state.trpModeIdx = 3;
     btnMode.textContent = `TRP: ${TRP_MODES[state.trpModeIdx]}`;
     state.sonarEnergy = 100;
     state.sonarBeamTimer = 0;
@@ -824,7 +839,6 @@
     initEcosystem();
     layoutCitiesAndRigs();
     spawnRigGuardOrStingray();
-    spawnRigGuardOrStingray();
     spawnOceanPickup('marrow', W * 0.45, 95);
     spawnOceanPickup('metal', W * 0.68, 120);
   }
@@ -857,6 +871,7 @@
   const dpadState = { left: false, right: false, up: false, down: false };
 
   window.addEventListener('keydown', e => {
+    if (!state.running) return;
     const k = e.key.toLowerCase();
     keys[k] = true;
     if (k === 'q') summonAssistSub();
@@ -870,7 +885,7 @@
 
   document.querySelectorAll('.dpad-btn').forEach(btn => {
     const dir = btn.getAttribute('data-dir');
-    const down = e => { e.preventDefault(); audio.unlock(); dpadState[dir] = true; };
+    const down = e => { e.preventDefault(); if (!state.running) return; audio.unlock(); dpadState[dir] = true; };
     const up = e => { e.preventDefault(); dpadState[dir] = false; };
     btn.addEventListener('pointerdown', down);
     btn.addEventListener('pointerup', up);
@@ -885,7 +900,7 @@
     const relX = clientX - rect.left;
     const relY = clientY - rect.top;
     sub.targetX = Math.max(48, Math.min(W - 48, relX));
-    sub.targetY = Math.max(82, Math.min(H - 225, relY));
+    sub.targetY = Math.max(82, Math.min(H - 235, relY));
   }
   canvas.addEventListener('pointerdown', e => setTargetFromPointer(e.clientX, e.clientY));
   canvas.addEventListener('pointermove', e => {
@@ -906,7 +921,7 @@
     const oldX = sub.x;
     const oldY = sub.y;
     const safeX = oldX < W * 0.5 ? Math.min(W - 75, oldX + 95) : Math.max(75, oldX - 95);
-    const safeY = Math.max(92, Math.min(H - 235, oldY - 38));
+    const safeY = Math.max(92, Math.min(H - 240, oldY - 38));
 
     sub.x = safeX;
     sub.y = safeY;
@@ -966,7 +981,7 @@
     state.assistTimer = 15.0;
     state.assistCooldown = 20.0;
     audio.sonarPing(state.depthM);
-    showBanner('VANGUARD INTERCEPTOR WINGMAN DEPLOYED!');
+    showBanner('NENAMBI CRUISER WINGMAN DEPLOYED!');
   }
 
   function launchDecoyFlare() {
@@ -1052,7 +1067,7 @@
 
     if (state.assistActive) {
       const ax = Math.max(44, sub.x - 42);
-      const ay = Math.min(H - 225, sub.y + 34);
+      const ay = Math.min(H - 235, sub.y + 34);
       const aTarget = findBestTarget(ax, ay);
       let avx = 500;
       let avy = vy * 0.85;
@@ -1189,7 +1204,6 @@
     if (state.shakeTimer > 0) state.shakeTimer = Math.max(0, state.shakeTimer - dt);
     if (sub.invuln > 0) sub.invuln -= dt;
 
-    // Player-driven movement only (no automatic downward falling pull)
     const spd = 235;
     if (keys['arrowleft'] || keys['a'] || dpadState.left) sub.targetX -= spd * dt;
     if (keys['arrowright'] || keys['d'] || dpadState.right) sub.targetX += spd * dt;
@@ -1197,11 +1211,11 @@
     if (keys['arrowdown'] || keys['s'] || dpadState.down) sub.targetY += spd * dt;
 
     sub.targetX = Math.max(48, Math.min(W - 48, sub.targetX));
-    sub.targetY = Math.max(82, Math.min(H - 225, sub.targetY));
+    sub.targetY = Math.max(82, Math.min(H - 235, sub.targetY));
     sub.x += (sub.targetX - sub.x) * Math.min(1, dt * 8.5);
     sub.y += (sub.targetY - sub.y) * Math.min(1, dt * 8.5);
 
-    const depthRatio = Math.max(0, Math.min(1, (sub.y - 82) / Math.max(80, H - 307)));
+    const depthRatio = Math.max(0, Math.min(1, (sub.y - 82) / Math.max(80, H - 317)));
     const currentDepth = 200 + depthRatio * 800;
     state.maxReachedDepthM = Math.max(state.maxReachedDepthM, currentDepth);
     state.depthM = Math.round(currentDepth);
@@ -1233,7 +1247,7 @@
     for (const jf of state.jellyfish) {
       jf.pulse += dt * 3.2;
       jf.y -= (jf.vy + Math.sin(jf.pulse) * 6) * dt;
-      if (jf.y < 55) { jf.y = H - 155; jf.x = 30 + Math.random() * (W - 60); }
+      if (jf.y < 55) { jf.y = H - 165; jf.x = 30 + Math.random() * (W - 60); }
     }
     for (const sl of state.seaLife) {
       sl.phase += dt * 2.2;
@@ -1302,7 +1316,7 @@
         state.pickups.splice(i, 1);
         continue;
       }
-      if (p.y > H - 155) state.pickups.splice(i, 1);
+      if (p.y > H - 165) state.pickups.splice(i, 1);
     }
 
     for (let i = state.torpedoes.length - 1; i >= 0; i--) {
@@ -1409,10 +1423,10 @@
       let cy = en.orbitCenterY;
       if (anchorRig) {
         cx = (anchorRig.x + sub.x) * 0.5;
-        cy = Math.max(92, Math.min(H - 220, (anchorRig.y + sub.y) * 0.5 - 24));
+        cy = Math.max(92, Math.min(H - 230, (anchorRig.y + sub.y) * 0.5 - 24));
       }
       const goalX = Math.max(36, Math.min(W - 36, cx + Math.cos(en.orbitPhase) * 44));
-      const goalY = Math.max(88, Math.min(H - 215, cy + Math.sin(en.orbitPhase * 1.4) * 28));
+      const goalY = Math.max(88, Math.min(H - 225, cy + Math.sin(en.orbitPhase * 1.4) * 28));
       en.x += (goalX - en.x) * Math.min(1, dt * 3.8);
       en.y += (goalY - en.y) * Math.min(1, dt * 3.8);
 
@@ -1431,7 +1445,7 @@
     if (state.boss) {
       state.boss.x += (state.boss.targetX - state.boss.x) * Math.min(1, dt * 2.5);
       state.boss.y += state.boss.vy * dt;
-      if (state.boss.y < 95 || state.boss.y > H - 220) state.boss.vy *= -1;
+      if (state.boss.y < 95 || state.boss.y > H - 230) state.boss.vy *= -1;
       state.boss.fireCd -= dt;
       if (state.boss.fireCd <= 0) {
         state.boss.fireCd = 1.25;
@@ -1504,7 +1518,6 @@
           spawnParticles(et.x, et.y, '#fb7185', 9);
           addPopup(sub.x, sub.y - 20, `-${et.dmg} HULL`, '#fb7185');
 
-          // Emergency hull-repair nanobots save the sub before it blows up
           if (sub.hp <= 25 && state.nanobotCharges > 0) {
             deployEmergencyNanobots();
             state.enemyTorpedoes.splice(i, 1);
@@ -1603,46 +1616,24 @@
     ctx.restore();
   }
 
-  // Distinct Vanguard Interceptor Wingman Sub (differs from Wakan player sub)
+  // Uses Vanguard Nenambi Resonance Cruiser sprite for assist wingman (no orange placeholder craft)
   function drawAssistWingman(ax, ay) {
     ctx.save();
     ctx.translate(ax, ay);
-    // Twin hydro-fins & golden-amber vanguard hull
-    ctx.fillStyle = '#f59e0b';
-    ctx.strokeStyle = '#fde047';
-    ctx.lineWidth = 1.6;
+    if (sprites.assistSub && sprites.assistSub.ready) {
+      ctx.drawImage(sprites.assistSub.img, -48, -22, 96, 44);
+    } else if (sprites.dreadSub && sprites.dreadSub.ready) {
+      ctx.drawImage(sprites.dreadSub.img, -46, -20, 92, 40);
+    }
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.7)';
+    ctx.lineWidth = 1.4;
     ctx.beginPath();
-    ctx.moveTo(-36, 0);
-    ctx.lineTo(-14, -13);
-    ctx.lineTo(24, -9);
-    ctx.lineTo(38, 0);
-    ctx.lineTo(24, 9);
-    ctx.lineTo(-14, 13);
-    ctx.closePath();
-    ctx.fill();
+    ctx.ellipse(0, 0, 44, 20, 0, 0, Math.PI * 2);
     ctx.stroke();
-
-    // Forward canopy & cyan sensor stripe
-    ctx.fillStyle = '#22d3ee';
-    ctx.beginPath();
-    ctx.ellipse(14, -1, 10, 4.5, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Rear tail stabilizer & prop glow
-    ctx.fillStyle = '#fb7185';
-    ctx.beginPath();
-    ctx.moveTo(-28, -4);
-    ctx.lineTo(-40, -14);
-    ctx.lineTo(-34, 0);
-    ctx.lineTo(-40, 14);
-    ctx.lineTo(-28, 4);
-    ctx.closePath();
-    ctx.fill();
-
     ctx.font = 'bold 8px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillStyle = '#fde047';
-    ctx.fillText('WINGMAN', 0, -17);
+    ctx.fillStyle = '#7dd3fc';
+    ctx.fillText('NENAMBI WINGMAN', 0, -23);
     ctx.restore();
   }
 
@@ -1695,7 +1686,7 @@
 
   function render() {
     const z = getZoneInfo(state.maxReachedDepthM);
-    const seabedY = H - 122;
+    const seabedY = H - 134;
     ctx.save();
     ctx.clearRect(0, 0, W, H);
 
@@ -1831,9 +1822,8 @@
         const mw = sprites.miniSubSheet.img.width / 3;
         const mh = sprites.miniSubSheet.img.height / 2;
         ctx.drawImage(sprites.miniSubSheet.img, en.col * mw, en.row * mh, mw, mh, -en.w * 0.5, -en.h * 0.5, en.w, en.h);
-      } else {
-        ctx.fillStyle = en.kind === 'stingray_sub' ? '#a855f7' : '#fb923c';
-        ctx.beginPath(); ctx.ellipse(0, 0, en.w * 0.45, en.h * 0.35, 0, 0, Math.PI * 2); ctx.fill();
+      } else if (sprites.dreadSub && sprites.dreadSub.ready) {
+        ctx.drawImage(sprites.dreadSub.img, -en.w * 0.5, -en.h * 0.5, en.w, en.h);
       }
       ctx.restore();
     }
@@ -1889,7 +1879,7 @@
     }
 
     if (state.assistActive) {
-      drawAssistWingman(Math.max(46, sub.x - 42), Math.min(H - 225, sub.y + 34));
+      drawAssistWingman(Math.max(52, sub.x - 46), Math.min(H - 235, sub.y + 34));
     }
 
     if (state.nanobotSwarmTimer > 0) {
@@ -1933,14 +1923,17 @@
   function loop(now) {
     const dt = Math.min(0.05, (now - lastTime) / 1000);
     lastTime = now;
-    update(dt);
-    render();
+    if (state.running || state.countingDown) {
+      update(dt);
+      render();
+    }
     requestAnimationFrame(loop);
   }
 
-  // Expose RFL controller so Command Deck / rfl-bridge.js can orchestrate cleanly
+  // Standby on load so Command Deck & Mother Luetta briefing stay front and center until launched
   window.RFLWakanSub = {
     launch() {
+      resizeArena();
       overlay.style.display = 'none';
       beginCountdown();
     },
@@ -1949,6 +1942,7 @@
       state.countingDown = false;
       countdownLayer.style.display = 'none';
       lockWarning.style.display = 'none';
+      overlay.style.display = 'flex';
     },
     getState() {
       return Object.assign({}, state, { hullHp: sub.hp });
@@ -1960,6 +1954,7 @@
 
   resizeArena();
   initEcosystem();
+  render();
   requestAnimationFrame(loop);
 })();
 </script>
