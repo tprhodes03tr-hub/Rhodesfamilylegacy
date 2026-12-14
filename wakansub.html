@@ -1,0 +1,971 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Wakan Trench Sub: Abyssal Grid &amp; Syndicate Defense</title>
+  <script src="rfl-bridge.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: #020813; color: #eef8ff;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    }
+    #game-wrap { position: relative; width: 100%; height: 100%; }
+    canvas { display: block; width: 100%; height: 100%; }
+
+    /* Top HUD */
+    #hud-top {
+      position: absolute; top: 0; left: 0; right: 0;
+      padding: 8px 12px;
+      display: flex; justify-content: space-between; align-items: center;
+      pointer-events: none; gap: 6px; flex-wrap: wrap;
+      background: linear-gradient(180deg, rgba(2,8,19,0.92) 0%, rgba(2,8,19,0) 100%);
+    }
+    .hud-pill {
+      background: rgba(8, 22, 42, 0.88);
+      border: 1px solid rgba(56, 189, 248, 0.42);
+      border-radius: 9px;
+      padding: 4px 9px;
+      font-size: 11px; font-weight: 700; letter-spacing: 0.35px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.5);
+    }
+    .hud-pill span { color: #fde047; }
+    .hud-pill .cyan { color: #38bdf8; }
+
+    /* Boss / Sector Bar */
+    #boss-hud {
+      position: absolute; top: 44px; left: 50%; transform: translateX(-50%);
+      width: min(560px, 92vw);
+      display: none; flex-direction: column; gap: 3px;
+      pointer-events: none;
+    }
+    #boss-title {
+      font-size: 11px; font-weight: 800; text-transform: uppercase;
+      letter-spacing: 1px; color: #ff6b8b; text-align: center;
+      text-shadow: 0 0 8px rgba(255, 70, 110, 0.7);
+    }
+    #boss-bar-bg {
+      width: 100%; height: 10px; border-radius: 999px;
+      background: rgba(255,255,255,0.12);
+      border: 1px solid rgba(255, 107, 139, 0.6);
+      overflow: hidden;
+    }
+    #boss-bar-fill {
+      width: 100%; height: 100%;
+      background: linear-gradient(90deg, #ef4444, #38bdf8);
+      transition: width 0.08s linear;
+    }
+
+    /* Stage Banner */
+    #stage-banner {
+      position: absolute; top: 32%; left: 50%; transform: translate(-50%, -50%);
+      padding: 12px 24px; border-radius: 14px;
+      background: rgba(5, 16, 34, 0.94);
+      border: 1px solid #38bdf8;
+      color: #fde047; font-size: 16px; font-weight: 900;
+      letter-spacing: 1.3px; text-transform: uppercase;
+      text-align: center; pointer-events: none;
+      opacity: 0; transition: opacity 0.3s ease;
+      box-shadow: 0 0 28px rgba(56, 189, 248, 0.35);
+    }
+
+    /* Bottom Action Controls */
+    #hud-bottom {
+      position: absolute; bottom: 14px; left: 12px; right: 12px;
+      display: flex; justify-content: space-between; align-items: flex-end;
+      pointer-events: none; gap: 10px;
+    }
+    .ctrl-group { display: flex; gap: 8px; pointer-events: auto; flex-wrap: wrap; }
+    .action-btn {
+      border: 1px solid rgba(255,255,255,0.28);
+      border-radius: 12px;
+      padding: 10px 13px;
+      font-size: 11.5px; font-weight: 800; letter-spacing: 0.5px;
+      text-transform: uppercase; cursor: pointer;
+      color: #fff; background: rgba(10, 24, 46, 0.92);
+      box-shadow: 0 4px 14px rgba(0,0,0,0.55);
+      transition: transform 0.1s, opacity 0.2s;
+    }
+    .action-btn:active { transform: scale(0.95); }
+    .action-btn:disabled { opacity: 0.42; cursor: not-allowed; }
+    #btn-hub {
+      border-color: rgba(253, 224, 71, 0.55);
+      color: #fde047;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+    }
+    #btn-assist {
+      background: linear-gradient(135deg, #0284c7, #06b6d4);
+      border-color: #67e8f9;
+    }
+    #btn-flare {
+      background: linear-gradient(135deg, #d97706, #f59e0b);
+      border-color: #fde047;
+    }
+    #btn-torpedo {
+      background: linear-gradient(135deg, #be123c, #e11d48);
+      border-color: #fda4af;
+    }
+
+    /* Overlay */
+    #overlay {
+      position: absolute; inset: 0;
+      background: rgba(2, 8, 19, 0.9);
+      display: flex; flex-direction: column; justify-content: center; align-items: center;
+      text-align: center; padding: 24px; z-index: 20;
+    }
+    #overlay h1 {
+      font-size: clamp(22px, 4.5vw, 36px);
+      color: #38bdf8; letter-spacing: 1.4px; margin-bottom: 10px;
+      text-transform: uppercase;
+    }
+    #overlay p {
+      max-width: 560px; font-size: 14px; line-height: 1.55;
+      color: #cfe8fa; margin-bottom: 18px;
+    }
+    .start-btn {
+      padding: 14px 28px; border-radius: 14px; border: none;
+      background: linear-gradient(135deg, #38bdf8, #fde047);
+      color: #041021; font-size: 15px; font-weight: 900;
+      letter-spacing: 1px; text-transform: uppercase; cursor: pointer;
+      box-shadow: 0 0 24px rgba(56, 189, 248, 0.45);
+    }
+  </style>
+</head>
+<body>
+<div id="game-wrap">
+  <canvas id="subCanvas"></canvas>
+
+  <div id="hud-top">
+    <div class="hud-pill">ZONE: <span id="hud-zone" class="cyan">SUNLIT SHELF (220m)</span></div>
+    <div class="hud-pill">HULL: <span id="hud-hp">100%</span> | CITIES: <span id="hud-cities">3/3</span></div>
+    <div class="hud-pill">RIGS DOWN: <span id="hud-rigs">0</span> | SCORE: <span id="hud-score">0</span></div>
+    <div class="hud-pill">FLARES: <span id="hud-flares">3</span> | ASSIST: <span id="hud-assist" class="cyan">STANDBY</span></div>
+  </div>
+
+  <div id="boss-hud">
+    <div id="boss-title">SYNDICATE TRENCH DREADNOUGHT</div>
+    <div id="boss-bar-bg"><div id="boss-bar-fill"></div></div>
+  </div>
+
+  <div id="stage-banner">DESCENDING INTO WAKAN TRENCH</div>
+
+  <div id="hud-bottom">
+    <div class="ctrl-group">
+      <a href="Games.html" id="btn-hub" class="action-btn">← HUB</a>
+      <button id="btn-assist" class="action-btn">CALL ASSIST SUB (Q)</button>
+      <button id="btn-flare" class="action-btn">DECOY FLARE (F)</button>
+    </div>
+    <div class="ctrl-group">
+      <button id="btn-torpedo" class="action-btn">TORPEDO / AUTO</button>
+    </div>
+  </div>
+
+  <div id="overlay">
+    <h1 id="ov-title">Wakan Trench Sub</h1>
+    <p id="ov-desc">
+      Pilot your solo Wakan Sub deeper from the sunlit shelf into the twilight ridge and abyssal trench. Battle waves of <strong>mini sea droids &amp; stingray submarines</strong>, shut down <strong>5 enemy drill rigs</strong>, defend your <strong>underwater electric cities</strong>, and defeat the heavy <strong>Syndicate Sub Boss</strong> with your <strong>AI Assist Sub</strong>.
+    </p>
+    <button id="ov-btn" class="start-btn">DIVE INTO TRENCH</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  window.__RFL_STANDALONE_WAKANSUB__ = true;
+
+  const canvas = document.getElementById('subCanvas');
+  const ctx = canvas.getContext('2d');
+
+  // HUD refs
+  const hudZone = document.getElementById('hud-zone');
+  const hudHp = document.getElementById('hud-hp');
+  const hudCities = document.getElementById('hud-cities');
+  const hudRigs = document.getElementById('hud-rigs');
+  const hudScore = document.getElementById('hud-score');
+  const hudFlares = document.getElementById('hud-flares');
+  const hudAssist = document.getElementById('hud-assist');
+  const bossHud = document.getElementById('boss-hud');
+  const bossTitle = document.getElementById('boss-title');
+  const bossBarFill = document.getElementById('boss-bar-fill');
+  const stageBanner = document.getElementById('stage-banner');
+  const btnAssist = document.getElementById('btn-assist');
+  const btnFlare = document.getElementById('btn-flare');
+  const btnTorpedo = document.getElementById('btn-torpedo');
+  const overlay = document.getElementById('overlay');
+  const ovTitle = document.getElementById('ov-title');
+  const ovDesc = document.getElementById('ov-desc');
+  const ovBtn = document.getElementById('ov-btn');
+
+  let W = canvas.width = window.innerWidth;
+  let H = canvas.height = window.innerHeight;
+  window.addEventListener('resize', () => {
+    W = canvas.width = window.innerWidth;
+    H = canvas.height = window.innerHeight;
+    layoutCitiesAndRigs();
+  });
+
+  function loadSprite(src) {
+    const img = new Image();
+    const obj = { img, ready: false };
+    img.onload = () => { obj.ready = true; };
+    img.src = src;
+    return obj;
+  }
+
+  // Exact repository sprite filenames (existing + newly uploaded 1797215592033, 1797215607468, 1797215669351)
+  const sprites = {
+    playerSub: loadSprite('wakan-sub-side-helix.png'),
+    assistSub: loadSprite('wakan-sub-side-helix.png'),
+    chronoSub: loadSprite('Screenshot_20261209_145128_Google(2)(1).png'),
+    dreadSub: loadSprite('dread-harmonic-sub.png'),
+    gnawbiteSub: loadSprite('gnawbite-sub.png'),
+    trenchRigHelix: loadSprite('symbiote-trench-rig-helix.png'),
+    miniSubSheet: loadSprite('1797215592033.png'),
+    stingraySheet: loadSprite('1797215607468.png'),
+    citySheet: loadSprite('1797215669351.png')
+  };
+
+  const SAFE_DEPTH_M = 620;
+  const TOTAL_RIGS = 5;
+
+  const state = {
+    running: false,
+    score: 0,
+    rigsShutDown: 0,
+    depthM: 220,
+    targetDepthM: 220,
+    flares: 3,
+    autoFire: true,
+    assistActive: false,
+    assistTimer: 0,
+    assistCooldown: 0,
+    shakeTimer: 0,
+    shakeMag: 0,
+    bossSpawned: false,
+    waveTimer: 0,
+    bubbles: [],
+    enemies: [],
+    torpedoes: [],
+    enemyTorpedoes: [],
+    decoys: [],
+    particles: [],
+    popups: [],
+    cities: [],
+    rigs: [],
+    boss: null
+  };
+
+  const sub = {
+    x: W * 0.18,
+    y: H * 0.34,
+    targetX: W * 0.18,
+    targetY: H * 0.34,
+    w: 96,
+    h: 48,
+    hp: 100,
+    maxHp: 100,
+    fireCd: 0,
+    invuln: 0
+  };
+
+  function showBanner(text) {
+    stageBanner.textContent = text;
+    stageBanner.style.opacity = '1';
+    clearTimeout(showBanner._t);
+    showBanner._t = setTimeout(() => { stageBanner.style.opacity = '0'; }, 2400);
+  }
+
+  function addPopup(x, y, text, color = '#fde047') {
+    state.popups.push({ x, y, text, color, life: 1.0, maxLife: 1.0 });
+  }
+
+  function spawnParticles(x, y, color, count = 12) {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const spd = 35 + Math.random() * 145;
+      state.particles.push({
+        x, y,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd,
+        life: 0.45 + Math.random() * 0.3,
+        maxLife: 0.75,
+        color,
+        r: 2 + Math.random() * 3
+      });
+    }
+  }
+
+  function initBubbles() {
+    state.bubbles = [];
+    for (let i = 0; i < 65; i++) {
+      state.bubbles.push({
+        x: Math.random() * W,
+        y: Math.random() * H,
+        r: 1.5 + Math.random() * 3.5,
+        vy: 28 + Math.random() * 65,
+        alpha: 0.2 + Math.random() * 0.45
+      });
+    }
+  }
+
+  function layoutCitiesAndRigs() {
+    const floorY = H - 36;
+    const cityDefs = [
+      { name: 'NEXUS DOME', cellCol: 0, cellRow: 0 },
+      { name: 'HELIX SPIRE', cellCol: 1, cellRow: 0 },
+      { name: 'ALPHA GRID', cellCol: 0, cellRow: 1 }
+    ];
+    const cStart = W * 0.22;
+    const cSpan = Math.max(120, W * 0.44);
+    state.cities = cityDefs.map((def, idx) => ({
+      name: def.name,
+      cellCol: def.cellCol,
+      cellRow: def.cellRow,
+      x: cStart + (cSpan / Math.max(1, cityDefs.length - 1)) * idx,
+      y: floorY - 12,
+      w: 58,
+      h: 44,
+      hp: 100,
+      maxHp: 100,
+      intact: true,
+      pulse: idx * 1.4
+    }));
+
+    const prevDestroyed = state.rigs.map(r => r.destroyed);
+    const rStart = W * 0.34;
+    const rSpan = Math.max(150, W * 0.56);
+    state.rigs = [];
+    for (let i = 0; i < TOTAL_RIGS; i++) {
+      state.rigs.push({
+        id: i + 1,
+        x: rStart + (rSpan / (TOTAL_RIGS - 1)) * i,
+        y: floorY - 22,
+        hp: 80,
+        maxHp: 80,
+        destroyed: Boolean(prevDestroyed[i]),
+        fireCd: 1.6 + i * 0.5
+      });
+    }
+  }
+
+  function spawnMiniSubOrStingrayBuildup() {
+    if (state.bossSpawned) return;
+    const isStingray = Math.random() < 0.48;
+    const cellIdx = Math.floor(Math.random() * 6);
+    const col = cellIdx % 3;
+    const row = Math.floor(cellIdx / 3);
+    state.enemies.push({
+      kind: isStingray ? 'stingray_sub' : 'mini_sub',
+      col,
+      row,
+      x: W + 54,
+      y: 78 + Math.random() * Math.max(90, H - 220),
+      vx: isStingray ? -(145 + Math.random() * 65) : -(115 + Math.random() * 55),
+      wavePhase: Math.random() * Math.PI * 2,
+      w: isStingray ? 64 : 52,
+      h: isStingray ? 42 : 36,
+      hp: isStingray ? 52 : 34,
+      pts: isStingray ? 90 : 50,
+      fireCd: 1.2 + Math.random() * 0.9
+    });
+  }
+
+  function getZoneInfo(depth) {
+    if (depth < 480) {
+      return { name: `SUNLIT SHELF (${Math.round(depth)}m)`, topColor: '#07243b', botColor: '#041224' };
+    }
+    if (depth < 760) {
+      return { name: `TWILIGHT RIDGE (${Math.round(depth)}m)`, topColor: '#05162b', botColor: '#020917' };
+    }
+    return { name: `ABYSSAL TRENCH (${Math.round(depth)}m)`, topColor: '#030b1a', botColor: '#01040c' };
+  }
+
+  function resetMission() {
+    state.running = true;
+    state.score = 0;
+    state.rigsShutDown = 0;
+    state.depthM = 220;
+    state.targetDepthM = 220;
+    state.flares = 3;
+    state.assistActive = false;
+    state.assistTimer = 0;
+    state.assistCooldown = 0;
+    state.shakeTimer = 0;
+    state.bossSpawned = false;
+    state.waveTimer = 0;
+    state.enemies = [];
+    state.torpedoes = [];
+    state.enemyTorpedoes = [];
+    state.decoys = [];
+    state.particles = [];
+    state.popups = [];
+    state.boss = null;
+
+    sub.x = Math.min(130, W * 0.18);
+    sub.y = H * 0.34;
+    sub.targetX = sub.x;
+    sub.targetY = sub.y;
+    sub.hp = 100;
+    sub.invuln = 1.0;
+
+    bossHud.style.display = 'none';
+    initBubbles();
+    layoutCitiesAndRigs();
+    showBanner('STAGE 1: MINI SUBS, STINGRAYS & 5 DRILL RIGS');
+  }
+
+  const keys = {};
+  window.addEventListener('keydown', e => {
+    const k = e.key.toLowerCase();
+    keys[k] = true;
+    if (k === 'q') summonAssistSub();
+    if (k === 'f') launchDecoyFlare();
+  });
+  window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+
+  function setTargetFromPointer(clientX, clientY) {
+    if (!state.running) return;
+    sub.targetX = Math.max(55, Math.min(W * 0.65, clientX));
+    sub.targetY = Math.max(64, Math.min(H - 68, clientY));
+  }
+  canvas.addEventListener('pointerdown', e => setTargetFromPointer(e.clientX, e.clientY));
+  canvas.addEventListener('pointermove', e => {
+    if (e.buttons > 0 || e.pointerType === 'mouse') setTargetFromPointer(e.clientX, e.clientY);
+  });
+
+  btnAssist.addEventListener('click', () => summonAssistSub());
+  btnFlare.addEventListener('click', () => launchDecoyFlare());
+  btnTorpedo.addEventListener('click', () => {
+    state.autoFire = !state.autoFire;
+    btnTorpedo.textContent = state.autoFire ? 'TORPEDO: AUTO' : 'TORPEDO: MANUAL';
+  });
+  ovBtn.addEventListener('click', () => {
+    overlay.style.display = 'none';
+    resetMission();
+  });
+
+  function summonAssistSub() {
+    if (!state.running || state.assistActive || state.assistCooldown > 0) return;
+    state.assistActive = true;
+    state.assistTimer = 14.0;
+    state.assistCooldown = 22.0;
+    showBanner('AI ASSIST SUB DEPLOYED INTO TRENCH!');
+  }
+
+  function launchDecoyFlare() {
+    if (!state.running || state.flares <= 0) return;
+    state.flares -= 1;
+    state.decoys.push({
+      x: sub.x + 36,
+      y: sub.y + 8,
+      vx: 110,
+      vy: 45,
+      life: 4.5,
+      r: 95
+    });
+    addPopup(sub.x + 20, sub.y - 24, 'SONAR DECOY FLARE!', '#fde047');
+  }
+
+  function spawnBigSubmarineBoss() {
+    state.bossSpawned = true;
+    state.enemies = [];
+    bossHud.style.display = 'flex';
+    bossTitle.textContent = 'SYNDICATE APEX SUBMARINE — DREAD HARMONIC / CHRONO-LOCK';
+    state.boss = {
+      sprite: sprites.dreadSub,
+      x: W + 130,
+      targetX: W - Math.min(165, W * 0.24),
+      y: H * 0.42,
+      vy: 78,
+      w: 176,
+      h: 94,
+      hp: 960,
+      maxHp: 960,
+      fireCd: 1.2,
+      phaseSwapped: false
+    };
+    showBanner('WARNING: BIG SYNDICATE SUBMARINE INBOUND!');
+  }
+
+  let lastTime = performance.now();
+  let spawnAcc = 0;
+
+  function update(dt) {
+    if (!state.running) return;
+    spawnAcc += dt;
+    state.waveTimer += dt;
+
+    if (state.assistActive) {
+      state.assistTimer -= dt;
+      if (state.assistTimer <= 0) state.assistActive = false;
+    }
+    if (state.assistCooldown > 0) state.assistCooldown = Math.max(0, state.assistCooldown - dt);
+    if (state.shakeTimer > 0) state.shakeTimer = Math.max(0, state.shakeTimer - dt);
+    if (sub.invuln > 0) sub.invuln -= dt;
+
+    const spd = 290;
+    if (keys['arrowleft'] || keys['a']) sub.targetX -= spd * dt;
+    if (keys['arrowright'] || keys['d']) sub.targetX += spd * dt;
+    if (keys['arrowup'] || keys['w']) sub.targetY -= spd * dt;
+    if (keys['arrowdown'] || keys['s']) sub.targetY += spd * dt;
+
+    sub.targetX = Math.max(55, Math.min(W * 0.65, sub.targetX));
+    sub.targetY = Math.max(64, Math.min(H - 68, sub.targetY));
+    sub.x += (sub.targetX - sub.x) * Math.min(1, dt * 10);
+    sub.y += (sub.targetY - sub.y) * Math.min(1, dt * 10);
+
+    const depthRatio = Math.max(0, Math.min(1, (sub.y - 64) / Math.max(80, H - 132)));
+    state.targetDepthM = 220 + depthRatio * 830;
+    state.depthM += (state.targetDepthM - state.depthM) * Math.min(1, dt * 4);
+
+    if (state.depthM > SAFE_DEPTH_M) {
+      const overRatio = (state.depthM - SAFE_DEPTH_M) / 430;
+      state.shakeTimer = Math.max(state.shakeTimer, 0.12);
+      state.shakeMag = Math.max(state.shakeMag, 2 + overRatio * 4.5);
+      if (Math.random() < dt * 0.85) sub.hp = Math.max(10, sub.hp - 2);
+    }
+
+    for (const b of state.bubbles) {
+      b.y -= b.vy * dt;
+      if (b.y < 0) { b.y = H; b.x = Math.random() * W; }
+    }
+
+    if (!state.bossSpawned && spawnAcc >= 1.15) {
+      spawnAcc = 0;
+      if (state.enemies.length < 5) spawnMiniSubOrStingrayBuildup();
+
+      const aliveRigs = state.rigs.filter(r => !r.destroyed);
+      if (aliveRigs.length > 0) {
+        const srcRig = aliveRigs[Math.floor(Math.random() * aliveRigs.length)];
+        const intactCities = state.cities.filter(c => c.intact);
+        const goal = (intactCities.length > 0 && Math.random() < 0.5)
+          ? intactCities[Math.floor(Math.random() * intactCities.length)]
+          : sub;
+        const ang = Math.atan2(goal.y - srcRig.y, goal.x - srcRig.x);
+        state.enemyTorpedoes.push({
+          x: srcRig.x, y: srcRig.y - 12,
+          vx: Math.cos(ang) * 205, vy: Math.sin(ang) * 205, dmg: 7
+        });
+      }
+    }
+
+    if (!state.bossSpawned && (state.rigsShutDown >= TOTAL_RIGS || state.waveTimer >= 28)) {
+      spawnBigSubmarineBoss();
+    }
+
+    sub.fireCd -= dt;
+    if (state.autoFire && sub.fireCd <= 0) {
+      sub.fireCd = 0.25;
+      let aimTarget = state.boss;
+      if (!aimTarget && state.enemies.length > 0) aimTarget = state.enemies[0];
+      if (!aimTarget && sub.y > H * 0.48) {
+        aimTarget = state.rigs.find(r => !r.destroyed && r.x > sub.x);
+      }
+      let vy = 0;
+      if (aimTarget) {
+        vy = ((aimTarget.y - sub.y) / Math.max(120, aimTarget.x - sub.x)) * 520;
+      }
+      state.torpedoes.push({ x: sub.x + 44, y: sub.y + 4, vx: 540, vy, dmg: 26, color: '#38bdf8' });
+
+      if (state.assistActive) {
+        const ax = Math.max(44, sub.x - 46);
+        const ay = Math.min(H - 76, sub.y + 34);
+        state.torpedoes.push({ x: ax + 34, y: ay + 2, vx: 520, vy: vy * 0.9, dmg: 20, color: '#fde047' });
+      }
+    }
+
+    for (let i = state.torpedoes.length - 1; i >= 0; i--) {
+      const t = state.torpedoes[i];
+      t.x += t.vx * dt;
+      t.y += t.vy * dt;
+      if (t.x > W + 30 || t.y < -30 || t.y > H + 30) {
+        state.torpedoes.splice(i, 1);
+        continue;
+      }
+      let hit = false;
+
+      for (let j = state.enemies.length - 1; j >= 0; j--) {
+        const en = state.enemies[j];
+        if (Math.abs(t.x - en.x) < en.w * 0.48 && Math.abs(t.y - en.y) < en.h * 0.48) {
+          en.hp -= t.dmg;
+          hit = true;
+          spawnParticles(t.x, t.y, '#c084fc', 6);
+          if (en.hp <= 0) {
+            state.score += en.pts;
+            spawnParticles(en.x, en.y, '#fde047', 14);
+            addPopup(en.x, en.y - 16, `+${en.pts}`, '#fde047');
+            state.enemies.splice(j, 1);
+          }
+          break;
+        }
+      }
+      if (hit) { state.torpedoes.splice(i, 1); continue; }
+
+      for (const rig of state.rigs) {
+        if (!rig.destroyed && Math.abs(t.x - rig.x) < 28 && Math.abs(t.y - rig.y) < 28) {
+          rig.hp -= t.dmg;
+          hit = true;
+          spawnParticles(t.x, t.y, '#fbbf24', 6);
+          if (rig.hp <= 0) {
+            rig.destroyed = true;
+            state.rigsShutDown += 1;
+            state.score += 350;
+            state.shakeTimer = 0.28;
+            state.shakeMag = 5;
+            spawnParticles(rig.x, rig.y, '#4ade80', 18);
+            addPopup(rig.x, rig.y - 22, `RIG #${rig.id} SHUT DOWN +350!`, '#4ade80');
+          }
+          break;
+        }
+      }
+      if (hit) { state.torpedoes.splice(i, 1); continue; }
+
+      if (state.boss && Math.abs(t.x - state.boss.x) < state.boss.w * 0.45 && Math.abs(t.y - state.boss.y) < state.boss.h * 0.45) {
+        state.boss.hp -= t.dmg;
+        hit = true;
+        spawnParticles(t.x, t.y, '#38bdf8', 6);
+        if (!state.boss.phaseSwapped && state.boss.hp <= state.boss.maxHp * 0.5) {
+          state.boss.phaseSwapped = true;
+          state.boss.sprite = sprites.chronoSub;
+          addPopup(state.boss.x, state.boss.y - 46, 'CHRONO-LOCK OVERDRIVE!', '#c084fc');
+        }
+        if (state.boss.hp <= 0) {
+          state.score += 1500;
+          spawnParticles(state.boss.x, state.boss.y, '#fde047', 30);
+          finishTrenchVictory();
+          return;
+        }
+      }
+      if (hit) state.torpedoes.splice(i, 1);
+    }
+
+    for (let j = state.enemies.length - 1; j >= 0; j--) {
+      const en = state.enemies[j];
+      en.wavePhase += dt * (en.kind === 'stingray_sub' ? 3.4 : 2.2);
+      en.x += en.vx * dt;
+      en.y += Math.sin(en.wavePhase) * (en.kind === 'stingray_sub' ? 95 : 45) * dt;
+      en.fireCd -= dt;
+      if (en.fireCd <= 0) {
+        en.fireCd = 1.75;
+        const ang = Math.atan2(sub.y - en.y, sub.x - en.x);
+        state.enemyTorpedoes.push({
+          x: en.x - en.w * 0.4, y: en.y,
+          vx: Math.cos(ang) * 240, vy: Math.sin(ang) * 240, dmg: 7
+        });
+      }
+      if (en.x < -70) state.enemies.splice(j, 1);
+    }
+
+    if (state.boss) {
+      state.boss.x += (state.boss.targetX - state.boss.x) * Math.min(1, dt * 2.5);
+      state.boss.y += state.boss.vy * dt;
+      if (state.boss.y < 88 || state.boss.y > H - 108) state.boss.vy *= -1;
+      state.boss.fireCd -= dt;
+      if (state.boss.fireCd <= 0) {
+        state.boss.fireCd = 1.2;
+        const ang = Math.atan2(sub.y - state.boss.y, sub.x - state.boss.x);
+        state.enemyTorpedoes.push({
+          x: state.boss.x - 64, y: state.boss.y,
+          vx: Math.cos(ang) * 265, vy: Math.sin(ang) * 265, dmg: 10
+        });
+      }
+    }
+
+    for (let d = state.decoys.length - 1; d >= 0; d--) {
+      const dec = state.decoys[d];
+      dec.x += dec.vx * dt; dec.y += dec.vy * dt; dec.life -= dt;
+      for (const et of state.enemyTorpedoes) {
+        if (Math.hypot(dec.x - et.x, dec.y - et.y) < dec.r) {
+          const pullAng = Math.atan2(dec.y - et.y, dec.x - et.x);
+          et.vx += Math.cos(pullAng) * 420 * dt;
+          et.vy += Math.sin(pullAng) * 420 * dt;
+        }
+      }
+      if (dec.life <= 0) state.decoys.splice(d, 1);
+    }
+
+    for (let i = state.enemyTorpedoes.length - 1; i >= 0; i--) {
+      const et = state.enemyTorpedoes[i];
+      et.x += et.vx * dt;
+      et.y += et.vy * dt;
+
+      let lured = false;
+      for (const dec of state.decoys) {
+        if (Math.hypot(et.x - dec.x, et.y - dec.y) < 16) {
+          spawnParticles(et.x, et.y, '#fde047', 8);
+          addPopup(et.x, et.y - 10, 'DECOY LOCK!', '#fde047');
+          lured = true;
+          break;
+        }
+      }
+      if (lured) { state.enemyTorpedoes.splice(i, 1); continue; }
+
+      let cityHit = false;
+      for (const c of state.cities) {
+        if (c.intact && Math.hypot(et.x - c.x, et.y - c.y) < 28) {
+          c.hp = Math.max(0, c.hp - 12);
+          cityHit = true;
+          spawnParticles(et.x, et.y, '#38bdf8', 7);
+          if (c.hp <= 0) {
+            c.intact = false;
+            addPopup(c.x, c.y - 24, `${c.name} OFFLINE!`, '#fb7185');
+          }
+          break;
+        }
+      }
+      if (cityHit) { state.enemyTorpedoes.splice(i, 1); continue; }
+
+      if (Math.hypot(et.x - sub.x, et.y - sub.y) < 26) {
+        if (sub.invuln <= 0) {
+          sub.hp = Math.max(0, sub.hp - et.dmg);
+          sub.invuln = 0.65;
+          state.shakeTimer = 0.25;
+          state.shakeMag = 4.5;
+          spawnParticles(et.x, et.y, '#fb7185', 10);
+          addPopup(sub.x, sub.y - 22, `-${et.dmg} HULL`, '#fb7185');
+          if (sub.hp <= 0) {
+            state.running = false;
+            ovTitle.textContent = 'Submersible Hull Breached';
+            ovDesc.textContent = `Depth reached: ${Math.round(state.depthM)}m | Drill Rigs Shut Down: ${state.rigsShutDown}/${TOTAL_RIGS} | Score: ${state.score.toLocaleString()}.`;
+            ovBtn.textContent = 'DIVE AGAIN';
+            overlay.style.display = 'flex';
+            return;
+          }
+        }
+        state.enemyTorpedoes.splice(i, 1);
+        continue;
+      }
+
+      if (et.x < -30 || et.x > W + 30 || et.y < -30 || et.y > H + 30) {
+        state.enemyTorpedoes.splice(i, 1);
+      }
+    }
+
+    for (let i = state.particles.length - 1; i >= 0; i--) {
+      const p = state.particles[i];
+      p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt;
+      if (p.life <= 0) state.particles.splice(i, 1);
+    }
+    for (let i = state.popups.length - 1; i >= 0; i--) {
+      const pop = state.popups[i];
+      pop.y -= 28 * dt; pop.life -= dt;
+      if (pop.life <= 0) state.popups.splice(i, 1);
+    }
+
+    const z = getZoneInfo(state.depthM);
+    hudZone.textContent = z.name;
+    hudHp.textContent = `${Math.round(sub.hp)}%`;
+    const intactCount = state.cities.filter(c => c.intact).length;
+    hudCities.textContent = `${intactCount}/${state.cities.length}`;
+    hudRigs.textContent = `${state.rigsShutDown}/${TOTAL_RIGS}`;
+    hudScore.textContent = state.score.toLocaleString();
+    hudFlares.textContent = state.flares;
+    hudAssist.textContent = state.assistActive ? `${Math.ceil(state.assistTimer)}s` : (state.assistCooldown > 0 ? `CD ${Math.ceil(state.assistCooldown)}s` : 'READY');
+    btnAssist.disabled = state.assistActive || state.assistCooldown > 0;
+    btnFlare.disabled = state.flares <= 0;
+
+    if (state.boss) {
+      bossBarFill.style.width = `${Math.max(0, (state.boss.hp / state.boss.maxHp) * 100)}%`;
+    }
+  }
+
+  function finishTrenchVictory() {
+    state.running = false;
+    const intactCount = state.cities.filter(c => c.intact).length;
+    const rewardPts = state.score + intactCount * 250;
+    try {
+      if (window.RFLBridge && typeof window.RFLBridge.addPoints === 'function') {
+        window.RFLBridge.addPoints(rewardPts);
+      } else {
+        const raw = localStorage.getItem('rhodes_legacy_wallet');
+        if (raw) {
+          const w = JSON.parse(raw);
+          w.hubPoints = (w.hubPoints || 0) + rewardPts;
+          w.legacyScore = (w.legacyScore || 0) + rewardPts;
+          localStorage.setItem('rhodes_legacy_wallet', JSON.stringify(w));
+        }
+      }
+    } catch (e) {}
+
+    ovTitle.textContent = 'Wakan Trench Secured!';
+    ovDesc.innerHTML = `All <strong>5 Drill Rigs</strong> and the <strong>Syndicate Apex Submarine</strong> were defeated with <strong>${intactCount}/3 Electric Cities</strong> online! Earned <strong>+${rewardPts.toLocaleString()} Hub Points</strong>.`;
+    ovBtn.textContent = 'DIVE AGAIN';
+    overlay.style.display = 'flex';
+  }
+
+  function drawSprite(sprObj, x, y, w, h, fallbackColor = '#38bdf8') {
+    ctx.save();
+    ctx.translate(x, y);
+    if (sprObj && sprObj.ready) {
+      ctx.drawImage(sprObj.img, -w * 0.5, -h * 0.5, w, h);
+    } else {
+      ctx.fillStyle = fallbackColor;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, w * 0.45, h * 0.35, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function render() {
+    const z = getZoneInfo(state.depthM);
+    ctx.save();
+    ctx.clearRect(0, 0, W, H);
+
+    if (state.shakeTimer > 0) {
+      ctx.translate((Math.random() * 2 - 1) * state.shakeMag, (Math.random() * 2 - 1) * state.shakeMag);
+    }
+
+    const bg = ctx.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, z.topColor);
+    bg.addColorStop(1, z.botColor);
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+
+    for (const b of state.bubbles) {
+      ctx.fillStyle = `rgba(125, 211, 252, ${b.alpha})`;
+      ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill();
+    }
+
+    for (const c of state.cities) {
+      c.pulse += 0.06;
+      ctx.save();
+      ctx.translate(c.x, c.y);
+      if (sprites.citySheet.ready) {
+        const cw = sprites.citySheet.img.width / 3;
+        const ch = sprites.citySheet.img.height / 2;
+        ctx.drawImage(sprites.citySheet.img, c.cellCol * cw, c.cellRow * ch, cw, ch, -c.w * 0.5, -c.h * 0.5, c.w, c.h);
+      } else {
+        ctx.fillStyle = c.intact ? 'rgba(56, 189, 248, 0.25)' : 'rgba(100, 116, 139, 0.25)';
+        ctx.strokeStyle = c.intact ? '#38bdf8' : '#fb7185';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(0, 0, 20, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+      }
+      ctx.font = 'bold 8px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = c.intact ? '#bae6fd' : '#fda4af';
+      ctx.fillText(c.name, 0, c.h * 0.5 + 10);
+      ctx.restore();
+    }
+
+    for (const rig of state.rigs) {
+      ctx.save();
+      ctx.translate(rig.x, rig.y);
+      if (rig.destroyed) {
+        ctx.fillStyle = '#334155';
+        ctx.fillRect(-14, -4, 28, 8);
+      } else if (sprites.trenchRigHelix.ready) {
+        ctx.drawImage(sprites.trenchRigHelix.img, -20, -18, 40, 36);
+      } else {
+        ctx.fillStyle = '#475569';
+        ctx.fillRect(-13, -10, 26, 14);
+        ctx.strokeStyle = '#fb923c';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(-13, -10, 26, 14);
+        ctx.fillStyle = '#fbbf24';
+        ctx.beginPath(); ctx.moveTo(-7, 4); ctx.lineTo(7, 4); ctx.lineTo(0, 15); ctx.closePath(); ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    for (const en of state.enemies) {
+      ctx.save();
+      ctx.translate(en.x, en.y);
+      if (en.kind === 'stingray_sub' && sprites.stingraySheet.ready) {
+        const sw = sprites.stingraySheet.img.width / 3;
+        const sh = sprites.stingraySheet.img.height / 2;
+        ctx.drawImage(sprites.stingraySheet.img, en.col * sw, en.row * sh, sw, sh, -en.w * 0.5, -en.h * 0.5, en.w, en.h);
+      } else if (en.kind === 'mini_sub' && sprites.miniSubSheet.ready) {
+        const mw = sprites.miniSubSheet.img.width / 3;
+        const mh = sprites.miniSubSheet.img.height / 2;
+        ctx.drawImage(sprites.miniSubSheet.img, en.col * mw, en.row * mh, mw, mh, -en.w * 0.5, -en.h * 0.5, en.w, en.h);
+      } else {
+        ctx.fillStyle = en.kind === 'stingray_sub' ? '#a855f7' : '#fb923c';
+        ctx.beginPath(); ctx.ellipse(0, 0, en.w * 0.45, en.h * 0.35, 0, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    for (const dec of state.decoys) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(253, 224, 71, 0.45)';
+      ctx.setLineDash([5, 5]);
+      ctx.beginPath(); ctx.arc(dec.x, dec.y, dec.r, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath(); ctx.arc(dec.x, dec.y, 6, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+
+    if (state.assistActive) {
+      drawSprite(sprites.assistSub, Math.max(44, sub.x - 46), Math.min(H - 76, sub.y + 34), 68, 34, '#fde047');
+    }
+
+    if (sub.invuln <= 0 || Math.floor(sub.invuln * 16) % 2 === 0) {
+      drawSprite(sprites.playerSub, sub.x, sub.y, sub.w, sub.h, '#38bdf8');
+    }
+    if (state.depthM >= 480) {
+      ctx.save();
+      const sonarGrad = ctx.createLinearGradient(sub.x + 42, sub.y, sub.x + 250, sub.y);
+      sonarGrad.addColorStop(0, 'rgba(56, 189, 248, 0.34)');
+      sonarGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+      ctx.fillStyle = sonarGrad;
+      ctx.beginPath();
+      ctx.moveTo(sub.x + 42, sub.y);
+      ctx.lineTo(sub.x + 250, sub.y - 78);
+      ctx.lineTo(sub.x + 250, sub.y + 78);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    if (state.boss) {
+      drawSprite(state.boss.sprite, state.boss.x, state.boss.y, state.boss.w, state.boss.h, '#fb7185');
+    }
+
+    for (const t of state.torpedoes) {
+      ctx.fillStyle = t.color;
+      ctx.fillRect(t.x - 7, t.y - 2.5, 14, 5);
+    }
+    for (const et of state.enemyTorpedoes) {
+      ctx.fillStyle = '#fb7185';
+      ctx.beginPath(); ctx.arc(et.x, et.y, 5, 0, Math.PI * 2); ctx.fill();
+    }
+
+    for (const p of state.particles) {
+      ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+      ctx.fillStyle = p.color;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    ctx.font = 'bold 11.5px sans-serif';
+    ctx.textAlign = 'center';
+    for (const pop of state.popups) {
+      ctx.globalAlpha = Math.max(0, pop.life / pop.maxLife);
+      ctx.fillStyle = pop.color;
+      ctx.fillText(pop.text, pop.x, pop.y);
+    }
+    ctx.globalAlpha = 1;
+    ctx.restore();
+  }
+
+  function loop(now) {
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+    update(dt);
+    render();
+    requestAnimationFrame(loop);
+  }
+
+  initBubbles();
+  layoutCitiesAndRigs();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
