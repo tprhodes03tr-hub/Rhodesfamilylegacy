@@ -1,14 +1,14 @@
 /**
- * rfl-vanguard-campaigns.js (v3.33 - Globe-First Guard, Detroit Progression,
+ * rfl-vanguard-campaigns.js (v3.34 - Globe-First Guard, Detroit Progression,
  * Shootable Helicopters & Lock-On, Grounded Post-Tank Ironclad, Zokito Detonation,
- * Car -> Cycle -> Semi Progression & Nanobot Repair)
+ * Car -> Cycle -> Semi/Rig Progression, Nanobot Repair & New Uploaded Sprite Sheets)
  */
 (function () {
   'use strict';
 
-  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '3.33') return;
+  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '3.34') return;
   window.RFLCampaignsLoaded = true;
-  window.RFLCampaignsVersion = '3.33';
+  window.RFLCampaignsVersion = '3.34';
 
   const REPO_PAGES_BASE = 'https://tprhodes03tr-hub.github.io/Rhodesfamilylegacy/';
   const STANDALONE_SPACEFLEET_URL = 'spacefleet.html';
@@ -31,40 +31,44 @@
     pursuitCar: 'Screenshot_20261210_125859_Chrome.png',
     pursuitTruck: 'Screenshot_20261209_224635_Chrome.png',
     arboralTank: '1796936787369.png',
-    warHemiSlot: '1796960817572.png'
+    warHemiSlot: '1796960817572.png',
+    tacticalVehicleSheet: '1797278648893.png'
   };
 
   const UPLOADED_WAKAN_FILES = {
     chronolockSub: 'Screenshot_20261209_145128_Google(2)(1).png',
     dreadHarmonicSub: 'dread-harmonic-sub.png',
+    gnawbiteSub: 'gnawbite-sub.png',
     trenchRigHelix: 'symbiote-trench-rig-helix.png',
     miniSubSheet: '1797215592033.png',
     stingraySheet: '1797215607468.png',
     citySheet: '1797215669351.png',
-    tier2SubSlot: 'wakan-sub-tier2-helix.png'
+    tier2SubSlot: 'wakan-sub-tier2-helix.png',
+    tacticalSubSheet: '1797278632742.png'
   };
 
   const UPLOADED_FLEET_FILES = {
     chronolockShip: 'chronolock-ship-down.png',
     dreadHarmonicShip: 'Screenshot_20261209_145148_Google(2)(1).png',
-    tier2ShipSlot: 'vanguard-starship-tier2-helix.png'
+    tier2ShipSlot: 'vanguard-starship-tier2-helix.png',
+    tacticalFleetSheet: '1797278625478.png'
   };
 
   const CRAFT_CATALOG = {
     detroit: [
-      { tier: 0, id: 'car', label: '313 HELIX CAR', cost: 0, spriteKey: 'marcusCarHelix', w: 78, h: 112, dmgMult: 1.15, speedMult: 1.05, ramArmor: false, desc: 'Woodward Interceptor' },
-      { tier: 1, id: 'cycle', label: 'T1: VOLT CYCLE', cost: 3000, spriteKey: 'marcusCycleHelix', w: 68, h: 98, dmgMult: 1.38, speedMult: 1.38, ramArmor: false, desc: 'High-Speed Lane Striker' },
-      { tier: 2, id: 'semi', label: 'T2: VANGUARD SEMI', cost: 6500, spriteKey: 'marcusHemiHelix', w: 88, h: 124, dmgMult: 1.82, speedMult: 1.16, ramArmor: true, desc: 'Heavy Semi-Rig Juggernaut' }
+      { tier: 0, id: 'car', label: '313 HELIX CAR', cost: 0, spriteKey: 'marcusCarHelix', sheetRow: 0, sheetCol: 0, w: 78, h: 112, dmgMult: 1.15, speedMult: 1.05, ramArmor: false, desc: 'Woodward Interceptor' },
+      { tier: 1, id: 'cycle', label: 'T1: VOLT CYCLE', cost: 3000, spriteKey: 'marcusCycleHelix', sheetRow: 1, sheetCol: 0, w: 70, h: 100, dmgMult: 1.38, speedMult: 1.38, ramArmor: false, desc: 'High-Speed Lane Striker & Buggy' },
+      { tier: 2, id: 'semi', label: 'T2: VANGUARD SEMI', cost: 6500, spriteKey: 'marcusHemiHelix', sheetRow: 2, sheetCol: 0, w: 88, h: 124, dmgMult: 1.82, speedMult: 1.16, ramArmor: true, desc: 'Heavy Semi-Rig Juggernaut' }
     ],
     wakan: [
-      { tier: 0, id: 'sub_base', label: 'WAKAN SUB', cost: 0, spriteKey: 'wakanSub', w: 92, h: 46, dmgMult: 1.15, pressureResist: 1.0, maxFlares: 3, desc: 'Vanguard Trench Sub' },
-      { tier: 1, id: 'sub_t1', label: 'T1: RECON HULL', cost: 3000, spriteKey: 'wakanSub', w: 96, h: 48, dmgMult: 1.4, pressureResist: 0.65, maxFlares: 5, desc: 'Reinforced Pressure Hull' },
-      { tier: 2, id: 'sub_t2', label: 'T2: ABYSSAL FLAGSUB', cost: 6500, spriteKey: 'wakanSubTier2', w: 100, h: 50, dmgMult: 1.85, pressureResist: 0.40, maxFlares: 6, desc: 'Heavy Trench Flagsub' }
+      { tier: 0, id: 'sub_base', label: 'WAKAN SUB T1', cost: 0, spriteKey: 'wakanSub', tierIdx: 0, w: 92, h: 46, dmgMult: 1.15, pressureResist: 1.0, maxFlares: 3, desc: 'Vanguard Trench Sub' },
+      { tier: 1, id: 'sub_t1', label: 'T2: TORPEDO HULL', cost: 3000, spriteKey: 'wakanSub', tierIdx: 1, w: 98, h: 50, dmgMult: 1.45, pressureResist: 0.65, maxFlares: 5, desc: 'Reinforced Torpedo & Sonar Sub' },
+      { tier: 2, id: 'sub_t2', label: 'T3: ABYSSAL FLAGSUB', cost: 6500, spriteKey: 'wakanSubTier2', tierIdx: 2, w: 104, h: 54, dmgMult: 1.9, pressureResist: 0.35, maxFlares: 6, desc: 'Heavy Brass Trench Flagsub' }
     ],
     fleet: [
-      { tier: 0, id: 'ship_base', label: 'VANGUARD SHIP', cost: 0, spriteKey: 'vanguardStarship', w: 64, h: 72, dmgMult: 1.15, bankSpeed: 28, desc: 'Starfleet Interceptor' },
-      { tier: 1, id: 'ship_t1', label: 'T1: TWIN STRIKER', cost: 3000, spriteKey: 'vanguardStarship', w: 68, h: 76, dmgMult: 1.45, bankSpeed: 35, desc: 'Twin-Cannon Refit' },
-      { tier: 2, id: 'ship_t2', label: 'T2: SOVEREIGN WING', cost: 6500, spriteKey: 'vanguardStarshipTier2', w: 72, h: 80, dmgMult: 1.85, bankSpeed: 40, desc: 'Trinity-Beam Flagship' }
+      { tier: 0, id: 'ship_base', label: 'STARFLEET T1', cost: 0, spriteKey: 'vanguardStarship', tierIdx: 0, w: 66, h: 74, dmgMult: 1.15, bankSpeed: 28, desc: 'Starfleet Interceptor' },
+      { tier: 1, id: 'ship_t1', label: 'T2: RAIL STRIKER', cost: 3000, spriteKey: 'vanguardStarship', tierIdx: 1, w: 74, h: 82, dmgMult: 1.5, bankSpeed: 35, desc: 'Twin Rail-Cannon Striker' },
+      { tier: 2, id: 'ship_t2', label: 'T3: SOVEREIGN FLAGSHIP', cost: 6500, spriteKey: 'vanguardStarshipTier2', tierIdx: 2, w: 82, h: 90, dmgMult: 1.95, bankSpeed: 40, desc: 'Heavy Rail-Cannon Flagship' }
     ]
   };
 
@@ -442,7 +446,6 @@
     return txt.indexOf('VANGUARD DOSSIER') !== -1 || txt.indexOf('LAUNCH SECTOR') !== -1;
   }
 
-  // Marrow Matrix / 3D Globe stays in control until a sector is explicitly chosen
   function isCommandDeckHubVisible() {
     if (state.userSelectedSector) return false;
     if (isCommandDeckPage()) return true;
@@ -469,14 +472,14 @@
       detUpg.maxTier = Math.max(detUpg.maxTier, 1);
       detUpg.activeTier = 1;
       saveProgress(state.campaignPoints, state.cycleUnlocked, state.craftUpgrades);
-      addPopup(state.currentCarX || 180, (state.currentCarY || 180) - 42, '🏍 VOLT CYCLE ENGAGED!', '#38bdf8');
+      addPopup(state.currentCarX || 180, (state.currentCarY || 180) - 42, '🏍 VOLT CYCLE & ASSAULT RIG ENGAGED!', '#38bdf8');
     }
     if (!state.vehicleStageAnnounced.semi && (lap >= 3 || state.enemyTank.defeated)) {
       state.vehicleStageAnnounced.semi = true;
       detUpg.maxTier = Math.max(detUpg.maxTier, 2);
       detUpg.activeTier = 2;
       saveProgress(state.campaignPoints, state.cycleUnlocked, state.craftUpgrades);
-      addPopup(state.currentCarX || 180, (state.currentCarY || 180) - 42, '🚛 VANGUARD SEMI RIG ENGAGED!', '#fde047');
+      addPopup(state.currentCarX || 180, (state.currentCarY || 180) - 42, '🚛 VANGUARD SEMI COMMAND RIG ENGAGED!', '#fde047');
     }
   }
 
@@ -546,6 +549,7 @@
     loadSprite('marcusCarHelix', 'marcus-prime-313-helix.png', UPLOADED_DETROIT_FILES.warHemiSlot);
     loadSprite('marcusCycleHelix', 'marcus-prime-313-cycle-helix.png', '25749.png');
     loadSprite('marcusHemiHelix', UPLOADED_DETROIT_FILES.warHemiSlot, 'marcus-prime-313-helix.png');
+    loadSprite('detroitTacticalSheet', UPLOADED_DETROIT_FILES.tacticalVehicleSheet, UPLOADED_DETROIT_FILES.warHemiSlot);
     loadSprite('zokitoAssist', 'zokito-star-interceptor-helix.png', '25776.jpg');
 
     loadSprite('ouroborosCar', UPLOADED_DETROIT_FILES.pursuitCar, 'ouroboros-car-rear.png');
@@ -554,8 +558,9 @@
 
     loadSprite('wakanSub', 'wakan-sub-side-helix.png', '25771.png');
     loadSprite('wakanSubTier2', UPLOADED_WAKAN_FILES.tier2SubSlot, 'wakan-sub-side-helix.png');
+    loadSprite('wakanTacticalSheet', UPLOADED_WAKAN_FILES.tacticalSubSheet, 'wakan-sub-side-helix.png');
     loadSprite('wakanChronolockSub', UPLOADED_WAKAN_FILES.chronolockSub, 'chronolock-ship-side.png');
-    loadSprite('wakanDreadSub', UPLOADED_WAKAN_FILES.dreadHarmonicSub, 'Screenshot_20261209_145128_Google(3)(1).png');
+    loadSprite('wakanDreadSub', UPLOADED_WAKAN_FILES.dreadHarmonicSub, 'gnawbite-sub.png');
     loadSprite('wakanRigHelix', UPLOADED_WAKAN_FILES.trenchRigHelix, 'wakan-sub-side-helix.png');
     loadSprite('wakanMiniSubs', UPLOADED_WAKAN_FILES.miniSubSheet, 'wakan-sub-side-helix.png');
     loadSprite('wakanStingrays', UPLOADED_WAKAN_FILES.stingraySheet, UPLOADED_WAKAN_FILES.dreadHarmonicSub);
@@ -563,6 +568,7 @@
 
     loadSprite('vanguardStarship', 'vanguard-starship-top-helix.png', '1796360523044.png');
     loadSprite('vanguardStarshipTier2', UPLOADED_FLEET_FILES.tier2ShipSlot, 'vanguard-starship-top-helix.png');
+    loadSprite('vanguardFleetSheet', UPLOADED_FLEET_FILES.tacticalFleetSheet, 'vanguard-starship-top-helix.png');
     loadSprite('chronolockShip', UPLOADED_FLEET_FILES.chronolockShip, 'Screenshot_20261209_145148_Google(3)(1).png');
     loadSprite('dreadHarmonicShip', UPLOADED_FLEET_FILES.dreadHarmonicShip, 'Screenshot_20261209_145148_Google(2)(1).png');
   }
@@ -602,7 +608,23 @@
     }
   }
 
-  function drawVehicleSprite(ctx, x, y, w, h, spr, fallbackKind) {
+  // Draws either a standalone sprite or a sliced tier/variant frame from the new sprite sheets
+  function drawVehicleSprite(ctx, x, y, w, h, spr, fallbackKind, sheetSpec) {
+    if (sheetSpec && isSpriteReady(sheetSpec.sheet)) {
+      const cols = sheetSpec.cols || 3;
+      const rows = sheetSpec.rows || 1;
+      const c = Math.max(0, Math.min(cols - 1, sheetSpec.col || 0));
+      const r = Math.max(0, Math.min(rows - 1, sheetSpec.row || 0));
+      const sw = sheetSpec.sheet.naturalWidth / cols;
+      const sh = sheetSpec.sheet.naturalHeight / rows;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(sheetSpec.sheet, c * sw, r * sh, sw, sh, -w * 0.5, -h * 0.5, w, h);
+      ctx.restore();
+      return true;
+    }
+
     if (isSpriteReady(spr)) {
       ctx.save();
       ctx.translate(x, y);
@@ -611,6 +633,7 @@
       ctx.restore();
       return true;
     }
+
     ctx.save();
     ctx.translate(x, y);
     ctx.fillStyle = fallbackKind === 'tank' ? '#14532d' : '#1e293b';
@@ -624,7 +647,6 @@
     return true;
   }
 
-  // Grounded Ironclad rendered with contact shadow, heavy footsteps, and road/arena stance
   function drawGroundedIronclad(ctx, iron, now) {
     if (!iron || !iron.active || iron.defeated || iron.x === null || iron.y === null) return;
     const stepBob = Math.abs(Math.sin(now * 0.008 + iron.stridePhase)) * 5;
@@ -633,13 +655,11 @@
     const drawY = iron.y - stepBob;
 
     ctx.save();
-    // Grounded contact shadow directly beneath Ironclad's feet on the pavement
     ctx.fillStyle = 'rgba(2, 6, 23, 0.72)';
     ctx.beginPath();
     ctx.ellipse(iron.x, iron.y + h * 0.44, w * 0.56, 13, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Heavy armor chassis grounded on road
     ctx.translate(iron.x, drawY);
     ctx.fillStyle = '#573b24';
     ctx.strokeStyle = '#f59e0b';
@@ -649,7 +669,6 @@
     ctx.fill();
     ctx.stroke();
 
-    // Shoulder pauldrons & core visor
     ctx.fillStyle = '#785232';
     ctx.fillRect(-w * 0.48, -h * 0.36, w * 0.22, h * 0.30);
     ctx.fillRect(w * 0.26, -h * 0.36, w * 0.22, h * 0.30);
@@ -657,7 +676,6 @@
     ctx.fillStyle = '#fef08a';
     ctx.fillRect(-w * 0.16, -h * 0.24, w * 0.32, 6);
 
-    // Heavy grounded legs
     const legShift = Math.sin(now * 0.008 + iron.stridePhase) * 6;
     ctx.fillStyle = '#3f2c1c';
     ctx.fillRect(-w * 0.26, h * 0.20 + legShift * 0.4, w * 0.20, h * 0.24);
@@ -704,7 +722,6 @@
 
       ctx.save();
       ctx.translate(h.x, h.y);
-      // Spinning rotor blur
       const rotorW = 22 + Math.abs(Math.sin(now * 0.035 + h.phase)) * 18;
       ctx.strokeStyle = '#67e8f9';
       ctx.lineWidth = 2;
@@ -713,7 +730,6 @@
       ctx.lineTo(rotorW, -14);
       ctx.stroke();
 
-      // Chopper fuselage & tail
       ctx.fillStyle = '#1e293b';
       ctx.strokeStyle = '#f43f5e';
       ctx.lineWidth = 2;
@@ -731,7 +747,6 @@
 
     state.lockedTarget = bestTarget;
 
-    // Draw clear lock-on reticle on targeted helicopter
     if (bestTarget) {
       ctx.save();
       ctx.translate(bestTarget.x, bestTarget.y);
@@ -1081,7 +1096,6 @@
     }
   }
 
-  // Zokito rescue: Marcus Prime car floats/recoils back with shockwave detonation against pursuers
   function deployZokitoLowHullRescue(now, px, py) {
     const ts = now || Date.now();
     if (ts < state.zokitoRescueCooldownUntil) return false;
@@ -1096,7 +1110,6 @@
     const rx = typeof px === 'number' ? px : (state.currentCarX || 180);
     const ry = typeof py === 'number' ? py : (state.currentCarY || 180);
 
-    // Detonate / blast pursuing cars and trucks around the rear/flanks
     if (state.enemyCar.x !== null && state.enemyCar.y !== null && Math.hypot(state.enemyCar.x - rx, state.enemyCar.y - ry) < 155) {
       state.enemyCar.hp = Math.max(0, state.enemyCar.hp - 65);
       state.enemyCar.vy += 8.5;
@@ -1414,7 +1427,6 @@
     if (state.domHooksAttached || typeof document === 'undefined') return;
     state.domHooksAttached = true;
 
-    // Ensure globe / command deck is first on Games.html load
     if (isCommandDeckPage() && !state.userSelectedSector) {
       hideWakanOverlaysOnGlobe();
     }
@@ -1554,6 +1566,12 @@
     const origin = resolveMainFleetOrigin(w, h, shipH);
     state.currentCarX = origin.x;
     state.currentCarY = origin.y;
+
+    const fleetSheetSpec = isSpriteReady(state.sprites.vanguardFleetSheet)
+      ? { sheet: state.sprites.vanguardFleetSheet, cols: 3, rows: 1, col: craft.tierIdx || 0, row: 0 }
+      : null;
+
+    drawVehicleSprite(ctx, origin.x, origin.y, craft.w, craft.h, state.sprites[craft.spriteKey] || state.sprites.vanguardStarship, 'ship', fleetSheetSpec);
 
     const beamStillActive = ts < state.trinityBeamUntil;
     if (!beamStillActive) {
@@ -1741,7 +1759,6 @@
     const anchorY = Math.min(height - 56, baseAnchorY + state.recoilOffsetY);
     state.currentCarY = anchorY;
 
-    // Expanding detonation ring when Zokito rescues / Marcus Prime car blasts back
     if (now < state.detonationWaveUntil) {
       state.detonationRadius += 8.5;
       ctx.save();
@@ -1759,7 +1776,6 @@
       deployZokitoLowHullRescue(now, state.currentCarX, state.currentCarY);
     }
 
-    // Shootable helicopters hovering above with lock-on reticle
     updateAndDrawHelicopters(ctx, width, height, state.currentCarX, state.currentCarY, now);
 
     if (now - state.lastDroidSpawnAt > 2100 && state.streetDroids.length < 3) {
@@ -1985,7 +2001,6 @@
       }
     }
 
-    // Stage A Boss: Twin-Cannon Tank
     const shouldSpawnTank = Boolean(
       o.tankBossActive ||
       lap >= CHAPTER1_TANK_BOSS_LAP ||
@@ -2012,7 +2027,6 @@
       }
     }
 
-    // Stage B Boss: Grounded Ironclad enters AFTER the Tank is defeated
     if (state.enemyTank.defeated && !state.ironclad.defeated) {
       if (!state.ironclad.announced) {
         state.ironclad.announced = true;
@@ -2036,7 +2050,6 @@
       }
     }
 
-    // Player 313 vehicle + nanobot aura + rear recoil hover
     ctx.save();
     ctx.fillStyle = roarActive ? 'rgba(250, 204, 21, 0.30)' : 'rgba(56, 189, 248, 0.18)';
     ctx.beginPath();
@@ -2056,7 +2069,11 @@
     ctx.fillRect(state.currentCarX - 13, state.currentCarY + craft.h * 0.44, 6.5, flameH);
     ctx.fillRect(state.currentCarX + 6.5, state.currentCarY + craft.h * 0.44, 6.5, flameH);
     ctx.restore();
-    drawVehicleSprite(ctx, state.currentCarX, state.currentCarY, craft.w, craft.h, state.sprites[craft.spriteKey] || state.sprites.marcusCarHelix, 'car');
+
+    const detSheetSpec = (craft.tier > 0 && isSpriteReady(state.sprites.detroitTacticalSheet))
+      ? { sheet: state.sprites.detroitTacticalSheet, cols: 7, rows: 3, col: craft.sheetCol || 0, row: craft.sheetRow || 0 }
+      : null;
+    drawVehicleSprite(ctx, state.currentCarX, state.currentCarY, craft.w, craft.h, state.sprites[craft.spriteKey] || state.sprites.marcusCarHelix, 'car', detSheetSpec);
 
     if (now - state.lastPlayerShotAt > 380) {
       state.lastPlayerShotAt = now;
@@ -2092,7 +2109,6 @@
       sh.life -= 1;
       let hitSomething = false;
 
-      // Check shootable helicopters first
       for (let hi = state.helicopters.length - 1; hi >= 0; hi--) {
         const hel = state.helicopters[hi];
         if (Math.hypot(sh.x - hel.x, sh.y - hel.y) < 32) {
@@ -2231,7 +2247,10 @@
       drawBossHealthBar(ctx, rig.x, rig.y - 16, 38, rig.hp, rig.maxHp, 'RIG #' + rig.id, '#f59e0b');
     }
 
-    drawVehicleSprite(ctx, subX, subY, subW, subH, state.sprites[craft.spriteKey] || state.sprites.wakanSub);
+    const wakanSheetSpec = isSpriteReady(state.sprites.wakanTacticalSheet)
+      ? { sheet: state.sprites.wakanTacticalSheet, cols: 3, rows: 1, col: craft.tierIdx || 0, row: 0 }
+      : null;
+    drawVehicleSprite(ctx, subX, subY, subW, subH, state.sprites[craft.spriteKey] || state.sprites.wakanSub, 'sub', wakanSheetSpec);
     if (now < state.assistUntil) {
       drawVehicleSprite(ctx, Math.max(36, subX - 42), Math.min(height - 96, subY + 26), subW * 0.72, subH * 0.72, state.sprites.wakanChronolockSub);
     }
@@ -2374,7 +2393,7 @@
   attachControlHooks();
 
   window.RFLCampaigns = {
-    version: '3.33',
+    version: '3.34',
     config: CONFIG,
     craftCatalog: CRAFT_CATALOG,
     state,
