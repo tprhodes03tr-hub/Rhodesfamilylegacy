@@ -1,25 +1,24 @@
 /**
- * rfl-detroit-313.js (v2.4.2 - Marcus Prime '313 Grid Module:
- * Full-Filling Tall Vertical Viewport with Synced Buffer Dimensions,
+ * rfl-detroit-313.js (v2.4.3 - Marcus Prime '313 Grid Module:
+ * Tall Full-Filling Portrait Viewport with Synced Buffer & Safe Right Bounds,
+ * Clean UI Layering Behind Modals/Breach Screens, Crisp High-Contrast Roadway,
  * Straight Woodward Runway -> Progressive S-Curves, Sunny -> Haze -> Rain Weather,
- * Exact Repo Sprite Filenames for Pursuit Car, Truck/Jeep & Twin-Cannon Tank,
- * Tank Boss First -> Grounded Post-Tank Ironclad, 1797278648893.png Tactical Sheet Support,
- * Distinct Car / Motorcycle / Semi Sounds, Dome Absorption, Micro-Shake & Deck Hooks)
+ * Tank Boss First -> Grounded Post-Tank Ironclad & Deck Hooks)
  */
 (function initMarcusPrime313Grid() {
   "use strict";
 
-  if (window.RFLDetroit313Loaded && window.RFLDetroit313Version === "2.4.2") return;
+  if (window.RFLDetroit313Loaded && window.RFLDetroit313Version === "2.4.3") return;
   window.RFLDetroit313Loaded = true;
-  window.RFLDetroit313Version = "2.4.2";
+  window.RFLDetroit313Version = "2.4.3";
 
-  const MODULE_VERSION = "2.4.2";
+  const MODULE_VERSION = "2.4.3";
   const REPO_PAGES_BASE = "https://tprhodes03tr-hub.github.io/Rhodesfamilylegacy/";
 
   const RIG_OPTIONS = [
-    { id: "car", label: "'313 Helix Car", shortLabel: "313 CAR", topMph: 265, turboMph: 305, handling: 0.38, sheetRow: 0 },
-    { id: "cycle", label: "'313 Motorcycle", shortLabel: "313 CYCLE", topMph: 275, turboMph: 315, handling: 0.45, sheetRow: 1 },
-    { id: "semi", label: "Heavy Semi Rig", shortLabel: "SEMI RIG", topMph: 235, turboMph: 280, handling: 0.30, sheetRow: 2 }
+    { id: "car", label: "'313 Helix Car", shortLabel: "313 CAR", topMph: 265, turboMph: 305, handling: 0.42, sheetRow: 0 },
+    { id: "cycle", label: "'313 Motorcycle", shortLabel: "313 CYCLE", topMph: 275, turboMph: 315, handling: 0.48, sheetRow: 1 },
+    { id: "semi", label: "Heavy Semi Rig", shortLabel: "SEMI RIG", topMph: 235, turboMph: 280, handling: 0.34, sheetRow: 2 }
   ];
 
   const GRID_CONFIG = {
@@ -27,23 +26,23 @@
     freewayStartLap: 2,
     woodwardLanes: 3,
     freewayLanes: 5,
-    carW: 58,
-    carH: 82,
-    truckW: 68,
-    truckH: 92,
-    tankW: 96,
-    tankH: 116,
-    semiBlockadeW: 80,
-    semiBlockadeH: 134,
-    outriderW: 46,
-    outriderH: 74,
-    empVanW: 64,
-    empVanH: 96,
-    heliW: 90,
-    heliH: 90,
-    ironcladW: 138,
-    ironcladH: 126,
-    cycleSize: 84,
+    carW: 60,
+    carH: 86,
+    truckW: 70,
+    truckH: 96,
+    tankW: 98,
+    tankH: 118,
+    semiBlockadeW: 82,
+    semiBlockadeH: 136,
+    outriderW: 48,
+    outriderH: 76,
+    empVanW: 66,
+    empVanH: 98,
+    heliW: 92,
+    heliH: 92,
+    ironcladW: 140,
+    ironcladH: 128,
+    cycleSize: 86,
     orbSpawnMs: 1350,
     hazardSpawnMs: 1350,
     heliSpawnMs: 8800,
@@ -513,21 +512,31 @@
 
   function expandDetroitArena(primaryCanvas) {
     if (!primaryCanvas) return;
+    if (document.body) document.body.style.overflowX = "hidden";
     const parent = primaryCanvas.parentElement;
     if (parent) {
+      const availW = parent.clientWidth || document.documentElement.clientWidth || window.innerWidth || 380;
       parent.style.width = "100%";
-      parent.style.maxWidth = "100%";
-      parent.style.paddingLeft = "2px";
-      parent.style.paddingRight = "2px";
+      parent.style.maxWidth = availW + "px";
+      parent.style.overflowX = "hidden";
+      parent.style.boxSizing = "border-box";
+      parent.style.paddingLeft = "0px";
+      parent.style.paddingRight = "0px";
     }
-    const desiredW = parent ? Math.max(340, Math.round(parent.clientWidth - 4)) : primaryCanvas.width;
+
+    const safeW = parent
+      ? Math.max(280, Math.min(availW, Math.round(parent.clientWidth)))
+      : Math.max(280, Math.round(window.innerWidth));
     const desiredH = Math.max(460, Math.min(640, Math.round(window.innerHeight * 0.64)));
 
-    if (Math.abs(primaryCanvas.width - desiredW) > 6) {
-      primaryCanvas.width = desiredW;
-      primaryCanvas.style.width = "100%";
+    if (Math.abs(primaryCanvas.width - safeW) > 2) {
+      primaryCanvas.width = safeW;
     }
-    if (Math.abs(primaryCanvas.height - desiredH) > 8) {
+    primaryCanvas.style.width = "100%";
+    primaryCanvas.style.maxWidth = "100%";
+    primaryCanvas.style.display = "block";
+
+    if (Math.abs(primaryCanvas.height - desiredH) > 4) {
       primaryCanvas.height = desiredH;
       primaryCanvas.style.height = desiredH + "px";
       if (parent) parent.style.minHeight = desiredH + "px";
@@ -549,7 +558,7 @@
       parent.appendChild(ov);
     }
     ov.style.cssText =
-      "position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:26;";
+      "position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:2;";
     if (ov.width !== primaryCanvas.width) ov.width = primaryCanvas.width;
     if (ov.height !== primaryCanvas.height) ov.height = primaryCanvas.height;
     gridState.overlayCanvas = ov;
@@ -1998,23 +2007,23 @@
     const weather = WEATHER_STAGES[gridState.weatherIdx] || WEATHER_STAGES[0];
     const roadTag = gridState.curveStrength > 0.25 ? "S-CURVE" : "STRAIGHT";
     ctx.globalAlpha = 1;
-    ctx.fillStyle = "rgba(9, 13, 22, 0.86)";
-    ctx.fillRect(8, 8, 198, 22);
+    ctx.fillStyle = "rgba(9, 13, 22, 0.88)";
+    ctx.fillRect(8, 8, Math.min(206, w - 128), 22);
     ctx.strokeStyle = isBraking ? "#ef4444" : (isTurbo ? "#fde047" : "#38bdf8");
     ctx.lineWidth = 1.2;
-    ctx.strokeRect(8, 8, 198, 22);
-    ctx.font = "900 9px system-ui, sans-serif";
+    ctx.strokeRect(8, 8, Math.min(206, w - 128), 22);
+    ctx.font = "900 8.5px system-ui, sans-serif";
     ctx.textAlign = "left";
     ctx.fillStyle = isBraking ? "#fca5a5" : (isTurbo ? "#fde047" : "#7dd3fc");
-    ctx.fillText(Math.round(gridState.speedMph) + " MPH • " + roadTag + " • " + weather.label, 14, 22);
+    ctx.fillText("DECK • " + Math.round(gridState.speedMph) + " MPH • " + roadTag + " • " + weather.label, 14, 22);
 
-    ctx.fillStyle = "rgba(9, 13, 22, 0.86)";
-    ctx.fillRect(w - 116, 8, 108, 22);
+    ctx.fillStyle = "rgba(9, 13, 22, 0.88)";
+    ctx.fillRect(w - 114, 8, 106, 22);
     ctx.strokeStyle = "#fde047";
-    ctx.strokeRect(w - 116, 8, 108, 22);
+    ctx.strokeRect(w - 114, 8, 106, 22);
     ctx.textAlign = "right";
     ctx.fillStyle = "#fde047";
-    ctx.fillText("RIDE: " + rigSpec.shortLabel + " ↻", w - 14, 22);
+    ctx.fillText("RIDE: " + rigSpec.shortLabel + " ↻", w - 12, 22);
 
     ctx.font = "900 10px system-ui, sans-serif";
     ctx.textAlign = "center";
@@ -2118,7 +2127,7 @@
           cycleRig();
           return;
         }
-        if (relY < 38 && relX < 198) {
+        if (relY < 38 && relX < 214) {
           gridState.brakeHeld = true;
           return;
         }
