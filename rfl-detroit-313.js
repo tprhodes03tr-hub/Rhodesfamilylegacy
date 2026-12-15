@@ -1,5 +1,6 @@
 /**
- * rfl-detroit-313.js (v2.4.3 - Marcus Prime '313 Grid Module:
+ * rfl-detroit-313.js (v2.4.4 - Marcus Prime '313 Grid Module:
+ * Clean Run Opening & Restart Pursuit Reset, Host Breach Sync,
  * Tall Full-Filling Portrait Viewport with Synced Buffer & Safe Right Bounds,
  * Clean UI Layering Behind Modals/Breach Screens, Crisp High-Contrast Roadway,
  * Straight Woodward Runway -> Progressive S-Curves, Sunny -> Haze -> Rain Weather,
@@ -8,11 +9,11 @@
 (function initMarcusPrime313Grid() {
   "use strict";
 
-  if (window.RFLDetroit313Loaded && window.RFLDetroit313Version === "2.4.3") return;
+  if (window.RFLDetroit313Loaded && window.RFLDetroit313Version === "2.4.4") return;
   window.RFLDetroit313Loaded = true;
-  window.RFLDetroit313Version = "2.4.3";
+  window.RFLDetroit313Version = "2.4.4";
 
-  const MODULE_VERSION = "2.4.3";
+  const MODULE_VERSION = "2.4.4";
   const REPO_PAGES_BASE = "https://tprhodes03tr-hub.github.io/Rhodesfamilylegacy/";
 
   const RIG_OPTIONS = [
@@ -131,6 +132,71 @@
     rafId: null,
     lastTickTs: 0
   };
+
+  function resetGridRunState(now) {
+    const ts = now || Date.now();
+    gridState.miles = 0;
+    gridState.lastMileTickAt = ts;
+    gridState.currentLane = 1;
+    gridState.smoothCarX = null;
+    gridState.roadScrollPx = 0;
+    gridState.curvePhase = 0;
+    gridState.curveStrength = 0;
+    gridState.curveAnnounced = false;
+    gridState.weatherIdx = 0;
+    gridState.rainDrops = [];
+    gridState.shakeUntil = 0;
+    gridState.shakeMag = 0;
+    gridState.domeRippleUntil = 0;
+    gridState.speedMph = 175;
+    gridState.gasHeld = false;
+    gridState.brakeHeld = false;
+    gridState.leftHeld = false;
+    gridState.rightHeld = false;
+    gridState.turboHeld = false;
+    gridState.turboUntil = 0;
+    gridState.domeUntil = ts + 2200;
+    gridState.domeCharge = 0;
+    gridState.electricBeams = [];
+    gridState.streetKills = 0;
+    gridState.tankActive = false;
+    gridState.tankDefeated = false;
+    gridState.tank = null;
+    gridState.bossActive = false;
+    gridState.boss = null;
+    gridState.rescueBeam = null;
+    gridState.lastOrbSpawnAt = ts - GRID_CONFIG.orbSpawnMs;
+    gridState.lastHazardSpawnAt = ts - 600;
+    gridState.lastHeliSpawnAt = ts;
+    gridState.orbs = [];
+    gridState.cars = [];
+    gridState.trucks = [];
+    gridState.syndicateUnits = [];
+    gridState.helicopters = [];
+    gridState.empZones = [];
+    gridState.projectiles = [];
+    gridState.enemyShots = [];
+    gridState.sparks = [];
+    gridState.popups = [];
+
+    const targets = [window.gameState, window.state, window.nexusState, window.RFLState, window.game];
+    for (let i = 0; i < targets.length; i++) {
+      const obj = targets[i];
+      if (!obj || typeof obj !== "object") continue;
+      if (typeof obj.hull === "number") obj.hull = obj.maxHull || 100;
+      if (typeof obj.playerHull === "number") obj.playerHull = obj.maxHull || 100;
+      if (typeof obj.destroyed === "boolean") obj.destroyed = false;
+      if (typeof obj.gameOver === "boolean") obj.gameOver = false;
+      if (typeof obj.breached === "boolean") obj.breached = false;
+      if (obj.player && typeof obj.player.hull === "number") obj.player.hull = obj.player.maxHull || 100;
+    }
+
+    const c = findPrimaryCanvas();
+    const px = ((c && c.width) || 380) * 0.5;
+    const py = ((c && c.height) || 520) * 0.78;
+    addPopup(px, py - 34, "⚡ '313 GRID ONLINE — MARCUS PRIME", "#fde047");
+    announceRadio("Marcus Prime (313): 'Nanobots online—'313 Grid open and rolling on Woodward!'", true);
+  }
 
   function triggerMicroShake(durationMs, magnitude, now) {
     const ts = now || Date.now();
@@ -527,7 +593,9 @@
     const safeW = parent
       ? Math.max(280, Math.min(availW, Math.round(parent.clientWidth)))
       : Math.max(280, Math.round(window.innerWidth));
-    const desiredH = Math.max(460, Math.min(640, Math.round(window.innerHeight * 0.64)));
+    const hostH = primaryCanvas.height || primaryCanvas.clientHeight || 0;
+    const portraitTargetH = Math.max(500, Math.min(720, Math.round(window.innerHeight * 0.72)));
+    const desiredH = hostH >= 480 ? Math.max(hostH, portraitTargetH) : portraitTargetH;
 
     if (Math.abs(primaryCanvas.width - safeW) > 2) {
       primaryCanvas.width = safeW;
@@ -2049,12 +2117,16 @@
     gridState.lastTickTs = ts || performance.now();
     try {
       const active = isDetroitContextActive();
+      const wasActive = gridState.active;
       gridState.active = active;
       const ov = document.getElementById("rfl-detroit-313-overlay");
 
       if (active) {
         preload313Sprites();
         const primary = findPrimaryCanvas();
+        if (!wasActive) {
+          resetGridRunState(Date.now());
+        }
         expandDetroitArena(primary);
         guardRunnerCanvasAgainstDoubleSprites(primary);
         const overlay = ensureOverlayCanvas(primary);
@@ -2083,7 +2155,7 @@
       if (!data || typeof data !== "object") return;
       if (data.type === "RFL_LAUNCH_DETROIT" || (data.type === "RFL_START_SECTOR" && data.sector === "detroit")) {
         gridState.active = true;
-        gridState.smoothCarX = null;
+        resetGridRunState(Date.now());
         const primary = findPrimaryCanvas();
         expandDetroitArena(primary);
       } else if (data.type === "RFL_NEXT_SECTOR" || data.nextSector === "wakan") {
@@ -2136,7 +2208,9 @@
       const btn = ev.target && ev.target.closest ? ev.target.closest("button, [role='button'], .btn") : null;
       if (!btn) return;
       const lbl = ((btn.textContent || "") + " " + (btn.id || "")).toLowerCase();
-      if (lbl.indexOf("steer left") !== -1) gridState.leftHeld = true;
+      if (lbl.indexOf("restart pursuit") !== -1) {
+        resetGridRunState(Date.now());
+      } else if (lbl.indexOf("steer left") !== -1) gridState.leftHeld = true;
       else if (lbl.indexOf("steer right") !== -1) gridState.rightHeld = true;
       else if (lbl.indexOf("turbo") !== -1) {
         gridState.turboHeld = true;
@@ -2158,7 +2232,8 @@
       const btn = ev.target && ev.target.closest ? ev.target.closest("button, [role='button'], .btn") : null;
       if (!btn) return;
       const lbl = ((btn.textContent || "") + " " + (btn.id || "")).toLowerCase();
-      if (lbl.indexOf("steer left") !== -1 || lbl === "left") steerLane(-1);
+      if (lbl.indexOf("restart pursuit") !== -1) resetGridRunState(Date.now());
+      else if (lbl.indexOf("steer left") !== -1 || lbl === "left") steerLane(-1);
       else if (lbl.indexOf("steer right") !== -1 || lbl === "right") steerLane(1);
       else if (lbl.indexOf("turbo") !== -1) triggerTurboSurge(3200);
       else if (lbl.indexOf("radio") !== -1 || lbl.indexOf("walkie") !== -1) triggerCousinCheckIn(Date.now() + 20000);
@@ -2185,6 +2260,7 @@
     version: MODULE_VERSION,
     config: GRID_CONFIG,
     state: gridState,
+    resetRun: function () { resetGridRunState(Date.now()); },
     setStartingRig: setStartingRig,
     triggerTurboSurge: triggerTurboSurge,
     steerLane: steerLane,
