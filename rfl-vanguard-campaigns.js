@@ -300,10 +300,24 @@
   function isStandaloneWakansubPage() {
     if (window.__RFL_STANDALONE_WAKANSUB__ === true) return true;
     const p = ((window.location && window.location.pathname) || '').toLowerCase();
-    return p.indexOf('wakansub') !== -1 || p.indexOf('wakan-trench') !== -1 || p.indexOf('wakan-sub') !== -1;
+    if (
+      p.indexOf('wakansub') !== -1 ||
+      p.indexOf('wakan-trench') !== -1 ||
+      p.indexOf('wakan-sub') !== -1 ||
+      p.indexOf('wakanda') !== -1
+    ) {
+      return true;
+    }
+    try {
+      if (typeof document !== 'undefined' && document.getElementById('subCanvas')) {
+        return true;
+      }
+    } catch (_) {}
+    return false;
   }
 
   function isCommandDeckPage() {
+    if (isStandaloneWakansubPage() || isStandaloneSpacefleetPage()) return false;
     const p = ((window.location && window.location.pathname) || '').toLowerCase();
     return p.indexOf('games.html') !== -1 || p === '/' || p.endsWith('/');
   }
@@ -317,20 +331,20 @@
   }
 
   function hideWakanOverlaysOnGlobe() {
-    if (typeof document === 'undefined') return;
+    if (typeof document === 'undefined' || isStandaloneWakansubPage()) return;
     try {
-      if (window.RFLWakanSub && typeof window.RFLWakanSub.stop === 'function') {
-        window.RFLWakanSub.stop();
-      }
-      const candidates = document.querySelectorAll('[id*="wakan" i], [data-sector="wakan"], [data-mode="wakan"], .sub-container');
-      candidates.forEach(function (el) {
-        if (el.id === 'subCanvas') return;
-        const hasGlobe = el.querySelector && el.querySelector('#globeCanvas, [id*="globe" i]');
-        if (hasGlobe) return;
-        if (!state.userSelectedSector || state.activeSector !== 'wakan') {
-          el.classList.add('hidden');
+      if (!state.userSelectedSector && state.activeSector !== 'wakan') {
+        if (window.RFLWakanSub && typeof window.RFLWakanSub.stop === 'function') {
+          window.RFLWakanSub.stop();
         }
-      });
+        const candidates = document.querySelectorAll('[id*="wakan" i], [data-sector="wakan"], [data-mode="wakan"], .sub-container');
+        candidates.forEach(function (el) {
+          if (el.id === 'subCanvas') return;
+          const hasGlobe = el.querySelector && el.querySelector('#globeCanvas, [id*="globe" i]');
+          if (hasGlobe) return;
+          el.classList.add('hidden');
+        });
+      }
     } catch (_) {}
   }
 
@@ -442,11 +456,13 @@
   }
 
   function isHubOrDossierPage() {
+    if (isStandaloneWakansubPage() || isStandaloneSpacefleetPage()) return false;
     const txt = ((document.body && document.body.innerText) || '').toUpperCase();
     return txt.indexOf('VANGUARD DOSSIER') !== -1 || txt.indexOf('LAUNCH SECTOR') !== -1;
   }
 
   function isCommandDeckHubVisible() {
+    if (isStandaloneWakansubPage() || isStandaloneSpacefleetPage()) return false;
     if (state.userSelectedSector) return false;
     if (isCommandDeckPage()) return true;
     const txt = ((document.body && document.body.innerText) || '').toUpperCase();
@@ -608,7 +624,6 @@
     }
   }
 
-  // Draws either a standalone sprite or a sliced tier/variant frame from the new sprite sheets
   function drawVehicleSprite(ctx, x, y, w, h, spr, fallbackKind, sheetSpec) {
     if (sheetSpec && isSpriteReady(sheetSpec.sheet)) {
       const cols = sheetSpec.cols || 3;
