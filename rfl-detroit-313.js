@@ -1,18 +1,19 @@
 /**
- * rfl-detroit-313.js (v2.4.1 - Marcus Prime '313 Grid Module:
- * Straight Woodward runway -> progressive S-curves, Sunny -> Haze -> Rain weather,
- * Exact repo sprite filenames for pursuit car, truck/Jeep & twin-cannon tank,
- * Tank boss first -> grounded post-Tank Ironclad, 1797278648893.png tactical sheet support,
- * Distinct Car / Motorcycle / Semi sounds, Dome absorption & micro-shake)
+ * rfl-detroit-313.js (v2.4.2 - Marcus Prime '313 Grid Module:
+ * Full-Filling Tall Vertical Viewport with Synced Buffer Dimensions,
+ * Straight Woodward Runway -> Progressive S-Curves, Sunny -> Haze -> Rain Weather,
+ * Exact Repo Sprite Filenames for Pursuit Car, Truck/Jeep & Twin-Cannon Tank,
+ * Tank Boss First -> Grounded Post-Tank Ironclad, 1797278648893.png Tactical Sheet Support,
+ * Distinct Car / Motorcycle / Semi Sounds, Dome Absorption, Micro-Shake & Deck Hooks)
  */
 (function initMarcusPrime313Grid() {
   "use strict";
 
-  if (window.RFLDetroit313Loaded && window.RFLDetroit313Version === "2.4.1") return;
+  if (window.RFLDetroit313Loaded && window.RFLDetroit313Version === "2.4.2") return;
   window.RFLDetroit313Loaded = true;
-  window.RFLDetroit313Version = "2.4.1";
+  window.RFLDetroit313Version = "2.4.2";
 
-  const MODULE_VERSION = "2.4.1";
+  const MODULE_VERSION = "2.4.2";
   const REPO_PAGES_BASE = "https://tprhodes03tr-hub.github.io/Rhodesfamilylegacy/";
 
   const RIG_OPTIONS = [
@@ -520,13 +521,13 @@
       parent.style.paddingRight = "2px";
     }
     const desiredW = parent ? Math.max(340, Math.round(parent.clientWidth - 4)) : primaryCanvas.width;
-    const desiredH = Math.max(410, Math.min(560, Math.round(window.innerHeight * 0.56)));
+    const desiredH = Math.max(460, Math.min(640, Math.round(window.innerHeight * 0.64)));
 
     if (Math.abs(primaryCanvas.width - desiredW) > 6) {
       primaryCanvas.width = desiredW;
       primaryCanvas.style.width = "100%";
     }
-    if (primaryCanvas.height < desiredH - 12) {
+    if (Math.abs(primaryCanvas.height - desiredH) > 8) {
       primaryCanvas.height = desiredH;
       primaryCanvas.style.height = desiredH + "px";
       if (parent) parent.style.minHeight = desiredH + "px";
@@ -605,7 +606,7 @@
 
   function getLaneX(canvas, laneIdx, atY) {
     const w = (canvas && canvas.width) || 380;
-    const h = (canvas && canvas.height) || 440;
+    const h = (canvas && canvas.height) || 480;
     const count = getLaneCount();
     const freeway = isFreewayActive();
     const margin = Math.max(freeway ? 30 : 40, Math.floor(w * (freeway ? 0.10 : 0.14)));
@@ -641,7 +642,7 @@
     const maxLane = getLaneCount() - 1;
     gridState.currentLane = Math.max(0, Math.min(maxLane, gridState.currentLane + delta));
     const c = findPrimaryCanvas();
-    const py = ((c && c.height) || 440) * 0.78;
+    const py = ((c && c.height) || 480) * 0.78;
     const goalX = getLaneX(c, gridState.currentLane, py);
     if (gridState.smoothCarX === null) gridState.smoothCarX = goalX;
     syncPlayerCoordinates(goalX, gridState.currentLane);
@@ -655,7 +656,7 @@
     gridState.speedMph = Math.max(gridState.speedMph, rigSpec.turboMph);
     const c = findPrimaryCanvas();
     const px = gridState.smoothCarX !== null ? gridState.smoothCarX : ((c && c.width) || 380) * 0.5;
-    const py = ((c && c.height) || 440) * 0.78;
+    const py = ((c && c.height) || 480) * 0.78;
     triggerMicroShake(220, 3.0, now);
     addSparks(px - 14, py + 34, "#38bdf8", 12);
     addSparks(px + 14, py + 34, "#fde047", 12);
@@ -713,7 +714,7 @@
 
     const c = findPrimaryCanvas();
     const px = gridState.smoothCarX !== null ? gridState.smoothCarX : ((c && c.width) || 380) * 0.5;
-    const py = ((c && c.height) || 440) * 0.78;
+    const py = ((c && c.height) || 480) * 0.78;
     const opt = RIG_OPTIONS.find(function (r) { return r.id === valid; }) || RIG_OPTIONS[0];
     addPopup(px, py - 30, "RIDE: " + opt.label.toUpperCase(), "#38bdf8");
     if (announce) {
@@ -804,7 +805,7 @@
 
     const c = findPrimaryCanvas();
     const w = (c && c.width) || 380;
-    const h = (c && c.height) || 440;
+    const h = (c && c.height) || 480;
     const py = h * 0.78;
     const oldX = gridState.smoothCarX !== null ? gridState.smoothCarX : w * 0.5;
     const maxLane = getLaneCount() - 1;
@@ -860,7 +861,7 @@
     }
     const c = findPrimaryCanvas();
     const px = gridState.smoothCarX !== null ? gridState.smoothCarX : ((c && c.width) || 380) * 0.5;
-    const py = ((c && c.height) || 440) * 0.78;
+    const py = ((c && c.height) || 480) * 0.78;
     addSparks(px, py, "#38bdf8", 12);
     addPopup(px, py - 28, "🛡 ELECTRIC KINETIC DOME!", "#7dd3fc");
   }
@@ -888,7 +889,7 @@
 
     const c = findPrimaryCanvas();
     const w = (c && c.width) || 380;
-    const h = (c && c.height) || 440;
+    const h = (c && c.height) || 480;
     const ox = gridState.smoothCarX !== null ? gridState.smoothCarX : w * 0.5;
     const oy = h * 0.78;
     const isTurbo = ts < gridState.turboUntil;
@@ -983,6 +984,32 @@
       life: 14.0
     });
     announceRadio("Wakan (Trench): 'Ouroboros tactical gunship hovering ahead—watch its laser sight!'");
+  }
+
+  function advanceDetroitSector() {
+    const c = findPrimaryCanvas();
+    const px = gridState.smoothCarX !== null ? gridState.smoothCarX : ((c && c.width) || 380) * 0.5;
+    const py = ((c && c.height) || 480) * 0.78;
+    addPopup(px, py - 42, "🌊 ADVANCING TO WAKAN TRENCH...", "#38bdf8");
+    try {
+      if (window.parent && window.parent !== window && typeof window.parent.postMessage === "function") {
+        window.parent.postMessage({ type: "RFL_DETROIT_COMPLETE", nextSector: "wakan", returnTo: "Games.html" }, "*");
+      }
+      if (window.RFLCampaigns && typeof window.RFLCampaigns.setSector === "function") {
+        window.RFLCampaigns.setSector("wakan");
+      }
+    } catch (_) {}
+  }
+
+  function returnToCommandDeckFromDetroit() {
+    try {
+      if (window.parent && window.parent !== window && typeof window.parent.postMessage === "function") {
+        window.parent.postMessage({ type: "RFL_RETURN_TO_DECK", sector: "detroit" }, "*");
+      }
+      if (window.RFLCampaigns && typeof window.RFLCampaigns.openCommandDeck === "function") {
+        window.RFLCampaigns.openCommandDeck();
+      }
+    } catch (_) {}
   }
 
   function updateGridEntities(primaryCanvas, w, h, now) {
@@ -1699,7 +1726,7 @@
   function render313Overlay(ctx, primaryCanvas, now) {
     if (!ctx || !primaryCanvas) return;
     const w = primaryCanvas.width || 380;
-    const h = primaryCanvas.height || 440;
+    const h = primaryCanvas.height || 480;
     ctx.clearRect(0, 0, w, h);
 
     if (isRunBreached()) {
@@ -2042,6 +2069,21 @@
     if (window._rflDetroit313InputBound) return;
     window._rflDetroit313InputBound = true;
 
+    window.addEventListener("message", function (ev) {
+      const data = ev && ev.data;
+      if (!data || typeof data !== "object") return;
+      if (data.type === "RFL_LAUNCH_DETROIT" || (data.type === "RFL_START_SECTOR" && data.sector === "detroit")) {
+        gridState.active = true;
+        gridState.smoothCarX = null;
+        const primary = findPrimaryCanvas();
+        expandDetroitArena(primary);
+      } else if (data.type === "RFL_NEXT_SECTOR" || data.nextSector === "wakan") {
+        advanceDetroitSector();
+      } else if (data.type === "RFL_RETURN_TO_DECK") {
+        returnToCommandDeckFromDetroit();
+      }
+    });
+
     window.addEventListener("keydown", function (ev) {
       if (!isDetroitContextActive()) return;
       engineAudio.unlock();
@@ -2148,6 +2190,8 @@
     activateKineticDome: activateKineticDome,
     fireVolley: fireVolley,
     collectOrb: collectOrb,
+    nextSector: advanceDetroitSector,
+    returnToDeck: returnToCommandDeckFromDetroit,
     preloadSprites: preload313Sprites
   };
 
