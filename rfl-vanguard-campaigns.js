@@ -1,15 +1,15 @@
 /**
- * rfl-vanguard-campaigns.js (v3.35 - Globe-First Guard, Detroit Progression,
- * Shootable Helicopters & Lock-On, Grounded Post-Tank Ironclad, Zokito Detonation,
- * Car -> Cycle -> Semi/Rig Progression, Nanobot Repair & Wakan Trench Shielded Rigs,
- * Raised Cities, Sea Ecosystem, Nenambi Escort & 3-Phase Boss Flow)
+ * rfl-vanguard-campaigns.js (v3.36 - Unified Tall Command Deck Card Shell for Detroit,
+ * Wakan Trench & Space Fleet, Crisp High-Contrast Detroit '313 Street Pop,
+ * Grounded Street-Level Ironclad Boss, Shootable Helicopters & Lock-On,
+ * Zokito Detonation, Car -> Cycle -> Semi Progression & 3-Phase Boss Flow)
  */
 (function () {
   'use strict';
 
-  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '3.35') return;
+  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '3.36') return;
   window.RFLCampaignsLoaded = true;
-  window.RFLCampaignsVersion = '3.35';
+  window.RFLCampaignsVersion = '3.36';
 
   const REPO_PAGES_BASE = 'https://tprhodes03tr-hub.github.io/Rhodesfamilylegacy/';
   const STANDALONE_SPACEFLEET_URL = 'spacefleet.html';
@@ -60,19 +60,19 @@
 
   const CRAFT_CATALOG = {
     detroit: [
-      { tier: 0, id: 'car', label: '313 HELIX CAR', cost: 0, spriteKey: 'marcusCarHelix', sheetRow: 0, sheetCol: 0, w: 78, h: 112, dmgMult: 1.15, speedMult: 1.05, ramArmor: false, desc: 'Woodward Interceptor' },
-      { tier: 1, id: 'cycle', label: 'T1: VOLT CYCLE', cost: 3000, spriteKey: 'marcusCycleHelix', sheetRow: 1, sheetCol: 0, w: 70, h: 100, dmgMult: 1.38, speedMult: 1.38, ramArmor: false, desc: 'High-Speed Lane Striker & Buggy' },
-      { tier: 2, id: 'semi', label: 'T2: VANGUARD SEMI', cost: 6500, spriteKey: 'marcusHemiHelix', sheetRow: 2, sheetCol: 0, w: 88, h: 124, dmgMult: 1.82, speedMult: 1.16, ramArmor: true, desc: 'Heavy Semi-Rig Juggernaut' }
+      { tier: 0, id: 'car', label: '313 HELIX CAR', cost: 0, spriteKey: 'marcusCarHelix', sheetRow: 0, sheetCol: 0, w: 82, h: 118, dmgMult: 1.15, speedMult: 1.05, ramArmor: false, desc: 'Woodward Interceptor' },
+      { tier: 1, id: 'cycle', label: 'T1: VOLT CYCLE', cost: 3000, spriteKey: 'marcusCycleHelix', sheetRow: 1, sheetCol: 0, w: 74, h: 106, dmgMult: 1.38, speedMult: 1.38, ramArmor: false, desc: 'High-Speed Lane Striker & Buggy' },
+      { tier: 2, id: 'semi', label: 'T2: VANGUARD SEMI', cost: 6500, spriteKey: 'marcusHemiHelix', sheetRow: 2, sheetCol: 0, w: 92, h: 130, dmgMult: 1.82, speedMult: 1.16, ramArmor: true, desc: 'Heavy Semi-Rig Juggernaut' }
     ],
     wakan: [
-      { tier: 0, id: 'sub_base', label: 'WAKAN SUB T1', cost: 0, spriteKey: 'wakanSub', tierIdx: 0, w: 92, h: 46, dmgMult: 1.15, pressureResist: 1.0, maxFlares: 3, desc: 'Vanguard Trench Sub' },
-      { tier: 1, id: 'sub_t1', label: 'T2: TORPEDO HULL', cost: 3000, spriteKey: 'wakanSub', tierIdx: 1, w: 98, h: 50, dmgMult: 1.45, pressureResist: 0.65, maxFlares: 5, desc: 'Reinforced Torpedo & Sonar Sub' },
-      { tier: 2, id: 'sub_t2', label: 'T3: ABYSSAL FLAGSUB', cost: 6500, spriteKey: 'wakanSubTier2', tierIdx: 2, w: 104, h: 54, dmgMult: 1.9, pressureResist: 0.35, maxFlares: 6, desc: 'Heavy Brass Trench Flagsub' }
+      { tier: 0, id: 'sub_base', label: 'WAKAN SUB T1', cost: 0, spriteKey: 'wakanSub', tierIdx: 0, w: 96, h: 48, dmgMult: 1.15, pressureResist: 1.0, maxFlares: 3, desc: 'Vanguard Trench Sub' },
+      { tier: 1, id: 'sub_t1', label: 'T2: TORPEDO HULL', cost: 3000, spriteKey: 'wakanSub', tierIdx: 1, w: 102, h: 52, dmgMult: 1.45, pressureResist: 0.65, maxFlares: 5, desc: 'Reinforced Torpedo & Sonar Sub' },
+      { tier: 2, id: 'sub_t2', label: 'T3: ABYSSAL FLAGSUB', cost: 6500, spriteKey: 'wakanSubTier2', tierIdx: 2, w: 108, h: 56, dmgMult: 1.9, pressureResist: 0.35, maxFlares: 6, desc: 'Heavy Brass Trench Flagsub' }
     ],
     fleet: [
-      { tier: 0, id: 'ship_base', label: 'STARFLEET T1', cost: 0, spriteKey: 'vanguardStarship', tierIdx: 0, w: 66, h: 74, dmgMult: 1.15, bankSpeed: 28, desc: 'Starfleet Interceptor' },
-      { tier: 1, id: 'ship_t1', label: 'T2: RAIL STRIKER', cost: 3000, spriteKey: 'vanguardStarship', tierIdx: 1, w: 74, h: 82, dmgMult: 1.5, bankSpeed: 35, desc: 'Twin Rail-Cannon Striker' },
-      { tier: 2, id: 'ship_t2', label: 'T3: SOVEREIGN FLAGSHIP', cost: 6500, spriteKey: 'vanguardStarshipTier2', tierIdx: 2, w: 82, h: 90, dmgMult: 1.95, bankSpeed: 40, desc: 'Heavy Rail-Cannon Flagship' }
+      { tier: 0, id: 'ship_base', label: 'STARFLEET T1', cost: 0, spriteKey: 'vanguardStarship', tierIdx: 0, w: 70, h: 78, dmgMult: 1.15, bankSpeed: 28, desc: 'Starfleet Interceptor' },
+      { tier: 1, id: 'ship_t1', label: 'T2: RAIL STRIKER', cost: 3000, spriteKey: 'vanguardStarship', tierIdx: 1, w: 78, h: 86, dmgMult: 1.5, bankSpeed: 35, desc: 'Twin Rail-Cannon Striker' },
+      { tier: 2, id: 'ship_t2', label: 'T3: SOVEREIGN FLAGSHIP', cost: 6500, spriteKey: 'vanguardStarshipTier2', tierIdx: 2, w: 86, h: 94, dmgMult: 1.95, bankSpeed: 40, desc: 'Heavy Rail-Cannon Flagship' }
     ]
   };
 
@@ -80,35 +80,35 @@
     detroit: {
       totalLaps: 15,
       cycleUnlockPoints: 3000,
-      topDownCarW: 78,
-      topDownCarH: 112,
-      enemyCarW: 68,
-      enemyCarH: 98,
-      enemyTruckW: 74,
-      enemyTruckH: 106,
-      enemyTankW: 98,
-      enemyTankH: 122,
-      ironcladW: 86,
-      ironcladH: 96
+      topDownCarW: 82,
+      topDownCarH: 118,
+      enemyCarW: 72,
+      enemyCarH: 104,
+      enemyTruckW: 78,
+      enemyTruckH: 112,
+      enemyTankW: 102,
+      enemyTankH: 128,
+      ironcladW: 96,
+      ironcladH: 110
     },
     wakan: {
       totalWaves: 15,
       totalRigs: WAKAN_TOTAL_RIGS,
-      playerSubW: 92,
-      playerSubH: 46,
-      enemySubW: 144,
-      enemySubH: 76,
+      playerSubW: 96,
+      playerSubH: 48,
+      enemySubW: 148,
+      enemySubH: 78,
       safeDepthMeters: 650,
       maxDepthMeters: 1000
     },
     fleet: {
       totalCycles: 5,
-      playerShipW: 64,
-      playerShipH: 72,
-      enemyBossW: 118,
-      enemyBossH: 124,
-      wingShipW: 42,
-      wingShipH: 48
+      playerShipW: 70,
+      playerShipH: 78,
+      enemyBossW: 124,
+      enemyBossH: 130,
+      wingShipW: 46,
+      wingShipH: 52
     }
   };
 
@@ -228,6 +228,7 @@
       defeated: false,
       announced: false,
       stridePhase: 0,
+      lastStepRingAt: 0,
       nextAttackAt: 0,
       lastShotAt: 0
     },
@@ -289,7 +290,8 @@
     popups: [],
     sparks: [],
     sprites: {},
-    domHooksAttached: false
+    domHooksAttached: false,
+    deckShellTimer: null
   };
 
   function computeSafeDt(now) {
@@ -360,6 +362,272 @@
     return getRootPrefixSafe() + STANDALONE_WAKANSUB_URL;
   }
 
+  function injectUnifiedDeckStyles() {
+    if (typeof document === 'undefined' || document.getElementById('rfl-unified-deck-card-styles')) return;
+    const style = document.createElement('style');
+    style.id = 'rfl-unified-deck-card-styles';
+    style.textContent = [
+      '.rfl-deck-shell-card {',
+      '  border: 2px solid #22d3ee !important;',
+      '  border-radius: 16px !important;',
+      '  background: linear-gradient(180deg, #071122 0%, #050b16 100%) !important;',
+      '  box-shadow: 0 0 24px rgba(34, 211, 238, 0.22), inset 0 0 18px rgba(14, 165, 233, 0.12) !important;',
+      '  padding: 12px !important;',
+      '  margin: 10px auto !important;',
+      '  position: relative !important;',
+      '}',
+      '.rfl-deck-shell-header {',
+      '  text-align: center;',
+      '  padding: 4px 6px 8px;',
+      '}',
+      '.rfl-deck-shell-eyebrow {',
+      '  font-size: 10px;',
+      '  font-weight: 800;',
+      '  letter-spacing: 1.8px;',
+      '  color: #38bdf8;',
+      '  text-transform: uppercase;',
+      '}',
+      '.rfl-deck-shell-title {',
+      '  font-size: 16px;',
+      '  font-weight: 900;',
+      '  letter-spacing: 1.2px;',
+      '  color: #e0f2fe;',
+      '  margin-top: 2px;',
+      '  text-transform: uppercase;',
+      '}',
+      '.rfl-deck-comm-box {',
+      '  border: 1px solid rgba(56, 189, 248, 0.42);',
+      '  border-radius: 10px;',
+      '  background: rgba(8, 20, 40, 0.88);',
+      '  padding: 7px 10px;',
+      '  margin-bottom: 9px;',
+      '  font-size: 11px;',
+      '  line-height: 1.35;',
+      '  color: #bae6fd;',
+      '}',
+      '.rfl-deck-comm-box strong { color: #fde047; }',
+      '.rfl-tall-deck-canvas {',
+      '  width: 100% !important;',
+      '  height: 54vh !important;',
+      '  min-height: 360px !important;',
+      '  max-height: 520px !important;',
+      '  display: block !important;',
+      '  border: 1.5px solid #38bdf8 !important;',
+      '  border-radius: 12px !important;',
+      '  background: #040914 !important;',
+      '  box-shadow: 0 0 14px rgba(56, 189, 248, 0.25) !important;',
+      '}',
+      '.rfl-deck-pad-grid {',
+      '  display: grid;',
+      '  grid-template-columns: repeat(3, 1fr);',
+      '  gap: 8px;',
+      '  margin-top: 10px;',
+      '}',
+      '.rfl-deck-pad-grid.four-col {',
+      '  grid-template-columns: repeat(4, 1fr);',
+      '}',
+      '.rfl-deck-pad-btn {',
+      '  background: linear-gradient(180deg, #0e2240 0%, #09172c 100%);',
+      '  border: 1.5px solid #38bdf8;',
+      '  border-radius: 10px;',
+      '  color: #e0f2fe;',
+      '  font-weight: 900;',
+      '  font-size: 11px;',
+      '  letter-spacing: 0.6px;',
+      '  padding: 11px 6px;',
+      '  text-align: center;',
+      '  cursor: pointer;',
+      '  user-select: none;',
+      '  text-transform: uppercase;',
+      '}',
+      '.rfl-deck-pad-btn:active { transform: scale(0.97); filter: brightness(1.2); }',
+      '.rfl-deck-pad-btn.primary { border-color: #60a5fa; background: linear-gradient(180deg, #1d4ed8 0%, #1e3a8a 100%); color: #fff; }',
+      '.rfl-deck-pad-btn.gold { border-color: #facc15; color: #fef08a; }',
+      '.rfl-deck-pad-btn.emerald { border-color: #34d399; color: #a7f3d0; }',
+      '.rfl-deck-return-bar {',
+      '  margin-top: 9px;',
+      '  text-align: center;',
+      '  font-size: 10px;',
+      '  font-weight: 800;',
+      '  letter-spacing: 1.5px;',
+      '  color: #7dd3fc;',
+      '  cursor: pointer;',
+      '  padding: 6px;',
+      '}',
+      '.rfl-hide-floating-badge-during-play { opacity: 0 !important; pointer-events: none !important; }'
+    ].join('\n');
+    document.head.appendChild(style);
+  }
+
+  function toggleFloatingForgeBadge(hide) {
+    if (typeof document === 'undefined') return;
+    try {
+      const nodes = document.querySelectorAll('a, button, div, span');
+      nodes.forEach(function (el) {
+        const txt = (el.textContent || '').trim().toUpperCase();
+        if (txt === 'NEXUS & FORGE' || txt === '⚡ NEXUS & FORGE') {
+          const st = window.getComputedStyle(el);
+          if (st.position === 'fixed' || st.position === 'absolute') {
+            if (hide) el.classList.add('rfl-hide-floating-badge-during-play');
+            else el.classList.remove('rfl-hide-floating-badge-during-play');
+          }
+        }
+      });
+    } catch (_) {}
+  }
+
+  function applyUnifiedCommandDeckCardUI(activeSec) {
+    if (typeof document === 'undefined' || isStandaloneWakansubPage() || isStandaloneSpacefleetPage()) return;
+    injectUnifiedDeckStyles();
+
+    const playing = Boolean(state.userSelectedSector && activeSec && !isCommandDeckHubVisible());
+    toggleFloatingForgeBadge(playing);
+
+    const canvasMap = {
+      detroit: {
+        id: 'runnerCanvas',
+        eyebrow: 'CHAPTER 1 • DETROIT \'313 GRID • MARCUS PRIME',
+        title: 'WOODWARD AVENUE SUPERSONIC PURSUIT & INTERCEPT',
+        comm: '<strong>WALKIE-TALKIE [MARCUS ↔ WAKAN]:</strong> "Woodward grid locked—watch for ahead rigs, rear pressers & grounded Ironclad!"',
+        controls: [
+          { label: '◄ STEER LEFT', cls: '', act: 'left' },
+          { label: '⚡ TURBO BOOST', cls: 'primary', act: 'turbo' },
+          { label: 'STEER RIGHT ►', cls: '', act: 'right' },
+          { label: '🎯 VOLT & SEEKERS', cls: 'gold', act: 'fire' },
+          { label: '🛡 GRID SHOCKWAVE', cls: 'primary', act: 'shield' },
+          { label: '🤖 NANOBOT REPAIR', cls: 'emerald', act: 'repair' }
+        ]
+      },
+      wakan: {
+        id: 'subCanvas',
+        eyebrow: 'CHAPTER 2 • WAKAN TRENCH & NEXUS DOME • WAKAN',
+        title: 'OPERATION: ABYSSAL DRILL SHUTDOWN',
+        comm: '<strong>SONAR DISPATCH [WAKAN ↔ NENAMBI]:</strong> "Shatter the 5 shielded drill rigs, defend the Nexus Dome cities & watch crush depth below 650m."',
+        controls: [
+          { label: '▲ DIVE UP', cls: '', act: 'up' },
+          { label: '▼ DIVE DOWN', cls: '', act: 'down' },
+          { label: '◄ PAN LEFT', cls: '', act: 'left' },
+          { label: 'PAN RIGHT ►', cls: '', act: 'right' },
+          { label: '🚀 HOMING TORPEDO', cls: 'primary', act: 'fire' },
+          { label: '⚡ SONAR BEAM', cls: 'gold', act: 'sonar' },
+          { label: '🔥 DECOY FLARE', cls: 'gold', act: 'flare' },
+          { label: '🚢 NENAMBI ASSIST', cls: 'emerald', act: 'assist' }
+        ]
+      },
+      fleet: {
+        id: 'spaceCanvas',
+        eyebrow: 'CHAPTER 3 • CRIMSON STAR CLUSTER • VANGUARD FLEET',
+        title: 'ORBITAL RELAY STATION SOS DEFENSE',
+        comm: '<strong>FLEET COMMS [PRIME TRINITY]:</strong> "Hold the orbital lane against Chrono-Lock & Dread Harmonic—charge the Aegis Dome for Trinity Surge!"',
+        controls: [
+          { label: '◄ BANK LEFT', cls: '', act: 'left' },
+          { label: '🔥 RAIL SALVO', cls: 'primary', act: 'fire' },
+          { label: 'BANK RIGHT ►', cls: '', act: 'right' },
+          { label: '✦ 3-SHIP SURGE', cls: 'gold', act: 'trinity' },
+          { label: '🛡 AEGIS DOME', cls: 'primary', act: 'shield' },
+          { label: '🤖 HULL REPAIR', cls: 'emerald', act: 'repair' }
+        ]
+      }
+    };
+
+    const spec = canvasMap[activeSec];
+    if (!spec) return;
+
+    const canvas = document.getElementById(spec.id) || (activeSec === 'fleet' ? document.getElementById('fleetCanvas') : null);
+    if (!canvas) return;
+
+    canvas.classList.add('rfl-tall-deck-canvas');
+    const desiredH = Math.max(360, Math.min(500, Math.round((window.innerHeight || 740) * 0.52)));
+    if (Math.abs((canvas.height || 0) - desiredH) > 24) {
+      const rectW = canvas.getBoundingClientRect ? Math.round(canvas.getBoundingClientRect().width) : 0;
+      if (rectW > 180) canvas.width = rectW;
+      canvas.height = desiredH;
+    }
+
+    const parent = canvas.parentElement;
+    if (!parent) return;
+
+    if (activeSec === 'wakan' || activeSec === 'fleet') {
+      parent.classList.remove('hidden');
+      parent.style.position = 'relative';
+      parent.style.inset = 'auto';
+      parent.style.height = 'auto';
+      parent.style.minHeight = '0';
+      parent.style.zIndex = '5';
+      parent.classList.add('rfl-deck-shell-card');
+
+      Array.from(parent.children).forEach(function (child) {
+        if (child === canvas || child.classList.contains('rfl-deck-injected')) return;
+        const tag = (child.tagName || '').toUpperCase();
+        if (tag === 'BUTTON' || child.querySelector('button')) {
+          child.style.display = 'none';
+        }
+      });
+
+      if (!parent.querySelector('.rfl-deck-shell-header')) {
+        const hdr = document.createElement('div');
+        hdr.className = 'rfl-deck-shell-header rfl-deck-injected';
+        hdr.innerHTML =
+          '<div class="rfl-deck-shell-eyebrow">' + spec.eyebrow + '</div>' +
+          '<div class="rfl-deck-shell-title">' + spec.title + '</div>';
+        parent.insertBefore(hdr, canvas);
+
+        const comm = document.createElement('div');
+        comm.className = 'rfl-deck-comm-box rfl-deck-injected';
+        comm.innerHTML = spec.comm;
+        parent.insertBefore(comm, canvas);
+      }
+
+      if (!parent.querySelector('.rfl-deck-pad-grid')) {
+        const grid = document.createElement('div');
+        grid.className = 'rfl-deck-pad-grid rfl-deck-injected' + (spec.controls.length > 6 ? ' four-col' : '');
+        spec.controls.forEach(function (btnDef) {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'rfl-deck-pad-btn ' + (btnDef.cls || '');
+          b.textContent = btnDef.label;
+          b.addEventListener('click', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            if (btnDef.act === 'left') {
+              if (activeSec === 'wakan') state.wakanWorldPanX = Math.max(0, state.wakanWorldPanX - 38);
+              else stepFleetBank(-1, canvas.width || 360);
+            } else if (btnDef.act === 'right') {
+              if (activeSec === 'wakan') state.wakanWorldPanX = Math.min(state.wakanMaxWorldPanX, state.wakanWorldPanX + 38);
+              else stepFleetBank(1, canvas.width || 360);
+            } else if (btnDef.act === 'up') {
+              state.wakanSubTargetY = Math.max(42, (state.wakanSubTargetY || 140) - 28);
+            } else if (btnDef.act === 'down') {
+              state.wakanSubTargetY = Math.min((canvas.height || 400) - 96, (state.wakanSubTargetY || 140) + 28);
+            } else if (btnDef.act === 'fire') {
+              fireKineticMissilesAndProjectiles(state.currentCarX, state.currentCarY);
+            } else if (btnDef.act === 'sonar') {
+              fireWakanSonarPulseBeam(state.currentCarX, state.currentCarY);
+            } else if (btnDef.act === 'flare') {
+              deployWakanDecoyFlare(state.currentCarX, state.currentCarY);
+            } else if (btnDef.act === 'assist') {
+              triggerAidAndAssist(false);
+            } else if (btnDef.act === 'trinity') {
+              triggerWomenTrinitySurge(4600);
+            } else if (btnDef.act === 'shield') {
+              activateKineticDome(4500);
+            } else if (btnDef.act === 'repair') {
+              triggerNanobotCarRepair(Date.now(), state.currentCarX, state.currentCarY, 34);
+            }
+          });
+          grid.appendChild(b);
+        });
+        parent.appendChild(grid);
+
+        const ret = document.createElement('div');
+        ret.className = 'rfl-deck-return-bar rfl-deck-injected';
+        ret.textContent = '← RETURN TO CONTROL DECK';
+        ret.addEventListener('click', function (e) { openCommandDeck(e); });
+        parent.appendChild(ret);
+      }
+    }
+  }
+
   function hideWakanOverlaysOnGlobe() {
     if (typeof document === 'undefined' || isStandaloneWakansubPage()) return;
     try {
@@ -388,6 +656,7 @@
     state.activeSector = null;
     state.fleetTrinitySurge = false;
     state.trinityBeamUntil = 0;
+    toggleFloatingForgeBadge(false);
     try {
       if (window.location && window.location.hash && window.location.hash.toLowerCase().indexOf('wakan') !== -1) {
         history.replaceState(null, '', window.location.pathname + window.location.search);
@@ -404,8 +673,16 @@
     return true;
   }
 
-  function launchStandaloneSpacefleet(ev) {
+  function activateInlineOrStandaloneFleet(ev) {
     if (isStandaloneSpacefleetPage()) return false;
+    if (isCommandDeckPage() && (document.getElementById('spaceCanvas') || document.getElementById('fleetCanvas'))) {
+      state.globeFirstBoot = false;
+      state.userSelectedSector = true;
+      state.activeSector = 'fleet';
+      state.fleetPhase = 'boss';
+      applyUnifiedCommandDeckCardUI('fleet');
+      return false;
+    }
     if (ev) {
       if (typeof ev.preventDefault === 'function') ev.preventDefault();
       if (typeof ev.stopImmediatePropagation === 'function') ev.stopImmediatePropagation();
@@ -422,8 +699,22 @@
     return true;
   }
 
-  function launchStandaloneWakansub(ev) {
+  function activateInlineOrStandaloneWakan(ev) {
     if (isStandaloneWakansubPage()) return false;
+    if (isCommandDeckPage() && document.getElementById('subCanvas')) {
+      state.globeFirstBoot = false;
+      state.userSelectedSector = true;
+      state.activeSector = 'wakan';
+      state.wakanPhase = 'rigs';
+      state.wakanWorldPanX = 0;
+      state.wakanFlares = 3;
+      state.wakanSonarEnergy = 100;
+      state.wakanHullIntegrity = 100;
+      const sc = document.getElementById('subCanvas');
+      initDrillRigs((sc && sc.width) || 360, (sc && sc.height) || 400);
+      applyUnifiedCommandDeckCardUI('wakan');
+      return false;
+    }
     if (ev) {
       if (typeof ev.preventDefault === 'function') ev.preventDefault();
       if (typeof ev.stopImmediatePropagation === 'function') ev.stopImmediatePropagation();
@@ -468,6 +759,7 @@
     return (
       t.indexOf('← deck') !== -1 ||
       t.indexOf('← hub') !== -1 ||
+      t.indexOf('return to control deck') !== -1 ||
       t.indexOf('command deck') !== -1 ||
       t.indexOf('marrow matrix') !== -1 ||
       t.indexOf('merodechs') !== -1
@@ -677,6 +969,7 @@
       const sw = sheetSpec.sheet.naturalWidth / cols;
       const sh = sheetSpec.sheet.naturalHeight / rows;
       ctx.save();
+      ctx.globalAlpha = 1;
       ctx.translate(x, y);
       ctx.imageSmoothingEnabled = true;
       ctx.drawImage(sheetSpec.sheet, c * sw, r * sh, sw, sh, -w * 0.5, -h * 0.5, w, h);
@@ -686,6 +979,7 @@
 
     if (isSpriteReady(spr)) {
       ctx.save();
+      ctx.globalAlpha = 1;
       ctx.translate(x, y);
       ctx.imageSmoothingEnabled = true;
       ctx.drawImage(spr, -w * 0.5, -h * 0.5, w, h);
@@ -694,10 +988,11 @@
     }
 
     ctx.save();
+    ctx.globalAlpha = 1;
     ctx.translate(x, y);
     ctx.fillStyle = fallbackKind === 'tank' ? '#14532d' : '#1e293b';
     ctx.strokeStyle = fallbackKind === 'tank' ? '#4ade80' : '#38bdf8';
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 2.4;
     ctx.beginPath();
     ctx.roundRect(-w * 0.5, -h * 0.5, w, h, 6);
     ctx.fill();
@@ -708,47 +1003,96 @@
 
   function drawGroundedIronclad(ctx, iron, now) {
     if (!iron || !iron.active || iron.defeated || iron.x === null || iron.y === null) return;
-    const stepBob = Math.abs(Math.sin(now * 0.008 + iron.stridePhase)) * 5;
+    const stepWave = Math.sin(now * 0.009 + iron.stridePhase);
+    const stepBob = Math.abs(stepWave) * 4;
     const w = CONFIG.detroit.ironcladW;
     const h = CONFIG.detroit.ironcladH;
+    const groundY = iron.y + h * 0.44;
     const drawY = iron.y - stepBob;
 
     ctx.save();
-    ctx.fillStyle = 'rgba(2, 6, 23, 0.72)';
+    ctx.globalAlpha = 1;
+
+    // Grounded asphalt shockwave ring + heavy street shadow directly under boots
+    const ringPulse = (now % 900) / 900;
+    ctx.strokeStyle = 'rgba(245, 158, 11, ' + (0.65 * (1 - ringPulse)) + ')';
+    ctx.lineWidth = 2.2;
     ctx.beginPath();
-    ctx.ellipse(iron.x, iron.y + h * 0.44, w * 0.56, 13, 0, 0, Math.PI * 2);
+    ctx.ellipse(iron.x, groundY, w * (0.48 + ringPulse * 0.35), 11 + ringPulse * 6, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.86)';
+    ctx.beginPath();
+    ctx.ellipse(iron.x, groundY, w * 0.62, 14, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.translate(iron.x, drawY);
-    ctx.fillStyle = '#573b24';
+    // Street-level stance brackets locking him onto the lane
     ctx.strokeStyle = '#f59e0b';
-    ctx.lineWidth = 2.5;
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.roundRect(-w * 0.36, -h * 0.42, w * 0.72, h * 0.66, 8);
+    ctx.moveTo(iron.x - w * 0.46, groundY + 4);
+    ctx.lineTo(iron.x - w * 0.28, groundY + 4);
+    ctx.moveTo(iron.x + w * 0.28, groundY + 4);
+    ctx.lineTo(iron.x + w * 0.46, groundY + 4);
+    ctx.stroke();
+
+    ctx.translate(iron.x, drawY);
+
+    // Armored legs planted down to groundY
+    const legShift = stepWave * 5;
+    ctx.fillStyle = '#291d12';
+    ctx.strokeStyle = '#d97706';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(-w * 0.30, h * 0.14 + legShift * 0.35, w * 0.24, h * 0.30, 4);
+    ctx.roundRect(w * 0.06, h * 0.14 - legShift * 0.35, w * 0.24, h * 0.30, 4);
     ctx.fill();
     ctx.stroke();
 
-    ctx.fillStyle = '#785232';
-    ctx.fillRect(-w * 0.48, -h * 0.36, w * 0.22, h * 0.30);
-    ctx.fillRect(w * 0.26, -h * 0.36, w * 0.22, h * 0.30);
+    // Heavy iron torso & beveled chest plate
+    const torsoGrad = ctx.createLinearGradient(-w * 0.4, -h * 0.4, w * 0.4, h * 0.2);
+    torsoGrad.addColorStop(0, '#78350f');
+    torsoGrad.addColorStop(0.5, '#92400e');
+    torsoGrad.addColorStop(1, '#451a03');
+    ctx.fillStyle = torsoGrad;
+    ctx.strokeStyle = '#fbbf24';
+    ctx.lineWidth = 2.8;
+    ctx.beginPath();
+    ctx.roundRect(-w * 0.38, -h * 0.38, w * 0.76, h * 0.58, 9);
+    ctx.fill();
+    ctx.stroke();
+
+    // Massive gauntlets & pauldrons
+    ctx.fillStyle = '#b45309';
+    ctx.beginPath();
+    ctx.roundRect(-w * 0.54, -h * 0.34, w * 0.22, h * 0.42, 6);
+    ctx.roundRect(w * 0.32, -h * 0.34, w * 0.22, h * 0.42, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    // Armored helm + glowing amber visor
+    ctx.fillStyle = '#451a03';
+    ctx.beginPath();
+    ctx.roundRect(-w * 0.22, -h * 0.50, w * 0.44, h * 0.20, 6);
+    ctx.fill();
+    ctx.stroke();
 
     ctx.fillStyle = '#fef08a';
-    ctx.fillRect(-w * 0.16, -h * 0.24, w * 0.32, 6);
+    ctx.shadowColor = '#f59e0b';
+    ctx.shadowBlur = 10;
+    ctx.fillRect(-w * 0.16, -h * 0.42, w * 0.32, 6);
+    ctx.shadowBlur = 0;
 
-    const legShift = Math.sin(now * 0.008 + iron.stridePhase) * 6;
-    ctx.fillStyle = '#3f2c1c';
-    ctx.fillRect(-w * 0.26, h * 0.20 + legShift * 0.4, w * 0.20, h * 0.24);
-    ctx.fillRect(w * 0.06, h * 0.20 - legShift * 0.4, w * 0.20, h * 0.24);
     ctx.restore();
 
-    drawBossHealthBar(ctx, iron.x, drawY - h * 0.5 - 12, 86, iron.hp, iron.maxHp, 'IRONCLAD (GROUNDED)', '#f59e0b');
+    drawBossHealthBar(ctx, iron.x, drawY - h * 0.56 - 12, 96, iron.hp, iron.maxHp, 'IRONCLAD • STREET BOSS', '#f59e0b');
   }
 
   function updateAndDrawHelicopters(ctx, width, height, px, py, now) {
     if (now - state.lastHeliSpawnAt > 2600 && state.helicopters.length < 2) {
       state.lastHeliSpawnAt = now;
       const hx = 56 + Math.random() * Math.max(80, width - 112);
-      const hy = 34 + Math.random() * Math.max(24, Math.min(82, height * 0.24));
+      const hy = 38 + Math.random() * Math.max(24, Math.min(82, height * 0.22));
       state.helicopters.push({
         x: hx,
         baseX: hx,
@@ -781,27 +1125,27 @@
 
       ctx.save();
       ctx.translate(h.x, h.y);
-      const rotorW = 22 + Math.abs(Math.sin(now * 0.035 + h.phase)) * 18;
-      ctx.strokeStyle = '#67e8f9';
-      ctx.lineWidth = 2;
+      const rotorW = 24 + Math.abs(Math.sin(now * 0.035 + h.phase)) * 20;
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2.4;
       ctx.beginPath();
       ctx.moveTo(-rotorW, -14);
       ctx.lineTo(rotorW, -14);
       ctx.stroke();
 
-      ctx.fillStyle = '#1e293b';
-      ctx.strokeStyle = '#f43f5e';
-      ctx.lineWidth = 2;
+      ctx.fillStyle = '#0f172a';
+      ctx.strokeStyle = '#fb7185';
+      ctx.lineWidth = 2.2;
       ctx.beginPath();
-      ctx.ellipse(0, 0, 20, 11, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 0, 21, 11.5, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
-      ctx.fillStyle = '#ef4444';
+      ctx.fillStyle = '#f43f5e';
       ctx.fillRect(16, -2.5, 14, 5);
       ctx.restore();
 
-      drawBossHealthBar(ctx, h.x, h.y - 24, 42, h.hp, h.maxHp, 'CHOPPER', '#f43f5e');
+      drawBossHealthBar(ctx, h.x, h.y - 24, 44, h.hp, h.maxHp, 'CHOPPER', '#fb7185');
     }
 
     state.lockedTarget = bestTarget;
@@ -810,15 +1154,15 @@
       ctx.save();
       ctx.translate(bestTarget.x, bestTarget.y);
       const pulse = 1 + Math.sin(now * 0.02) * 0.1;
-      const r = 24 * pulse;
+      const r = 25 * pulse;
       ctx.strokeStyle = '#fde047';
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 2.2;
       ctx.beginPath();
       ctx.arc(0, 0, r, 0, Math.PI * 2);
       ctx.stroke();
 
-      ctx.strokeStyle = '#ef4444';
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#f43f5e';
+      ctx.lineWidth = 2.2;
       ctx.beginPath();
       ctx.moveTo(-r - 5, 0); ctx.lineTo(-r + 4, 0);
       ctx.moveTo(r - 4, 0); ctx.lineTo(r + 5, 0);
@@ -837,11 +1181,11 @@
     }
     window.__RFL_CAMPAIGN_DOME_ACTIVE = true;
     const pulse = 1 + Math.sin(now * 0.018) * (roarActive ? 0.14 : 0.04);
-    const r = (radius || 50) * (roarActive ? 1.24 : 1) * pulse;
+    const r = (radius || 52) * (roarActive ? 1.24 : 1) * pulse;
     ctx.save();
     ctx.strokeStyle = roarActive || absorbedCount > 0 ? '#fde047' : '#38bdf8';
-    ctx.fillStyle = roarActive ? 'rgba(251, 146, 60, 0.22)' : (absorbedCount > 0 ? 'rgba(250, 204, 21, 0.16)' : 'rgba(56, 189, 248, 0.13)');
-    ctx.lineWidth = roarActive || absorbedCount > 0 ? 3.5 : 2.4;
+    ctx.fillStyle = roarActive ? 'rgba(251, 146, 60, 0.24)' : (absorbedCount > 0 ? 'rgba(250, 204, 21, 0.18)' : 'rgba(56, 189, 248, 0.15)');
+    ctx.lineWidth = roarActive || absorbedCount > 0 ? 3.6 : 2.6;
     ctx.beginPath();
     ctx.arc(x, y, r, 0, Math.PI * 2);
     ctx.fill();
@@ -862,85 +1206,99 @@
 
   function drawBossHealthBar(ctx, x, y, w, hp, maxHp, label, accentColor, shieldPct) {
     const pct = Math.max(0, Math.min(1, (hp || 0) / (maxHp || 100)));
-    const barW = Math.max(64, w);
-    const barH = 5.5;
+    const barW = Math.max(66, w);
+    const barH = 6;
     ctx.save();
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+    ctx.fillStyle = 'rgba(4, 10, 22, 0.94)';
     ctx.fillRect(x - barW * 0.5, y, barW, barH);
     ctx.fillStyle = accentColor || '#f43f5e';
     ctx.fillRect(x - barW * 0.5, y, barW * pct, barH);
     if (typeof shieldPct === 'number' && shieldPct > 0) {
-      ctx.fillStyle = 'rgba(56, 189, 248, 0.85)';
-      ctx.fillRect(x - barW * 0.5, y - 2.5, barW * Math.min(1, shieldPct), 2);
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(x - barW * 0.5, y - 3, barW * Math.min(1, shieldPct), 2.2);
     }
-    ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+    ctx.strokeStyle = 'rgba(255,255,255,0.5)';
     ctx.lineWidth = 1;
     ctx.strokeRect(x - barW * 0.5, y, barW, barH);
     if (label) {
-      ctx.font = '800 7.5px system-ui, sans-serif';
+      ctx.font = '900 8px system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.fillStyle = '#fef08a';
-      ctx.fillText(label, x, y - 3);
+      ctx.fillText(label, x, y - 4);
     }
     ctx.restore();
   }
 
   function drawWoodwardAvenueStreet(ctx, width, height, roadLeft, roadRight, laneCount, turboActive, now) {
-    const speed = turboActive ? 14.5 : 5.8;
+    const speed = turboActive ? 15.5 : 6.4;
     state.roadScrollY = (state.roadScrollY + speed) % 80;
 
     ctx.save();
-    ctx.fillStyle = '#070b14';
-    ctx.fillRect(0, 0, roadLeft, height);
-    ctx.fillRect(roadRight, 0, width - roadRight, height);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+
+    // Crisp full-contrast clear to eliminate any "dusty TV" washout
+    ctx.fillStyle = '#030712';
+    ctx.fillRect(0, 0, width, height);
 
     const blockStep = 80;
     for (let y = -blockStep + state.roadScrollY; y < height + blockStep; y += blockStep) {
-      if (roadLeft > 18) {
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
-        ctx.fillRect(4, y + 6, roadLeft - 10, 54);
-        ctx.fillStyle = 'rgba(56, 189, 248, 0.24)';
-        ctx.fillRect(8, y + 14, Math.max(4, roadLeft - 20), 4);
-        ctx.fillStyle = '#fbbf24';
+      if (roadLeft > 16) {
+        ctx.fillStyle = '#0c192e';
+        ctx.fillRect(3, y + 6, roadLeft - 8, 56);
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(3, y + 6, roadLeft - 8, 56);
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(7, y + 14, Math.max(4, roadLeft - 18), 4);
+        ctx.fillStyle = '#fde047';
         ctx.beginPath();
-        ctx.arc(roadLeft - 4, y + 8, 2.4, 0, Math.PI * 2);
+        ctx.arc(roadLeft - 4, y + 8, 2.8, 0, Math.PI * 2);
         ctx.fill();
       }
-      if (width - roadRight > 18) {
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
-        ctx.fillRect(roadRight + 6, y + 22, width - roadRight - 10, 54);
-        ctx.fillStyle = 'rgba(251, 191, 36, 0.24)';
-        ctx.fillRect(roadRight + 10, y + 30, Math.max(4, width - roadRight - 20), 4);
+      if (width - roadRight > 16) {
+        ctx.fillStyle = '#0c192e';
+        ctx.fillRect(roadRight + 5, y + 22, width - roadRight - 8, 56);
+        ctx.strokeStyle = 'rgba(250, 204, 21, 0.35)';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(roadRight + 5, y + 22, width - roadRight - 8, 56);
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(roadRight + 9, y + 30, Math.max(4, width - roadRight - 18), 4);
         ctx.fillStyle = '#38bdf8';
         ctx.beginPath();
-        ctx.arc(roadRight + 4, y + 24, 2.4, 0, Math.PI * 2);
+        ctx.arc(roadRight + 4, y + 24, 2.8, 0, Math.PI * 2);
         ctx.fill();
       }
     }
 
+    // Rich high-contrast Woodward Avenue asphalt with center specular sheen
     const roadW = roadRight - roadLeft;
     const grad = ctx.createLinearGradient(roadLeft, 0, roadRight, 0);
-    grad.addColorStop(0, '#0f172a');
-    grad.addColorStop(0.5, '#162033');
-    grad.addColorStop(1, '#0f172a');
+    grad.addColorStop(0, '#0a1222');
+    grad.addColorStop(0.25, '#13213b');
+    grad.addColorStop(0.5, '#1a2d4f');
+    grad.addColorStop(0.75, '#13213b');
+    grad.addColorStop(1, '#0a1222');
     ctx.fillStyle = grad;
     ctx.fillRect(roadLeft, 0, roadW, height);
 
-    ctx.strokeStyle = turboActive ? 'rgba(250, 204, 21, 0.24)' : 'rgba(148, 163, 184, 0.09)';
-    ctx.lineWidth = turboActive ? 1.5 : 1;
+    // Crisp speed streaks
+    ctx.strokeStyle = turboActive ? 'rgba(253, 224, 71, 0.38)' : 'rgba(56, 189, 248, 0.16)';
+    ctx.lineWidth = turboActive ? 1.8 : 1.1;
     for (let g = 1; g <= 4; g++) {
       const gx = roadLeft + (roadW * g) / 5;
       for (let gy = -40 + (state.roadScrollY * 1.6) % 40; gy < height; gy += 40) {
         ctx.beginPath();
         ctx.moveTo(gx, gy);
-        ctx.lineTo(gx, gy + (turboActive ? 26 : 12));
+        ctx.lineTo(gx, gy + (turboActive ? 28 : 14));
         ctx.stroke();
       }
     }
 
-    ctx.strokeStyle = turboActive ? 'rgba(56, 189, 248, 0.72)' : 'rgba(148, 163, 184, 0.44)';
-    ctx.lineWidth = 2;
-    ctx.setLineDash([22, 22]);
+    // Vivid lane dividers
+    ctx.strokeStyle = turboActive ? '#fde047' : 'rgba(224, 242, 254, 0.68)';
+    ctx.lineWidth = 2.4;
+    ctx.setLineDash([24, 20]);
     ctx.lineDashOffset = -state.roadScrollY;
     for (let l = 1; l < laneCount; l++) {
       const lx = roadLeft + (roadW / laneCount) * l;
@@ -951,9 +1309,10 @@
     }
     ctx.setLineDash([]);
 
-    const pulse = 0.8 + Math.sin(now * 0.01) * 0.16;
-    ctx.strokeStyle = turboActive ? 'rgba(250, 204, 21, ' + pulse + ')' : 'rgba(56, 189, 248, ' + pulse + ')';
-    ctx.lineWidth = 3;
+    // Neon curb rails
+    const pulse = 0.88 + Math.sin(now * 0.012) * 0.12;
+    ctx.strokeStyle = turboActive ? 'rgba(253, 224, 71, ' + pulse + ')' : 'rgba(34, 211, 238, ' + pulse + ')';
+    ctx.lineWidth = 3.5;
     ctx.beginPath();
     ctx.moveTo(roadLeft, 0);
     ctx.lineTo(roadLeft, height);
@@ -972,7 +1331,7 @@
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
 
-    ctx.strokeStyle = 'rgba(251, 146, 60, 0.38)';
+    ctx.strokeStyle = 'rgba(251, 146, 60, 0.42)';
     ctx.lineWidth = 18;
     ctx.beginPath();
     ctx.moveTo(x, yBottom);
@@ -1028,7 +1387,7 @@
   }
 
   function getWakanShelfBaseY(height) {
-    return Math.max(150, Math.round(height - 54));
+    return Math.max(180, Math.round(height - 58));
   }
 
   function initWakanEcosystem(width, height) {
@@ -1039,7 +1398,7 @@
     const peaks = 11;
     for (let i = 0; i <= peaks; i++) {
       const px = (i / peaks) * (width + state.wakanMaxWorldPanX + 120);
-      const ridgeH = i % 2 === 0 ? 28 + (i % 3) * 8 : 12 + (i % 2) * 6;
+      const ridgeH = i % 2 === 0 ? 32 + (i % 3) * 9 : 14 + (i % 2) * 7;
       state.wakanMountainShelf.push({ x: px, y: shelfY - ridgeH });
     }
 
@@ -1099,9 +1458,9 @@
 
   function drawSapphireAbyssBackdrop(ctx, width, height, shelfY, panX, now) {
     const abyssGrad = ctx.createLinearGradient(0, 0, 0, shelfY);
-    abyssGrad.addColorStop(0, '#04122b');
-    abyssGrad.addColorStop(0.45, '#07224d');
-    abyssGrad.addColorStop(0.85, '#091b3a');
+    abyssGrad.addColorStop(0, '#041430');
+    abyssGrad.addColorStop(0.45, '#082859');
+    abyssGrad.addColorStop(0.85, '#0a1f42');
     abyssGrad.addColorStop(1, '#040d1e');
     ctx.fillStyle = abyssGrad;
     ctx.fillRect(0, 0, width, shelfY);
@@ -1109,7 +1468,7 @@
     const glowX = width * 0.76 - (panX * 0.25) % (width * 0.4);
     const glowY = Math.max(44, shelfY * 0.28);
     ctx.save();
-    ctx.strokeStyle = 'rgba(96, 165, 250, 0.20)';
+    ctx.strokeStyle = 'rgba(96, 165, 250, 0.24)';
     ctx.lineWidth = 1.4;
     ctx.beginPath();
     ctx.arc(glowX, glowY, 24, 0, Math.PI * 2);
@@ -1122,7 +1481,7 @@
       const ry = shelfY - 36 + row * 7;
       if (ry < 24) continue;
       const waveShift = Math.sin(now * 0.0022 + row * 1.1) * 14 - (panX * 0.35) % 48;
-      ctx.strokeStyle = row % 2 === 0 ? 'rgba(56, 189, 248, 0.24)' : 'rgba(129, 140, 248, 0.16)';
+      ctx.strokeStyle = row % 2 === 0 ? 'rgba(56, 189, 248, 0.28)' : 'rgba(129, 140, 248, 0.18)';
       ctx.lineWidth = 1.4;
       ctx.beginPath();
       for (let x = -24; x <= width + 24; x += 28) {
@@ -1141,7 +1500,7 @@
     if (sl.vx < 0) ctx.scale(-1, 1);
 
     if (sl.kind === 'hammerhead') {
-      ctx.fillStyle = 'rgba(29, 78, 216, 0.52)';
+      ctx.fillStyle = 'rgba(29, 78, 216, 0.58)';
       ctx.strokeStyle = '#93c5fd';
       ctx.lineWidth = 1.2;
       ctx.beginPath();
@@ -1156,7 +1515,7 @@
       ctx.stroke();
       ctx.fillRect(12, -8, 3.5, 16);
     } else if (sl.kind === 'tiger_shark') {
-      ctx.fillStyle = 'rgba(30, 64, 175, 0.52)';
+      ctx.fillStyle = 'rgba(30, 64, 175, 0.58)';
       ctx.strokeStyle = '#67e8f9';
       ctx.lineWidth = 1.2;
       ctx.beginPath();
@@ -1171,7 +1530,7 @@
       ctx.fill();
       ctx.stroke();
     } else {
-      ctx.fillStyle = 'rgba(139, 92, 246, 0.48)';
+      ctx.fillStyle = 'rgba(139, 92, 246, 0.54)';
       ctx.strokeStyle = '#ddd6fe';
       ctx.lineWidth = 1.2;
       ctx.beginPath();
@@ -1191,7 +1550,7 @@
 
   function initDrillRigs(width, height) {
     const w = width || 360;
-    const h = height || 260;
+    const h = height || 400;
     const shelfY = getWakanShelfBaseY(h);
     if (state.wakanMountainShelf.length === 0) initWakanEcosystem(w, h);
 
@@ -1206,8 +1565,8 @@
         worldX: wx,
         x: wx - state.wakanWorldPanX,
         y: shelfY + staggerY,
-        w: 44,
-        h: 36,
+        w: 46,
+        h: 38,
         domeHp: 110,
         maxDomeHp: 110,
         domeRegenDelay: 0,
@@ -1233,9 +1592,9 @@
         cellRow: def.cellRow,
         worldX: wx,
         x: wx - state.wakanWorldPanX,
-        y: shelfY - 26,
-        w: 78,
-        h: 48,
+        y: shelfY - 28,
+        w: 82,
+        h: 52,
         hp: 100,
         maxHp: 100,
         intact: true
@@ -1282,7 +1641,7 @@
     for (let c = 0; c < state.wakanCities.length; c++) {
       const city = state.wakanCities[c];
       city.x = city.worldX - state.wakanWorldPanX;
-      city.y = shelfY - 26;
+      city.y = shelfY - 28;
     }
   }
 
@@ -1365,7 +1724,7 @@
     state.wakanPhase = 'rigs';
     state.wakanWorldPanX = 0;
     state.wakanWaveUntil = (now || Date.now()) + WAVE_DURATION_MS;
-    initDrillRigs(width || 360, height || 260);
+    initDrillRigs(width || 360, height || 400);
     syncCampaignWallet(800, 20);
     const nextSub = state.activeWakanBossIdx === 0 ? 'CHRONO-LOCK SUB' : 'DREAD HARMONIC SUB';
     addPopup(x, 42, '💥 SECTOR CLEARED! ' + nextSub + ' DEFENDING NEXT RIGS!', '#38bdf8');
@@ -1556,7 +1915,7 @@
 
       if (typeof targetX === 'number' && typeof targetY === 'number') {
         const shielded = now < state.domeUntil;
-        const hitRadius = shielded ? 50 : 28;
+        const hitRadius = shielded ? 52 : 28;
         if (Math.hypot(p.x - targetX, p.y - targetY) < hitRadius) {
           if (shielded) {
             state.domeAbsorbedHits = Math.min(6, state.domeAbsorbedHits + 1);
@@ -1599,10 +1958,10 @@
       ctx.save();
       ctx.fillStyle = p.color;
       ctx.beginPath();
-      ctx.arc(p.x, p.y, 4.5, 0, Math.PI * 2);
+      ctx.arc(p.x, p.y, 4.8, 0, Math.PI * 2);
       ctx.fill();
       ctx.strokeStyle = '#fef08a';
-      ctx.lineWidth = 1.2;
+      ctx.lineWidth = 1.4;
       ctx.stroke();
       ctx.restore();
     }
@@ -1622,7 +1981,7 @@
       ctx.globalAlpha = Math.max(0, sp.life);
       ctx.fillStyle = sp.color;
       ctx.beginPath();
-      ctx.arc(sp.x, sp.y, 2.8, 0, Math.PI * 2);
+      ctx.arc(sp.x, sp.y, 3, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
@@ -1712,10 +2071,6 @@
 
   function triggerWomenTrinitySurge(durationMs) {
     if (isHubOrDossierPage()) return;
-    if (!isStandaloneSpacefleetPage()) {
-      launchStandaloneSpacefleet();
-      return;
-    }
     const now = Date.now();
     const dur = typeof durationMs === 'number' ? Math.min(5200, durationMs) : 4600;
     state.globeFirstBoot = false;
@@ -1739,7 +2094,7 @@
       deployZokitoLowHullRescue(now, state.currentCarX, state.currentCarY);
     } else if (state.activeSector === 'wakan') {
       addPopup(state.currentCarX || 96, (state.currentCarY || 140) - 26, '🚢 NENAMBI CRUISER ESCORT ON PATROL!', '#38bdf8');
-    } else if (state.activeSector === 'fleet' && isStandaloneSpacefleetPage()) {
+    } else if (state.activeSector === 'fleet') {
       triggerWomenTrinitySurge(4600);
     }
     return true;
@@ -1910,7 +2265,7 @@
       if (data.type === 'RFL_RETURN_TO_DECK') {
         openCommandDeck();
       } else if (data.type === 'RFL_WAKAN_COMPLETE' || data.nextSector === 'fleet') {
-        launchStandaloneSpacefleet();
+        activateInlineOrStandaloneFleet();
       }
     });
 
@@ -1932,12 +2287,12 @@
       }
 
       if (!isStandaloneSpacefleetPage() && isSpaceFleetTriggerText(combinedLabel)) {
-        launchStandaloneSpacefleet(ev);
+        activateInlineOrStandaloneFleet(ev);
         return;
       }
 
       if (!isStandaloneWakansubPage() && isWakanSubTriggerText(combinedLabel)) {
-        launchStandaloneWakansub(ev);
+        activateInlineOrStandaloneWakan(ev);
         return;
       }
 
@@ -1975,7 +2330,7 @@
         }
       } else if (combinedLabel.indexOf('DIVE DOWN') !== -1 || combinedLabel.indexOf('DIVE') !== -1) {
         if (state.activeSector === 'wakan') {
-          state.wakanSubTargetY = Math.min(220, (state.wakanSubTargetY || 110) + 24);
+          state.wakanSubTargetY = Math.min(280, (state.wakanSubTargetY || 110) + 24);
         }
       } else if (combinedLabel.indexOf('FLARE') !== -1) {
         if (state.activeSector === 'wakan') deployWakanDecoyFlare(state.currentCarX, state.currentCarY);
@@ -2011,7 +2366,7 @@
       } else if (ev.key === 'ArrowUp' || ev.key === 'w' || ev.key === 'W') {
         if (state.activeSector === 'wakan') state.wakanSubTargetY = Math.max(38, (state.wakanSubTargetY || 110) - 22);
       } else if (ev.key === 'ArrowDown' || ev.key === 's' || ev.key === 'S') {
-        if (state.activeSector === 'wakan') state.wakanSubTargetY = Math.min(220, (state.wakanSubTargetY || 110) + 22);
+        if (state.activeSector === 'wakan') state.wakanSubTargetY = Math.min(280, (state.wakanSubTargetY || 110) + 22);
       } else if (ev.key === 'f' || ev.key === 'F') {
         if (state.activeSector === 'wakan') deployWakanDecoyFlare(state.currentCarX, state.currentCarY);
       } else if (ev.key === 'e' || ev.key === 'E') {
@@ -2028,7 +2383,7 @@
 
   function resolveMainFleetOrigin(w, h, shipH) {
     const mx = Math.max(52, Math.min(w - 52, Math.round(w * 0.50 + state.fleetBankOffsetPx)));
-    const my = Math.max(h * 0.50, Math.min(h - shipH * 0.5 - 26, Math.round(h * 0.64)));
+    const my = Math.max(h * 0.50, Math.min(h - shipH * 0.5 - 26, Math.round(h * 0.68)));
     return { x: mx, y: my };
   }
 
@@ -2071,11 +2426,12 @@
   function renderUnitedBloodlineBeam(ctx, shipPositions, width, height, now, opts) {
     if (isHubOrDossierPage() || isStandaloneSpacefleetPage() || isCommandDeckHubVisible()) return;
     attachControlHooks();
+    applyUnifiedCommandDeckCardUI('fleet');
     suppressGenericBossEntities();
 
     const ts = now || Date.now();
     const w = width || (ctx.canvas && ctx.canvas.width) || 360;
-    const h = height || (ctx.canvas && ctx.canvas.height) || 300;
+    const h = height || (ctx.canvas && ctx.canvas.height) || 400;
     const craft = getActiveCraftSpec('fleet');
     const shipH = craft.h || CONFIG.fleet.playerShipH;
     const origin = resolveMainFleetOrigin(w, h, shipH);
@@ -2104,7 +2460,7 @@
     applyCanvasShake(ctx, ts);
 
     const bossX = Math.round(w * 0.50 + Math.sin(ts * 0.0014) * (w * 0.14));
-    const bossY = Math.max(70, Math.round(h * 0.24));
+    const bossY = Math.max(76, Math.round(h * 0.22));
 
     if (state.fleetPhase === 'boss') {
       const isDreadTurn = state.activeFleetBossIdx === 1;
@@ -2232,6 +2588,7 @@
   }
 
   function updateDetroitPursuitAndCombat(ctx, width, height, now, o) {
+    applyUnifiedCommandDeckCardUI('detroit');
     const lap = typeof o.lap === 'number' ? o.lap : state.detroitLap;
     state.detroitLap = lap;
     advanceDetroitVehicleProgression(lap, state.pursuitKills, now);
@@ -2242,7 +2599,7 @@
     const roarActive = turboActive || domeActive || now < state.domeRoarUntil;
 
     const laneCount = 3;
-    const roadLeft = Math.max(26, Math.floor(width * 0.11));
+    const roadLeft = Math.max(24, Math.floor(width * 0.10));
     const roadRight = width - roadLeft;
     const roadW = Math.max(160, roadRight - roadLeft);
     const laneCenterX = function (idx) {
@@ -2251,6 +2608,7 @@
     };
 
     ctx.save();
+    ctx.globalAlpha = 1;
     applyCanvasShake(ctx, now);
 
     drawWoodwardAvenueStreet(ctx, width, height, roadLeft, roadRight, laneCount, turboActive, now);
@@ -2259,7 +2617,7 @@
     const targetX = laneCenterX(playerLane);
     if (state.currentCarX === null) state.currentCarX = targetX;
     if (playerLane !== state.prevDetroitLaneIdx) {
-      addSparks(state.currentCarX, (state.currentCarY || height * 0.64) + 38, '#38bdf8', 6);
+      addSparks(state.currentCarX, (state.currentCarY || height * 0.68) + 38, '#38bdf8', 6);
       state.prevDetroitLaneIdx = playerLane;
     }
     state.currentCarX += (targetX - state.currentCarX) * 0.34;
@@ -2270,15 +2628,15 @@
       state.recoilOffsetY *= 0.82;
     }
 
-    const baseAnchorY = Math.max(122, Math.min(height - 86, height * 0.66));
-    const anchorY = Math.min(height - 56, baseAnchorY + state.recoilOffsetY);
+    const baseAnchorY = Math.max(150, Math.min(height - 92, height * 0.68));
+    const anchorY = Math.min(height - 60, baseAnchorY + state.recoilOffsetY);
     state.currentCarY = anchorY;
 
     if (now < state.detonationWaveUntil) {
       state.detonationRadius += 8.5;
       ctx.save();
-      ctx.strokeStyle = 'rgba(251, 146, 60, 0.85)';
-      ctx.fillStyle = 'rgba(251, 146, 60, 0.14)';
+      ctx.strokeStyle = 'rgba(251, 146, 60, 0.9)';
+      ctx.fillStyle = 'rgba(251, 146, 60, 0.16)';
       ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.arc(state.currentCarX, state.currentCarY, state.detonationRadius, 0, Math.PI * 2);
@@ -2339,9 +2697,9 @@
 
       ctx.save();
       ctx.translate(dr.x, dr.y);
-      ctx.fillStyle = '#1e293b';
+      ctx.fillStyle = '#0f172a';
       ctx.strokeStyle = '#fb923c';
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 2.2;
       ctx.beginPath();
       ctx.moveTo(0, 12);
       ctx.lineTo(13, -10);
@@ -2363,7 +2721,7 @@
       state.marcusOrbs.push({
         x: laneCenterX(orbLane),
         y: 18,
-        r: 8,
+        r: 8.5,
         pulse: Math.random() * 6
       });
     }
@@ -2383,16 +2741,16 @@
       }
       ctx.save();
       const glow = 1 + Math.sin(now * 0.012 + orb.pulse) * 0.18;
-      ctx.fillStyle = 'rgba(250, 204, 21, 0.28)';
+      ctx.fillStyle = 'rgba(250, 204, 21, 0.34)';
       ctx.beginPath();
-      ctx.arc(orb.x, orb.y, orb.r * 1.65 * glow, 0, Math.PI * 2);
+      ctx.arc(orb.x, orb.y, orb.r * 1.7 * glow, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = '#fde047';
       ctx.beginPath();
-      ctx.arc(orb.x, orb.y, orb.r * 0.85, 0, Math.PI * 2);
+      ctx.arc(orb.x, orb.y, orb.r * 0.9, 0, Math.PI * 2);
       ctx.fill();
       ctx.strokeStyle = '#38bdf8';
-      ctx.lineWidth = 1.5;
+      ctx.lineWidth = 1.6;
       ctx.stroke();
       ctx.restore();
     }
@@ -2408,8 +2766,8 @@
         state.enemyTruck.laneIdx = Math.floor(Math.random() * laneCount);
       }
       const truckTargetX = laneCenterX(state.enemyTruck.laneIdx);
-      const aheadLimitY = Math.max(66, anchorY - 76);
-      const aheadMinY = 34;
+      const aheadLimitY = Math.max(76, anchorY - 96);
+      const aheadMinY = 44;
       const desiredTruckY = aheadMinY + ((aheadLimitY - aheadMinY) * (0.55 + 0.45 * Math.sin(now * 0.0018)));
       state.enemyTruck.x += (truckTargetX - state.enemyTruck.x) * 0.075 + state.enemyTruck.vx;
       state.enemyTruck.y += (desiredTruckY - state.enemyTruck.y) * 0.06 + (turboActive ? 1.6 : 0.75) + state.enemyTruck.vy;
@@ -2482,11 +2840,11 @@
       if (state.enemyCar.aiMode === 'telegraph') {
         const warnX = laneCenterX(state.enemyCar.targetLaneIdx);
         ctx.save();
-        ctx.strokeStyle = 'rgba(248, 113, 113, 0.85)';
-        ctx.lineWidth = 2;
+        ctx.strokeStyle = 'rgba(248, 113, 113, 0.9)';
+        ctx.lineWidth = 2.2;
         ctx.setLineDash([6, 6]);
         ctx.strokeRect(warnX - 24, behindMinY - 22, 48, 56);
-        ctx.font = '800 7.5px system-ui, sans-serif';
+        ctx.font = '900 8px system-ui, sans-serif';
         ctx.textAlign = 'center';
         ctx.fillStyle = '#fca5a5';
         ctx.fillText('REAR PRESS!', warnX, behindMinY - 26);
@@ -2532,7 +2890,7 @@
       if (state.enemyTank.x === null) state.enemyTank.x = laneCenterX(1);
       if (state.enemyTank.y === null) state.enemyTank.y = 76;
       state.enemyTank.x += (laneCenterX(1) - state.enemyTank.x) * 0.06;
-      state.enemyTank.y = Math.min(Math.max(78, Math.round(height * 0.24)), state.enemyTank.y + 1.8);
+      state.enemyTank.y = Math.min(Math.max(88, Math.round(height * 0.26)), state.enemyTank.y + 1.8);
       drawVehicleSprite(ctx, state.enemyTank.x, state.enemyTank.y, CONFIG.detroit.enemyTankW, CONFIG.detroit.enemyTankH, state.sprites.ouroborosTank, 'tank');
       drawBossHealthBar(ctx, state.enemyTank.x, state.enemyTank.y - CONFIG.detroit.enemyTankH * 0.5 - 10, 82, state.enemyTank.hp, state.enemyTank.maxHp, 'TANK BOSS', '#4ade80');
 
@@ -2542,47 +2900,49 @@
       }
     }
 
+    // Grounded Street-Level Ironclad Boss planted firmly in the middle of Woodward Ave ahead of player
     if (state.enemyTank.defeated && !state.ironclad.defeated) {
+      const streetBossY = Math.max(132, Math.min(anchorY - 118, Math.round(height * 0.42)));
       if (!state.ironclad.announced) {
         state.ironclad.announced = true;
         state.ironclad.active = true;
         state.ironclad.hp = state.ironclad.maxHp;
         state.ironclad.x = laneCenterX(1);
-        state.ironclad.y = Math.max(108, Math.round(height * 0.34));
+        state.ironclad.y = streetBossY;
         triggerScreenShake(360, 5.2, now);
-        addPopup(state.ironclad.x, 58, '⚠ TANK CLEARED — IRONCLAD GROUNDED ON ROAD!', '#f59e0b');
+        addPopup(state.ironclad.x, streetBossY - 56, '⚠ IRONCLAD BLOCKING WOODWARD AVE!', '#f59e0b');
       }
-      if (state.ironclad.x !== null && state.ironclad.y !== null) {
-        const patrolX = laneCenterX(1) + Math.sin(now * 0.0018) * (roadW * 0.24);
+      if (state.ironclad.x !== null) {
+        const patrolX = laneCenterX(1) + Math.sin(now * 0.0018) * (roadW * 0.25);
         state.ironclad.x += (patrolX - state.ironclad.x) * 0.07;
-        state.ironclad.y = Math.max(108, Math.min(Math.round(height * 0.38), Math.round(height * 0.34)));
+        state.ironclad.y = streetBossY;
         drawGroundedIronclad(ctx, state.ironclad, now);
 
         if (now - state.ironclad.lastShotAt > 1350) {
           state.ironclad.lastShotAt = now;
-          emitEnemyProjectile(state.ironclad.x, state.ironclad.y + 24, state.currentCarX, state.currentCarY, '#f59e0b', 12);
+          emitEnemyProjectile(state.ironclad.x, state.ironclad.y + 20, state.currentCarX, state.currentCarY, '#f59e0b', 12);
         }
       }
     }
 
     ctx.save();
-    ctx.fillStyle = roarActive ? 'rgba(250, 204, 21, 0.30)' : 'rgba(56, 189, 248, 0.18)';
+    ctx.fillStyle = roarActive ? 'rgba(250, 204, 21, 0.34)' : 'rgba(56, 189, 248, 0.22)';
     ctx.beginPath();
-    ctx.ellipse(state.currentCarX, state.currentCarY + 4, craft.w * 0.60, craft.h * 0.54, 0, 0, Math.PI * 2);
+    ctx.ellipse(state.currentCarX, state.currentCarY + 4, craft.w * 0.62, craft.h * 0.55, 0, 0, Math.PI * 2);
     ctx.fill();
 
     if (now < state.nanobotRepairUntil) {
-      ctx.strokeStyle = 'rgba(52, 211, 153, 0.85)';
-      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = 'rgba(52, 211, 153, 0.9)';
+      ctx.lineWidth = 2.6;
       ctx.beginPath();
       ctx.arc(state.currentCarX, state.currentCarY, craft.h * 0.52 + Math.sin(now * 0.025) * 4, 0, Math.PI * 2);
       ctx.stroke();
     }
 
-    const flameH = roarActive ? 34 + Math.sin(now * 0.055) * 8 : 14 + Math.sin(now * 0.03) * 3.5;
+    const flameH = roarActive ? 36 + Math.sin(now * 0.055) * 8 : 16 + Math.sin(now * 0.03) * 3.5;
     ctx.fillStyle = roarActive ? '#fde047' : '#38bdf8';
-    ctx.fillRect(state.currentCarX - 13, state.currentCarY + craft.h * 0.44, 6.5, flameH);
-    ctx.fillRect(state.currentCarX + 6.5, state.currentCarY + craft.h * 0.44, 6.5, flameH);
+    ctx.fillRect(state.currentCarX - 13, state.currentCarY + craft.h * 0.44, 7, flameH);
+    ctx.fillRect(state.currentCarX + 6, state.currentCarY + craft.h * 0.44, 7, flameH);
     ctx.restore();
 
     const detSheetSpec = (craft.tier > 0 && isSpriteReady(state.sprites.detroitTacticalSheet))
@@ -2678,7 +3038,7 @@
           addPopup(state.enemyTank.x, state.enemyTank.y - 20, '💥 TANK BOSS DESTROYED +1000!', '#4ade80');
           addSparks(state.enemyTank.x, state.enemyTank.y, '#4ade80', 20);
         }
-      } else if (!hitSomething && state.ironclad.active && !state.ironclad.defeated && state.ironclad.x !== null && state.ironclad.y !== null && Math.hypot(sh.x - state.ironclad.x, sh.y - state.ironclad.y) < 54) {
+      } else if (!hitSomething && state.ironclad.active && !state.ironclad.defeated && state.ironclad.x !== null && state.ironclad.y !== null && Math.hypot(sh.x - state.ironclad.x, sh.y - state.ironclad.y) < 56) {
         state.ironclad.hp -= sh.dmg;
         hitSomething = true;
         addSparks(sh.x, sh.y, '#f59e0b', 7);
@@ -2699,7 +3059,7 @@
 
       ctx.save();
       ctx.fillStyle = sh.missile ? '#fde047' : '#38bdf8';
-      ctx.fillRect(sh.x - (sh.missile ? 3.5 : 2.2), sh.y - 7, sh.missile ? 7 : 4.4, 14);
+      ctx.fillRect(sh.x - (sh.missile ? 3.8 : 2.5), sh.y - 7, sh.missile ? 7.6 : 5, 15);
       ctx.restore();
     }
 
@@ -2707,7 +3067,7 @@
       drawVehicleSprite(ctx, Math.min(roadRight - 22, state.currentCarX + 58), anchorY - 12, 54, 62, state.sprites.zokitoAssist);
     }
 
-    drawKineticDomeOverlay(ctx, state.currentCarX, state.currentCarY, 50, state.domeAbsorbedHits, now);
+    drawKineticDomeOverlay(ctx, state.currentCarX, state.currentCarY, 52, state.domeAbsorbedHits, now);
     updateAndDrawEnemyProjectiles(ctx, width, height, state.currentCarX, state.currentCarY);
     updateAndDrawSparks(ctx);
     ctx.restore();
@@ -2716,6 +3076,7 @@
   function updateWakanTrenchAndCombat(ctx, width, height, now, dt) {
     if (isStandaloneWakansubPage() || isCommandDeckHubVisible() || !state.userSelectedSector) return;
     attachControlHooks();
+    applyUnifiedCommandDeckCardUI('wakan');
     suppressGenericBossEntities();
 
     const stepDt = dt || 0.016;
@@ -2789,6 +3150,7 @@
     }
 
     ctx.save();
+    ctx.globalAlpha = 1;
     applyCanvasShake(ctx, now);
 
     drawSapphireAbyssBackdrop(ctx, width, height, shelfY, state.wakanWorldPanX, now);
@@ -3344,7 +3706,7 @@
   attachControlHooks();
 
   window.RFLCampaigns = {
-    version: '3.35',
+    version: '3.36',
     config: CONFIG,
     craftCatalog: CRAFT_CATALOG,
     state,
@@ -3355,8 +3717,8 @@
     fireKineticMissilesAndProjectiles,
     advanceFleetBossSequence,
     advanceWakanBossSequence,
-    launchStandaloneSpacefleet,
-    launchStandaloneWakansub,
+    launchStandaloneSpacefleet: activateInlineOrStandaloneFleet,
+    launchStandaloneWakansub: activateInlineOrStandaloneWakan,
     openCommandDeck,
     resetDetroitCarReadyForNextRound,
     triggerNanobotCarRepair,
@@ -3369,7 +3731,7 @@
       state.wakanBossPhase = 1;
       state.wakanPhase = 'rigs';
       state.wakanWorldPanX = 0;
-      initDrillRigs(360, 260);
+      initDrillRigs(360, 400);
     },
     triggerSuperTurboBoost: function (ms) {
       const now = Date.now();
@@ -3402,20 +3764,22 @@
         state.globeFirstBoot = true;
         state.userSelectedSector = false;
         state.activeSector = null;
+        toggleFloatingForgeBadge(false);
         hideWakanOverlaysOnGlobe();
         return;
       }
-      if (sector === 'fleet' && !isStandaloneSpacefleetPage()) {
-        launchStandaloneSpacefleet();
+      if (sector === 'fleet' && !isStandaloneSpacefleetPage() && !isCommandDeckPage()) {
+        activateInlineOrStandaloneFleet();
         return;
       }
       if (sector === 'wakan' && !isStandaloneWakansubPage() && !isCommandDeckPage()) {
-        launchStandaloneWakansub();
+        activateInlineOrStandaloneWakan();
         return;
       }
       state.globeFirstBoot = false;
       state.userSelectedSector = true;
       state.activeSector = isHubOrDossierPage() ? null : sector;
+      applyUnifiedCommandDeckCardUI(sector);
       if (sector !== 'fleet') {
         state.fleetTrinitySurge = false;
         state.trinityBeamUntil = 0;
@@ -3429,7 +3793,7 @@
         state.wakanFlares = 3;
         state.wakanSonarEnergy = 100;
         state.wakanHullIntegrity = 100;
-        initDrillRigs(360, 260);
+        initDrillRigs(360, 400);
       }
     }
   };
