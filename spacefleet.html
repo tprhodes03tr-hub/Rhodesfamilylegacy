@@ -181,7 +181,7 @@
       align-items: center;
     }
 
-    /* Compact Floating Start / Victory Card */
+    /* Compact Floating Start / Breach Card */
     #overlay {
       position: absolute; inset: 0;
       background: rgba(3, 6, 16, 0.58);
@@ -206,33 +206,11 @@
       font-size: 13px; line-height: 1.5;
       color: #d0dcf5; margin-bottom: 16px;
     }
-    .ov-actions {
-      display: flex; flex-direction: column; gap: 9px; align-items: center;
-    }
     .start-btn {
-      width: 100%;
       padding: 12px 24px; border-radius: 12px; border: none;
       background: linear-gradient(135deg, #ffd166, #f77f00);
       color: #090d1a; font-size: 14px; font-weight: 900;
       letter-spacing: 0.9px; text-transform: uppercase; cursor: pointer;
-    }
-    .brawler-btn {
-      width: 100%;
-      padding: 11px 20px; border-radius: 12px;
-      border: 1px solid #00f5d4;
-      background: linear-gradient(135deg, #0f2942, #164e63);
-      color: #00f5d4; font-size: 13px; font-weight: 900;
-      letter-spacing: 0.8px; text-transform: uppercase; cursor: pointer;
-      display: none;
-    }
-    .deck-sec-btn {
-      background: transparent;
-      border: 1px solid rgba(255, 209, 102, 0.45);
-      border-radius: 10px;
-      color: #ffd166;
-      font-size: 11px; font-weight: 800; letter-spacing: 0.7px;
-      text-transform: uppercase; padding: 8px 14px; cursor: pointer;
-      display: none;
     }
   </style>
 </head>
@@ -294,11 +272,7 @@
       <p id="ov-desc">
         Pilot your flagship through planets, moons, and splitting asteroid fields. Cool erupting volcanic worlds, rescue stranded pods &amp; droids, grab specialized orbs, and take down <strong>Chrono Lock</strong>—choosing whether to stay in <strong>Top-Down</strong> space or fly into the warp for <strong>Side-Scroller</strong> fleet combat!
       </p>
-      <div class="ov-actions">
-        <button id="ov-btn" class="start-btn">LAUNCH SOLO FLAGSHIP</button>
-        <button id="ov-brawler-btn" class="brawler-btn">⚔ CONTINUE TO 2D BRAWLER</button>
-        <button id="ov-deck-btn" class="deck-sec-btn">← RETURN TO COMMAND DECK</button>
-      </div>
+      <button id="ov-btn" class="start-btn">LAUNCH SOLO FLAGSHIP</button>
     </div>
   </div>
 </div>
@@ -335,11 +309,11 @@
   const ovTitle = document.getElementById('ov-title');
   const ovDesc = document.getElementById('ov-desc');
   const ovBtn = document.getElementById('ov-btn');
-  const ovBrawlerBtn = document.getElementById('ov-brawler-btn');
-  const ovDeckBtn = document.getElementById('ov-deck-btn');
 
   let W = 420;
   let H = 740;
+  let victoryTransitionTimer = null;
+
   function resizeArena() {
     const rect = wrap.getBoundingClientRect();
     W = canvas.width = Math.max(300, Math.round(rect.width));
@@ -370,6 +344,10 @@
   }
 
   function returnToCommandDeck(ev) {
+    if (victoryTransitionTimer) {
+      clearTimeout(victoryTransitionTimer);
+      victoryTransitionTimer = null;
+    }
     state.running = false;
     state.countingDown = false;
     countdownLayer.style.display = 'none';
@@ -388,13 +366,22 @@
   }
 
   function launch2DBrawlerStage() {
+    if (victoryTransitionTimer) {
+      clearTimeout(victoryTransitionTimer);
+      victoryTransitionTimer = null;
+    }
     state.running = false;
     state.countingDown = false;
     countdownLayer.style.display = 'none';
     try {
+      sessionStorage.setItem('rfl_brawler_return_url', 'Games.html');
+      sessionStorage.setItem('rfl_brawler_from_sector', 'spacefleet');
+    } catch (_) {}
+    try {
       if (window.parent && window.parent !== window && typeof window.parent.postMessage === 'function') {
         window.parent.postMessage({
           type: 'RFL_OPEN_BRAWLER',
+          mode: 'brawler',
           from: 'spacefleet',
           returnTo: 'Games.html',
           score: state.score,
@@ -402,18 +389,15 @@
         }, '*');
       }
       if (window.RFLBridge && typeof window.RFLBridge.navigateHubRoute === 'function') {
-        window.RFLBridge.navigateHubRoute('vanguard/index.html?mode=brawler&from=spacefleet');
+        window.RFLBridge.navigateHubRoute('vanguard/index.html?mode=brawler&from=spacefleet&returnTo=Games.html');
       } else {
-        window.location.href = 'vanguard/index.html?mode=brawler&from=spacefleet';
+        window.location.href = 'vanguard/index.html?mode=brawler&from=spacefleet&returnTo=Games.html';
       }
     } catch (_) {}
   }
 
   btnHub.addEventListener('click', returnToCommandDeck);
-  ovDeckBtn.addEventListener('click', returnToCommandDeck);
-  ovBrawlerBtn.addEventListener('click', launch2DBrawlerStage);
 
-  // Listen for Command Deck launch or 2D Brawler completion return
   window.addEventListener('message', e => {
     const data = e && e.data;
     if (!data || typeof data !== 'object') return;
@@ -616,9 +600,11 @@
   }
 
   function prepareMissionState() {
+    if (victoryTransitionTimer) {
+      clearTimeout(victoryTransitionTimer);
+      victoryTransitionTimer = null;
+    }
     audio.unlock();
-    ovBrawlerBtn.style.display = 'none';
-    ovDeckBtn.style.display = 'none';
     state.stage = 'topdown_patrol';
     state.loopCount = 1;
     state.score = 0;
@@ -1665,8 +1651,6 @@
       ovTitle.textContent = 'Hull Breached';
       ovDesc.textContent = `Score: ${state.score.toLocaleString()} | Metal: ${state.metal} | Droids Rescued: ${state.rescuedDroids} | Worlds Saved: ${state.planetsSaved}.`;
       ovBtn.textContent = 'RELAUNCH MISSION';
-      ovBrawlerBtn.style.display = 'none';
-      ovDeckBtn.style.display = 'inline-block';
       overlay.style.display = 'flex';
     }
   }
@@ -1677,13 +1661,12 @@
     const rewardPts = state.score + state.metal * 10 + state.rescuedDroids * 60 + state.planetsSaved * 250;
     const rewardOre = state.metal + state.rescuedDroids * 5 + state.planetsSaved * 15;
     syncRFLRewards(rewardPts, rewardOre);
+    showBanner('FLEET CLEARED — ENTERING 2D BRAWLER...');
 
-    ovTitle.textContent = 'Orbital Sector Secured!';
-    ovDesc.innerHTML = `Fleet strike complete with <strong>${state.planetsSaved} worlds saved</strong>! Final Score: <strong>${state.score.toLocaleString()}</strong> — Earned <strong>+${rewardPts.toLocaleString()} Hub Points</strong>. Advance to the <strong>2D Brawler</strong> or return to the Command Deck.`;
-    ovBtn.textContent = 'FLY AGAIN';
-    ovBrawlerBtn.style.display = 'block';
-    ovDeckBtn.style.display = 'inline-block';
-    overlay.style.display = 'flex';
+    if (victoryTransitionTimer) clearTimeout(victoryTransitionTimer);
+    victoryTransitionTimer = setTimeout(() => {
+      launch2DBrawlerStage();
+    }, 1150);
   }
 
   function drawSpriteEntity(sprObj, x, y, w, h, angleRad = 0, fallbackColor = '#ffd166', flipX = false) {
@@ -2010,6 +1993,10 @@
     goToBrawler: launch2DBrawlerStage,
     returnToDeck: returnToCommandDeck,
     stop() {
+      if (victoryTransitionTimer) {
+        clearTimeout(victoryTransitionTimer);
+        victoryTransitionTimer = null;
+      }
       state.running = false;
       state.countingDown = false;
       countdownLayer.style.display = 'none';
