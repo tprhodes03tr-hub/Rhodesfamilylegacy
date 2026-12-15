@@ -1,14 +1,13 @@
 /**
- * rfl-vanguard-campaigns.js (v3.38 - Visible Wakan Sub & Space Fleet on Games.html,
- * Balanced Marcus Prime Screen Size, Crisp High-Contrast Detroit '313 Street Pop &
- * Grounded Street-Level Ironclad Boss)
+ * rfl-vanguard-campaigns.js (v3.39 - Aspect-Safe Canvas Sizing for Wakan Trench & Space Fleet,
+ * Auto-Dismiss Fleet Intro Overlay, Tight Wakan Floor Bounds & Grounded Ironclad)
  */
 (function () {
   'use strict';
 
-  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '3.38') return;
+  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '3.39') return;
   window.RFLCampaignsLoaded = true;
-  window.RFLCampaignsVersion = '3.38';
+  window.RFLCampaignsVersion = '3.39';
 
   const REPO_PAGES_BASE = 'https://tprhodes03tr-hub.github.io/Rhodesfamilylegacy/';
   const STANDALONE_SPACEFLEET_URL = 'spacefleet.html';
@@ -359,29 +358,19 @@
     return getRootPrefixSafe() + STANDALONE_WAKANSUB_URL;
   }
 
-  function revealTargetCanvasContainer(canvasId) {
-    if (typeof document === 'undefined') return null;
-    const c = document.getElementById(canvasId);
-    if (!c) return null;
-    c.classList.remove('hidden');
-    c.style.display = 'block';
-    c.style.visibility = 'visible';
-    c.style.opacity = '1';
-
-    let el = c.parentElement;
-    let depth = 0;
-    while (el && el !== document.body && depth < 4) {
-      el.classList.remove('hidden');
-      if (el.style && el.style.display === 'none') {
-        el.style.display = 'block';
-      }
-      if (el.style && el.style.visibility === 'hidden') {
-        el.style.visibility = 'visible';
-      }
-      el = el.parentElement;
-      depth += 1;
-    }
-    return c;
+  function dismissFleetIntroModalIfPresent() {
+    if (typeof document === 'undefined') return;
+    try {
+      const btns = document.querySelectorAll('button, [role="button"]');
+      btns.forEach(function (b) {
+        const txt = (b.textContent || '').trim().toUpperCase();
+        if (txt.indexOf('LAUNCH SOLO FLAGSHIP') !== -1 || txt.indexOf('ENTER FLEET') !== -1) {
+          const modalCard = b.closest ? b.closest('div[style*="position: fixed"], div[style*="position: absolute"], .modal, .overlay, .intro-card') : null;
+          if (modalCard) modalCard.style.display = 'none';
+          else b.click();
+        }
+      });
+    } catch (_) {}
   }
 
   function applyBalancedViewportSizing(sec) {
@@ -389,22 +378,11 @@
     const runner = document.getElementById('runnerCanvas');
     if (runner) {
       runner.style.width = '100%';
-      runner.style.height = '290px';
-      runner.style.maxHeight = '310px';
+      runner.style.height = 'auto';
+      runner.style.maxHeight = '320px';
     }
-    const subC = sec === 'wakan' ? revealTargetCanvasContainer('subCanvas') : document.getElementById('subCanvas');
-    if (subC && sec === 'wakan') {
-      subC.style.width = '100%';
-      subC.style.height = '310px';
-      subC.style.maxHeight = '340px';
-    }
-    const spC = sec === 'fleet'
-      ? (revealTargetCanvasContainer('spaceCanvas') || revealTargetCanvasContainer('fleetCanvas'))
-      : (document.getElementById('spaceCanvas') || document.getElementById('fleetCanvas'));
-    if (spC && sec === 'fleet') {
-      spC.style.width = '100%';
-      spC.style.height = '310px';
-      spC.style.maxHeight = '340px';
+    if (sec === 'fleet') {
+      dismissFleetIntroModalIfPresent();
     }
   }
 
@@ -453,14 +431,17 @@
   }
 
   function launchStandaloneSpacefleet(ev) {
-    if (isStandaloneSpacefleetPage()) return false;
+    if (isStandaloneSpacefleetPage()) {
+      dismissFleetIntroModalIfPresent();
+      return false;
+    }
     const inlineCanvas = isCommandDeckPage() ? (document.getElementById('spaceCanvas') || document.getElementById('fleetCanvas')) : null;
     if (inlineCanvas && inlineCanvas.offsetParent !== null) {
       state.globeFirstBoot = false;
       state.userSelectedSector = true;
       state.activeSector = 'fleet';
       state.fleetPhase = 'boss';
-      applyBalancedViewportSizing('fleet');
+      dismissFleetIntroModalIfPresent();
       return false;
     }
     if (ev) {
@@ -491,8 +472,7 @@
       state.wakanFlares = 3;
       state.wakanSonarEnergy = 100;
       state.wakanHullIntegrity = 100;
-      initDrillRigs(inlineSub.width || 360, inlineSub.height || 310);
-      applyBalancedViewportSizing('wakan');
+      initDrillRigs(inlineSub.width || 360, inlineSub.height || 260);
       return false;
     }
     if (ev) {
@@ -1153,7 +1133,7 @@
   }
 
   function getWakanShelfBaseY(height) {
-    return Math.max(150, Math.round(height - 54));
+    return Math.max(115, Math.min(height - 28, Math.round(height * 0.84)));
   }
 
   function initWakanEcosystem(width, height) {
@@ -1164,7 +1144,7 @@
     const peaks = 11;
     for (let i = 0; i <= peaks; i++) {
       const px = (i / peaks) * (width + state.wakanMaxWorldPanX + 120);
-      const ridgeH = i % 2 === 0 ? 28 + (i % 3) * 8 : 12 + (i % 2) * 6;
+      const ridgeH = i % 2 === 0 ? 22 + (i % 3) * 6 : 10 + (i % 2) * 5;
       state.wakanMountainShelf.push({ x: px, y: shelfY - ridgeH });
     }
 
@@ -1191,7 +1171,7 @@
       }
       state.wakanFishSchools.push({
         x: Math.random() * width,
-        y: 52 + sc * 34,
+        y: 44 + sc * 28,
         vx: (sc % 2 === 0 ? 1 : -1) * (18 + sc * 6),
         members
       });
@@ -1203,7 +1183,7 @@
       state.wakanSeaLife.push({
         kind: creatures[c % creatures.length],
         x: Math.random() * width,
-        y: 44 + Math.random() * Math.max(58, shelfY - 92),
+        y: 38 + Math.random() * Math.max(46, shelfY - 76),
         vx: (c % 2 === 0 ? 1 : -1) * (18 + Math.random() * 18),
         phase: Math.random() * Math.PI * 2
       });
@@ -1213,7 +1193,7 @@
     for (let j = 0; j < 3; j++) {
       state.wakanJellyfish.push({
         x: 34 + Math.random() * Math.max(80, width - 68),
-        y: 52 + Math.random() * Math.max(60, shelfY - 90),
+        y: 44 + Math.random() * Math.max(46, shelfY - 76),
         vy: 9 + Math.random() * 10,
         pulse: Math.random() * Math.PI * 2,
         r: 9 + Math.random() * 3.5,
@@ -1232,26 +1212,26 @@
     ctx.fillRect(0, 0, width, shelfY);
 
     const glowX = width * 0.76 - (panX * 0.25) % (width * 0.4);
-    const glowY = Math.max(44, shelfY * 0.28);
+    const glowY = Math.max(40, shelfY * 0.28);
     ctx.save();
     ctx.strokeStyle = 'rgba(96, 165, 250, 0.22)';
     ctx.lineWidth = 1.4;
     ctx.beginPath();
-    ctx.arc(glowX, glowY, 24, 0, Math.PI * 2);
+    ctx.arc(glowX, glowY, 22, 0, Math.PI * 2);
     ctx.stroke();
     ctx.beginPath();
-    ctx.ellipse(glowX, glowY, 38, 9, -0.32, 0, Math.PI * 2);
+    ctx.ellipse(glowX, glowY, 34, 8, -0.32, 0, Math.PI * 2);
     ctx.stroke();
 
-    for (let row = 0; row < 5; row++) {
-      const ry = shelfY - 36 + row * 7;
-      if (ry < 24) continue;
+    for (let row = 0; row < 4; row++) {
+      const ry = shelfY - 30 + row * 6;
+      if (ry < 22) continue;
       const waveShift = Math.sin(now * 0.0022 + row * 1.1) * 14 - (panX * 0.35) % 48;
       ctx.strokeStyle = row % 2 === 0 ? 'rgba(56, 189, 248, 0.26)' : 'rgba(129, 140, 248, 0.18)';
       ctx.lineWidth = 1.4;
       ctx.beginPath();
       for (let x = -24; x <= width + 24; x += 28) {
-        const yOff = Math.sin((x + waveShift) * 0.045 + row) * 2.2;
+        const yOff = Math.sin((x + waveShift) * 0.045 + row) * 2.0;
         if (x === -24) ctx.moveTo(x, ry + yOff);
         else ctx.lineTo(x, ry + yOff);
       }
@@ -1316,7 +1296,7 @@
 
   function initDrillRigs(width, height) {
     const w = width || 360;
-    const h = height || 260;
+    const h = height || 200;
     const shelfY = getWakanShelfBaseY(h);
     if (state.wakanMountainShelf.length === 0) initWakanEcosystem(w, h);
 
@@ -1324,7 +1304,7 @@
     const rSpan = Math.max(130, w * 0.48);
     state.drillRigs = [];
     for (let i = 0; i < WAKAN_TOTAL_RIGS; i++) {
-      const staggerY = i % 2 === 0 ? -16 : -34;
+      const staggerY = i % 2 === 0 ? -12 : -24;
       const wx = rStart + (rSpan / (WAKAN_TOTAL_RIGS - 1)) * i;
       state.drillRigs.push({
         id: i + 1,
@@ -1332,7 +1312,7 @@
         x: wx - state.wakanWorldPanX,
         y: shelfY + staggerY,
         w: 44,
-        h: 36,
+        h: 34,
         domeHp: 110,
         maxDomeHp: 110,
         domeRegenDelay: 0,
@@ -1358,9 +1338,9 @@
         cellRow: def.cellRow,
         worldX: wx,
         x: wx - state.wakanWorldPanX,
-        y: shelfY - 26,
+        y: shelfY - 22,
         w: 78,
-        h: 48,
+        h: 44,
         hp: 100,
         maxHp: 100,
         intact: true
@@ -1370,12 +1350,13 @@
     state.droids = [];
     for (let d = 0; d < 3; d++) {
       const anchorRig = state.drillRigs[Math.min(state.drillRigs.length - 1, d + 1)];
-      spawnWakanDefenderDroid(w, h, anchorRig ? anchorRig.x : w * 0.55, anchorRig ? anchorRig.y - 36 : h * 0.35, anchorRig ? anchorRig.id : null, false);
+      spawnWakanDefenderDroid(w, h, anchorRig ? anchorRig.x : w * 0.55, anchorRig ? anchorRig.y - 28 : h * 0.35, anchorRig ? anchorRig.id : null, false);
     }
   }
 
   function spawnWakanDefenderDroid(width, height, anchorX, anchorY, rigId, isCitySwarm) {
     if (state.droids.length >= 6) return;
+    const shelfY = getWakanShelfBaseY(height || 200);
     const isStingray = Math.random() < 0.5;
     const cellIdx = Math.floor(Math.random() * 6);
     state.droids.push({
@@ -1387,7 +1368,7 @@
       row: Math.floor(cellIdx / 3),
       baseX: anchorX || width * 0.62,
       x: anchorX || width * 0.62,
-      y: Math.max(42, Math.min(height - 96, anchorY || height * 0.35)),
+      y: Math.max(36, Math.min(shelfY - 38, anchorY || shelfY * 0.42)),
       phase: Math.random() * Math.PI * 2,
       w: isStingray ? 58 : 52,
       h: isStingray ? 38 : 34,
@@ -1402,12 +1383,12 @@
     for (let i = 0; i < state.drillRigs.length; i++) {
       const rig = state.drillRigs[i];
       rig.x = rig.worldX - state.wakanWorldPanX;
-      rig.y = shelfY + (i % 2 === 0 ? -16 : -34);
+      rig.y = shelfY + (i % 2 === 0 ? -12 : -24);
     }
     for (let c = 0; c < state.wakanCities.length; c++) {
       const city = state.wakanCities[c];
       city.x = city.worldX - state.wakanWorldPanX;
-      city.y = shelfY - 26;
+      city.y = shelfY - 22;
     }
   }
 
@@ -1415,7 +1396,7 @@
     if (state.wakanFlares <= 0) return false;
     state.wakanFlares -= 1;
     const fx = typeof px === 'number' ? px : (state.currentCarX || 96);
-    const fy = typeof py === 'number' ? py : (state.currentCarY || 140);
+    const fy = typeof py === 'number' ? py : (state.currentCarY || 110);
     state.wakanDecoys.push({
       x: fx + 28,
       y: fy + 6,
@@ -1434,7 +1415,7 @@
     state.wakanSonarEnergy -= 35;
     state.wakanSonarBeamUntil = now + 1100;
     const bx = typeof px === 'number' ? px : (state.currentCarX || 96);
-    const by = typeof py === 'number' ? py : (state.currentCarY || 140);
+    const by = typeof py === 'number' ? py : (state.currentCarY || 110);
     addPopup(bx + 24, by - 24, '⚡ SONAR PULSE BEAM!', '#38bdf8');
     return true;
   }
@@ -1448,7 +1429,7 @@
     state.wakanHullIntegrity = Math.min(100, state.wakanHullIntegrity + 38);
     state.nanobotRepairUntil = ts + 2200;
 
-    state.wakanSubTargetY = Math.max(46, subY - 46);
+    state.wakanSubTargetY = Math.max(40, subY - 36);
     for (let i = state.droids.length - 1; i >= 0; i--) {
       if (Math.hypot(state.droids[i].x - subX, state.droids[i].y - subY) < 160) {
         addSparks(state.droids[i].x, state.droids[i].y, '#fde047', 10);
@@ -1490,7 +1471,7 @@
     state.wakanPhase = 'rigs';
     state.wakanWorldPanX = 0;
     state.wakanWaveUntil = (now || Date.now()) + WAVE_DURATION_MS;
-    initDrillRigs(width || 360, height || 260);
+    initDrillRigs(width || 360, height || 200);
     syncCampaignWallet(800, 20);
     const nextSub = state.activeWakanBossIdx === 0 ? 'CHRONO-LOCK SUB' : 'DREAD HARMONIC SUB';
     addPopup(x, 42, '💥 SECTOR CLEARED! ' + nextSub + ' DEFENDING NEXT RIGS!', '#38bdf8');
@@ -1853,7 +1834,7 @@
     if (state.activeSector === 'detroit') {
       deployZokitoLowHullRescue(now, state.currentCarX, state.currentCarY);
     } else if (state.activeSector === 'wakan') {
-      addPopup(state.currentCarX || 96, (state.currentCarY || 140) - 26, '🚢 NENAMBI CRUISER ESCORT ON PATROL!', '#38bdf8');
+      addPopup(state.currentCarX || 96, (state.currentCarY || 110) - 26, '🚢 NENAMBI CRUISER ESCORT ON PATROL!', '#38bdf8');
     } else if (state.activeSector === 'fleet') {
       triggerWomenTrinitySurge(4600);
     }
@@ -2088,11 +2069,13 @@
         else if (state.activeSector === 'wakan') state.wakanWorldPanX = Math.min(state.wakanMaxWorldPanX, state.wakanWorldPanX + 36);
       } else if (combinedLabel.indexOf('DIVE UP') !== -1 || combinedLabel.indexOf('ASCEND') !== -1) {
         if (state.activeSector === 'wakan') {
-          state.wakanSubTargetY = Math.max(38, (state.wakanSubTargetY || 110) - 24);
+          state.wakanSubTargetY = Math.max(36, (state.wakanSubTargetY || 90) - 20);
         }
       } else if (combinedLabel.indexOf('DIVE DOWN') !== -1 || combinedLabel.indexOf('DIVE') !== -1) {
         if (state.activeSector === 'wakan') {
-          state.wakanSubTargetY = Math.min(220, (state.wakanSubTargetY || 110) + 24);
+          const sc = document.getElementById('subCanvas');
+          const maxY = Math.max(85, getWakanShelfBaseY((sc && sc.height) || 180) - 34);
+          state.wakanSubTargetY = Math.min(maxY, (state.wakanSubTargetY || 90) + 20);
         }
       } else if (combinedLabel.indexOf('FLARE') !== -1) {
         if (state.activeSector === 'wakan') deployWakanDecoyFlare(state.currentCarX, state.currentCarY);
@@ -2126,9 +2109,13 @@
         else if (state.activeSector === 'wakan') state.wakanWorldPanX = Math.min(state.wakanMaxWorldPanX, state.wakanWorldPanX + 32);
         else if (state.activeSector === 'fleet') stepFleetBank(1, cw);
       } else if (ev.key === 'ArrowUp' || ev.key === 'w' || ev.key === 'W') {
-        if (state.activeSector === 'wakan') state.wakanSubTargetY = Math.max(38, (state.wakanSubTargetY || 110) - 22);
+        if (state.activeSector === 'wakan') state.wakanSubTargetY = Math.max(36, (state.wakanSubTargetY || 90) - 18);
       } else if (ev.key === 'ArrowDown' || ev.key === 's' || ev.key === 'S') {
-        if (state.activeSector === 'wakan') state.wakanSubTargetY = Math.min(220, (state.wakanSubTargetY || 110) + 22);
+        if (state.activeSector === 'wakan') {
+          const sc = document.getElementById('subCanvas');
+          const maxY = Math.max(85, getWakanShelfBaseY((sc && sc.height) || 180) - 34);
+          state.wakanSubTargetY = Math.min(maxY, (state.wakanSubTargetY || 90) + 18);
+        }
       } else if (ev.key === 'f' || ev.key === 'F') {
         if (state.activeSector === 'wakan') deployWakanDecoyFlare(state.currentCarX, state.currentCarY);
       } else if (ev.key === 'e' || ev.key === 'E') {
@@ -2824,7 +2811,6 @@
   function updateWakanTrenchAndCombat(ctx, width, height, now, dt) {
     if (isStandaloneWakansubPage() || isCommandDeckHubVisible()) return;
     attachControlHooks();
-    applyBalancedViewportSizing('wakan');
     suppressGenericBossEntities();
 
     const stepDt = dt || 0.016;
@@ -2832,13 +2818,15 @@
     const subW = craft.w || CONFIG.wakan.playerSubW;
     const subH = craft.h || CONFIG.wakan.playerSubH;
     const subX = Math.max(subW * 0.62, Math.min(width * 0.28, width * 0.22));
-    if (state.wakanSubTargetY === null) state.wakanSubTargetY = height * 0.42;
+    const shelfY = getWakanShelfBaseY(height);
+    const maxSubY = Math.max(85, shelfY - 34);
+    if (state.wakanSubTargetY === null) state.wakanSubTargetY = Math.min(maxSubY, height * 0.42);
+    state.wakanSubTargetY = Math.max(36, Math.min(maxSubY, state.wakanSubTargetY));
     const prevY = state.currentCarY !== null ? state.currentCarY : state.wakanSubTargetY;
-    const subY = Math.max(38, Math.min(height - 96, prevY + (state.wakanSubTargetY - prevY) * 0.28));
+    const subY = Math.max(36, Math.min(maxSubY, prevY + (state.wakanSubTargetY - prevY) * 0.28));
     state.currentCarX = subX;
     state.currentCarY = subY;
 
-    const shelfY = getWakanShelfBaseY(height);
     if (state.drillRigs.length === 0) {
       initDrillRigs(width, height);
     }
@@ -2847,9 +2835,9 @@
 
     if (state.wakanPhase === 'rigs' && activeRigCount === 0) {
       state.wakanPhase = 'cities';
-      addPopup(width * 0.5, 52, '🏙 RIGS SHUT DOWN — CITY GRID OPENING RIGHT!', '#38bdf8');
+      addPopup(width * 0.5, 44, '🏙 RIGS SHUT DOWN — CITY GRID OPENING RIGHT!', '#38bdf8');
       for (let d = 0; d < 3; d++) {
-        spawnWakanDefenderDroid(width, height, width * (0.48 + d * 0.12), height * 0.34, null, true);
+        spawnWakanDefenderDroid(width, height, width * (0.48 + d * 0.12), shelfY * 0.42, null, true);
       }
     }
 
@@ -2862,12 +2850,12 @@
       state.wakanBossHp = state.wakanBossMaxHp;
       state.wakanBossShield = state.wakanBossMaxShield;
       triggerScreenShake(360, 5.2, now);
-      addPopup(width * 0.55, 54, '⚠ APEX SUBMARINE — PHASE 1: AEGIS SHIELD!', '#fb7185');
+      addPopup(width * 0.55, 44, '⚠ APEX SUBMARINE — PHASE 1: AEGIS SHIELD!', '#fb7185');
     }
 
     syncWakanWorldPositions(width, height);
 
-    const depthRatio = Math.max(0, Math.min(1, (subY - 38) / Math.max(60, height - 134)));
+    const depthRatio = Math.max(0, Math.min(1, (subY - 36) / Math.max(50, maxSubY - 36)));
     const panRatio = Math.max(0, Math.min(1, state.wakanWorldPanX / Math.max(1, state.wakanMaxWorldPanX)));
     state.wakanDepthMeters = Math.round(200 + depthRatio * 580 + panRatio * 220);
     const pressureOverload = state.wakanDepthMeters > CONFIG.wakan.safeDepthMeters;
@@ -2904,7 +2892,7 @@
     drawSapphireAbyssBackdrop(ctx, width, height, shelfY, state.wakanWorldPanX, now);
 
     ctx.fillStyle = '#030a17';
-    ctx.fillRect(0, shelfY, width, height - shelfY);
+    ctx.fillRect(0, shelfY, width, Math.max(0, height - shelfY));
     ctx.strokeStyle = 'rgba(96, 165, 250, 0.16)';
     ctx.lineWidth = 1;
     const gridStep = 34;
@@ -2997,7 +2985,7 @@
       if (city.x < -70 || city.x > width + 80) continue;
       ctx.save();
       ctx.fillStyle = '#0d2240';
-      ctx.fillRect(city.x - 30, city.y + city.h * 0.35, 60, Math.max(10, shelfY - (city.y + city.h * 0.35)));
+      ctx.fillRect(city.x - 30, city.y + city.h * 0.35, 60, Math.max(8, shelfY - (city.y + city.h * 0.35)));
       ctx.translate(city.x, city.y);
       if (isSpriteReady(state.sprites.wakanCities)) {
         const cw = state.sprites.wakanCities.naturalWidth / 3;
@@ -3016,7 +3004,7 @@
       ctx.font = '800 7.5px system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.fillStyle = city.intact ? '#bae6fd' : '#fda4af';
-      ctx.fillText(city.name, 0, city.h * 0.5 + 9);
+      ctx.fillText(city.name, 0, city.h * 0.5 + 8);
       ctx.restore();
     }
 
@@ -3044,14 +3032,14 @@
           ctx.fillStyle = 'rgba(56, 189, 248, ' + domeAlpha + ')';
           ctx.lineWidth = 2;
           ctx.beginPath();
-          ctx.arc(0, 0, 28, 0, Math.PI * 2);
+          ctx.arc(0, 0, 26, 0, Math.PI * 2);
           ctx.fill();
           ctx.stroke();
         }
       }
       ctx.restore();
       if (!rig.destroyed) {
-        drawBossHealthBar(ctx, rig.x, rig.y - 24, 38, rig.hp, rig.maxHp, 'RIG #' + rig.id, '#f59e0b');
+        drawBossHealthBar(ctx, rig.x, rig.y - 22, 38, rig.hp, rig.maxHp, 'RIG #' + rig.id, '#f59e0b');
       }
     }
 
@@ -3061,12 +3049,12 @@
         const aliveRigs = state.drillRigs.filter(function (item) { return !item.destroyed; });
         if (aliveRigs.length > 0) {
           const gr = aliveRigs[Math.floor(Math.random() * aliveRigs.length)];
-          spawnWakanDefenderDroid(width, height, gr.x, gr.y - 36, gr.id, false);
+          spawnWakanDefenderDroid(width, height, gr.x, gr.y - 28, gr.id, false);
         }
       } else if (state.wakanPhase === 'cities') {
         const intactCities = state.wakanCities.filter(function (c) { return c.intact; });
         const fc = intactCities.length > 0 ? intactCities[Math.floor(Math.random() * intactCities.length)] : null;
-        spawnWakanDefenderDroid(width, height, fc ? fc.x : width * 0.62, height * 0.34, null, true);
+        spawnWakanDefenderDroid(width, height, fc ? fc.x : width * 0.62, shelfY * 0.42, null, true);
       }
     }
 
@@ -3075,9 +3063,9 @@
       dr.phase += stepDt * 2.3;
       const anchorRig = dr.guardRigId ? state.drillRigs.find(function (r) { return r.id === dr.guardRigId && !r.destroyed; }) : null;
       const cx = anchorRig ? (anchorRig.x + subX) * 0.5 : Math.max(110, width * 0.62);
-      const cy = anchorRig ? Math.max(46, Math.min(shelfY - 40, (anchorRig.y + subY) * 0.5 - 18)) : Math.max(46, height * 0.34);
+      const cy = anchorRig ? Math.max(40, Math.min(shelfY - 36, (anchorRig.y + subY) * 0.5 - 14)) : Math.max(40, shelfY * 0.42);
       const goalX = Math.max(36, Math.min(width - 36, cx + Math.cos(dr.phase) * 42));
-      const goalY = Math.max(42, Math.min(shelfY - 36, cy + Math.sin(dr.phase * 1.4) * 24));
+      const goalY = Math.max(36, Math.min(shelfY - 34, cy + Math.sin(dr.phase * 1.4) * 20));
       dr.x += (goalX - dr.x) * Math.min(1, stepDt * 3.8);
       dr.y += (goalY - dr.y) * Math.min(1, stepDt * 3.8);
 
@@ -3106,8 +3094,8 @@
     }
 
     if (now < state.wakanSonarBeamUntil) {
-      const beamTop = subY - 64;
-      const beamBot = subY + 64;
+      const beamTop = subY - 56;
+      const beamBot = subY + 56;
       ctx.save();
       const beamGrad = ctx.createLinearGradient(subX + 36, subY, width, subY);
       beamGrad.addColorStop(0, 'rgba(34, 211, 238, 0.62)');
@@ -3203,7 +3191,7 @@
 
     if (now < state.assistUntil) {
       const wx = Math.min(width - 54, subX + 86);
-      const wy = Math.max(44, subY - 46);
+      const wy = Math.max(38, subY - 34);
       drawVehicleSprite(ctx, wx, wy, subW * 0.92, subH * 0.92, state.sprites.wakanAssistCruiser || state.sprites.wakanChronolockSub, 'sub');
       ctx.save();
       ctx.font = '800 7.5px system-ui, sans-serif';
@@ -3225,12 +3213,12 @@
       ' • CITIES: ' + intactCitiesCount + '/3' +
       ' • HULL: ' + state.wakanHullIntegrity + '%',
       10,
-      16
+      15
     );
     ctx.restore();
 
     const enemySubX = Math.round(width * 0.74);
-    const enemySubY = Math.max(66, Math.round(height * 0.36 + Math.sin(now * 0.002) * 16));
+    const enemySubY = Math.max(54, Math.min(shelfY - 40, Math.round(height * 0.42 + Math.sin(now * 0.002) * 12)));
     state.wakanBossX = enemySubX;
     state.wakanBossY = enemySubY;
 
@@ -3454,7 +3442,7 @@
   attachControlHooks();
 
   window.RFLCampaigns = {
-    version: '3.38',
+    version: '3.39',
     config: CONFIG,
     craftCatalog: CRAFT_CATALOG,
     state,
@@ -3479,7 +3467,7 @@
       state.wakanBossPhase = 1;
       state.wakanPhase = 'rigs';
       state.wakanWorldPanX = 0;
-      initDrillRigs(360, 260);
+      initDrillRigs(360, 200);
     },
     triggerSuperTurboBoost: function (ms) {
       const now = Date.now();
@@ -3540,7 +3528,8 @@
         state.wakanFlares = 3;
         state.wakanSonarEnergy = 100;
         state.wakanHullIntegrity = 100;
-        initDrillRigs(360, 260);
+        const sc = document.getElementById('subCanvas');
+        initDrillRigs((sc && sc.width) || 360, (sc && sc.height) || 200);
       }
     }
   };
