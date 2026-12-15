@@ -265,7 +265,7 @@
     <div class="brief-card">
       <h1 id="ov-title">Wakan Trench Secured!</h1>
       <p id="ov-desc"></p>
-      <button id="ov-btn" class="start-btn">DIVE AGAIN</button>
+      <button id="ov-btn" class="start-btn">LAUNCH SPACE FLEET →</button>
     </div>
   </div>
 </div>
@@ -273,6 +273,7 @@
 <script>
 (() => {
   const REPO_PAGES_BASE = 'https://tprhodes03tr-hub.github.io/Rhodesfamilylegacy/';
+  const SPACE_FLEET_URL = 'spacefleet.html';
   const wrap = document.getElementById('game-wrap');
   const canvas = document.getElementById('subCanvas');
   const ctx = canvas.getContext('2d');
@@ -314,6 +315,7 @@
   let rafId = null;
   let lastTime = performance.now();
   let spawnAcc = 0;
+  let warpTimer = null;
 
   const state = {
     running: false,
@@ -400,7 +402,6 @@
     const shelfY = getShelfBaseY();
     layoutMountainShelf();
 
-    // 5 Drill Rigs on the left/mid seafloor shelf away from the right-side cities
     const rStart = W * 0.08;
     const rSpan = Math.max(150, W * 0.44);
     state.rigs = [];
@@ -423,7 +424,6 @@
       });
     }
 
-    // 3 Raised Cities pushed rightward so they don't overlap the drill rigs
     const cityDefs = [
       { name: 'NEXUS DOME', cellCol: 0, cellRow: 0 },
       { name: 'HELIX SPIRE', cellCol: 1, cellRow: 0 },
@@ -488,6 +488,7 @@
   }
 
   function stopLoop() {
+    clearTimeout(warpTimer);
     state.running = false;
     state.countingDown = false;
     countdownLayer.style.display = 'none';
@@ -519,6 +520,20 @@
     } catch (_) {}
   }
   btnHub.addEventListener('click', returnToCommandDeck);
+
+  function transitionToSpaceFleet() {
+    stopLoop();
+    try {
+      if (window.parent && window.parent !== window && typeof window.parent.postMessage === 'function') {
+        window.parent.postMessage({ type: 'RFL_WAKAN_COMPLETE', nextSector: 'fleet' }, '*');
+      }
+      if (window.RFLBridge && typeof window.RFLBridge.navigateHubRoute === 'function') {
+        window.RFLBridge.navigateHubRoute(SPACE_FLEET_URL);
+        return;
+      }
+    } catch (_) {}
+    window.location.href = SPACE_FLEET_URL;
+  }
 
   const audio = {
     ctx: null,
@@ -819,6 +834,7 @@
   }
 
   function prepareMissionState() {
+    clearTimeout(warpTimer);
     audio.unlock();
     state.phase = 'RIGS';
     state.worldPanX = 0;
@@ -1065,8 +1081,13 @@
     btnTorpedo.textContent = state.autoFire ? 'TORPEDOES: AUTO' : 'TORPEDOES: MAN';
   });
   ovBtn.addEventListener('click', () => {
+    clearTimeout(warpTimer);
     overlay.style.display = 'none';
-    beginCountdown();
+    if (ovBtn.dataset.nextAction === 'fleet') {
+      transitionToSpaceFleet();
+    } else {
+      beginCountdown();
+    }
   });
 
   function summonAssistSub() {
@@ -1879,6 +1900,7 @@
             lockWarning.style.display = 'none';
             ovTitle.textContent = 'Submersible Hull Breached';
             ovDesc.textContent = `Deepest Depth: ${Math.round(state.maxReachedDepthM)}m | Rigs Down: ${state.rigsShutDown}/${TOTAL_RIGS} | Marrow: ${state.marrowBalls} | Metal: ${state.metalPoints} | Score: ${state.score.toLocaleString()}.`;
+            ovBtn.dataset.nextAction = 'retry';
             ovBtn.textContent = 'DIVE AGAIN';
             overlay.style.display = 'flex';
             return;
@@ -1942,9 +1964,15 @@
     syncRFLRewards(rewardPts, rewardOre);
 
     ovTitle.textContent = 'Wakan Trench Secured!';
-    ovDesc.innerHTML = `All <strong>5 Drill Rigs</strong>, the <strong>Raised Cities</strong>, and the <strong>3-Phase Apex Submarine</strong> defeated with <strong>${intactCount}/3 Cities</strong> online! Earned <strong>+${rewardPts.toLocaleString()} Hub Points</strong>.`;
-    ovBtn.textContent = 'DIVE AGAIN';
+    ovDesc.innerHTML = `All <strong>5 Drill Rigs</strong>, the <strong>Raised Cities</strong>, and the <strong>3-Phase Apex Submarine</strong> defeated with <strong>${intactCount}/3 Cities</strong> online! Earned <strong>+${rewardPts.toLocaleString()} Hub Points</strong>.<br><br>Transitioning to <strong>Space Fleet</strong> next...`;
+    ovBtn.dataset.nextAction = 'fleet';
+    ovBtn.textContent = 'LAUNCH SPACE FLEET →';
     overlay.style.display = 'flex';
+
+    clearTimeout(warpTimer);
+    warpTimer = setTimeout(() => {
+      transitionToSpaceFleet();
+    }, 2400);
   }
 
   function drawSprite(sprObj, x, y, w, h, fallbackColor = '#38bdf8', flipX = false) {
@@ -2463,6 +2491,9 @@
     },
     stop() {
       stopLoop();
+    },
+    nextSector() {
+      transitionToSpaceFleet();
     },
     getState() {
       return Object.assign({}, state, { hullHp: sub.hp });
