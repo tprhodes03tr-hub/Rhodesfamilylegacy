@@ -249,6 +249,7 @@
     wakanMaxWorldPanX: 280,
     wakanCities: [],
     wakanSeaLife: [],
+    wakanFishSchools: [],
     wakanJellyfish: [],
     wakanBubbles: [],
     wakanMountainShelf: [],
@@ -337,20 +338,12 @@
   function isStandaloneWakansubPage() {
     if (window.__RFL_STANDALONE_WAKANSUB__ === true) return true;
     const p = ((window.location && window.location.pathname) || '').toLowerCase();
-    if (
+    return (
       p.indexOf('wakansub') !== -1 ||
       p.indexOf('wakan-trench') !== -1 ||
       p.indexOf('wakan-sub') !== -1 ||
       p.indexOf('wakanda') !== -1
-    ) {
-      return true;
-    }
-    try {
-      if (typeof document !== 'undefined' && document.getElementById('subCanvas')) {
-        return true;
-      }
-    } catch (_) {}
-    return false;
+    );
   }
 
   function isCommandDeckPage() {
@@ -421,7 +414,11 @@
     state.userSelectedSector = true;
     state.activeSector = 'fleet';
     saveProgress(state.campaignPoints, state.cycleUnlocked, state.craftUpgrades);
-    window.location.href = resolveSpacefleetUrl();
+    if (window.RFLBridge && typeof window.RFLBridge.navigateHubRoute === 'function') {
+      window.RFLBridge.navigateHubRoute(STANDALONE_SPACEFLEET_URL);
+    } else {
+      window.location.href = resolveSpacefleetUrl();
+    }
     return true;
   }
 
@@ -435,7 +432,11 @@
     state.userSelectedSector = true;
     state.activeSector = 'wakan';
     saveProgress(state.campaignPoints, state.cycleUnlocked, state.craftUpgrades);
-    window.location.href = resolveWakansubUrl();
+    if (window.RFLBridge && typeof window.RFLBridge.navigateHubRoute === 'function') {
+      window.RFLBridge.navigateHubRoute(STANDALONE_WAKANSUB_URL);
+    } else {
+      window.location.href = resolveWakansubUrl();
+    }
     return true;
   }
 
@@ -1047,9 +1048,27 @@
       state.wakanBubbles.push({
         x: Math.random() * width,
         y: Math.random() * height,
-        r: 1.4 + Math.random() * 2.4,
-        vy: 24 + Math.random() * 44,
-        alpha: 0.2 + Math.random() * 0.35
+        r: 1.4 + Math.random() * 2.5,
+        vy: 22 + Math.random() * 38,
+        alpha: 0.25 + Math.random() * 0.42
+      });
+    }
+
+    state.wakanFishSchools = [];
+    for (let sc = 0; sc < 2; sc++) {
+      const members = [];
+      for (let m = 0; m < 4; m++) {
+        members.push({
+          ox: (m - 1.5) * 11,
+          oy: (m % 2 === 0 ? -1 : 1) * 5,
+          phase: m * 0.9
+        });
+      }
+      state.wakanFishSchools.push({
+        x: Math.random() * width,
+        y: 52 + sc * 34,
+        vx: (sc % 2 === 0 ? 1 : -1) * (18 + sc * 6),
+        members
       });
     }
 
@@ -1059,8 +1078,8 @@
       state.wakanSeaLife.push({
         kind: creatures[c % creatures.length],
         x: Math.random() * width,
-        y: 46 + Math.random() * Math.max(60, shelfY - 90),
-        vx: (c % 2 === 0 ? 1 : -1) * (20 + Math.random() * 20),
+        y: 44 + Math.random() * Math.max(58, shelfY - 92),
+        vx: (c % 2 === 0 ? 1 : -1) * (18 + Math.random() * 18),
         phase: Math.random() * Math.PI * 2
       });
     }
@@ -1073,9 +1092,101 @@
         vy: 9 + Math.random() * 10,
         pulse: Math.random() * Math.PI * 2,
         r: 9 + Math.random() * 3.5,
-        color: j % 2 === 0 ? '#c084fc' : '#38bdf8'
+        color: j % 2 === 0 ? '#a855f7' : '#38bdf8'
       });
     }
+  }
+
+  function drawSapphireAbyssBackdrop(ctx, width, height, shelfY, panX, now) {
+    const abyssGrad = ctx.createLinearGradient(0, 0, 0, shelfY);
+    abyssGrad.addColorStop(0, '#04122b');
+    abyssGrad.addColorStop(0.45, '#07224d');
+    abyssGrad.addColorStop(0.85, '#091b3a');
+    abyssGrad.addColorStop(1, '#040d1e');
+    ctx.fillStyle = abyssGrad;
+    ctx.fillRect(0, 0, width, shelfY);
+
+    const glowX = width * 0.76 - (panX * 0.25) % (width * 0.4);
+    const glowY = Math.max(44, shelfY * 0.28);
+    ctx.save();
+    ctx.strokeStyle = 'rgba(96, 165, 250, 0.20)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.arc(glowX, glowY, 24, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(glowX, glowY, 38, 9, -0.32, 0, Math.PI * 2);
+    ctx.stroke();
+
+    for (let row = 0; row < 5; row++) {
+      const ry = shelfY - 36 + row * 7;
+      if (ry < 24) continue;
+      const waveShift = Math.sin(now * 0.0022 + row * 1.1) * 14 - (panX * 0.35) % 48;
+      ctx.strokeStyle = row % 2 === 0 ? 'rgba(56, 189, 248, 0.24)' : 'rgba(129, 140, 248, 0.16)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      for (let x = -24; x <= width + 24; x += 28) {
+        const yOff = Math.sin((x + waveShift) * 0.045 + row) * 2.2;
+        if (x === -24) ctx.moveTo(x, ry + yOff);
+        else ctx.lineTo(x, ry + yOff);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawWakanSeaCreature(ctx, sl, now) {
+    ctx.save();
+    ctx.translate(sl.x, sl.y);
+    if (sl.vx < 0) ctx.scale(-1, 1);
+
+    if (sl.kind === 'hammerhead') {
+      ctx.fillStyle = 'rgba(29, 78, 216, 0.52)';
+      ctx.strokeStyle = '#93c5fd';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(14, 0);
+      ctx.quadraticCurveTo(3, -6, -13, -3.5);
+      ctx.lineTo(-18, -8);
+      ctx.lineTo(-15, 0);
+      ctx.lineTo(-18, 7.5);
+      ctx.lineTo(-13, 3.5);
+      ctx.quadraticCurveTo(3, 6, 14, 0);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillRect(12, -8, 3.5, 16);
+    } else if (sl.kind === 'tiger_shark') {
+      ctx.fillStyle = 'rgba(30, 64, 175, 0.52)';
+      ctx.strokeStyle = '#67e8f9';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 18, 6.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-2, -6);
+      ctx.lineTo(4, -13);
+      ctx.lineTo(8, -5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = 'rgba(139, 92, 246, 0.48)';
+      ctx.strokeStyle = '#ddd6fe';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(0, -2, 8, Math.PI, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      for (let t = -2; t <= 2; t++) {
+        ctx.beginPath();
+        ctx.moveTo(t * 2.8, 2);
+        ctx.lineTo(t * 3.6, 12 + Math.sin(now * 0.006 + sl.phase + t) * 2);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
   }
 
   function initDrillRigs(width, height) {
@@ -1793,6 +1904,16 @@
       hideWakanOverlaysOnGlobe();
     }
 
+    window.addEventListener('message', function (ev) {
+      const data = ev && ev.data;
+      if (!data || typeof data !== 'object') return;
+      if (data.type === 'RFL_RETURN_TO_DECK') {
+        openCommandDeck();
+      } else if (data.type === 'RFL_WAKAN_COMPLETE' || data.nextSector === 'fleet') {
+        launchStandaloneSpacefleet();
+      }
+    });
+
     document.addEventListener('click', function (ev) {
       const el = ev.target && ev.target.closest ? ev.target.closest('button, a, [role="button"], [data-sector], [data-mode], [data-campaign], .sector-card, .node-btn') : null;
       if (!el) return;
@@ -1836,15 +1957,35 @@
 
       if (combinedLabel.indexOf('BANK LEFT') !== -1) {
         if (state.activeSector === 'detroit') stepDetroitLane(-1);
+        else if (state.activeSector === 'wakan') state.wakanWorldPanX = Math.max(0, state.wakanWorldPanX - 36);
         else stepFleetBank(-1, ((document.getElementById('spaceCanvas') || document.getElementById('fleetCanvas')) && (document.getElementById('spaceCanvas') || document.getElementById('fleetCanvas')).width) || 360);
       } else if (combinedLabel.indexOf('BANK RIGHT') !== -1) {
         if (state.activeSector === 'detroit') stepDetroitLane(1);
+        else if (state.activeSector === 'wakan') state.wakanWorldPanX = Math.min(state.wakanMaxWorldPanX, state.wakanWorldPanX + 36);
         else stepFleetBank(1, ((document.getElementById('spaceCanvas') || document.getElementById('fleetCanvas')) && (document.getElementById('spaceCanvas') || document.getElementById('fleetCanvas')).width) || 360);
       } else if (combinedLabel.indexOf('STEER LEFT') !== -1 || combinedLabel === 'LEFT') {
         if (state.activeSector === 'detroit') stepDetroitLane(-1);
+        else if (state.activeSector === 'wakan') state.wakanWorldPanX = Math.max(0, state.wakanWorldPanX - 36);
       } else if (combinedLabel.indexOf('STEER RIGHT') !== -1 || combinedLabel === 'RIGHT') {
         if (state.activeSector === 'detroit') stepDetroitLane(1);
-      } else if (combinedLabel.indexOf('FIRE WEAPONS') !== -1 || combinedLabel.indexOf('FIRE') !== -1 || combinedLabel.indexOf('VOLT BEAMS') !== -1) {
+        else if (state.activeSector === 'wakan') state.wakanWorldPanX = Math.min(state.wakanMaxWorldPanX, state.wakanWorldPanX + 36);
+      } else if (combinedLabel.indexOf('DIVE UP') !== -1 || combinedLabel.indexOf('ASCEND') !== -1) {
+        if (state.activeSector === 'wakan') {
+          state.wakanSubTargetY = Math.max(38, (state.wakanSubTargetY || 110) - 24);
+        }
+      } else if (combinedLabel.indexOf('DIVE DOWN') !== -1 || combinedLabel.indexOf('DIVE') !== -1) {
+        if (state.activeSector === 'wakan') {
+          state.wakanSubTargetY = Math.min(220, (state.wakanSubTargetY || 110) + 24);
+        }
+      } else if (combinedLabel.indexOf('FLARE') !== -1) {
+        if (state.activeSector === 'wakan') deployWakanDecoyFlare(state.currentCarX, state.currentCarY);
+      } else if (combinedLabel.indexOf('SONAR') !== -1 || combinedLabel.indexOf('LASER PULSE') !== -1) {
+        if (state.activeSector === 'wakan') fireWakanSonarPulseBeam(state.currentCarX, state.currentCarY);
+      } else if (combinedLabel.indexOf('WINGMAN') !== -1 || combinedLabel.indexOf('NENAMBI') !== -1 || combinedLabel.indexOf('ASSIST') !== -1) {
+        triggerAidAndAssist(false);
+      } else if (combinedLabel.indexOf('NANOBOT') !== -1 || combinedLabel.indexOf('REPAIR') !== -1) {
+        triggerNanobotCarRepair(Date.now(), state.currentCarX, state.currentCarY, 34);
+      } else if (combinedLabel.indexOf('FIRE WEAPONS') !== -1 || combinedLabel.indexOf('FIRE') !== -1 || combinedLabel.indexOf('VOLT BEAMS') !== -1 || combinedLabel.indexOf('TORPEDO') !== -1) {
         if (state.activeSector === 'detroit' || state.activeSector === 'fleet' || state.activeSector === 'wakan') {
           fireKineticMissilesAndProjectiles(state.currentCarX, state.currentCarY);
         }
@@ -1861,10 +2002,22 @@
       const cw = (canvas && canvas.width) || 360;
       if (ev.key === 'ArrowLeft' || ev.key === 'a' || ev.key === 'A') {
         if (state.activeSector === 'detroit') stepDetroitLane(-1);
+        else if (state.activeSector === 'wakan') state.wakanWorldPanX = Math.max(0, state.wakanWorldPanX - 32);
         else if (state.activeSector === 'fleet') stepFleetBank(-1, cw);
       } else if (ev.key === 'ArrowRight' || ev.key === 'd' || ev.key === 'D') {
         if (state.activeSector === 'detroit') stepDetroitLane(1);
+        else if (state.activeSector === 'wakan') state.wakanWorldPanX = Math.min(state.wakanMaxWorldPanX, state.wakanWorldPanX + 32);
         else if (state.activeSector === 'fleet') stepFleetBank(1, cw);
+      } else if (ev.key === 'ArrowUp' || ev.key === 'w' || ev.key === 'W') {
+        if (state.activeSector === 'wakan') state.wakanSubTargetY = Math.max(38, (state.wakanSubTargetY || 110) - 22);
+      } else if (ev.key === 'ArrowDown' || ev.key === 's' || ev.key === 'S') {
+        if (state.activeSector === 'wakan') state.wakanSubTargetY = Math.min(220, (state.wakanSubTargetY || 110) + 22);
+      } else if (ev.key === 'f' || ev.key === 'F') {
+        if (state.activeSector === 'wakan') deployWakanDecoyFlare(state.currentCarX, state.currentCarY);
+      } else if (ev.key === 'e' || ev.key === 'E') {
+        if (state.activeSector === 'wakan') fireWakanSonarPulseBeam(state.currentCarX, state.currentCarY);
+      } else if (ev.key === 'q' || ev.key === 'Q') {
+        triggerAidAndAssist(false);
       } else if (ev.key === ' ' || ev.code === 'Space') {
         if (state.activeSector === 'detroit' || state.activeSector === 'fleet' || state.activeSector === 'wakan') {
           fireKineticMissilesAndProjectiles(state.currentCarX, state.currentCarY);
@@ -2638,9 +2791,11 @@
     ctx.save();
     applyCanvasShake(ctx, now);
 
-    ctx.fillStyle = '#040c1a';
+    drawSapphireAbyssBackdrop(ctx, width, height, shelfY, state.wakanWorldPanX, now);
+
+    ctx.fillStyle = '#030a17';
     ctx.fillRect(0, shelfY, width, height - shelfY);
-    ctx.strokeStyle = 'rgba(56, 189, 248, 0.16)';
+    ctx.strokeStyle = 'rgba(96, 165, 250, 0.16)';
     ctx.lineWidth = 1;
     const gridStep = 34;
     const gridOffset = -(state.wakanWorldPanX % gridStep);
@@ -2652,7 +2807,7 @@
     }
 
     if (state.wakanMountainShelf.length > 1) {
-      ctx.fillStyle = '#091a33';
+      ctx.fillStyle = '#071936';
       ctx.beginPath();
       ctx.moveTo(0, height);
       for (let m = 0; m < state.wakanMountainShelf.length; m++) {
@@ -2662,39 +2817,35 @@
       ctx.lineTo(width + 120, height);
       ctx.closePath();
       ctx.fill();
-      ctx.strokeStyle = 'rgba(56, 189, 248, 0.42)';
+      ctx.strokeStyle = 'rgba(96, 165, 250, 0.45)';
       ctx.lineWidth = 1.5;
       ctx.stroke();
     }
 
-    for (let b = 0; b < state.wakanBubbles.length; b++) {
-      const bub = state.wakanBubbles[b];
-      bub.y -= bub.vy * stepDt;
-      if (bub.y < 18) { bub.y = shelfY; bub.x = Math.random() * width; }
-      ctx.fillStyle = 'rgba(125, 211, 252, ' + bub.alpha + ')';
-      ctx.beginPath();
-      ctx.arc(bub.x, bub.y, bub.r, 0, Math.PI * 2);
-      ctx.fill();
+    for (let sc = 0; sc < state.wakanFishSchools.length; sc++) {
+      const school = state.wakanFishSchools[sc];
+      school.x += school.vx * stepDt;
+      if (school.vx > 0 && school.x > width + 36) school.x = -36;
+      if (school.vx < 0 && school.x < -36) school.x = width + 36;
+      ctx.fillStyle = 'rgba(147, 197, 253, 0.62)';
+      for (let m = 0; m < school.members.length; m++) {
+        const mem = school.members[m];
+        const fx = school.x + mem.ox;
+        const fy = school.y + mem.oy + Math.sin(now * 0.004 + mem.phase) * 2.5;
+        ctx.beginPath();
+        ctx.ellipse(fx, fy, 4.4, 2.0, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
 
     for (let s = 0; s < state.wakanSeaLife.length; s++) {
       const sl = state.wakanSeaLife[s];
       sl.phase += stepDt * 2.2;
       sl.x += sl.vx * stepDt;
-      sl.y += Math.sin(sl.phase) * 12 * stepDt;
+      sl.y += Math.sin(sl.phase) * 10 * stepDt;
       if (sl.vx > 0 && sl.x > width + 45) sl.x = -45;
       if (sl.vx < 0 && sl.x < -45) sl.x = width + 45;
-      ctx.save();
-      ctx.translate(sl.x, sl.y);
-      if (sl.vx < 0) ctx.scale(-1, 1);
-      ctx.fillStyle = sl.kind === 'octopus' ? 'rgba(168, 85, 247, 0.55)' : 'rgba(51, 78, 104, 0.65)';
-      ctx.strokeStyle = sl.kind === 'octopus' ? '#e9d5ff' : '#7dd3fc';
-      ctx.lineWidth = 1.1;
-      ctx.beginPath();
-      ctx.ellipse(0, 0, 16, 6, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.restore();
+      drawWakanSeaCreature(ctx, sl, now);
     }
 
     for (let j = 0; j < state.wakanJellyfish.length; j++) {
@@ -2704,20 +2855,38 @@
       if (jf.y < 32) { jf.y = shelfY - 12; jf.x = 30 + Math.random() * Math.max(60, width - 60); }
       ctx.save();
       ctx.translate(jf.x, jf.y);
-      ctx.globalAlpha = 0.68;
+      ctx.globalAlpha = 0.72;
       ctx.fillStyle = jf.color;
       ctx.beginPath();
       ctx.arc(0, 0, jf.r + Math.sin(jf.pulse) * 2, Math.PI, 0);
       ctx.closePath();
       ctx.fill();
+      ctx.strokeStyle = jf.color;
+      ctx.lineWidth = 1.1;
+      for (let t = -2; t <= 2; t++) {
+        ctx.beginPath();
+        ctx.moveTo(t * 3, 2);
+        ctx.lineTo(t * 3.6, 12 + Math.sin(jf.pulse + t) * 2);
+        ctx.stroke();
+      }
       ctx.restore();
+    }
+
+    for (let b = 0; b < state.wakanBubbles.length; b++) {
+      const bub = state.wakanBubbles[b];
+      bub.y -= bub.vy * stepDt;
+      if (bub.y < 18) { bub.y = shelfY; bub.x = Math.random() * width; }
+      ctx.fillStyle = b % 4 === 0 ? 'rgba(192, 132, 252, ' + bub.alpha + ')' : 'rgba(147, 197, 253, ' + bub.alpha + ')';
+      ctx.beginPath();
+      ctx.arc(bub.x, bub.y, bub.r, 0, Math.PI * 2);
+      ctx.fill();
     }
 
     for (let c = 0; c < state.wakanCities.length; c++) {
       const city = state.wakanCities[c];
       if (city.x < -70 || city.x > width + 80) continue;
       ctx.save();
-      ctx.fillStyle = '#102542';
+      ctx.fillStyle = '#0d2240';
       ctx.fillRect(city.x - 30, city.y + city.h * 0.35, 60, Math.max(10, shelfY - (city.y + city.h * 0.35)));
       ctx.translate(city.x, city.y);
       if (isSpriteReady(state.sprites.wakanCities)) {
@@ -2938,7 +3107,7 @@
     ctx.save();
     ctx.font = '800 8.5px system-ui, sans-serif';
     ctx.textAlign = 'left';
-    ctx.fillStyle = pressureOverload ? '#fca5a5' : '#67e8f9';
+    ctx.fillStyle = pressureOverload ? '#fca5a5' : '#93c5fd';
     ctx.fillText(
       'PHASE: ' + state.wakanPhase.toUpperCase() +
       ' • DEPTH: ' + state.wakanDepthMeters + 'm' +
