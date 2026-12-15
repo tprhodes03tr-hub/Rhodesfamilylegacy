@@ -1,15 +1,15 @@
 /**
- * rfl-vanguard-campaigns.js (v3.35 - Globe-First Guard, Detroit Progression,
+ * rfl-vanguard-campaigns.js (v3.36 - Globe-First Guard, Detroit Progression,
  * Shootable Helicopters & Lock-On, Grounded Post-Tank Ironclad, Zokito Detonation,
- * Car -> Cycle -> Semi/Rig Progression, Nanobot Repair & Wakan Trench Shielded Rigs,
- * Raised Cities, Sea Ecosystem, Nenambi Escort & 3-Phase Boss Flow)
+ * Car -> Cycle -> Semi/Rig Progression, Nanobot Repair, Wakan Trench Shielded Rigs,
+ * Raised Cities, Sea Ecosystem, Nenambi Escort & Standalone Wakan -> Fleet Handoff)
  */
 (function () {
   'use strict';
 
-  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '3.35') return;
+  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '3.36') return;
   window.RFLCampaignsLoaded = true;
-  window.RFLCampaignsVersion = '3.35';
+  window.RFLCampaignsVersion = '3.36';
 
   const REPO_PAGES_BASE = 'https://tprhodes03tr-hub.github.io/Rhodesfamilylegacy/';
   const STANDALONE_SPACEFLEET_URL = 'spacefleet.html';
@@ -421,7 +421,11 @@
     state.userSelectedSector = true;
     state.activeSector = 'fleet';
     saveProgress(state.campaignPoints, state.cycleUnlocked, state.craftUpgrades);
-    window.location.href = resolveSpacefleetUrl();
+    if (window.RFLBridge && typeof window.RFLBridge.navigateHubRoute === 'function') {
+      window.RFLBridge.navigateHubRoute(STANDALONE_SPACEFLEET_URL);
+    } else {
+      window.location.href = resolveSpacefleetUrl();
+    }
     return true;
   }
 
@@ -435,7 +439,11 @@
     state.userSelectedSector = true;
     state.activeSector = 'wakan';
     saveProgress(state.campaignPoints, state.cycleUnlocked, state.craftUpgrades);
-    window.location.href = resolveWakansubUrl();
+    if (window.RFLBridge && typeof window.RFLBridge.navigateHubRoute === 'function') {
+      window.RFLBridge.navigateHubRoute(STANDALONE_WAKANSUB_URL);
+    } else {
+      window.location.href = resolveWakansubUrl();
+    }
     return true;
   }
 
@@ -1026,9 +1034,6 @@
     }
   }
 
-  /* ========================================================================
-   * WAKAN TRENCH ECOSYSTEM, 5 SHIELDED DRILL RIGS & 3 RAISED CITIES
-   * ====================================================================== */
   function getWakanShelfBaseY(height) {
     return Math.max(150, Math.round(height - 54));
   }
@@ -1087,7 +1092,6 @@
     const shelfY = getWakanShelfBaseY(h);
     if (state.wakanMountainShelf.length === 0) initWakanEcosystem(w, h);
 
-    // 5 Shielded Drill Rigs staggered along the left/mid trench shelf
     const rStart = Math.max(84, Math.floor(w * 0.24));
     const rSpan = Math.max(130, w * 0.48);
     state.drillRigs = [];
@@ -1110,7 +1114,6 @@
       });
     }
 
-    // 3 Raised Cities positioned to the right so destroying rigs reveals them
     const cityDefs = [
       { name: 'NEXUS DOME', cellCol: 0, cellRow: 0 },
       { name: 'HELIX SPIRE', cellCol: 1, cellRow: 0 },
@@ -1136,7 +1139,6 @@
       };
     });
 
-    // Spawn 3 defender mini-sub / stingray droids guarding the rigs
     state.droids = [];
     for (let d = 0; d < 3; d++) {
       const anchorRig = state.drillRigs[Math.min(state.drillRigs.length - 1, d + 1)];
@@ -1218,7 +1220,6 @@
     state.wakanHullIntegrity = Math.min(100, state.wakanHullIntegrity + 38);
     state.nanobotRepairUntil = ts + 2200;
 
-    // Pull player sub to safe upper-forward pocket and detonate decoy charge
     state.wakanSubTargetY = Math.max(46, subY - 46);
     for (let i = state.droids.length - 1; i >= 0; i--) {
       if (Math.hypot(state.droids[i].x - subX, state.droids[i].y - subY) < 160) {
@@ -1258,13 +1259,11 @@
     state.wakanBossPhase = 1;
     state.wakanBossLance = null;
     state.wakanChaptersCleared += 1;
-    state.wakanPhase = 'rigs';
-    state.wakanWorldPanX = 0;
-    state.wakanWaveUntil = (now || Date.now()) + WAVE_DURATION_MS;
-    initDrillRigs(width || 360, height || 260);
     syncCampaignWallet(950, 25);
-    const nextSub = state.activeWakanBossIdx === 0 ? 'CHRONO-LOCK SUB' : 'DREAD HARMONIC SUB';
-    addPopup(x, 42, '💥 SECTOR SECURED! ' + nextSub + ' DEFENDING NEXT 5 RIGS!', '#38bdf8');
+    addPopup(x, 42, '💥 WAKAN TRENCH SECURED — WARPING TO SPACE FLEET!', '#38bdf8');
+    setTimeout(function () {
+      launchStandaloneSpacefleet();
+    }, 1400);
   }
 
   function emitEnemyProjectile(fromX, fromY, toX, toY, color, dmg) {
@@ -1407,7 +1406,6 @@
       p.y += p.vy;
       p.life -= 1;
 
-      // Check Wakan Decoy Flares first
       if (state.activeSector === 'wakan' && state.wakanDecoys.length > 0) {
         let lured = false;
         for (let d = 0; d < state.wakanDecoys.length; d++) {
@@ -1430,7 +1428,6 @@
         }
       }
 
-      // Check Wakan Raised Cities impact during city defense
       if (state.activeSector === 'wakan' && state.wakanPhase === 'cities' && state.wakanCities.length > 0) {
         let hitCity = false;
         for (let c = 0; c < state.wakanCities.length; c++) {
@@ -1807,6 +1804,8 @@
       if (!data || typeof data !== 'object') return;
       if (data.type === 'RFL_RETURN_TO_DECK') {
         openCommandDeck();
+      } else if (data.type === 'RFL_WAKAN_COMPLETE' || data.nextSector === 'fleet') {
+        launchStandaloneSpacefleet();
       }
     });
 
@@ -2609,9 +2608,6 @@
     ctx.restore();
   }
 
-  /* ========================================================================
-   * WAKAN TRENCH & AIR OPS (WOVEN FROM WAKAN-TRENCH.HTML)
-   * ====================================================================== */
   function updateWakanTrenchAndCombat(ctx, width, height, now, dt) {
     if (isStandaloneWakansubPage() || isCommandDeckHubVisible() || !state.userSelectedSector) return;
     attachControlHooks();
@@ -2635,7 +2631,6 @@
 
     const activeRigCount = state.drillRigs.filter(function (r) { return !r.destroyed; }).length;
 
-    // Phase progression: 5 Shielded Drill Rigs -> Raised Cities Defense -> 3-Phase Apex Submarine Boss
     if (state.wakanPhase === 'rigs' && activeRigCount === 0) {
       state.wakanPhase = 'cities';
       addPopup(width * 0.5, 52, '🏙 RIGS SHUT DOWN — CITY GRID OPENING RIGHT!', '#38bdf8');
@@ -2678,7 +2673,6 @@
       state.wakanHullIntegrity = Math.min(100, state.wakanHullIntegrity + 2);
     }
 
-    // Sonar energy recharge & periodic ping
     state.wakanSonarEnergy = Math.min(100, state.wakanSonarEnergy + 12 * stepDt);
     if (now - state.wakanLastPingAt > 3800) {
       state.wakanLastPingAt = now;
@@ -2692,7 +2686,6 @@
     ctx.save();
     applyCanvasShake(ctx, now);
 
-    // 1. Deep trench seabed & grid lines
     ctx.fillStyle = '#040c1a';
     ctx.fillRect(0, shelfY, width, height - shelfY);
     ctx.strokeStyle = 'rgba(56, 189, 248, 0.16)';
@@ -2706,7 +2699,6 @@
       ctx.stroke();
     }
 
-    // 2. Parallax Mountain-Rig Shelf
     if (state.wakanMountainShelf.length > 1) {
       ctx.fillStyle = '#091a33';
       ctx.beginPath();
@@ -2723,7 +2715,6 @@
       ctx.stroke();
     }
 
-    // 3. Ambient Sea Ecosystem (Bubbles, Hammerheads, Tiger Sharks, Octopuses, Bioluminescent Jellyfish)
     for (let b = 0; b < state.wakanBubbles.length; b++) {
       const bub = state.wakanBubbles[b];
       bub.y -= bub.vy * stepDt;
@@ -2770,7 +2761,6 @@
       ctx.restore();
     }
 
-    // 4. Raised Cities Layer (NEXUS DOME, HELIX SPIRE, ALPHA GRID)
     for (let c = 0; c < state.wakanCities.length; c++) {
       const city = state.wakanCities[c];
       if (city.x < -70 || city.x > width + 80) continue;
@@ -2799,7 +2789,6 @@
       ctx.restore();
     }
 
-    // 5. 5 Shielded Drill Rigs (with regenerating energy domes)
     for (let r = 0; r < state.drillRigs.length; r++) {
       const rig = state.drillRigs[r];
       if (rig.x < -60 || rig.x > width + 60) continue;
@@ -2835,7 +2824,6 @@
       }
     }
 
-    // 6. Defender Mini-Sub & Stingray Droids
     if (now - state.wakanLastSpawnAt > 2400 && state.droids.length < 5 && state.wakanPhase !== 'boss') {
       state.wakanLastSpawnAt = now;
       if (state.wakanPhase === 'rigs') {
@@ -2886,7 +2874,6 @@
       }
     }
 
-    // 7. Sonar Pulse Beam & Sonar Ring
     if (now < state.wakanSonarBeamUntil) {
       const beamTop = subY - 64;
       const beamBot = subY + 64;
@@ -2945,7 +2932,6 @@
       ctx.restore();
     }
 
-    // 8. Decoy Flares
     for (let f = state.wakanDecoys.length - 1; f >= 0; f--) {
       const dec = state.wakanDecoys[f];
       dec.x += dec.vx * stepDt;
@@ -2969,7 +2955,6 @@
       ctx.restore();
     }
 
-    // 9. Player Submarine & Nenambi Cruiser Wingman Escort
     const wakanSheetSpec = isSpriteReady(state.sprites.wakanTacticalSheet)
       ? { sheet: state.sprites.wakanTacticalSheet, cols: 3, rows: 1, col: craft.tierIdx || 0, row: 0 }
       : null;
@@ -2997,7 +2982,6 @@
       ctx.restore();
     }
 
-    // 10. Top Status Telemetry Bar
     const intactCitiesCount = state.wakanCities.filter(function (c) { return c.intact; }).length;
     ctx.save();
     ctx.font = '800 8.5px system-ui, sans-serif';
@@ -3014,7 +2998,6 @@
     );
     ctx.restore();
 
-    // 11. 3-Phase Apex Submarine Boss (only after rigs & cities phase)
     const enemySubX = Math.round(width * 0.74);
     const enemySubY = Math.max(66, Math.round(height * 0.36 + Math.sin(now * 0.002) * 16));
     state.wakanBossX = enemySubX;
@@ -3082,7 +3065,6 @@
       }
     }
 
-    // 12. Homing Player Torpedoes
     if (now - state.lastPlayerShotAt > 440) {
       state.lastPlayerShotAt = now;
       fireKineticMissilesAndProjectiles(subX, subY);
@@ -3109,7 +3091,6 @@
       sh.life -= 1;
       let consumed = false;
 
-      // Hit defender droids
       for (let d = state.droids.length - 1; d >= 0; d--) {
         const dr = state.droids[d];
         if (Math.hypot(sh.x - dr.x, sh.y - dr.y) < 28) {
@@ -3126,7 +3107,6 @@
         }
       }
 
-      // Hit shielded drill rigs
       if (!consumed) {
         for (let r = 0; r < state.drillRigs.length; r++) {
           const rig = state.drillRigs[r];
@@ -3153,7 +3133,6 @@
         }
       }
 
-      // Hit 3-Phase Apex Submarine Boss
       if (!consumed && state.wakanPhase === 'boss' && Math.hypot(sh.x - enemySubX, sh.y - enemySubY) < 62) {
         consumed = true;
         if (state.wakanBossShield > 0) {
@@ -3244,7 +3223,7 @@
   attachControlHooks();
 
   window.RFLCampaigns = {
-    version: '3.35',
+    version: '3.36',
     config: CONFIG,
     craftCatalog: CRAFT_CATALOG,
     state,
@@ -3309,7 +3288,7 @@
         launchStandaloneSpacefleet();
         return;
       }
-      if (sector === 'wakan' && !isStandaloneWakansubPage() && !isCommandDeckPage()) {
+      if (sector === 'wakan' && !isStandaloneWakansubPage()) {
         launchStandaloneWakansub();
         return;
       }
