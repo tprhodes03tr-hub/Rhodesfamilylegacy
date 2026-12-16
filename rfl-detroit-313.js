@@ -1,15 +1,20 @@
 /**
- * rfl-detroit-313.js (v2.5.1 - Clamped Mobile Width & Viewport-Safe Height for Bottom Controls,
- * Marcus Prime '313 Grid & Hover-Flight Module)
+ * rfl-detroit-313.js (v2.5.2 - Clamped Ancestor Widths, Viewport-Safe Height & Hover-Flight Module:
+ * Expanded portrait canvas arena without right-edge clipping or pushed-down bottom buttons,
+ * Toggleable Detroit Sky-Grid Hover-Flight mode, Parallax Detroit skyline & glowing sky-rail lanes,
+ * Hover Slam landing shockwave, Straight Woodward runway -> progressive S-curves,
+ * Sunny -> Haze -> Rain weather, Exact repo sprite filenames for pursuit car, truck/Jeep & tank,
+ * Tank boss first -> grounded post-Tank Ironclad, 1797278648893.png tactical sheet support,
+ * Distinct Car / Motorcycle / Semi / Hover sounds, Dome absorption & micro-shake)
  */
 (function initMarcusPrime313Grid() {
   "use strict";
 
-  if (window.RFLDetroit313Loaded && window.RFLDetroit313Version === "2.5.1") return;
+  if (window.RFLDetroit313Loaded && window.RFLDetroit313Version === "2.5.2") return;
   window.RFLDetroit313Loaded = true;
-  window.RFLDetroit313Version = "2.5.1";
+  window.RFLDetroit313Version = "2.5.2";
 
-  const MODULE_VERSION = "2.5.1";
+  const MODULE_VERSION = "2.5.2";
   const REPO_PAGES_BASE = "https://tprhodes03tr-hub.github.io/Rhodesfamilylegacy/";
 
   const RIG_OPTIONS = [
@@ -134,6 +139,12 @@
     lastTickTs: 0,
     arenaCompacted: false
   };
+
+  function getHoverPillRect(w) {
+    const pillW = Math.min(114, Math.max(88, Math.floor(w * 0.30)));
+    const pillX = w - 8 - pillW;
+    return { x: pillX, y: 8, w: pillW, h: 22 };
+  }
 
   function triggerMicroShake(durationMs, magnitude, now) {
     const ts = now || Date.now();
@@ -537,23 +548,46 @@
     return candidates[0];
   }
 
+  function clampAncestorWidths(primaryCanvas) {
+    if (!primaryCanvas || typeof document === "undefined") return;
+    try {
+      const vw = Math.max(280, window.innerWidth || document.documentElement.clientWidth || 380);
+      let el = primaryCanvas.parentElement;
+      let depth = 0;
+      while (el && el !== document.documentElement && depth < 6) {
+        el.style.boxSizing = "border-box";
+        el.style.maxWidth = vw + "px";
+        el.style.overflowX = "clip";
+        if (el === document.body) break;
+        el = el.parentElement;
+        depth += 1;
+      }
+    } catch (_) {}
+  }
+
   function compactChromeForLargerArena(primaryCanvas) {
     if (gridState.arenaCompacted || !primaryCanvas) return;
     gridState.arenaCompacted = true;
     try {
+      const vw = Math.max(280, window.innerWidth || document.documentElement.clientWidth || 380);
       document.documentElement.style.overflowX = "clip";
+      document.documentElement.style.maxWidth = vw + "px";
       document.body.style.overflowX = "clip";
+      document.body.style.maxWidth = vw + "px";
+
       const runnerPortal = document.getElementById("portal-runner") || primaryCanvas.closest("section, .portal, .card");
       if (runnerPortal) {
-        runnerPortal.style.maxWidth = "100%";
+        runnerPortal.style.maxWidth = vw + "px";
+        runnerPortal.style.boxSizing = "border-box";
         runnerPortal.style.overflowX = "clip";
         const blocks = runnerPortal.querySelectorAll("div, p, h1, h2, h3");
         blocks.forEach(function (el) {
           if (el.contains(primaryCanvas) || el === primaryCanvas) return;
           el.style.maxWidth = "100%";
+          el.style.boxSizing = "border-box";
           const txt = (el.textContent || "").trim();
           if (txt.indexOf("WOODWARD AVENUE SUPERSONIC") !== -1 && el.tagName.match(/^H[1-3]$/)) {
-            el.style.fontSize = "13px";
+            el.style.fontSize = "12.5px";
             el.style.margin = "2px 0";
           } else if (txt.indexOf("WALKIE-TALKIE") !== -1 && el.children.length <= 3) {
             el.style.padding = "4px 7px";
@@ -568,26 +602,28 @@
   function expandDetroitArena(primaryCanvas) {
     if (!primaryCanvas) return;
     compactChromeForLargerArena(primaryCanvas);
-    const parent = primaryCanvas.parentElement;
-    if (parent) {
-      parent.style.boxSizing = "border-box";
-      parent.style.width = "100%";
-      parent.style.maxWidth = "100%";
-      parent.style.overflowX = "clip";
-      parent.style.paddingLeft = "2px";
-      parent.style.paddingRight = "2px";
-    }
-    const maxViewportW = Math.max(280, (window.innerWidth || 380) - 8);
-    const parentW = parent && parent.clientWidth > 0 ? parent.clientWidth - 4 : maxViewportW;
-    const desiredW = Math.max(280, Math.min(maxViewportW, Math.round(parentW)));
-    const desiredH = Math.max(300, Math.min(430, Math.round((window.innerHeight || 740) * 0.44)));
+    clampAncestorWidths(primaryCanvas);
 
-    if (Math.abs(primaryCanvas.width - desiredW) > 2) {
-      primaryCanvas.width = desiredW;
+    const parent = primaryCanvas.parentElement;
+    const vw = Math.max(280, window.innerWidth || document.documentElement.clientWidth || 380);
+    const parentRect = parent && typeof parent.getBoundingClientRect === "function" ? parent.getBoundingClientRect().width : vw;
+    const safeW = Math.max(260, Math.min(vw - 8, Math.round((parentRect || vw) - 8)));
+    const desiredH = Math.max(290, Math.min(410, Math.round((window.innerHeight || 740) * 0.42)));
+
+    if (parent) {
+      parent.style.width = safeW + "px";
+      parent.style.maxWidth = safeW + "px";
+      parent.style.marginLeft = "auto";
+      parent.style.marginRight = "auto";
+    }
+
+    if (Math.abs(primaryCanvas.width - safeW) > 2) {
+      primaryCanvas.width = safeW;
     }
     primaryCanvas.style.boxSizing = "border-box";
-    primaryCanvas.style.width = "100%";
-    primaryCanvas.style.maxWidth = "100%";
+    primaryCanvas.style.width = safeW + "px";
+    primaryCanvas.style.maxWidth = safeW + "px";
+    primaryCanvas.style.display = "block";
 
     if (Math.abs(primaryCanvas.height - desiredH) > 4) {
       primaryCanvas.height = desiredH;
@@ -2182,7 +2218,9 @@
 
     const weather = WEATHER_STAGES[gridState.weatherIdx] || WEATHER_STAGES[0];
     const roadTag = gridState.hoverActive ? "HOVER " + Math.round(gridState.hoverEnergy) + "%" : (gridState.curveStrength > 0.25 ? "S-CURVE" : "STRAIGHT");
-    const badgeW = Math.min(182, Math.max(132, Math.floor(w * 0.46)));
+    const pillRect = getHoverPillRect(w);
+    const badgeW = Math.max(120, Math.min(182, pillRect.x - 14));
+
     ctx.globalAlpha = 1;
     ctx.fillStyle = "rgba(9, 13, 22, 0.88)";
     ctx.fillRect(8, 8, badgeW, 22);
@@ -2194,15 +2232,13 @@
     ctx.fillStyle = gridState.hoverActive ? "#00f5d4" : (isBraking ? "#fca5a5" : (isTurbo ? "#fde047" : "#7dd3fc"));
     ctx.fillText(Math.round(gridState.speedMph) + " MPH • " + roadTag + " • " + weather.label, 12, 22);
 
-    const pillW = Math.min(126, Math.max(96, Math.floor(w * 0.32)));
-    const pillX = w - 8 - pillW;
     ctx.fillStyle = "rgba(9, 13, 22, 0.88)";
-    ctx.fillRect(pillX, 8, pillW, 22);
+    ctx.fillRect(pillRect.x, pillRect.y, pillRect.w, pillRect.h);
     ctx.strokeStyle = gridState.hoverActive ? "#00f5d4" : "#fde047";
-    ctx.strokeRect(pillX, 8, pillW, 22);
+    ctx.strokeRect(pillRect.x, pillRect.y, pillRect.w, pillRect.h);
     ctx.textAlign = "right";
     ctx.fillStyle = gridState.hoverActive ? "#00f5d4" : "#fde047";
-    ctx.fillText((gridState.hoverActive ? "🛸 HOVER ON" : "🛸 HOVER") + " | " + rigSpec.shortLabel, w - 12, 22);
+    ctx.fillText((gridState.hoverActive ? "🛸 HOVER ON" : "🛸 HOVER") + " | " + rigSpec.shortLabel, pillRect.x + pillRect.w - 6, 22);
 
     ctx.font = "900 10px system-ui, sans-serif";
     ctx.textAlign = "center";
@@ -2288,17 +2324,16 @@
         const rect = primary.getBoundingClientRect();
         const relX = ev.clientX - rect.left;
         const relY = ev.clientY - rect.top;
-        const pillW = Math.min(126, Math.max(96, Math.floor(rect.width * 0.32)));
-        const pillStartX = rect.width - 8 - pillW;
-        if (relY < 38 && relX >= pillStartX) {
-          if (relX >= pillStartX + pillW * 0.55) {
+        const pillRect = getHoverPillRect(rect.width);
+        if (relY < 38 && relX >= pillRect.x) {
+          if (relX >= pillRect.x + pillRect.w * 0.56) {
             cycleRig();
           } else {
             toggleHoverFlight();
           }
           return;
         }
-        if (relY < 38 && relX < 190) {
+        if (relY < 38 && relX < pillRect.x - 4) {
           gridState.brakeHeld = true;
           return;
         }
