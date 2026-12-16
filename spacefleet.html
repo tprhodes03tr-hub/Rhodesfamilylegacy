@@ -291,7 +291,7 @@
     <div class="brief-card">
       <h1 id="ov-title">Vanguard Space Fleet</h1>
       <p id="ov-desc">
-        Fight through top-down <em>Galaxy</em> squadrons, volcanic rescues, and <strong>Chrono Lock</strong>, then warp into side-scroller fleet combat. Every chapter cleared loops back harder—see how many chapters you can survive!
+        Fight through top-down <em>Galaxy</em> squadrons, volcanic rescues, and <strong>Chrono Lock</strong>, then warp into side-scroller fleet combat before dropping straight into the <strong>Apex Brawler</strong> arena!
       </p>
       <div class="ov-actions">
         <button id="ov-btn" class="start-btn">LAUNCH SOLO FLAGSHIP</button>
@@ -343,6 +343,7 @@
   let H = 740;
   let overlayPrimaryAction = 'launch';
   let nextSquadId = 1;
+  let brawlerWarpTimer = null;
 
   function loadBestChapter() {
     try {
@@ -459,6 +460,7 @@
   }
 
   function returnToCommandDeck(ev) {
+    clearTimeout(brawlerWarpTimer);
     state.running = false;
     state.countingDown = false;
     countdownLayer.style.display = 'none';
@@ -476,7 +478,37 @@
     } catch (_) {}
   }
 
+  function transitionToApexBrawler() {
+    clearTimeout(brawlerWarpTimer);
+    state.running = false;
+    state.countingDown = false;
+    countdownLayer.style.display = 'none';
+    overlay.style.display = 'none';
+
+    try {
+      if (window.parent && window.parent !== window && typeof window.parent.postMessage === 'function') {
+        window.parent.postMessage({ type: 'RFL_FLEET_COMPLETE', nextSector: 'brawler', chapter: state.chapter }, '*');
+        window.parent.postMessage({ type: 'RFL_START_SECTOR', sector: 'brawler', chapter: state.chapter }, '*');
+      }
+      if (window.parent && window.parent.RFLCampaigns && typeof window.parent.RFLCampaigns.selectSector === 'function') {
+        window.parent.RFLCampaigns.selectSector('brawler');
+        return;
+      }
+      if (window.RFLCampaigns && typeof window.RFLCampaigns.selectSector === 'function') {
+        window.RFLCampaigns.selectSector('brawler');
+        return;
+      }
+      if (window.RFLBridge && typeof window.RFLBridge.navigateHubRoute === 'function') {
+        window.RFLBridge.navigateHubRoute('Games.html?sector=brawler');
+        return;
+      }
+    } catch (_) {}
+
+    window.location.href = 'Games.html?sector=brawler';
+  }
+
   function advanceToNextHarderChapter() {
+    clearTimeout(brawlerWarpTimer);
     audio.unlock();
     overlay.style.display = 'none';
     ovSecondaryBtn.style.display = 'none';
@@ -816,6 +848,7 @@
   }
 
   function prepareMissionState() {
+    clearTimeout(brawlerWarpTimer);
     audio.unlock();
     ovSecondaryBtn.style.display = 'none';
     state.stage = 'topdown_patrol';
@@ -939,7 +972,9 @@
   ovBtn.addEventListener('click', () => {
     overlay.style.display = 'none';
     ovSecondaryBtn.style.display = 'none';
-    if (overlayPrimaryAction === 'next_chapter') {
+    if (overlayPrimaryAction === 'brawler') {
+      transitionToApexBrawler();
+    } else if (overlayPrimaryAction === 'next_chapter') {
       advanceToNextHarderChapter();
     } else {
       beginCountdown();
@@ -1675,7 +1710,7 @@
       if (nearCloud) {
         startSideScrollerWaves();
       } else if (state.portalY > H + 70) {
-        advanceToNextHarderChapter();
+        startSideScrollerWaves();
       }
     } else if (state.stage === 'side_waves') {
       if (spawnAcc >= Math.max(0.55, spawnPace * 1.02)) {
@@ -2210,15 +2245,20 @@
     const rewardPts = state.score + state.metal * 10 + state.rescuedDroids * 60 + state.planetsSaved * 250 + state.chapter * 500;
     const rewardOre = state.metal + state.rescuedDroids * 5 + state.planetsSaved * 15;
     syncRFLRewards(rewardPts, rewardOre);
-    hudMode.textContent = `CH.${state.chapter} CLEARED`;
-    showBanner(`CHAPTER ${state.chapter} CLEARED!`);
+    hudMode.textContent = `WARPING TO APEX BRAWLER`;
+    showBanner(`FLEET SECURED — DROPPING INTO APEX BRAWLER!`);
 
-    overlayPrimaryAction = 'next_chapter';
-    ovTitle.textContent = `Chapter ${state.chapter} Cleared!`;
-    ovDesc.textContent = `Best Chapter: Ch.${state.bestChapter} | Score: ${state.score.toLocaleString()} | Metal: ${state.metal}. Ready to jump back to Top-Down for an even harder Chapter ${state.chapter + 1}?`;
-    ovBtn.textContent = `ENTER CHAPTER ${state.chapter + 1} (HARDER)`;
+    overlayPrimaryAction = 'brawler';
+    ovTitle.textContent = `Space Fleet Sector Secured!`;
+    ovDesc.innerHTML = `Score: <strong>${state.score.toLocaleString()}</strong> | Metal: <strong>${state.metal}</strong> | Earned <strong>+${rewardPts.toLocaleString()} Hub Points</strong>.<br><br>Dropping straight into the <strong>Apex Side Brawler</strong> arena...`;
+    ovBtn.textContent = `ENTER APEX BRAWLER NOW →`;
     ovSecondaryBtn.style.display = 'block';
     overlay.style.display = 'flex';
+
+    clearTimeout(brawlerWarpTimer);
+    brawlerWarpTimer = setTimeout(() => {
+      transitionToApexBrawler();
+    }, 2200);
   }
 
   function drawSpriteEntity(sprObj, x, y, w, h, angleRad = 0, fallbackColor = '#ffd166', flipX = false) {
@@ -2650,8 +2690,10 @@
       beginCountdown();
     },
     continueLoop: advanceToNextHarderChapter,
+    enterBrawler: transitionToApexBrawler,
     returnToDeck: returnToCommandDeck,
     stop() {
+      clearTimeout(brawlerWarpTimer);
       state.running = false;
       state.countingDown = false;
       countdownLayer.style.display = 'none';
