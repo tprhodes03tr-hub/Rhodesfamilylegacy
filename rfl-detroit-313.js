@@ -1,20 +1,15 @@
 /**
- * rfl-detroit-313.js (v2.5.0 - Marcus Prime '313 Grid & Hover-Flight Module:
- * Expanded portrait canvas arena, toggleable Detroit Sky-Grid Hover-Flight mode,
- * Parallax Detroit skyline & glowing sky-rail lanes, Hover Slam landing shockwave,
- * Straight Woodward runway -> progressive S-curves, Sunny -> Haze -> Rain weather,
- * Exact repo sprite filenames for pursuit car, truck/Jeep & twin-cannon tank,
- * Tank boss first -> grounded post-Tank Ironclad, 1797278648893.png tactical sheet support,
- * Distinct Car / Motorcycle / Semi / Hover sounds, Dome absorption & micro-shake)
+ * rfl-detroit-313.js (v2.5.1 - Clamped Mobile Width & Viewport-Safe Height for Bottom Controls,
+ * Marcus Prime '313 Grid & Hover-Flight Module)
  */
 (function initMarcusPrime313Grid() {
   "use strict";
 
-  if (window.RFLDetroit313Loaded && window.RFLDetroit313Version === "2.5.0") return;
+  if (window.RFLDetroit313Loaded && window.RFLDetroit313Version === "2.5.1") return;
   window.RFLDetroit313Loaded = true;
-  window.RFLDetroit313Version = "2.5.0";
+  window.RFLDetroit313Version = "2.5.1";
 
-  const MODULE_VERSION = "2.5.0";
+  const MODULE_VERSION = "2.5.1";
   const REPO_PAGES_BASE = "https://tprhodes03tr-hub.github.io/Rhodesfamilylegacy/";
 
   const RIG_OPTIONS = [
@@ -546,18 +541,23 @@
     if (gridState.arenaCompacted || !primaryCanvas) return;
     gridState.arenaCompacted = true;
     try {
+      document.documentElement.style.overflowX = "clip";
+      document.body.style.overflowX = "clip";
       const runnerPortal = document.getElementById("portal-runner") || primaryCanvas.closest("section, .portal, .card");
       if (runnerPortal) {
+        runnerPortal.style.maxWidth = "100%";
+        runnerPortal.style.overflowX = "clip";
         const blocks = runnerPortal.querySelectorAll("div, p, h1, h2, h3");
         blocks.forEach(function (el) {
           if (el.contains(primaryCanvas) || el === primaryCanvas) return;
+          el.style.maxWidth = "100%";
           const txt = (el.textContent || "").trim();
           if (txt.indexOf("WOODWARD AVENUE SUPERSONIC") !== -1 && el.tagName.match(/^H[1-3]$/)) {
-            el.style.fontSize = "14px";
+            el.style.fontSize = "13px";
             el.style.margin = "2px 0";
           } else if (txt.indexOf("WALKIE-TALKIE") !== -1 && el.children.length <= 3) {
-            el.style.padding = "5px 8px";
-            el.style.fontSize = "10.5px";
+            el.style.padding = "4px 7px";
+            el.style.fontSize = "10px";
             el.style.marginBottom = "4px";
           }
         });
@@ -570,19 +570,26 @@
     compactChromeForLargerArena(primaryCanvas);
     const parent = primaryCanvas.parentElement;
     if (parent) {
+      parent.style.boxSizing = "border-box";
       parent.style.width = "100%";
       parent.style.maxWidth = "100%";
+      parent.style.overflowX = "clip";
       parent.style.paddingLeft = "2px";
       parent.style.paddingRight = "2px";
     }
-    const desiredW = parent ? Math.max(340, Math.round(parent.clientWidth - 4)) : primaryCanvas.width;
-    const desiredH = Math.max(460, Math.min(640, Math.round(window.innerHeight * 0.66)));
+    const maxViewportW = Math.max(280, (window.innerWidth || 380) - 8);
+    const parentW = parent && parent.clientWidth > 0 ? parent.clientWidth - 4 : maxViewportW;
+    const desiredW = Math.max(280, Math.min(maxViewportW, Math.round(parentW)));
+    const desiredH = Math.max(300, Math.min(430, Math.round((window.innerHeight || 740) * 0.44)));
 
-    if (Math.abs(primaryCanvas.width - desiredW) > 6) {
+    if (Math.abs(primaryCanvas.width - desiredW) > 2) {
       primaryCanvas.width = desiredW;
-      primaryCanvas.style.width = "100%";
     }
-    if (primaryCanvas.height < desiredH - 12) {
+    primaryCanvas.style.boxSizing = "border-box";
+    primaryCanvas.style.width = "100%";
+    primaryCanvas.style.maxWidth = "100%";
+
+    if (Math.abs(primaryCanvas.height - desiredH) > 4) {
       primaryCanvas.height = desiredH;
       primaryCanvas.style.height = desiredH + "px";
       if (parent) parent.style.minHeight = desiredH + "px";
@@ -604,7 +611,7 @@
       parent.appendChild(ov);
     }
     ov.style.cssText =
-      "position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:26;";
+      "position:absolute;top:0;left:0;width:100%;height:100%;max-width:100%;box-sizing:border-box;pointer-events:none;z-index:26;";
     if (ov.width !== primaryCanvas.width) ov.width = primaryCanvas.width;
     if (ov.height !== primaryCanvas.height) ov.height = primaryCanvas.height;
     gridState.overlayCanvas = ov;
@@ -661,15 +668,15 @@
 
   function getLaneX(canvas, laneIdx, atY) {
     const w = (canvas && canvas.width) || 380;
-    const h = (canvas && canvas.height) || 500;
+    const h = (canvas && canvas.height) || 400;
     const count = getLaneCount();
     const freeway = isFreewayActive();
-    const margin = Math.max(freeway ? 30 : 40, Math.floor(w * (freeway ? 0.10 : 0.14)));
-    const usableW = Math.max(170, w - margin * 2);
+    const margin = Math.max(freeway ? 26 : 34, Math.floor(w * (freeway ? 0.09 : 0.12)));
+    const usableW = Math.max(150, w - margin * 2);
     const clamped = Math.max(0, Math.min(count - 1, laneIdx));
     const baseLaneX = margin + (usableW / Math.max(1, count - 1)) * clamped;
     const curveShift = getRoadCurveOffset(typeof atY === "number" ? atY : h * 0.78, h);
-    return Math.max(26, Math.min(w - 26, baseLaneX + curveShift));
+    return Math.max(24, Math.min(w - 24, baseLaneX + curveShift));
   }
 
   function syncPlayerCoordinates(x, lane) {
@@ -722,7 +729,7 @@
 
     const c = findPrimaryCanvas();
     const px = gridState.smoothCarX !== null ? gridState.smoothCarX : ((c && c.width) || 380) * 0.5;
-    const py = ((c && c.height) || 500) * 0.78;
+    const py = ((c && c.height) || 400) * 0.78;
 
     const nextHover = typeof forceState === "boolean" ? forceState : !gridState.hoverActive;
     if (nextHover && gridState.hoverEnergy < 15) {
@@ -754,7 +761,7 @@
     const maxLane = getLaneCount() - 1;
     gridState.currentLane = Math.max(0, Math.min(maxLane, gridState.currentLane + delta));
     const c = findPrimaryCanvas();
-    const py = ((c && c.height) || 500) * 0.78;
+    const py = ((c && c.height) || 400) * 0.78;
     const goalX = getLaneX(c, gridState.currentLane, py);
     if (gridState.smoothCarX === null) gridState.smoothCarX = goalX;
     syncPlayerCoordinates(goalX, gridState.currentLane);
@@ -768,7 +775,7 @@
     gridState.speedMph = Math.max(gridState.speedMph, rigSpec.turboMph);
     const c = findPrimaryCanvas();
     const px = gridState.smoothCarX !== null ? gridState.smoothCarX : ((c && c.width) || 380) * 0.5;
-    const py = ((c && c.height) || 500) * 0.78;
+    const py = ((c && c.height) || 400) * 0.78;
     triggerMicroShake(220, 3.0, now);
     addSparks(px - 14, py + 34, "#38bdf8", 12);
     addSparks(px + 14, py + 34, "#fde047", 12);
@@ -826,7 +833,7 @@
 
     const c = findPrimaryCanvas();
     const px = gridState.smoothCarX !== null ? gridState.smoothCarX : ((c && c.width) || 380) * 0.5;
-    const py = ((c && c.height) || 500) * 0.78;
+    const py = ((c && c.height) || 400) * 0.78;
     const opt = RIG_OPTIONS.find(function (r) { return r.id === valid; }) || RIG_OPTIONS[0];
     addPopup(px, py - 30, "RIDE: " + opt.label.toUpperCase(), "#38bdf8");
     if (announce) {
@@ -917,7 +924,7 @@
 
     const c = findPrimaryCanvas();
     const w = (c && c.width) || 380;
-    const h = (c && c.height) || 500;
+    const h = (c && c.height) || 400;
     const py = h * 0.78;
     const oldX = gridState.smoothCarX !== null ? gridState.smoothCarX : w * 0.5;
     const maxLane = getLaneCount() - 1;
@@ -973,7 +980,7 @@
     }
     const c = findPrimaryCanvas();
     const px = gridState.smoothCarX !== null ? gridState.smoothCarX : ((c && c.width) || 380) * 0.5;
-    const py = ((c && c.height) || 500) * 0.78;
+    const py = ((c && c.height) || 400) * 0.78;
     addSparks(px, py, "#38bdf8", 12);
     addPopup(px, py - 28, "🛡 ELECTRIC KINETIC DOME!", "#7dd3fc");
   }
@@ -1001,7 +1008,7 @@
 
     const c = findPrimaryCanvas();
     const w = (c && c.width) || 380;
-    const h = (c && c.height) || 500;
+    const h = (c && c.height) || 400;
     const ox = gridState.smoothCarX !== null ? gridState.smoothCarX : w * 0.5;
     const oy = h * 0.78 - gridState.hoverAltitude * 0.65;
     const isTurbo = ts < gridState.turboUntil;
@@ -1110,7 +1117,6 @@
     const dtSec = Math.min(0.1, Math.max(0.008, (now - gridState.lastMileTickAt) / 1000));
     gridState.lastMileTickAt = now;
 
-    // Smooth hover altitude & energy management
     const targetAlt = gridState.hoverActive ? 22 : 0;
     gridState.hoverAltitude += (targetAlt - gridState.hoverAltitude) * Math.min(1, dtSec * 9.5);
     if (gridState.hoverActive) {
@@ -1678,8 +1684,8 @@
     for (let x = offset; x < w + towerStep; x += towerStep) {
       const idx = Math.floor((x - offset + gridState.skylineScrollPx) / towerStep);
       const isRenCen = idx % 4 === 0;
-      const th = isRenCen ? 92 : 44 + (idx % 3) * 18;
-      const tw = isRenCen ? 26 : 18;
+      const th = isRenCen ? 86 : 40 + (idx % 3) * 16;
+      const tw = isRenCen ? 24 : 16;
       ctx.fillRect(x, 28, tw, th);
       ctx.strokeRect(x, 28, tw, th);
     }
@@ -1728,7 +1734,6 @@
     ctx.fillStyle = roadGrad;
     ctx.fill();
 
-    // Glowing sky-grid horizontal crossbars when hovering
     if (hoverBlend > 0.15) {
       ctx.save();
       ctx.strokeStyle = "rgba(56, 189, 248, " + (0.28 * hoverBlend) + ")";
@@ -1821,7 +1826,6 @@
     const vx = px + (Math.random() * 2 - 1) * vibeMag;
     const vy = py - alt * 0.65 + (Math.random() * 2 - 1) * (vibeMag * 0.6);
 
-    // Ground shadow when hovering to sell altitude above Woodward Avenue
     if (alt > 1) {
       ctx.save();
       ctx.fillStyle = "rgba(2, 6, 16, 0.62)";
@@ -1841,7 +1845,6 @@
     ctx.stroke();
     ctx.restore();
 
-    // Side repulsor thruster glow when hovering
     if (isHover) {
       ctx.save();
       ctx.fillStyle = "rgba(0, 245, 212, 0.72)";
@@ -1907,7 +1910,7 @@
   function render313Overlay(ctx, primaryCanvas, now) {
     if (!ctx || !primaryCanvas) return;
     const w = primaryCanvas.width || 380;
-    const h = primaryCanvas.height || 500;
+    const h = primaryCanvas.height || 400;
     ctx.clearRect(0, 0, w, h);
 
     if (isRunBreached()) {
@@ -2178,26 +2181,28 @@
     drawWeatherOverlay(ctx, w, h);
 
     const weather = WEATHER_STAGES[gridState.weatherIdx] || WEATHER_STAGES[0];
-    const roadTag = gridState.hoverActive ? "SKY-HOVER " + Math.round(gridState.hoverEnergy) + "%" : (gridState.curveStrength > 0.25 ? "S-CURVE" : "STRAIGHT");
+    const roadTag = gridState.hoverActive ? "HOVER " + Math.round(gridState.hoverEnergy) + "%" : (gridState.curveStrength > 0.25 ? "S-CURVE" : "STRAIGHT");
+    const badgeW = Math.min(182, Math.max(132, Math.floor(w * 0.46)));
     ctx.globalAlpha = 1;
     ctx.fillStyle = "rgba(9, 13, 22, 0.88)";
-    ctx.fillRect(8, 8, 206, 22);
+    ctx.fillRect(8, 8, badgeW, 22);
     ctx.strokeStyle = gridState.hoverActive ? "#00f5d4" : (isBraking ? "#ef4444" : (isTurbo ? "#fde047" : "#38bdf8"));
     ctx.lineWidth = 1.2;
-    ctx.strokeRect(8, 8, 206, 22);
-    ctx.font = "900 9px system-ui, sans-serif";
+    ctx.strokeRect(8, 8, badgeW, 22);
+    ctx.font = "900 8.5px system-ui, sans-serif";
     ctx.textAlign = "left";
     ctx.fillStyle = gridState.hoverActive ? "#00f5d4" : (isBraking ? "#fca5a5" : (isTurbo ? "#fde047" : "#7dd3fc"));
-    ctx.fillText(Math.round(gridState.speedMph) + " MPH • " + roadTag + " • " + weather.label, 14, 22);
+    ctx.fillText(Math.round(gridState.speedMph) + " MPH • " + roadTag + " • " + weather.label, 12, 22);
 
-    // Top-right interactive pill: tap to toggle Hover-Flight or Ride
+    const pillW = Math.min(126, Math.max(96, Math.floor(w * 0.32)));
+    const pillX = w - 8 - pillW;
     ctx.fillStyle = "rgba(9, 13, 22, 0.88)";
-    ctx.fillRect(w - 134, 8, 126, 22);
+    ctx.fillRect(pillX, 8, pillW, 22);
     ctx.strokeStyle = gridState.hoverActive ? "#00f5d4" : "#fde047";
-    ctx.strokeRect(w - 134, 8, 126, 22);
+    ctx.strokeRect(pillX, 8, pillW, 22);
     ctx.textAlign = "right";
     ctx.fillStyle = gridState.hoverActive ? "#00f5d4" : "#fde047";
-    ctx.fillText((gridState.hoverActive ? "🛸 HOVER: ON" : "🛸 HOVER") + " | " + rigSpec.shortLabel, w - 12, 22);
+    ctx.fillText((gridState.hoverActive ? "🛸 HOVER ON" : "🛸 HOVER") + " | " + rigSpec.shortLabel, w - 12, 22);
 
     ctx.font = "900 10px system-ui, sans-serif";
     ctx.textAlign = "center";
@@ -2283,15 +2288,17 @@
         const rect = primary.getBoundingClientRect();
         const relX = ev.clientX - rect.left;
         const relY = ev.clientY - rect.top;
-        if (relY < 38 && relX > rect.width - 140) {
-          if (relX > rect.width - 72) {
+        const pillW = Math.min(126, Math.max(96, Math.floor(rect.width * 0.32)));
+        const pillStartX = rect.width - 8 - pillW;
+        if (relY < 38 && relX >= pillStartX) {
+          if (relX >= pillStartX + pillW * 0.55) {
             cycleRig();
           } else {
             toggleHoverFlight();
           }
           return;
         }
-        if (relY < 38 && relX < 206) {
+        if (relY < 38 && relX < 190) {
           gridState.brakeHeld = true;
           return;
         }
