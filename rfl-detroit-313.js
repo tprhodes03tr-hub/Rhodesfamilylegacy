@@ -1,3005 +1,1322 @@
 /**
- * rfl-detroit-313.js (v2.8.0 - Tactical Command Progression, '313 Cycle Scout & Wing-Bikes,
- * Adaptive Weapon Evolution & Mother Luetta -> Marcus Prime -> Wakan Comms:
- * Autonomous '313 Helix Cycle forward recon scout + hologram escort wing-bikes,
- * 6-Tier Aura & Marrow sync with rfl-bridge.js (detroitTier + wallet points),
- * Adaptive weapons: Volt Bolts -> 3-Way Crowd Spread Volley -> Homing Seekers -> Helix Arc-Laser,
- * Smart AI wave escalation: Recon Jeeps/Cars (Laps 1-3) -> Trucks/EMP/Outriders (4-7) ->
- * Semi Blockades & Gunships (8-11) -> Twin-Cannon Tank & Ironclad Siege Juggernaut (12-15))
+ * RHODES FAMILY LEGACY — DETROIT '313 GRID (WOODWARD AVENUE PURSUIT)
+ * File: rfl-detroit-313.js
+ * Features:
+ * - Mobile viewport-clamped container & full-visibility asphalt canvas
+ * - Golden Double-Helix Tree of Life + 3-2-1-GO Intro
+ * - Bannerless floating call-and-response radio (Wakan, Marcus Prime, Zokito, Mother Luetta)
+ * - Solid collision physics (knockback, screen shake, weight classes, SHOCK dome counter-burst)
+ * - Round 1-4+ escalation (Syndicate rammers, oncoming trucks, heavy tanks, Apache gunships)
+ * - Autonomous 313 Cycle scout/wingman + Hologram Cycle pickups
+ * - Zokito Star Interceptor online assists + Tractor-Beam Hull Rescue & Nanobot Rebuild
  */
-(function initMarcusPrime313Grid() {
-  "use strict";
 
-  if (window.RFLDetroit313Loaded && window.RFLDetroit313Version === "2.8.0") return;
-  window.RFLDetroit313Loaded = true;
-  window.RFLDetroit313Version = "2.8.0";
+(function () {
+  'use strict';
 
-  const MODULE_VERSION = "2.8.0";
-  const REPO_PAGES_BASE = "https://tprhodes03tr-hub.github.io/Rhodesfamilylegacy/";
-
-  const RIG_OPTIONS = [
-    { id: "car", label: "'313 Helix Car", shortLabel: "313 CAR", topMph: 265, turboMph: 305, handling: 0.38, sheetRow: 0 },
-    { id: "cycle", label: "'313 Motorcycle", shortLabel: "313 CYCLE", topMph: 275, turboMph: 315, handling: 0.45, sheetRow: 1 },
-    { id: "semi", label: "Heavy Semi Rig", shortLabel: "SEMI RIG", topMph: 235, turboMph: 280, handling: 0.30, sheetRow: 2 }
-  ];
-
-  const GRID_CONFIG = {
+  const CONFIG = {
     totalLaps: 15,
-    freewayStartLap: 2,
-    woodwardLanes: 3,
-    freewayLanes: 5,
-    carW: 60,
-    carH: 86,
-    truckW: 70,
-    truckH: 96,
-    tankW: 98,
-    tankH: 118,
-    semiBlockadeW: 82,
-    semiBlockadeH: 136,
-    outriderW: 48,
-    outriderH: 76,
-    empVanW: 66,
-    empVanH: 98,
-    heliW: 92,
-    heliH: 92,
-    ironcladW: 140,
-    ironcladH: 128,
-    cycleSize: 86,
-    orbSpawnMs: 1300,
-    hazardSpawnMs: 1320,
-    heliSpawnMs: 7400,
-    scoutCycleIntervalMs: 16000,
-    streetKillsForTank: 6,
-    semiUnlockScore: 2500
+    lapDistance: 4200,
+    lanes: 4,
+    baseSpeed: 360,
+    turboMultiplier: 1.55,
+    rebuildDuration: 15.0,
+    heroSpritePath: '1796960817572.png', // Marcus Prime 313 Helix Jeep/SUV
+    storageWalletKey: 'rhodes_legacy_wallet'
   };
 
-  const ORB_SPECS = {
-    yellow: { pts: 100, ore: 3, charge: 14, fill: "#fde047", stroke: "#ffffff", label: "Yellow Marrow Orb" },
-    lightBlue: { pts: 200, ore: 8, charge: 24, fill: "#38bdf8", stroke: "#e0f2fe", label: "Light-Blue Orb" },
-    gold: { pts: 450, ore: 20, charge: 36, fill: "#f59e0b", stroke: "#fef08a", label: "Gold Marrow Orb" },
-    larimarViolet: { pts: 600, ore: 25, charge: 48, fill: "#c084fc", stroke: "#f3e8ff", label: "Larimar-Violet Orb" }
-  };
-
-  const TIER_AURAS = [
-    { tier: 1, name: "Tier 1 • Grid Cyan", glow: "#38bdf8", rim: "#7dd3fc", mult: 1.0 },
-    { tier: 2, name: "Tier 2 • Marrow Emerald", glow: "#34d399", rim: "#6ee7b7", mult: 1.12 },
-    { tier: 3, name: "Tier 3 • Solar Gold", glow: "#fbbf24", rim: "#fde047", mult: 1.25 },
-    { tier: 4, name: "Tier 4 • Sovereign Violet", glow: "#c084fc", rim: "#e9d5ff", mult: 1.38 },
-    { tier: 5, name: "Tier 5 • Prime Ascendant", glow: "#00f5d4", rim: "#fde047", mult: 1.50 },
-    { tier: 6, name: "Tier 6 • Living Nexus", glow: "#f43f5e", rim: "#fde047", mult: 1.65 }
-  ];
-
-  const WEATHER_STAGES = [
-    { id: "sunny", label: "CLEAR DAYLIGHT", skyTop: "#1a4b84", skyBot: "#102d54", roadTop: "#1e3554", roadBot: "#15263e", hazeAlpha: 0, rainCount: 0 },
-    { id: "sunset", label: "MOTOR CITY SUNSET", skyTop: "#4c2649", skyBot: "#1b2440", roadTop: "#242c47", roadBot: "#161d33", hazeAlpha: 0.08, rainCount: 0 },
-    { id: "rain", label: "NEON STORM", skyTop: "#0a1628", skyBot: "#050b14", roadTop: "#0f1e36", roadBot: "#091324", hazeAlpha: 0.05, rainCount: 42 }
-  ];
-
-  const DETROIT_SIGNS = [
-    "WOODWARD AVE • DOWNTOWN 313",
-    "I-75 / LODGE FWY • NEXUS SECTOR",
-    "RENAISSANCE CENTER • DETROIT RIVER",
-    "AMBASSADOR BRIDGE • INTERNATIONAL CROSSING"
-  ];
-
-  const gridState = {
-    active: false,
-    lap: 1,
-    lastLapAnnounced: 0,
-    miles: 0,
-    lastMileTickAt: 0,
-    freewayForced: false,
-    lastFreewayState: false,
-    preferredRig: "car",
-    unlockedSemi: false,
-    hoverActive: false,
-    hoverAltitude: 0,
-    hoverEnergy: 100,
-    lastHoverToggleAt: 0,
-    skylineScrollPx: 0,
-    signScrollPx: 0,
-    signIdx: 0,
-    auraTierIdx: 0,
-    auraEnergy: 35,
-    currentLane: 1,
-    smoothCarX: null,
-    roadScrollPx: 0,
-    curvePhase: 0,
-    curveStrength: 0,
-    curveAnnounced: false,
-    weatherIdx: 0,
-    rainDrops: [],
-    shakeUntil: 0,
-    shakeMag: 0,
-    lastShakeAt: 0,
-    domeRippleUntil: 0,
-    speedMph: 175,
-    gasHeld: false,
-    brakeHeld: false,
-    leftHeld: false,
-    rightHeld: false,
-    turboHeld: false,
-    turboUntil: 0,
-    domeUntil: 0,
-    domeCharge: 0,
-    electricBeams: [],
-    helixLasers: [],
-    kineticCharge: 40,
-    streetKills: 0,
-    tankActive: false,
-    tankDefeated: false,
-    tank: null,
-    bossActive: false,
-    boss: null,
-    lastRadioAt: 0,
-    lastRescueAt: 0,
-    rescueBeam: null,
-    scoutCycle: null,
-    lastScoutAt: 0,
-    wingBikesUntil: 0,
-    lastSteerAt: 0,
-    lastFireAt: 0,
-    lastOrbSpawnAt: 0,
-    lastHazardSpawnAt: 0,
-    lastHeliSpawnAt: 0,
-    orbs: [],
-    cars: [],
-    trucks: [],
-    syndicateUnits: [],
-    helicopters: [],
-    empZones: [],
-    projectiles: [],
-    enemyShots: [],
-    sparks: [],
-    popups: [],
-    sprites: {},
-    overlayCanvas: null,
-    rafId: null,
-    lastTickTs: 0,
-    latestRadioText: "MOTHER LUETTA: 'Hold the 313 Grid, Marcus—Ouroboros scouts inbound!'"
-  };
-
-  function getHoverPillRect(w) {
-    const pillW = Math.min(114, Math.max(92, Math.floor(w * 0.29)));
-    const rightReserve = 122;
-    const pillX = Math.max(150, w - rightReserve - pillW);
-    return { x: pillX, y: 8, w: pillW, h: 24 };
-  }
-
-  function triggerMicroShake(durationMs, magnitude, now) {
-    const ts = now || Date.now();
-    if (ts - gridState.lastShakeAt < 240 && magnitude <= gridState.shakeMag) return;
-    gridState.lastShakeAt = ts;
-    gridState.shakeUntil = Math.max(gridState.shakeUntil, ts + (durationMs || 180));
-    gridState.shakeMag = Math.max(gridState.shakeMag, magnitude || 3.2);
-  }
-
-  const engineAudio = {
-    ctx: null,
-    osc: null,
-    subOsc: null,
-    gain: null,
-    started: false,
-    unlock() {
-      try {
-        if (!this.ctx) {
-          const AC = window.AudioContext || window.webkitAudioContext;
-          if (!AC) return;
-          this.ctx = new AC();
-        }
-        if (this.ctx.state === "suspended") this.ctx.resume();
-        if (!this.started && this.ctx) {
-          this.osc = this.ctx.createOscillator();
-          this.subOsc = this.ctx.createOscillator();
-          this.gain = this.ctx.createGain();
-          this.osc.type = "sawtooth";
-          this.subOsc.type = "triangle";
-          this.osc.frequency.value = 56;
-          this.subOsc.frequency.value = 28;
-          this.gain.gain.value = 0.0001;
-          this.osc.connect(this.gain);
-          this.subOsc.connect(this.gain);
-          this.gain.connect(this.ctx.destination);
-          this.osc.start();
-          this.subOsc.start();
-          this.started = true;
-        }
-      } catch (_) {}
-    },
-    updateRpm(mph, isTurbo, isBraking, active, rigId, isHover) {
-      if (!this.started || !this.ctx || !this.gain) return;
-      const now = this.ctx.currentTime;
-      if (!active || mph < 5) {
-        this.gain.gain.setTargetAtTime(0.0001, now, 0.08);
-        return;
-      }
-      const ratio = Math.max(0, Math.min(1.25, mph / 300));
-      let baseFreq = 48 + ratio * 94;
-      let subMult = 0.5;
-      let baseVol = 0.028;
-
-      if (isHover) {
-        this.osc.type = "sine";
-        this.subOsc.type = "triangle";
-        baseFreq = 112 + ratio * 125;
-        subMult = 1.5;
-        baseVol = 0.022;
-      } else if (rigId === "cycle") {
-        this.osc.type = "triangle";
-        this.subOsc.type = "sawtooth";
-        baseFreq = 86 + ratio * 155;
-        subMult = 1.5;
-        baseVol = 0.024;
-      } else if (rigId === "semi") {
-        this.osc.type = "sawtooth";
-        this.subOsc.type = "square";
-        baseFreq = 34 + ratio * 62;
-        subMult = 0.5;
-        baseVol = 0.034;
-      } else {
-        this.osc.type = "sawtooth";
-        this.subOsc.type = "triangle";
-        baseFreq = 46 + ratio * 96;
-        subMult = 0.5;
-        baseVol = 0.030;
-      }
-
-      const finalFreq = baseFreq + (isTurbo ? 30 : 0) - (isBraking ? 16 : 0);
-      const targetVol = isTurbo ? baseVol * 1.7 : (isBraking ? baseVol * 0.65 : baseVol);
-      this.osc.frequency.setTargetAtTime(finalFreq, now, 0.06);
-      this.subOsc.frequency.setTargetAtTime(finalFreq * subMult, now, 0.06);
-      this.gain.gain.setTargetAtTime(targetVol, now, 0.07);
-    },
-    playHoverShift(ascending) {
-      if (!this.ctx) return;
-      try {
-        const now = this.ctx.currentTime;
-        const o = this.ctx.createOscillator();
-        const g = this.ctx.createGain();
-        o.type = "sine";
-        o.frequency.setValueAtTime(ascending ? 240 : 680, now);
-        o.frequency.exponentialRampToValueAtTime(ascending ? 760 : 140, now + 0.24);
-        g.gain.setValueAtTime(0.065, now);
-        g.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
-        o.connect(g);
-        g.connect(this.ctx.destination);
-        o.start(now);
-        o.stop(now + 0.27);
-      } catch (_) {}
-    },
-    playShot(isTurbo) {
-      if (!this.ctx) return;
-      try {
-        const now = this.ctx.currentTime;
-        const o = this.ctx.createOscillator();
-        const g = this.ctx.createGain();
-        o.type = "square";
-        o.frequency.setValueAtTime(isTurbo ? 780 : 620, now);
-        o.frequency.exponentialRampToValueAtTime(190, now + 0.11);
-        g.gain.setValueAtTime(0.04, now);
-        g.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
-        o.connect(g);
-        g.connect(this.ctx.destination);
-        o.start(now);
-        o.stop(now + 0.13);
-      } catch (_) {}
-    },
-    playMissileLaunch() {
-      if (!this.ctx) return;
-      try {
-        const now = this.ctx.currentTime;
-        const o = this.ctx.createOscillator();
-        const g = this.ctx.createGain();
-        o.type = "sawtooth";
-        o.frequency.setValueAtTime(220, now);
-        o.frequency.exponentialRampToValueAtTime(640, now + 0.16);
-        g.gain.setValueAtTime(0.045, now);
-        g.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
-        o.connect(g);
-        g.connect(this.ctx.destination);
-        o.start(now);
-        o.stop(now + 0.19);
-      } catch (_) {}
-    },
-    playDomeAbsorbImpact(chargeLevel) {
-      if (!this.ctx) return;
-      try {
-        const now = this.ctx.currentTime;
-        const step = Math.max(1, Math.min(6, chargeLevel || 1));
-
-        const thump = this.ctx.createOscillator();
-        const tg = this.ctx.createGain();
-        thump.type = "sine";
-        thump.frequency.setValueAtTime(135, now);
-        thump.frequency.exponentialRampToValueAtTime(42, now + 0.22);
-        tg.gain.setValueAtTime(0.095, now);
-        tg.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
-        thump.connect(tg);
-        tg.connect(this.ctx.destination);
-        thump.start(now);
-        thump.stop(now + 0.25);
-
-        const ping = this.ctx.createOscillator();
-        const pg = this.ctx.createGain();
-        ping.type = "triangle";
-        const startHz = 360 + step * 110;
-        ping.frequency.setValueAtTime(startHz, now);
-        ping.frequency.exponentialRampToValueAtTime(startHz * 1.45, now + 0.20);
-        pg.gain.setValueAtTime(0.055, now);
-        pg.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
-        ping.connect(pg);
-        pg.connect(this.ctx.destination);
-        ping.start(now);
-        ping.stop(now + 0.23);
-      } catch (_) {}
-    },
-    playElectricBeam() {
-      if (!this.ctx) return;
-      try {
-        const now = this.ctx.currentTime;
-        const o = this.ctx.createOscillator();
-        const g = this.ctx.createGain();
-        o.type = "sawtooth";
-        o.frequency.setValueAtTime(480, now);
-        o.frequency.exponentialRampToValueAtTime(1560, now + 0.28);
-        g.gain.setValueAtTime(0.085, now);
-        g.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
-        o.connect(g);
-        g.connect(this.ctx.destination);
-        o.start(now);
-        o.stop(now + 0.31);
-      } catch (_) {}
-    },
-    playBoom(volScale) {
-      if (!this.ctx) return;
-      try {
-        const now = this.ctx.currentTime;
-        const o = this.ctx.createOscillator();
-        const g = this.ctx.createGain();
-        o.type = "sawtooth";
-        o.frequency.setValueAtTime(125, now);
-        o.frequency.exponentialRampToValueAtTime(32, now + 0.28);
-        g.gain.setValueAtTime(0.09 * (volScale || 1), now);
-        g.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
-        o.connect(g);
-        g.connect(this.ctx.destination);
-        o.start(now);
-        o.stop(now + 0.31);
-      } catch (_) {}
-    }
-  };
-
-  function getRootPrefix() {
-    if (window.RFLBridge && typeof window.RFLBridge.getRootPrefix === "function") {
-      return window.RFLBridge.getRootPrefix();
-    }
-    const p = window.location.pathname.toLowerCase();
-    return p.indexOf("/vanguard/") !== -1 || p.endsWith("/vanguard") ? "../" : "./";
-  }
-
-  function getSpriteCandidates(fileName) {
-    const prefix = getRootPrefix();
-    return Array.from(new Set([prefix + fileName, "./" + fileName, "../" + fileName, REPO_PAGES_BASE + fileName]));
-  }
-
-  function loadSprite(key, fileName, fallbackFile) {
-    if (gridState.sprites[key]) return gridState.sprites[key];
-    const candidates = getSpriteCandidates(fileName);
-    if (fallbackFile) candidates.push.apply(candidates, getSpriteCandidates(fallbackFile));
-
-    const img = new Image();
-    img.crossOrigin = "anonymous";
-    let idx = 0;
-    img.onload = function () {
-      img._rflReady = true;
-    };
-    img.onerror = function () {
-      idx += 1;
-      if (idx < candidates.length) {
-        img.src = candidates[idx];
-      } else {
-        img._rflFailed = true;
-      }
-    };
-    img.src = candidates[0];
-    gridState.sprites[key] = img;
-    return img;
-  }
-
-  function preload313Sprites() {
-    loadSprite("helixCar", "marcus-prime-313-helix.png", "1796960817572.png");
-    loadSprite("helixHover", "marcus-prime-313-hover-helix.png", "marcus-prime-313-helix.png");
-    loadSprite("helixSuv", "1796960817572.png", "marcus-prime-313-helix.png");
-    loadSprite("cycleHelix", "marcus-prime-313-cycle-helix.png");
-    loadSprite("tacticalVehicleSheet", "1797278648893.png", "1796960817572.png");
-    loadSprite("zokitoStar", "zokito-star-interceptor-helix.png");
-
-    loadSprite("carFront", "Screenshot_20261210_125859_Chrome.png", "ouroboros-car-rear.png");
-    loadSprite("carRear", "Screenshot_20261210_125859_Chrome.png", "ouroboros-car-rear.png");
-    loadSprite("truckFront", "Screenshot_20261209_224635_Chrome.png", "ouroboros-truck-front.png");
-    loadSprite("truckRear", "Screenshot_20261209_224635_Chrome.png", "ouroboros-truck-rear.png");
-    loadSprite("tankBoss", "1796936787369.png", "ouroboros-tank-front.png");
-    loadSprite("ironclad", "ironclad.png");
-
-    loadSprite("syndicateHeliSheet", "1797267075040.png");
-    loadSprite("syndicateFleetSheet", "1797267094155.png");
-  }
-
-  function isReady(spr) {
-    return Boolean(spr && spr.complete && spr.naturalWidth > 0 && !spr._rflFailed);
-  }
-
-  function getActiveAuraSpec() {
-    let bridgeTier = 1;
-    try {
-      if (window.RFLBridge && window.RFLBridge.state && window.RFLBridge.state.upgrades) {
-        bridgeTier = Number(window.RFLBridge.state.upgrades.detroitTier || 1);
-      }
-    } catch (_) {}
-    const walletTier = Math.min(6, 1 + Math.floor(getWalletPoints() / 2500));
-    const computedIdx = Math.max(gridState.auraTierIdx, Math.min(5, Math.max(bridgeTier, walletTier) - 1));
-    gridState.auraTierIdx = computedIdx;
-    return TIER_AURAS[computedIdx] || TIER_AURAS[0];
-  }
-
-  function drawVehicleWithFallback(ctx, spr, cx, cy, dw, dh, kind, rotate180) {
-    if (!ctx) return;
-    if (isReady(spr)) {
-      ctx.save();
-      ctx.translate(cx, cy);
-      if (rotate180) ctx.rotate(Math.PI);
-      ctx.imageSmoothingEnabled = true;
-      ctx.drawImage(spr, -dw * 0.5, -dh * 0.5, dw, dh);
-      ctx.restore();
-      return;
-    }
-    ctx.save();
-    ctx.translate(cx, cy);
-    if (rotate180) ctx.rotate(Math.PI);
-    if (kind === "tank") {
-      ctx.fillStyle = "#166534";
-      ctx.strokeStyle = "#4ade80";
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.roundRect(-dw * 0.45, -dh * 0.45, dw * 0.9, dh * 0.9, 8);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = "#22c55e";
-      ctx.fillRect(-10, 0, 8, dh * 0.45);
-      ctx.fillRect(2, 0, 8, dh * 0.45);
-    } else if (kind === "truck") {
-      ctx.fillStyle = "#7f1d1d";
-      ctx.strokeStyle = "#f87171";
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.roundRect(-dw * 0.42, -dh * 0.45, dw * 0.84, dh * 0.9, 7);
-      ctx.fill();
-      ctx.stroke();
-    } else {
-      ctx.fillStyle = "#1e293b";
-      ctx.strokeStyle = "#fb923c";
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.roundRect(-dw * 0.4, -dh * 0.45, dw * 0.8, dh * 0.9, 6);
-      ctx.fill();
-      ctx.stroke();
-    }
-    ctx.restore();
-  }
-
-  function drawHeliCell(ctx, col, row, cx, cy, dw, dh) {
-    const spr = gridState.sprites.syndicateHeliSheet;
-    if (!isReady(spr)) return false;
-    const cw = spr.naturalWidth / 3;
-    const ch = spr.naturalHeight / 2;
-    ctx.save();
-    ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(spr, col * cw, row * ch, cw, ch, cx - dw * 0.5, cy - dh * 0.5, dw, dh);
-    ctx.restore();
-    return true;
-  }
-
-  function drawFleetCellVertical(ctx, col, row, cx, cy, dw, dh, oncoming) {
-    const spr = gridState.sprites.syndicateFleetSheet;
-    if (!isReady(spr)) return false;
-    const cw = spr.naturalWidth / 2;
-    const ch = spr.naturalHeight / 3;
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.rotate(oncoming ? -Math.PI * 0.5 : Math.PI * 0.5);
-    ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(spr, col * cw, row * ch, cw, ch, -dh * 0.5, -dw * 0.5, dh, dw);
-    ctx.restore();
-    return true;
-  }
-
-  function isBrawlerScreen() {
-    if (document.getElementById("runnerCanvas") || document.getElementById("subCanvas") || document.getElementById("spaceCanvas")) {
-      const brawlerCanvas = document.getElementById("brawlerCanvas");
-      if (brawlerCanvas && brawlerCanvas.offsetParent !== null) return true;
-      return false;
-    }
-    const txt = (document.body && document.body.innerText ? document.body.innerText : "").toLowerCase();
-    return (
-      txt.indexOf("unified combat portal") !== -1 ||
-      txt.indexOf("side brawler") !== -1 ||
-      txt.indexOf("hero vs. villain") !== -1 ||
-      txt.indexOf("juracán vortex") !== -1 ||
-      txt.indexOf("juracan vortex") !== -1
-    );
-  }
-
-  function isDetroitContextActive() {
-    if (isBrawlerScreen()) return false;
-
-    const globePortal = document.getElementById("portal-globe3d");
-    if (globePortal && !globePortal.classList.contains("hidden")) return false;
-
-    if (typeof window.game === "object" && window.game && window.game.portal && window.game.portal !== "RUNNER" && window.game.portal !== "DETROIT") {
-      return false;
-    }
-
-    const runnerPortal = document.getElementById("portal-runner");
-    const runnerCanvas = document.getElementById("runnerCanvas");
-    if (runnerPortal && !runnerPortal.classList.contains("hidden")) {
-      return Boolean(runnerCanvas && runnerCanvas.offsetParent !== null);
-    }
-
-    if (window.RFLCampaigns && window.RFLCampaigns.state && window.RFLCampaigns.state.activeSector === "detroit") {
-      return Boolean(runnerCanvas && runnerCanvas.offsetParent !== null);
-    }
-
-    return Boolean(runnerCanvas && runnerCanvas.offsetParent !== null);
-  }
-
-  function isRunBreached() {
-    const txt = (document.body && document.body.innerText ? document.body.innerText : "").toUpperCase();
-    return txt.indexOf("INTERCEPTOR DESTROYED") !== -1 || txt.indexOf("RESTART PURSUIT") !== -1;
-  }
-
-  function findPrimaryCanvas() {
-    const runnerCanvas = document.getElementById("runnerCanvas");
-    if (runnerCanvas && runnerCanvas.offsetParent !== null && runnerCanvas.width >= 180 && runnerCanvas.height >= 120) {
-      return runnerCanvas;
-    }
-
-    const candidates = Array.from(document.querySelectorAll("canvas")).filter(function (c) {
-      return (
-        c.width >= 180 &&
-        c.height >= 120 &&
-        c.id !== "skyCanvas" &&
-        c.id !== "globeCanvas" &&
-        c.id !== "rfl-detroit-313-overlay" &&
-        c.id !== "rfl-tweaks-fx-overlay" &&
-        c.offsetParent !== null
-      );
-    });
-    if (candidates.length === 0) return null;
-
-    candidates.sort(function (a, b) {
-      const aScore = (a.id === "runnerCanvas" ? 100 : 0) + (a.width * a.height) * 0.001;
-      const bScore = (b.id === "runnerCanvas" ? 100 : 0) + (b.width * b.height) * 0.001;
-      return bScore - aScore;
-    });
-    return candidates[0];
-  }
-
-  function injectFullViewportStyles() {
-    if (document.getElementById("rfl-detroit-313-style")) return;
-    const style = document.createElement("style");
-    style.id = "rfl-detroit-313-style";
+  // --- CSS INJECTION (CLAMPED MOBILE FIT & CLEAN CONTROLS) ---
+  function injectStyles() {
+    if (document.getElementById('rfl-313-styles')) return;
+    const style = document.createElement('style');
+    style.id = 'rfl-313-styles';
     style.textContent = `
-      body.rfl-313-fullscreen {
-        overflow-x: clip !important;
-        margin: 0 !important;
-        padding: 0 !important;
-        background: #040914 !important;
+      * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+      html, body {
+        margin: 0; padding: 0; width: 100%; height: 100%;
+        background: #060b14; overflow: hidden;
+        font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
       }
-      body.rfl-313-fullscreen #portal-runner {
-        position: fixed !important;
-        inset: 0 !important;
-        width: 100vw !important;
-        max-width: 100vw !important;
-        height: 100dvh !important;
-        max-height: 100dvh !important;
-        margin: 0 !important;
-        padding: 4px 4px 6px 4px !important;
-        box-sizing: border-box !important;
-        display: flex !important;
-        flex-direction: column !important;
-        justify-content: space-between !important;
-        background: #040914 !important;
-        z-index: 45 !important;
-        overflow: hidden !important;
-        border: none !important;
-        border-radius: 0 !important;
+      #rfl-313-root {
+        position: fixed; inset: 0;
+        width: 100vw; max-width: 100%;
+        height: 100dvh; max-height: 100dvh;
+        display: flex; flex-direction: column;
+        background: #08101e; overflow: hidden;
       }
-      body.rfl-313-fullscreen #portal-runner > :not(.rfl-313-keep) {
-        display: none !important;
+      #rfl-313-stage {
+        position: relative; flex: 1 1 auto;
+        width: 100%; min-height: 0; overflow: hidden;
       }
-      #rfl-313-top-bar {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 6px;
-        width: 100%;
-        padding: 4px 6px;
-        box-sizing: border-box;
-        background: rgba(9, 15, 28, 0.94);
-        border: 1px solid rgba(56, 189, 248, 0.42);
-        border-radius: 8px;
-        font-family: system-ui, -apple-system, sans-serif;
-        font-size: 10px;
-        font-weight: 800;
-        color: #e2e8f0;
-        flex-shrink: 0;
+      #rfl-313-canvas {
+        display: block; width: 100%; height: 100%;
       }
-      #rfl-313-top-bar .pill-tag {
-        color: #38bdf8;
-        white-space: nowrap;
+      #rfl-313-controls {
+        flex: 0 0 auto; width: 100%; max-width: 100%;
+        background: #070d19; border-top: 1px solid #1e3356;
+        padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
+        display: grid; grid-template-columns: repeat(6, minmax(0, 1fr));
+        gap: 5px; z-index: 20;
       }
-      #rfl-313-top-bar .radio-ticker {
-        flex: 1;
-        min-width: 0;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-        color: #fde047;
-        font-size: 9.5px;
+      .rfl-btn {
+        min-width: 0; height: 42px; border-radius: 7px;
+        border: 1px solid #2b4570; background: #101b2e;
+        color: #e6f0ff; font-size: 11px; font-weight: 800;
+        letter-spacing: 0.3px; cursor: pointer;
+        display: flex; align-items: center; justify-content: center;
+        padding: 0 2px; white-space: nowrap; overflow: hidden;
+        text-overflow: ellipsis; touch-action: manipulation;
       }
-      #rfl-313-deck {
-        display: grid;
-        grid-template-columns: 1.05fr 1.15fr;
-        gap: 6px;
-        width: 100%;
-        padding: 6px;
-        box-sizing: border-box;
-        background: rgba(8, 13, 24, 0.95);
-        border: 1px solid rgba(56, 189, 248, 0.35);
-        border-radius: 12px;
-        flex-shrink: 0;
-        user-select: none;
-        -webkit-user-select: none;
-        touch-action: manipulation;
+      .rfl-btn:active, .rfl-btn.active {
+        transform: scale(0.96); filter: brightness(1.25);
       }
-      .rfl-313-cluster {
-        display: grid;
-        grid-template-columns: repeat(3, 1fr);
-        gap: 5px;
-      }
-      .rfl-313-btn {
-        background: linear-gradient(180deg, #13223b 0%, #0b1426 100%);
-        color: #e2e8f0;
-        border: 1px solid #334155;
-        border-radius: 8px;
-        font-family: system-ui, -apple-system, sans-serif;
-        font-size: 10px;
-        font-weight: 900;
-        letter-spacing: 0.3px;
-        min-height: 36px;
-        padding: 4px 3px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        text-align: center;
-        cursor: pointer;
-        box-sizing: border-box;
-        touch-action: manipulation;
-      }
-      .rfl-313-btn:active, .rfl-313-btn.is-active {
-        transform: scale(0.96);
-        border-color: #38bdf8;
-        box-shadow: 0 0 10px rgba(56, 189, 248, 0.45);
-      }
-      .rfl-313-btn.btn-hover.is-active {
-        background: linear-gradient(180deg, #0d9488 0%, #115e59 100%);
-        border-color: #00f5d4;
-        color: #ffffff;
-      }
-      .rfl-313-btn.btn-electric {
-        background: linear-gradient(180deg, #1d4ed8 0%, #1e3a8a 100%);
-        border-color: #60a5fa;
-        color: #eff6ff;
-      }
-      .rfl-313-btn.btn-electric.is-overcharged {
-        background: linear-gradient(180deg, #0284c7 0%, #7c3aed 100%);
-        border-color: #fde047;
-        color: #fde047;
-        box-shadow: 0 0 12px rgba(253, 224, 71, 0.55);
-      }
-      .rfl-313-btn.btn-dome {
-        background: linear-gradient(180deg, #0284c7 0%, #0369a1 100%);
-        border-color: #7dd3fc;
-        color: #ffffff;
-      }
-      .rfl-313-btn.btn-turbo {
-        background: linear-gradient(180deg, #d97706 0%, #92400e 100%);
-        border-color: #fbbf24;
-        color: #fffbeb;
-      }
-      .rfl-313-btn.btn-zokito {
-        background: linear-gradient(180deg, #7c3aed 0%, #5b21b6 100%);
-        border-color: #c4b5fd;
-        color: #ffffff;
-      }
-      .rfl-313-btn.btn-deck {
-        background: #0f172a;
-        border-color: #f59e0b;
-        color: #fbbf24;
-      }
+      .rfl-btn-deck { border-color: #d4a438; color: #ffd470; }
+      .rfl-btn-zokito { background: #3b1d6e; border-color: #9b5cff; color: #f3e8ff; }
+      .rfl-btn-volt { background: #143678; border-color: #4d94ff; color: #dbeafe; }
+      .rfl-btn-shock { background: #0f4c6e; border-color: #38bdf8; color: #e0f2fe; }
+      .rfl-btn-turbo { background: #8a4308; border-color: #f59e0b; color: #fef3c7; }
+      .rfl-btn-mode { background: #18263d; border-color: #64748b; color: #f8fafc; }
     `;
     document.head.appendChild(style);
   }
 
-  function clickNativeButtonByMatch(terms) {
-    const btns = Array.from(document.querySelectorAll("button, [role='button'], .btn"));
-    for (let i = 0; i < btns.length; i++) {
-      const b = btns[i];
-      if (b.closest("#rfl-313-deck") || b.closest("#rfl-313-top-bar")) continue;
-      const t = ((b.textContent || "") + " " + (b.id || "")).toLowerCase();
-      for (let j = 0; j < terms.length; j++) {
-        if (t.indexOf(terms[j]) !== -1) {
-          b.click();
-          return true;
-        }
-      }
-    }
-    return false;
+  // --- BANTER BANK (WAKAN, MARCUS PRIME, ZOKITO, MOTHER LUETTA) ---
+  const BANTER = {
+    round1: [
+      { who: 'WAKAN', color: '#34d399', text: 'How you doing, cousin? Looking smooth on Woodward—you still got that 313 touch?' },
+      { who: 'MARCUS PRIME', color: '#fbbf24', text: 'Man, you already know—Detroit vs. Everybody. Watch me clear this lane.' }
+    ],
+    recon: [
+      { who: 'WAKAN', color: '#34d399', text: 'Your 313 Cycle just buzzed my sonar from the river—heavy Syndicate rigs rolling up!' },
+      { who: 'MARCUS PRIME', color: '#fbbf24', text: 'Good looking out, cuz. Tell ’em the bloodline owns this concrete.' }
+    ],
+    shockCounter: [
+      { who: 'MARCUS PRIME', color: '#fbbf24', text: 'Appreciate the bumper tap, Syndicate—sending that kinetic energy right back!' },
+      { who: 'WAKAN', color: '#34d399', text: 'Ha! Now that’s how you bounce ’em off I-75!' }
+    ],
+    round2: [
+      { who: 'MOTHER LUETTA', color: '#f59e0b', text: 'Do not yield an inch of Detroit soil, Marcus. Your Cycle is flanking left!' },
+      { who: 'MARCUS PRIME', color: '#fbbf24', text: 'Loud and clear, Mother Luetta. Let’s show ’em how the Vanguard rides.' }
+    ],
+    round4: [
+      { who: 'WAKAN', color: '#34d399', text: 'Ouroboros brought tanks and choppers to a street fight—need me to flood the Lodge?' },
+      { who: 'MARCUS PRIME', color: '#fbbf24', text: 'Stay on your trench post, cousin—me, Zokito, and the holograms got the city locked.' }
+    ],
+    rescue: [
+      { who: 'ZOKITO', color: '#c084fc', text: 'Hold tight, Marcus—tractor beam locked! Pulling you aboard while nanobots rebuild!' },
+      { who: 'WAKAN', color: '#34d399', text: 'Take care of my cousin up there, Zokito—he owes me a coney dog after this lap!' }
+    ],
+    restored: [
+      { who: 'ZOKITO', color: '#c084fc', text: 'Chassis at 100%—dropping you back onto Woodward. Give ’em hell!' },
+      { who: 'MARCUS PRIME', color: '#fbbf24', text: 'Fresh armor and full aura. Let’s finish this run!' }
+    ],
+    ambient: [
+      [
+        { who: 'WAKAN', color: '#34d399', text: 'Signals clear from Belle Isle to Eight Mile—keep that aura stacked!' },
+        { who: 'MARCUS PRIME', color: '#fbbf24', text: 'One family, one grid. Nobody breaking this line.' }
+      ],
+      [
+        { who: 'WAKAN', color: '#34d399', text: 'You’re pushing 175 down Woodward—save some asphalt for the rest of us!' },
+        { who: 'MARCUS PRIME', color: '#fbbf24', text: 'Can’t help it, cuz—the 313 engine loves open concrete.' }
+      ]
+    ]
+  };
+
+  // --- GAME STATE ---
+  const state = {
+    phase: 'INTRO', // INTRO | PLAYING | RESCUE_FLIGHT
+    introTimer: 3.4,
+    time: 0,
+    dt: 0,
+    lastFrame: 0,
+    shake: 0,
+    roadScroll: 0,
+    lap: 1,
+    lapProgress: 0,
+    round: 1,
+    score: 0,
+    aura: 40,
+    hull: 100,
+    maxHull: 100,
+    rebuildTimer: 0,
+    vehicleType: 'CAR', // CAR | CYCLE | RIG
+    player: {
+      lane: 1,
+      x: 0,
+      y: 0,
+      vx: 0,
+      vy: 0,
+      w: 44,
+      h: 76,
+      gas: true,
+      turbo: false,
+      hoverTimer: 0,
+      shockTimer: 0,
+      shockCharge: 0,
+      invuln: 0
+    },
+    cycleWingman: {
+      active: false,
+      mode: 'SCOUT', // SCOUT | FIGHT
+      x: 0,
+      y: 0,
+      timer: 6,
+      fireCd: 0
+    },
+    holograms: [], // Left/right hologram motorcycles
+    zokito: {
+      active: false,
+      mode: 'ASSIST', // ASSIST | RESCUE
+      x: 0,
+      y: -120,
+      timer: 0,
+      fireCd: 0
+    },
+    enemies: [],
+    projectiles: [],
+    pickups: [],
+    particles: [],
+    radioQueue: [],
+    activeRadio: null,
+    radioCooldown: 0,
+    spawnTimer: 1.0,
+    ambientTimer: 16
+  };
+
+  let canvas, ctx, width = 360, height = 640;
+  const heroImg = new Image();
+  let heroImgLoaded = false;
+  heroImg.onload = () => { heroImgLoaded = true; };
+  heroImg.src = CONFIG.heroSpritePath;
+
+  // --- RADIO SYSTEM (BANNERLESS CALL & RESPONSE) ---
+  function queueBanter(pair) {
+    if (!pair || !pair.length) return;
+    pair.forEach((line, idx) => {
+      state.radioQueue.push({
+        who: line.who,
+        color: line.color,
+        text: line.text,
+        delay: idx === 0 ? 0 : 0.4,
+        duration: 3.8
+      });
+    });
   }
 
-  function ensureTactileControlDeck(primaryCanvas) {
-    if (!primaryCanvas) return;
-    injectFullViewportStyles();
-
-    const runnerPortal = document.getElementById("portal-runner") || primaryCanvas.parentElement;
-    if (!runnerPortal) return;
-
-    const canvasStage = primaryCanvas.parentElement;
-    if (canvasStage) canvasStage.classList.add("rfl-313-keep");
-
-    let topBar = document.getElementById("rfl-313-top-bar");
-    if (!topBar) {
-      topBar = document.createElement("div");
-      topBar.id = "rfl-313-top-bar";
-      topBar.className = "rfl-313-keep";
-      topBar.innerHTML =
-        '<span class="pill-tag" id="rfl-313-lap-pill">T1 • LAP 1/15</span>' +
-        '<span class="radio-ticker" id="rfl-313-radio-pill">' + gridState.latestRadioText + "</span>" +
-        '<span class="pill-tag" id="rfl-313-dome-pill" style="color:#fde047;">AURA 35%</span>';
-      runnerPortal.insertBefore(topBar, runnerPortal.firstChild);
+  function updateRadio(dt) {
+    if (state.radioCooldown > 0) state.radioCooldown -= dt;
+    if (state.activeRadio) {
+      state.activeRadio.timer -= dt;
+      if (state.activeRadio.timer <= 0) {
+        state.activeRadio = null;
+      }
+      return;
     }
-
-    let deck = document.getElementById("rfl-313-deck");
-    if (!deck) {
-      deck = document.createElement("div");
-      deck.id = "rfl-313-deck";
-      deck.className = "rfl-313-keep";
-      deck.innerHTML =
-        '<div class="rfl-313-cluster">' +
-          '<button type="button" class="rfl-313-btn btn-deck" data-act="deck">← DECK</button>' +
-          '<button type="button" class="rfl-313-btn" data-hold="gas">▲ GAS</button>' +
-          '<button type="button" class="rfl-313-btn btn-zokito" data-act="zokito">ZOKITO</button>' +
-          '<button type="button" class="rfl-313-btn" data-hold="left">◄</button>' +
-          '<button type="button" class="rfl-313-btn" data-hold="brake">▼</button>' +
-          '<button type="button" class="rfl-313-btn" data-hold="right">►</button>' +
-        "</div>" +
-        '<div class="rfl-313-cluster">' +
-          '<button type="button" class="rfl-313-btn btn-hover" id="rfl-btn-hover" data-act="hover">🛸 HOVER</button>' +
-          '<button type="button" class="rfl-313-btn btn-electric" id="rfl-btn-volt" data-act="volt">⚡ VOLT</button>' +
-          '<button type="button" class="rfl-313-btn btn-dome" id="rfl-btn-dome" data-act="dome">🛡 SHOCK</button>' +
-          '<button type="button" class="rfl-313-btn btn-turbo" data-hold="turbo">🔥 TURBO</button>' +
-          '<button type="button" class="rfl-313-btn" id="rfl-btn-rig" data-act="rig">🔄 CAR</button>' +
-          '<button type="button" class="rfl-313-btn" data-act="scout">🏍 RECON</button>' +
-        "</div>";
-      runnerPortal.appendChild(deck);
-
-      deck.querySelectorAll("[data-hold]").forEach(function (btn) {
-        const mode = btn.getAttribute("data-hold");
-        const setHold = function (down) {
-          engineAudio.unlock();
-          btn.classList.toggle("is-active", down);
-          if (mode === "left") {
-            gridState.leftHeld = down;
-            if (down) steerLane(-1);
-          } else if (mode === "right") {
-            gridState.rightHeld = down;
-            if (down) steerLane(1);
-          } else if (mode === "gas") {
-            gridState.gasHeld = down;
-            if (down) gridState.brakeHeld = false;
-          } else if (mode === "brake") {
-            gridState.brakeHeld = down;
-            if (down) gridState.gasHeld = false;
-          } else if (mode === "turbo") {
-            gridState.turboHeld = down;
-            if (down) triggerTurboSurge(3200);
-          }
+    if (state.radioQueue.length > 0) {
+      const next = state.radioQueue[0];
+      if (next.delay > 0) {
+        next.delay -= dt;
+      } else {
+        state.radioQueue.shift();
+        state.activeRadio = {
+          who: next.who,
+          color: next.color,
+          text: next.text,
+          timer: next.duration,
+          maxTimer: next.duration
         };
-        btn.addEventListener("pointerdown", function (e) { e.preventDefault(); setHold(true); });
-        btn.addEventListener("pointerup", function () { setHold(false); });
-        btn.addEventListener("pointerleave", function () { setHold(false); });
-        btn.addEventListener("pointercancel", function () { setHold(false); });
-      });
-
-      deck.querySelectorAll("[data-act]").forEach(function (btn) {
-        btn.addEventListener("click", function (e) {
-          e.preventDefault();
-          engineAudio.unlock();
-          const act = btn.getAttribute("data-act");
-          if (act === "hover") toggleHoverFlight();
-          else if (act === "volt") {
-            fireVolley(Date.now());
-            clickNativeButtonByMatch(["volt", "seeker", "fire"]);
-          } else if (act === "dome") {
-            activateKineticDome(5400);
-            clickNativeButtonByMatch(["shockwave", "shield", "dome"]);
-          } else if (act === "zokito") triggerZokitoTractorRescue();
-          else if (act === "rig") cycleRig();
-          else if (act === "scout") launchCycleReconScout(true);
-          else if (act === "deck") {
-            if (!clickNativeButtonByMatch(["return", "control deck", "back"])) {
-              const gp = document.getElementById("portal-globe3d");
-              const rp = document.getElementById("portal-runner");
-              if (gp && rp) {
-                rp.classList.add("hidden");
-                gp.classList.remove("hidden");
-              }
-            }
-          }
-        });
-      });
-    }
-
-    const auraSpec = getActiveAuraSpec();
-    const lapPill = document.getElementById("rfl-313-lap-pill");
-    if (lapPill) lapPill.textContent = "T" + auraSpec.tier + " • LAP " + gridState.lap + "/" + GRID_CONFIG.totalLaps;
-
-    const domePill = document.getElementById("rfl-313-dome-pill");
-    if (domePill) {
-      const domeActive = Date.now() < gridState.domeUntil;
-      domePill.textContent = domeActive ? "🛡 DOME " + gridState.domeCharge + "/3" : "AURA " + Math.round(gridState.auraEnergy) + "%";
-      domePill.style.color = domeActive ? "#00f5d4" : auraSpec.rim;
-    }
-
-    const voltBtn = document.getElementById("rfl-btn-volt");
-    if (voltBtn) {
-      const isOver = gridState.auraEnergy >= 100;
-      voltBtn.classList.toggle("is-overcharged", isOver);
-      voltBtn.textContent = isOver ? "⚡ HELIX BEAM" : "⚡ VOLT";
-    }
-
-    const hoverBtn = document.getElementById("rfl-btn-hover");
-    if (hoverBtn) {
-      hoverBtn.classList.toggle("is-active", gridState.hoverActive);
-      hoverBtn.textContent = gridState.hoverActive ? "🛸 FLYING" : "🛸 HOVER";
-    }
-
-    const rigBtn = document.getElementById("rfl-btn-rig");
-    if (rigBtn) {
-      const opt = RIG_OPTIONS.find(function (r) { return r.id === gridState.preferredRig; }) || RIG_OPTIONS[0];
-      rigBtn.textContent = "🔄 " + opt.shortLabel.replace("313 ", "");
-    }
-  }
-
-  function expandDetroitArena(primaryCanvas) {
-    if (!primaryCanvas) return;
-    ensureTactileControlDeck(primaryCanvas);
-
-    if (document.body && !document.body.classList.contains("rfl-313-fullscreen")) {
-      document.body.classList.add("rfl-313-fullscreen");
-    }
-
-    const parent = primaryCanvas.parentElement;
-    const vw = Math.max(280, window.innerWidth || document.documentElement.clientWidth || 380);
-    const vh = Math.max(520, window.innerHeight || document.documentElement.clientHeight || 760);
-    const topBar = document.getElementById("rfl-313-top-bar");
-    const deck = document.getElementById("rfl-313-deck");
-    const topH = topBar ? topBar.offsetHeight : 28;
-    const deckH = deck ? deck.offsetHeight : 88;
-
-    const safeW = Math.max(272, vw - 8);
-    const desiredH = Math.max(340, vh - topH - deckH - 18);
-
-    if (parent) {
-      parent.style.width = safeW + "px";
-      parent.style.maxWidth = safeW + "px";
-      parent.style.height = desiredH + "px";
-      parent.style.minHeight = desiredH + "px";
-      parent.style.flex = "1 1 auto";
-      parent.style.margin = "0 auto";
-      parent.style.overflow = "hidden";
-      parent.style.borderRadius = "10px";
-    }
-
-    if (Math.abs(primaryCanvas.width - safeW) > 2) primaryCanvas.width = safeW;
-    if (Math.abs(primaryCanvas.height - desiredH) > 2) primaryCanvas.height = desiredH;
-
-    primaryCanvas.style.boxSizing = "border-box";
-    primaryCanvas.style.width = safeW + "px";
-    primaryCanvas.style.maxWidth = safeW + "px";
-    primaryCanvas.style.height = desiredH + "px";
-    primaryCanvas.style.display = "block";
-  }
-
-  function ensureOverlayCanvas(primaryCanvas) {
-    if (!primaryCanvas || !primaryCanvas.parentElement) return null;
-    const parent = primaryCanvas.parentElement;
-    if (window.getComputedStyle(parent).position === "static") {
-      parent.style.position = "relative";
-    }
-    let ov = document.getElementById("rfl-detroit-313-overlay");
-    if (!ov) {
-      ov = document.createElement("canvas");
-      ov.id = "rfl-detroit-313-overlay";
-    }
-    if (ov.parentElement !== parent) {
-      parent.appendChild(ov);
-    }
-    ov.style.cssText =
-      "position:absolute;top:0;left:0;width:100%;height:100%;max-width:100%;box-sizing:border-box;pointer-events:none;z-index:26;";
-    if (ov.width !== primaryCanvas.width) ov.width = primaryCanvas.width;
-    if (ov.height !== primaryCanvas.height) ov.height = primaryCanvas.height;
-    gridState.overlayCanvas = ov;
-    return ov;
-  }
-
-  function guardRunnerCanvasAgainstDoubleSprites(primaryCanvas) {
-    if (!primaryCanvas || primaryCanvas._rflDoubleGuarded) return;
-    const ctx = primaryCanvas.getContext("2d");
-    if (!ctx) return;
-
-    const origStrokeRect = ctx.strokeRect.bind(ctx);
-    ctx.strokeRect = function (x, y, w, h) {
-      if (isDetroitContextActive() && Math.abs(w) >= 24 && Math.abs(w) <= 130 && Math.abs(h) >= 28 && Math.abs(h) <= 140) {
-        return;
-      }
-      return origStrokeRect(x, y, w, h);
-    };
-
-    const origDrawImage = ctx.drawImage.bind(ctx);
-    ctx.drawImage = function (img) {
-      if (isDetroitContextActive() && img && img.src) {
-        const s = String(img.src).toLowerCase();
-        if (
-          s.indexOf("1796960817572") !== -1 ||
-          s.indexOf("marcus-prime-313") !== -1 ||
-          s.indexOf("ouroboros-") !== -1 ||
-          s.indexOf("27449") !== -1 ||
-          s.indexOf("25749") !== -1
-        ) {
-          return;
-        }
-      }
-      return origDrawImage.apply(ctx, arguments);
-    };
-
-    primaryCanvas._rflDoubleGuarded = true;
-  }
-
-  function isFreewayActive() {
-    return gridState.freewayForced || gridState.lap >= GRID_CONFIG.freewayStartLap;
-  }
-
-  function isAmbassadorBridgeActive() {
-    return gridState.lap >= 3 && gridState.lap % 3 === 0;
-  }
-
-  function getLaneCount() {
-    return isFreewayActive() ? GRID_CONFIG.freewayLanes : GRID_CONFIG.woodwardLanes;
-  }
-
-  function getRoadCurveOffset(y, h) {
-    const normY = Math.max(0, Math.min(1, y / Math.max(1, h)));
-    const maxAmp = isAmbassadorBridgeActive() ? 10 : (isFreewayActive() ? 22 : 26);
-    const amp = maxAmp * gridState.curveStrength;
-    return Math.sin(gridState.curvePhase - normY * 3.0) * amp;
-  }
-
-  function getLaneX(canvas, laneIdx, atY) {
-    const w = (canvas && canvas.width) || 380;
-    const h = (canvas && canvas.height) || 520;
-    const count = getLaneCount();
-    const freeway = isFreewayActive();
-    const margin = Math.max(freeway ? 22 : 30, Math.floor(w * (freeway ? 0.07 : 0.10)));
-    const usableW = Math.max(160, w - margin * 2);
-    const clamped = Math.max(0, Math.min(count - 1, laneIdx));
-    const baseLaneX = margin + (usableW / Math.max(1, count - 1)) * clamped;
-    const curveShift = getRoadCurveOffset(typeof atY === "number" ? atY : h * 0.80, h);
-    return Math.max(22, Math.min(w - 22, baseLaneX + curveShift));
-  }
-
-  function syncPlayerCoordinates(x, lane) {
-    const targets = [window.gameState, window.state, window.nexusState, window.RFLState];
-    for (let i = 0; i < targets.length; i++) {
-      const obj = targets[i];
-      if (!obj || typeof obj !== "object") continue;
-      if (typeof obj.playerX === "number") obj.playerX = x;
-      if (typeof obj.carX === "number") obj.carX = x;
-      if (typeof obj.lane === "number") obj.lane = lane;
-      if (obj.player && typeof obj.player.x === "number") obj.player.x = x;
-      if (obj.car && typeof obj.car.x === "number") obj.car.x = x;
-    }
-    if (window.RFLCampaigns && window.RFLCampaigns.state) {
-      window.RFLCampaigns.state.currentCarX = x;
-    }
-  }
-
-  function launchCycleReconScout(manual) {
-    const now = Date.now();
-    if (!manual && now - gridState.lastScoutAt < GRID_CONFIG.scoutCycleIntervalMs) return;
-    if (gridState.scoutCycle) return;
-    gridState.lastScoutAt = now;
-
-    const c = findPrimaryCanvas();
-    const h = (c && c.height) || 520;
-    const scoutLane = Math.floor(getLaneCount() * 0.5);
-    gridState.scoutCycle = {
-      laneIdx: scoutLane,
-      x: getLaneX(c, scoutLane, h * 0.72),
-      y: h * 0.72,
-      vy: -7.5,
-      pingPhase: 0
-    };
-
-    const threats = gridState.cars.length + gridState.trucks.length + gridState.syndicateUnits.length;
-    const report = threats >= 3
-      ? "313 CYCLE RECON: '" + threats + " Syndicate rigs jamming Woodward ahead—use 3-Way Spread!'"
-      : "313 CYCLE RECON: 'Sweeping forward lane—clearing EMP traps for Marcus Prime!'";
-    announceRadio(report, true);
-  }
-
-  function triggerHoverSlam(px, py, now) {
-    const ts = now || Date.now();
-    engineAudio.playBoom(1.05);
-    triggerMicroShake(260, 4.4, ts);
-    addSparks(px, py, "#38bdf8", 16);
-    addSparks(px, py, "#fde047", 12);
-    addPopup(px, py - 26, "⚡ HOVER SLAM IMPACT!", "#38bdf8");
-
-    for (let cIdx = gridState.cars.length - 1; cIdx >= 0; cIdx--) {
-      if (Math.hypot(gridState.cars[cIdx].x - px, gridState.cars[cIdx].y - py) < 115) {
-        addSparks(gridState.cars[cIdx].x, gridState.cars[cIdx].y, "#38bdf8", 10);
-        gridState.cars.splice(cIdx, 1);
-        gridState.streetKills += 1;
-        awardRewards(135, 6);
-      }
-    }
-    for (let tIdx = gridState.trucks.length - 1; tIdx >= 0; tIdx--) {
-      if (Math.hypot(gridState.trucks[tIdx].x - px, gridState.trucks[tIdx].y - py) < 120) {
-        addSparks(gridState.trucks[tIdx].x, gridState.trucks[tIdx].y, "#fde047", 12);
-        gridState.trucks.splice(tIdx, 1);
-        gridState.streetKills += 1;
-        awardRewards(220, 10);
       }
     }
   }
 
-  function toggleHoverFlight(forceState) {
-    engineAudio.unlock();
-    const now = Date.now();
-    if (typeof forceState !== "boolean" && now - gridState.lastHoverToggleAt < 240) return gridState.hoverActive;
-    gridState.lastHoverToggleAt = now;
-
-    const c = findPrimaryCanvas();
-    const px = gridState.smoothCarX !== null ? gridState.smoothCarX : ((c && c.width) || 380) * 0.5;
-    const py = ((c && c.height) || 520) * 0.80;
-
-    const nextHover = typeof forceState === "boolean" ? forceState : !gridState.hoverActive;
-    if (nextHover && gridState.hoverEnergy < 15) {
-      addPopup(px, py - 24, "HOVER THRUSTERS RECHARGING...", "#94a3b8");
-      return false;
-    }
-
-    const wasHovering = gridState.hoverActive;
-    gridState.hoverActive = nextHover;
-    engineAudio.playHoverShift(nextHover);
-
-    if (nextHover) {
-      addSparks(px - 22, py, "#38bdf8", 10);
-      addSparks(px + 22, py, "#fde047", 10);
-      addPopup(px, py - 32, "🛸 DETROIT SKY-GRID HOVER ON!", "#38bdf8");
-      announceRadio("Marcus Prime: 'Hover repulsors hot—skimming above the 313 grid!'", true);
-    } else if (wasHovering) {
-      triggerHoverSlam(px, py, now);
-    }
-    return gridState.hoverActive;
+  // --- GEOMETRY HELPERS ---
+  function getRoadBounds() {
+    const margin = Math.max(16, width * 0.06);
+    const left = margin;
+    const right = width - margin;
+    const roadW = right - left;
+    const laneW = roadW / CONFIG.lanes;
+    return { left, right, roadW, laneW };
   }
 
-  function steerLane(delta) {
-    engineAudio.unlock();
-    const now = Date.now();
-    if (now - gridState.lastSteerAt < 90) return;
-    gridState.lastSteerAt = now;
-
-    const maxLane = getLaneCount() - 1;
-    gridState.currentLane = Math.max(0, Math.min(maxLane, gridState.currentLane + delta));
-    const c = findPrimaryCanvas();
-    const py = ((c && c.height) || 520) * 0.80;
-    const goalX = getLaneX(c, gridState.currentLane, py);
-    if (gridState.smoothCarX === null) gridState.smoothCarX = goalX;
-    syncPlayerCoordinates(goalX, gridState.currentLane);
+  function getLaneCenterX(laneIdx) {
+    const { left, laneW } = getRoadBounds();
+    const clamped = Math.max(0, Math.min(CONFIG.lanes - 1, laneIdx));
+    return left + laneW * (clamped + 0.5);
   }
 
-  function triggerTurboSurge(durationMs) {
-    engineAudio.unlock();
-    const now = Date.now();
-    const dur = durationMs || 3200;
-    gridState.turboUntil = Math.max(gridState.turboUntil, now + dur);
-    gridState.wingBikesUntil = Math.max(gridState.wingBikesUntil, now + dur);
-    const rigSpec = RIG_OPTIONS.find(function (r) { return r.id === gridState.preferredRig; }) || RIG_OPTIONS[0];
-    gridState.speedMph = Math.max(gridState.speedMph, rigSpec.turboMph);
-    const c = findPrimaryCanvas();
-    const px = gridState.smoothCarX !== null ? gridState.smoothCarX : ((c && c.width) || 380) * 0.5;
-    const py = ((c && c.height) || 520) * 0.80;
-    triggerMicroShake(220, 3.0, now);
-    addSparks(px - 14, py + 34, "#38bdf8", 12);
-    addSparks(px + 14, py + 34, "#fde047", 12);
-    addPopup(px, py - 34, "🔥 300 MPH TURBO + WING-BIKES!", "#fde047");
+  function rectsOverlap(a, b) {
+    return (
+      Math.abs(a.x - b.x) * 2 < (a.w + b.w) &&
+      Math.abs(a.y - b.y) * 2 < (a.h + b.h)
+    );
   }
 
-  function addSparks(x, y, color, count) {
-    for (let i = 0; i < (count || 8); i++) {
+  function addParticles(x, y, color, count, speed = 160) {
+    for (let i = 0; i < count; i++) {
       const ang = Math.random() * Math.PI * 2;
-      const spd = 1.6 + Math.random() * 4.5;
-      gridState.sparks.push({
-        x: x,
-        y: y,
+      const spd = (0.3 + Math.random() * 0.7) * speed;
+      state.particles.push({
+        x, y,
         vx: Math.cos(ang) * spd,
         vy: Math.sin(ang) * spd,
-        life: 1,
-        color: color || "#fde047"
+        life: 0.35 + Math.random() * 0.35,
+        maxLife: 0.7,
+        size: 2 + Math.random() * 3.5,
+        color
       });
     }
   }
 
-  function addPopup(x, y, text, color) {
-    gridState.popups.push({
-      x: x,
-      y: y,
-      vy: -1.15,
-      text: text,
-      color: color || "#fde047",
-      alpha: 1
+  // --- VEHICLE SPECS & SWAPPING ---
+  function setVehicle(type) {
+    state.vehicleType = type;
+    if (type === 'CYCLE') {
+      state.player.w = 26;
+      state.player.h = 58;
+    } else if (type === 'RIG') {
+      state.player.w = 54;
+      state.player.h = 92;
+    } else {
+      state.player.w = 42;
+      state.player.h = 74;
+    }
+    const modeBtn = document.getElementById('btn-mode');
+    if (modeBtn) modeBtn.textContent = `⇄ ${type}`;
+  }
+
+  function cycleVehicle() {
+    if (state.phase === 'RESCUE_FLIGHT') return;
+    const order = ['CAR', 'CYCLE', 'RIG'];
+    const next = order[(order.indexOf(state.vehicleType) + 1) % order.length];
+    setVehicle(next);
+    addParticles(state.player.x, state.player.y, '#38bdf8', 14, 140);
+  }
+
+  // --- POWERS & ASSISTS ---
+  function fireVolt() {
+    const p = state.player;
+    const isRig = state.vehicleType === 'RIG' && state.phase !== 'RESCUE_FLIGHT';
+    const spread = isRig ? [-14, 0, 14] : state.phase === 'RESCUE_FLIGHT' ? [-18, 18] : [0];
+    spread.forEach(ox => {
+      state.projectiles.push({
+        from: 'PLAYER',
+        x: p.x + ox,
+        y: p.y - p.h * 0.5,
+        vx: ox * 1.4,
+        vy: -740,
+        w: 7,
+        h: 22,
+        dmg: isRig ? 30 : 24,
+        color: '#38bdf8'
+      });
+    });
+    // Hologram cycles also fire with Marcus!
+    state.holograms.forEach(h => {
+      state.projectiles.push({
+        from: 'PLAYER',
+        x: h.x,
+        y: h.y - 28,
+        vx: 0,
+        vy: -720,
+        w: 5,
+        h: 18,
+        dmg: 14,
+        color: '#a855f7'
+      });
     });
   }
 
-  function getWalletPoints() {
-    try {
-      const raw = localStorage.getItem("rhodes_legacy_wallet");
-      if (raw) {
-        const w = JSON.parse(raw);
-        return Number(w.hubPoints || w.legacyScore || 0);
-      }
-    } catch (_) {}
-    return 0;
+  function triggerShock() {
+    if (state.player.shockTimer > 0) return;
+    state.player.shockTimer = 3.2;
+    state.player.shockCharge = 0;
+    addParticles(state.player.x, state.player.y, '#38bdf8', 22, 200);
   }
 
-  function canUseSemi() {
-    return gridState.unlockedSemi || getWalletPoints() >= GRID_CONFIG.semiUnlockScore;
+  function triggerHover() {
+    if (state.player.hoverTimer > 0) return;
+    state.player.hoverTimer = 3.0;
+    addParticles(state.player.x, state.player.y, '#22d3ee', 16, 150);
   }
 
-  function setStartingRig(rigId, announce) {
-    const valid = rigId === "cycle" || rigId === "semi" || rigId === "car" ? rigId : "car";
-    if (valid === "semi" && !canUseSemi()) {
-      addPopup(190, 140, "SEMI LOCKED (2,500 PTS)", "#f87171");
-      return false;
-    }
-    gridState.preferredRig = valid;
-
-    const c = findPrimaryCanvas();
-    const px = gridState.smoothCarX !== null ? gridState.smoothCarX : ((c && c.width) || 380) * 0.5;
-    const py = ((c && c.height) || 520) * 0.80;
-    const opt = RIG_OPTIONS.find(function (r) { return r.id === valid; }) || RIG_OPTIONS[0];
-    addPopup(px, py - 30, "RIDE: " + opt.label.toUpperCase(), "#38bdf8");
-    if (announce) {
-      announceRadio("Marcus Prime: 'Transitioned to " + opt.label + "—Detroit grid locked!'", true);
-    }
-    return true;
+  function callZokito() {
+    if (state.phase === 'RESCUE_FLIGHT') return;
+    state.zokito.active = true;
+    state.zokito.mode = 'ASSIST';
+    state.zokito.timer = 9.0;
+    state.zokito.x = state.player.x;
+    state.zokito.y = height + 60;
+    addParticles(state.player.x, state.player.y, '#c084fc', 18, 180);
   }
 
-  function cycleRig() {
-    const order = ["car", "cycle"];
-    if (canUseSemi()) {
-      gridState.unlockedSemi = true;
-      order.push("semi");
-    }
-    const idx = order.indexOf(gridState.preferredRig);
-    setStartingRig(order[(idx + 1) % order.length], true);
-  }
-
-  function awardRewards(pts, ore) {
-    const aura = getActiveAuraSpec();
-    const p = Math.round(Number(pts || 0) * aura.mult);
-    const o = Number(ore || 0);
-    gridState.auraEnergy = Math.min(100, gridState.auraEnergy + Math.max(4, Math.round(p * 0.03)));
-    try {
-      if (window.RFLBridge && typeof window.RFLBridge.syncWallet === "function") {
-        window.RFLBridge.syncWallet(p, o, p);
-      } else if (typeof window.addLegacyPoints === "function") {
-        window.addLegacyPoints(p);
-      }
-    } catch (_) {}
-
-    const totalPts = getWalletPoints() + p;
-    if (!gridState.unlockedSemi && totalPts >= GRID_CONFIG.semiUnlockScore) {
-      gridState.unlockedSemi = true;
-      announceRadio("Wakan: 'Yo cousin, your marrow points unlocked the Heavy Semi Rig on '313!'");
+  function triggerRecon() {
+    state.cycleWingman.active = true;
+    state.cycleWingman.mode = state.round >= 2 ? 'FIGHT' : 'SCOUT';
+    state.cycleWingman.timer = 10.0;
+    state.cycleWingman.x = getLaneCenterX((state.player.lane + 1) % CONFIG.lanes);
+    state.cycleWingman.y = height + 40;
+    if (state.radioCooldown <= 0) {
+      queueBanter(BANTER.recon);
+      state.radioCooldown = 14;
     }
   }
 
-  function announceRadio(msg, force) {
-    if (!msg) return;
-    const now = Date.now();
-    if (!force && now - gridState.lastRadioAt < 5000) return;
-    gridState.lastRadioAt = now;
-    gridState.latestRadioText = msg;
-    const ticker = document.getElementById("rfl-313-radio-pill");
-    if (ticker) ticker.textContent = msg;
-  }
-
-  function triggerCommandSequence(now) {
-    const ts = now || Date.now();
-    if (ts - gridState.lastRadioAt < 13000) return;
-
-    const sequences = [
-      [
-        "MOTHER LUETTA: 'Hold the Woodward corridor, Marcus—the bloodline anchors this city!'",
-        "MARCUS PRIME: 'This is Marcus Prime on the 313 Grid—aura locked and ready, Mother!'",
-        "WAKAN (TRENCH): 'Hey cousin, how are you doing? Watch the eastern ramp—Syndicate incoming!'"
-      ],
-      [
-        "MOTHER LUETTA: 'Channel the Marrow surge through your shield when they box you in!'",
-        "MARCUS PRIME: 'Copy Mother Luetta—Kinetic Dome charged on the 313!'",
-        "WAKAN (TRENCH): 'Checking in on you, cousin—I got your flank from the trench!'"
-      ],
-      [
-        "MOTHER LUETTA: 'Do not yield an inch of Detroit soil to the Ouroboros Syndicate!'",
-        "MARCUS PRIME: 'Detroit versus everybody—pushing 300 MPH down the grid!'",
-        "WAKAN (TRENCH): 'That's how we roll, cousin—light 'em up with that Helix beam!'"
-      ]
+  function spawnHologramSquad() {
+    state.holograms = [
+      { offset: -54, x: state.player.x - 54, y: state.player.y + 8, timer: 11.0 },
+      { offset: 54, x: state.player.x + 54, y: state.player.y + 8, timer: 11.0 }
     ];
-
-    const seq = sequences[Math.floor(Math.random() * sequences.length)];
-    announceRadio(seq[0], true);
-    setTimeout(function () {
-      if (isDetroitContextActive()) announceRadio(seq[1], true);
-    }, 2600);
-    setTimeout(function () {
-      if (isDetroitContextActive()) announceRadio(seq[2], true);
-    }, 5200);
+    addParticles(state.player.x, state.player.y, '#c084fc', 24, 190);
   }
 
-  function triggerZokitoTractorRescue() {
-    engineAudio.unlock();
-    const now = Date.now();
-    if (now - gridState.lastRescueAt < 7000) return;
-    gridState.lastRescueAt = now;
+  // --- ZOKITO TRACTOR-BEAM RESCUE & NANOBOT REBUILD ---
+  function startRescueSequence() {
+    if (state.phase === 'RESCUE_FLIGHT') return;
+    state.phase = 'RESCUE_FLIGHT';
+    state.rebuildTimer = CONFIG.rebuildDuration;
+    state.shake = 18;
 
-    const c = findPrimaryCanvas();
-    const w = (c && c.width) || 380;
-    const h = (c && c.height) || 520;
-    const py = h * 0.80;
-    const oldX = gridState.smoothCarX !== null ? gridState.smoothCarX : w * 0.5;
-    const maxLane = getLaneCount() - 1;
-    const safeLane = gridState.currentLane < maxLane ? gridState.currentLane + 1 : Math.max(0, gridState.currentLane - 1);
-    const safeX = getLaneX(c, safeLane, py);
-
-    gridState.currentLane = safeLane;
-    gridState.smoothCarX = safeX;
-    syncPlayerCoordinates(safeX, safeLane);
-    activateKineticDome(4800);
-    gridState.wingBikesUntil = Math.max(gridState.wingBikesUntil, now + 4500);
-
-    gridState.rescueBeam = {
-      fromX: Math.min(w - 30, safeX + 54),
-      fromY: py - 74,
-      toX: safeX,
-      toY: py,
-      blastX: oldX,
-      blastY: py - 20,
-      life: 1.0
-    };
-
-    engineAudio.playBoom(1.1);
-    triggerMicroShake(320, 4.8, now);
-    addSparks(oldX, py - 20, "#38bdf8", 20);
-    addSparks(oldX, py - 20, "#fde047", 16);
-    addPopup(oldX, py - 34, "ZOKITO RESCUE + HOLOGRAM ESCORT!", "#38bdf8");
-    announceRadio("Wakan: 'Zokito pulled you clear and deployed hologram cycles!'", true);
-
-    for (let d = gridState.cars.length - 1; d >= 0; d--) {
-      if (Math.hypot(gridState.cars[d].x - oldX, gridState.cars[d].y - py) < 140) {
-        addSparks(gridState.cars[d].x, gridState.cars[d].y, "#fde047", 10);
-        gridState.cars.splice(d, 1);
-        gridState.streetKills += 1;
-        awardRewards(140, 6);
-      }
-    }
-    for (let u = gridState.syndicateUnits.length - 1; u >= 0; u--) {
-      if (Math.hypot(gridState.syndicateUnits[u].x - oldX, gridState.syndicateUnits[u].y - py) < 150) {
-        addSparks(gridState.syndicateUnits[u].x, gridState.syndicateUnits[u].y, "#fb923c", 14);
-        gridState.syndicateUnits.splice(u, 1);
-        gridState.streetKills += 1;
-        awardRewards(220, 10);
-      }
-    }
-  }
-
-  function activateKineticDome(durationMs) {
-    const now = Date.now();
-    gridState.domeUntil = Math.max(gridState.domeUntil, now + (durationMs || 5400));
-    gridState.domeCharge = 0;
-    if (window.RFLBridge && typeof window.RFLBridge.triggerShield === "function") {
-      window.RFLBridge.triggerShield(durationMs || 5400);
-    }
-    const c = findPrimaryCanvas();
-    const px = gridState.smoothCarX !== null ? gridState.smoothCarX : ((c && c.width) || 380) * 0.5;
-    const py = ((c && c.height) || 520) * 0.80;
-    addSparks(px, py, "#38bdf8", 12);
-    addPopup(px, py - 28, "🛡 ELECTRIC KINETIC DOME!", "#7dd3fc");
-  }
-
-  function fireElectricCounterBeam(fromX, fromY, targetX, targetY) {
-    engineAudio.playElectricBeam();
-    triggerMicroShake(260, 4.2, Date.now());
-    gridState.electricBeams.push({
-      x1: fromX,
-      y1: fromY - 26,
-      x2: targetX,
-      y2: targetY,
-      life: 0.42
+    // Damaged car floats back & unleashes sacrificial EMP clearing current wave
+    addParticles(state.player.x, state.player.y, '#f59e0b', 45, 280);
+    addParticles(state.player.x, state.player.y, '#38bdf8', 35, 320);
+    state.enemies.forEach(e => {
+      state.score += 150;
+      addParticles(e.x, e.y, '#ef4444', 18, 200);
     });
-    addSparks(targetX, targetY, "#38bdf8", 18);
-    addSparks(targetX, targetY, "#fde047", 14);
-    addPopup(fromX, fromY - 40, "⚡ ELECTRIC BEAM COUNTER!", "#38bdf8");
+    state.enemies = [];
+    state.projectiles = state.projectiles.filter(pr => pr.from === 'PLAYER');
+
+    // Zokito Star Interceptor locks tractor beam
+    state.zokito.active = true;
+    state.zokito.mode = 'RESCUE';
+    state.zokito.x = state.player.x;
+    state.zokito.y = state.player.y - 24;
+    state.player.invuln = 2.0;
+
+    queueBanter(BANTER.rescue);
+    state.radioCooldown = 12;
   }
 
-  function fireHelixOverchargeLaser(ox, oy, w, h, campaignsActive) {
-    gridState.auraEnergy = 0;
-    engineAudio.playElectricBeam();
-    triggerMicroShake(280, 4.6, Date.now());
-    gridState.helixLasers.push({ x: ox, yStart: oy - 34, life: 0.36 });
-    addPopup(ox, oy - 42, "⚡ DETROIT HELIX ARC-LASER!", "#fde047");
-
-    for (let d = gridState.cars.length - 1; d >= 0; d--) {
-      if (Math.abs(gridState.cars[d].x - ox) < 38) {
-        addSparks(gridState.cars[d].x, gridState.cars[d].y, "#00f5d4", 12);
-        gridState.cars.splice(d, 1);
-        gridState.streetKills += 1;
-        if (!campaignsActive) awardRewards(150, 7);
-      }
-    }
-    for (let k = gridState.trucks.length - 1; k >= 0; k--) {
-      if (Math.abs(gridState.trucks[k].x - ox) < 42) {
-        addSparks(gridState.trucks[k].x, gridState.trucks[k].y, "#fde047", 14);
-        gridState.trucks.splice(k, 1);
-        gridState.streetKills += 1;
-        if (!campaignsActive) awardRewards(260, 13);
-      }
-    }
-    for (let u = gridState.syndicateUnits.length - 1; u >= 0; u--) {
-      if (Math.abs(gridState.syndicateUnits[u].x - ox) < 46) {
-        addSparks(gridState.syndicateUnits[u].x, gridState.syndicateUnits[u].y, "#38bdf8", 16);
-        const unit = gridState.syndicateUnits[u];
-        gridState.syndicateUnits.splice(u, 1);
-        gridState.streetKills += 1;
-        if (!campaignsActive) awardRewards(unit.pts, unit.ore);
-      }
-    }
-    if (gridState.tankActive && gridState.tank && Math.abs(gridState.tank.x - ox) < 58) {
-      gridState.tank.hp -= 5;
-      addSparks(gridState.tank.x, gridState.tank.y, "#4ade80", 18);
-      if (gridState.tank.hp <= 0) {
-        gridState.tankActive = false;
-        gridState.tank = null;
-        gridState.tankDefeated = true;
-        addPopup(w * 0.5, 90, "💥 TANK MELTED BY HELIX LASER +500!", "#4ade80");
-        if (!campaignsActive) awardRewards(500, 22);
-      }
-    }
-    if (gridState.bossActive && gridState.boss && Math.abs(gridState.boss.x - ox) < 66) {
-      gridState.boss.hp -= 5;
-      addSparks(gridState.boss.x, gridState.boss.y, "#fde047", 20);
-      if (gridState.boss.hp <= 0) {
-        gridState.bossActive = false;
-        gridState.boss = null;
-        gridState.tankDefeated = false;
-        gridState.streetKills = 0;
-        addPopup(w * 0.5, 90, "🏆 IRONCLAD VAPORIZED BY HELIX LASER +750!", "#fde047");
-        if (!campaignsActive) awardRewards(750, 35);
-      }
-    }
+  function completeRebuildSequence() {
+    state.phase = 'PLAYING';
+    state.hull = state.maxHull;
+    state.player.invuln = 2.5;
+    state.player.shockTimer = 2.0;
+    state.zokito.active = false;
+    state.zokito.mode = 'ASSIST';
+    addParticles(state.player.x, state.player.y, '#fbbf24', 36, 240);
+    queueBanter(BANTER.restored);
   }
 
-  function fireVolley(now) {
-    engineAudio.unlock();
-    const ts = now || Date.now();
-    if (ts - gridState.lastFireAt < 165) return;
-    gridState.lastFireAt = ts;
+  // --- ENEMY SPAWNER (ROUND 1 -> ROUND 4+ ESCALATION) ---
+  function spawnWaveEntity() {
+    const lane = Math.floor(Math.random() * CONFIG.lanes);
+    const x = getLaneCenterX(lane);
+    const r = state.round;
 
-    const c = findPrimaryCanvas();
-    const w = (c && c.width) || 380;
-    const h = (c && c.height) || 520;
-    const ox = gridState.smoothCarX !== null ? gridState.smoothCarX : w * 0.5;
-    const oy = h * 0.80 - gridState.hoverAltitude * 0.65;
-    const campaignsActive = Boolean(window.RFLCampaigns && window.RFLCampaigns.state && window.RFLCampaigns.state.enabled);
-
-    // 100% Aura Overcharge unleashes the piercing Helix Arc-Laser
-    if (gridState.auraEnergy >= 100) {
-      fireHelixOverchargeLaser(ox, oy, w, h, campaignsActive);
+    // Spawn Hologram or Aura pickup periodically
+    if (Math.random() < 0.22) {
+      const isHolo = Math.random() < 0.45;
+      state.pickups.push({
+        type: isHolo ? 'HOLOGRAM' : 'AURA',
+        x,
+        y: -30,
+        r: 14,
+        vy: 210
+      });
       return;
     }
 
-    const aura = getActiveAuraSpec();
-    const isTurbo = ts < gridState.turboUntil;
-    const enemyCount = gridState.cars.length + gridState.trucks.length + gridState.syndicateUnits.length + gridState.helicopters.length;
-    const crowdSpread = enemyCount >= 3 || aura.tier >= 5;
-
-    engineAudio.playShot(isTurbo || gridState.hoverActive || crowdSpread);
-    const dmg = (gridState.preferredRig === "semi" ? 2 : 1) + (aura.tier >= 4 ? 1 : 0);
-    const shotColor = gridState.hoverActive ? "#00f5d4" : aura.rim;
-
-    if (crowdSpread) {
-      // Tactical 3-Way Spread Volley when multiple enemies crowd the lanes ahead
-      gridState.projectiles.push({ x: ox, y: oy - 30, vx: 0, vy: -10.2, dmg: dmg, color: "#fde047" });
-      gridState.projectiles.push({ x: ox - 12, y: oy - 26, vx: -2.4, vy: -9.8, dmg: dmg, color: shotColor });
-      gridState.projectiles.push({ x: ox + 12, y: oy - 26, vx: 2.4, vy: -9.8, dmg: dmg, color: shotColor });
-    } else if (aura.tier >= 3 || gridState.hoverActive) {
-      // Twin Volt Bolts at Tier 3+ or Hover Mode
-      gridState.projectiles.push({ x: ox - 13, y: oy - 28, vx: 0, vy: -10.0, dmg: dmg, color: shotColor });
-      gridState.projectiles.push({ x: ox + 13, y: oy - 28, vx: 0, vy: -10.0, dmg: dmg, color: "#fde047" });
-    } else {
-      gridState.projectiles.push({ x: ox, y: oy - 30, vx: 0, vy: -9.8, dmg: dmg, color: shotColor });
-    }
-
-    // Tier 4+ or Hover Mode launches a homing seeker dart toward gunships/fast bikes
-    if ((aura.tier >= 4 || gridState.hoverActive) && (gridState.helicopters.length > 0 || gridState.syndicateUnits.length > 0)) {
-      const target = gridState.helicopters[0] || gridState.syndicateUnits[0];
-      if (target) {
-        gridState.projectiles.push({
-          x: ox,
-          y: oy - 32,
-          vx: 0,
-          vy: -8.6,
-          dmg: 2,
-          color: "#c084fc",
-          homing: true
-        });
-      }
-    }
-  }
-
-  function collectOrb(orbKey) {
-    const spec = ORB_SPECS[orbKey] || ORB_SPECS.yellow;
-    gridState.kineticCharge = Math.min(100, gridState.kineticCharge + spec.charge);
-    gridState.auraEnergy = Math.min(100, gridState.auraEnergy + spec.charge);
-    gridState.hoverEnergy = Math.min(100, gridState.hoverEnergy + 18);
-    if (orbKey === "gold") {
-      triggerTurboSurge(2800);
-    }
-    if (orbKey === "larimarViolet") {
-      activateKineticDome(5400);
-    }
-    awardRewards(spec.pts, spec.ore);
-  }
-
-  function spawnSyndicateHeavyUnit(canvas) {
-    const count = getLaneCount();
-    const laneIdx = Math.floor(Math.random() * count);
     const roll = Math.random();
-    if (gridState.lap >= 8 && roll < 0.42) {
-      gridState.syndicateUnits.push({
-        kind: "semi_blockade",
-        sheetRow: 0,
-        sheetCol: Math.random() < 0.5 ? 0 : 1,
-        laneIdx: laneIdx,
-        x: getLaneX(canvas, laneIdx, 28),
-        y: -45,
-        vy: 1.55,
-        hp: 4,
-        w: GRID_CONFIG.semiBlockadeW,
-        h: GRID_CONFIG.semiBlockadeH,
-        pts: 320,
-        ore: 16
-      });
-    } else if (roll < 0.72) {
-      gridState.syndicateUnits.push({
-        kind: "outrider_cycle",
-        sheetRow: 1,
-        sheetCol: Math.random() < 0.5 ? 0 : 1,
-        laneIdx: laneIdx,
-        x: getLaneX(canvas, laneIdx, 24),
-        y: -25,
-        vy: 3.1,
-        hp: 1,
-        w: GRID_CONFIG.outriderW,
-        h: GRID_CONFIG.outriderH,
-        pts: 150,
-        ore: 7
-      });
-    } else {
-      gridState.syndicateUnits.push({
-        kind: "emp_van",
-        sheetRow: 2,
-        sheetCol: Math.random() < 0.5 ? 0 : 1,
-        laneIdx: laneIdx,
-        x: getLaneX(canvas, laneIdx, 26),
-        y: -32,
-        vy: 2.0,
-        hp: 3,
-        dropCd: 1.4,
-        w: GRID_CONFIG.empVanW,
-        h: GRID_CONFIG.empVanH,
-        pts: 240,
-        ore: 12
-      });
-    }
-  }
 
-  function spawnAttackHelicopter(canvas) {
-    const laneIdx = Math.floor(Math.random() * getLaneCount());
-    gridState.helicopters.push({
-      col: Math.floor(Math.random() * 3),
-      row: Math.random() < 0.5 ? 0 : 1,
-      x: getLaneX(canvas, laneIdx, 82),
-      y: -40,
-      targetY: 82 + Math.random() * 48,
-      swayPhase: Math.random() * Math.PI * 2,
-      hp: 5,
-      fireCd: 1.8,
-      life: 14.0
+    // Round 4+: Heavy Tanks & Ouroboros Apache Gunships enter
+    if (r >= 4 && roll < 0.24) {
+      state.enemies.push({
+        kind: 'GUNSHIP',
+        lane,
+        x,
+        y: -60,
+        w: 58,
+        h: 58,
+        hp: 95,
+        maxHp: 95,
+        vy: 95,
+        vx: 70,
+        fireCd: 1.6,
+        telegraph: 0
+      });
+      return;
+    }
+
+    if (r >= 4 && roll < 0.44) {
+      state.enemies.push({
+        kind: 'TANK',
+        lane,
+        x,
+        y: -80,
+        w: 56,
+        h: 88,
+        hp: 130,
+        maxHp: 130,
+        vy: 155,
+        vx: 0,
+        fireCd: 1.8,
+        telegraph: 0
+      });
+      return;
+    }
+
+    // Round 1+: Oncoming Front-Facing Trucks actively charging down at Marcus
+    if (roll < 0.56) {
+      const heavy = r >= 3 && Math.random() < 0.4;
+      state.enemies.push({
+        kind: heavy ? 'HEAVY_TRUCK' : 'TRUCK',
+        lane,
+        x,
+        y: -75,
+        w: heavy ? 50 : 44,
+        h: heavy ? 86 : 78,
+        hp: heavy ? 85 : 50,
+        maxHp: heavy ? 85 : 50,
+        vy: heavy ? 310 : 285, // Faster downward rush toward player
+        vx: 0,
+        fireCd: heavy ? 2.1 : 99,
+        telegraph: 1.2
+      });
+      return;
+    }
+
+    // Round 1+: Syndicate Pursuit Cars (come from behind/flanks and try to ram!)
+    const fromBehind = Math.random() < 0.65;
+    state.enemies.push({
+      kind: 'PURSUIT_CAR',
+      lane,
+      x,
+      y: fromBehind ? height + 50 : -55,
+      w: 38,
+      h: 68,
+      hp: 36,
+      maxHp: 36,
+      vy: fromBehind ? -210 : 220,
+      vx: 0,
+      ramTimer: 1.1 + Math.random() * 0.8,
+      fromBehind
     });
-    announceRadio("Wakan: 'Ouroboros gunship hovering ahead—watch its laser sight!'");
   }
 
-  function updateGridEntities(primaryCanvas, w, h, now) {
-    const freeway = isFreewayActive();
-    if (freeway !== gridState.lastFreewayState) {
-      gridState.lastFreewayState = freeway;
-      addPopup(
-        w * 0.5,
-        h * 0.34,
-        freeway ? "🛣 ENTERING I-75 / LODGE 5-LANE FREEWAY!" : "🏙 DOWNTOWN WOODWARD AVE (3 LANES)",
-        "#38bdf8"
-      );
-    }
+  // --- MAIN UPDATE LOOP ---
+  function update(dt) {
+    state.time += dt;
+    updateRadio(dt);
 
-    const isTurbo = now < gridState.turboUntil || gridState.turboHeld;
-    const isBraking = gridState.brakeHeld || (gridState.leftHeld && gridState.rightHeld);
-    const campaignsActive = Boolean(window.RFLCampaigns && window.RFLCampaigns.state && window.RFLCampaigns.state.enabled);
+    if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 38);
 
-    if (!gridState.lastMileTickAt) gridState.lastMileTickAt = now;
-    const dtSec = Math.min(0.1, Math.max(0.008, (now - gridState.lastMileTickAt) / 1000));
-    gridState.lastMileTickAt = now;
-
-    const targetAlt = gridState.hoverActive ? 24 : 0;
-    gridState.hoverAltitude += (targetAlt - gridState.hoverAltitude) * Math.min(1, dtSec * 9.5);
-    if (gridState.hoverActive) {
-      gridState.hoverEnergy = Math.max(0, gridState.hoverEnergy - 8.5 * dtSec);
-      if (gridState.hoverEnergy <= 0) {
-        toggleHoverFlight(false);
+    // Phase 0: Golden Double-Helix Tree + Countdown Intro
+    if (state.phase === 'INTRO') {
+      state.introTimer -= dt;
+      state.player.x = getLaneCenterX(state.player.lane);
+      state.player.y = height * 0.76;
+      if (state.introTimer <= 0) {
+        state.phase = 'PLAYING';
+        queueBanter(BANTER.round1);
+        state.radioCooldown = 12;
       }
-    } else {
-      gridState.hoverEnergy = Math.min(100, gridState.hoverEnergy + 14 * dtSec);
+      return;
     }
 
-    const rigSpec = RIG_OPTIONS.find(function (r) { return r.id === gridState.preferredRig; }) || RIG_OPTIONS[0];
-    const cruiseMph = gridState.hoverActive ? 215 : (freeway ? 195 : 175);
-    let targetMph = cruiseMph;
-    if (isTurbo) targetMph = rigSpec.turboMph + (gridState.hoverActive ? 15 : 0);
-    else if (isBraking) targetMph = 30;
-    else if (gridState.gasHeld) targetMph = rigSpec.topMph + (gridState.hoverActive ? 12 : 0);
+    // Speed & Road Scroll
+    const speedMult = (state.player.gas ? 1.0 : 0.65) * (state.player.turbo ? CONFIG.turboMultiplier : 1.0);
+    const currentSpeed = CONFIG.baseSpeed * speedMult;
+    state.roadScroll = (state.roadScroll + currentSpeed * dt) % 80;
 
-    const accelRate = isBraking ? 270 : (isTurbo ? 300 : 165);
-    if (gridState.speedMph < targetMph) {
-      gridState.speedMph = Math.min(targetMph, gridState.speedMph + accelRate * dtSec);
-    } else {
-      gridState.speedMph = Math.max(targetMph, gridState.speedMph - accelRate * dtSec);
-    }
-
-    const speedRatio = Math.max(0.16, gridState.speedMph / 160);
-    engineAudio.updateRpm(gridState.speedMph, isTurbo, isBraking, true, gridState.preferredRig, gridState.hoverActive);
-
-    gridState.miles += dtSec * (gridState.speedMph / 60);
-    gridState.roadScrollPx = (gridState.roadScrollPx + 6.8 * speedRatio) % 256;
-    gridState.skylineScrollPx = (gridState.skylineScrollPx + 2.4 * speedRatio) % 320;
-    gridState.signScrollPx += 5.2 * speedRatio;
-    if (gridState.signScrollPx > h + 90) {
-      gridState.signScrollPx = -40;
-      gridState.signIdx = (gridState.signIdx + 1) % DETROIT_SIGNS.length;
-    }
-
-    const targetCurveStrength = gridState.miles < 1.1 ? 0 : Math.min(1, (gridState.miles - 1.1) / 1.2);
-    gridState.curveStrength += (targetCurveStrength - gridState.curveStrength) * Math.min(1, dtSec * 1.4);
-    gridState.curvePhase += dtSec * 0.85 * speedRatio * gridState.curveStrength;
-    if (!gridState.curveAnnounced && gridState.curveStrength > 0.35) {
-      gridState.curveAnnounced = true;
-      addPopup(w * 0.5, h * 0.45, "↪ WOODWARD S-CURVE AHEAD!", "#fde047");
-    }
-
-    const nextWeatherIdx = (gridState.bossActive || gridState.lap >= 10) ? 2 : (gridState.lap >= 5 ? 1 : 0);
-    if (nextWeatherIdx !== gridState.weatherIdx) {
-      gridState.weatherIdx = nextWeatherIdx;
-      addPopup(w * 0.5, h * 0.30, "WEATHER SHIFT: " + WEATHER_STAGES[nextWeatherIdx].label, "#7dd3fc");
-    }
-
-    triggerCommandSequence(now);
-    launchCycleReconScout(false);
-
-    // Update forward '313 Cycle Recon Scout
-    if (gridState.scoutCycle) {
-      const sc = gridState.scoutCycle;
-      sc.y += sc.vy;
-      sc.x = getLaneX(primaryCanvas, sc.laneIdx, sc.y);
-      sc.pingPhase += dtSec * 8;
-      for (let eIdx = gridState.empZones.length - 1; eIdx >= 0; eIdx--) {
-        if (Math.hypot(gridState.empZones[eIdx].x - sc.x, gridState.empZones[eIdx].y - sc.y) < 42) {
-          addSparks(gridState.empZones[eIdx].x, gridState.empZones[eIdx].y, "#00f5d4", 8);
-          gridState.empZones.splice(eIdx, 1);
-        }
+    // Lap & Round Progression
+    state.lapProgress += currentSpeed * dt;
+    if (state.lapProgress >= CONFIG.lapDistance) {
+      state.lapProgress -= CONFIG.lapDistance;
+      state.lap = Math.min(CONFIG.totalLaps, state.lap + 1);
+      const prevRound = state.round;
+      state.round = state.lap; // Round scales smoothly with laps
+      if (state.round === 2 && prevRound < 2) {
+        queueBanter(BANTER.round2);
+        triggerRecon();
+      } else if (state.round === 4 && prevRound < 4) {
+        queueBanter(BANTER.round4);
+        callZokito();
       }
-      if (sc.y < -50) gridState.scoutCycle = null;
     }
 
-    if (gridState.rescueBeam) {
-      gridState.rescueBeam.life -= dtSec * 1.4;
-      if (gridState.rescueBeam.life <= 0) gridState.rescueBeam = null;
+    // Ambient Wakan / Marcus chatter when quiet
+    state.ambientTimer -= dt;
+    if (state.ambientTimer <= 0 && state.radioCooldown <= 0 && !state.activeRadio && state.radioQueue.length === 0) {
+      const pick = BANTER.ambient[Math.floor(Math.random() * BANTER.ambient.length)];
+      queueBanter(pick);
+      state.radioCooldown = 16;
+      state.ambientTimer = 22;
     }
 
-    for (let bIdx = gridState.electricBeams.length - 1; bIdx >= 0; bIdx--) {
-      gridState.electricBeams[bIdx].life -= dtSec;
-      if (gridState.electricBeams[bIdx].life <= 0) gridState.electricBeams.splice(bIdx, 1);
-    }
-    for (let lIdx = gridState.helixLasers.length - 1; lIdx >= 0; lIdx--) {
-      gridState.helixLasers[lIdx].life -= dtSec;
-      if (gridState.helixLasers[lIdx].life <= 0) gridState.helixLasers.splice(lIdx, 1);
-    }
-
-    if (now - gridState.lastOrbSpawnAt > GRID_CONFIG.orbSpawnMs && gridState.orbs.length < 4) {
-      gridState.lastOrbSpawnAt = now;
-      const keys = Object.keys(ORB_SPECS);
-      const picked = keys[Math.floor(Math.random() * keys.length)];
-      const laneIdx = Math.floor(Math.random() * getLaneCount());
-      gridState.orbs.push({
-        key: picked,
-        laneIdx: laneIdx,
-        x: getLaneX(primaryCanvas, laneIdx, 18),
-        y: 18,
-        vy: 3.6 * speedRatio,
-        r: 9
-      });
+    // Rescue Rebuild Countdown
+    if (state.phase === 'RESCUE_FLIGHT') {
+      state.rebuildTimer -= dt;
+      if (state.rebuildTimer <= 0) {
+        completeRebuildSequence();
+      }
     }
 
-    // Smart AI Escalation: Twin-Cannon Tank & Ironclad only appear after clearing light waves
-    if (!gridState.tankActive && !gridState.tankDefeated && gridState.streetKills >= GRID_CONFIG.streetKillsForTank && gridState.lap >= 3) {
-      gridState.tankActive = true;
-      gridState.tank = {
-        x: w * 0.5,
-        y: 92,
-        hp: 14,
-        maxHp: 14,
-        fireCd: 2.0,
-        phase: 0
-      };
-      announceRadio("Wakan: 'Ouroboros Twin-Cannon Tank blocking the avenue—take it down first!'", true);
-      addPopup(w * 0.5, 58, "⚠ TWIN-CANNON TANK ROADBLOCK!", "#4ade80");
-    }
+    // Player Movement & Timers
+    const p = state.player;
+    if (p.hoverTimer > 0) p.hoverTimer -= dt;
+    if (p.shockTimer > 0) p.shockTimer -= dt;
+    if (p.invuln > 0) p.invuln -= dt;
 
-    if (gridState.tankDefeated && !gridState.bossActive && (!gridState.boss || gridState.boss.hp > 0)) {
-      gridState.bossActive = true;
-      gridState.boss = {
-        x: w * 0.5,
-        y: 96,
-        hp: 22,
-        maxHp: 22,
-        missileCd: 2.3,
-        laserCd: 3.8,
-        laserTelegraph: 0,
-        laserActive: 0,
-        laserLaneX: w * 0.5,
-        laserHitDone: false,
-        phase: 0
-      };
-      announceRadio("Wakan: 'TANK DOWN—IRONCLAD hitting the road! Watch his arm cannons!'", true);
-      addPopup(w * 0.5, 62, "⚠ TANK CLEARED — IRONCLAD ON ROAD!", "#f59e0b");
-    }
+    const targetX = getLaneCenterX(p.lane);
+    p.x += (targetX - p.x) * Math.min(1, dt * 14);
+    const targetY = height * 0.76 + (p.turbo ? -26 : 0);
+    p.y += (targetY - p.y) * Math.min(1, dt * 8);
 
-    // Phase-paced enemy traffic: Laps 1-3 Jeeps & Scout Cars -> Lap 4+ EMP/Outriders -> Lap 8+ 18-Wheelers & Gunships
-    const totalTraffic = gridState.cars.length + gridState.trucks.length + gridState.syndicateUnits.length;
-    const spawnInterval = Math.max(680, GRID_CONFIG.hazardSpawnMs / Math.max(0.75, speedRatio * 0.85));
-    if (now - gridState.lastHazardSpawnAt > spawnInterval && totalTraffic < (freeway ? 6 : 5)) {
-      gridState.lastHazardSpawnAt = now;
-      const laneIdx = Math.floor(Math.random() * getLaneCount());
-      const roll = Math.random();
-      if (gridState.lap <= 3) {
-        if (roll < 0.55) {
-          gridState.trucks.push({
-            laneIdx: laneIdx,
-            x: getLaneX(primaryCanvas, laneIdx, 22),
-            y: -24,
-            vy: 2.25 * speedRatio,
-            facing: "front",
-            hp: 2
-          });
-        } else {
-          gridState.cars.push({
-            laneIdx: laneIdx,
-            x: getLaneX(primaryCanvas, laneIdx, 22),
-            y: -24,
-            vy: 2.75 * speedRatio,
-            facing: "front"
-          });
-        }
-      } else if (roll < 0.34) {
-        gridState.cars.push({
-          laneIdx: laneIdx,
-          x: getLaneX(primaryCanvas, laneIdx, 22),
-          y: -24,
-          vy: 2.65 * speedRatio,
-          facing: "front"
-        });
-      } else if (roll < 0.62) {
-        gridState.trucks.push({
-          laneIdx: laneIdx,
-          x: getLaneX(primaryCanvas, laneIdx, 22),
-          y: -24,
-          vy: 2.15 * speedRatio,
-          facing: "front",
-          hp: 2
-        });
+    // Hologram Flanking Cycles
+    state.holograms = state.holograms.filter(h => {
+      h.timer -= dt;
+      h.x = p.x + h.offset;
+      h.y = p.y + 8;
+      return h.timer > 0;
+    });
+
+    // Autonomous 313 Cycle Scout & Combat Wingman
+    const cw = state.cycleWingman;
+    if (cw.active) {
+      cw.timer -= dt;
+      if (cw.mode === 'SCOUT') {
+        cw.y -= 480 * dt;
+        if (cw.y < -60) cw.active = false;
       } else {
-        spawnSyndicateHeavyUnit(primaryCanvas);
-      }
-    }
-
-    const heliInterval = gridState.hoverActive ? Math.round(GRID_CONFIG.heliSpawnMs * 0.72) : GRID_CONFIG.heliSpawnMs;
-    if (gridState.lap >= 4 && now - gridState.lastHeliSpawnAt > heliInterval && gridState.helicopters.length < (gridState.hoverActive ? 2 : 1) && !gridState.bossActive) {
-      gridState.lastHeliSpawnAt = now;
-      spawnAttackHelicopter(primaryCanvas);
-    }
-
-    const px = gridState.smoothCarX !== null ? gridState.smoothCarX : w * 0.5;
-    const py = h * 0.80;
-    const isHoveringHigh = gridState.hoverAltitude > 10;
-    const wingBikesActive = now < gridState.wingBikesUntil;
-
-    for (let i = gridState.orbs.length - 1; i >= 0; i--) {
-      const orb = gridState.orbs[i];
-      orb.y += orb.vy;
-      orb.x = getLaneX(primaryCanvas, orb.laneIdx, orb.y);
-      if (orb.y > h + 30) {
-        gridState.orbs.splice(i, 1);
-        continue;
-      }
-      const grabDist = wingBikesActive ? orb.r + 74 : orb.r + 32;
-      if (Math.hypot(orb.x - px, orb.y - py) <= grabDist) {
-        const spec = ORB_SPECS[orb.key] || ORB_SPECS.yellow;
-        if (!campaignsActive) collectOrb(orb.key);
-        addSparks(orb.x, orb.y, spec.fill, 8);
-        addPopup(orb.x, orb.y - 14, "+" + spec.pts + " " + spec.label.toUpperCase(), spec.fill);
-        gridState.orbs.splice(i, 1);
-      }
-    }
-
-    for (let cIdx = gridState.cars.length - 1; cIdx >= 0; cIdx--) {
-      const car = gridState.cars[cIdx];
-      car.y += car.vy;
-      car.x = getLaneX(primaryCanvas, car.laneIdx, car.y);
-      const wingHit = wingBikesActive && Math.abs(car.y - (py - 18)) < 36 && Math.abs(car.x - px) < 88;
-      if ((!isHoveringHigh && Math.hypot(car.x - px, car.y - py) < 38 && (now < gridState.domeUntil || isTurbo)) || wingHit) {
-        addSparks(car.x, car.y, "#38bdf8", 12);
-        addPopup(car.x, car.y - 14, wingHit ? "WING-BIKE SWEEP +120" : (isTurbo ? "300 MPH SMASH +120" : "DOME REPEL +100"), "#7dd3fc");
-        gridState.cars.splice(cIdx, 1);
-        gridState.streetKills += 1;
-        if (!campaignsActive) awardRewards(120, 5);
-        continue;
-      }
-      if (car.y > h + 55) gridState.cars.splice(cIdx, 1);
-    }
-
-    for (let tIdx = gridState.trucks.length - 1; tIdx >= 0; tIdx--) {
-      const trk = gridState.trucks[tIdx];
-      trk.y += trk.vy;
-      trk.x = getLaneX(primaryCanvas, trk.laneIdx, trk.y);
-      if (!isHoveringHigh && Math.hypot(trk.x - px, trk.y - py) < 40 && now < gridState.domeUntil) {
-        addSparks(trk.x, trk.y, "#38bdf8", 14);
-        addPopup(trk.x, trk.y - 16, "DOME COUNTER +160", "#7dd3fc");
-        gridState.trucks.splice(tIdx, 1);
-        gridState.streetKills += 1;
-        if (!campaignsActive) awardRewards(160, 8);
-        continue;
-      }
-      if (trk.y > h + 65) gridState.trucks.splice(tIdx, 1);
-    }
-
-    for (let uIdx = gridState.syndicateUnits.length - 1; uIdx >= 0; uIdx--) {
-      const u = gridState.syndicateUnits[uIdx];
-      u.y += u.vy * speedRatio;
-      u.x = getLaneX(primaryCanvas, u.laneIdx, u.y);
-
-      if (u.kind === "emp_van") {
-        u.dropCd -= dtSec;
-        if (u.dropCd <= 0 && u.y > 40 && u.y < h * 0.55) {
-          u.dropCd = 2.6;
-          gridState.empZones.push({
-            laneIdx: u.laneIdx,
-            x: u.x,
-            y: u.y + 34,
-            vy: 1.8 * speedRatio,
-            r: 22
+        // Combat wingman weaves lanes and fires bursts
+        const targetLane = (p.lane + 2) % CONFIG.lanes;
+        cw.x += (getLaneCenterX(targetLane) - cw.x) * Math.min(1, dt * 6);
+        cw.y += (height * 0.62 - cw.y) * Math.min(1, dt * 5);
+        cw.fireCd -= dt;
+        if (cw.fireCd <= 0) {
+          cw.fireCd = 0.55;
+          state.projectiles.push({
+            from: 'PLAYER', x: cw.x, y: cw.y - 26, vx: 0, vy: -700, w: 5, h: 16, dmg: 16, color: '#38bdf8'
           });
+        }
+        if (cw.timer <= 0) cw.active = false;
+      }
+    }
+
+    // Zokito Star Interceptor (Assist Passes or Rescue Carrier)
+    const z = state.zokito;
+    if (z.active) {
+      if (z.mode === 'RESCUE') {
+        z.x = p.x;
+        z.y = p.y;
+      } else {
+        z.timer -= dt;
+        z.x = width * 0.5 + Math.sin(state.time * 2.4) * (width * 0.34);
+        z.y += (height * 0.28 - z.y) * Math.min(1, dt * 4);
+        z.fireCd -= dt;
+        if (z.fireCd <= 0 && state.enemies.length > 0) {
+          z.fireCd = 0.45;
+          const target = state.enemies[0];
+          const ang = Math.atan2(target.y - z.y, target.x - z.x);
+          state.projectiles.push({
+            from: 'PLAYER', x: z.x, y: z.y + 18,
+            vx: Math.cos(ang) * 520, vy: Math.sin(ang) * 520,
+            w: 7, h: 16, dmg: 26, color: '#c084fc'
+          });
+        }
+        if (z.timer <= 0) z.active = false;
+      }
+    }
+
+    // Spawn Enemies
+    state.spawnTimer -= dt;
+    if (state.spawnTimer <= 0) {
+      spawnWaveEntity();
+      state.spawnTimer = Math.max(0.65, 1.65 - state.round * 0.14);
+    }
+
+    // Update Pickups
+    state.pickups = state.pickups.filter(pk => {
+      pk.y += pk.vy * dt;
+      if (Math.hypot(pk.x - p.x, pk.y - p.y) < pk.r + p.w * 0.55) {
+        if (pk.type === 'HOLOGRAM') {
+          spawnHologramSquad();
+          state.score += 250;
+        } else {
+          state.aura = Math.min(100, state.aura + 15);
+          state.hull = Math.min(state.maxHull, state.hull + 10);
+          state.score += 100;
+          addParticles(pk.x, pk.y, '#fbbf24', 12, 130);
+        }
+        return false;
+      }
+      return pk.y < height + 40;
+    });
+
+    // Update Enemies & Solid Collisions
+    state.enemies = state.enemies.filter(e => {
+      if (e.telegraph > 0) e.telegraph -= dt;
+
+      if (e.kind === 'PURSUIT_CAR') {
+        // Pulls alongside player then lunges sideways to ram!
+        if (e.fromBehind && e.y > p.y + 10) {
+          e.y += e.vy * dt;
+        } else {
+          e.fromBehind = false;
+          e.y += (p.y - 12 - e.y) * Math.min(1, dt * 2.2) + 65 * dt;
+          e.ramTimer -= dt;
+          if (e.ramTimer <= 0) {
+            e.x += (p.x - e.x) * Math.min(1, dt * 5.5);
+          }
+        }
+      } else if (e.kind === 'GUNSHIP') {
+        e.y = Math.min(height * 0.22, e.y + e.vy * dt);
+        e.x += e.vx * dt;
+        const { left, right } = getRoadBounds();
+        if (e.x < left + 35 || e.x > right - 35) e.vx *= -1;
+        e.fireCd -= dt;
+        if (e.fireCd <= 0) {
+          e.fireCd = 2.1;
+          const ang = Math.atan2(p.y - e.y, p.x - e.x);
+          state.projectiles.push({
+            from: 'ENEMY', x: e.x, y: e.y + 24,
+            vx: Math.cos(ang) * 320, vy: Math.sin(ang) * 320,
+            w: 8, h: 14, dmg: 16, color: '#ef4444'
+          });
+        }
+      } else {
+        // Oncoming Trucks & Tanks charging downward
+        e.y += e.vy * dt;
+        if (e.kind === 'TANK' || e.kind === 'HEAVY_TRUCK') {
+          e.fireCd -= dt;
+          if (e.fireCd <= 0 && e.y > 40 && e.y < p.y - 80) {
+            e.fireCd = 2.2;
+            state.projectiles.push({
+              from: 'ENEMY', x: e.x, y: e.y + e.h * 0.5,
+              vx: 0, vy: 430, w: 8, h: 16, dmg: 18, color: '#f97316'
+            });
+          }
         }
       }
 
-      const hitRadius = u.kind === "semi_blockade" ? 48 : 36;
-      if (!isHoveringHigh && Math.hypot(u.x - px, u.y - py) < hitRadius && (now < gridState.domeUntil || gridState.preferredRig === "semi")) {
-        engineAudio.playBoom(1.0);
-        triggerMicroShake(220, 3.6, now);
-        addSparks(u.x, u.y, "#fde047", 16);
-        addPopup(u.x, u.y - 18, "BLOCKADE SHATTERED +" + u.pts, "#fde047");
-        gridState.syndicateUnits.splice(uIdx, 1);
-        gridState.streetKills += 1;
-        if (!campaignsActive) awardRewards(u.pts, u.ore);
-        continue;
-      }
-
-      if (u.y > h + 90) gridState.syndicateUnits.splice(uIdx, 1);
-    }
-
-    for (let eIdx = gridState.empZones.length - 1; eIdx >= 0; eIdx--) {
-      const ez = gridState.empZones[eIdx];
-      ez.y += ez.vy;
-      ez.x = getLaneX(primaryCanvas, ez.laneIdx, ez.y);
-      if (!isHoveringHigh && Math.hypot(ez.x - px, ez.y - py) < ez.r + 18) {
-        if (now >= gridState.domeUntil) {
-          gridState.speedMph = Math.max(40, gridState.speedMph - 80);
-          addPopup(px, py - 24, "⚡ EMP SLOWDOWN!", "#c084fc");
+      // Hologram Cycle Ramming Clears Enemies
+      for (const h of state.holograms) {
+        if (Math.abs(h.x - e.x) < 34 && Math.abs(h.y - e.y) < 46 && e.kind !== 'GUNSHIP') {
+          e.hp -= 60;
+          addParticles(e.x, e.y, '#c084fc', 16, 180);
         }
-        gridState.empZones.splice(eIdx, 1);
-        continue;
-      }
-      if (ez.y > h + 40) gridState.empZones.splice(eIdx, 1);
-    }
-
-    for (let hIdx = gridState.helicopters.length - 1; hIdx >= 0; hIdx--) {
-      const hl = gridState.helicopters[hIdx];
-      hl.life -= dtSec;
-      hl.swayPhase += dtSec * 2.1;
-      hl.y += (hl.targetY - hl.y) * Math.min(1, dtSec * 3.5);
-      hl.x = w * 0.5 + Math.sin(hl.swayPhase + hIdx) * (w * 0.34);
-
-      hl.fireCd -= dtSec;
-      if (hl.fireCd <= 0 && hl.life > 1.5) {
-        hl.fireCd = 2.1;
-        const ang = Math.atan2(py - hl.y, px - hl.x);
-        engineAudio.playMissileLaunch();
-        gridState.enemyShots.push({
-          x: hl.x,
-          y: hl.y + 24,
-          vx: Math.cos(ang) * 4.2,
-          vy: Math.sin(ang) * 4.2,
-          color: "#fb7185",
-          source: "heli",
-          srcX: hl.x,
-          srcY: hl.y
-        });
       }
 
-      if (hl.life <= 0) gridState.helicopters.splice(hIdx, 1);
-    }
+      // SOLID VEHICLE COLLISION WITH PLAYER
+      const isAirborne = state.phase === 'RESCUE_FLIGHT' || (p.hoverTimer > 0 && e.kind === 'PURSUIT_CAR');
+      if (!isAirborne && e.kind !== 'GUNSHIP' && rectsOverlap(p, e)) {
+        if (p.shockTimer > 0) {
+          // SHOCK KINETIC DOME ABSORBS & BLASTS ENEMY AWAY!
+          e.hp -= 90;
+          e.y -= 110;
+          e.x += (e.x >= p.x ? 65 : -65);
+          state.shake = 10;
+          state.aura = Math.min(100, state.aura + 12);
+          addParticles(e.x, e.y, '#38bdf8', 26, 260);
+          if (state.radioCooldown <= 0) {
+            queueBanter(BANTER.shockCounter);
+            state.radioCooldown = 14;
+          }
+        } else if (state.vehicleType === 'RIG' && e.kind === 'PURSUIT_CAR') {
+          // Semi Rig plows straight through small Syndicate cars
+          e.hp = 0;
+          state.shake = 7;
+          state.score += 150;
+          addParticles(e.x, e.y, '#f59e0b', 20, 210);
+        } else if (p.invuln <= 0) {
+          // Real physical collision: hull drop, screen shake, knockback!
+          const dmg = e.kind === 'TANK' ? 32 : e.kind.includes('TRUCK') ? 24 : 16;
+          state.hull = Math.max(0, state.hull - dmg);
+          p.invuln = 0.85;
+          state.shake = 14;
+          // Push enemy & shift player
+          e.y -= 55;
+          p.lane = Math.max(0, Math.min(CONFIG.lanes - 1, p.lane + (p.x < e.x ? -1 : 1)));
+          addParticles((p.x + e.x) * 0.5, (p.y + e.y) * 0.5, '#ef4444', 22, 220);
 
-    if (gridState.tankActive && gridState.tank && !gridState.tankDefeated) {
-      const tk = gridState.tank;
-      tk.phase += dtSec * 1.3;
-      tk.x = w * 0.5 + Math.sin(tk.phase) * (w * 0.24);
-      tk.fireCd -= dtSec;
-      if (tk.fireCd <= 0) {
-        tk.fireCd = 2.1;
-        const ang = Math.atan2(py - (tk.y + 34), px - tk.x);
-        engineAudio.playMissileLaunch();
-        [-0.14, 0.14].forEach(function (off) {
-          gridState.enemyShots.push({
-            x: tk.x + off * 90,
-            y: tk.y + 34,
-            vx: Math.cos(ang + off) * 4.1,
-            vy: Math.sin(ang + off) * 4.1,
-            color: "#4ade80",
-            isMissile: true,
-            source: "tank",
-            srcX: tk.x,
-            srcY: tk.y
-          });
-        });
-      }
-    }
-
-    if (gridState.bossActive && gridState.boss) {
-      const b = gridState.boss;
-      b.phase += dtSec * 1.65;
-      b.x = w * 0.5 + Math.sin(b.phase) * (w * 0.28);
-
-      b.missileCd -= dtSec;
-      if (b.missileCd <= 0) {
-        b.missileCd = 2.4;
-        engineAudio.playMissileLaunch();
-        const baseAng = Math.atan2(py - (b.y + 24), px - b.x);
-        const offsets = [-0.26, -0.09, 0.09, 0.26];
-        offsets.forEach(function (off, idx) {
-          const armX = idx < 2 ? b.x - 42 : b.x + 42;
-          const ang = baseAng + off;
-          gridState.enemyShots.push({
-            x: armX,
-            y: b.y + 20,
-            vx: Math.cos(ang) * 4.5,
-            vy: Math.sin(ang) * 4.5,
-            color: "#ef4444",
-            isMissile: true,
-            source: "boss",
-            srcX: b.x,
-            srcY: b.y
-          });
-        });
-      }
-
-      if (b.laserTelegraph > 0) {
-        b.laserTelegraph -= dtSec;
-        if (b.laserTelegraph <= 0) {
-          b.laserActive = 0.35;
-          b.laserHitDone = false;
+          if (state.hull <= 0) {
+            startRescueSequence();
+          }
         }
-      } else if (b.laserActive > 0) {
-        b.laserActive -= dtSec;
-        if (!b.laserHitDone && Math.abs(px - b.laserLaneX) < 34) {
-          b.laserHitDone = true;
-          if (now < gridState.domeUntil) {
-            fireElectricCounterBeam(px, py, b.x, b.y);
-            b.hp -= 4;
-            if (b.hp <= 0) {
-              engineAudio.playBoom(1.2);
-              triggerMicroShake(340, 5.2, now);
-              addSparks(b.x, b.y, "#fde047", 28);
-              addPopup(b.x, b.y - 22, "🏆 IRONCLAD VAPORIZED +750!", "#fde047");
-              gridState.bossActive = false;
-              gridState.boss = null;
-              gridState.tankDefeated = false;
-              gridState.streetKills = 0;
-              if (!campaignsActive) awardRewards(750, 35);
-            }
-          } else {
-            engineAudio.playBoom(1.0);
-            triggerMicroShake(280, 4.5, now);
-            addSparks(px, py, "#ef4444", 16);
-            addPopup(px, py - 24, "⚠ IRONCLAD TWIN LASER HIT!", "#fb7185");
+      }
+
+      if (e.hp <= 0) {
+        state.score += e.kind === 'TANK' || e.kind === 'GUNSHIP' ? 400 : 175;
+        state.aura = Math.min(100, state.aura + 8);
+        addParticles(e.x, e.y, '#f97316', 24, 220);
+        return false;
+      }
+      return e.y < height + 120 && e.y > -160;
+    });
+
+    // Update Projectiles
+    state.projectiles = state.projectiles.filter(pr => {
+      pr.x += pr.vx * dt;
+      pr.y += pr.vy * dt;
+
+      if (pr.from === 'PLAYER') {
+        for (const e of state.enemies) {
+          if (rectsOverlap(pr, e)) {
+            e.hp -= pr.dmg;
+            addParticles(pr.x, pr.y, pr.color, 8, 120);
+            return false;
           }
         }
       } else {
-        b.laserCd -= dtSec;
-        if (b.laserCd <= 0) {
-          b.laserCd = 4.2;
-          b.laserLaneX = px;
-          b.laserTelegraph = 0.95;
-        }
-      }
-    }
-
-    for (let sIdx = gridState.enemyShots.length - 1; sIdx >= 0; sIdx--) {
-      const es = gridState.enemyShots[sIdx];
-      es.x += es.vx;
-      es.y += es.vy;
-      const distToCar = Math.hypot(es.x - px, es.y - py);
-
-      if (distToCar < 34) {
-        if (now < gridState.domeUntil) {
-          gridState.domeCharge = Math.min(6, gridState.domeCharge + 1);
-          gridState.domeRippleUntil = now + 260;
-          engineAudio.playDomeAbsorbImpact(gridState.domeCharge);
-          triggerMicroShake(180, 3.4, now);
-          addSparks(es.x, es.y, "#38bdf8", 12);
-          addPopup(px, py - 32, "💥 DOME ABSORB (" + gridState.domeCharge + "/3)", "#7dd3fc");
-
-          if (gridState.domeCharge >= 3) {
-            gridState.domeCharge = 0;
-            const targetX = gridState.boss ? gridState.boss.x : (gridState.tank ? gridState.tank.x : (es.srcX || px));
-            const targetY = gridState.boss ? gridState.boss.y : (gridState.tank ? gridState.tank.y : (es.srcY || 60));
-            fireElectricCounterBeam(px, py, targetX, targetY);
-            if (gridState.tankActive && gridState.tank) {
-              gridState.tank.hp -= 3;
-              if (gridState.tank.hp <= 0) {
-                engineAudio.playBoom(1.1);
-                gridState.tankActive = false;
-                gridState.tank = null;
-                gridState.tankDefeated = true;
-                addPopup(targetX, targetY - 18, "💥 TANK WRECKED +500!", "#4ade80");
-                if (!campaignsActive) awardRewards(500, 22);
-              }
-            } else if (gridState.boss) {
-              gridState.boss.hp -= 3;
-              if (gridState.boss.hp <= 0) {
-                engineAudio.playBoom(1.2);
-                triggerMicroShake(340, 5.2, now);
-                addSparks(gridState.boss.x, gridState.boss.y, "#fde047", 28);
-                addPopup(gridState.boss.x, gridState.boss.y - 22, "🏆 IRONCLAD DESTROYED +750!", "#fde047");
-                gridState.bossActive = false;
-                gridState.boss = null;
-                gridState.tankDefeated = false;
-                gridState.streetKills = 0;
-                if (!campaignsActive) awardRewards(750, 35);
-              }
-            }
+        if (rectsOverlap(pr, p)) {
+          if (p.shockTimer > 0) {
+            state.aura = Math.min(100, state.aura + 8);
+            addParticles(pr.x, pr.y, '#38bdf8', 10, 140);
+          } else if (p.invuln <= 0) {
+            state.hull = Math.max(0, state.hull - pr.dmg);
+            p.invuln = 0.5;
+            state.shake = 9;
+            addParticles(pr.x, pr.y, '#ef4444', 12, 160);
+            if (state.hull <= 0) startRescueSequence();
           }
-        } else {
-          engineAudio.playBoom(0.95);
-          triggerMicroShake(240, 4.2, now);
-          addSparks(px, py, "#fb7185", 14);
-          addPopup(px, py - 24, "💥 MISSILE IMPACT!", "#fb7185");
-        }
-        gridState.enemyShots.splice(sIdx, 1);
-        continue;
-      }
-
-      if (!es.nearMissDone && Math.abs(es.y - py) < 16 && distToCar >= 34 && distToCar < 62) {
-        es.nearMissDone = true;
-        engineAudio.playBoom(0.55);
-        triggerMicroShake(140, 2.2, now);
-        addSparks(es.x, es.y, "#fb923c", 9);
-      }
-
-      if (es.y > h + 30 || es.x < -30 || es.x > w + 30) {
-        gridState.enemyShots.splice(sIdx, 1);
-      }
-    }
-
-    for (let pIdx = gridState.projectiles.length - 1; pIdx >= 0; pIdx--) {
-      const pr = gridState.projectiles[pIdx];
-      if (pr.homing) {
-        const tgt = gridState.helicopters[0] || gridState.syndicateUnits[0] || gridState.tank || gridState.boss;
-        if (tgt) {
-          const dx = tgt.x - pr.x;
-          pr.vx += Math.max(-0.55, Math.min(0.55, dx * 0.02));
+          return false;
         }
       }
-      pr.x += pr.vx;
-      pr.y += pr.vy;
-      if (pr.y < -25 || pr.y > h + 25) {
-        gridState.projectiles.splice(pIdx, 1);
-        continue;
-      }
-
-      let hit = false;
-
-      for (let hIdx = gridState.helicopters.length - 1; hIdx >= 0; hIdx--) {
-        const hl = gridState.helicopters[hIdx];
-        if (Math.hypot(hl.x - pr.x, hl.y - pr.y) < 38) {
-          hl.hp -= pr.dmg || 1;
-          addSparks(pr.x, pr.y, "#fbbf24", 8);
-          if (hl.hp <= 0) {
-            engineAudio.playBoom(1.0);
-            triggerMicroShake(240, 3.8, now);
-            addSparks(hl.x, hl.y, "#fde047", 20);
-            addPopup(hl.x, hl.y - 16, "🚁 SYNDICATE GUNSHIP DOWN +400!", "#fde047");
-            gridState.helicopters.splice(hIdx, 1);
-            gridState.streetKills += 2;
-            if (!campaignsActive) awardRewards(400, 18);
-          }
-          hit = true;
-          break;
-        }
-      }
-
-      if (!hit && gridState.tankActive && gridState.tank) {
-        const tk = gridState.tank;
-        if (Math.hypot(tk.x - pr.x, tk.y - pr.y) < 54) {
-          tk.hp -= pr.dmg || 1;
-          addSparks(pr.x, pr.y, "#4ade80", 8);
-          if (tk.hp <= 0) {
-            engineAudio.playBoom(1.1);
-            triggerMicroShake(300, 4.6, now);
-            addSparks(tk.x, tk.y, "#4ade80", 24);
-            addPopup(tk.x, tk.y - 20, "💥 TWIN-CANNON TANK DESTROYED +500!", "#4ade80");
-            gridState.tankActive = false;
-            gridState.tank = null;
-            gridState.tankDefeated = true;
-            if (!campaignsActive) awardRewards(500, 22);
-          }
-          hit = true;
-        }
-      }
-
-      if (!hit && gridState.bossActive && gridState.boss) {
-        const b = gridState.boss;
-        if (Math.hypot(b.x - pr.x, b.y - pr.y) < 62) {
-          b.hp -= pr.dmg || 1;
-          addSparks(pr.x, pr.y, "#fb923c", 8);
-          if (b.hp <= 0) {
-            engineAudio.playBoom(1.2);
-            triggerMicroShake(340, 5.2, now);
-            addSparks(b.x, b.y, "#fde047", 28);
-            addPopup(b.x, b.y - 22, "🏆 IRONCLAD SIEGE TANK DESTROYED +750!", "#fde047");
-            gridState.bossActive = false;
-            gridState.boss = null;
-            gridState.tankDefeated = false;
-            gridState.streetKills = 0;
-            if (!campaignsActive) awardRewards(750, 35);
-          }
-          hit = true;
-        }
-      }
-
-      if (!hit) {
-        for (let uIdx = gridState.syndicateUnits.length - 1; uIdx >= 0; uIdx--) {
-          const u = gridState.syndicateUnits[uIdx];
-          if (Math.abs(u.x - pr.x) < u.w * 0.45 && Math.abs(u.y - pr.y) < u.h * 0.45) {
-            u.hp -= pr.dmg || 1;
-            addSparks(pr.x, pr.y, "#38bdf8", 8);
-            if (u.hp <= 0) {
-              engineAudio.playBoom(0.9);
-              addSparks(u.x, u.y, "#fde047", 14);
-              addPopup(u.x, u.y - 14, "+" + u.pts + " UNIT DESTROYED", "#fde047");
-              gridState.syndicateUnits.splice(uIdx, 1);
-              gridState.streetKills += 1;
-              if (!campaignsActive) awardRewards(u.pts, u.ore);
-            }
-            hit = true;
-            break;
-          }
-        }
-      }
-
-      if (!hit) {
-        for (let d = gridState.cars.length - 1; d >= 0; d--) {
-          if (Math.hypot(gridState.cars[d].x - pr.x, gridState.cars[d].y - pr.y) < 34) {
-            addSparks(gridState.cars[d].x, gridState.cars[d].y, "#38bdf8", 10);
-            gridState.cars.splice(d, 1);
-            gridState.streetKills += 1;
-            if (!campaignsActive) awardRewards(130, 6);
-            addPopup(pr.x, pr.y - 12, "OUROBOROS CAR DOWN +130", "#7dd3fc");
-            hit = true;
-            break;
-          }
-        }
-      }
-
-      if (!hit) {
-        for (let k = gridState.trucks.length - 1; k >= 0; k--) {
-          const mt = gridState.trucks[k];
-          if (Math.hypot(mt.x - pr.x, mt.y - pr.y) < 40) {
-            mt.hp -= pr.dmg || 1;
-            addSparks(pr.x, pr.y, "#fbbf24", 10);
-            if (mt.hp <= 0) {
-              gridState.streetKills += 1;
-              if (!campaignsActive) awardRewards(240, 12);
-              addPopup(mt.x, mt.y - 14, "SYNDICATE JEEP BLASTED +240", "#fde047");
-              gridState.trucks.splice(k, 1);
-            }
-            hit = true;
-            break;
-          }
-        }
-      }
-
-      if (hit) gridState.projectiles.splice(pIdx, 1);
-    }
-  }
-
-  function drawDetroitSkylineParallax(ctx, w, h, hoverBlend) {
-    const alpha = hoverBlend > 0.05 ? 0.34 * hoverBlend : 0.16;
-    ctx.save();
-    ctx.globalAlpha = alpha;
-    ctx.fillStyle = "#0ea5e9";
-    ctx.strokeStyle = "#38bdf8";
-    ctx.lineWidth = 1.2;
-
-    const renCenX = w * 0.5 - 32;
-    const towers = [
-      { dx: 0, tw: 10, th: 54 },
-      { dx: 12, tw: 11, th: 64 },
-      { dx: 25, tw: 14, th: 88 },
-      { dx: 41, tw: 11, th: 64 },
-      { dx: 54, tw: 10, th: 54 }
-    ];
-    towers.forEach(function (t) {
-      ctx.fillRect(renCenX + t.dx, 36, t.tw, t.th);
-      ctx.strokeRect(renCenX + t.dx, 36, t.tw, t.th);
+      return pr.y > -40 && pr.y < height + 40;
     });
-    ctx.restore();
+
+    // Update Particles
+    state.particles = state.particles.filter(pt => {
+      pt.x += pt.vx * dt;
+      pt.y += pt.vy * dt;
+      pt.life -= dt;
+      return pt.life > 0;
+    });
   }
 
-  function drawAmbassadorBridgeElements(ctx, w, h, roadHalfW) {
-    if (!isAmbassadorBridgeActive()) return;
+  // --- RENDERING ---
+  function drawDoubleHelixTree(cx, cy, scale) {
     ctx.save();
-    ctx.fillStyle = "rgba(14, 116, 144, 0.38)";
-    ctx.fillRect(0, 0, w, h);
+    ctx.translate(cx, cy);
+    ctx.scale(scale, scale);
 
-    ctx.strokeStyle = "rgba(251, 191, 36, 0.55)";
-    ctx.lineWidth = 2;
-    const span = 128;
-    const offY = (gridState.roadScrollPx % span);
-    for (let y = offY - span; y < h + span; y += span) {
-      const cx = w * 0.5 + getRoadCurveOffset(y, h);
-      [-1, 1].forEach(function (side) {
-        const edgeX = cx + side * roadHalfW;
-        ctx.beginPath();
-        ctx.moveTo(edgeX, y);
-        ctx.quadraticCurveTo(edgeX + side * 14, y + span * 0.5, edgeX, y + span);
-        ctx.stroke();
-      });
-    }
-    ctx.restore();
-  }
-
-  function drawOverheadHighwaySign(ctx, w, h, freeway) {
-    const sy = gridState.signScrollPx;
-    if (sy < 36 || sy > h - 30) return;
-    const signText = DETROIT_SIGNS[gridState.signIdx] || DETROIT_SIGNS[0];
-    ctx.save();
-    ctx.globalAlpha = 0.72;
-    ctx.strokeStyle = "#64748b";
-    ctx.lineWidth = 2;
+    // Outer Golden Aura Ring
+    const grad = ctx.createRadialGradient(0, 0, 10, 0, 0, 95);
+    grad.addColorStop(0, 'rgba(251, 191, 36, 0.35)');
+    grad.addColorStop(1, 'rgba(251, 191, 36, 0)');
+    ctx.fillStyle = grad;
     ctx.beginPath();
-    ctx.moveTo(14, sy);
-    ctx.lineTo(w - 14, sy);
-    ctx.stroke();
-
-    const boxW = Math.min(240, w - 60);
-    const boxX = (w - boxW) * 0.5;
-    ctx.fillStyle = freeway ? "#064e3b" : "#1e293b";
-    ctx.strokeStyle = freeway ? "#34d399" : "#fde047";
-    ctx.lineWidth = 1.5;
-    ctx.fillRect(boxX, sy - 10, boxW, 20);
-    ctx.strokeRect(boxX, sy - 10, boxW, 20);
-
-    ctx.font = "900 8.5px system-ui, sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillStyle = "#ffffff";
-    ctx.fillText(signText, w * 0.5, sy + 3);
-    ctx.restore();
-  }
-
-  function drawCurvedRoadway(ctx, primaryCanvas, w, h, freeway, laneCount) {
-    const steps = 16;
-    const roadHalfW = w * (freeway ? 0.48 : 0.46);
-    const weather = WEATHER_STAGES[gridState.weatherIdx] || WEATHER_STAGES[0];
-    const hoverBlend = Math.min(1, gridState.hoverAltitude / 24);
-
-    ctx.save();
-    const cityBg = ctx.createLinearGradient(0, 0, 0, h);
-    cityBg.addColorStop(0, hoverBlend > 0.35 ? "#061b3a" : weather.skyTop);
-    cityBg.addColorStop(1, hoverBlend > 0.35 ? "#030b1a" : weather.skyBot);
-    ctx.fillStyle = cityBg;
-    ctx.fillRect(0, 0, w, h);
-
-    drawAmbassadorBridgeElements(ctx, w, h, roadHalfW);
-    drawDetroitSkylineParallax(ctx, w, h, hoverBlend);
-
-    ctx.beginPath();
-    for (let s = 0; s <= steps; s++) {
-      const y = (s / steps) * h;
-      const cx = w * 0.5 + getRoadCurveOffset(y, h);
-      if (s === 0) ctx.moveTo(cx - roadHalfW, y);
-      else ctx.lineTo(cx - roadHalfW, y);
-    }
-    for (let s = steps; s >= 0; s--) {
-      const y = (s / steps) * h;
-      const cx = w * 0.5 + getRoadCurveOffset(y, h);
-      ctx.lineTo(cx + roadHalfW, y);
-    }
-    ctx.closePath();
-
-    const roadGrad = ctx.createLinearGradient(0, 0, 0, h);
-    if (hoverBlend > 0.4) {
-      roadGrad.addColorStop(0, "rgba(14, 58, 96, 0.72)");
-      roadGrad.addColorStop(0.5, "rgba(10, 34, 66, 0.82)");
-      roadGrad.addColorStop(1, "rgba(6, 20, 42, 0.90)");
-    } else {
-      roadGrad.addColorStop(0, weather.roadTop);
-      roadGrad.addColorStop(1, weather.roadBot);
-    }
-    ctx.fillStyle = roadGrad;
+    ctx.arc(0, 0, 95, 0, Math.PI * 2);
     ctx.fill();
 
-    if (!freeway && hoverBlend <= 0.35) {
-      ctx.save();
-      ctx.fillStyle = "rgba(226, 232, 240, 0.14)";
-      const cwStep = 256;
-      const cwY = (gridState.roadScrollPx % cwStep);
-      const cx = w * 0.5 + getRoadCurveOffset(cwY, h);
-      for (let bx = -roadHalfW + 18; bx < roadHalfW - 18; bx += 24) {
-        ctx.fillRect(cx + bx, cwY, 12, 22);
-      }
-      ctx.restore();
+    // Double-Helix Trunk
+    for (let i = -38; i <= 38; i += 3) {
+      const wave = Math.sin(i * 0.14 + state.time * 3) * 14;
+      ctx.fillStyle = '#fbbf24';
+      ctx.beginPath();
+      ctx.arc(wave, i, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath();
+      ctx.arc(-wave, i, 2.8, 0, Math.PI * 2);
+      ctx.fill();
     }
 
-    if (hoverBlend > 0.15) {
-      ctx.save();
-      ctx.strokeStyle = "rgba(56, 189, 248, " + (0.28 * hoverBlend) + ")";
-      ctx.lineWidth = 1.4;
-      for (let gy = (gridState.roadScrollPx % 42); gy < h; gy += 42) {
-        const cx = w * 0.5 + getRoadCurveOffset(gy, h);
-        ctx.beginPath();
-        ctx.moveTo(cx - roadHalfW, gy);
-        ctx.lineTo(cx + roadHalfW, gy);
-        ctx.stroke();
-      }
-      ctx.restore();
-    }
-
-    ctx.shadowColor = hoverBlend > 0.4 ? "#00f5d4" : (freeway ? "#38bdf8" : "#fde047");
-    ctx.shadowBlur = hoverBlend > 0.4 ? 14 : 10;
-    ctx.strokeStyle = hoverBlend > 0.4 ? "#00f5d4" : (freeway ? "#38bdf8" : "#fde047");
+    // Golden Crown Canopy
+    ctx.strokeStyle = '#fcd34d';
     ctx.lineWidth = 3;
-    [-1, 1].forEach(function (side) {
-      ctx.beginPath();
-      for (let s = 0; s <= steps; s++) {
-        const y = (s / steps) * h;
-        const cx = w * 0.5 + getRoadCurveOffset(y, h) + side * roadHalfW;
-        if (s === 0) ctx.moveTo(cx, y);
-        else ctx.lineTo(cx, y);
-      }
-      ctx.stroke();
-    });
-    ctx.shadowBlur = 0;
+    ctx.beginPath();
+    ctx.arc(0, -42, 42, Math.PI * 0.9, Math.PI * 2.1);
+    ctx.stroke();
 
-    ctx.strokeStyle = hoverBlend > 0.4 ? "rgba(56, 189, 248, 0.72)" : "rgba(254, 240, 138, 0.56)";
+    ctx.restore();
+  }
+
+  function drawRoad() {
+    const { left, right, roadW, laneW } = getRoadBounds();
+
+    // Shoulder / Detroit Grid Asphalt
+    ctx.fillStyle = '#091224';
+    ctx.fillRect(0, 0, width, height);
+
+    ctx.fillStyle = '#111d35';
+    ctx.fillRect(left, 0, roadW, height);
+
+    // Golden Edge Rails
+    ctx.strokeStyle = '#facc15';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(left, 0); ctx.lineTo(left, height);
+    ctx.moveTo(right, 0); ctx.lineTo(right, height);
+    ctx.stroke();
+
+    // Dashed Lane Dividers
+    ctx.strokeStyle = 'rgba(250, 204, 21, 0.45)';
     ctx.lineWidth = 2;
-    ctx.setLineDash([18, 16]);
-    ctx.lineDashOffset = -gridState.roadScrollPx;
-    for (let l = 0; l < laneCount - 1; l++) {
+    ctx.setLineDash([24, 26]);
+    ctx.lineDashOffset = -state.roadScroll;
+    for (let i = 1; i < CONFIG.lanes; i++) {
+      const lx = left + laneW * i;
       ctx.beginPath();
-      for (let s = 0; s <= steps; s++) {
-        const y = (s / steps) * h;
-        const divX = (getLaneX(primaryCanvas, l, y) + getLaneX(primaryCanvas, l + 1, y)) * 0.5;
-        if (s === 0) ctx.moveTo(divX, y);
-        else ctx.lineTo(divX, y);
-      }
+      ctx.moveTo(lx, 0);
+      ctx.lineTo(lx, height);
       ctx.stroke();
     }
     ctx.setLineDash([]);
-
-    drawOverheadHighwaySign(ctx, w, h, freeway);
-    ctx.restore();
   }
 
-  function drawWeatherOverlay(ctx, w, h) {
-    const weather = WEATHER_STAGES[gridState.weatherIdx] || WEATHER_STAGES[0];
-    if (weather.hazeAlpha > 0) {
-      ctx.save();
-      ctx.fillStyle = "rgba(251, 146, 60, " + weather.hazeAlpha + ")";
-      ctx.fillRect(0, 0, w, h);
-      ctx.restore();
-    }
-    if (weather.rainCount > 0) {
-      if (gridState.rainDrops.length < weather.rainCount) {
-        while (gridState.rainDrops.length < weather.rainCount) {
-          gridState.rainDrops.push({
-            x: Math.random() * w,
-            y: Math.random() * h,
-            len: 11 + Math.random() * 11,
-            spd: 12 + Math.random() * 6
-          });
-        }
-      }
-      ctx.save();
-      ctx.strokeStyle = "rgba(125, 211, 252, 0.48)";
-      ctx.lineWidth = 1.2;
-      for (let r = 0; r < gridState.rainDrops.length; r++) {
-        const drop = gridState.rainDrops[r];
-        drop.x -= 1.8;
-        drop.y += drop.spd;
-        if (drop.y > h) { drop.y = -12; drop.x = Math.random() * w; }
-        if (drop.x < 0) drop.x += w;
-        ctx.beginPath();
-        ctx.moveTo(drop.x, drop.y);
-        ctx.lineTo(drop.x - 2.2, drop.y + drop.len);
-        ctx.stroke();
-      }
-      ctx.restore();
-    }
-  }
+  function drawPlayerAndAllies() {
+    const p = state.player;
 
-  function drawSingleActivePlayerRig(ctx, px, py, auraSpec, isTurbo, isBraking) {
-    const alt = gridState.hoverAltitude;
-    const isHover = gridState.hoverActive || alt > 2;
-    const vibeMag = isTurbo ? 2.2 : (gridState.speedMph > 200 ? 1.1 : 0.35);
-    const vx = px + (Math.random() * 2 - 1) * vibeMag;
-    const vy = py - alt * 0.65 + (Math.random() * 2 - 1) * (vibeMag * 0.6);
-
-    if (alt > 1) {
+    // Hologram Flanking Cycles
+    state.holograms.forEach(h => {
       ctx.save();
-      ctx.fillStyle = "rgba(2, 6, 16, 0.62)";
-      ctx.beginPath();
-      ctx.ellipse(px + alt * 0.28, py + alt * 0.55 + 16, 30, 38, 0, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.globalAlpha = 0.72;
+      ctx.fillStyle = '#a855f7';
+      ctx.shadowColor = '#c084fc';
+      ctx.shadowBlur = 12;
+      ctx.fillRect(h.x - 10, h.y - 24, 20, 48);
+      ctx.restore();
+    });
+
+    // Autonomous 313 Cycle Wingman
+    if (state.cycleWingman.active) {
+      const cw = state.cycleWingman;
+      ctx.save();
+      ctx.fillStyle = '#38bdf8';
+      ctx.shadowColor = '#38bdf8';
+      ctx.shadowBlur = 10;
+      ctx.fillRect(cw.x - 11, cw.y - 26, 22, 52);
+      ctx.fillStyle = '#fbbf24';
+      ctx.fillRect(cw.x - 4, cw.y - 14, 8, 22);
       ctx.restore();
     }
 
-    // Tier 1-6 Marrow Aura Ring
+    // Player Vehicle (or Zokito Star Interceptor during Rescue Flight)
     ctx.save();
-    ctx.strokeStyle = isHover ? "#00f5d4" : (isTurbo ? "#fde047" : auraSpec.glow);
-    ctx.shadowColor = isHover ? "#00f5d4" : (isTurbo ? "#fde047" : auraSpec.glow);
-    ctx.shadowBlur = isHover || isTurbo ? 20 : 14;
-    ctx.lineWidth = auraSpec.tier >= 5 ? 3.2 : 2.6;
-    ctx.beginPath();
-    ctx.ellipse(vx, vy, isHover ? 40 : 35, isHover ? 52 : 47, 0, 0, Math.PI * 2);
-    ctx.stroke();
+    if (p.invuln > 0 && Math.floor(state.time * 16) % 2 === 0) {
+      ctx.globalAlpha = 0.55;
+    }
 
-    if (auraSpec.tier >= 4) {
-      ctx.strokeStyle = auraSpec.rim;
-      ctx.lineWidth = 1.4;
+    if (state.phase === 'RESCUE_FLIGHT') {
+      // Zokito's Star Interceptor carrying Marcus Prime
+      ctx.fillStyle = '#7e22ce';
+      ctx.strokeStyle = '#e879f9';
+      ctx.lineWidth = 2.5;
       ctx.beginPath();
-      ctx.ellipse(vx, vy, 41, 53, 0, 0, Math.PI * 2);
+      ctx.moveTo(p.x, p.y - 42);
+      ctx.lineTo(p.x + 38, p.y + 18);
+      ctx.lineTo(p.x + 14, p.y + 32);
+      ctx.lineTo(p.x - 14, p.y + 32);
+      ctx.lineTo(p.x - 38, p.y + 18);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else if (state.vehicleType === 'CAR' && heroImgLoaded) {
+      ctx.drawImage(heroImg, p.x - p.w * 0.65, p.y - p.h * 0.65, p.w * 1.3, p.h * 1.3);
+    } else {
+      // Crisp Stylized Chassis for 313 Car / Cycle / Semi Rig
+      ctx.fillStyle = state.vehicleType === 'RIG' ? '#1e293b' : '#0f172a';
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.roundRect(p.x - p.w * 0.5, p.y - p.h * 0.5, p.w, p.h, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      // Golden Helix Stripe
+      ctx.fillStyle = '#fbbf24';
+      ctx.fillRect(p.x - 4, p.y - p.h * 0.35, 8, p.h * 0.7);
+    }
+
+    // Twin Cyan Thrusters
+    ctx.fillStyle = p.turbo ? '#f59e0b' : '#38bdf8';
+    ctx.fillRect(p.x - p.w * 0.32, p.y + p.h * 0.48, 7, p.turbo ? 18 : 10);
+    ctx.fillRect(p.x + p.w * 0.32 - 7, p.y + p.h * 0.48, 7, p.turbo ? 18 : 10);
+
+    // Single Clean Kinetic Shield Dome (SHOCK)
+    if (p.shockTimer > 0) {
+      ctx.strokeStyle = '#38bdf8';
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.16)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, Math.max(p.w, p.h) * 0.68, 0, Math.PI * 2);
+      ctx.fill();
       ctx.stroke();
     }
+
+    // Hover Lift Ring
+    if (p.hoverTimer > 0) {
+      ctx.strokeStyle = '#22d3ee';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 4]);
+      ctx.beginPath();
+      ctx.ellipse(p.x, p.y + 6, p.w * 0.75, p.h * 0.6, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
     ctx.restore();
 
-    if (isHover) {
+    // Zokito Assist Craft (when on air support pass)
+    if (state.zokito.active && state.zokito.mode === 'ASSIST') {
+      const z = state.zokito;
       ctx.save();
-      ctx.fillStyle = "rgba(0, 245, 212, 0.72)";
-      ctx.shadowColor = "#00f5d4";
-      ctx.shadowBlur = 12;
-      [-26, 26].forEach(function (sx) {
-        [-18, 18].forEach(function (sy) {
-          ctx.beginPath();
-          ctx.ellipse(vx + sx, vy + sy, 5, 9, 0, 0, Math.PI * 2);
-          ctx.fill();
-        });
-      });
-      ctx.restore();
-    }
-
-    if (isBraking) {
-      ctx.save();
-      ctx.fillStyle = "#ef4444";
-      ctx.shadowColor = "#ef4444";
-      ctx.shadowBlur = 12;
-      ctx.fillRect(vx - 18, vy + 36, 12, 5);
-      ctx.fillRect(vx + 6, vy + 36, 12, 5);
-      ctx.restore();
-    } else if (gridState.gasHeld || isTurbo || isHover) {
-      ctx.save();
-      ctx.fillStyle = isHover ? "#00f5d4" : (isTurbo ? "#38bdf8" : "#f59e0b");
-      const flameLen = isTurbo ? 26 + Math.random() * 14 : 14 + Math.random() * 6;
-      ctx.beginPath();
-      ctx.moveTo(vx - 11, vy + 36);
-      ctx.lineTo(vx - 8, vy + 36 + flameLen);
-      ctx.lineTo(vx - 4, vy + 36);
-      ctx.moveTo(vx + 4, vy + 36);
-      ctx.lineTo(vx + 8, vy + 36 + flameLen);
-      ctx.lineTo(vx + 11, vy + 36);
-      ctx.fill();
-      ctx.restore();
-    }
-
-    if (isHover && isReady(gridState.sprites.helixHover)) {
-      drawVehicleWithFallback(ctx, gridState.sprites.helixHover, vx, vy, 78, 102, "car", false);
-      return;
-    }
-
-    const rig = gridState.preferredRig;
-    const tacSheet = gridState.sprites.tacticalVehicleSheet;
-    if (rig === "cycle" && isReady(gridState.sprites.cycleHelix)) {
-      drawVehicleWithFallback(ctx, gridState.sprites.cycleHelix, vx, vy, GRID_CONFIG.cycleSize, GRID_CONFIG.cycleSize, "car", false);
-      return;
-    }
-    if (rig === "semi" && isReady(tacSheet)) {
-      const cw = tacSheet.naturalWidth / 7;
-      const ch = tacSheet.naturalHeight / 3;
-      ctx.save();
-      ctx.imageSmoothingEnabled = true;
-      ctx.drawImage(tacSheet, 0, 2 * ch, cw, ch, vx - 40, vy - 50, 80, 100);
-      ctx.restore();
-      return;
-    }
-    const carSpr = isReady(gridState.sprites.helixCar) ? gridState.sprites.helixCar : gridState.sprites.helixSuv;
-    drawVehicleWithFallback(ctx, carSpr, vx, vy, isHover ? 76 : 70, isHover ? 100 : 94, "car", false);
-  }
-
-  function render313Overlay(ctx, primaryCanvas, now) {
-    if (!ctx || !primaryCanvas) return;
-    const w = primaryCanvas.width || 380;
-    const h = primaryCanvas.height || 520;
-    ctx.clearRect(0, 0, w, h);
-
-    if (isRunBreached()) {
-      engineAudio.updateRpm(0, false, false, false, gridState.preferredRig, false);
-      return;
-    }
-
-    const freeway = isFreewayActive();
-    const laneCount = getLaneCount();
-    const isTurbo = now < gridState.turboUntil || gridState.turboHeld;
-    const isBraking = gridState.brakeHeld || (gridState.leftHeld && gridState.rightHeld);
-    const py = h * 0.80;
-
-    const maxLane = laneCount - 1;
-    gridState.currentLane = Math.max(0, Math.min(maxLane, gridState.currentLane));
-    const goalX = getLaneX(primaryCanvas, gridState.currentLane, py);
-    const rigSpec = RIG_OPTIONS.find(function (r) { return r.id === gridState.preferredRig; }) || RIG_OPTIONS[0];
-    if (gridState.smoothCarX === null) gridState.smoothCarX = goalX;
-    gridState.smoothCarX += (goalX - gridState.smoothCarX) * (gridState.hoverActive ? 0.44 : rigSpec.handling);
-    if (Math.abs(goalX - gridState.smoothCarX) < 0.75) gridState.smoothCarX = goalX;
-    syncPlayerCoordinates(gridState.smoothCarX, gridState.currentLane);
-
-    updateGridEntities(primaryCanvas, w, h, now);
-
-    ctx.save();
-
-    if (now < gridState.shakeUntil) {
-      const rem = Math.max(0.15, (gridState.shakeUntil - now) / 260);
-      const mag = gridState.shakeMag * Math.min(1, rem);
-      ctx.translate((Math.random() * 2 - 1) * mag, (Math.random() * 2 - 1) * mag);
-    }
-
-    drawCurvedRoadway(ctx, primaryCanvas, w, h, freeway, laneCount);
-
-    if (isTurbo || gridState.speedMph >= 230) {
-      ctx.save();
-      ctx.strokeStyle = isTurbo ? "rgba(56, 189, 248, 0.45)" : "rgba(253, 224, 71, 0.3)";
-      ctx.lineWidth = 2.2;
-      for (let s = 0; s < 8; s++) {
-        const sx = s % 2 === 0 ? 8 + (s * 4) : w - 8 - (s * 4);
-        const sy = ((gridState.roadScrollPx * 2.4 + s * 65) % h);
-        ctx.beginPath();
-        ctx.moveTo(sx, sy);
-        ctx.lineTo(sx, sy + 38);
-        ctx.stroke();
-      }
-      ctx.restore();
-    }
-
-    gridState.empZones.forEach(function (ez) {
-      ctx.save();
-      ctx.strokeStyle = "#c084fc";
-      ctx.fillStyle = "rgba(192, 132, 252, 0.25)";
+      ctx.fillStyle = '#9333ea';
+      ctx.strokeStyle = '#f0abfc';
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(ez.x, ez.y, ez.r, 0, Math.PI * 2);
+      ctx.moveTo(z.x, z.y - 26);
+      ctx.lineTo(z.x + 28, z.y + 14);
+      ctx.lineTo(z.x - 28, z.y + 14);
+      ctx.closePath();
       ctx.fill();
       ctx.stroke();
       ctx.restore();
-    });
-
-    gridState.orbs.forEach(function (orb) {
-      const spec = ORB_SPECS[orb.key] || ORB_SPECS.yellow;
-      ctx.save();
-      ctx.shadowColor = spec.fill;
-      ctx.shadowBlur = 12;
-      ctx.fillStyle = spec.fill;
-      ctx.strokeStyle = spec.stroke;
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.arc(orb.x, orb.y, orb.r, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.restore();
-    });
-
-    gridState.cars.forEach(function (car) {
-      const spr = car.facing === "front" ? gridState.sprites.carFront : gridState.sprites.carRear;
-      drawVehicleWithFallback(ctx, spr, car.x, car.y, GRID_CONFIG.carW, GRID_CONFIG.carH, "car", false);
-    });
-
-    gridState.trucks.forEach(function (trk) {
-      const spr = trk.facing === "front" ? gridState.sprites.truckFront : gridState.sprites.truckRear;
-      drawVehicleWithFallback(ctx, spr, trk.x, trk.y, GRID_CONFIG.truckW, GRID_CONFIG.truckH, "truck", true);
-    });
-
-    gridState.syndicateUnits.forEach(function (u) {
-      if (!drawFleetCellVertical(ctx, u.sheetCol, u.sheetRow, u.x, u.y, u.w, u.h, true)) {
-        drawVehicleWithFallback(ctx, null, u.x, u.y, u.w, u.h, "truck", true);
-      }
-    });
-
-    // Forward '313 Helix Cycle Recon Scout + Sonar Ring
-    if (gridState.scoutCycle) {
-      const sc = gridState.scoutCycle;
-      ctx.save();
-      ctx.strokeStyle = "rgba(0, 245, 212, 0.55)";
-      ctx.lineWidth = 1.8;
-      ctx.beginPath();
-      ctx.arc(sc.x, sc.y, 26 + Math.sin(sc.pingPhase) * 6, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
-      drawVehicleWithFallback(ctx, gridState.sprites.cycleHelix, sc.x, sc.y, 64, 64, "car", false);
     }
+  }
 
-    const px = gridState.smoothCarX;
-    const auraSpec = getActiveAuraSpec();
-    drawSingleActivePlayerRig(ctx, px, py, auraSpec, isTurbo, isBraking);
-
-    // Hologram Wing-Bikes flanking left & right during Turbo Overdrive or Zokito Rescue
-    if (now < gridState.wingBikesUntil) {
-      [-58, 58].forEach(function (offset) {
-        const wx = Math.max(24, Math.min(w - 24, px + offset));
-        const wy = py - 18;
-        ctx.save();
-        ctx.globalAlpha = 0.78;
-        ctx.shadowColor = "#00f5d4";
-        ctx.shadowBlur = 12;
-        drawVehicleWithFallback(ctx, gridState.sprites.cycleHelix, wx, wy, 56, 56, "car", false);
-        ctx.restore();
-      });
-    }
-
-    gridState.helicopters.forEach(function (hl) {
+  function drawEnemiesAndPickups() {
+    // Pickups
+    state.pickups.forEach(pk => {
       ctx.save();
-      ctx.strokeStyle = "rgba(251, 113, 133, 0.42)";
-      ctx.setLineDash([5, 5]);
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.moveTo(hl.x, hl.y + 20);
-      ctx.lineTo(px, py - gridState.hoverAltitude * 0.65);
-      ctx.stroke();
-      ctx.restore();
-
-      if (!drawHeliCell(ctx, hl.col, hl.row, hl.x, hl.y, GRID_CONFIG.heliW, GRID_CONFIG.heliH)) {
-        drawVehicleWithFallback(ctx, null, hl.x, hl.y, 44, 28, "car", false);
-      }
-    });
-
-    if (gridState.tankActive && gridState.tank && !gridState.tankDefeated) {
-      const tk = gridState.tank;
-      drawVehicleWithFallback(ctx, gridState.sprites.tankBoss, tk.x, tk.y, GRID_CONFIG.tankW, GRID_CONFIG.tankH, "tank", false);
-      ctx.save();
-      ctx.fillStyle = "rgba(9, 13, 22, 0.9)";
-      ctx.fillRect(tk.x - 44, tk.y - GRID_CONFIG.tankH * 0.5 - 12, 88, 7);
-      ctx.fillStyle = "#4ade80";
-      ctx.fillRect(tk.x - 44, tk.y - GRID_CONFIG.tankH * 0.5 - 12, 88 * Math.max(0, tk.hp / tk.maxHp), 7);
-      ctx.font = "900 8px system-ui, sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillStyle = "#86efac";
-      ctx.fillText("TWIN-CANNON TANK", tk.x, tk.y - GRID_CONFIG.tankH * 0.5 - 16);
-      ctx.restore();
-    }
-
-    if (gridState.bossActive && gridState.boss) {
-      const b = gridState.boss;
-
-      if (b.laserTelegraph > 0 || b.laserActive > 0) {
-        ctx.save();
-        if (b.laserTelegraph > 0) {
-          ctx.strokeStyle = "rgba(251, 191, 36, 0.65)";
-          ctx.setLineDash([6, 6]);
-          ctx.lineWidth = 2;
-        } else {
-          ctx.strokeStyle = "#ef4444";
-          ctx.shadowColor = "#ef4444";
-          ctx.shadowBlur = 14;
-          ctx.lineWidth = 5;
-        }
-        [-38, 38].forEach(function (armOff) {
-          ctx.beginPath();
-          ctx.moveTo(b.x + armOff, b.y + 22);
-          ctx.lineTo(b.laserLaneX + armOff * 0.5, h);
-          ctx.stroke();
-        });
-        ctx.restore();
-      }
-
-      ctx.save();
-      ctx.strokeStyle = "rgba(239, 68, 68, 0.72)";
-      ctx.shadowColor = "#ef4444";
-      ctx.shadowBlur = 16;
+      const isHolo = pk.type === 'HOLOGRAM';
+      ctx.fillStyle = isHolo ? 'rgba(168, 85, 247, 0.35)' : 'rgba(251, 191, 36, 0.35)';
+      ctx.strokeStyle = isHolo ? '#c084fc' : '#fbbf24';
       ctx.lineWidth = 2.5;
       ctx.beginPath();
-      ctx.ellipse(b.x, b.y, GRID_CONFIG.ironcladW * 0.52, GRID_CONFIG.ironcladH * 0.48, 0, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
-
-      drawVehicleWithFallback(ctx, gridState.sprites.ironclad, b.x, b.y, GRID_CONFIG.ironcladW, GRID_CONFIG.ironcladH, "tank", false);
-
-      ctx.save();
-      ctx.fillStyle = "rgba(9, 13, 22, 0.9)";
-      ctx.fillRect(b.x - 52, b.y - GRID_CONFIG.ironcladH * 0.5 - 12, 104, 8);
-      ctx.fillStyle = "#ef4444";
-      ctx.fillRect(b.x - 52, b.y - GRID_CONFIG.ironcladH * 0.5 - 12, 104 * Math.max(0, b.hp / b.maxHp), 8);
-      ctx.font = "900 8.5px system-ui, sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillStyle = "#fde047";
-      ctx.fillText("IRONCLAD SIEGE JUGGERNAUT", b.x, b.y - GRID_CONFIG.ironcladH * 0.5 - 16);
-      ctx.restore();
-    }
-
-    // Overcharge Piercing Helix Arc-Laser
-    gridState.helixLasers.forEach(function (hl) {
-      ctx.save();
-      ctx.globalAlpha = Math.max(0, hl.life / 0.36);
-      ctx.strokeStyle = "#00f5d4";
-      ctx.shadowColor = "#00f5d4";
-      ctx.shadowBlur = 18;
-      ctx.lineWidth = 10;
-      ctx.beginPath();
-      ctx.moveTo(hl.x, hl.yStart);
-      ctx.lineTo(hl.x, 0);
-      ctx.stroke();
-
-      ctx.strokeStyle = "#fde047";
-      ctx.lineWidth = 3.5;
-      ctx.beginPath();
-      for (let y = hl.yStart; y >= 0; y -= 24) {
-        const wave = Math.sin(y * 0.08 + hl.life * 30) * 9;
-        if (y === hl.yStart) ctx.moveTo(hl.x + wave, y);
-        else ctx.lineTo(hl.x + wave, y);
-      }
-      ctx.stroke();
-      ctx.restore();
-    });
-
-    gridState.electricBeams.forEach(function (eb) {
-      ctx.save();
-      ctx.globalAlpha = Math.max(0, eb.life / 0.42);
-      ctx.strokeStyle = "#38bdf8";
-      ctx.shadowColor = "#38bdf8";
-      ctx.shadowBlur = 16;
-      ctx.lineWidth = 6;
-      ctx.beginPath();
-      ctx.moveTo(eb.x1, eb.y1);
-      ctx.lineTo(eb.x2, eb.y2);
-      ctx.stroke();
-
-      ctx.strokeStyle = "#fde047";
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.moveTo(eb.x1, eb.y1);
-      ctx.lineTo((eb.x1 + eb.x2) * 0.5 + (Math.random() * 18 - 9), (eb.y1 + eb.y2) * 0.5);
-      ctx.lineTo(eb.x2, eb.y2);
-      ctx.stroke();
-      ctx.restore();
-    });
-
-    if (gridState.rescueBeam) {
-      ctx.save();
-      ctx.globalAlpha = Math.max(0, gridState.rescueBeam.life);
-      ctx.strokeStyle = "#38bdf8";
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.moveTo(gridState.rescueBeam.fromX, gridState.rescueBeam.fromY);
-      ctx.lineTo(gridState.rescueBeam.toX, gridState.rescueBeam.toY);
-      ctx.stroke();
-      if (isReady(gridState.sprites.zokitoStar)) {
-        ctx.drawImage(gridState.sprites.zokitoStar, gridState.rescueBeam.fromX - 26, gridState.rescueBeam.fromY - 26, 52, 52);
-      }
-      ctx.restore();
-    }
-
-    if (now < gridState.domeUntil) {
-      const impactRipple = now < gridState.domeRippleUntil;
-      const domeR = impactRipple ? 54 : 49;
-      const domeY = py - gridState.hoverAltitude * 0.65;
-      ctx.save();
-      ctx.fillStyle = impactRipple ? "rgba(250, 204, 21, 0.28)" : "rgba(56, 189, 248, 0.2)";
-      ctx.strokeStyle = impactRipple ? "#fde047" : "#7dd3fc";
-      ctx.shadowColor = impactRipple ? "#fde047" : "#38bdf8";
-      ctx.shadowBlur = impactRipple ? 20 : 14;
-      ctx.lineWidth = impactRipple ? 3.6 : 2.6;
-      ctx.beginPath();
-      ctx.arc(px, domeY, domeR, 0, Math.PI * 2);
+      ctx.arc(pk.x, pk.y, pk.r, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
       ctx.restore();
-    }
-
-    gridState.projectiles.forEach(function (pr) {
-      ctx.save();
-      ctx.fillStyle = pr.color || "#fde047";
-      ctx.shadowColor = pr.color || "#fde047";
-      ctx.shadowBlur = 8;
-      ctx.beginPath();
-      ctx.arc(pr.x, pr.y, pr.homing ? 5.6 : 4.8, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
     });
 
-    gridState.enemyShots.forEach(function (es) {
+    // Enemies
+    state.enemies.forEach(e => {
       ctx.save();
-      ctx.fillStyle = es.color || "#fb7185";
-      if (es.isMissile) {
-        ctx.shadowColor = "#ef4444";
-        ctx.shadowBlur = 8;
-        ctx.fillRect(es.x - 3, es.y - 7, 6, 14);
-      } else {
+      if (e.kind === 'GUNSHIP') {
+        // Ouroboros Apache Gunship
+        ctx.fillStyle = '#3f1d1d';
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 2.5;
         ctx.beginPath();
-        ctx.arc(es.x, es.y, 5, 0, Math.PI * 2);
+        ctx.arc(e.x, e.y, 24, 0, Math.PI * 2);
         ctx.fill();
+        ctx.stroke();
+        // Spinning Rotor Blades
+        const rot = state.time * 18;
+        ctx.strokeStyle = 'rgba(248, 113, 113, 0.85)';
+        ctx.beginPath();
+        ctx.moveTo(e.x + Math.cos(rot) * 36, e.y + Math.sin(rot) * 36);
+        ctx.lineTo(e.x - Math.cos(rot) * 36, e.y - Math.sin(rot) * 36);
+        ctx.stroke();
+      } else if (e.kind === 'TANK') {
+        ctx.fillStyle = '#14532d';
+        ctx.strokeStyle = '#4ade80';
+        ctx.lineWidth = 2.5;
+        ctx.fillRect(e.x - e.w * 0.5, e.y - e.h * 0.5, e.w, e.h);
+        ctx.strokeRect(e.x - e.w * 0.5, e.y - e.h * 0.5, e.w, e.h);
+        // Twin Forward Cannons
+        ctx.fillStyle = '#86efac';
+        ctx.fillRect(e.x - 10, e.y + e.h * 0.4, 5, 16);
+        ctx.fillRect(e.x + 5, e.y + e.h * 0.4, 5, 16);
+      } else {
+        // Front-facing oncoming Trucks & Pursuit Cars
+        const isTruck = e.kind.includes('TRUCK');
+        ctx.fillStyle = isTruck ? '#7f1d1d' : '#991b1b';
+        ctx.strokeStyle = '#f87171';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(e.x - e.w * 0.5, e.y - e.h * 0.5, e.w, e.h, 6);
+        ctx.fill();
+        ctx.stroke();
+
+        // Forward Headlights facing Marcus so oncoming intent is unmistakable
+        ctx.fillStyle = '#fef08a';
+        ctx.shadowColor = '#facc15';
+        ctx.shadowBlur = 10;
+        ctx.fillRect(e.x - e.w * 0.36, e.y + e.h * 0.42, 7, 5);
+        ctx.fillRect(e.x + e.w * 0.36 - 7, e.y + e.h * 0.42, 7, 5);
+      }
+
+      // Compact HP Bar on damaged heavy enemies
+      if (e.hp < e.maxHp) {
+        const bw = e.w;
+        ctx.fillStyle = 'rgba(0,0,0,0.65)';
+        ctx.fillRect(e.x - bw * 0.5, e.y - e.h * 0.5 - 8, bw, 4);
+        ctx.fillStyle = '#ef4444';
+        ctx.fillRect(e.x - bw * 0.5, e.y - e.h * 0.5 - 8, bw * Math.max(0, e.hp / e.maxHp), 4);
       }
       ctx.restore();
     });
 
-    for (let s = gridState.sparks.length - 1; s >= 0; s--) {
-      const sp = gridState.sparks[s];
-      sp.x += sp.vx;
-      sp.y += sp.vy;
-      sp.life -= 0.045;
-      if (sp.life <= 0) {
-        gridState.sparks.splice(s, 1);
-        continue;
-      }
-      ctx.globalAlpha = Math.max(0, sp.life);
-      ctx.fillStyle = sp.color;
+    // Projectiles
+    state.projectiles.forEach(pr => {
+      ctx.save();
+      ctx.fillStyle = pr.color;
+      ctx.shadowColor = pr.color;
+      ctx.shadowBlur = 8;
+      ctx.fillRect(pr.x - pr.w * 0.5, pr.y - pr.h * 0.5, pr.w, pr.h);
+      ctx.restore();
+    });
+
+    // Particles
+    state.particles.forEach(pt => {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+      ctx.fillStyle = pt.color;
       ctx.beginPath();
-      ctx.arc(sp.x, sp.y, 2.8, 0, Math.PI * 2);
+      ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
       ctx.fill();
+      ctx.restore();
+    });
+  }
+
+  function drawMinimalHUDAndRadio() {
+    ctx.save();
+
+    // 1. Ultra-Slim Single-Line Top Telemetry (No Boxes Blocking View)
+    ctx.font = '700 12px "Segoe UI", sans-serif';
+    ctx.textBaseline = 'top';
+    ctx.shadowColor = 'rgba(0,0,0,0.9)';
+    ctx.shadowBlur = 4;
+
+    ctx.fillStyle = '#e2e8f0';
+    ctx.textAlign = 'left';
+    ctx.fillText(`LAP ${state.lap}/${CONFIG.totalLaps} • RD ${state.round}`, 12, 10);
+
+    ctx.fillStyle = state.hull > 35 ? '#38bdf8' : '#ef4444';
+    ctx.textAlign = 'center';
+    ctx.fillText(`HULL ${Math.ceil(state.hull)}%`, width * 0.5, 10);
+
+    ctx.fillStyle = '#fbbf24';
+    ctx.textAlign = 'right';
+    ctx.fillText(`AURA ${Math.floor(state.aura)}%`, width - 12, 10);
+
+    // 2. Nanobot Rebuild Progress Bar (Only visible during Zokito Rescue Flight)
+    if (state.phase === 'RESCUE_FLIGHT') {
+      const pct = Math.max(0, Math.min(1, 1 - state.rebuildTimer / CONFIG.rebuildDuration));
+      const barW = Math.min(260, width * 0.72);
+      const bx = (width - barW) * 0.5;
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.75)';
+      ctx.fillRect(bx, 30, barW, 8);
+      ctx.fillStyle = '#c084fc';
+      ctx.fillRect(bx, 30, barW * pct, 8);
+      ctx.fillStyle = '#f3e8ff';
+      ctx.font = '700 11px "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`ZOKITO INTERCEPTOR • NANOBOT REBUILD ${Math.floor(pct * 100)}%`, width * 0.5, 42);
     }
 
-    drawWeatherOverlay(ctx, w, h);
+    // 3. Bannerless Floating Radio Subtitle (Fades away completely when silent)
+    if (state.activeRadio) {
+      const r = state.activeRadio;
+      const alpha = Math.min(1, r.timer * 2.2, (r.maxTimer - r.timer + 0.3) * 3);
+      ctx.globalAlpha = Math.max(0, alpha);
+      ctx.textAlign = 'center';
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.95)';
+      ctx.shadowBlur = 6;
 
-    const weather = WEATHER_STAGES[gridState.weatherIdx] || WEATHER_STAGES[0];
-    const roadTag = gridState.hoverActive ? "HOVER " + Math.round(gridState.hoverEnergy) + "%" : (isAmbassadorBridgeActive() ? "BRIDGE" : (freeway ? "I-75 FWY" : "WOODWARD"));
-    const pillRect = getHoverPillRect(w);
-    const badgeW = Math.max(120, Math.min(185, pillRect.x - 14));
+      const baseY = state.phase === 'RESCUE_FLIGHT' ? 62 : 32;
+      ctx.font = '800 11px "Segoe UI", sans-serif';
+      ctx.fillStyle = r.color;
+      ctx.fillText(`${r.who}:`, width * 0.5, baseY);
 
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = "rgba(9, 13, 22, 0.88)";
-    ctx.fillRect(8, 8, badgeW, 24);
-    ctx.strokeStyle = gridState.hoverActive ? "#00f5d4" : (isBraking ? "#ef4444" : (isTurbo ? "#fde047" : "#38bdf8"));
-    ctx.lineWidth = 1.2;
-    ctx.strokeRect(8, 8, badgeW, 24);
-    ctx.font = "900 8.5px system-ui, sans-serif";
-    ctx.textAlign = "left";
-    ctx.fillStyle = gridState.hoverActive ? "#00f5d4" : (isBraking ? "#fca5a5" : (isTurbo ? "#fde047" : "#7dd3fc"));
-    ctx.fillText(Math.round(gridState.speedMph) + " MPH • " + roadTag + " • " + weather.label, 12, 23);
+      ctx.font = '600 12px "Segoe UI", sans-serif';
+      ctx.fillStyle = '#f8fafc';
+      wrapText(r.text, width * 0.5, baseY + 15, width - 32, 15);
+    }
 
-    ctx.fillStyle = "rgba(9, 13, 22, 0.88)";
-    ctx.fillRect(pillRect.x, pillRect.y, pillRect.w, pillRect.h);
-    ctx.strokeStyle = gridState.hoverActive ? "#00f5d4" : "#fde047";
-    ctx.strokeRect(pillRect.x, pillRect.y, pillRect.w, pillRect.h);
-    ctx.textAlign = "right";
-    ctx.fillStyle = gridState.hoverActive ? "#00f5d4" : "#fde047";
-    ctx.fillText((gridState.hoverActive ? "🛸 FLY" : "🛸 HOVER") + " | " + rigSpec.shortLabel, pillRect.x + pillRect.w - 6, 23);
+    // 4. Intro Golden Double-Helix Tree + Countdown Overlay
+    if (state.phase === 'INTRO') {
+      ctx.fillStyle = 'rgba(6, 11, 20, 0.62)';
+      ctx.fillRect(0, 0, width, height);
 
-    ctx.font = "900 10px system-ui, sans-serif";
-    ctx.textAlign = "center";
-    for (let p = gridState.popups.length - 1; p >= 0; p--) {
-      const pop = gridState.popups[p];
-      pop.y += pop.vy;
-      pop.alpha -= 0.024;
-      if (pop.alpha <= 0) {
-        gridState.popups.splice(p, 1);
-        continue;
-      }
-      ctx.globalAlpha = Math.max(0, pop.alpha);
-      ctx.fillStyle = "#090d16";
-      ctx.fillText(pop.text, pop.x + 1, pop.y + 1);
-      ctx.fillStyle = pop.color;
-      ctx.fillText(pop.text, pop.x, pop.y);
+      drawDoubleHelixTree(width * 0.5, height * 0.38, 1.15);
+
+      const countNum = Math.ceil(state.introTimer);
+      const label = countNum > 1 ? String(countNum - 1) : '313 GO!';
+      ctx.fillStyle = '#fbbf24';
+      ctx.font = '900 34px "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(label, width * 0.5, height * 0.56);
+
+      ctx.fillStyle = '#e2e8f0';
+      ctx.font = '700 13px "Segoe UI", sans-serif';
+      ctx.fillText('DETROIT ’313 GRID • WOODWARD PURSUIT', width * 0.5, height * 0.63);
     }
 
     ctx.restore();
   }
 
-  function loopFrame(ts) {
-    gridState.lastTickTs = ts || performance.now();
-    try {
-      const active = isDetroitContextActive();
-      gridState.active = active;
-      const ov = document.getElementById("rfl-detroit-313-overlay");
-
-      if (active) {
-        preload313Sprites();
-        const primary = findPrimaryCanvas();
-        expandDetroitArena(primary);
-        guardRunnerCanvasAgainstDoubleSprites(primary);
-        const overlay = ensureOverlayCanvas(primary);
-        if (primary && overlay) {
-          const octx = overlay.getContext("2d");
-          if (octx) render313Overlay(octx, primary, Date.now());
-        }
+  function wrapText(text, x, y, maxWidth, lineHeight) {
+    const words = text.split(' ');
+    let line = '';
+    let curY = y;
+    for (let n = 0; n < words.length; n++) {
+      const testLine = line + words[n] + ' ';
+      if (ctx.measureText(testLine).width > maxWidth && n > 0) {
+        ctx.fillText(line.trim(), x, curY);
+        line = words[n] + ' ';
+        curY += lineHeight;
       } else {
-        if (document.body && document.body.classList.contains("rfl-313-fullscreen")) {
-          document.body.classList.remove("rfl-313-fullscreen");
-        }
-        engineAudio.updateRpm(0, false, false, false, gridState.preferredRig, false);
-        if (ov) {
-          const octx = ov.getContext("2d");
-          if (octx) octx.clearRect(0, 0, ov.width, ov.height);
-        }
+        line = testLine;
       }
-    } catch (_) {}
-
-    gridState.rafId = window.requestAnimationFrame(loopFrame);
-  }
-
-  function bindInputHandlers() {
-    if (window._rflDetroit313InputBound) return;
-    window._rflDetroit313InputBound = true;
-
-    window.addEventListener("keydown", function (ev) {
-      if (!isDetroitContextActive()) return;
-      engineAudio.unlock();
-      if (ev.key === "ArrowLeft" || ev.key === "a" || ev.key === "A") { gridState.leftHeld = true; steerLane(-1); }
-      else if (ev.key === "ArrowRight" || ev.key === "d" || ev.key === "D") { gridState.rightHeld = true; steerLane(1); }
-      else if (ev.key === "ArrowUp" || ev.key === "w" || ev.key === "W") { gridState.gasHeld = true; gridState.brakeHeld = false; }
-      else if (ev.key === "ArrowDown" || ev.key === "s" || ev.key === "S") { gridState.brakeHeld = true; gridState.gasHeld = false; }
-      else if (ev.key === "Shift") { gridState.turboHeld = true; triggerTurboSurge(3200); }
-      else if (ev.key === "h" || ev.key === "H") toggleHoverFlight();
-      else if (ev.key === " ") fireVolley(Date.now());
-      else if (ev.key === "e" || ev.key === "E") triggerZokitoTractorRescue();
-      else if (ev.key === "c" || ev.key === "C") cycleRig();
-      else if (ev.key === "r" || ev.key === "R") launchCycleReconScout(true);
-    }, true);
-
-    window.addEventListener("keyup", function (ev) {
-      if (ev.key === "ArrowLeft" || ev.key === "a" || ev.key === "A") gridState.leftHeld = false;
-      else if (ev.key === "ArrowRight" || ev.key === "d" || ev.key === "D") gridState.rightHeld = false;
-      else if (ev.key === "ArrowUp" || ev.key === "w" || ev.key === "W") gridState.gasHeld = false;
-      else if (ev.key === "ArrowDown" || ev.key === "s" || ev.key === "S") gridState.brakeHeld = false;
-      else if (ev.key === "Shift") gridState.turboHeld = false;
-    }, true);
-
-    document.addEventListener("pointerdown", function (ev) {
-      if (!isDetroitContextActive()) return;
-      engineAudio.unlock();
-
-      const primary = findPrimaryCanvas();
-      if (primary) {
-        const rect = primary.getBoundingClientRect();
-        if (ev.clientX >= rect.left && ev.clientX <= rect.right && ev.clientY >= rect.top && ev.clientY <= rect.bottom) {
-          const relX = ev.clientX - rect.left;
-          const relY = ev.clientY - rect.top;
-          const pillRect = getHoverPillRect(rect.width);
-          if (relY < 40 && relX >= pillRect.x && relX <= pillRect.x + pillRect.w) {
-            if (relX >= pillRect.x + pillRect.w * 0.56) {
-              cycleRig();
-            } else {
-              toggleHoverFlight();
-            }
-            return;
-          }
-          if (relY < 40 && relX < pillRect.x - 4) {
-            gridState.brakeHeld = true;
-            return;
-          }
-        }
-      }
-    }, true);
-
-    const clearHoldStates = function () {
-      gridState.leftHeld = false;
-      gridState.rightHeld = false;
-      gridState.turboHeld = false;
-      gridState.brakeHeld = false;
-    };
-    document.addEventListener("pointerup", clearHoldStates, true);
-    document.addEventListener("pointercancel", clearHoldStates, true);
-  }
-
-  function startModule() {
-    preload313Sprites();
-    bindInputHandlers();
-    if (!gridState.rafId) {
-      gridState.rafId = window.requestAnimationFrame(loopFrame);
     }
+    ctx.fillText(line.trim(), x, curY);
   }
 
-  window.RFLDetroit313 = {
-    version: MODULE_VERSION,
-    config: GRID_CONFIG,
-    state: gridState,
-    setStartingRig: setStartingRig,
-    toggleHoverFlight: toggleHoverFlight,
-    triggerTurboSurge: triggerTurboSurge,
-    steerLane: steerLane,
-    cycleRig: cycleRig,
-    launchCycleReconScout: launchCycleReconScout,
-    triggerZokitoTractorRescue: triggerZokitoTractorRescue,
-    toggleFreeway: function (forceVal) {
-      gridState.freewayForced = typeof forceVal === "boolean" ? forceVal : !gridState.freewayForced;
-    },
-    setLap: function (lapNum) {
-      gridState.lap = Math.max(1, Math.min(GRID_CONFIG.totalLaps, Number(lapNum || 1)));
-    },
-    activateKineticDome: activateKineticDome,
-    fireVolley: fireVolley,
-    collectOrb: collectOrb,
-    preloadSprites: preload313Sprites
-  };
+  function render() {
+    ctx.save();
+    if (state.shake > 0) {
+      const sx = (Math.random() - 0.5) * state.shake;
+      const sy = (Math.random() - 0.5) * state.shake;
+      ctx.translate(sx, sy);
+    }
 
-  if (window.RFLBridge) {
-    window.RFLBridge.detroit313 = window.RFLDetroit313;
+    drawRoad();
+    drawEnemiesAndPickups();
+    drawPlayerAndAllies();
+    drawMinimalHUDAndRadio();
+
+    ctx.restore();
   }
 
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", startModule);
+  function loop(ts) {
+    if (!state.lastFrame) state.lastFrame = ts;
+    state.dt = Math.min(0.05, (ts - state.lastFrame) / 1000);
+    state.lastFrame = ts;
+
+    update(state.dt);
+    render();
+    requestAnimationFrame(loop);
+  }
+
+  // --- DOM MOUNT & CONTROLS ---
+  function mount() {
+    injectStyles();
+
+    const existing = document.getElementById('rfl-313-root');
+    if (existing) existing.remove();
+
+    const root = document.createElement('div');
+    root.id = 'rfl-313-root';
+    root.innerHTML = `
+      <div id="rfl-313-stage">
+        <canvas id="rfl-313-canvas"></canvas>
+      </div>
+      <div id="rfl-313-controls">
+        <button class="rfl-btn rfl-btn-deck" id="btn-deck">← DECK</button>
+        <button class="rfl-btn active" id="btn-gas">▲ GAS</button>
+        <button class="rfl-btn rfl-btn-zokito" id="btn-zokito">ZOKITO</button>
+        <button class="rfl-btn" id="btn-hover">HOVER</button>
+        <button class="rfl-btn rfl-btn-volt" id="btn-volt">⚡ VOLT</button>
+        <button class="rfl-btn rfl-btn-shock" id="btn-shock">🛡 SHOCK</button>
+
+        <button class="rfl-btn" id="btn-left">◀</button>
+        <button class="rfl-btn" id="btn-brake">▼</button>
+        <button class="rfl-btn" id="btn-right">▶</button>
+        <button class="rfl-btn rfl-btn-turbo" id="btn-turbo">🔥 TURBO</button>
+        <button class="rfl-btn rfl-btn-mode" id="btn-mode">⇄ CAR</button>
+        <button class="rfl-btn" id="btn-recon">🏍 RECON</button>
+      </div>
+    `;
+    document.body.appendChild(root);
+
+    canvas = document.getElementById('rfl-313-canvas');
+    ctx = canvas.getContext('2d');
+
+    function resize() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      width = Math.max(280, rect.width);
+      height = Math.max(320, rect.height);
+      canvas.width = Math.floor(width * dpr);
+      canvas.height = Math.floor(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      state.player.x = getLaneCenterX(state.player.lane);
+      state.player.y = height * 0.76;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    // Button Bindings
+    const bindTap = (id, fn) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        fn(el);
+      });
+    };
+
+    bindTap('btn-deck', () => {
+      window.location.href = 'Games.html';
+    });
+    bindTap('btn-gas', (el) => {
+      state.player.gas = !state.player.gas;
+      el.classList.toggle('active', state.player.gas);
+    });
+    bindTap('btn-zokito', () => callZokito());
+    bindTap('btn-hover', () => triggerHover());
+    bindTap('btn-volt', () => fireVolt());
+    bindTap('btn-shock', () => triggerShock());
+    bindTap('btn-left', () => {
+      state.player.lane = Math.max(0, state.player.lane - 1);
+    });
+    bindTap('btn-right', () => {
+      state.player.lane = Math.min(CONFIG.lanes - 1, state.player.lane + 1);
+    });
+    bindTap('btn-brake', () => {
+      state.player.turbo = false;
+      const tBtn = document.getElementById('btn-turbo');
+      if (tBtn) tBtn.classList.remove('active');
+    });
+    bindTap('btn-turbo', (el) => {
+      state.player.turbo = !state.player.turbo;
+      el.classList.toggle('active', state.player.turbo);
+    });
+    bindTap('btn-mode', () => cycleVehicle());
+    bindTap('btn-recon', () => triggerRecon());
+
+    // Keyboard Support (Chromebook / Desktop Testing)
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowLeft' || e.key === 'a') state.player.lane = Math.max(0, state.player.lane - 1);
+      if (e.key === 'ArrowRight' || e.key === 'd') state.player.lane = Math.min(CONFIG.lanes - 1, state.player.lane + 1);
+      if (e.key === ' ') { e.preventDefault(); fireVolt(); }
+      if (e.key === 'Shift') state.player.turbo = !state.player.turbo;
+      if (e.key === 's' || e.key === 'S') triggerShock();
+      if (e.key === 'h' || e.key === 'H') triggerHover();
+      if (e.key === 'z' || e.key === 'Z') callZokito();
+      if (e.key === 'c' || e.key === 'C') cycleVehicle();
+      if (e.key === 'r' || e.key === 'R') triggerRecon();
+    });
+
+    // Swipe Touch Steering on Canvas
+    let touchStartX = null;
+    canvas.addEventListener('pointerdown', (e) => {
+      touchStartX = e.clientX;
+    });
+    canvas.addEventListener('pointerup', (e) => {
+      if (touchStartX === null) return;
+      const dx = e.clientX - touchStartX;
+      if (Math.abs(dx) > 24) {
+        state.player.lane = Math.max(0, Math.min(CONFIG.lanes - 1, state.player.lane + (dx > 0 ? 1 : -1)));
+      } else {
+        fireVolt();
+      }
+      touchStartX = null;
+    });
+
+    setVehicle('CAR');
+    requestAnimationFrame(loop);
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', mount);
   } else {
-    startModule();
+    mount();
   }
 })();
