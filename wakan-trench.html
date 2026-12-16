@@ -345,6 +345,7 @@
           <span id="lbl-flare">DECOY FLARE</span>
         </button>
         <button id="btn-wingman" class="tac-btn">
+          <span class="tac-icon">🛸</span>
           <span id="lbl-wingman">WINGMAN</span>
         </button>
       </div>
@@ -560,7 +561,7 @@
       c.x = c.worldX - state.worldPanX;
     }
     for (const v of state.thermalVents) {
-      v.x = v.worldX - state.wakanWorldPanX;
+      v.x = v.worldX - state.worldPanX;
     }
   }
 
@@ -651,7 +652,8 @@
       try {
         if (!this.ctx) {
           const AC = window.AudioContext || window.webkitAudioContext;
-          if (AC) this.ctx = new AC();
+          if (!AC) return;
+          this.ctx = new AC();
         }
         if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
       } catch (_) {}
@@ -1300,7 +1302,8 @@
       dmg: 32,
       domeMult: 1.7,
       color: '#fde047',
-      homing: true
+      homing: true,
+      trail: []
     });
 
     if (state.assistActive) {
@@ -1323,7 +1326,8 @@
         dmg: 25,
         domeMult: 1.4,
         color: '#4ade80',
-        homing: true
+        homing: true,
+        trail: []
       });
     }
   }
@@ -1345,7 +1349,8 @@
         dmg: 28,
         domeMult: 2.65,
         color: '#fb923c',
-        homing: false
+        homing: false,
+        trail: []
       });
     });
     addPopup(sub.x + 20, sub.y - 24, 'SONIC BARRAGE!', '#fb923c');
@@ -1583,13 +1588,14 @@
 
     if (state.sonarBeamTimer > 0) {
       state.sonarBeamTimer = Math.max(0, state.sonarBeamTimer - dt);
-      const beamTop = sub.y - 75;
-      const beamBot = sub.y + 75;
+      const beamTop = sub.y - 46;
+      const beamBot = sub.y + 46;
       if (sub.x < W) {
         for (let j = state.enemies.length - 1; j >= 0; j--) {
           const en = state.enemies[j];
           if (en.x > sub.x && en.y >= beamTop && en.y <= beamBot) {
-            en.hp -= 140 * dt;
+            en.hp -= 155 * dt;
+            if (Math.random() < 0.35) spawnParticles(en.x, en.y, '#67e8f9', 2);
             if (en.hp <= 0) {
               state.score += en.pts;
               state.metalPoints += 10;
@@ -1604,10 +1610,11 @@
         for (const rig of state.rigs) {
           if (!rig.destroyed && rig.x > sub.x && rig.y >= beamTop && rig.y <= beamBot) {
             rig.domeRegenDelay = 3.5;
+            if (Math.random() < 0.35) spawnParticles(rig.x, rig.y, '#fde047', 2);
             if (rig.domeHp > 0) {
-              rig.domeHp = Math.max(0, rig.domeHp - 160 * dt);
+              rig.domeHp = Math.max(0, rig.domeHp - 175 * dt);
             } else {
-              rig.hp -= 135 * dt;
+              rig.hp -= 145 * dt;
               if (rig.hp <= 0) {
                 rig.destroyed = true;
                 state.rigsShutDown += 1;
@@ -1624,10 +1631,11 @@
           }
         }
         if (state.boss && state.boss.x > sub.x && state.boss.y >= beamTop && state.boss.y <= beamBot) {
+          if (Math.random() < 0.35) spawnParticles(state.boss.x - 40, state.boss.y, '#fde047', 2);
           if (state.boss.shieldHp > 0) {
-            state.boss.shieldHp = Math.max(0, state.boss.shieldHp - 175 * dt);
+            state.boss.shieldHp = Math.max(0, state.boss.shieldHp - 185 * dt);
           } else {
-            state.boss.hp -= 135 * dt;
+            state.boss.hp -= 145 * dt;
           }
         }
       }
@@ -1757,6 +1765,10 @@
 
     for (let i = state.torpedoes.length - 1; i >= 0; i--) {
       const t = state.torpedoes[i];
+      if (!t.trail) t.trail = [];
+      t.trail.push({ x: t.x, y: t.y });
+      if (t.trail.length > 6) t.trail.shift();
+
       if (t.homing) {
         const tgt = resolveLockedOrBestTarget(t.x, t.y);
         if (tgt) {
@@ -1784,7 +1796,7 @@
         if (Math.abs(t.x - en.x) < en.w * 0.55 && Math.abs(t.y - en.y) < en.h * 0.55) {
           en.hp -= t.dmg;
           hit = true;
-          spawnParticles(t.x, t.y, '#c084fc', 4);
+          spawnParticles(t.x, t.y, '#c084fc', 5);
           if (en.hp <= 0) {
             state.score += en.pts;
             state.metalPoints += 10;
@@ -1806,11 +1818,11 @@
           rig.domeRegenDelay = 3.5;
           if (rig.domeHp > 0) {
             rig.domeHp = Math.max(0, rig.domeHp - t.dmg * (t.domeMult || 1));
-            spawnParticles(t.x, t.y, '#38bdf8', 4);
+            spawnParticles(t.x, t.y, '#38bdf8', 5);
             addPopup(rig.x, rig.y - 36, rig.domeHp <= 0 ? 'DOME SHATTERED!' : `DOME ${Math.round(rig.domeHp)}`, '#38bdf8');
           } else {
             rig.hp -= t.dmg;
-            spawnParticles(t.x, t.y, '#fbbf24', 4);
+            spawnParticles(t.x, t.y, '#fbbf24', 5);
             if (rig.hp <= 0) {
               rig.destroyed = true;
               state.rigsShutDown += 1;
@@ -1833,11 +1845,11 @@
         hit = true;
         if (state.boss.shieldHp > 0) {
           state.boss.shieldHp = Math.max(0, state.boss.shieldHp - t.dmg * (t.domeMult || 1));
-          spawnParticles(t.x, t.y, '#38bdf8', 4);
+          spawnParticles(t.x, t.y, '#38bdf8', 5);
           addPopup(state.boss.x, state.boss.y - 44, state.boss.shieldHp <= 0 ? 'SHIELD DOWN!' : `SHIELD ${Math.round(state.boss.shieldHp)}`, '#38bdf8');
         } else {
           state.boss.hp -= t.dmg;
-          spawnParticles(t.x, t.y, '#fb923c', 4);
+          spawnParticles(t.x, t.y, '#fb923c', 5);
         }
 
         const hpRatio = state.boss.hp / state.boss.maxHp;
@@ -2141,6 +2153,15 @@
 
   function drawLockReticle(x, y, radius = 34) {
     ctx.save();
+    ctx.strokeStyle = 'rgba(253, 224, 71, 0.35)';
+    ctx.lineWidth = 1.2;
+    ctx.setLineDash([4, 5]);
+    ctx.beginPath();
+    ctx.moveTo(sub.x + 36, sub.y);
+    ctx.lineTo(x, y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
     ctx.translate(x, y);
     ctx.strokeStyle = '#fde047';
     ctx.lineWidth = 2;
@@ -2345,6 +2366,42 @@
     ctx.restore();
   }
 
+  function drawTorpedoCraft(t) {
+    if (t.trail && t.trail.length > 0) {
+      ctx.save();
+      for (let idx = 0; idx < t.trail.length; idx++) {
+        const pt = t.trail[idx];
+        const ratio = (idx + 1) / t.trail.length;
+        ctx.globalAlpha = ratio * 0.42;
+        ctx.fillStyle = '#bae6fd';
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, 1.5 + ratio * 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    const ang = Math.atan2(t.vy, t.vx);
+    ctx.save();
+    ctx.translate(t.x, t.y);
+    ctx.rotate(ang);
+    ctx.shadowColor = t.color;
+    ctx.shadowBlur = 8;
+    ctx.fillStyle = t.color;
+    ctx.beginPath();
+    ctx.moveTo(9, 0);
+    ctx.lineTo(-7, -3.5);
+    ctx.lineTo(-5, 0);
+    ctx.lineTo(-7, 3.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(5.5, 0, 1.8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
   function render() {
     const z = getZoneInfo();
     const shelfY = getShelfBaseY();
@@ -2515,19 +2572,38 @@
       }
     }
 
+    // Twin-layer Larimar-cyan & white-gold Laser Pulse beam
     if (state.sonarBeamTimer > 0) {
       ctx.save();
-      const beamGrad = ctx.createLinearGradient(sub.x + 38, sub.y, W, sub.y);
-      beamGrad.addColorStop(0, 'rgba(34, 211, 238, 0.72)');
-      beamGrad.addColorStop(0.6, 'rgba(56, 189, 248, 0.28)');
-      beamGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+      const startX = sub.x + 38;
+      const startY = sub.y;
+      const pulse = 0.85 + Math.sin(performance.now() * 0.03) * 0.15;
+
+      const beamGrad = ctx.createLinearGradient(startX, startY, W, startY);
+      beamGrad.addColorStop(0, 'rgba(34, 211, 238, 0.82)');
+      beamGrad.addColorStop(0.65, 'rgba(56, 189, 248, 0.36)');
+      beamGrad.addColorStop(1, 'rgba(56, 189, 248, 0.06)');
       ctx.fillStyle = beamGrad;
       ctx.beginPath();
-      ctx.moveTo(sub.x + 38, sub.y - 8);
-      ctx.lineTo(W, sub.y - 72);
-      ctx.lineTo(W, sub.y + 72);
-      ctx.lineTo(sub.x + 38, sub.y + 8);
+      ctx.moveTo(startX, startY - 6 * pulse);
+      ctx.lineTo(W, startY - 36 * pulse);
+      ctx.lineTo(W, startY + 36 * pulse);
+      ctx.lineTo(startX, startY + 6 * pulse);
       ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = '#ffffff';
+      ctx.shadowColor = '#22d3ee';
+      ctx.shadowBlur = 14;
+      ctx.lineWidth = 4.5 * pulse;
+      ctx.beginPath();
+      ctx.moveTo(startX, startY);
+      ctx.lineTo(W, startY);
+      ctx.stroke();
+
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.arc(startX, startY, 7 * pulse, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
@@ -2620,8 +2696,7 @@
     }
 
     for (const t of state.torpedoes) {
-      ctx.fillStyle = t.color;
-      ctx.fillRect(t.x - 7, t.y - 2.5, 14, 5);
+      drawTorpedoCraft(t);
     }
     for (const et of state.enemyTorpedoes) {
       ctx.fillStyle = '#fb7185';
