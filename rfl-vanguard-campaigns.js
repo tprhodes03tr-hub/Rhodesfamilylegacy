@@ -1,13 +1,13 @@
 /**
- * rfl-vanguard-campaigns.js (v3.42 - MARROW MATRIX -> Vanguard Unified Hub (vanguard/index.html),
+ * rfl-vanguard-campaigns.js (v3.43 - MARROW MATRIX -> Vanguard Unified Hub (vanguard/index.html),
  * Space Fleet -> Command Deck Apex Brawler Preserved, & Auto-Loader for rfl-vanguard-campaigns-2.js)
  */
 (function () {
   'use strict';
 
-  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '3.42') return;
+  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '3.43') return;
   window.RFLCampaignsLoaded = true;
-  window.RFLCampaignsVersion = '3.42';
+  window.RFLCampaignsVersion = '3.43';
 
   const REPO_PAGES_BASE = 'https://tprhodes03tr-hub.github.io/Rhodesfamilylegacy/';
   const STANDALONE_SPACEFLEET_URL = 'spacefleet.html';
@@ -323,9 +323,11 @@
   }
 
   function getRootPrefixSafe() {
-    return (window.RFLBridge && typeof window.RFLBridge.getRootPrefix === 'function')
-      ? (window.RFLBridge.getRootPrefix() || './')
-      : './';
+    if (window.RFLBridge && typeof window.RFLBridge.getRootPrefix === 'function') {
+      return window.RFLBridge.getRootPrefix() || './';
+    }
+    const p = ((window.location && window.location.pathname) || '').toLowerCase();
+    return p.indexOf('/vanguard/') !== -1 || p.endsWith('/vanguard') ? '../' : './';
   }
 
   function isStandaloneSpacefleetPage() {
@@ -461,6 +463,7 @@
   function openMarrowMatrixOrBrawler(ev, autoStartBrawler) {
     if (ev) {
       if (typeof ev.preventDefault === 'function') ev.preventDefault();
+      if (typeof ev.stopPropagation === 'function') ev.stopPropagation();
       if (typeof ev.stopImmediatePropagation === 'function') ev.stopImmediatePropagation();
     }
     state.globeFirstBoot = false;
@@ -470,13 +473,12 @@
 
     // 1. MARROW MATRIX button: navigate directly to the Vanguard Unified Combat Portal (vanguard/index.html)
     if (!autoStartBrawler) {
-      const hubUrl = resolveUnifiedCombatUrl('');
       if (window.RFLBridge && typeof window.RFLBridge.navigateHubRoute === 'function') {
-        window.RFLBridge.navigateHubRoute(hubUrl);
+        window.RFLBridge.navigateHubRoute(UNIFIED_COMBAT_PORTAL_URL);
       } else {
-        window.location.href = hubUrl;
+        window.location.href = resolveUnifiedCombatUrl('');
       }
-      return true;
+      return false;
     }
 
     // 2. Space Fleet completion: open the Command Deck's inline Apex Side Brawler
@@ -509,7 +511,7 @@
 
     const targetUrl = resolveUnifiedCombatUrl('brawler');
     if (window.RFLBridge && typeof window.RFLBridge.navigateHubRoute === 'function') {
-      window.RFLBridge.navigateHubRoute(targetUrl);
+      window.RFLBridge.navigateHubRoute(UNIFIED_COMBAT_PORTAL_URL + '?sector=brawler');
     } else {
       window.location.href = targetUrl;
     }
@@ -601,7 +603,17 @@
   }
 
   function isMarrowMatrixTriggerText(rawText) {
-    const t = (rawText || '').toLowerCase().trim();
+    const t = (rawText || '').toLowerCase().replace(/\s+/g, ' ').trim();
+    if (
+      t.indexOf('space fleet') !== -1 ||
+      t.indexOf('starfleet') !== -1 ||
+      t.indexOf('command deck') !== -1 ||
+      t.indexOf('3d globe') !== -1 ||
+      t.indexOf('wakan') !== -1 ||
+      t.indexOf('detroit') !== -1
+    ) {
+      return false;
+    }
     return (
       t.indexOf('marrow matrix') !== -1 ||
       t.indexOf('merrow matrix') !== -1 ||
@@ -622,6 +634,64 @@
       t.indexOf('command deck') !== -1 ||
       t.indexOf('3d command deck') !== -1
     );
+  }
+
+  function rewireMatrixButtonElement(btn) {
+    if (!btn || btn.dataset.rflMatrixRewired === '1') return;
+    const blob = [
+      btn.innerText || '',
+      btn.textContent || '',
+      btn.getAttribute('data-sector') || '',
+      btn.getAttribute('data-mode') || '',
+      btn.getAttribute('data-portal') || '',
+      btn.getAttribute('data-campaign') || '',
+      btn.getAttribute('aria-label') || '',
+      btn.id || ''
+    ].join(' ');
+    if (!isMarrowMatrixTriggerText(blob)) return;
+
+    btn.dataset.rflMatrixRewired = '1';
+    if (btn.hasAttribute('onclick')) {
+      btn.removeAttribute('onclick');
+    }
+    btn.onclick = function (ev) {
+      return openMarrowMatrixOrBrawler(ev, false);
+    };
+    if (btn.tagName === 'A') {
+      btn.setAttribute('href', resolveUnifiedCombatUrl(''));
+    }
+    if (btn.hasAttribute('data-sector')) btn.setAttribute('data-sector', 'vanguard-hub');
+    if (btn.hasAttribute('data-portal')) btn.setAttribute('data-portal', 'vanguard-hub');
+  }
+
+  function scanAndRewireMatrixButtons(root) {
+    if (typeof document === 'undefined') return;
+    const scope = root && root.querySelectorAll ? root : document;
+    if (root && root.nodeType === 1) {
+      rewireMatrixButtonElement(root);
+    }
+    const nodes = scope.querySelectorAll('button, a, [role="button"], [data-sector], [data-mode], [data-portal], [data-campaign]');
+    for (let i = 0; i < nodes.length; i++) {
+      rewireMatrixButtonElement(nodes[i]);
+    }
+  }
+
+  function wrapHostPortalSwitchers() {
+    if (typeof window === 'undefined') return;
+    ['switchPortal', 'openPortal', 'selectHubTab'].forEach(function (fnName) {
+      const orig = window[fnName];
+      if (typeof orig === 'function' && !orig._rflWrappedMatrix) {
+        const wrapped = function (target) {
+          const t = String(target || '').toLowerCase().trim();
+          if (t === 'matrix' || t === 'marrow-matrix' || t === 'marrow_matrix') {
+            return openMarrowMatrixOrBrawler(null, false);
+          }
+          return orig.apply(this, arguments);
+        };
+        wrapped._rflWrappedMatrix = true;
+        window[fnName] = wrapped;
+      }
+    });
   }
 
   function triggerScreenShake(durationMs, magnitude, now) {
@@ -2113,6 +2183,27 @@
     state.domHooksAttached = true;
 
     applyBalancedViewportSizing(state.activeSector || 'detroit');
+    wrapHostPortalSwitchers();
+    scanAndRewireMatrixButtons(document);
+
+    if (typeof MutationObserver !== 'undefined' && document.body) {
+      const obs = new MutationObserver(function (mutations) {
+        for (let i = 0; i < mutations.length; i++) {
+          const added = mutations[i].addedNodes;
+          for (let j = 0; j < added.length; j++) {
+            if (added[j].nodeType === 1) {
+              scanAndRewireMatrixButtons(added[j]);
+            }
+          }
+        }
+      });
+      obs.observe(document.body, { childList: true, subtree: true });
+    } else if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', function () {
+        wrapHostPortalSwitchers();
+        scanAndRewireMatrixButtons(document);
+      });
+    }
 
     if (isCommandDeckPage() && !state.userSelectedSector) {
       hideWakanOverlaysOnGlobe();
@@ -2138,13 +2229,14 @@
 
     document.addEventListener('click', function (ev) {
       if (isStandaloneSpacefleetPage() || isStandaloneWakansubPage()) return;
-      const el = ev.target && ev.target.closest ? ev.target.closest('button, a, [role="button"], [data-sector], [data-mode], [data-campaign], .sector-card, .node-btn') : null;
+      const el = ev.target && ev.target.closest ? ev.target.closest('button, a, [role="button"], [data-sector], [data-mode], [data-portal], [data-campaign], .sector-card, .node-btn') : null;
       if (!el) return;
       const combinedLabel = [
         el.innerText || '',
         el.textContent || '',
         el.getAttribute('data-sector') || '',
         el.getAttribute('data-mode') || '',
+        el.getAttribute('data-portal') || '',
         el.getAttribute('data-campaign') || '',
         el.id || ''
       ].join(' ').toUpperCase();
@@ -3574,7 +3666,7 @@
   attachControlHooks();
 
   window.RFLCampaigns = {
-    version: '3.42',
+    version: '3.43',
     config: CONFIG,
     craftCatalog: CRAFT_CATALOG,
     state,
