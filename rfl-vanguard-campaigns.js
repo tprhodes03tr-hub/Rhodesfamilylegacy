@@ -1,13 +1,13 @@
 /**
- * rfl-vanguard-campaigns.js (v3.43 - MARROW MATRIX -> Vanguard Unified Hub (vanguard/index.html),
+ * rfl-vanguard-campaigns.js (v3.45 - MARROW MATRIX -> Vanguard Unified Hub (vanguard/index.html),
  * Space Fleet -> Command Deck Apex Brawler Preserved, & Auto-Loader for rfl-vanguard-campaigns-2.js)
  */
 (function () {
   'use strict';
 
-  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '3.43') return;
+  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '3.45') return;
   window.RFLCampaignsLoaded = true;
-  window.RFLCampaignsVersion = '3.43';
+  window.RFLCampaignsVersion = '3.45';
 
   const REPO_PAGES_BASE = 'https://tprhodes03tr-hub.github.io/Rhodesfamilylegacy/';
   const STANDALONE_SPACEFLEET_URL = 'spacefleet.html';
@@ -466,22 +466,22 @@
       if (typeof ev.stopPropagation === 'function') ev.stopPropagation();
       if (typeof ev.stopImmediatePropagation === 'function') ev.stopImmediatePropagation();
     }
-    state.globeFirstBoot = false;
-    state.userSelectedSector = true;
-    state.activeSector = 'brawler';
     saveProgress(state.campaignPoints, state.cycleUnlocked, state.craftUpgrades);
 
-    // 1. MARROW MATRIX button: navigate directly to the Vanguard Unified Combat Portal (vanguard/index.html)
+    // 1. MARROW MATRIX button: jump straight to Vanguard Unified Combat Portal (vanguard/index.html),
+    // never into the generic space shooter or side brawler
     if (!autoStartBrawler) {
-      if (window.RFLBridge && typeof window.RFLBridge.navigateHubRoute === 'function') {
-        window.RFLBridge.navigateHubRoute(UNIFIED_COMBAT_PORTAL_URL);
-      } else {
-        window.location.href = resolveUnifiedCombatUrl('');
-      }
+      state.activeSector = 'vanguard';
+      state.userSelectedSector = false;
+      window.location.assign(resolveUnifiedCombatUrl(''));
       return false;
     }
 
     // 2. Space Fleet completion: open the Command Deck's inline Apex Side Brawler
+    state.globeFirstBoot = false;
+    state.userSelectedSector = true;
+    state.activeSector = 'brawler';
+
     if (typeof document !== 'undefined') {
       const portalBrawler = document.getElementById('portal-brawler');
       const brawlerCanvas = document.getElementById('brawlerCanvas');
@@ -509,13 +509,8 @@
       }
     }
 
-    const targetUrl = resolveUnifiedCombatUrl('brawler');
-    if (window.RFLBridge && typeof window.RFLBridge.navigateHubRoute === 'function') {
-      window.RFLBridge.navigateHubRoute(UNIFIED_COMBAT_PORTAL_URL + '?sector=brawler');
-    } else {
-      window.location.href = targetUrl;
-    }
-    return true;
+    window.location.assign(resolveUnifiedCombatUrl('brawler'));
+    return false;
   }
 
   function launchStandaloneSpacefleet(ev) {
@@ -608,6 +603,7 @@
       t.indexOf('space fleet') !== -1 ||
       t.indexOf('starfleet') !== -1 ||
       t.indexOf('command deck') !== -1 ||
+      t.indexOf('control deck') !== -1 ||
       t.indexOf('3d globe') !== -1 ||
       t.indexOf('wakan') !== -1 ||
       t.indexOf('detroit') !== -1
@@ -3662,11 +3658,8 @@
     ctx.restore();
   }
 
-  preloadCampaignSprites();
-  attachControlHooks();
-
   window.RFLCampaigns = {
-    version: '3.43',
+    version: '3.45',
     config: CONFIG,
     craftCatalog: CRAFT_CATALOG,
     state,
@@ -3762,6 +3755,9 @@
       }
     }
   };
+
+  preloadCampaignSprites();
+  attachControlHooks();
 
   if (window.RFLBridge) {
     window.RFLBridge.campaigns = window.RFLCampaigns;
