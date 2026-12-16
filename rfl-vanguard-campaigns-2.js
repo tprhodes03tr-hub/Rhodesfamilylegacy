@@ -1,20 +1,25 @@
 /**
- * rfl-vanguard-campaigns-2.js (v1.1 - Modular Hub & Portal Extension)
- * Keeps rfl-vanguard-campaigns.js (v3.42) locked while handling new hub/portal extensions
- * and overriding the Marrow Matrix portal button to launch the Vanguard Unified Combat Portal.
+ * rfl-vanguard-campaigns-2.js (v1.2 - Modular Hub & Portal Extension)
+ * Keeps rfl-vanguard-campaigns.js (v3.42) locked while hijacking the top-bar
+ * MARROW MATRIX button to route cleanly to vanguard/index.html instead of the space shooter.
  */
 (function initRFLVanguardCampaigns2() {
   "use strict";
 
-  if (window.RFLCampaigns2Loaded) return;
+  if (window.RFLCampaigns2Loaded && window.RFLCampaigns2Version === "1.2") return;
   window.RFLCampaigns2Loaded = true;
+  window.RFLCampaigns2Version = "1.2";
 
   function getRootPrefix() {
     if (window.RFLBridge && typeof window.RFLBridge.getRootPrefix === "function") {
-      return window.RFLBridge.getRootPrefix();
+      return window.RFLBridge.getRootPrefix() || "./";
     }
     const p = ((window.location && window.location.pathname) || "").toLowerCase();
     return p.indexOf("/vanguard/") !== -1 || p.endsWith("/vanguard") ? "../" : "./";
+  }
+
+  function resolveVanguardHubUrl() {
+    return getRootPrefix() + "vanguard/index.html";
   }
 
   function goToVanguardUnifiedHub(ev) {
@@ -23,7 +28,7 @@
       if (typeof ev.stopPropagation === "function") ev.stopPropagation();
       if (typeof ev.stopImmediatePropagation === "function") ev.stopImmediatePropagation();
     }
-    const target = getRootPrefix() + "vanguard/index.html";
+    const target = resolveVanguardHubUrl();
     if (window.RFLBridge && typeof window.RFLBridge.navigateHubRoute === "function") {
       window.RFLBridge.navigateHubRoute(target);
     } else {
@@ -32,106 +37,161 @@
     return false;
   }
 
-  // Match the Marrow Matrix -> Vanguard Portal button without needing to edit v3.42
-  function isMarrowPortalTrigger(el) {
+  // Matches the top-bar MARROW MATRIX button across Games.html, marrow.html, and hub pages
+  function isTopMarrowMatrixButton(el) {
     if (!el || el.nodeType !== 1) return false;
-    const btn = el.closest("button, a, [role='button'], .portal-btn, .nexus-btn, .matrix-btn");
+    const btn = el.closest
+      ? el.closest("button, a, [role='button'], [data-sector], [data-mode], [data-portal], .nav-btn, .tab-btn, .portal-btn")
+      : null;
     if (!btn) return false;
 
-    const id = (btn.id || "").toLowerCase();
-    const cls = (typeof btn.className === "string" ? btn.className : "").toLowerCase();
-    const txt = (btn.textContent || "").toLowerCase().replace(/\s+/g, " ").trim();
-    const onclickAttr = (btn.getAttribute("onclick") || "").toLowerCase();
-    const dataTarget = (btn.getAttribute("data-target") || btn.getAttribute("data-portal") || btn.getAttribute("href") || "").toLowerCase();
+    const blob = [
+      btn.id || "",
+      typeof btn.className === "string" ? btn.className : "",
+      btn.innerText || "",
+      btn.textContent || "",
+      btn.getAttribute("data-sector") || "",
+      btn.getAttribute("data-mode") || "",
+      btn.getAttribute("data-portal") || "",
+      btn.getAttribute("aria-label") || ""
+    ]
+      .join(" ")
+      .toLowerCase()
+      .replace(/\s+/g, " ")
+      .trim();
 
-    // Only intercept when we are on the Marrow Matrix page or inside a Matrix hub container
-    const path = ((window.location && window.location.pathname) || "").toLowerCase();
-    const onMarrowMatrix =
-      path.indexOf("marrow") !== -1 ||
-      Boolean(btn.closest("#marrow-matrix, .marrow-matrix, [data-hub='marrow'], #marrowHub"));
+    const isMatrixLabel =
+      blob.indexOf("marrow matrix") !== -1 ||
+      blob.indexOf("merrow matrix") !== -1 ||
+      blob.indexOf("mirror matrix") !== -1 ||
+      blob.indexOf("meryl matrix") !== -1 ||
+      blob.indexOf("merrill matrix") !== -1 ||
+      blob.indexOf("unified combat") !== -1 ||
+      btn.id === "btn-matrix" ||
+      btn.id === "marrowMatrixBtn" ||
+      btn.getAttribute("data-portal") === "matrix" ||
+      btn.getAttribute("data-sector") === "matrix";
 
-    if (!onMarrowMatrix) return false;
+    // Never hijack explicit Space Fleet / 3D Command Deck / Back buttons
+    const isOtherRoute =
+      blob.indexOf("space fleet") !== -1 ||
+      blob.indexOf("starfleet") !== -1 ||
+      blob.indexOf("command deck") !== -1 ||
+      blob.indexOf("3d globe") !== -1 ||
+      blob.indexOf("wakan") !== -1 ||
+      blob.indexOf("detroit") !== -1;
 
-    // Match explicit Vanguard / Combat Portal buttons or buttons hijacked by the Starfleet shooter
-    const targetsVanguardOrShooter =
-      id.indexOf("vanguard") !== -1 ||
-      id.indexOf("unified") !== -1 ||
-      id.indexOf("combat-portal") !== -1 ||
-      cls.indexOf("vanguard") !== -1 ||
-      txt.indexOf("vanguard") !== -1 ||
-      txt.indexOf("unified combat") !== -1 ||
-      txt.indexOf("combat portal") !== -1 ||
-      onclickAttr.indexOf("starfleet") !== -1 ||
-      onclickAttr.indexOf("space") !== -1 ||
-      onclickAttr.indexOf("vanguard") !== -1 ||
-      dataTarget.indexOf("vanguard") !== -1 ||
-      dataTarget.indexOf("starfleet") !== -1;
-
-    // Avoid hijacking unrelated buttons like "Back to Command Deck", "Close", or "Books"
-    const isExcluded =
-      txt.indexOf("command deck") !== -1 ||
-      txt.indexOf("3d globe") !== -1 ||
-      txt.indexOf("home") !== -1 ||
-      txt.indexOf("close") !== -1 ||
-      txt.indexOf("back") !== -1;
-
-    return targetsVanguardOrShooter && !isExcluded;
+    return isMatrixLabel && !isOtherRoute;
   }
 
-  function scrubHijackedAttributes(root) {
+  // Strip inline onclick="switchPortal('space')" / href="spacefleet.html" directly on the button
+  function rewireMatrixButtonElement(btn) {
+    if (!btn || btn.dataset.rflMatrixRewired === "1") return;
+    if (!isTopMarrowMatrixButton(btn)) return;
+
+    btn.dataset.rflMatrixRewired = "1";
+    if (btn.hasAttribute("onclick")) {
+      btn.removeAttribute("onclick");
+    }
+    btn.onclick = goToVanguardUnifiedHub;
+
+    if (btn.tagName === "A") {
+      btn.setAttribute("href", resolveVanguardHubUrl());
+    }
+    if (btn.hasAttribute("data-sector")) btn.setAttribute("data-sector", "vanguard-hub");
+    if (btn.hasAttribute("data-portal")) btn.setAttribute("data-portal", "vanguard-hub");
+  }
+
+  function scanAndRewireAll(root) {
     const scope = root && root.querySelectorAll ? root : document;
-    const candidates = scope.querySelectorAll("button, a, [role='button']");
-    candidates.forEach(function (btn) {
-      if (isMarrowPortalTrigger(btn)) {
-        if (btn.hasAttribute("onclick")) {
-          btn.removeAttribute("onclick");
-        }
-        if (btn.tagName === "A") {
-          btn.setAttribute("href", getRootPrefix() + "vanguard/index.html");
-        }
-        btn.dataset.rflVanguardBound = "1";
+    if (root && root.nodeType === 1) {
+      rewireMatrixButtonElement(root);
+    }
+    const nodes = scope.querySelectorAll("button, a, [role='button'], [data-sector], [data-mode], [data-portal]");
+    for (let i = 0; i < nodes.length; i++) {
+      rewireMatrixButtonElement(nodes[i]);
+    }
+  }
+
+  // Patch RFLCampaigns (v3.42) in memory so any call to openMarrowMatrixOrBrawler(..., false)
+  // or setSector('matrix') routes to vanguard/index.html
+  function patchV342Exports() {
+    if (!window.RFLCampaigns) return;
+    const origOpen = window.RFLCampaigns.openMarrowMatrixOrBrawler;
+    window.RFLCampaigns.openMarrowMatrixOrBrawler = function (ev, autoStartBrawler) {
+      if (!autoStartBrawler) {
+        return goToVanguardUnifiedHub(ev);
+      }
+      return typeof origOpen === "function" ? origOpen.call(this, ev, true) : true;
+    };
+
+    const origSetSector = window.RFLCampaigns.setSector;
+    window.RFLCampaigns.setSector = function (sector) {
+      if (sector === "matrix") {
+        return goToVanguardUnifiedHub(null);
+      }
+      return typeof origSetSector === "function" ? origSetSector.call(this, sector) : undefined;
+    };
+  }
+
+  // Wrap host-page portal switchers (e.g., Games.html switchPortal('matrix')) if present
+  function wrapHostPortalSwitchers() {
+    ["switchPortal", "openPortal", "selectHubTab"].forEach(function (fnName) {
+      const orig = window[fnName];
+      if (typeof orig === "function" && !orig._rflWrappedMatrix) {
+        const wrapped = function (target) {
+          const t = String(target || "").toLowerCase();
+          if (t === "matrix" || t === "marrow-matrix" || t === "marrow_matrix") {
+            return goToVanguardUnifiedHub(null);
+          }
+          return orig.apply(this, arguments);
+        };
+        wrapped._rflWrappedMatrix = true;
+        window[fnName] = wrapped;
       }
     });
   }
 
-  // 1. Capture-phase click interceptor fires BEFORE v3.42 bubble listeners or inline handlers
+  // Capture-phase fallback listener for dynamically rendered buttons
   document.addEventListener(
     "click",
     function (ev) {
-      if (isMarrowPortalTrigger(ev.target)) {
+      if (isTopMarrowMatrixButton(ev.target)) {
         goToVanguardUnifiedHub(ev);
       }
     },
     true
   );
 
-  // 2. Clean up inline onclick/href attributes on load and whenever v3.42 dynamically injects buttons
-  function bindObserver() {
-    scrubHijackedAttributes(document);
+  function boot() {
+    patchV342Exports();
+    wrapHostPortalSwitchers();
+    scanAndRewireAll(document);
+
     if (typeof MutationObserver !== "undefined" && document.body) {
-      const observer = new MutationObserver(function (mutations) {
+      const obs = new MutationObserver(function (mutations) {
         for (let i = 0; i < mutations.length; i++) {
           const added = mutations[i].addedNodes;
           for (let j = 0; j < added.length; j++) {
             if (added[j].nodeType === 1) {
-              scrubHijackedAttributes(added[j]);
+              scanAndRewireAll(added[j]);
             }
           }
         }
       });
-      observer.observe(document.body, { childList: true, subtree: true });
+      obs.observe(document.body, { childList: true, subtree: true });
     }
   }
 
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", bindObserver);
+    document.addEventListener("DOMContentLoaded", boot);
   } else {
-    bindObserver();
+    boot();
   }
 
   window.RFLCampaigns2 = {
-    version: "1.1",
+    version: "1.2",
     goToVanguardUnifiedHub: goToVanguardUnifiedHub,
-    rebindMatrixButtons: scrubHijackedAttributes
+    rewireMatrixButtons: scanAndRewireAll
   };
 })();
