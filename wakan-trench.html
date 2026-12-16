@@ -132,36 +132,45 @@
       border: 1px solid rgba(56, 189, 248, 0.45);
     }
 
-    /* Raised Bottom Controls Above Android Nav Bar */
+    /* Upgraded Bottom Command Bar */
     #hud-bottom {
-      position: absolute; bottom: calc(28px + env(safe-area-inset-bottom, 0px)); left: 8px; right: 8px;
+      position: absolute; bottom: calc(26px + env(safe-area-inset-bottom, 0px)); left: 8px; right: 8px;
+      padding: 7px 8px;
+      border-radius: 13px;
+      background: rgba(4, 14, 30, 0.88);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      box-shadow: 0 -4px 18px rgba(0, 0, 0, 0.65);
       display: flex; justify-content: space-between; align-items: flex-end;
       pointer-events: none; gap: 6px; z-index: 12;
     }
     .ctrl-col { display: flex; flex-direction: column; gap: 5px; pointer-events: auto; }
-    .ctrl-row { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+    .ctrl-row { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
     .action-btn {
       border: 1px solid rgba(255,255,255,0.28);
-      border-radius: 8px;
-      padding: 7px 8px;
-      font-size: 9px; font-weight: 800; letter-spacing: 0.25px;
+      border-radius: 9px;
+      padding: 8px 9px;
+      min-height: 36px;
+      font-size: 9px; font-weight: 800; letter-spacing: 0.3px;
       text-transform: uppercase; cursor: pointer;
-      color: #fff; background: rgba(10, 24, 46, 0.95);
+      color: #fff; background: rgba(10, 24, 46, 0.96);
       box-shadow: 0 3px 10px rgba(0,0,0,0.55);
-      line-height: 1.1;
+      line-height: 1.15;
     }
     .action-btn:active { transform: scale(0.94); }
     .action-btn:disabled { opacity: 0.42; cursor: not-allowed; }
+    .action-btn.ready-glow {
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.45);
+    }
     .dpad-btn {
-      width: 34px; height: 32px; padding: 0;
+      width: 38px; height: 35px; padding: 0;
       display: inline-flex; justify-content: center; align-items: center;
-      font-size: 11.5px; font-weight: 900;
-      background: rgba(12, 32, 62, 0.95);
-      border-color: rgba(56, 189, 248, 0.6);
+      font-size: 12px; font-weight: 900;
+      background: rgba(12, 32, 62, 0.96);
+      border-color: rgba(56, 189, 248, 0.65);
       color: #bae6fd;
     }
     #btn-hub {
-      border-color: rgba(253, 224, 71, 0.6);
+      border-color: rgba(253, 224, 71, 0.65);
       color: #fde047;
       text-decoration: none;
       display: inline-flex; align-items: center;
@@ -354,6 +363,7 @@
     fishSchools: [],
     jellyfish: [],
     seaLife: [],
+    thermalVents: [],
     mountainShelf: [],
     pickups: [],
     enemies: [],
@@ -396,6 +406,11 @@
       const ridgeHeight = i % 2 === 0 ? 30 + (i % 3) * 9 : 13 + (i % 2) * 7;
       state.mountainShelf.push({ x, y: baseY - ridgeHeight });
     }
+
+    state.thermalVents = [
+      { worldX: W * 0.34, x: W * 0.34, y: baseY - 12, plumeTimer: 1.4, activePlume: 0 },
+      { worldX: W * 0.86, x: W * 0.86, y: baseY - 14, plumeTimer: 2.3, activePlume: 0 }
+    ];
   }
 
   function layoutCitiesAndRigs() {
@@ -458,6 +473,9 @@
     }
     for (const c of state.cities) {
       c.x = c.worldX - state.worldPanX;
+    }
+    for (const v of state.thermalVents) {
+      v.x = v.worldX - state.worldPanX;
     }
   }
 
@@ -600,19 +618,19 @@
         osc.start(now); osc.stop(now + 0.35);
       } catch (_) {}
     },
-    torpedo() {
+    torpedo(isBarrage = false) {
       if (!this.enabled || !this.ctx) return;
       try {
         const now = this.ctx.currentTime;
         const osc = this.ctx.createOscillator();
         const gain = this.ctx.createGain();
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(420, now);
-        osc.frequency.exponentialRampToValueAtTime(140, now + 0.12);
-        gain.gain.setValueAtTime(0.045, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+        osc.type = isBarrage ? 'sawtooth' : 'triangle';
+        osc.frequency.setValueAtTime(isBarrage ? 340 : 440, now);
+        osc.frequency.exponentialRampToValueAtTime(125, now + (isBarrage ? 0.16 : 0.12));
+        gain.gain.setValueAtTime(isBarrage ? 0.055 : 0.042, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + (isBarrage ? 0.17 : 0.13));
         osc.connect(gain); gain.connect(this.ctx.destination);
-        osc.start(now); osc.stop(now + 0.14);
+        osc.start(now); osc.stop(now + (isBarrage ? 0.18 : 0.14));
       } catch (_) {}
     },
     explosion() {
@@ -743,13 +761,13 @@
 
   function initEcosystem() {
     state.bubbles = [];
-    for (let i = 0; i < 28; i++) {
+    for (let i = 0; i < 26; i++) {
       state.bubbles.push({
         x: Math.random() * W,
         y: Math.random() * H,
-        r: 1.5 + Math.random() * 2.8,
-        vy: 26 + Math.random() * 55,
-        alpha: 0.22 + Math.random() * 0.4
+        r: 1.5 + Math.random() * 2.6,
+        vy: 26 + Math.random() * 52,
+        alpha: 0.2 + Math.random() * 0.35
       });
     }
 
@@ -765,9 +783,9 @@
       }
       state.fishSchools.push({
         x: Math.random() * W,
-        y: 98 + Math.random() * (H * 0.28),
-        vx: (s % 2 === 0 ? 1 : -1) * (24 + Math.random() * 18),
-        color: s % 2 === 0 ? 'rgba(125, 211, 252, 0.65)' : 'rgba(253, 224, 71, 0.55)',
+        y: 102 + Math.random() * (H * 0.24),
+        vx: (s % 2 === 0 ? 1 : -1) * (22 + Math.random() * 16),
+        color: s % 2 === 0 ? 'rgba(56, 189, 248, 0.52)' : 'rgba(253, 224, 71, 0.45)',
         members
       });
     }
@@ -775,25 +793,25 @@
     state.jellyfish = [];
     for (let j = 0; j < 4; j++) {
       state.jellyfish.push({
-        x: 30 + Math.random() * (W - 60),
-        y: H * 0.24 + Math.random() * (H * 0.34),
-        vy: 10 + Math.random() * 12,
+        x: 34 + Math.random() * (W - 68),
+        y: H * 0.2 + Math.random() * (H * 0.26),
+        vy: 9 + Math.random() * 10,
         pulse: Math.random() * Math.PI * 2,
-        r: 11 + Math.random() * 4,
-        color: j % 2 === 0 ? '#c084fc' : '#38bdf8'
+        r: 10 + Math.random() * 3.5,
+        color: j % 2 === 0 ? '#c084fc' : '#22d3ee'
       });
     }
 
-    const creatures = ['hammerhead', 'tiger_shark', 'octopus'];
+    const creatures = ['hammerhead', 'manta_ray', 'octopus'];
     state.seaLife = [];
-    for (let c = 0; c < 4; c++) {
+    for (let c = 0; c < 3; c++) {
       const kind = creatures[c % creatures.length];
       const dir = c % 2 === 0 ? 1 : -1;
       state.seaLife.push({
         kind,
         x: Math.random() * W,
-        y: 112 + Math.random() * (H * 0.36),
-        vx: dir * (24 + Math.random() * 24),
+        y: 108 + Math.random() * (H * 0.24),
+        vx: dir * (22 + Math.random() * 20),
         phase: Math.random() * Math.PI * 2
       });
     }
@@ -962,7 +980,7 @@
     };
 
     sub.invuln = 2.6;
-    showBanner('SWARM CONVERGING — RESCUE & DECOY BLAST!');
+    showBanner('SWARM CONVERGING — ZOKITO DECOY SURGE!');
   }
 
   function advanceToCityDefense() {
@@ -1124,7 +1142,8 @@
     state.sonarEnergy -= 35;
     state.sonarBeamTimer = 1.1;
     audio.sonarBeam();
-    showBanner('LASER PULSE BEAM FIRED!');
+    triggerShake(3.2, 0.16);
+    showBanner('SONAR LANCE BEAM FIRED!');
   }
 
   function resolveLockedOrBestTarget(fromX, fromY) {
@@ -1183,7 +1202,7 @@
 
   function fireTorpedoSalvo() {
     if (!state.running || state.extraction || state.torpedoes.length >= 24) return;
-    audio.torpedo();
+    audio.torpedo(false);
     const target = resolveLockedOrBestTarget(sub.x, sub.y);
     let vx = 540;
     let vy = 0;
@@ -1199,8 +1218,8 @@
       x: sub.x + 40,
       y: sub.y + 4,
       vx, vy,
-      dmg: 30,
-      domeMult: 1.65,
+      dmg: 32,
+      domeMult: 1.7,
       color: '#fde047',
       homing: true
     });
@@ -1222,8 +1241,8 @@
         y: wp.y + 2,
         vx: avx,
         vy: avy,
-        dmg: 24,
-        domeMult: 1.35,
+        dmg: 25,
+        domeMult: 1.4,
         color: '#4ade80',
         homing: true
       });
@@ -1232,8 +1251,8 @@
 
   function fireBarrageSalvo() {
     if (!state.running || state.extraction || state.barrageCooldown > 0) return;
-    state.barrageCooldown = 3.2;
-    audio.torpedo();
+    state.barrageCooldown = 3.0;
+    audio.torpedo(true);
     const target = resolveLockedOrBestTarget(sub.x, sub.y);
     const baseAng = target ? Math.atan2(target.y - sub.y, target.x - sub.x) : 0;
     const spreads = [-0.22, -0.11, 0, 0.11, 0.22];
@@ -1242,15 +1261,15 @@
       state.torpedoes.push({
         x: sub.x + 42,
         y: sub.y + 2,
-        vx: Math.cos(ang) * 520,
-        vy: Math.sin(ang) * 520,
-        dmg: 26,
-        domeMult: 2.5,
+        vx: Math.cos(ang) * 530,
+        vy: Math.sin(ang) * 530,
+        dmg: 28,
+        domeMult: 2.65,
         color: '#fb923c',
         homing: false
       });
     });
-    addPopup(sub.x + 20, sub.y - 24, 'TORPEDO BARRAGE!', '#fb923c');
+    addPopup(sub.x + 20, sub.y - 24, 'SONIC BARRAGE!', '#fb923c');
   }
 
   function updateExtractionSequence(dt) {
@@ -1346,7 +1365,7 @@
     if (!state.running) return;
     spawnAcc += dt;
     state.sonarPingTimer += dt;
-    state.sonarEnergy = Math.min(100, state.sonarEnergy + 12 * dt);
+    state.sonarEnergy = Math.min(100, state.sonarEnergy + 13 * dt);
     if (state.barrageCooldown > 0) state.barrageCooldown = Math.max(0, state.barrageCooldown - dt);
     if (state.nanobotSwarmTimer > 0) state.nanobotSwarmTimer = Math.max(0, state.nanobotSwarmTimer - dt);
     if (state.lockAlertCd > 0) state.lockAlertCd = Math.max(0, state.lockAlertCd - dt);
@@ -1391,6 +1410,37 @@
       state.worldPanX = Math.min(state.maxWorldPanX * 0.78, state.worldPanX + 125 * dt);
     }
     syncWorldPositions();
+
+    // Hydrothermal trench vents & rising thermal bubbles
+    for (const v of state.thermalVents) {
+      if (v.activePlume > 0) {
+        v.activePlume = Math.max(0, v.activePlume - dt);
+        if (Math.random() < 0.45 && state.particles.length < 80) {
+          state.particles.push({
+            x: v.x + (Math.random() - 0.5) * 18,
+            y: v.y - 10,
+            vx: (Math.random() - 0.5) * 24,
+            vy: -95 - Math.random() * 55,
+            life: 0.55,
+            maxLife: 0.55,
+            color: '#fb923c',
+            r: 2.5
+          });
+        }
+        if (!state.extraction && sub.invuln <= 0 && Math.abs(sub.x - v.x) < 28 && sub.y < v.y && sub.y > v.y - 135) {
+          sub.hp = Math.max(0, sub.hp - 6);
+          sub.invuln = 0.75;
+          triggerShake(3.2, 0.14);
+          addPopup(sub.x, sub.y - 20, '-6 THERMAL VENT', '#fb923c');
+        }
+      } else {
+        v.plumeTimer -= dt;
+        if (v.plumeTimer <= 0) {
+          v.plumeTimer = 4.2 + Math.random() * 1.4;
+          v.activePlume = 1.25;
+        }
+      }
+    }
 
     const depthRatio = Math.max(0, Math.min(1, (sub.y - 84) / Math.max(80, H - 354)));
     const panRatio = Math.max(0, Math.min(1, state.worldPanX / Math.max(1, state.maxWorldPanX)));
@@ -1461,7 +1511,7 @@
         for (let j = state.enemies.length - 1; j >= 0; j--) {
           const en = state.enemies[j];
           if (en.x > sub.x && en.y >= beamTop && en.y <= beamBot) {
-            en.hp -= 130 * dt;
+            en.hp -= 140 * dt;
             if (en.hp <= 0) {
               state.score += en.pts;
               state.metalPoints += 10;
@@ -1477,9 +1527,9 @@
           if (!rig.destroyed && rig.x > sub.x && rig.y >= beamTop && rig.y <= beamBot) {
             rig.domeRegenDelay = 3.5;
             if (rig.domeHp > 0) {
-              rig.domeHp = Math.max(0, rig.domeHp - 150 * dt);
+              rig.domeHp = Math.max(0, rig.domeHp - 160 * dt);
             } else {
-              rig.hp -= 125 * dt;
+              rig.hp -= 135 * dt;
               if (rig.hp <= 0) {
                 rig.destroyed = true;
                 state.rigsShutDown += 1;
@@ -1497,9 +1547,9 @@
         }
         if (state.boss && state.boss.x > sub.x && state.boss.y >= beamTop && state.boss.y <= beamBot) {
           if (state.boss.shieldHp > 0) {
-            state.boss.shieldHp = Math.max(0, state.boss.shieldHp - 165 * dt);
+            state.boss.shieldHp = Math.max(0, state.boss.shieldHp - 175 * dt);
           } else {
-            state.boss.hp -= 125 * dt;
+            state.boss.hp -= 135 * dt;
           }
         }
       }
@@ -1949,11 +1999,32 @@
     hudScore.textContent = state.score.toLocaleString();
     hudFlares.textContent = state.flares;
     hudSonar.textContent = `${Math.round(state.sonarEnergy)}%`;
-    btnWingman.disabled = state.assistActive || state.assistCooldown > 0;
-    btnZokito.disabled = state.rescueCooldown > 0 || Boolean(state.extraction);
-    btnFlare.disabled = state.flares <= 0;
-    btnLaser.disabled = state.sonarEnergy < 35 || state.sonarBeamTimer > 0;
-    btnBarrage.disabled = state.barrageCooldown > 0;
+
+    const wingReady = !state.assistActive && state.assistCooldown <= 0;
+    const zokitoReady = state.rescueCooldown <= 0 && !state.extraction;
+    const flareReady = state.flares > 0;
+    const laserReady = state.sonarEnergy >= 35 && state.sonarBeamTimer <= 0;
+    const barrageReady = state.barrageCooldown <= 0;
+
+    btnWingman.disabled = !wingReady;
+    btnWingman.textContent = wingReady ? 'WINGMAN' : `WING (${Math.ceil(state.assistCooldown)}s)`;
+    btnWingman.classList.toggle('ready-glow', wingReady);
+
+    btnZokito.disabled = !zokitoReady;
+    btnZokito.textContent = zokitoReady ? 'ZOKITO' : `ZOKITO (${Math.ceil(state.rescueCooldown)}s)`;
+    btnZokito.classList.toggle('ready-glow', zokitoReady);
+
+    btnFlare.disabled = !flareReady;
+    btnFlare.textContent = `FLARE (${state.flares})`;
+    btnFlare.classList.toggle('ready-glow', flareReady);
+
+    btnLaser.disabled = !laserReady;
+    btnLaser.textContent = laserReady ? 'LASER PULSE' : `LASER (${Math.round(state.sonarEnergy)}%)`;
+    btnLaser.classList.toggle('ready-glow', laserReady);
+
+    btnBarrage.disabled = !barrageReady;
+    btnBarrage.textContent = barrageReady ? 'BARRAGE' : `BARRAGE (${state.barrageCooldown.toFixed(1)}s)`;
+    btnBarrage.classList.toggle('ready-glow', barrageReady);
 
     if (state.boss) {
       bossBarFill.style.width = `${Math.max(0, (state.boss.hp / state.boss.maxHp) * 100)}%`;
@@ -2051,13 +2122,21 @@
     ctx.restore();
   }
 
+  // Bioluminescent sea life with soft ambient halos so combat targets stay crisp
   function drawSeaCreature(sl) {
     ctx.save();
     ctx.translate(sl.x, sl.y);
     if (sl.vx < 0) ctx.scale(-1, 1);
 
+    const haloColor = sl.kind === 'octopus' ? 'rgba(192, 132, 252, 0.16)' : 'rgba(56, 189, 248, 0.14)';
+    ctx.fillStyle = haloColor;
+    ctx.beginPath();
+    ctx.arc(0, 0, 26, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.globalAlpha = 0.78;
     if (sl.kind === 'hammerhead') {
-      ctx.fillStyle = '#334e68';
+      ctx.fillStyle = '#1e3a5f';
       ctx.strokeStyle = '#7dd3fc';
       ctx.lineWidth = 1.2;
       ctx.beginPath();
@@ -2071,23 +2150,19 @@
       ctx.fill();
       ctx.stroke();
       ctx.fillRect(14, -10, 4.5, 20);
-    } else if (sl.kind === 'tiger_shark') {
-      ctx.fillStyle = '#243b53';
+    } else if (sl.kind === 'manta_ray') {
+      const flap = Math.sin(sl.phase * 1.6) * 4;
+      ctx.fillStyle = '#172554';
       ctx.strokeStyle = '#67e8f9';
-      ctx.lineWidth = 1.2;
+      ctx.lineWidth = 1.3;
       ctx.beginPath();
-      ctx.ellipse(0, 0, 22, 7.5, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(-2, -7);
-      ctx.lineTo(5, -16);
-      ctx.lineTo(9, -6);
-      ctx.closePath();
+      ctx.moveTo(15, 0);
+      ctx.quadraticCurveTo(0, -14 - flap, -15, 0);
+      ctx.quadraticCurveTo(0, 14 + flap, 15, 0);
       ctx.fill();
       ctx.stroke();
     } else {
-      ctx.fillStyle = '#a855f7';
+      ctx.fillStyle = '#7e22ce';
       ctx.strokeStyle = '#e9d5ff';
       ctx.lineWidth = 1.2;
       ctx.beginPath();
@@ -2109,6 +2184,15 @@
     ctx.save();
     ctx.translate(jf.x, jf.y);
     const bellW = jf.r + Math.sin(jf.pulse) * 2.2;
+
+    const glow = ctx.createRadialGradient(0, 2, 2, 0, 4, bellW * 2.1);
+    glow.addColorStop(0, jf.color === '#c084fc' ? 'rgba(192, 132, 252, 0.24)' : 'rgba(34, 211, 238, 0.22)');
+    glow.addColorStop(1, 'rgba(2, 8, 19, 0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(0, 4, bellW * 2.1, 0, Math.PI * 2);
+    ctx.fill();
+
     ctx.fillStyle = jf.color;
     ctx.globalAlpha = 0.72;
     ctx.beginPath();
@@ -2125,6 +2209,40 @@
       ctx.stroke();
     }
     ctx.restore();
+  }
+
+  function drawThermalVents(shelfY) {
+    for (const v of state.thermalVents) {
+      if (v.x < -50 || v.x > W + 50) continue;
+      ctx.save();
+      ctx.translate(v.x, shelfY - 4);
+      ctx.fillStyle = '#431407';
+      ctx.strokeStyle = '#fb923c';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(-12, 4);
+      ctx.lineTo(-6, -10);
+      ctx.lineTo(6, -10);
+      ctx.lineTo(12, 4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      if (v.activePlume > 0) {
+        const pg = ctx.createLinearGradient(0, -10, 0, -135);
+        pg.addColorStop(0, 'rgba(251, 146, 60, 0.45)');
+        pg.addColorStop(1, 'rgba(251, 146, 60, 0)');
+        ctx.fillStyle = pg;
+        ctx.beginPath();
+        ctx.moveTo(-8, -10);
+        ctx.lineTo(-22, -135);
+        ctx.lineTo(22, -135);
+        ctx.lineTo(8, -10);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+    }
   }
 
   function drawStyledPickup(p) {
@@ -2200,6 +2318,8 @@
       ctx.lineWidth = 1.6;
       ctx.stroke();
     }
+
+    drawThermalVents(shelfY);
 
     for (const sc of state.fishSchools) {
       ctx.fillStyle = sc.color;
@@ -2326,8 +2446,8 @@
     if (state.sonarBeamTimer > 0) {
       ctx.save();
       const beamGrad = ctx.createLinearGradient(sub.x + 38, sub.y, W, sub.y);
-      beamGrad.addColorStop(0, 'rgba(34, 211, 238, 0.65)');
-      beamGrad.addColorStop(0.6, 'rgba(56, 189, 248, 0.25)');
+      beamGrad.addColorStop(0, 'rgba(34, 211, 238, 0.72)');
+      beamGrad.addColorStop(0.6, 'rgba(56, 189, 248, 0.28)');
       beamGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
       ctx.fillStyle = beamGrad;
       ctx.beginPath();
