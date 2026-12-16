@@ -291,7 +291,7 @@
     <div class="brief-card">
       <h1 id="ov-title">Vanguard Space Fleet</h1>
       <p id="ov-desc">
-        Start in top-down <em>Galaxy</em>-style squadrons, trigger <strong>Turbo Jump</strong> speed bursts, break out of tractor captures, and evolve into the <strong>Apex Tactical Gunship</strong> with <strong>3 Hull Reserves</strong> before entering the warp into side-scroller fleet combat!
+        Start in top-down <em>Galaxy</em>-style squadrons, trigger <strong>Turbo Jump</strong> speed bursts, break out of tractor captures, and evolve into the <strong>Apex Tactical Gunship</strong> with <strong>3 Hull Reserves</strong> before entering the warp into side-scroller fleet combat and the <strong>2D Brawler</strong>!
       </p>
       <div class="ov-actions">
         <button id="ov-btn" class="start-btn">LAUNCH SOLO FLAGSHIP</button>
@@ -345,10 +345,72 @@
 
   function resizeArena() {
     const rect = wrap.getBoundingClientRect();
-    W = canvas.width = Math.max(300, Math.round(rect.width));
-    H = canvas.height = Math.max(460, Math.round(rect.height));
+    W = canvas.width = Math.max(300, Math.round(rect.width || 420));
+    H = canvas.height = Math.max(460, Math.round(rect.height || 740));
   }
   window.addEventListener('resize', resizeArena);
+
+  const state = {
+    running: false,
+    countingDown: false,
+    countdownVal: 3,
+    countdownAcc: 0,
+    stage: 'topdown_patrol',
+    perspective: 'topdown',
+    preferredPerspective: 'topdown',
+    loopCount: 1,
+    score: 0,
+    metal: 0,
+    rescuedDroids: 0,
+    planetsSaved: 0,
+    trinityCharge: 50,
+    trinityTimer: 0,
+    assistActive: false,
+    assistTimer: 0,
+    autoFire: true,
+    stageTimer: 0,
+    portalY: -120,
+    shakeTime: 0,
+    shakeMag: 0,
+    shockwaves: [],
+    harmonicWaves: [],
+    squadTrackers: {},
+    stars: [],
+    celestials: [],
+    planetCrisis: null,
+    asteroids: [],
+    pickups: [],
+    enemies: [],
+    bosses: [],
+    playerBullets: [],
+    enemyBullets: [],
+    particles: [],
+    floatingTexts: [],
+    wingmen: []
+  };
+
+  const player = {
+    x: 210,
+    y: 540,
+    targetX: 210,
+    targetY: 540,
+    w: 68,
+    h: 68,
+    lives: 3,
+    hp: 100,
+    maxHp: 100,
+    weaponTier: 1,
+    apexTimer: 0,
+    turboTimer: 0,
+    turboCd: 0,
+    slowTimer: 0,
+    capturedBy: null,
+    mirrorShield: 0,
+    fireCooldown: 0,
+    invuln: 0,
+    lastHitAt: 0,
+    nanoAcc: 0
+  };
 
   function syncRFLRewards(pts, ore) {
     const p = Math.max(0, Math.round(Number(pts || 0)));
@@ -471,208 +533,172 @@
     }
   });
 
-  // Standalone multi-layered Web Audio synth (no generic old-school bleeps)
+  // Mobile-safe multi-layered Web Audio synth
   const audio = {
     ctx: null,
     noiseBuffer: null,
     enabled: true,
     unlock() {
       if (!this.enabled) return;
-      if (!this.ctx) {
-        const AC = window.AudioContext || window.webkitAudioContext;
-        if (AC) this.ctx = new AC();
-      }
-      if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
-      if (this.ctx && !this.noiseBuffer) {
-        const len = Math.floor(this.ctx.sampleRate * 1.2);
-        const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
-        const data = buf.getChannelData(0);
-        for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
-        this.noiseBuffer = buf;
-      }
+      try {
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) this.ctx = new AC();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+        if (this.ctx && !this.noiseBuffer) {
+          const len = Math.floor(this.ctx.sampleRate * 1.0);
+          const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+          const data = buf.getChannelData(0);
+          for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+          this.noiseBuffer = buf;
+        }
+      } catch (_) {}
     },
-    _noiseSource(duration) {
-      if (!this.ctx || !this.noiseBuffer) return null;
-      const src = this.ctx.createBufferSource();
-      src.buffer = this.noiseBuffer;
-      src.loop = true;
-      src.stop(this.ctx.currentTime + duration + 0.02);
-      return src;
+    _playNoise(duration, startFreq, endFreq, peakGain) {
+      if (!this.ctx || !this.noiseBuffer) return;
+      try {
+        const now = this.ctx.currentTime;
+        const src = this.ctx.createBufferSource();
+        src.buffer = this.noiseBuffer;
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(startFreq, now);
+        filter.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), now + duration);
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(peakGain, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+        src.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+        src.start(now, 0, duration + 0.02);
+      } catch (_) {}
     },
     laser(isApex = false, tier = 1) {
-      if (!this.enabled || !this.ctx) return;
-      const now = this.ctx.currentTime;
-      const jitter = 0.94 + Math.random() * 0.12;
-
-      const osc = this.ctx.createOscillator();
-      const filter = this.ctx.createBiquadFilter();
-      const gain = this.ctx.createGain();
-      osc.type = isApex ? 'sawtooth' : (tier >= 3 ? 'sawtooth' : 'triangle');
-      const startFreq = (isApex ? 1240 : (tier >= 2 ? 1040 : 880)) * jitter;
-      const endFreq = (isApex ? 175 : 205) * jitter;
-      osc.frequency.setValueAtTime(startFreq, now);
-      osc.frequency.exponentialRampToValueAtTime(endFreq, now + 0.085);
-
-      filter.type = 'bandpass';
-      filter.frequency.setValueAtTime(isApex ? 2350 : 1650, now);
-      filter.Q.value = 1.9;
-
-      gain.gain.setValueAtTime(isApex ? 0.045 : 0.03, now);
-      gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.09);
-
-      osc.connect(filter);
-      filter.connect(gain);
-      gain.connect(this.ctx.destination);
-      osc.start(now);
-      osc.stop(now + 0.095);
-
-      const sub = this.ctx.createOscillator();
-      const subGain = this.ctx.createGain();
-      sub.type = 'sine';
-      sub.frequency.setValueAtTime((isApex ? 195 : 145) * jitter, now);
-      sub.frequency.exponentialRampToValueAtTime(50, now + 0.06);
-      subGain.gain.setValueAtTime(isApex ? 0.05 : 0.028, now);
-      subGain.gain.exponentialRampToValueAtTime(0.0008, now + 0.065);
-      sub.connect(subGain);
-      subGain.connect(this.ctx.destination);
-      sub.start(now);
-      sub.stop(now + 0.07);
-    },
-    explosion(heavy = false) {
-      if (!this.enabled || !this.ctx) return;
-      const now = this.ctx.currentTime;
-      const dur = heavy ? 0.48 : 0.25;
-
-      const noise = this._noiseSource(dur);
-      if (noise) {
-        const filter = this.ctx.createBiquadFilter();
-        const nGain = this.ctx.createGain();
-        filter.type = 'lowpass';
-        filter.frequency.setValueAtTime(heavy ? 1150 : 820, now);
-        filter.frequency.exponentialRampToValueAtTime(105, now + dur);
-
-        nGain.gain.setValueAtTime(heavy ? 0.16 : 0.09, now);
-        nGain.gain.exponentialRampToValueAtTime(0.001, now + dur);
-
-        noise.connect(filter);
-        filter.connect(nGain);
-        nGain.connect(this.ctx.destination);
-        noise.start(now);
-      }
-
-      const boom = this.ctx.createOscillator();
-      const bGain = this.ctx.createGain();
-      boom.type = 'sine';
-      boom.frequency.setValueAtTime(heavy ? 125 : 95, now);
-      boom.frequency.exponentialRampToValueAtTime(28, now + dur * 0.85);
-      bGain.gain.setValueAtTime(heavy ? 0.18 : 0.095, now);
-      bGain.gain.exponentialRampToValueAtTime(0.001, now + dur * 0.9);
-      boom.connect(bGain);
-      bGain.connect(this.ctx.destination);
-      boom.start(now);
-      boom.stop(now + dur);
-    },
-    powerup() {
-      if (!this.enabled || !this.ctx) return;
-      const now = this.ctx.currentTime;
-      [440, 660, 880].forEach((freq, idx) => {
+      if (!this.enabled || !this.ctx || this.ctx.state !== 'running') return;
+      try {
+        const now = this.ctx.currentTime;
+        const jitter = 0.94 + Math.random() * 0.12;
         const osc = this.ctx.createOscillator();
         const gain = this.ctx.createGain();
-        const t0 = now + idx * 0.045;
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(freq, t0);
-        osc.frequency.exponentialRampToValueAtTime(freq * 1.25, t0 + 0.14);
-        gain.gain.setValueAtTime(0.055, t0);
-        gain.gain.exponentialRampToValueAtTime(0.0008, t0 + 0.15);
+        osc.type = isApex ? 'sawtooth' : (tier >= 3 ? 'sawtooth' : 'triangle');
+        osc.frequency.setValueAtTime((isApex ? 1240 : (tier >= 2 ? 1040 : 880)) * jitter, now);
+        osc.frequency.exponentialRampToValueAtTime((isApex ? 175 : 205) * jitter, now + 0.085);
+        gain.gain.setValueAtTime(isApex ? 0.045 : 0.03, now);
+        gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.09);
         osc.connect(gain);
         gain.connect(this.ctx.destination);
-        osc.start(t0);
-        osc.stop(t0 + 0.16);
-      });
+        osc.start(now);
+        osc.stop(now + 0.095);
+      } catch (_) {}
+    },
+    explosion(heavy = false) {
+      if (!this.enabled || !this.ctx || this.ctx.state !== 'running') return;
+      try {
+        const now = this.ctx.currentTime;
+        const dur = heavy ? 0.44 : 0.24;
+        this._playNoise(dur, heavy ? 1150 : 820, 105, heavy ? 0.15 : 0.09);
+        const boom = this.ctx.createOscillator();
+        const bGain = this.ctx.createGain();
+        boom.type = 'sine';
+        boom.frequency.setValueAtTime(heavy ? 125 : 95, now);
+        boom.frequency.exponentialRampToValueAtTime(28, now + dur * 0.85);
+        bGain.gain.setValueAtTime(heavy ? 0.16 : 0.09, now);
+        bGain.gain.exponentialRampToValueAtTime(0.001, now + dur * 0.9);
+        boom.connect(bGain);
+        bGain.connect(this.ctx.destination);
+        boom.start(now);
+        boom.stop(now + dur);
+      } catch (_) {}
+    },
+    powerup() {
+      if (!this.enabled || !this.ctx || this.ctx.state !== 'running') return;
+      try {
+        const now = this.ctx.currentTime;
+        [440, 660, 880].forEach((freq, idx) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          const t0 = now + idx * 0.045;
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, t0);
+          osc.frequency.exponentialRampToValueAtTime(freq * 1.25, t0 + 0.14);
+          gain.gain.setValueAtTime(0.055, t0);
+          gain.gain.exponentialRampToValueAtTime(0.0008, t0 + 0.15);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(t0);
+          osc.stop(t0 + 0.16);
+        });
+      } catch (_) {}
     },
     turboJump() {
-      if (!this.enabled || !this.ctx) return;
-      const now = this.ctx.currentTime;
-      const noise = this._noiseSource(0.32);
-      if (noise) {
-        const bp = this.ctx.createBiquadFilter();
-        const ng = this.ctx.createGain();
-        bp.type = 'bandpass';
-        bp.frequency.setValueAtTime(420, now);
-        bp.frequency.exponentialRampToValueAtTime(2600, now + 0.28);
-        bp.Q.value = 1.4;
-        ng.gain.setValueAtTime(0.09, now);
-        ng.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
-        noise.connect(bp);
-        bp.connect(ng);
-        ng.connect(this.ctx.destination);
-        noise.start(now);
-      }
-      const sweep = this.ctx.createOscillator();
-      const sg = this.ctx.createGain();
-      sweep.type = 'sine';
-      sweep.frequency.setValueAtTime(190, now);
-      sweep.frequency.exponentialRampToValueAtTime(960, now + 0.24);
-      sg.gain.setValueAtTime(0.065, now);
-      sg.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
-      sweep.connect(sg);
-      sg.connect(this.ctx.destination);
-      sweep.start(now);
-      sweep.stop(now + 0.27);
+      if (!this.enabled || !this.ctx || this.ctx.state !== 'running') return;
+      try {
+        const now = this.ctx.currentTime;
+        this._playNoise(0.3, 420, 2400, 0.08);
+        const sweep = this.ctx.createOscillator();
+        const sg = this.ctx.createGain();
+        sweep.type = 'sine';
+        sweep.frequency.setValueAtTime(190, now);
+        sweep.frequency.exponentialRampToValueAtTime(960, now + 0.24);
+        sg.gain.setValueAtTime(0.06, now);
+        sg.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+        sweep.connect(sg);
+        sg.connect(this.ctx.destination);
+        sweep.start(now);
+        sweep.stop(now + 0.27);
+      } catch (_) {}
     },
     reflect() {
-      if (!this.enabled || !this.ctx) return;
-      const now = this.ctx.currentTime;
-      const osc = this.ctx.createOscillator();
-      const gain = this.ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(1320, now);
-      osc.frequency.exponentialRampToValueAtTime(2150, now + 0.07);
-      gain.gain.setValueAtTime(0.05, now);
-      gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.075);
-      osc.connect(gain);
-      gain.connect(this.ctx.destination);
-      osc.start(now);
-      osc.stop(now + 0.08);
+      if (!this.enabled || !this.ctx || this.ctx.state !== 'running') return;
+      try {
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(1320, now);
+        osc.frequency.exponentialRampToValueAtTime(2150, now + 0.07);
+        gain.gain.setValueAtTime(0.05, now);
+        gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.075);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.08);
+      } catch (_) {}
     },
     trinity() {
-      if (!this.enabled || !this.ctx) return;
-      const now = this.ctx.currentTime;
-      const osc1 = this.ctx.createOscillator();
-      const osc2 = this.ctx.createOscillator();
-      const gain = this.ctx.createGain();
-      osc1.type = 'sawtooth';
-      osc2.type = 'triangle';
-      osc1.frequency.setValueAtTime(160, now);
-      osc1.frequency.exponentialRampToValueAtTime(520, now + 0.35);
-      osc2.frequency.setValueAtTime(240, now);
-      osc2.frequency.exponentialRampToValueAtTime(780, now + 0.35);
-
-      gain.gain.setValueAtTime(0.07, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
-
-      osc1.connect(gain);
-      osc2.connect(gain);
-      gain.connect(this.ctx.destination);
-      osc1.start(now);
-      osc2.start(now);
-      osc1.stop(now + 0.56);
-      osc2.stop(now + 0.56);
+      if (!this.enabled || !this.ctx || this.ctx.state !== 'running') return;
+      try {
+        const now = this.ctx.currentTime;
+        const osc1 = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc1.type = 'sawtooth';
+        osc1.frequency.setValueAtTime(160, now);
+        osc1.frequency.exponentialRampToValueAtTime(520, now + 0.35);
+        gain.gain.setValueAtTime(0.065, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.52);
+        osc1.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc1.start(now);
+        osc1.stop(now + 0.54);
+      } catch (_) {}
     },
     telegraph() {
-      if (!this.enabled || !this.ctx) return;
-      const now = this.ctx.currentTime;
-      const osc = this.ctx.createOscillator();
-      const gain = this.ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(300, now);
-      osc.frequency.linearRampToValueAtTime(620, now + 0.24);
-      gain.gain.setValueAtTime(0.045, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
-      osc.connect(gain);
-      gain.connect(this.ctx.destination);
-      osc.start(now);
-      osc.stop(now + 0.27);
+      if (!this.enabled || !this.ctx || this.ctx.state !== 'running') return;
+      try {
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(300, now);
+        osc.frequency.linearRampToValueAtTime(620, now + 0.24);
+        gain.gain.setValueAtTime(0.045, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.27);
+      } catch (_) {}
     }
   };
 
@@ -682,45 +708,17 @@
     if (audio.enabled) { audio.unlock(); audio.powerup(); }
   });
 
-  function loadSprite(src, stripWhiteBg = false) {
+  function loadSprite(src) {
     const img = new Image();
-    const obj = { img, ready: false, canvas: null };
-    img.onload = () => {
-      if (stripWhiteBg) {
-        try {
-          const off = document.createElement('canvas');
-          off.width = img.naturalWidth || img.width;
-          off.height = img.naturalHeight || img.height;
-          const octx = off.getContext('2d');
-          octx.drawImage(img, 0, 0);
-          const id = octx.getImageData(0, 0, off.width, off.height);
-          const d = id.data;
-          for (let i = 0; i < d.length; i += 4) {
-            const r = d[i], g = d[i + 1], b = d[i + 2];
-            if (r > 236 && g > 236 && b > 236) {
-              d[i + 3] = 0;
-            } else if (r > 218 && g > 218 && b > 218) {
-              const avg = (r + g + b) / 3;
-              d[i + 3] = Math.round(255 * Math.max(0, (255 - avg) / 37));
-            }
-          }
-          octx.putImageData(id, 0, 0);
-          obj.canvas = off;
-          obj.ready = true;
-          return;
-        } catch (_) {}
-      }
-      obj.canvas = img;
-      obj.ready = true;
-    };
+    const obj = { img, ready: false };
+    img.onload = () => { obj.ready = true; };
     img.src = src;
     return obj;
   }
 
-  // Flagship + Apex Tactical Gunship (1797389763012.png) + Boss & Droid Sprites
   const sprites = {
     playerTop: loadSprite('vanguard-starship-top-helix.png'),
-    playerApex: loadSprite('1797389763012.png', true),
+    playerApex: loadSprite('1797389763012.png'),
     wingman1: loadSprite('nenambi-resonance-cruiser-helix.png'),
     wingman2: loadSprite('vanguard-starship-top-helix.png'),
     chronoDown: loadSprite('Screenshot_20261209_170234_Chrome.png'),
@@ -736,68 +734,6 @@
     { name: 'Striker Drone', pts: 60, hp: 72, speed: 95, color: '#ff4d6d', col: 1, row: 1 },
     { name: 'Heavy Interceptor', pts: 120, hp: 110, speed: 78, color: '#00f5d4', col: 2, row: 2 }
   ];
-
-  const state = {
-    running: false,
-    countingDown: false,
-    countdownVal: 3,
-    countdownAcc: 0,
-    stage: 'topdown_patrol', // 'topdown_patrol' | 'asteroid_field' | 'planet_crisis' | 'topdown_boss' | 'warp_portal' | 'side_waves' | 'side_fleet_boss'
-    perspective: 'topdown',
-    preferredPerspective: 'topdown', // 'topdown' | 'sidescroll'
-    loopCount: 1,
-    score: 0,
-    metal: 0,
-    rescuedDroids: 0,
-    planetsSaved: 0,
-    trinityCharge: 50,
-    trinityTimer: 0,
-    assistActive: false,
-    assistTimer: 0,
-    autoFire: true,
-    stageTimer: 0,
-    portalY: -120,
-    shakeTime: 0,
-    shakeMag: 0,
-    shockwaves: [],
-    harmonicWaves: [],
-    squadTrackers: {},
-    stars: [],
-    celestials: [],
-    planetCrisis: null,
-    asteroids: [],
-    pickups: [],
-    enemies: [],
-    bosses: [],
-    playerBullets: [],
-    enemyBullets: [],
-    particles: [],
-    floatingTexts: [],
-    wingmen: []
-  };
-
-  const player = {
-    x: 210,
-    y: 540,
-    targetX: 210,
-    targetY: 540,
-    w: 68,
-    h: 68,
-    lives: 3,
-    hp: 100,
-    maxHp: 100,
-    weaponTier: 1,
-    apexTimer: 0,
-    turboTimer: 0,
-    turboCd: 0,
-    slowTimer: 0,
-    capturedBy: null,
-    mirrorShield: 0,
-    fireCooldown: 0,
-    invuln: 0,
-    lastHitAt: 0,
-    nanoAcc: 0
-  };
 
   function triggerScreenShake(mag = 5, duration = 0.22) {
     state.shakeMag = Math.max(state.shakeMag, mag);
@@ -815,7 +751,6 @@
     player.invuln = Math.max(player.invuln, 0.55);
     player.slowTimer = 0;
 
-    // Break tractor capture if locked on
     if (player.capturedBy) {
       player.capturedBy.tractorActive = false;
       player.capturedBy = null;
@@ -847,7 +782,7 @@
 
   function initStarsAndCelestials() {
     state.stars = [];
-    for (let i = 0; i < 95; i++) {
+    for (let i = 0; i < 85; i++) {
       state.stars.push({
         x: Math.random() * W,
         y: Math.random() * H,
@@ -872,6 +807,7 @@
   }
 
   function addFloatingText(x, y, text, color = '#ffd166') {
+    if (state.floatingTexts.length > 24) state.floatingTexts.shift();
     state.floatingTexts.push({ x, y, text, color, life: 0.95, maxLife: 0.95 });
   }
 
@@ -1036,7 +972,6 @@
     showBanner('TRINITY SOLAR BEAM LOCKED!');
   }
 
-  // Silent deployment (no banner) with role-based dogfight/intercept logic
   function summonAssistSquad() {
     if (!state.running || state.assistActive) return;
     state.assistActive = true;
@@ -1168,7 +1103,6 @@
     }
   }
 
-  // Galaxy-style sweeping entry & dive squadrons in top-down space
   function spawnTopDownDroidSquad() {
     const tier = DROID_TIERS[Math.floor(Math.random() * DROID_TIERS.length)];
     const count = 3;
@@ -1380,7 +1314,8 @@
   }
 
   function spawnExplosion(x, y, color, count = 12) {
-    for (let i = 0; i < count; i++) {
+    const allowed = Math.min(count, Math.max(0, 120 - state.particles.length));
+    for (let i = 0; i < allowed; i++) {
       const a = Math.random() * Math.PI * 2;
       const spd = 35 + Math.random() * 165;
       state.particles.push({
@@ -1401,7 +1336,7 @@
   }
 
   function applyBossDamage(boss, dmg) {
-    boss.hitFlash = 0.07;
+    boss.hitFlash = 0.08;
     if (boss.barrier && boss.barrier > 0) {
       const absorbed = Math.min(boss.barrier, dmg * 0.58);
       boss.barrier -= absorbed;
@@ -1511,7 +1446,6 @@
       if (sw.life <= 0) state.shockwaves.splice(i, 1);
     }
 
-    // Nanobot hull repair (faster when metal is higher or recently unhit)
     if (player.hp > 0 && player.hp < player.maxHp) {
       const sinceHit = (performance.now() - player.lastHitAt) / 1000;
       const metalBoost = 1 + Math.min(1.2, state.metal * 0.015);
@@ -1537,7 +1471,6 @@
       }
     }
 
-    // Parallax planets & moons
     for (const cel of state.celestials) {
       cel.y += cel.vy * dt;
       cel.x += cel.vx * dt;
@@ -1555,7 +1488,6 @@
     if (keys['arrowup'] || keys['w'] || dpadState.up) player.targetY -= moveSpd * dt;
     if (keys['arrowdown'] || keys['s'] || dpadState.down) player.targetY += moveSpd * dt;
 
-    // Syndicate Flagship magnetic vortex pull
     for (const b of state.bosses) {
       if (b.vortexTimer && b.vortexTimer > 0) {
         b.vortexTimer = Math.max(0, b.vortexTimer - dt);
@@ -1564,7 +1496,6 @@
       }
     }
 
-    // Enemy tractor capture tether (if not in turbo jump)
     if (player.capturedBy && player.capturedBy.hp <= 0) {
       player.capturedBy = null;
     }
@@ -1586,7 +1517,6 @@
       firePlayerSalvo();
     }
 
-    // Tag-team & intercept AI wingmen (no extra banner)
     if (state.assistActive) {
       state.assistTimer -= dt;
       if (state.assistTimer <= 0) {
@@ -1665,7 +1595,7 @@
         if (beamTarget.maxHp > 200) applyBossDamage(beamTarget, 275 * dt);
         else {
           beamTarget.hp -= 275 * dt;
-          beamTarget.hitFlash = 0.07;
+          beamTarget.hitFlash = 0.08;
         }
         if (Math.random() < 0.45) {
           spawnExplosion(beamTarget.x + (Math.random() - 0.5) * 35, beamTarget.y + (Math.random() - 0.5) * 35, '#ffd166', 3);
@@ -1673,7 +1603,6 @@
       }
     }
 
-    // Stage flow with asteroid belt, volcanic planet rescue, Chrono Lock, and continuous space loop
     if (state.stage === 'topdown_patrol') {
       if (spawnAcc >= 0.88) {
         spawnAcc = 0;
@@ -1793,7 +1722,7 @@
         const en = state.enemies[j];
         if (Math.abs(b.x - en.x) < en.w * 0.54 && Math.abs(b.y - en.y) < en.h * 0.54) {
           en.hp -= b.dmg;
-          en.hitFlash = 0.07;
+          en.hitFlash = 0.08;
           addTrinity(4.5);
           spawnExplosion(b.x, b.y, '#ff9f1c', 4);
           hit = true;
@@ -1996,7 +1925,6 @@
       }
     }
 
-    // Harmonic sweeping beams from Dread Harmonic Cruiser
     for (let i = state.harmonicWaves.length - 1; i >= 0; i--) {
       const hw = state.harmonicWaves[i];
       hw.x += hw.vx * dt;
@@ -2275,15 +2203,19 @@
     const rewardPts = state.score + state.metal * 10 + state.rescuedDroids * 60 + state.planetsSaved * 250;
     const rewardOre = state.metal + state.rescuedDroids * 5 + state.planetsSaved * 15;
     syncRFLRewards(rewardPts, rewardOre);
-    hudMode.textContent = `LOOP #${state.loopCount} CLEARED`;
-    showBanner(`SPACE FLEET LOOP #${state.loopCount} CLEARED!`);
+    hudMode.textContent = 'ENTERING 2D BRAWLER';
+    showBanner('FLEET CLEARED — ENTERING 2D BRAWLER...');
 
     overlayPrimaryAction = 'next_loop';
     ovTitle.textContent = 'Fleet Sector Cleared';
-    ovDesc.textContent = `Score: ${state.score.toLocaleString()} | Metal: ${state.metal} | Droids Rescued: ${state.rescuedDroids} | Worlds Saved: ${state.planetsSaved}. Keep patrolling Space Fleet or return to Command Deck.`;
+    ovDesc.textContent = `Score: ${state.score.toLocaleString()} | Metal: ${state.metal} | Droids Rescued: ${state.rescuedDroids} | Worlds Saved: ${state.planetsSaved}. Launching 2D Brawler...`;
     ovBtn.textContent = `CONTINUE SPACE FLEET (LOOP #${state.loopCount + 1})`;
     ovSecondaryBtn.style.display = 'block';
     overlay.style.display = 'flex';
+
+    victoryTransitionTimer = setTimeout(() => {
+      launch2DBrawlerStage();
+    }, 1350);
   }
 
   function drawSpriteEntity(sprObj, x, y, w, h, angleRad = 0, fallbackColor = '#ffd166', flipX = false, flash = false) {
@@ -2291,11 +2223,8 @@
     ctx.translate(x, y);
     if (flipX) ctx.scale(-1, 1);
     if (angleRad) ctx.rotate(angleRad);
-    if (flash) {
-      ctx.filter = 'brightness(2.2) saturate(0.3)';
-    }
-    if (sprObj && sprObj.ready && sprObj.canvas) {
-      ctx.drawImage(sprObj.canvas, -w * 0.5, -h * 0.5, w, h);
+    if (sprObj && sprObj.ready && sprObj.img) {
+      ctx.drawImage(sprObj.img, -w * 0.5, -h * 0.5, w, h);
     } else {
       ctx.fillStyle = fallbackColor;
       ctx.beginPath();
@@ -2305,6 +2234,11 @@
       ctx.lineTo(-w * 0.45, h * 0.45);
       ctx.closePath();
       ctx.fill();
+    }
+    if (flash) {
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(-w * 0.42, -h * 0.42, w * 0.84, h * 0.84);
     }
     ctx.restore();
   }
@@ -2527,17 +2461,21 @@
         ctx.restore();
       }
       ctx.save();
-      if (en.hitFlash > 0) ctx.filter = 'brightness(2.2) saturate(0.3)';
-      if (en.type === 'droid_top' && sprites.droidsTop.ready) {
-        const cellW = sprites.droidsTop.canvas.width / 6;
-        const cellH = sprites.droidsTop.canvas.height / 6;
-        ctx.drawImage(sprites.droidsTop.canvas, (en.col % 6) * cellW, 0, cellW, cellH, en.x - en.w * 0.5, en.y - en.h * 0.5, en.w, en.h);
-      } else if (en.type === 'droid_side' && sprites.droidsSide.ready) {
-        const cellW = sprites.droidsSide.canvas.width / 2;
-        const cellH = sprites.droidsSide.canvas.height / 3;
-        ctx.drawImage(sprites.droidsSide.canvas, (en.col % 2) * cellW, (en.row % 3) * cellH, cellW, cellH, en.x - en.w * 0.5, en.y - en.h * 0.5, en.w, en.h);
+      if (en.type === 'droid_top' && sprites.droidsTop.ready && sprites.droidsTop.img) {
+        const cellW = sprites.droidsTop.img.naturalWidth / 6;
+        const cellH = sprites.droidsTop.img.naturalHeight / 6;
+        ctx.drawImage(sprites.droidsTop.img, (en.col % 6) * cellW, 0, cellW, cellH, en.x - en.w * 0.5, en.y - en.h * 0.5, en.w, en.h);
+      } else if (en.type === 'droid_side' && sprites.droidsSide.ready && sprites.droidsSide.img) {
+        const cellW = sprites.droidsSide.img.naturalWidth / 2;
+        const cellH = sprites.droidsSide.img.naturalHeight / 3;
+        ctx.drawImage(sprites.droidsSide.img, (en.col % 2) * cellW, (en.row % 3) * cellH, cellW, cellH, en.x - en.w * 0.5, en.y - en.h * 0.5, en.w, en.h);
       } else {
         drawSpriteEntity(null, en.x, en.y, en.w, en.h, Math.PI, '#ff4d6d');
+      }
+      if (en.hitFlash > 0) {
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(en.x - en.w * 0.4, en.y - en.h * 0.4, en.w * 0.8, en.h * 0.8);
       }
       ctx.restore();
     }
@@ -2700,10 +2638,14 @@
   }
 
   function loop(now) {
-    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
     lastTime = now;
-    update(dt);
-    render();
+    try {
+      update(dt);
+      render();
+    } catch (err) {
+      console.error('Space Fleet frame error:', err);
+    }
     requestAnimationFrame(loop);
   }
 
