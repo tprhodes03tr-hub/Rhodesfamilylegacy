@@ -1,13 +1,13 @@
 /**
- * rfl-vanguard-campaigns.js (v3.39 - Aspect-Safe Canvas Sizing for Wakan Trench & Space Fleet,
- * Auto-Dismiss Fleet Intro Overlay, Tight Wakan Floor Bounds & Grounded Ironclad)
+ * rfl-vanguard-campaigns.js (v3.40 - Fix Standalone Space Fleet Detection & Prevent Double-Redirect Freeze,
+ * Aspect-Safe Canvas Sizing for Wakan Trench & Space Fleet, Tight Wakan Floor Bounds & Grounded Ironclad)
  */
 (function () {
   'use strict';
 
-  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '3.39') return;
+  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '3.40') return;
   window.RFLCampaignsLoaded = true;
-  window.RFLCampaignsVersion = '3.39';
+  window.RFLCampaignsVersion = '3.40';
 
   const REPO_PAGES_BASE = 'https://tprhodes03tr-hub.github.io/Rhodesfamilylegacy/';
   const STANDALONE_SPACEFLEET_URL = 'spacefleet.html';
@@ -330,18 +330,28 @@
   function isStandaloneSpacefleetPage() {
     if (window.__RFL_STANDALONE_SPACEFLEET__ === true) return true;
     const p = ((window.location && window.location.pathname) || '').toLowerCase();
-    return p.indexOf('spacefleet') !== -1;
+    if (p.indexOf('spacefleet') !== -1 || p.indexOf('space-fleet') !== -1 || p.indexOf('starfleet') !== -1) return true;
+    if (typeof document !== 'undefined' && document.getElementById('fleetCanvas') && !document.getElementById('globeCanvas')) {
+      return true;
+    }
+    return false;
   }
 
   function isStandaloneWakansubPage() {
     if (window.__RFL_STANDALONE_WAKANSUB__ === true) return true;
     const p = ((window.location && window.location.pathname) || '').toLowerCase();
-    return (
+    if (
       p.indexOf('wakansub') !== -1 ||
       p.indexOf('wakan-trench') !== -1 ||
       p.indexOf('wakan-sub') !== -1 ||
       p.indexOf('wakanda') !== -1
-    );
+    ) {
+      return true;
+    }
+    if (typeof document !== 'undefined' && document.getElementById('subCanvas') && !document.getElementById('globeCanvas')) {
+      return true;
+    }
+    return false;
   }
 
   function isCommandDeckPage() {
@@ -351,7 +361,7 @@
   }
 
   function resolveSpacefleetUrl() {
-    return getRootPrefixSafe() + STANDALONE_SPACEFLEET_URL;
+    return getRootPrefixSafe() + STANDALONE_SPACEFLEET_URL + '?autolaunch=1';
   }
 
   function resolveWakansubUrl() {
@@ -453,7 +463,7 @@
     state.activeSector = 'fleet';
     saveProgress(state.campaignPoints, state.cycleUnlocked, state.craftUpgrades);
     if (window.RFLBridge && typeof window.RFLBridge.navigateHubRoute === 'function') {
-      window.RFLBridge.navigateHubRoute(STANDALONE_SPACEFLEET_URL);
+      window.RFLBridge.navigateHubRoute(STANDALONE_SPACEFLEET_URL + '?autolaunch=1');
     } else {
       window.location.href = resolveSpacefleetUrl();
     }
@@ -690,8 +700,8 @@
     if (isHubOrDossierPage() || isCommandDeckHubVisible()) return null;
     if (opts && opts.sector) return opts.sector;
     const id = (ctx && ctx.canvas && ctx.canvas.id) || '';
-    if (id === 'subCanvas') return 'wakan';
-    if (id === 'spaceCanvas' || id === 'fleetCanvas') return 'fleet';
+    if (id === 'subCanvas') return isStandaloneWakansubPage() ? null : 'wakan';
+    if (id === 'spaceCanvas' || id === 'fleetCanvas') return isStandaloneSpacefleetPage() ? null : 'fleet';
     if (id === 'runnerCanvas') return 'detroit';
     return null;
   }
@@ -1596,6 +1606,7 @@
       if (state.enemyTruck.hp <= 0) {
         state.enemyTruck.hp = state.enemyTruck.maxHp;
         state.enemyTruck.respawnAt = ts + 3800;
+        state.enemyTruck.y = 34;
         state.pursuitKills += 1;
         syncCampaignWallet(400, 14);
       }
@@ -1811,7 +1822,7 @@
   }
 
   function triggerWomenTrinitySurge(durationMs) {
-    if (isHubOrDossierPage()) return;
+    if (isHubOrDossierPage() || isStandaloneSpacefleetPage()) return;
     const now = Date.now();
     const dur = typeof durationMs === 'number' ? Math.min(5200, durationMs) : 4600;
     state.globeFirstBoot = false;
@@ -1826,7 +1837,7 @@
   }
 
   function triggerAidAndAssist(isEmergency) {
-    if (isHubOrDossierPage() || !state.activeSector) return false;
+    if (isHubOrDossierPage() || isStandaloneSpacefleetPage() || !state.activeSector) return false;
     const now = Date.now();
     if (!isEmergency && now < state.assistCooldownUntil) return false;
     state.assistUntil = now + 7500;
@@ -1842,7 +1853,7 @@
   }
 
   function activateKineticDome(durationMs) {
-    if (isHubOrDossierPage() || !state.activeSector) return;
+    if (isHubOrDossierPage() || isStandaloneSpacefleetPage() || !state.activeSector) return;
     const now = Date.now();
     const dur = typeof durationMs === 'number' ? durationMs : 4500;
     state.domeUntil = Math.max(state.domeUntil, now + dur);
@@ -1892,7 +1903,7 @@
   }
 
   function fireKineticMissilesAndProjectiles(px, py) {
-    if (isHubOrDossierPage() || !state.activeSector) return;
+    if (isHubOrDossierPage() || isStandaloneSpacefleetPage() || !state.activeSector) return;
     const x1 = typeof px === 'number' ? px : (state.currentCarX || 180);
     const y1 = typeof py === 'number' ? py : (state.currentCarY || 180);
     const chargeStacks = state.domeAbsorbedHits;
@@ -2007,12 +2018,13 @@
       if (!data || typeof data !== 'object') return;
       if (data.type === 'RFL_RETURN_TO_DECK') {
         openCommandDeck();
-      } else if (data.type === 'RFL_WAKAN_COMPLETE' || data.nextSector === 'fleet') {
+      } else if ((data.type === 'RFL_WAKAN_COMPLETE' || data.nextSector === 'fleet') && !isStandaloneSpacefleetPage()) {
         launchStandaloneSpacefleet();
       }
     });
 
     document.addEventListener('click', function (ev) {
+      if (isStandaloneSpacefleetPage() || isStandaloneWakansubPage()) return;
       const el = ev.target && ev.target.closest ? ev.target.closest('button, a, [role="button"], [data-sector], [data-mode], [data-campaign], .sector-card, .node-btn') : null;
       if (!el) return;
       const combinedLabel = [
@@ -2097,7 +2109,8 @@
     }, true);
 
     document.addEventListener('keydown', function (ev) {
-      if (!state.userSelectedSector && !isStandaloneWakansubPage() && !isStandaloneSpacefleetPage()) return;
+      if (isStandaloneSpacefleetPage() || isStandaloneWakansubPage()) return;
+      if (!state.userSelectedSector) return;
       const canvas = document.getElementById('spaceCanvas') || document.getElementById('fleetCanvas');
       const cw = (canvas && canvas.width) || 360;
       if (ev.key === 'ArrowLeft' || ev.key === 'a' || ev.key === 'A') {
@@ -3442,7 +3455,7 @@
   attachControlHooks();
 
   window.RFLCampaigns = {
-    version: '3.39',
+    version: '3.40',
     config: CONFIG,
     craftCatalog: CRAFT_CATALOG,
     state,
