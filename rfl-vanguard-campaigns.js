@@ -1,13 +1,13 @@
 /**
- * rfl-vanguard-campaigns.js (v3.41 - Fix MARROW MATRIX Unified Combat Portal Routing &
- * Space Fleet -> Apex Side Brawler 2D Transition, Aspect-Safe Canvas Sizing & Grounded Ironclad)
+ * rfl-vanguard-campaigns.js (v3.42 - MARROW MATRIX -> Vanguard Unified Hub (vanguard/index.html),
+ * Space Fleet -> Command Deck Apex Brawler Preserved, & Auto-Loader for rfl-vanguard-campaigns-2.js)
  */
 (function () {
   'use strict';
 
-  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '3.41') return;
+  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '3.42') return;
   window.RFLCampaignsLoaded = true;
-  window.RFLCampaignsVersion = '3.41';
+  window.RFLCampaignsVersion = '3.42';
 
   const REPO_PAGES_BASE = 'https://tprhodes03tr-hub.github.io/Rhodesfamilylegacy/';
   const STANDALONE_SPACEFLEET_URL = 'spacefleet.html';
@@ -456,7 +456,8 @@
     return true;
   }
 
-  // Opens Marrow Matrix / Vanguard Universe Unified Combat Portal & Apex Side Brawler
+  // autoStartBrawler = false -> MARROW MATRIX button goes straight to Vanguard Unified Hub (vanguard/index.html)
+  // autoStartBrawler = true  -> Space Fleet victory goes straight to Command Deck Apex Side Brawler
   function openMarrowMatrixOrBrawler(ev, autoStartBrawler) {
     if (ev) {
       if (typeof ev.preventDefault === 'function') ev.preventDefault();
@@ -467,6 +468,18 @@
     state.activeSector = 'brawler';
     saveProgress(state.campaignPoints, state.cycleUnlocked, state.craftUpgrades);
 
+    // 1. MARROW MATRIX button: navigate directly to the Vanguard Unified Combat Portal (vanguard/index.html)
+    if (!autoStartBrawler) {
+      const hubUrl = resolveUnifiedCombatUrl('');
+      if (window.RFLBridge && typeof window.RFLBridge.navigateHubRoute === 'function') {
+        window.RFLBridge.navigateHubRoute(hubUrl);
+      } else {
+        window.location.href = hubUrl;
+      }
+      return true;
+    }
+
+    // 2. Space Fleet completion: open the Command Deck's inline Apex Side Brawler
     if (typeof document !== 'undefined') {
       const portalBrawler = document.getElementById('portal-brawler');
       const brawlerCanvas = document.getElementById('brawlerCanvas');
@@ -480,37 +493,21 @@
         if (typeof window.switchPortal === 'function') {
           try { window.switchPortal('brawler'); } catch (_) {}
         }
-        if (autoStartBrawler) {
-          setTimeout(function () {
-            const btns = Array.from(document.querySelectorAll('button, [role="button"]'));
-            for (let i = 0; i < btns.length; i++) {
-              const t = (btns[i].textContent || '').trim().toUpperCase();
-              if (t.indexOf('SIDE BRAWLER') !== -1 || t.indexOf('STORY MODE') !== -1) {
-                btns[i].click();
-                break;
-              }
+        setTimeout(function () {
+          const btns = Array.from(document.querySelectorAll('button, [role="button"]'));
+          for (let i = 0; i < btns.length; i++) {
+            const t = (btns[i].textContent || '').trim().toUpperCase();
+            if (t.indexOf('SIDE BRAWLER') !== -1 || t.indexOf('STORY MODE') !== -1) {
+              btns[i].click();
+              break;
             }
-          }, 120);
-        }
+          }
+        }, 120);
         return true;
       }
     }
 
-    if (isUnifiedCombatPortalPage()) {
-      if (autoStartBrawler) {
-        const btns = Array.from(document.querySelectorAll('button, [role="button"]'));
-        for (let i = 0; i < btns.length; i++) {
-          const t = (btns[i].textContent || '').trim().toUpperCase();
-          if (t.indexOf('SIDE BRAWLER') !== -1 || t.indexOf('STORY MODE') !== -1) {
-            btns[i].click();
-            break;
-          }
-        }
-      }
-      return true;
-    }
-
-    const targetUrl = resolveUnifiedCombatUrl(autoStartBrawler ? 'brawler' : '');
+    const targetUrl = resolveUnifiedCombatUrl('brawler');
     if (window.RFLBridge && typeof window.RFLBridge.navigateHubRoute === 'function') {
       window.RFLBridge.navigateHubRoute(targetUrl);
     } else {
@@ -607,7 +604,10 @@
     const t = (rawText || '').toLowerCase().trim();
     return (
       t.indexOf('marrow matrix') !== -1 ||
+      t.indexOf('merrow matrix') !== -1 ||
       t.indexOf('meryl matrix') !== -1 ||
+      t.indexOf('merrill matrix') !== -1 ||
+      t.indexOf('mirror matrix') !== -1 ||
       t.indexOf('unified combat') !== -1 ||
       t.indexOf('resonance hub') !== -1 ||
       t === 'matrix'
@@ -2096,9 +2096,13 @@
     try {
       const params = new URLSearchParams((window.location && window.location.search) || '');
       const sec = (params.get('sector') || '').toLowerCase().trim();
-      if (sec === 'brawler' || sec === 'apex' || sec === 'matrix') {
+      if (sec === 'brawler' || sec === 'apex') {
         setTimeout(function () {
           openMarrowMatrixOrBrawler(null, true);
+        }, 180);
+      } else if (sec === 'matrix') {
+        setTimeout(function () {
+          openMarrowMatrixOrBrawler(null, false);
         }, 180);
       }
     } catch (_) {}
@@ -2145,7 +2149,7 @@
         el.id || ''
       ].join(' ').toUpperCase();
 
-      // 1. Check MARROW MATRIX / Unified Combat Portal BEFORE generic Command Deck check
+      // MARROW MATRIX button -> Vanguard Unified Combat Portal (vanguard/index.html)
       if (isMarrowMatrixTriggerText(combinedLabel)) {
         openMarrowMatrixOrBrawler(ev, false);
         return;
@@ -3570,7 +3574,7 @@
   attachControlHooks();
 
   window.RFLCampaigns = {
-    version: '3.41',
+    version: '3.42',
     config: CONFIG,
     craftCatalog: CRAFT_CATALOG,
     state,
@@ -3633,7 +3637,7 @@
         return;
       }
       if (sector === 'brawler' || sector === 'apex' || sector === 'matrix') {
-        openMarrowMatrixOrBrawler(null, sector === 'brawler');
+        openMarrowMatrixOrBrawler(null, sector === 'brawler' || sector === 'apex');
         return;
       }
       if (sector === 'fleet' && !isStandaloneSpacefleetPage() && !isCommandDeckPage()) {
@@ -3670,5 +3674,13 @@
   if (window.RFLBridge) {
     window.RFLBridge.campaigns = window.RFLCampaigns;
     if (typeof window.RFLBridge.linkModules === 'function') window.RFLBridge.linkModules();
+  }
+
+  // Auto-load rfl-vanguard-campaigns-2.js so future updates live in the new modular file
+  if (typeof document !== 'undefined' && !document.getElementById('rfl-campaigns-2-loader')) {
+    const ext = document.createElement('script');
+    ext.id = 'rfl-campaigns-2-loader';
+    ext.src = getRootPrefixSafe() + 'rfl-vanguard-campaigns-2.js';
+    document.head.appendChild(ext);
   }
 })();
