@@ -1,20 +1,19 @@
 /**
- * rfl-detroit-313.js (v2.5.2 - Clamped Ancestor Widths, Viewport-Safe Height & Hover-Flight Module:
- * Expanded portrait canvas arena without right-edge clipping or pushed-down bottom buttons,
- * Toggleable Detroit Sky-Grid Hover-Flight mode, Parallax Detroit skyline & glowing sky-rail lanes,
- * Hover Slam landing shockwave, Straight Woodward runway -> progressive S-curves,
- * Sunny -> Haze -> Rain weather, Exact repo sprite filenames for pursuit car, truck/Jeep & tank,
- * Tank boss first -> grounded post-Tank Ironclad, 1797278648893.png tactical sheet support,
- * Distinct Car / Motorcycle / Semi / Hover sounds, Dome absorption & micro-shake)
+ * rfl-detroit-313.js (v2.6.0 - Full-Viewport Wakan/Fleet Layout & Tactile Hover Control Deck:
+ * Full-bleed mobile viewport canvas (~74% screen height) matching Wakan Trench & Space Fleet,
+ * Compact floating HUD pills + sleek 2-column bottom touch deck (4-way D-pad, Hover Lift,
+ * Volt Fire, Electric Kinetic Dome, Turbo Boost, Zokito Rescue & Ride Switcher),
+ * Fixed top-pill touch hit-testing, Edge-to-edge wider Woodward & 5-Lane Freeway roadways,
+ * Hover Slam landing shockwave, Sunny -> Haze -> Rain weather, Twin-Cannon Tank -> Ironclad)
  */
 (function initMarcusPrime313Grid() {
   "use strict";
 
-  if (window.RFLDetroit313Loaded && window.RFLDetroit313Version === "2.5.2") return;
+  if (window.RFLDetroit313Loaded && window.RFLDetroit313Version === "2.6.0") return;
   window.RFLDetroit313Loaded = true;
-  window.RFLDetroit313Version = "2.5.2";
+  window.RFLDetroit313Version = "2.6.0";
 
-  const MODULE_VERSION = "2.5.2";
+  const MODULE_VERSION = "2.6.0";
   const REPO_PAGES_BASE = "https://tprhodes03tr-hub.github.io/Rhodesfamilylegacy/";
 
   const RIG_OPTIONS = [
@@ -28,23 +27,23 @@
     freewayStartLap: 2,
     woodwardLanes: 3,
     freewayLanes: 5,
-    carW: 58,
-    carH: 82,
-    truckW: 68,
-    truckH: 92,
-    tankW: 96,
-    tankH: 116,
-    semiBlockadeW: 80,
-    semiBlockadeH: 134,
-    outriderW: 46,
-    outriderH: 74,
-    empVanW: 64,
-    empVanH: 96,
-    heliW: 90,
-    heliH: 90,
-    ironcladW: 138,
-    ironcladH: 126,
-    cycleSize: 84,
+    carW: 60,
+    carH: 86,
+    truckW: 70,
+    truckH: 96,
+    tankW: 98,
+    tankH: 118,
+    semiBlockadeW: 82,
+    semiBlockadeH: 136,
+    outriderW: 48,
+    outriderH: 76,
+    empVanW: 66,
+    empVanH: 98,
+    heliW: 92,
+    heliH: 92,
+    ironcladW: 140,
+    ironcladH: 128,
+    cycleSize: 86,
     orbSpawnMs: 1350,
     hazardSpawnMs: 1350,
     heliSpawnMs: 7400,
@@ -137,13 +136,14 @@
     overlayCanvas: null,
     rafId: null,
     lastTickTs: 0,
-    arenaCompacted: false
+    arenaCompacted: false,
+    latestRadioText: "ZOKITO: 'Flanking in to back you up on '313!'"
   };
 
   function getHoverPillRect(w) {
-    const pillW = Math.min(114, Math.max(88, Math.floor(w * 0.30)));
+    const pillW = Math.min(126, Math.max(96, Math.floor(w * 0.33)));
     const pillX = w - 8 - pillW;
-    return { x: pillX, y: 8, w: pillW, h: 22 };
+    return { x: pillX, y: 8, w: pillW, h: 24 };
   }
 
   function triggerMicroShake(durationMs, magnitude, now) {
@@ -548,88 +548,329 @@
     return candidates[0];
   }
 
-  function clampAncestorWidths(primaryCanvas) {
-    if (!primaryCanvas || typeof document === "undefined") return;
-    try {
-      const vw = Math.max(280, window.innerWidth || document.documentElement.clientWidth || 380);
-      let el = primaryCanvas.parentElement;
-      let depth = 0;
-      while (el && el !== document.documentElement && depth < 6) {
-        el.style.boxSizing = "border-box";
-        el.style.maxWidth = vw + "px";
-        el.style.overflowX = "clip";
-        if (el === document.body) break;
-        el = el.parentElement;
-        depth += 1;
+  function injectFullViewportStyles() {
+    if (document.getElementById("rfl-detroit-313-style")) return;
+    const style = document.createElement("style");
+    style.id = "rfl-detroit-313-style";
+    style.textContent = `
+      body.rfl-313-fullscreen {
+        overflow-x: clip !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        background: #040914 !important;
       }
-    } catch (_) {}
+      body.rfl-313-fullscreen #portal-runner {
+        position: fixed !important;
+        inset: 0 !important;
+        width: 100vw !important;
+        max-width: 100vw !important;
+        height: 100dvh !important;
+        max-height: 100dvh !important;
+        margin: 0 !important;
+        padding: 4px 4px 6px 4px !important;
+        box-sizing: border-box !important;
+        display: flex !important;
+        flex-direction: column !important;
+        justify-content: space-between !important;
+        background: #040914 !important;
+        z-index: 45 !important;
+        overflow: hidden !important;
+        border: none !important;
+        border-radius: 0 !important;
+      }
+      body.rfl-313-fullscreen #portal-runner > :not(.rfl-313-keep) {
+        display: none !important;
+      }
+      #rfl-313-top-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        width: 100%;
+        padding: 4px 6px;
+        box-sizing: border-box;
+        background: rgba(9, 15, 28, 0.92);
+        border: 1px solid rgba(56, 189, 248, 0.38);
+        border-radius: 8px;
+        font-family: system-ui, -apple-system, sans-serif;
+        font-size: 10px;
+        font-weight: 800;
+        color: #e2e8f0;
+        flex-shrink: 0;
+      }
+      #rfl-313-top-bar .pill-tag {
+        color: #38bdf8;
+        white-space: nowrap;
+      }
+      #rfl-313-top-bar .radio-ticker {
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        color: #fde047;
+        font-size: 9.5px;
+      }
+      #rfl-313-deck {
+        display: grid;
+        grid-template-columns: 1.05fr 1.15fr;
+        gap: 6px;
+        width: 100%;
+        padding: 6px;
+        box-sizing: border-box;
+        background: rgba(8, 13, 24, 0.95);
+        border: 1px solid rgba(56, 189, 248, 0.35);
+        border-radius: 12px;
+        flex-shrink: 0;
+        user-select: none;
+        -webkit-user-select: none;
+        touch-action: manipulation;
+      }
+      .rfl-313-cluster {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 5px;
+      }
+      .rfl-313-btn {
+        background: linear-gradient(180deg, #13223b 0%, #0b1426 100%);
+        color: #e2e8f0;
+        border: 1px solid #334155;
+        border-radius: 8px;
+        font-family: system-ui, -apple-system, sans-serif;
+        font-size: 10px;
+        font-weight: 900;
+        letter-spacing: 0.3px;
+        min-height: 36px;
+        padding: 4px 3px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        cursor: pointer;
+        box-sizing: border-box;
+        touch-action: manipulation;
+      }
+      .rfl-313-btn:active, .rfl-313-btn.is-active {
+        transform: scale(0.96);
+        border-color: #38bdf8;
+        box-shadow: 0 0 10px rgba(56, 189, 248, 0.45);
+      }
+      .rfl-313-btn.btn-hover.is-active {
+        background: linear-gradient(180deg, #0d9488 0%, #115e59 100%);
+        border-color: #00f5d4;
+        color: #ffffff;
+      }
+      .rfl-313-btn.btn-electric {
+        background: linear-gradient(180deg, #1d4ed8 0%, #1e3a8a 100%);
+        border-color: #60a5fa;
+        color: #eff6ff;
+      }
+      .rfl-313-btn.btn-dome {
+        background: linear-gradient(180deg, #0284c7 0%, #0369a1 100%);
+        border-color: #7dd3fc;
+        color: #ffffff;
+      }
+      .rfl-313-btn.btn-turbo {
+        background: linear-gradient(180deg, #d97706 0%, #92400e 100%);
+        border-color: #fbbf24;
+        color: #fffbeb;
+      }
+      .rfl-313-btn.btn-zokito {
+        background: linear-gradient(180deg, #7c3aed 0%, #5b21b6 100%);
+        border-color: #c4b5fd;
+        color: #ffffff;
+      }
+      .rfl-313-btn.btn-deck {
+        background: #0f172a;
+        border-color: #f59e0b;
+        color: #fbbf24;
+      }
+    `;
+    document.head.appendChild(style);
   }
 
-  function compactChromeForLargerArena(primaryCanvas) {
-    if (gridState.arenaCompacted || !primaryCanvas) return;
-    gridState.arenaCompacted = true;
-    try {
-      const vw = Math.max(280, window.innerWidth || document.documentElement.clientWidth || 380);
-      document.documentElement.style.overflowX = "clip";
-      document.documentElement.style.maxWidth = vw + "px";
-      document.body.style.overflowX = "clip";
-      document.body.style.maxWidth = vw + "px";
+  function clickNativeButtonByMatch(terms) {
+    const btns = Array.from(document.querySelectorAll("button, [role='button'], .btn"));
+    for (let i = 0; i < btns.length; i++) {
+      const b = btns[i];
+      if (b.closest("#rfl-313-deck") || b.closest("#rfl-313-top-bar")) continue;
+      const t = ((b.textContent || "") + " " + (b.id || "")).toLowerCase();
+      for (let j = 0; j < terms.length; j++) {
+        if (t.indexOf(terms[j]) !== -1) {
+          b.click();
+          return true;
+        }
+      }
+    }
+    return false;
+  }
 
-      const runnerPortal = document.getElementById("portal-runner") || primaryCanvas.closest("section, .portal, .card");
-      if (runnerPortal) {
-        runnerPortal.style.maxWidth = vw + "px";
-        runnerPortal.style.boxSizing = "border-box";
-        runnerPortal.style.overflowX = "clip";
-        const blocks = runnerPortal.querySelectorAll("div, p, h1, h2, h3");
-        blocks.forEach(function (el) {
-          if (el.contains(primaryCanvas) || el === primaryCanvas) return;
-          el.style.maxWidth = "100%";
-          el.style.boxSizing = "border-box";
-          const txt = (el.textContent || "").trim();
-          if (txt.indexOf("WOODWARD AVENUE SUPERSONIC") !== -1 && el.tagName.match(/^H[1-3]$/)) {
-            el.style.fontSize = "12.5px";
-            el.style.margin = "2px 0";
-          } else if (txt.indexOf("WALKIE-TALKIE") !== -1 && el.children.length <= 3) {
-            el.style.padding = "4px 7px";
-            el.style.fontSize = "10px";
-            el.style.marginBottom = "4px";
+  function ensureTactileControlDeck(primaryCanvas) {
+    if (!primaryCanvas) return;
+    injectFullViewportStyles();
+
+    const runnerPortal = document.getElementById("portal-runner") || primaryCanvas.parentElement;
+    if (!runnerPortal) return;
+
+    const canvasStage = primaryCanvas.parentElement;
+    if (canvasStage) canvasStage.classList.add("rfl-313-keep");
+
+    let topBar = document.getElementById("rfl-313-top-bar");
+    if (!topBar) {
+      topBar = document.createElement("div");
+      topBar.id = "rfl-313-top-bar";
+      topBar.className = "rfl-313-keep";
+      topBar.innerHTML =
+        '<span class="pill-tag" id="rfl-313-lap-pill">CH.1 • LAP 1/15</span>' +
+        '<span class="radio-ticker" id="rfl-313-radio-pill">' + gridState.latestRadioText + "</span>" +
+        '<span class="pill-tag" id="rfl-313-dome-pill" style="color:#fde047;">DOME 0/3</span>';
+      runnerPortal.insertBefore(topBar, runnerPortal.firstChild);
+    }
+
+    let deck = document.getElementById("rfl-313-deck");
+    if (!deck) {
+      deck = document.createElement("div");
+      deck.id = "rfl-313-deck";
+      deck.className = "rfl-313-keep";
+      deck.innerHTML =
+        '<div class="rfl-313-cluster">' +
+          '<button type="button" class="rfl-313-btn btn-deck" data-act="deck">← DECK</button>' +
+          '<button type="button" class="rfl-313-btn" data-hold="gas">▲ GAS</button>' +
+          '<button type="button" class="rfl-313-btn btn-zokito" data-act="zokito">ZOKITO</button>' +
+          '<button type="button" class="rfl-313-btn" data-hold="left">◄</button>' +
+          '<button type="button" class="rfl-313-btn" data-hold="brake">▼</button>' +
+          '<button type="button" class="rfl-313-btn" data-hold="right">►</button>' +
+        "</div>" +
+        '<div class="rfl-313-cluster">' +
+          '<button type="button" class="rfl-313-btn btn-hover" id="rfl-btn-hover" data-act="hover">🛸 HOVER</button>' +
+          '<button type="button" class="rfl-313-btn btn-electric" data-act="volt">⚡ VOLT</button>' +
+          '<button type="button" class="rfl-313-btn btn-dome" id="rfl-btn-dome" data-act="dome">🛡 SHOCK</button>' +
+          '<button type="button" class="rfl-313-btn btn-turbo" data-hold="turbo">🔥 TURBO</button>' +
+          '<button type="button" class="rfl-313-btn" id="rfl-btn-rig" data-act="rig">🔄 CAR</button>' +
+          '<button type="button" class="rfl-313-btn" data-act="lanes">🛣 3/5</button>' +
+        "</div>";
+      runnerPortal.appendChild(deck);
+
+      deck.querySelectorAll("[data-hold]").forEach(function (btn) {
+        const mode = btn.getAttribute("data-hold");
+        const setHold = function (down) {
+          engineAudio.unlock();
+          btn.classList.toggle("is-active", down);
+          if (mode === "left") {
+            gridState.leftHeld = down;
+            if (down) steerLane(-1);
+          } else if (mode === "right") {
+            gridState.rightHeld = down;
+            if (down) steerLane(1);
+          } else if (mode === "gas") {
+            gridState.gasHeld = down;
+            if (down) gridState.brakeHeld = false;
+          } else if (mode === "brake") {
+            gridState.brakeHeld = down;
+            if (down) gridState.gasHeld = false;
+          } else if (mode === "turbo") {
+            gridState.turboHeld = down;
+            if (down) triggerTurboSurge(3200);
+          }
+        };
+        btn.addEventListener("pointerdown", function (e) { e.preventDefault(); setHold(true); });
+        btn.addEventListener("pointerup", function () { setHold(false); });
+        btn.addEventListener("pointerleave", function () { setHold(false); });
+        btn.addEventListener("pointercancel", function () { setHold(false); });
+      });
+
+      deck.querySelectorAll("[data-act]").forEach(function (btn) {
+        btn.addEventListener("click", function (e) {
+          e.preventDefault();
+          engineAudio.unlock();
+          const act = btn.getAttribute("data-act");
+          if (act === "hover") toggleHoverFlight();
+          else if (act === "volt") {
+            fireVolley(Date.now());
+            clickNativeButtonByMatch(["volt", "seeker", "fire"]);
+          } else if (act === "dome") {
+            activateKineticDome(5400);
+            clickNativeButtonByMatch(["shockwave", "shield", "dome"]);
+          } else if (act === "zokito") triggerZokitoTractorRescue();
+          else if (act === "rig") cycleRig();
+          else if (act === "lanes") {
+            gridState.freewayForced = !gridState.freewayForced;
+            addPopup(180, 140, isFreewayActive() ? "🛣 5-LANE FREEWAY!" : "🛣 3-LANE WOODWARD!", "#38bdf8");
+          } else if (act === "deck") {
+            if (!clickNativeButtonByMatch(["return", "control deck", "back"])) {
+              const gp = document.getElementById("portal-globe3d");
+              const rp = document.getElementById("portal-runner");
+              if (gp && rp) {
+                rp.classList.add("hidden");
+                gp.classList.remove("hidden");
+              }
+            }
           }
         });
-      }
-    } catch (_) {}
+      });
+    }
+
+    const lapPill = document.getElementById("rfl-313-lap-pill");
+    if (lapPill) lapPill.textContent = "LAP " + gridState.lap + "/" + GRID_CONFIG.totalLaps + (isFreewayActive() ? " • 5-LN" : " • 3-LN");
+
+    const domePill = document.getElementById("rfl-313-dome-pill");
+    if (domePill) {
+      const domeActive = Date.now() < gridState.domeUntil;
+      domePill.textContent = domeActive ? "🛡 DOME " + gridState.domeCharge + "/3" : "HOVER " + Math.round(gridState.hoverEnergy) + "%";
+      domePill.style.color = domeActive ? "#00f5d4" : "#fde047";
+    }
+
+    const hoverBtn = document.getElementById("rfl-btn-hover");
+    if (hoverBtn) {
+      hoverBtn.classList.toggle("is-active", gridState.hoverActive);
+      hoverBtn.textContent = gridState.hoverActive ? "🛸 FLYING" : "🛸 HOVER";
+    }
+
+    const rigBtn = document.getElementById("rfl-btn-rig");
+    if (rigBtn) {
+      const opt = RIG_OPTIONS.find(function (r) { return r.id === gridState.preferredRig; }) || RIG_OPTIONS[0];
+      rigBtn.textContent = "🔄 " + opt.shortLabel.replace("313 ", "");
+    }
   }
 
   function expandDetroitArena(primaryCanvas) {
     if (!primaryCanvas) return;
-    compactChromeForLargerArena(primaryCanvas);
-    clampAncestorWidths(primaryCanvas);
+    ensureTactileControlDeck(primaryCanvas);
+
+    if (document.body && !document.body.classList.contains("rfl-313-fullscreen")) {
+      document.body.classList.add("rfl-313-fullscreen");
+    }
 
     const parent = primaryCanvas.parentElement;
     const vw = Math.max(280, window.innerWidth || document.documentElement.clientWidth || 380);
-    const parentRect = parent && typeof parent.getBoundingClientRect === "function" ? parent.getBoundingClientRect().width : vw;
-    const safeW = Math.max(260, Math.min(vw - 8, Math.round((parentRect || vw) - 8)));
-    const desiredH = Math.max(290, Math.min(410, Math.round((window.innerHeight || 740) * 0.42)));
+    const vh = Math.max(520, window.innerHeight || document.documentElement.clientHeight || 760);
+    const topBar = document.getElementById("rfl-313-top-bar");
+    const deck = document.getElementById("rfl-313-deck");
+    const topH = topBar ? topBar.offsetHeight : 28;
+    const deckH = deck ? deck.offsetHeight : 88;
+
+    const safeW = Math.max(272, vw - 8);
+    const desiredH = Math.max(340, vh - topH - deckH - 18);
 
     if (parent) {
       parent.style.width = safeW + "px";
       parent.style.maxWidth = safeW + "px";
-      parent.style.marginLeft = "auto";
-      parent.style.marginRight = "auto";
+      parent.style.height = desiredH + "px";
+      parent.style.minHeight = desiredH + "px";
+      parent.style.flex = "1 1 auto";
+      parent.style.margin = "0 auto";
+      parent.style.overflow = "hidden";
+      parent.style.borderRadius = "10px";
     }
 
-    if (Math.abs(primaryCanvas.width - safeW) > 2) {
-      primaryCanvas.width = safeW;
-    }
+    if (Math.abs(primaryCanvas.width - safeW) > 2) primaryCanvas.width = safeW;
+    if (Math.abs(primaryCanvas.height - desiredH) > 2) primaryCanvas.height = desiredH;
+
     primaryCanvas.style.boxSizing = "border-box";
     primaryCanvas.style.width = safeW + "px";
     primaryCanvas.style.maxWidth = safeW + "px";
+    primaryCanvas.style.height = desiredH + "px";
     primaryCanvas.style.display = "block";
-
-    if (Math.abs(primaryCanvas.height - desiredH) > 4) {
-      primaryCanvas.height = desiredH;
-      primaryCanvas.style.height = desiredH + "px";
-      if (parent) parent.style.minHeight = desiredH + "px";
-    }
   }
 
   function ensureOverlayCanvas(primaryCanvas) {
@@ -697,22 +938,22 @@
 
   function getRoadCurveOffset(y, h) {
     const normY = Math.max(0, Math.min(1, y / Math.max(1, h)));
-    const maxAmp = isFreewayActive() ? 24 : 28;
+    const maxAmp = isFreewayActive() ? 22 : 26;
     const amp = maxAmp * gridState.curveStrength;
     return Math.sin(gridState.curvePhase - normY * 3.0) * amp;
   }
 
   function getLaneX(canvas, laneIdx, atY) {
     const w = (canvas && canvas.width) || 380;
-    const h = (canvas && canvas.height) || 400;
+    const h = (canvas && canvas.height) || 520;
     const count = getLaneCount();
     const freeway = isFreewayActive();
-    const margin = Math.max(freeway ? 26 : 34, Math.floor(w * (freeway ? 0.09 : 0.12)));
-    const usableW = Math.max(150, w - margin * 2);
+    const margin = Math.max(freeway ? 22 : 30, Math.floor(w * (freeway ? 0.07 : 0.10)));
+    const usableW = Math.max(160, w - margin * 2);
     const clamped = Math.max(0, Math.min(count - 1, laneIdx));
     const baseLaneX = margin + (usableW / Math.max(1, count - 1)) * clamped;
-    const curveShift = getRoadCurveOffset(typeof atY === "number" ? atY : h * 0.78, h);
-    return Math.max(24, Math.min(w - 24, baseLaneX + curveShift));
+    const curveShift = getRoadCurveOffset(typeof atY === "number" ? atY : h * 0.80, h);
+    return Math.max(22, Math.min(w - 22, baseLaneX + curveShift));
   }
 
   function syncPlayerCoordinates(x, lane) {
@@ -740,7 +981,7 @@
     addPopup(px, py - 26, "⚡ HOVER SLAM IMPACT!", "#38bdf8");
 
     for (let cIdx = gridState.cars.length - 1; cIdx >= 0; cIdx--) {
-      if (Math.hypot(gridState.cars[cIdx].x - px, gridState.cars[cIdx].y - py) < 110) {
+      if (Math.hypot(gridState.cars[cIdx].x - px, gridState.cars[cIdx].y - py) < 115) {
         addSparks(gridState.cars[cIdx].x, gridState.cars[cIdx].y, "#38bdf8", 10);
         gridState.cars.splice(cIdx, 1);
         gridState.streetKills += 1;
@@ -748,7 +989,7 @@
       }
     }
     for (let tIdx = gridState.trucks.length - 1; tIdx >= 0; tIdx--) {
-      if (Math.hypot(gridState.trucks[tIdx].x - px, gridState.trucks[tIdx].y - py) < 115) {
+      if (Math.hypot(gridState.trucks[tIdx].x - px, gridState.trucks[tIdx].y - py) < 120) {
         addSparks(gridState.trucks[tIdx].x, gridState.trucks[tIdx].y, "#fde047", 12);
         gridState.trucks.splice(tIdx, 1);
         gridState.streetKills += 1;
@@ -760,12 +1001,12 @@
   function toggleHoverFlight(forceState) {
     engineAudio.unlock();
     const now = Date.now();
-    if (typeof forceState !== "boolean" && now - gridState.lastHoverToggleAt < 260) return gridState.hoverActive;
+    if (typeof forceState !== "boolean" && now - gridState.lastHoverToggleAt < 240) return gridState.hoverActive;
     gridState.lastHoverToggleAt = now;
 
     const c = findPrimaryCanvas();
     const px = gridState.smoothCarX !== null ? gridState.smoothCarX : ((c && c.width) || 380) * 0.5;
-    const py = ((c && c.height) || 400) * 0.78;
+    const py = ((c && c.height) || 520) * 0.80;
 
     const nextHover = typeof forceState === "boolean" ? forceState : !gridState.hoverActive;
     if (nextHover && gridState.hoverEnergy < 15) {
@@ -781,7 +1022,7 @@
       addSparks(px - 22, py, "#38bdf8", 10);
       addSparks(px + 22, py, "#fde047", 10);
       addPopup(px, py - 32, "🛸 DETROIT SKY-GRID HOVER ON!", "#38bdf8");
-      announceRadio("Marcus Prime (313): 'Hover repulsors hot—skimming above the Woodward grid!'", true);
+      announceRadio("Marcus Prime: 'Hover repulsors hot—skimming above Woodward!'", true);
     } else if (wasHovering) {
       triggerHoverSlam(px, py, now);
     }
@@ -791,13 +1032,13 @@
   function steerLane(delta) {
     engineAudio.unlock();
     const now = Date.now();
-    if (now - gridState.lastSteerAt < 95) return;
+    if (now - gridState.lastSteerAt < 90) return;
     gridState.lastSteerAt = now;
 
     const maxLane = getLaneCount() - 1;
     gridState.currentLane = Math.max(0, Math.min(maxLane, gridState.currentLane + delta));
     const c = findPrimaryCanvas();
-    const py = ((c && c.height) || 400) * 0.78;
+    const py = ((c && c.height) || 520) * 0.80;
     const goalX = getLaneX(c, gridState.currentLane, py);
     if (gridState.smoothCarX === null) gridState.smoothCarX = goalX;
     syncPlayerCoordinates(goalX, gridState.currentLane);
@@ -811,7 +1052,7 @@
     gridState.speedMph = Math.max(gridState.speedMph, rigSpec.turboMph);
     const c = findPrimaryCanvas();
     const px = gridState.smoothCarX !== null ? gridState.smoothCarX : ((c && c.width) || 380) * 0.5;
-    const py = ((c && c.height) || 400) * 0.78;
+    const py = ((c && c.height) || 520) * 0.80;
     triggerMicroShake(220, 3.0, now);
     addSparks(px - 14, py + 34, "#38bdf8", 12);
     addSparks(px + 14, py + 34, "#fde047", 12);
@@ -869,11 +1110,11 @@
 
     const c = findPrimaryCanvas();
     const px = gridState.smoothCarX !== null ? gridState.smoothCarX : ((c && c.width) || 380) * 0.5;
-    const py = ((c && c.height) || 400) * 0.78;
+    const py = ((c && c.height) || 520) * 0.80;
     const opt = RIG_OPTIONS.find(function (r) { return r.id === valid; }) || RIG_OPTIONS[0];
     addPopup(px, py - 30, "RIDE: " + opt.label.toUpperCase(), "#38bdf8");
     if (announce) {
-      announceRadio("Marcus Prime (313): 'Locked into the " + opt.label + "—Detroit power ready!'", true);
+      announceRadio("Marcus Prime: 'Locked into the " + opt.label + "—Detroit power ready!'", true);
     }
     return true;
   }
@@ -904,7 +1145,7 @@
     gridState.colorTierIdx = Math.min(COLOR_TIERS.length - 1, Math.floor(totalPts / 1500));
     if (!gridState.unlockedSemi && totalPts >= GRID_CONFIG.semiUnlockScore) {
       gridState.unlockedSemi = true;
-      announceRadio("Wakan (Trench): 'Yo cousin, your marrow points unlocked the Heavy Semi Rig on '313!'");
+      announceRadio("Wakan: 'Yo cousin, your marrow points unlocked the Heavy Semi Rig on '313!'");
     }
   }
 
@@ -913,37 +1154,23 @@
     const now = Date.now();
     if (!force && now - gridState.lastRadioAt < 5500) return;
     gridState.lastRadioAt = now;
-    try {
-      const nodes = document.querySelectorAll("div, p, span");
-      for (let i = 0; i < nodes.length; i++) {
-        const el = nodes[i];
-        if (
-          el.children.length === 0 &&
-          el.textContent &&
-          (el.textContent.indexOf("WALKIE-TALKIE") !== -1 ||
-            el.textContent.indexOf("SOS Relay & Intercom") !== -1 ||
-            el.textContent.indexOf("Marcus Prime (313):") !== -1 ||
-            el.textContent.indexOf("Wakan (Trench):") !== -1)
-        ) {
-          el.textContent = msg;
-          break;
-        }
-      }
-    } catch (_) {}
+    gridState.latestRadioText = msg;
+    const ticker = document.getElementById("rfl-313-radio-pill");
+    if (ticker) ticker.textContent = msg;
   }
 
   function triggerCousinCheckIn(now) {
     const ts = now || Date.now();
     if (ts - gridState.lastRadioAt < 12000) return;
     const wakanLines = [
-      "Wakan (Trench): 'Watch the sky on '313, cousin—Ouroboros gunships, rigs, and tanks rolling in!'",
-      "Wakan (Trench): 'Use Hover Lift to skim over roadblocks and choppers above Woodward!'",
-      "Wakan (Trench): 'Keep that Detroit engine roaring, cousin—Syndicate blockade ahead!'"
+      "Wakan: 'Watch the sky on '313, cousin—gunships, rigs, and tanks rolling in!'",
+      "Wakan: 'Use 🛸 HOVER to skim over roadblocks and choppers above Woodward!'",
+      "Wakan: 'Keep that Detroit engine roaring, cousin—Syndicate blockade ahead!'"
     ];
     const marcusLines = [
-      "Marcus Prime (313): 'I got it locked down, Wakan! Pushing 300 on the sky-grid!'",
-      "Marcus Prime (313): 'Handling the curves clean, cousin—keep holding your trench!'",
-      "Marcus Prime (313): 'They can't box me in—Kinetic Dome and Hover repulsors are hot!'"
+      "Marcus Prime: 'Locked down, Wakan! Pushing 300 on the sky-grid!'",
+      "Marcus Prime: 'Handling the curves clean—keep holding your trench!'",
+      "Marcus Prime: 'Kinetic Dome and Hover repulsors are hot!'"
     ];
     const pick = Math.floor(Math.random() * wakanLines.length);
     announceRadio(wakanLines[pick], true);
@@ -955,13 +1182,13 @@
   function triggerZokitoTractorRescue() {
     engineAudio.unlock();
     const now = Date.now();
-    if (now - gridState.lastRescueAt < 9000) return;
+    if (now - gridState.lastRescueAt < 7000) return;
     gridState.lastRescueAt = now;
 
     const c = findPrimaryCanvas();
     const w = (c && c.width) || 380;
-    const h = (c && c.height) || 400;
-    const py = h * 0.78;
+    const h = (c && c.height) || 520;
+    const py = h * 0.80;
     const oldX = gridState.smoothCarX !== null ? gridState.smoothCarX : w * 0.5;
     const maxLane = getLaneCount() - 1;
     const safeLane = gridState.currentLane < maxLane ? gridState.currentLane + 1 : Math.max(0, gridState.currentLane - 1);
@@ -987,10 +1214,10 @@
     addSparks(oldX, py - 20, "#38bdf8", 20);
     addSparks(oldX, py - 20, "#fde047", 16);
     addPopup(oldX, py - 34, "ZOKITO TRACTOR RESCUE & BLAST!", "#38bdf8");
-    announceRadio("Wakan (Trench): 'Zokito pulled you clear—let that decoy rig blow!'", true);
+    announceRadio("Wakan: 'Zokito pulled you clear—let that decoy rig blow!'", true);
 
     for (let d = gridState.cars.length - 1; d >= 0; d--) {
-      if (Math.hypot(gridState.cars[d].x - oldX, gridState.cars[d].y - py) < 135) {
+      if (Math.hypot(gridState.cars[d].x - oldX, gridState.cars[d].y - py) < 140) {
         addSparks(gridState.cars[d].x, gridState.cars[d].y, "#fde047", 10);
         gridState.cars.splice(d, 1);
         gridState.streetKills += 1;
@@ -998,7 +1225,7 @@
       }
     }
     for (let u = gridState.syndicateUnits.length - 1; u >= 0; u--) {
-      if (Math.hypot(gridState.syndicateUnits[u].x - oldX, gridState.syndicateUnits[u].y - py) < 145) {
+      if (Math.hypot(gridState.syndicateUnits[u].x - oldX, gridState.syndicateUnits[u].y - py) < 150) {
         addSparks(gridState.syndicateUnits[u].x, gridState.syndicateUnits[u].y, "#fb923c", 14);
         gridState.syndicateUnits.splice(u, 1);
         gridState.streetKills += 1;
@@ -1016,7 +1243,7 @@
     }
     const c = findPrimaryCanvas();
     const px = gridState.smoothCarX !== null ? gridState.smoothCarX : ((c && c.width) || 380) * 0.5;
-    const py = ((c && c.height) || 400) * 0.78;
+    const py = ((c && c.height) || 520) * 0.80;
     addSparks(px, py, "#38bdf8", 12);
     addPopup(px, py - 28, "🛡 ELECTRIC KINETIC DOME!", "#7dd3fc");
   }
@@ -1039,14 +1266,14 @@
   function fireVolley(now) {
     engineAudio.unlock();
     const ts = now || Date.now();
-    if (ts - gridState.lastFireAt < 175) return;
+    if (ts - gridState.lastFireAt < 165) return;
     gridState.lastFireAt = ts;
 
     const c = findPrimaryCanvas();
     const w = (c && c.width) || 380;
-    const h = (c && c.height) || 400;
+    const h = (c && c.height) || 520;
     const ox = gridState.smoothCarX !== null ? gridState.smoothCarX : w * 0.5;
-    const oy = h * 0.78 - gridState.hoverAltitude * 0.65;
+    const oy = h * 0.80 - gridState.hoverAltitude * 0.65;
     const isTurbo = ts < gridState.turboUntil;
 
     engineAudio.playShot(isTurbo || gridState.hoverActive);
@@ -1054,10 +1281,10 @@
     const shotColor = gridState.hoverActive ? "#38bdf8" : (isTurbo ? "#38bdf8" : "#fde047");
 
     if (gridState.hoverActive) {
-      gridState.projectiles.push({ x: ox - 12, y: oy - 28, vx: 0, vy: -9.8, dmg: dmg, color: shotColor });
-      gridState.projectiles.push({ x: ox + 12, y: oy - 28, vx: 0, vy: -9.8, dmg: dmg, color: "#fde047" });
+      gridState.projectiles.push({ x: ox - 14, y: oy - 28, vx: 0, vy: -10.2, dmg: dmg, color: shotColor });
+      gridState.projectiles.push({ x: ox + 14, y: oy - 28, vx: 0, vy: -10.2, dmg: dmg, color: "#fde047" });
     } else {
-      gridState.projectiles.push({ x: ox, y: oy - 30, vx: 0, vy: -9.5, dmg: dmg, color: shotColor });
+      gridState.projectiles.push({ x: ox, y: oy - 30, vx: 0, vy: -9.8, dmg: dmg, color: shotColor });
     }
   }
 
@@ -1132,15 +1359,15 @@
     gridState.helicopters.push({
       col: Math.floor(Math.random() * 3),
       row: Math.random() < 0.5 ? 0 : 1,
-      x: getLaneX(canvas, laneIdx, 78),
+      x: getLaneX(canvas, laneIdx, 82),
       y: -40,
-      targetY: 78 + Math.random() * 44,
+      targetY: 82 + Math.random() * 48,
       swayPhase: Math.random() * Math.PI * 2,
       hp: 5,
       fireCd: 1.8,
       life: 14.0
     });
-    announceRadio("Wakan (Trench): 'Ouroboros tactical gunship hovering ahead—watch its laser sight!'");
+    announceRadio("Wakan: 'Ouroboros gunship hovering ahead—watch its laser sight!'");
   }
 
   function updateGridEntities(primaryCanvas, w, h, now) {
@@ -1153,7 +1380,7 @@
     const dtSec = Math.min(0.1, Math.max(0.008, (now - gridState.lastMileTickAt) / 1000));
     gridState.lastMileTickAt = now;
 
-    const targetAlt = gridState.hoverActive ? 22 : 0;
+    const targetAlt = gridState.hoverActive ? 24 : 0;
     gridState.hoverAltitude += (targetAlt - gridState.hoverAltitude) * Math.min(1, dtSec * 9.5);
     if (gridState.hoverActive) {
       gridState.hoverEnergy = Math.max(0, gridState.hoverEnergy - 8.5 * dtSec);
@@ -1223,7 +1450,7 @@
         x: getLaneX(primaryCanvas, laneIdx, 18),
         y: 18,
         vy: 3.6 * speedRatio,
-        r: 8.5
+        r: 9
       });
     }
 
@@ -1231,21 +1458,21 @@
       gridState.tankActive = true;
       gridState.tank = {
         x: w * 0.5,
-        y: 84,
+        y: 92,
         hp: 14,
         maxHp: 14,
         fireCd: 2.0,
         phase: 0
       };
-      announceRadio("Wakan (Trench): 'Ouroboros Twin-Cannon Tank blocking the avenue—take it down first!'", true);
-      addPopup(w * 0.5, 52, "⚠ TWIN-CANNON TANK ROADBLOCK!", "#4ade80");
+      announceRadio("Wakan: 'Ouroboros Twin-Cannon Tank blocking the avenue—take it down first!'", true);
+      addPopup(w * 0.5, 58, "⚠ TWIN-CANNON TANK ROADBLOCK!", "#4ade80");
     }
 
     if (gridState.tankDefeated && !gridState.bossActive && (!gridState.boss || gridState.boss.hp > 0)) {
       gridState.bossActive = true;
       gridState.boss = {
         x: w * 0.5,
-        y: 88,
+        y: 96,
         hp: 22,
         maxHp: 22,
         missileCd: 2.3,
@@ -1256,8 +1483,8 @@
         laserHitDone: false,
         phase: 0
       };
-      announceRadio("Wakan (Trench): 'TANK DOWN—IRONCLAD hitting the road! Watch his arm cannons and twin lasers!'", true);
-      addPopup(w * 0.5, 56, "⚠ TANK CLEARED — IRONCLAD ON ROAD!", "#f59e0b");
+      announceRadio("Wakan: 'TANK DOWN—IRONCLAD hitting the road! Watch his arm cannons!'", true);
+      addPopup(w * 0.5, 62, "⚠ TANK CLEARED — IRONCLAD ON ROAD!", "#f59e0b");
     }
 
     const totalTraffic = gridState.cars.length + gridState.trucks.length + gridState.syndicateUnits.length;
@@ -1295,7 +1522,7 @@
     }
 
     const px = gridState.smoothCarX !== null ? gridState.smoothCarX : w * 0.5;
-    const py = h * 0.78;
+    const py = h * 0.80;
     const isHoveringHigh = gridState.hoverAltitude > 10;
 
     for (let i = gridState.orbs.length - 1; i >= 0; i--) {
@@ -1306,7 +1533,7 @@
         gridState.orbs.splice(i, 1);
         continue;
       }
-      if (Math.hypot(orb.x - px, orb.y - py) <= orb.r + 30) {
+      if (Math.hypot(orb.x - px, orb.y - py) <= orb.r + 32) {
         const spec = ORB_SPECS[orb.key] || ORB_SPECS.yellow;
         if (!campaignsActive) collectOrb(orb.key);
         addSparks(orb.x, orb.y, spec.fill, 8);
@@ -1319,7 +1546,7 @@
       const car = gridState.cars[cIdx];
       car.y += car.vy;
       car.x = getLaneX(primaryCanvas, car.laneIdx, car.y);
-      if (!isHoveringHigh && Math.hypot(car.x - px, car.y - py) < 36 && (now < gridState.domeUntil || isTurbo)) {
+      if (!isHoveringHigh && Math.hypot(car.x - px, car.y - py) < 38 && (now < gridState.domeUntil || isTurbo)) {
         addSparks(car.x, car.y, "#38bdf8", 12);
         addPopup(car.x, car.y - 14, isTurbo ? "300 MPH SMASH +120" : "DOME REPEL +100", "#7dd3fc");
         gridState.cars.splice(cIdx, 1);
@@ -1334,7 +1561,7 @@
       const trk = gridState.trucks[tIdx];
       trk.y += trk.vy;
       trk.x = getLaneX(primaryCanvas, trk.laneIdx, trk.y);
-      if (!isHoveringHigh && Math.hypot(trk.x - px, trk.y - py) < 38 && now < gridState.domeUntil) {
+      if (!isHoveringHigh && Math.hypot(trk.x - px, trk.y - py) < 40 && now < gridState.domeUntil) {
         addSparks(trk.x, trk.y, "#38bdf8", 14);
         addPopup(trk.x, trk.y - 16, "DOME COUNTER +160", "#7dd3fc");
         gridState.trucks.splice(tIdx, 1);
@@ -1364,7 +1591,7 @@
         }
       }
 
-      const hitRadius = u.kind === "semi_blockade" ? 46 : 34;
+      const hitRadius = u.kind === "semi_blockade" ? 48 : 36;
       if (!isHoveringHigh && Math.hypot(u.x - px, u.y - py) < hitRadius && (now < gridState.domeUntil || gridState.preferredRig === "semi")) {
         engineAudio.playBoom(1.0);
         triggerMicroShake(220, 3.6, now);
@@ -1399,7 +1626,7 @@
       hl.life -= dtSec;
       hl.swayPhase += dtSec * 2.1;
       hl.y += (hl.targetY - hl.y) * Math.min(1, dtSec * 3.5);
-      hl.x = w * 0.5 + Math.sin(hl.swayPhase + hIdx) * (w * 0.32);
+      hl.x = w * 0.5 + Math.sin(hl.swayPhase + hIdx) * (w * 0.34);
 
       hl.fireCd -= dtSec;
       if (hl.fireCd <= 0 && hl.life > 1.5) {
@@ -1424,7 +1651,7 @@
     if (gridState.tankActive && gridState.tank && !gridState.tankDefeated) {
       const tk = gridState.tank;
       tk.phase += dtSec * 1.3;
-      tk.x = w * 0.5 + Math.sin(tk.phase) * (w * 0.22);
+      tk.x = w * 0.5 + Math.sin(tk.phase) * (w * 0.24);
       tk.fireCd -= dtSec;
       if (tk.fireCd <= 0) {
         tk.fireCd = 2.1;
@@ -1449,7 +1676,7 @@
     if (gridState.bossActive && gridState.boss) {
       const b = gridState.boss;
       b.phase += dtSec * 1.65;
-      b.x = w * 0.5 + Math.sin(b.phase) * (w * 0.27);
+      b.x = w * 0.5 + Math.sin(b.phase) * (w * 0.28);
 
       b.missileCd -= dtSec;
       if (b.missileCd <= 0) {
@@ -1521,7 +1748,7 @@
       es.y += es.vy;
       const distToCar = Math.hypot(es.x - px, es.y - py);
 
-      if (distToCar < 32) {
+      if (distToCar < 34) {
         if (now < gridState.domeUntil) {
           gridState.domeCharge = Math.min(6, gridState.domeCharge + 1);
           gridState.domeRippleUntil = now + 260;
@@ -1570,7 +1797,7 @@
         continue;
       }
 
-      if (!es.nearMissDone && Math.abs(es.y - py) < 16 && distToCar >= 32 && distToCar < 62) {
+      if (!es.nearMissDone && Math.abs(es.y - py) < 16 && distToCar >= 34 && distToCar < 62) {
         es.nearMissDone = true;
         engineAudio.playBoom(0.55);
         triggerMicroShake(140, 2.2, now);
@@ -1673,7 +1900,7 @@
 
       if (!hit) {
         for (let d = gridState.cars.length - 1; d >= 0; d--) {
-          if (Math.hypot(gridState.cars[d].x - pr.x, gridState.cars[d].y - pr.y) < 32) {
+          if (Math.hypot(gridState.cars[d].x - pr.x, gridState.cars[d].y - pr.y) < 34) {
             addSparks(gridState.cars[d].x, gridState.cars[d].y, "#38bdf8", 10);
             gridState.cars.splice(d, 1);
             gridState.streetKills += 1;
@@ -1688,7 +1915,7 @@
       if (!hit) {
         for (let k = gridState.trucks.length - 1; k >= 0; k--) {
           const mt = gridState.trucks[k];
-          if (Math.hypot(mt.x - pr.x, mt.y - pr.y) < 38) {
+          if (Math.hypot(mt.x - pr.x, mt.y - pr.y) < 40) {
             mt.hp -= pr.dmg || 1;
             addSparks(pr.x, pr.y, "#fbbf24", 10);
             if (mt.hp <= 0) {
@@ -1720,19 +1947,19 @@
     for (let x = offset; x < w + towerStep; x += towerStep) {
       const idx = Math.floor((x - offset + gridState.skylineScrollPx) / towerStep);
       const isRenCen = idx % 4 === 0;
-      const th = isRenCen ? 86 : 40 + (idx % 3) * 16;
+      const th = isRenCen ? 96 : 46 + (idx % 3) * 18;
       const tw = isRenCen ? 24 : 16;
-      ctx.fillRect(x, 28, tw, th);
-      ctx.strokeRect(x, 28, tw, th);
+      ctx.fillRect(x, 34, tw, th);
+      ctx.strokeRect(x, 34, tw, th);
     }
     ctx.restore();
   }
 
   function drawCurvedRoadway(ctx, primaryCanvas, w, h, freeway, laneCount) {
     const steps = 16;
-    const roadHalfW = w * (freeway ? 0.45 : 0.40);
+    const roadHalfW = w * (freeway ? 0.48 : 0.46);
     const weather = WEATHER_STAGES[gridState.weatherIdx] || WEATHER_STAGES[0];
-    const hoverBlend = Math.min(1, gridState.hoverAltitude / 22);
+    const hoverBlend = Math.min(1, gridState.hoverAltitude / 24);
 
     ctx.save();
     const cityBg = ctx.createLinearGradient(0, 0, 0, h);
@@ -1946,7 +2173,7 @@
   function render313Overlay(ctx, primaryCanvas, now) {
     if (!ctx || !primaryCanvas) return;
     const w = primaryCanvas.width || 380;
-    const h = primaryCanvas.height || 400;
+    const h = primaryCanvas.height || 520;
     ctx.clearRect(0, 0, w, h);
 
     if (isRunBreached()) {
@@ -1958,7 +2185,7 @@
     const laneCount = getLaneCount();
     const isTurbo = now < gridState.turboUntil || gridState.turboHeld;
     const isBraking = gridState.brakeHeld || (gridState.leftHeld && gridState.rightHeld);
-    const py = h * 0.78;
+    const py = h * 0.80;
 
     const maxLane = laneCount - 1;
     gridState.currentLane = Math.max(0, Math.min(maxLane, gridState.currentLane));
@@ -2161,7 +2388,7 @@
 
     if (now < gridState.domeUntil) {
       const impactRipple = now < gridState.domeRippleUntil;
-      const domeR = impactRipple ? 53 : 48;
+      const domeR = impactRipple ? 54 : 49;
       const domeY = py - gridState.hoverAltitude * 0.65;
       ctx.save();
       ctx.fillStyle = impactRipple ? "rgba(250, 204, 21, 0.28)" : "rgba(56, 189, 248, 0.2)";
@@ -2219,18 +2446,18 @@
     const weather = WEATHER_STAGES[gridState.weatherIdx] || WEATHER_STAGES[0];
     const roadTag = gridState.hoverActive ? "HOVER " + Math.round(gridState.hoverEnergy) + "%" : (gridState.curveStrength > 0.25 ? "S-CURVE" : "STRAIGHT");
     const pillRect = getHoverPillRect(w);
-    const badgeW = Math.max(120, Math.min(182, pillRect.x - 14));
+    const badgeW = Math.max(126, Math.min(200, pillRect.x - 14));
 
     ctx.globalAlpha = 1;
     ctx.fillStyle = "rgba(9, 13, 22, 0.88)";
-    ctx.fillRect(8, 8, badgeW, 22);
+    ctx.fillRect(8, 8, badgeW, 24);
     ctx.strokeStyle = gridState.hoverActive ? "#00f5d4" : (isBraking ? "#ef4444" : (isTurbo ? "#fde047" : "#38bdf8"));
     ctx.lineWidth = 1.2;
-    ctx.strokeRect(8, 8, badgeW, 22);
-    ctx.font = "900 8.5px system-ui, sans-serif";
+    ctx.strokeRect(8, 8, badgeW, 24);
+    ctx.font = "900 9px system-ui, sans-serif";
     ctx.textAlign = "left";
     ctx.fillStyle = gridState.hoverActive ? "#00f5d4" : (isBraking ? "#fca5a5" : (isTurbo ? "#fde047" : "#7dd3fc"));
-    ctx.fillText(Math.round(gridState.speedMph) + " MPH • " + roadTag + " • " + weather.label, 12, 22);
+    ctx.fillText(Math.round(gridState.speedMph) + " MPH • " + roadTag + " • " + weather.label, 12, 23);
 
     ctx.fillStyle = "rgba(9, 13, 22, 0.88)";
     ctx.fillRect(pillRect.x, pillRect.y, pillRect.w, pillRect.h);
@@ -2238,7 +2465,7 @@
     ctx.strokeRect(pillRect.x, pillRect.y, pillRect.w, pillRect.h);
     ctx.textAlign = "right";
     ctx.fillStyle = gridState.hoverActive ? "#00f5d4" : "#fde047";
-    ctx.fillText((gridState.hoverActive ? "🛸 HOVER ON" : "🛸 HOVER") + " | " + rigSpec.shortLabel, pillRect.x + pillRect.w - 6, 22);
+    ctx.fillText((gridState.hoverActive ? "🛸 FLY" : "🛸 HOVER") + " | " + rigSpec.shortLabel, pillRect.x + pillRect.w - 6, 23);
 
     ctx.font = "900 10px system-ui, sans-serif";
     ctx.textAlign = "center";
@@ -2278,6 +2505,9 @@
           if (octx) render313Overlay(octx, primary, Date.now());
         }
       } else {
+        if (document.body && document.body.classList.contains("rfl-313-fullscreen")) {
+          document.body.classList.remove("rfl-313-fullscreen");
+        }
         engineAudio.updateRpm(0, false, false, false, gridState.preferredRig, false);
         if (ov) {
           const octx = ov.getContext("2d");
@@ -2320,33 +2550,25 @@
       engineAudio.unlock();
 
       const primary = findPrimaryCanvas();
-      if (primary && ev.target === primary) {
+      if (primary) {
         const rect = primary.getBoundingClientRect();
-        const relX = ev.clientX - rect.left;
-        const relY = ev.clientY - rect.top;
-        const pillRect = getHoverPillRect(rect.width);
-        if (relY < 38 && relX >= pillRect.x) {
-          if (relX >= pillRect.x + pillRect.w * 0.56) {
-            cycleRig();
-          } else {
-            toggleHoverFlight();
+        if (ev.clientX >= rect.left && ev.clientX <= rect.right && ev.clientY >= rect.top && ev.clientY <= rect.bottom) {
+          const relX = ev.clientX - rect.left;
+          const relY = ev.clientY - rect.top;
+          const pillRect = getHoverPillRect(rect.width);
+          if (relY < 40 && relX >= pillRect.x) {
+            if (relX >= pillRect.x + pillRect.w * 0.56) {
+              cycleRig();
+            } else {
+              toggleHoverFlight();
+            }
+            return;
           }
-          return;
+          if (relY < 40 && relX < pillRect.x - 4) {
+            gridState.brakeHeld = true;
+            return;
+          }
         }
-        if (relY < 38 && relX < pillRect.x - 4) {
-          gridState.brakeHeld = true;
-          return;
-        }
-      }
-
-      const btn = ev.target && ev.target.closest ? ev.target.closest("button, [role='button'], .btn") : null;
-      if (!btn) return;
-      const lbl = ((btn.textContent || "") + " " + (btn.id || "")).toLowerCase();
-      if (lbl.indexOf("steer left") !== -1) gridState.leftHeld = true;
-      else if (lbl.indexOf("steer right") !== -1) gridState.rightHeld = true;
-      else if (lbl.indexOf("turbo") !== -1) {
-        gridState.turboHeld = true;
-        triggerTurboSurge(3200);
       }
     }, true);
 
@@ -2358,26 +2580,6 @@
     };
     document.addEventListener("pointerup", clearHoldStates, true);
     document.addEventListener("pointercancel", clearHoldStates, true);
-
-    document.addEventListener("click", function (ev) {
-      if (!isDetroitContextActive()) return;
-      const btn = ev.target && ev.target.closest ? ev.target.closest("button, [role='button'], .btn") : null;
-      if (!btn) return;
-      const lbl = ((btn.textContent || "") + " " + (btn.id || "")).toLowerCase();
-      if (lbl.indexOf("steer left") !== -1 || lbl === "left") steerLane(-1);
-      else if (lbl.indexOf("steer right") !== -1 || lbl === "right") steerLane(1);
-      else if (lbl.indexOf("hover") !== -1 || lbl.indexOf("fly") !== -1) toggleHoverFlight();
-      else if (lbl.indexOf("turbo") !== -1) triggerTurboSurge(3200);
-      else if (lbl.indexOf("radio") !== -1 || lbl.indexOf("walkie") !== -1) triggerCousinCheckIn(Date.now() + 20000);
-      else if (lbl.indexOf("rescue") !== -1 || lbl.indexOf("zokito") !== -1) triggerZokitoTractorRescue();
-      else if (lbl.indexOf("shield") !== -1 || lbl.indexOf("dome") !== -1 || lbl.indexOf("shockwave") !== -1) {
-        activateKineticDome(5400);
-      } else if (lbl.indexOf("fire") !== -1 || lbl.indexOf("missile") !== -1 || lbl.indexOf("volt") !== -1) {
-        fireVolley(Date.now());
-      } else if (lbl.indexOf("cycle") !== -1 || lbl.indexOf("bike") !== -1 || lbl.indexOf("semi") !== -1 || lbl.indexOf("rig") !== -1) {
-        cycleRig();
-      }
-    }, true);
   }
 
   function startModule() {
