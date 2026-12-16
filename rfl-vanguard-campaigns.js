@@ -1,17 +1,18 @@
 /**
- * rfl-vanguard-campaigns.js (v3.40 - Fix Standalone Space Fleet Detection & Prevent Double-Redirect Freeze,
- * Aspect-Safe Canvas Sizing for Wakan Trench & Space Fleet, Tight Wakan Floor Bounds & Grounded Ironclad)
+ * rfl-vanguard-campaigns.js (v3.41 - Fix MARROW MATRIX Unified Combat Portal Routing &
+ * Space Fleet -> Apex Side Brawler 2D Transition, Aspect-Safe Canvas Sizing & Grounded Ironclad)
  */
 (function () {
   'use strict';
 
-  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '3.40') return;
+  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '3.41') return;
   window.RFLCampaignsLoaded = true;
-  window.RFLCampaignsVersion = '3.40';
+  window.RFLCampaignsVersion = '3.41';
 
   const REPO_PAGES_BASE = 'https://tprhodes03tr-hub.github.io/Rhodesfamilylegacy/';
   const STANDALONE_SPACEFLEET_URL = 'spacefleet.html';
   const STANDALONE_WAKANSUB_URL = 'wakan-trench.html';
+  const UNIFIED_COMBAT_PORTAL_URL = 'vanguard/index.html';
   const COMMAND_DECK_URL = 'Games.html';
   const CYCLE_UNLOCK_KEY = 'rfl_313_cycle_unlock_v1';
   const CYCLE_POINTS_KEY = 'rfl_313_campaign_pts_v1';
@@ -354,8 +355,18 @@
     return false;
   }
 
+  function isUnifiedCombatPortalPage() {
+    const p = ((window.location && window.location.pathname) || '').toLowerCase();
+    if (p.indexOf('/vanguard/') !== -1 || p.endsWith('/vanguard')) return true;
+    if (typeof document !== 'undefined') {
+      const txt = ((document.body && document.body.innerText) || '').toUpperCase();
+      if (txt.indexOf('UNIFIED COMBAT PORTAL') !== -1) return true;
+    }
+    return false;
+  }
+
   function isCommandDeckPage() {
-    if (isStandaloneWakansubPage() || isStandaloneSpacefleetPage()) return false;
+    if (isStandaloneWakansubPage() || isStandaloneSpacefleetPage() || isUnifiedCombatPortalPage()) return false;
     const p = ((window.location && window.location.pathname) || '').toLowerCase();
     return p.indexOf('games.html') !== -1 || p === '/' || p.endsWith('/');
   }
@@ -366,6 +377,11 @@
 
   function resolveWakansubUrl() {
     return getRootPrefixSafe() + STANDALONE_WAKANSUB_URL;
+  }
+
+  function resolveUnifiedCombatUrl(sectorParam) {
+    const base = getRootPrefixSafe() + UNIFIED_COMBAT_PORTAL_URL;
+    return sectorParam ? (base + '?sector=' + encodeURIComponent(sectorParam)) : base;
   }
 
   function dismissFleetIntroModalIfPresent() {
@@ -436,6 +452,69 @@
       window.RFLBridge.navigateHubRoute(COMMAND_DECK_URL);
     } else {
       window.location.href = getRootPrefixSafe() + COMMAND_DECK_URL;
+    }
+    return true;
+  }
+
+  // Opens Marrow Matrix / Vanguard Universe Unified Combat Portal & Apex Side Brawler
+  function openMarrowMatrixOrBrawler(ev, autoStartBrawler) {
+    if (ev) {
+      if (typeof ev.preventDefault === 'function') ev.preventDefault();
+      if (typeof ev.stopImmediatePropagation === 'function') ev.stopImmediatePropagation();
+    }
+    state.globeFirstBoot = false;
+    state.userSelectedSector = true;
+    state.activeSector = 'brawler';
+    saveProgress(state.campaignPoints, state.cycleUnlocked, state.craftUpgrades);
+
+    if (typeof document !== 'undefined') {
+      const portalBrawler = document.getElementById('portal-brawler');
+      const brawlerCanvas = document.getElementById('brawlerCanvas');
+      if (portalBrawler || (brawlerCanvas && brawlerCanvas.offsetParent !== null)) {
+        const globe = document.getElementById('portal-globe3d');
+        if (globe) globe.classList.add('hidden');
+        if (portalBrawler) {
+          portalBrawler.classList.remove('hidden');
+          portalBrawler.style.display = '';
+        }
+        if (typeof window.switchPortal === 'function') {
+          try { window.switchPortal('brawler'); } catch (_) {}
+        }
+        if (autoStartBrawler) {
+          setTimeout(function () {
+            const btns = Array.from(document.querySelectorAll('button, [role="button"]'));
+            for (let i = 0; i < btns.length; i++) {
+              const t = (btns[i].textContent || '').trim().toUpperCase();
+              if (t.indexOf('SIDE BRAWLER') !== -1 || t.indexOf('STORY MODE') !== -1) {
+                btns[i].click();
+                break;
+              }
+            }
+          }, 120);
+        }
+        return true;
+      }
+    }
+
+    if (isUnifiedCombatPortalPage()) {
+      if (autoStartBrawler) {
+        const btns = Array.from(document.querySelectorAll('button, [role="button"]'));
+        for (let i = 0; i < btns.length; i++) {
+          const t = (btns[i].textContent || '').trim().toUpperCase();
+          if (t.indexOf('SIDE BRAWLER') !== -1 || t.indexOf('STORY MODE') !== -1) {
+            btns[i].click();
+            break;
+          }
+        }
+      }
+      return true;
+    }
+
+    const targetUrl = resolveUnifiedCombatUrl(autoStartBrawler ? 'brawler' : '');
+    if (window.RFLBridge && typeof window.RFLBridge.navigateHubRoute === 'function') {
+      window.RFLBridge.navigateHubRoute(targetUrl);
+    } else {
+      window.location.href = targetUrl;
     }
     return true;
   }
@@ -524,14 +603,24 @@
     );
   }
 
+  function isMarrowMatrixTriggerText(rawText) {
+    const t = (rawText || '').toLowerCase().trim();
+    return (
+      t.indexOf('marrow matrix') !== -1 ||
+      t.indexOf('meryl matrix') !== -1 ||
+      t.indexOf('unified combat') !== -1 ||
+      t.indexOf('resonance hub') !== -1 ||
+      t === 'matrix'
+    );
+  }
+
   function isCommandDeckTriggerText(rawText) {
     const t = (rawText || '').toLowerCase().trim();
     return (
       t.indexOf('← deck') !== -1 ||
       t.indexOf('← hub') !== -1 ||
       t.indexOf('command deck') !== -1 ||
-      t.indexOf('marrow matrix') !== -1 ||
-      t.indexOf('merodechs') !== -1
+      t.indexOf('3d command deck') !== -1
     );
   }
 
@@ -2003,6 +2092,18 @@
     state.fleetBankOffsetPx = Math.max(-maxBank, Math.min(maxBank, state.fleetBankOffsetPx + dir * step));
   }
 
+  function handleQueryParamAutoRoute() {
+    try {
+      const params = new URLSearchParams((window.location && window.location.search) || '');
+      const sec = (params.get('sector') || '').toLowerCase().trim();
+      if (sec === 'brawler' || sec === 'apex' || sec === 'matrix') {
+        setTimeout(function () {
+          openMarrowMatrixOrBrawler(null, true);
+        }, 180);
+      }
+    } catch (_) {}
+  }
+
   function attachControlHooks() {
     if (state.domHooksAttached || typeof document === 'undefined') return;
     state.domHooksAttached = true;
@@ -2013,6 +2114,8 @@
       hideWakanOverlaysOnGlobe();
     }
 
+    handleQueryParamAutoRoute();
+
     window.addEventListener('message', function (ev) {
       const data = ev && ev.data;
       if (!data || typeof data !== 'object') return;
@@ -2020,6 +2123,12 @@
         openCommandDeck();
       } else if ((data.type === 'RFL_WAKAN_COMPLETE' || data.nextSector === 'fleet') && !isStandaloneSpacefleetPage()) {
         launchStandaloneSpacefleet();
+      } else if (
+        data.type === 'RFL_FLEET_COMPLETE' ||
+        data.nextSector === 'brawler' ||
+        (data.type === 'RFL_START_SECTOR' && (data.sector === 'brawler' || data.sector === 'apex'))
+      ) {
+        openMarrowMatrixOrBrawler(null, true);
       }
     });
 
@@ -2035,6 +2144,12 @@
         el.getAttribute('data-campaign') || '',
         el.id || ''
       ].join(' ').toUpperCase();
+
+      // 1. Check MARROW MATRIX / Unified Combat Portal BEFORE generic Command Deck check
+      if (isMarrowMatrixTriggerText(combinedLabel)) {
+        openMarrowMatrixOrBrawler(ev, false);
+        return;
+      }
 
       if (isCommandDeckTriggerText(combinedLabel)) {
         openCommandDeck(ev);
@@ -3455,7 +3570,7 @@
   attachControlHooks();
 
   window.RFLCampaigns = {
-    version: '3.40',
+    version: '3.41',
     config: CONFIG,
     craftCatalog: CRAFT_CATALOG,
     state,
@@ -3468,6 +3583,7 @@
     advanceWakanBossSequence,
     launchStandaloneSpacefleet,
     launchStandaloneWakansub,
+    openMarrowMatrixOrBrawler,
     openCommandDeck,
     resetDetroitCarReadyForNextRound,
     triggerNanobotCarRepair,
@@ -3514,6 +3630,10 @@
         state.userSelectedSector = false;
         state.activeSector = null;
         hideWakanOverlaysOnGlobe();
+        return;
+      }
+      if (sector === 'brawler' || sector === 'apex' || sector === 'matrix') {
+        openMarrowMatrixOrBrawler(null, sector === 'brawler');
         return;
       }
       if (sector === 'fleet' && !isStandaloneSpacefleetPage() && !isCommandDeckPage()) {
