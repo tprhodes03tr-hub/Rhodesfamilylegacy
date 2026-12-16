@@ -1,16 +1,16 @@
 /**
- * rfl-detroit-313.js (v2.9.0 - Tactical Command Progression, Golden Helix Intro,
+ * rfl-detroit-313.js (v2.9.1 - Tactical Command Progression, True Golden Tree Starter,
  * Solid Collision Physics, '313 Cycle Scout & Wing-Bikes, Zokito Nanobot Rescue Flight,
  * Adaptive Weapon Evolution & Bannerless Floating Radio Comms)
  */
 (function initMarcusPrime313Grid() {
   "use strict";
 
-  if (window.RFLDetroit313Loaded && window.RFLDetroit313Version === "2.9.0") return;
+  if (window.RFLDetroit313Loaded && window.RFLDetroit313Version === "2.9.1") return;
   window.RFLDetroit313Loaded = true;
-  window.RFLDetroit313Version = "2.9.0";
+  window.RFLDetroit313Version = "2.9.1";
 
-  const MODULE_VERSION = "2.9.0";
+  const MODULE_VERSION = "2.9.1";
   const REPO_PAGES_BASE = "https://tprhodes03tr-hub.github.io/Rhodesfamilylegacy/";
 
   const RIG_OPTIONS = [
@@ -405,7 +405,24 @@
     return img;
   }
 
+  function findDomGoldenTreeImage() {
+    const imgs = Array.from(document.querySelectorAll("img"));
+    for (let i = 0; i < imgs.length; i++) {
+      const im = imgs[i];
+      const src = String(im.getAttribute("src") || im.src || "").toLowerCase();
+      if (
+        im.complete &&
+        im.naturalWidth > 0 &&
+        (src.indexOf("packed-marrow-tree") !== -1 || src.indexOf("golden-tree") !== -1 || src.indexOf("tree-of-life") !== -1)
+      ) {
+        return im;
+      }
+    }
+    return null;
+  }
+
   function preload313Sprites() {
+    loadSprite("goldenTree", "packed-marrow-tree.png");
     loadSprite("helixCar", "marcus-prime-313-helix.png", "1796960817572.png");
     loadSprite("helixHover", "marcus-prime-313-hover-helix.png", "marcus-prime-313-helix.png");
     loadSprite("helixSuv", "1796960817572.png", "marcus-prime-313-helix.png");
@@ -723,7 +740,6 @@
     const runnerPortal = document.getElementById("portal-runner") || primaryCanvas.parentElement;
     if (!runnerPortal) return;
 
-    // Remove legacy boxed top bar if present so canvas gets full vertical space
     const legacyTopBar = document.getElementById("rfl-313-top-bar");
     if (legacyTopBar) legacyTopBar.remove();
 
@@ -976,7 +992,6 @@
     }
   }
 
-  // --- FLOATING BANNERLESS RADIO COMMS ---
   function announceRadio(msg, force) {
     if (!msg) return;
     const now = Date.now();
@@ -1036,7 +1051,6 @@
     }
   }
 
-  // --- AUTONOMOUS '313 CYCLE RECON & COMBAT WINGMAN ---
   function launchCycleReconScout(manual) {
     const now = Date.now();
     if (!manual && now - gridState.lastScoutAt < GRID_CONFIG.scoutCycleIntervalMs) return;
@@ -1279,7 +1293,6 @@
     queueRadioExchange(seq);
   }
 
-  // --- ZOKITO TRACTOR-BEAM RESCUE & NANOBOT REBUILD FLIGHT ---
   function triggerZokitoTractorRescue() {
     engineAudio.unlock();
     const now = Date.now();
@@ -1300,7 +1313,6 @@
     gridState.smoothCarX = safeX;
     syncPlayerCoordinates(safeX, safeLane);
 
-    // Enter Zokito Star Interceptor Flight Mode while nanobots rebuild Marcus's chassis
     gridState.rescueFlightActive = true;
     gridState.rebuildTimer = GRID_CONFIG.rebuildDurationSec;
     gridState.invulnUntil = now + 2200;
@@ -1328,7 +1340,6 @@
       "WAKAN (TRENCH): 'Take care of my cousin up there, Zokito—he owes me a coney dog after this lap!'"
     ]);
 
-    // Sacrificial EMP wave from damaged chassis clears nearby enemy waves
     for (let d = gridState.cars.length - 1; d >= 0; d--) {
       if (Math.hypot(gridState.cars[d].x - oldX, gridState.cars[d].y - py) < 220) {
         addSparks(gridState.cars[d].x, gridState.cars[d].y, "#fde047", 12);
@@ -1382,7 +1393,6 @@
     addSparks(px, py, "#fbbf24", 12);
     addPopup(px, py - 28, label || ("💥 HULL -" + dmg + "%!"), "#fb7185");
 
-    // Physical knockback: push enemy back and knock player into adjacent lane
     if (enemyObj && typeof enemyObj.y === "number") {
       enemyObj.y -= 54;
     }
@@ -1566,7 +1576,7 @@
         laneIdx: laneIdx,
         x: getLaneX(canvas, laneIdx, 28),
         y: -45,
-        vy: 1.85,
+        vy: 2.65,
         hp: 4,
         w: GRID_CONFIG.semiBlockadeW,
         h: GRID_CONFIG.semiBlockadeH,
@@ -1581,7 +1591,7 @@
         laneIdx: laneIdx,
         x: getLaneX(canvas, laneIdx, 24),
         y: -25,
-        vy: 3.3,
+        vy: 3.6,
         hp: 1,
         w: GRID_CONFIG.outriderW,
         h: GRID_CONFIG.outriderH,
@@ -1596,7 +1606,7 @@
         laneIdx: laneIdx,
         x: getLaneX(canvas, laneIdx, 26),
         y: -32,
-        vy: 2.2,
+        vy: 2.85,
         hp: 3,
         dropCd: 1.4,
         w: GRID_CONFIG.empVanW,
@@ -1630,7 +1640,6 @@
 
     updateFloatingRadio(dtSec);
 
-    // Intro Golden Helix + Countdown Gate
     if (gridState.introActive) {
       gridState.introTimer -= dtSec;
       if (gridState.introTimer <= 0) {
@@ -1643,7 +1652,6 @@
       return;
     }
 
-    // Zokito Rescue Nanobot Rebuild Timer
     if (gridState.rescueFlightActive) {
       gridState.rebuildTimer -= dtSec;
       if (gridState.rebuildTimer <= 0) {
@@ -1721,7 +1729,6 @@
     triggerCommandSequence(now);
     launchCycleReconScout(false);
 
-    // Update Forward '313 Cycle Recon & Combat Wingman
     if (gridState.scoutCycle) {
       const sc = gridState.scoutCycle;
       sc.pingPhase += dtSec * 8;
@@ -1781,7 +1788,6 @@
       });
     }
 
-    // Round/Lap 4+ Heavy Escalation: Twin-Cannon Tank & Ironclad Siege Juggernaut
     if (!gridState.tankActive && !gridState.tankDefeated && gridState.streetKills >= GRID_CONFIG.streetKillsForTank && gridState.lap >= 4) {
       gridState.tankActive = true;
       gridState.tank = {
@@ -1815,7 +1821,6 @@
       addPopup(w * 0.5, 62, "⚠ TANK CLEARED — IRONCLAD ON ROAD!", "#f59e0b");
     }
 
-    // Phase-paced enemy traffic: Laps 1-3 Pursuit Cars & Oncoming Trucks -> Lap 4+ Heavy Rigs, Tanks & Gunships
     const totalTraffic = gridState.cars.length + gridState.trucks.length + gridState.syndicateUnits.length;
     const spawnInterval = Math.max(680, GRID_CONFIG.hazardSpawnMs / Math.max(0.75, speedRatio * 0.85));
     if (now - gridState.lastHazardSpawnAt > spawnInterval && totalTraffic < (freeway ? 6 : 5)) {
@@ -1824,11 +1829,12 @@
       const roll = Math.random();
       if (gridState.lap <= 3) {
         if (roll < 0.52) {
+          // Oncoming front-facing trucks charging straight down toward Marcus
           gridState.trucks.push({
             laneIdx: laneIdx,
             x: getLaneX(primaryCanvas, laneIdx, 22),
             y: -24,
-            vy: 3.15 * speedRatio,
+            vy: 4.35 * Math.max(1.0, speedRatio * 0.92),
             facing: "front",
             hp: 2
           });
@@ -1838,10 +1844,10 @@
             laneIdx: laneIdx,
             x: getLaneX(primaryCanvas, laneIdx, chaseFromBehind ? h + 30 : -24),
             y: chaseFromBehind ? h + 30 : -24,
-            vy: chaseFromBehind ? -2.9 : 2.95 * speedRatio,
+            vy: chaseFromBehind ? -3.1 : 3.45 * speedRatio,
             chaseFromBehind: chaseFromBehind,
-            ramTimer: 1.1,
-            facing: chaseFromBehind ? "rear" : "front"
+            ramTimer: 1.05,
+            facing: "front"
           });
         }
       } else if (roll < 0.34) {
@@ -1850,17 +1856,17 @@
           laneIdx: laneIdx,
           x: getLaneX(primaryCanvas, laneIdx, chaseFromBehind ? h + 30 : -24),
           y: chaseFromBehind ? h + 30 : -24,
-          vy: chaseFromBehind ? -3.0 : 2.95 * speedRatio,
+          vy: chaseFromBehind ? -3.2 : 3.55 * speedRatio,
           chaseFromBehind: chaseFromBehind,
-          ramTimer: 0.95,
-          facing: chaseFromBehind ? "rear" : "front"
+          ramTimer: 0.9,
+          facing: "front"
         });
       } else if (roll < 0.62) {
         gridState.trucks.push({
           laneIdx: laneIdx,
           x: getLaneX(primaryCanvas, laneIdx, 22),
           y: -24,
-          vy: 3.15 * speedRatio,
+          vy: 4.45 * Math.max(1.0, speedRatio * 0.92),
           facing: "front",
           hp: 2
         });
@@ -1869,7 +1875,6 @@
       }
     }
 
-    // Gunships enter from Round/Lap 4+
     const heliInterval = gridState.hoverActive ? Math.round(GRID_CONFIG.heliSpawnMs * 0.72) : GRID_CONFIG.heliSpawnMs;
     if (gridState.lap >= 4 && now - gridState.lastHeliSpawnAt > heliInterval && gridState.helicopters.length < (gridState.hoverActive ? 2 : 1) && !gridState.bossActive) {
       gridState.lastHeliSpawnAt = now;
@@ -1899,7 +1904,6 @@
       }
     }
 
-    // Syndicate Pursuit Cars (chase & try to side-ram Marcus Prime)
     for (let cIdx = gridState.cars.length - 1; cIdx >= 0; cIdx--) {
       const car = gridState.cars[cIdx];
       if (car.chaseFromBehind) {
@@ -1908,7 +1912,7 @@
           car.x = getLaneX(primaryCanvas, car.laneIdx, car.y);
         } else {
           car.chaseFromBehind = false;
-          car.vy = 1.45 * speedRatio;
+          car.vy = 1.65 * speedRatio;
         }
       } else {
         car.y += car.vy;
@@ -1932,7 +1936,6 @@
         continue;
       }
 
-      // Solid physical collision if unshielded
       if (!isHoveringHigh && Math.hypot(car.x - px, car.y - py) < 36) {
         applyPlayerCollisionDamage(14, px, py, car, now, "💥 SYNDICATE RAM -14%!");
         continue;
@@ -1941,7 +1944,6 @@
       if (car.y > h + 65 || car.y < -80) gridState.cars.splice(cIdx, 1);
     }
 
-    // Oncoming Front-Facing Trucks actively charging down at Marcus
     for (let tIdx = gridState.trucks.length - 1; tIdx >= 0; tIdx--) {
       const trk = gridState.trucks[tIdx];
       trk.y += trk.vy;
@@ -1956,7 +1958,6 @@
         continue;
       }
 
-      // Solid physical collision with oncoming truck
       if (!isHoveringHigh && Math.hypot(trk.x - px, trk.y - py) < 40) {
         applyPlayerCollisionDamage(22, px, py, trk, now, "💥 TRUCK IMPACT -22%!");
         continue;
@@ -1967,7 +1968,7 @@
 
     for (let uIdx = gridState.syndicateUnits.length - 1; uIdx >= 0; uIdx--) {
       const u = gridState.syndicateUnits[uIdx];
-      u.y += u.vy * speedRatio;
+      u.y += u.vy * Math.max(1.0, speedRatio * 0.92);
       u.x = getLaneX(primaryCanvas, u.laneIdx, u.y);
 
       if (u.kind === "emp_van") {
@@ -1978,7 +1979,7 @@
             laneIdx: u.laneIdx,
             x: u.x,
             y: u.y + 34,
-            vy: 1.8 * speedRatio,
+            vy: 2.4 * speedRatio,
             r: 22
           });
         }
@@ -2333,57 +2334,89 @@
     }
   }
 
+  // --- TRUE GOLDEN TREE STARTER COUNTDOWN (packed-marrow-tree.png) ---
   function drawGoldenDoubleHelixIntro(ctx, w, h, now) {
     ctx.save();
-    ctx.fillStyle = "rgba(4, 9, 20, 0.72)";
+    ctx.fillStyle = "rgba(4, 9, 20, 0.76)";
     ctx.fillRect(0, 0, w, h);
 
     const cx = w * 0.5;
     const cy = h * 0.40;
-    const t = now * 0.004;
+    const radius = Math.min(72, Math.max(54, w * 0.18));
 
-    // Golden Aura Halo
-    const grad = ctx.createRadialGradient(cx, cy, 8, cx, cy, 98);
-    grad.addColorStop(0, "rgba(253, 224, 71, 0.42)");
+    // Outer Golden Glow Halo
+    const grad = ctx.createRadialGradient(cx, cy, radius * 0.2, cx, cy, radius * 1.45);
+    grad.addColorStop(0, "rgba(253, 224, 71, 0.34)");
     grad.addColorStop(1, "rgba(253, 224, 71, 0)");
     ctx.fillStyle = grad;
     ctx.beginPath();
-    ctx.arc(cx, cy, 98, 0, Math.PI * 2);
+    ctx.arc(cx, cy, radius * 1.45, 0, Math.PI * 2);
     ctx.fill();
 
-    // Double-Helix Trunk
-    for (let dy = -42; dy <= 42; dy += 3) {
-      const wave = Math.sin(dy * 0.14 + t) * 15;
-      ctx.fillStyle = "#fde047";
-      ctx.beginPath();
-      ctx.arc(cx + wave, cy + dy, 3.3, 0, Math.PI * 2);
-      ctx.fill();
+    // Circular Emblem Frame
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+    ctx.fillStyle = "#081224";
+    ctx.fill();
+    ctx.clip();
 
-      ctx.fillStyle = "#38bdf8";
-      ctx.beginPath();
-      ctx.arc(cx - wave, cy + dy, 2.8, 0, Math.PI * 2);
-      ctx.fill();
+    const spr = isReady(gridState.sprites.goldenTree) ? gridState.sprites.goldenTree : findDomGoldenTreeImage();
+    if (spr) {
+      const pulse = 1 + Math.sin(now * 0.004) * 0.03;
+      const drawSize = radius * 1.92 * pulse;
+      ctx.drawImage(spr, cx - drawSize * 0.5, cy - drawSize * 0.5, drawSize, drawSize);
+    } else {
+      // Fallback helix if image not yet loaded
+      const t = now * 0.004;
+      for (let dy = -34; dy <= 34; dy += 3) {
+        const wave = Math.sin(dy * 0.14 + t) * 12;
+        ctx.fillStyle = "#fde047";
+        ctx.beginPath();
+        ctx.arc(cx + wave, cy + dy, 3, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
+    ctx.restore();
 
-    // Golden Canopy Crown
+    // Gold Ring Border
     ctx.strokeStyle = "#fbbf24";
     ctx.shadowColor = "#fde047";
-    ctx.shadowBlur = 14;
+    ctx.shadowBlur = 12;
     ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.arc(cx, cy - 42, 46, Math.PI * 0.88, Math.PI * 2.12);
+    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    // Centered Countdown Number over the Golden Tree (matching Wakan Trench & Space Fleet)
+    const step = Math.ceil(gridState.introTimer);
+    const countLabel = step > 1 ? String(step - 1) : "GO";
+    ctx.font = "900 32px system-ui, -apple-system, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = "rgba(4, 9, 20, 0.85)";
+    ctx.strokeText(countLabel, cx, cy);
+    ctx.fillStyle = "#fde047";
+    ctx.fillText(countLabel, cx, cy);
+
+    // Subtitle pill beneath tree
+    const subText = "DETROIT ’313 GRID — LAUNCH SEQUENCE";
+    ctx.font = "800 10px system-ui, -apple-system, sans-serif";
+    ctx.textBaseline = "middle";
+    const subW = Math.min(w - 32, Math.max(210, ctx.measureText(subText).width + 24));
+    const subY = cy + radius + 24;
+    ctx.fillStyle = "rgba(8, 15, 29, 0.9)";
+    ctx.strokeStyle = "rgba(251, 191, 36, 0.55)";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.roundRect(cx - subW * 0.5, subY - 11, subW, 22, 11);
+    ctx.fill();
     ctx.stroke();
 
-    const step = Math.ceil(gridState.introTimer);
-    const countLabel = step > 1 ? String(step - 1) : "313 GO!";
-    ctx.fillStyle = "#fde047";
-    ctx.font = "900 34px system-ui, -apple-system, sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText(countLabel, cx, cy + 88);
-
     ctx.fillStyle = "#e2e8f0";
-    ctx.font = "800 11px system-ui, -apple-system, sans-serif";
-    ctx.fillText("RHODES FAMILY LEGACY • DETROIT ’313 GRID", cx, cy + 112);
+    ctx.fillText(subText, cx, subY + 0.5);
     ctx.restore();
   }
 
@@ -2609,12 +2642,6 @@
     const vx = px + (Math.random() * 2 - 1) * vibeMag;
     const vy = py - alt * 0.65 + (Math.random() * 2 - 1) * (vibeMag * 0.6);
 
-    if (Date.now() < gridState.invulnUntil && Math.floor(Date.now() / 80) % 2 === 0) {
-      ctx.save();
-      ctx.globalAlpha = 0.55;
-      ctx.restore();
-    }
-
     if (alt > 1) {
       ctx.save();
       ctx.fillStyle = "rgba(2, 6, 16, 0.62)";
@@ -2624,7 +2651,6 @@
       ctx.restore();
     }
 
-    // Tier 1-6 Marrow Aura Ring
     ctx.save();
     ctx.strokeStyle = gridState.rescueFlightActive ? "#c084fc" : (isHover ? "#00f5d4" : (isTurbo ? "#fde047" : auraSpec.glow));
     ctx.shadowColor = gridState.rescueFlightActive ? "#c084fc" : (isHover ? "#00f5d4" : (isTurbo ? "#fde047" : auraSpec.glow));
@@ -2643,7 +2669,6 @@
     }
     ctx.restore();
 
-    // Zokito Star Interceptor Flight Mode while Nanobots Rebuild Marcus's Vehicle
     if (gridState.rescueFlightActive) {
       if (isReady(gridState.sprites.zokitoStar)) {
         drawVehicleWithFallback(ctx, gridState.sprites.zokitoStar, vx, vy, 86, 86, "car", false);
@@ -2752,7 +2777,6 @@
     ctx.textBaseline = "top";
     ctx.font = "900 10.5px system-ui, -apple-system, sans-serif";
 
-    // Slim single-line status (no boxes blocking road)
     ctx.fillStyle = "#e2e8f0";
     ctx.textAlign = "left";
     ctx.fillText("T" + auraSpec.tier + " • LAP " + gridState.lap + "/" + GRID_CONFIG.totalLaps + " • " + Math.round(gridState.speedMph) + " MPH", 10, 8);
@@ -2766,7 +2790,6 @@
     ctx.textAlign = "right";
     ctx.fillText(domeActive ? "DOME " + gridState.domeCharge + "/3" : "AURA " + Math.round(gridState.auraEnergy) + "%", w - 10, 8);
 
-    // Nanobot Rebuild Progress Indicator (during Zokito rescue flight)
     if (gridState.rescueFlightActive) {
       const pct = Math.max(0, Math.min(1, 1 - gridState.rebuildTimer / GRID_CONFIG.rebuildDurationSec));
       const bw = Math.min(230, w * 0.65);
@@ -2781,7 +2804,6 @@
       ctx.fillText("ZOKITO INTERCEPTOR • NANOBOT REBUILD " + Math.floor(pct * 100) + "%", w * 0.5, 33);
     }
 
-    // Clean Bannerless Floating Radio Subtitles (fades away completely when silent)
     if (gridState.activeRadio) {
       const r = gridState.activeRadio;
       const alpha = Math.min(1, r.timer * 2.2, (r.maxTimer - r.timer + 0.25) * 3.2);
@@ -2889,8 +2911,17 @@
     gridState.trucks.forEach(function (trk) {
       const spr = trk.facing === "front" ? gridState.sprites.truckFront : gridState.sprites.truckRear;
       drawVehicleWithFallback(ctx, spr, trk.x, trk.y, GRID_CONFIG.truckW, GRID_CONFIG.truckH, "truck", true);
-      // Bright oncoming headlights so downward assault direction is crystal clear
+      // Speed streaks & front oncoming headlights showing forward charge
       ctx.save();
+      ctx.strokeStyle = "rgba(250, 204, 21, 0.45)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(trk.x - 14, trk.y - GRID_CONFIG.truckH * 0.45);
+      ctx.lineTo(trk.x - 14, trk.y - GRID_CONFIG.truckH * 0.45 - 14);
+      ctx.moveTo(trk.x + 14, trk.y - GRID_CONFIG.truckH * 0.45);
+      ctx.lineTo(trk.x + 14, trk.y - GRID_CONFIG.truckH * 0.45 - 14);
+      ctx.stroke();
+
       ctx.fillStyle = "#fef08a";
       ctx.shadowColor = "#facc15";
       ctx.shadowBlur = 12;
@@ -2905,7 +2936,6 @@
       }
     });
 
-    // Forward '313 Helix Cycle Recon & Combat Wingman + Sonar Ring
     if (gridState.scoutCycle) {
       const sc = gridState.scoutCycle;
       ctx.save();
@@ -2922,7 +2952,6 @@
     const auraSpec = getActiveAuraSpec();
     drawSingleActivePlayerRig(ctx, px, py, auraSpec, isTurbo, isBraking);
 
-    // Hologram Wing-Bikes flanking left & right during Turbo Overdrive or Zokito Rescue
     if (now < gridState.wingBikesUntil) {
       [-58, 58].forEach(function (offset) {
         const wx = Math.max(24, Math.min(w - 24, px + offset));
@@ -3015,7 +3044,6 @@
       ctx.restore();
     }
 
-    // Overcharge Piercing Helix Arc-Laser
     gridState.helixLasers.forEach(function (hl) {
       ctx.save();
       ctx.globalAlpha = Math.max(0, hl.life / 0.36);
@@ -3137,8 +3165,6 @@
     }
 
     drawWeatherOverlay(ctx, w, h);
-
-    // Bannerless Top Telemetry + Floating Radio Chatter
     drawBannerlessTopTelemetryAndRadio(ctx, w, auraSpec);
 
     ctx.font = "900 10px system-ui, sans-serif";
