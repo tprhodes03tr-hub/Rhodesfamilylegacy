@@ -431,6 +431,7 @@
     flares: 3,
     sonarEnergy: 100,
     sonarBeamTimer: 0,
+    trinityUnifiedActive: false,
     barrageCooldown: 0,
     autoFire: true,
     assistActive: false,
@@ -953,6 +954,7 @@
     state.flares = 3;
     state.sonarEnergy = 100;
     state.sonarBeamTimer = 0;
+    state.trinityUnifiedActive = false;
     state.barrageCooldown = 0;
     state.autoFire = true;
     lblTorpedo.textContent = 'TORPEDOES: AUTO';
@@ -1218,13 +1220,30 @@
     addPopup(sub.x + 18, sub.y - 22, 'DECOY FLARE!', '#fde047');
   }
 
+  function getTrinityConvergenceTarget() {
+    const tgt = resolveLockedOrBestTarget(sub.x, sub.y);
+    if (tgt && typeof tgt.x === 'number' && typeof tgt.y === 'number') {
+      return { x: tgt.x, y: tgt.y, ref: tgt };
+    }
+    return { x: Math.min(W - 40, sub.x + 240), y: sub.y, ref: null };
+  }
+
+  function getZokitoEscortCoords() {
+    return {
+      x: Math.max(54, Math.min(W - 54, sub.x - 24)),
+      y: Math.max(88, Math.min(H - 270, sub.y + 44))
+    };
+  }
+
   function fireLaserPulse() {
     if (!state.running || state.sonarEnergy < 35 || state.sonarBeamTimer > 0) return;
     state.sonarEnergy -= 35;
     state.sonarBeamTimer = 1.1;
+    const hasAssistOrSurge = state.assistActive || Boolean(state.extraction);
+    state.trinityUnifiedActive = hasAssistOrSurge;
     audio.sonarBeam();
-    triggerShake(3.2, 0.16);
-    showBanner('LASER PULSE BEAM FIRED!');
+    triggerShake(hasAssistOrSurge ? 5.2 : 3.2, hasAssistOrSurge ? 0.26 : 0.16);
+    showBanner(hasAssistOrSurge ? 'TRINITY TRENCH BEAM LOCKED!' : 'LASER PULSE BEAM FIRED!');
   }
 
   function resolveLockedOrBestTarget(fromX, fromY) {
@@ -1588,13 +1607,19 @@
 
     if (state.sonarBeamTimer > 0) {
       state.sonarBeamTimer = Math.max(0, state.sonarBeamTimer - dt);
+      if (state.sonarBeamTimer === 0) state.trinityUnifiedActive = false;
+
       const beamTop = sub.y - 46;
       const beamBot = sub.y + 46;
+      const trinityBoost = state.trinityUnifiedActive ? 1.85 : 1.0;
+      const convTgt = getTrinityConvergenceTarget();
+
       if (sub.x < W) {
         for (let j = state.enemies.length - 1; j >= 0; j--) {
           const en = state.enemies[j];
-          if (en.x > sub.x && en.y >= beamTop && en.y <= beamBot) {
-            en.hp -= 155 * dt;
+          const hitByTrinity = state.trinityUnifiedActive && Math.hypot(en.x - convTgt.x, en.y - convTgt.y) < 64;
+          if ((en.x > sub.x && en.y >= beamTop && en.y <= beamBot) || hitByTrinity) {
+            en.hp -= 155 * trinityBoost * dt;
             if (Math.random() < 0.35) spawnParticles(en.x, en.y, '#67e8f9', 2);
             if (en.hp <= 0) {
               state.score += en.pts;
@@ -1608,13 +1633,14 @@
           }
         }
         for (const rig of state.rigs) {
-          if (!rig.destroyed && rig.x > sub.x && rig.y >= beamTop && rig.y <= beamBot) {
+          const hitByTrinity = state.trinityUnifiedActive && Math.hypot(rig.x - convTgt.x, rig.y - convTgt.y) < 68;
+          if (!rig.destroyed && ((rig.x > sub.x && rig.y >= beamTop && rig.y <= beamBot) || hitByTrinity)) {
             rig.domeRegenDelay = 3.5;
             if (Math.random() < 0.35) spawnParticles(rig.x, rig.y, '#fde047', 2);
             if (rig.domeHp > 0) {
-              rig.domeHp = Math.max(0, rig.domeHp - 175 * dt);
+              rig.domeHp = Math.max(0, rig.domeHp - 175 * trinityBoost * dt);
             } else {
-              rig.hp -= 145 * dt;
+              rig.hp -= 145 * trinityBoost * dt;
               if (rig.hp <= 0) {
                 rig.destroyed = true;
                 state.rigsShutDown += 1;
@@ -1630,12 +1656,12 @@
             }
           }
         }
-        if (state.boss && state.boss.x > sub.x && state.boss.y >= beamTop && state.boss.y <= beamBot) {
+        if (state.boss && ((state.boss.x > sub.x && state.boss.y >= beamTop && state.boss.y <= beamBot) || state.trinityUnifiedActive)) {
           if (Math.random() < 0.35) spawnParticles(state.boss.x - 40, state.boss.y, '#fde047', 2);
           if (state.boss.shieldHp > 0) {
-            state.boss.shieldHp = Math.max(0, state.boss.shieldHp - 185 * dt);
+            state.boss.shieldHp = Math.max(0, state.boss.shieldHp - 185 * trinityBoost * dt);
           } else {
-            state.boss.hp -= 145 * dt;
+            state.boss.hp -= 145 * trinityBoost * dt;
           }
         }
       }
@@ -2106,7 +2132,7 @@
     lblFlare.textContent = `DECOY FLARE (${state.flares})`;
 
     btnLaser.disabled = !laserReady;
-    lblLaser.textContent = laserReady ? 'LASER PULSE' : `LASER (${Math.round(state.sonarEnergy)}%)`;
+    lblLaser.textContent = laserReady ? ((state.assistActive || state.extraction) ? 'TRINITY LASER' : 'LASER PULSE') : `LASER (${Math.round(state.sonarEnergy)}%)`;
 
     btnBarrage.disabled = !barrageReady;
     lblBarrage.textContent = barrageReady ? 'SONIC BARRAGE' : `BARRAGE (${state.barrageCooldown.toFixed(1)}s)`;
@@ -2194,6 +2220,27 @@
     ctx.textAlign = 'center';
     ctx.fillStyle = '#7dd3fc';
     ctx.fillText('NENAMBI CRUISER', 0, -25);
+    ctx.restore();
+  }
+
+  function drawZokitoSupportSub(zx, zy) {
+    ctx.save();
+    ctx.translate(zx, zy);
+    if (sprites.assistSub && sprites.assistSub.ready) {
+      ctx.drawImage(sprites.assistSub.img, -44, -20, 88, 40);
+    } else {
+      ctx.fillStyle = '#7e22ce';
+      ctx.strokeStyle = '#e879f9';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 40, 18, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.font = 'bold 8px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#e879f9';
+    ctx.fillText('ZOKITO LINK', 0, -22);
     ctx.restore();
   }
 
@@ -2572,39 +2619,64 @@
       }
     }
 
-    // Twin-layer Larimar-cyan & white-gold Laser Pulse beam
+    // Twin-layer Larimar-cyan & white-gold Laser Pulse + 3-Unit Unified Trinity Convergence
     if (state.sonarBeamTimer > 0) {
       ctx.save();
       const startX = sub.x + 38;
       const startY = sub.y;
       const pulse = 0.85 + Math.sin(performance.now() * 0.03) * 0.15;
 
-      const beamGrad = ctx.createLinearGradient(startX, startY, W, startY);
-      beamGrad.addColorStop(0, 'rgba(34, 211, 238, 0.82)');
-      beamGrad.addColorStop(0.65, 'rgba(56, 189, 248, 0.36)');
-      beamGrad.addColorStop(1, 'rgba(56, 189, 248, 0.06)');
-      ctx.fillStyle = beamGrad;
-      ctx.beginPath();
-      ctx.moveTo(startX, startY - 6 * pulse);
-      ctx.lineTo(W, startY - 36 * pulse);
-      ctx.lineTo(W, startY + 36 * pulse);
-      ctx.lineTo(startX, startY + 6 * pulse);
-      ctx.closePath();
-      ctx.fill();
+      if (state.trinityUnifiedActive) {
+        const conv = getTrinityConvergenceTarget();
+        const wp = getWingmanCoords();
+        const zp = getZokitoEscortCoords();
+        const sources = [
+          { x: startX, y: startY, color: '#fde047', w: 5.5 },
+          { x: wp.x + 36, y: wp.y, color: '#38bdf8', w: 4.5 },
+          { x: zp.x + 32, y: zp.y, color: '#c084fc', w: 4.5 }
+        ];
+        sources.forEach(src => {
+          ctx.strokeStyle = src.color;
+          ctx.shadowColor = src.color;
+          ctx.shadowBlur = 14;
+          ctx.lineWidth = src.w * pulse;
+          ctx.beginPath();
+          ctx.moveTo(src.x, src.y);
+          ctx.lineTo(conv.x, conv.y);
+          ctx.stroke();
+        });
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(conv.x, conv.y, 11 * pulse, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        const beamGrad = ctx.createLinearGradient(startX, startY, W, startY);
+        beamGrad.addColorStop(0, 'rgba(34, 211, 238, 0.82)');
+        beamGrad.addColorStop(0.65, 'rgba(56, 189, 248, 0.36)');
+        beamGrad.addColorStop(1, 'rgba(56, 189, 248, 0.06)');
+        ctx.fillStyle = beamGrad;
+        ctx.beginPath();
+        ctx.moveTo(startX, startY - 6 * pulse);
+        ctx.lineTo(W, startY - 36 * pulse);
+        ctx.lineTo(W, startY + 36 * pulse);
+        ctx.lineTo(startX, startY + 6 * pulse);
+        ctx.closePath();
+        ctx.fill();
 
-      ctx.strokeStyle = '#ffffff';
-      ctx.shadowColor = '#22d3ee';
-      ctx.shadowBlur = 14;
-      ctx.lineWidth = 4.5 * pulse;
-      ctx.beginPath();
-      ctx.moveTo(startX, startY);
-      ctx.lineTo(W, startY);
-      ctx.stroke();
+        ctx.strokeStyle = '#ffffff';
+        ctx.shadowColor = '#22d3ee';
+        ctx.shadowBlur = 14;
+        ctx.lineWidth = 4.5 * pulse;
+        ctx.beginPath();
+        ctx.moveTo(startX, startY);
+        ctx.lineTo(W, startY);
+        ctx.stroke();
 
-      ctx.fillStyle = '#fde047';
-      ctx.beginPath();
-      ctx.arc(startX, startY, 7 * pulse, 0, Math.PI * 2);
-      ctx.fill();
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath();
+        ctx.arc(startX, startY, 7 * pulse, 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.restore();
     }
 
@@ -2655,6 +2727,8 @@
     if (state.assistActive) {
       const wp = getWingmanCoords();
       drawAssistWingman(wp.x, wp.y);
+      const zp = getZokitoEscortCoords();
+      drawZokitoSupportSub(zp.x, zp.y);
     }
 
     if (state.nanobotSwarmTimer > 0) {
