@@ -1,7 +1,7 @@
 (function initRFLBridge() {
   "use strict";
 
-  const BRIDGE_VERSION = "3.57.9";
+  const BRIDGE_VERSION = "3.57.8";
   const SHARED_WALLET_KEY = "rfl_legacy_save_v1";
   const LEGACY_WALLET_KEY = "rhodes_legacy_wallet";
   const BRIDGE_UPGRADES_KEY = "rfl_bridge_upgrades_v1";
@@ -319,92 +319,6 @@
       }
       openVanguardUnifiedPortal();
     }, true);
-  }
-
-  function openMarrowPortalFromBookCard(portalKey, anchorId) {
-    syncBridgeWallet(0, 0, 0);
-    const targetUrl =
-      getRootPrefix() +
-      "marrow.html?portal=" +
-      encodeURIComponent(portalKey) +
-      "#" +
-      encodeURIComponent(anchorId);
-    if (window.parent && window.parent !== window) {
-      try {
-        window.parent.postMessage(
-          {
-            source: "rfl-bridge",
-            type: "NAVIGATE_HUB",
-            route: "marrow_" + portalKey.toLowerCase(),
-            portal: portalKey,
-            url: targetUrl
-          },
-          "*"
-        );
-      } catch (e) {}
-    }
-    window.location.href = targetUrl;
-  }
-
-  function applyMarrowPortalQueryOnLoad() {
-    const pathLower = window.location.pathname.toLowerCase();
-    if (pathLower.indexOf("marrow.html") === -1 && !document.getElementById("panel-FANNIE") && !document.getElementById("panel-CLOCK")) {
-      return;
-    }
-    try {
-      const params = new URLSearchParams(window.location.search || "");
-      const requested = (params.get("portal") || "").toUpperCase();
-      if (requested !== "FANNIE" && requested !== "CLOCK") return;
-
-      let attempts = 0;
-      const timer = setInterval(function () {
-        attempts += 1;
-        if (typeof window.switchPortal === "function") {
-          window.switchPortal(requested);
-          clearInterval(timer);
-        } else if (attempts >= 25) {
-          clearInterval(timer);
-        }
-      }, 150);
-    } catch (e) {}
-  }
-
-  function installFannieAndClockHubRedirect() {
-    applyMarrowPortalQueryOnLoad();
-    if (window._rflFannieClockHubRedirectBound) return;
-    window._rflFannieClockHubRedirectBound = true;
-
-    function matchBookPortalButton(el) {
-      const candidate = el && el.closest ? el.closest("a, button, [role='button'], .btn") : null;
-      if (!candidate) return null;
-      if (candidate.closest("#panel-FANNIE, #panel-CLOCK, #rfl-bridge-modal")) return null;
-
-      const text = (candidate.textContent || "").replace(/\s+/g, " ").trim().toUpperCase();
-      const id = (candidate.id || "").toUpperCase();
-
-      if (text.indexOf("FANNIE MAY") !== -1 || id.indexOf("FANNIE") !== -1) {
-        return { el: candidate, portal: "FANNIE", anchor: "panel-FANNIE" };
-      }
-      if (text.indexOf("GOLDEN CLOCK") !== -1 || text.indexOf("LITTLE LUETTA") !== -1 || id.indexOf("CLOCK") !== -1 || id.indexOf("LUETTA") !== -1) {
-        return { el: candidate, portal: "CLOCK", anchor: "panel-CLOCK" };
-      }
-      return null;
-    }
-
-    document.addEventListener(
-      "click",
-      function (ev) {
-        const hit = matchBookPortalButton(ev.target);
-        if (!hit) return;
-        ev.preventDefault();
-        ev.stopPropagation();
-        if (typeof ev.stopImmediatePropagation === "function") {
-          ev.stopImmediatePropagation();
-        }
-        openMarrowPortalFromBookCard(hit.portal, hit.anchor);
-      },
-      true
-    );
   }
 
   function isBrawlerPageContext() {
@@ -1520,9 +1434,7 @@
       hub: { url: prefix + "index.html", view: "marrow_matrix" },
       resonance: { url: prefix + "vanguard.html", view: "resonance_hub" },
       command_deck: { url: prefix + "Games.html?from=combat_portal", view: "command_deck" },
-      vanguard_unified: { url: prefix + "vanguard/index.html", view: "vanguard_unified" },
-      marrow_fannie: { url: prefix + "marrow.html?portal=FANNIE#panel-FANNIE", view: "marrow_fannie" },
-      marrow_clock: { url: prefix + "marrow.html?portal=CLOCK#panel-CLOCK", view: "marrow_clock" }
+      vanguard_unified: { url: prefix + "vanguard/index.html", view: "vanguard_unified" }
     };
     const cfg = routeMap[routeKey] || routeMap.hub;
     if (window.parent && window.parent !== window) {
@@ -2163,7 +2075,6 @@
 
   function bootBridgeEnhancements() {
     installMarrowMatrixRedirect();
-    installFannieAndClockHubRedirect();
     removeFleetSurgeOverlayIfAny();
     syncBridgeWallet(0, 0, 0);
     syncFamilyTrueSpritesConfig();
@@ -2184,7 +2095,6 @@
   }
 
   installMarrowMatrixRedirect();
-  installFannieAndClockHubRedirect();
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", bootBridgeEnhancements);
@@ -2208,7 +2118,6 @@
     getRootPrefix: getRootPrefix,
     navigate: navigateHubRoute,
     openVanguardUnifiedPortal: openVanguardUnifiedPortal,
-    openMarrowPortal: openMarrowPortalFromBookCard,
     syncWallet: syncBridgeWallet,
     getUpgrades: loadUpgrades,
     getTier: function (sector) { const up = loadUpgrades(); return sector === "detroit" ? up.detroitTier : sector === "wakan" ? up.wakanTier : sector === "fleet" ? up.fleetTier : 1; },
