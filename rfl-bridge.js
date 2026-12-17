@@ -1,7 +1,7 @@
 (function initRFLBridge() {
   "use strict";
 
-  const BRIDGE_VERSION = "3.57.8";
+  const BRIDGE_VERSION = "3.57.7";
   const SHARED_WALLET_KEY = "rfl_legacy_save_v1";
   const LEGACY_WALLET_KEY = "rhodes_legacy_wallet";
   const BRIDGE_UPGRADES_KEY = "rfl_bridge_upgrades_v1";
@@ -281,44 +281,6 @@
     const pathLower = window.location.pathname.toLowerCase();
     const inSubfolder = pathLower.indexOf("/vanguard/") !== -1 || pathLower.endsWith("/vanguard");
     return inSubfolder ? "../" : "./";
-  }
-
-  function openVanguardUnifiedPortal() {
-    syncBridgeWallet(0, 0, 0);
-    const targetUrl = getRootPrefix() + "vanguard/index.html";
-    if (window.parent && window.parent !== window) {
-      try {
-        window.parent.postMessage({ source: "rfl-bridge", type: "NAVIGATE_HUB", route: "vanguard_unified", url: targetUrl }, "*");
-      } catch (e) {}
-    }
-    window.location.href = targetUrl;
-  }
-
-  function installMarrowMatrixRedirect() {
-    if (window._rflMarrowMatrixRedirectBound) return;
-    window._rflMarrowMatrixRedirectBound = true;
-
-    function findMarrowMatrixTarget(el) {
-      const candidate = el && el.closest ? el.closest("a, button, [role='button'], .btn") : null;
-      if (!candidate) return null;
-      const text = (candidate.textContent || "").replace(/\s+/g, " ").trim().toUpperCase();
-      const id = (candidate.id || "").toUpperCase();
-      if (text.indexOf("MARROW MATRIX") !== -1 || id.indexOf("MARROW-MATRIX") !== -1 || id.indexOf("MARROW_MATRIX") !== -1) {
-        return candidate;
-      }
-      return null;
-    }
-
-    document.addEventListener("click", function (ev) {
-      const btn = findMarrowMatrixTarget(ev.target);
-      if (!btn) return;
-      ev.preventDefault();
-      ev.stopPropagation();
-      if (typeof ev.stopImmediatePropagation === "function") {
-        ev.stopImmediatePropagation();
-      }
-      openVanguardUnifiedPortal();
-    }, true);
   }
 
   function isBrawlerPageContext() {
@@ -1433,8 +1395,7 @@
     const routeMap = {
       hub: { url: prefix + "index.html", view: "marrow_matrix" },
       resonance: { url: prefix + "vanguard.html", view: "resonance_hub" },
-      command_deck: { url: prefix + "Games.html?from=combat_portal", view: "command_deck" },
-      vanguard_unified: { url: prefix + "vanguard/index.html", view: "vanguard_unified" }
+      command_deck: { url: prefix + "Games.html?from=combat_portal", view: "command_deck" }
     };
     const cfg = routeMap[routeKey] || routeMap.hub;
     if (window.parent && window.parent !== window) {
@@ -2074,7 +2035,6 @@
   }
 
   function bootBridgeEnhancements() {
-    installMarrowMatrixRedirect();
     removeFleetSurgeOverlayIfAny();
     syncBridgeWallet(0, 0, 0);
     syncFamilyTrueSpritesConfig();
@@ -2093,8 +2053,6 @@
     setTimeout(linkUnifiedModules, 500);
     setTimeout(linkUnifiedModules, 1500);
   }
-
-  installMarrowMatrixRedirect();
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", bootBridgeEnhancements);
@@ -2117,7 +2075,6 @@
     linkModules: linkUnifiedModules,
     getRootPrefix: getRootPrefix,
     navigate: navigateHubRoute,
-    openVanguardUnifiedPortal: openVanguardUnifiedPortal,
     syncWallet: syncBridgeWallet,
     getUpgrades: loadUpgrades,
     getTier: function (sector) { const up = loadUpgrades(); return sector === "detroit" ? up.detroitTier : sector === "wakan" ? up.wakanTier : sector === "fleet" ? up.fleetTier : 1; },
