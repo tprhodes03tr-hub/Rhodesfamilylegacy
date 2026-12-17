@@ -1,13 +1,13 @@
 /**
- * rfl-vanguard-campaigns.js (v3.45 - MARROW MATRIX -> Vanguard Unified Hub (vanguard/index.html),
+ * rfl-vanguard-campaigns.js (v3.46 - MARROW MATRIX -> Vanguard Unified Hub (vanguard/index.html),
  * Space Fleet -> Command Deck Apex Brawler Preserved, & Auto-Loader for rfl-vanguard-campaigns-2.js)
  */
 (function () {
   'use strict';
 
-  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '3.45') return;
+  if (window.RFLCampaignsLoaded && window.RFLCampaignsVersion === '3.46') return;
   window.RFLCampaignsLoaded = true;
-  window.RFLCampaignsVersion = '3.45';
+  window.RFLCampaignsVersion = '3.46';
 
   const REPO_PAGES_BASE = 'https://tprhodes03tr-hub.github.io/Rhodesfamilylegacy/';
   const STANDALONE_SPACEFLEET_URL = 'spacefleet.html';
@@ -599,17 +599,6 @@
 
   function isMarrowMatrixTriggerText(rawText) {
     const t = (rawText || '').toLowerCase().replace(/\s+/g, ' ').trim();
-    if (
-      t.indexOf('space fleet') !== -1 ||
-      t.indexOf('starfleet') !== -1 ||
-      t.indexOf('command deck') !== -1 ||
-      t.indexOf('control deck') !== -1 ||
-      t.indexOf('3d globe') !== -1 ||
-      t.indexOf('wakan') !== -1 ||
-      t.indexOf('detroit') !== -1
-    ) {
-      return false;
-    }
     return (
       t.indexOf('marrow matrix') !== -1 ||
       t.indexOf('merrow matrix') !== -1 ||
@@ -634,7 +623,7 @@
 
   function rewireMatrixButtonElement(btn) {
     if (!btn || btn.dataset.rflMatrixRewired === '1') return;
-    const blob = [
+    const directLabel = [
       btn.innerText || '',
       btn.textContent || '',
       btn.getAttribute('data-sector') || '',
@@ -644,7 +633,7 @@
       btn.getAttribute('aria-label') || '',
       btn.id || ''
     ].join(' ');
-    if (!isMarrowMatrixTriggerText(blob)) return;
+    if (!isMarrowMatrixTriggerText(directLabel)) return;
 
     btn.dataset.rflMatrixRewired = '1';
     if (btn.hasAttribute('onclick')) {
@@ -2227,7 +2216,7 @@
       if (isStandaloneSpacefleetPage() || isStandaloneWakansubPage()) return;
       const el = ev.target && ev.target.closest ? ev.target.closest('button, a, [role="button"], [data-sector], [data-mode], [data-portal], [data-campaign], .sector-card, .node-btn') : null;
       if (!el) return;
-      const combinedLabel = [
+      const buttonLabel = [
         el.innerText || '',
         el.textContent || '',
         el.getAttribute('data-sector') || '',
@@ -2238,33 +2227,33 @@
       ].join(' ').toUpperCase();
 
       // MARROW MATRIX button -> Vanguard Unified Combat Portal (vanguard/index.html)
-      if (isMarrowMatrixTriggerText(combinedLabel)) {
+      if (isMarrowMatrixTriggerText(buttonLabel)) {
         openMarrowMatrixOrBrawler(ev, false);
         return;
       }
 
-      if (isCommandDeckTriggerText(combinedLabel)) {
+      if (isCommandDeckTriggerText(buttonLabel)) {
         openCommandDeck(ev);
         return;
       }
 
-      if (!isStandaloneSpacefleetPage() && isSpaceFleetTriggerText(combinedLabel)) {
+      if (!isStandaloneSpacefleetPage() && isSpaceFleetTriggerText(buttonLabel)) {
         launchStandaloneSpacefleet(ev);
         return;
       }
 
-      if (!isStandaloneWakansubPage() && isWakanSubTriggerText(combinedLabel)) {
+      if (!isStandaloneWakansubPage() && isWakanSubTriggerText(buttonLabel)) {
         launchStandaloneWakansub(ev);
         return;
       }
 
       if (
-        combinedLabel.indexOf('1. DETROIT') !== -1 ||
-        combinedLabel.indexOf('MARCUS PRIME') !== -1 ||
-        combinedLabel.indexOf('BRAWLER') !== -1 ||
-        combinedLabel.indexOf('CARD CLASH') !== -1 ||
-        combinedLabel.indexOf('START CAMPAIGN') !== -1 ||
-        combinedLabel.indexOf('LAUNCH SECTOR') !== -1
+        buttonLabel.indexOf('1. DETROIT') !== -1 ||
+        buttonLabel.indexOf('MARCUS PRIME') !== -1 ||
+        buttonLabel.indexOf('BRAWLER') !== -1 ||
+        buttonLabel.indexOf('CARD CLASH') !== -1 ||
+        buttonLabel.indexOf('START CAMPAIGN') !== -1 ||
+        buttonLabel.indexOf('LAUNCH SECTOR') !== -1
       ) {
         state.globeFirstBoot = false;
         state.userSelectedSector = true;
@@ -2272,45 +2261,45 @@
 
       if (!state.userSelectedSector) return;
 
-      if (combinedLabel.indexOf('BANK LEFT') !== -1) {
+      if (buttonLabel.indexOf('BANK LEFT') !== -1) {
         if (state.activeSector === 'detroit') stepDetroitLane(-1);
         else if (state.activeSector === 'wakan') state.wakanWorldPanX = Math.max(0, state.wakanWorldPanX - 36);
         else stepFleetBank(-1, ((document.getElementById('spaceCanvas') || document.getElementById('fleetCanvas')) && (document.getElementById('spaceCanvas') || document.getElementById('fleetCanvas')).width) || 360);
-      } else if (combinedLabel.indexOf('BANK RIGHT') !== -1) {
+      } else if (buttonLabel.indexOf('BANK RIGHT') !== -1) {
         if (state.activeSector === 'detroit') stepDetroitLane(1);
         else if (state.activeSector === 'wakan') state.wakanWorldPanX = Math.min(state.wakanMaxWorldPanX, state.wakanWorldPanX + 36);
         else stepFleetBank(1, ((document.getElementById('spaceCanvas') || document.getElementById('fleetCanvas')) && (document.getElementById('spaceCanvas') || document.getElementById('fleetCanvas')).width) || 360);
-      } else if (combinedLabel.indexOf('STEER LEFT') !== -1 || combinedLabel === 'LEFT') {
+      } else if (buttonLabel.indexOf('STEER LEFT') !== -1 || buttonLabel.trim() === 'LEFT') {
         if (state.activeSector === 'detroit') stepDetroitLane(-1);
         else if (state.activeSector === 'wakan') state.wakanWorldPanX = Math.max(0, state.wakanWorldPanX - 36);
-      } else if (combinedLabel.indexOf('STEER RIGHT') !== -1 || combinedLabel === 'RIGHT') {
+      } else if (buttonLabel.indexOf('STEER RIGHT') !== -1 || buttonLabel.trim() === 'RIGHT') {
         if (state.activeSector === 'detroit') stepDetroitLane(1);
         else if (state.activeSector === 'wakan') state.wakanWorldPanX = Math.min(state.wakanMaxWorldPanX, state.wakanWorldPanX + 36);
-      } else if (combinedLabel.indexOf('DIVE UP') !== -1 || combinedLabel.indexOf('ASCEND') !== -1) {
+      } else if (buttonLabel.indexOf('DIVE UP') !== -1 || buttonLabel.indexOf('ASCEND') !== -1) {
         if (state.activeSector === 'wakan') {
           state.wakanSubTargetY = Math.max(36, (state.wakanSubTargetY || 90) - 20);
         }
-      } else if (combinedLabel.indexOf('DIVE DOWN') !== -1 || combinedLabel.indexOf('DIVE') !== -1) {
+      } else if (buttonLabel.indexOf('DIVE DOWN') !== -1 || buttonLabel.indexOf('DIVE') !== -1) {
         if (state.activeSector === 'wakan') {
           const sc = document.getElementById('subCanvas');
           const maxY = Math.max(85, getWakanShelfBaseY((sc && sc.height) || 180) - 34);
           state.wakanSubTargetY = Math.min(maxY, (state.wakanSubTargetY || 90) + 20);
         }
-      } else if (combinedLabel.indexOf('FLARE') !== -1) {
+      } else if (buttonLabel.indexOf('FLARE') !== -1) {
         if (state.activeSector === 'wakan') deployWakanDecoyFlare(state.currentCarX, state.currentCarY);
-      } else if (combinedLabel.indexOf('SONAR') !== -1 || combinedLabel.indexOf('LASER PULSE') !== -1) {
+      } else if (buttonLabel.indexOf('SONAR') !== -1 || buttonLabel.indexOf('LASER PULSE') !== -1) {
         if (state.activeSector === 'wakan') fireWakanSonarPulseBeam(state.currentCarX, state.currentCarY);
-      } else if (combinedLabel.indexOf('WINGMAN') !== -1 || combinedLabel.indexOf('NENAMBI') !== -1 || combinedLabel.indexOf('ASSIST') !== -1) {
+      } else if (buttonLabel.indexOf('WINGMAN') !== -1 || buttonLabel.indexOf('NENAMBI') !== -1 || buttonLabel.indexOf('ASSIST') !== -1) {
         triggerAidAndAssist(false);
-      } else if (combinedLabel.indexOf('NANOBOT') !== -1 || combinedLabel.indexOf('REPAIR') !== -1) {
+      } else if (buttonLabel.indexOf('NANOBOT') !== -1 || buttonLabel.indexOf('REPAIR') !== -1) {
         triggerNanobotCarRepair(Date.now(), state.currentCarX, state.currentCarY, 34);
-      } else if (combinedLabel.indexOf('FIRE WEAPONS') !== -1 || combinedLabel.indexOf('FIRE') !== -1 || combinedLabel.indexOf('VOLT BEAMS') !== -1 || combinedLabel.indexOf('TORPEDO') !== -1) {
+      } else if (buttonLabel.indexOf('FIRE WEAPONS') !== -1 || buttonLabel.indexOf('FIRE') !== -1 || buttonLabel.indexOf('VOLT BEAMS') !== -1 || buttonLabel.indexOf('TORPEDO') !== -1) {
         if (state.activeSector === 'detroit' || state.activeSector === 'fleet' || state.activeSector === 'wakan') {
           fireKineticMissilesAndProjectiles(state.currentCarX, state.currentCarY);
         }
-      } else if (combinedLabel.indexOf('3-SHIP SURGE') !== -1 || combinedLabel.indexOf('TRINITY') !== -1) {
+      } else if (buttonLabel.indexOf('3-SHIP SURGE') !== -1 || buttonLabel.indexOf('TRINITY') !== -1) {
         triggerWomenTrinitySurge(4600);
-      } else if (combinedLabel.indexOf('AEGIS SHIELD') !== -1 || combinedLabel.indexOf('SHIELD') !== -1 || combinedLabel.indexOf('SHOCKWAVE') !== -1) {
+      } else if (buttonLabel.indexOf('AEGIS SHIELD') !== -1 || buttonLabel.indexOf('SHIELD') !== -1 || buttonLabel.indexOf('SHOCKWAVE') !== -1) {
         activateKineticDome(4500);
       }
     }, true);
@@ -3659,7 +3648,7 @@
   }
 
   window.RFLCampaigns = {
-    version: '3.45',
+    version: '3.46',
     config: CONFIG,
     craftCatalog: CRAFT_CATALOG,
     state,
