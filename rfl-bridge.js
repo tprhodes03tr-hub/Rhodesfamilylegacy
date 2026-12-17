@@ -1,7 +1,7 @@
 (function initRFLBridge() {
   "use strict";
 
-  const BRIDGE_VERSION = "3.57.7";
+  const BRIDGE_VERSION = "3.58.0-SCIFI-FX";
   const SHARED_WALLET_KEY = "rfl_legacy_save_v1";
   const LEGACY_WALLET_KEY = "rhodes_legacy_wallet";
   const BRIDGE_UPGRADES_KEY = "rfl_bridge_upgrades_v1";
@@ -276,6 +276,111 @@
 
   const SLICK_BANTER_LINES = COUSIN_JOKE_EXCHANGES.reduce(function (acc, pair) { return acc.concat(pair); }, []);
   let cousinBanterStep = 0;
+
+  // --- SCI-FI 3D COMMAND DECK FX OVERLAY (SAFE ON NON-BRAWLER SCREENS) ---
+  const commandDeckFX = {
+    mounted: false,
+    setStatus(text, alertMode) {
+      const el = document.getElementById("rfl-tel-top");
+      const ov = document.getElementById("rfl-holo-overlay");
+      if (el && text) el.textContent = text;
+      if (ov) ov.classList.toggle("rfl-alert", Boolean(alertMode));
+    },
+    pulseAlert(ms) {
+      const ov = document.getElementById("rfl-holo-overlay");
+      if (!ov) return;
+      ov.classList.add("rfl-alert");
+      playLockChime();
+      setTimeout(function () { ov.classList.remove("rfl-alert"); }, ms || 500);
+    }
+  };
+
+  function playLockChime() {
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(520, ctx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.12);
+      gain.gain.setValueAtTime(0.05, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.18);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.18);
+    } catch (_) {}
+  }
+
+  function mountCommandDeckHoloFX() {
+    if (commandDeckFX.mounted || !document.body || !document.head) return;
+    if (isBrawlerPageContext()) return;
+    if (document.getElementById("rfl-holo-overlay")) {
+      commandDeckFX.mounted = true;
+      return;
+    }
+
+    const style = document.createElement("style");
+    style.id = "rfl-fx-styles";
+    style.textContent = [
+      "#rfl-holo-overlay{position:fixed;inset:0;pointer-events:none;z-index:8990;overflow:hidden;font-family:'Courier New',monospace}",
+      "#rfl-holo-scanlines{position:absolute;inset:0;background:repeating-linear-gradient(to bottom,rgba(0,240,255,0.025) 0px,rgba(0,240,255,0.025) 1px,transparent 1px,transparent 3px);opacity:0.65}",
+      "#rfl-holo-sweep{position:absolute;left:0;right:0;height:110px;background:linear-gradient(to bottom,transparent,rgba(0,229,255,0.07) 50%,rgba(255,204,0,0.12) 85%,transparent);animation:rflSweep 7.5s linear infinite}",
+      "@keyframes rflSweep{0%{transform:translateY(-130px)}100%{transform:translateY(110vh)}}",
+      "#rfl-holo-vignette{position:absolute;inset:0;box-shadow:inset 0 0 75px rgba(0,195,255,0.16),inset 0 0 16px rgba(0,240,255,0.22)}",
+      ".rfl-bracket{position:absolute;width:28px;height:28px;border:2px solid rgba(0,238,255,0.7);filter:drop-shadow(0 0 5px rgba(0,238,255,0.5))}",
+      ".rfl-tl{top:10px;left:10px;border-right:none;border-bottom:none}",
+      ".rfl-tr{top:10px;right:10px;border-left:none;border-bottom:none}",
+      ".rfl-bl{bottom:10px;left:10px;border-right:none;border-top:none}",
+      ".rfl-br{bottom:10px;right:10px;border-left:none;border-top:none}",
+      ".rfl-telemetry{position:absolute;font-size:10px;letter-spacing:1.3px;text-transform:uppercase;color:rgba(0,238,255,0.85);text-shadow:0 0 5px rgba(0,238,255,0.5);padding:3px 7px;background:rgba(2,16,28,0.45);border-left:2px solid rgba(255,204,0,0.85)}",
+      "#rfl-tel-top{top:12px;left:44px}",
+      "#rfl-tel-bottom{bottom:12px;right:44px;border-left:none;border-right:2px solid rgba(255,204,0,0.85)}",
+      "#rfl-holo-overlay.rfl-alert #rfl-holo-vignette{box-shadow:inset 0 0 85px rgba(255,196,0,0.26),inset 0 0 22px rgba(255,196,0,0.42)}",
+      "#rfl-holo-overlay.rfl-alert .rfl-bracket{border-color:rgba(255,204,0,0.9)}"
+    ].join("");
+    document.head.appendChild(style);
+
+    const overlay = document.createElement("div");
+    overlay.id = "rfl-holo-overlay";
+    overlay.innerHTML =
+      '<div id="rfl-holo-scanlines"></div>' +
+      '<div id="rfl-holo-sweep"></div>' +
+      '<div id="rfl-holo-vignette"></div>' +
+      '<div class="rfl-bracket rfl-tl"></div>' +
+      '<div class="rfl-bracket rfl-tr"></div>' +
+      '<div class="rfl-bracket rfl-bl"></div>' +
+      '<div class="rfl-bracket rfl-br"></div>' +
+      '<div class="rfl-telemetry" id="rfl-tel-top">COMMAND DECK // 313-WAKAN-ORBIT</div>' +
+      '<div class="rfl-telemetry" id="rfl-tel-bottom">SYNC: <span id="rfl-fx-clock">--:--:--</span></div>';
+    document.body.appendChild(overlay);
+
+    const clockEl = document.getElementById("rfl-fx-clock");
+    setInterval(function () {
+      const now = new Date();
+      if (clockEl) clockEl.textContent = now.toTimeString().split(" ")[0];
+    }, 1000);
+
+    document.addEventListener("click", function (e) {
+      const target = e.target;
+      if (!target || isBrawlerPageContext()) return;
+      if (target.tagName === "BUTTON" || target.closest("button") || target.closest("a")) {
+        const txt = ((target.textContent || "") + " " + (target.id || "")).toLowerCase();
+        if (txt.indexOf("313") !== -1 || txt.indexOf("detroit") !== -1) {
+          commandDeckFX.setStatus("SECTOR LOCK // DETROIT '313 GRID", false);
+        } else if (txt.indexOf("wakan") !== -1 || txt.indexOf("trench") !== -1 || txt.indexOf("sub") !== -1) {
+          commandDeckFX.setStatus("SECTOR LOCK // WAKAN TRENCH", false);
+        } else if (txt.indexOf("fleet") !== -1 || txt.indexOf("orbit") !== -1 || txt.indexOf("star") !== -1) {
+          commandDeckFX.setStatus("SECTOR LOCK // ORBITAL RELAY", false);
+        }
+        commandDeckFX.pulseAlert(400);
+      }
+    });
+
+    commandDeckFX.mounted = true;
+  }
 
   function getRootPrefix() {
     const pathLower = window.location.pathname.toLowerCase();
@@ -575,6 +680,7 @@
     marcusShieldState.fleetSurgeStartedAt = now;
     marcusShieldState.lastFleetDamageAt = 0;
 
+    commandDeckFX.setStatus("ALERT // TRINITY BLOODLINE SURGE", true);
     drainChronolockAndBossTargets(
       Math.round(FLEET_SURGE_DMG * CHRONOLOCK_VULNERABILITY_MULT),
       true,
@@ -1081,6 +1187,7 @@
 
   function showSyndicateBossBanner(sector, bossObj) {
     if (!bossObj || !document.body) return;
+    commandDeckFX.setStatus("THREAT // " + bossObj.name + " [" + sector.toUpperCase() + "]", true);
     let banner = document.getElementById("rfl-syndicate-boss-banner");
     if (!banner) {
       banner = document.createElement("div");
@@ -2049,6 +2156,7 @@
     installBridgeWalkieTalkieGuard();
     installDetroitAndShieldListeners();
     installCampaignLayerHook();
+    mountCommandDeckHoloFX();
     loadExtensionScripts();
     setTimeout(linkUnifiedModules, 500);
     setTimeout(linkUnifiedModules, 1500);
@@ -2122,6 +2230,7 @@
     nudgeGoldenClockSister: nudgeGoldenClockSister,
     refreshGoldenClockSprites: renderGoldenClockRosterOverlay,
     sprites: SPRITE_ATLAS,
-    drawCraft: drawCraft
+    drawCraft: drawCraft,
+    fx: commandDeckFX
   };
 })();
