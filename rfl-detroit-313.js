@@ -1,15 +1,15 @@
 /**
- * rfl-detroit-313.js (v2.9.3 - Aggressive Charging Trucks, Rear Threat Chevrons,
- * Dome-Absorb Heat-Seeking Rear Counter-Missiles & 3-Lane Crossfire)
+ * rfl-detroit-313.js (v2.9.4 - Distance Pacing, 3-Mile Laps, Optional Repeatable
+ * Belle Isle Dock, Trinity Beam + Assist Call & Semi Rig Orientation Fix)
  */
 (function initMarcusPrime313Grid() {
   "use strict";
 
-  if (window.RFLDetroit313Loaded && window.RFLDetroit313Version === "2.9.3") return;
+  if (window.RFLDetroit313Loaded && window.RFLDetroit313Version === "2.9.4") return;
   window.RFLDetroit313Loaded = true;
-  window.RFLDetroit313Version = "2.9.3";
+  window.RFLDetroit313Version = "2.9.4";
 
-  const MODULE_VERSION = "2.9.3";
+  const MODULE_VERSION = "2.9.4";
   const REPO_PAGES_BASE = "https://tprhodes03tr-hub.github.io/Rhodesfamilylegacy/";
 
   const RIG_OPTIONS = [
@@ -20,6 +20,13 @@
 
   const GRID_CONFIG = {
     totalLaps: 15,
+    milesPerLap: 3.0,
+    combatStartMiles: 0.5,
+    heliStartMiles: 0.85,
+    heavyUnitStartMiles: 1.0,
+    tankMinMiles: 1.5,
+    dockFirstMiles: 2.2,
+    dockRepeatMiles: 2.8,
     freewayStartLap: 2,
     woodwardLanes: 3,
     freewayLanes: 5,
@@ -98,6 +105,7 @@
     rebuildTimer: 0,
     belleIsleBeacon: null,
     lastBeaconAt: 0,
+    nextDockMiles: GRID_CONFIG.dockFirstMiles,
     wakanTransitionSequence: null,
     hoverActive: false,
     hoverAltitude: 0,
@@ -837,7 +845,7 @@
     if (voltBtn) {
       const isOver = gridState.auraEnergy >= 100;
       voltBtn.classList.toggle("is-overcharged", isOver);
-      voltBtn.textContent = isOver ? "⚡ HELIX BEAM" : "⚡ VOLT";
+      voltBtn.textContent = isOver ? "⚡ TRINITY BEAM" : "⚡ VOLT";
     }
 
     const hoverBtn = document.getElementById("rfl-btn-hover");
@@ -1059,7 +1067,7 @@
     }
   }
 
-  // --- BELLE ISLE WATERFRONT -> WAKAN TRENCH SUB TRANSITION ---
+  // --- BELLE ISLE WATERFRONT -> WAKAN TRENCH SUB TRANSITION (OPTIONAL & REPEATABLE) ---
   function spawnBelleIsleBeacon(canvas) {
     if (gridState.belleIsleBeacon || gridState.wakanTransitionSequence) return;
     const maxLane = getLaneCount() - 1;
@@ -1070,7 +1078,7 @@
       vy: 3.2,
       r: 20
     };
-    announceRadio("WAKAN (TRENCH): 'Belle Isle shoreline dock ahead—pull up if you’re ready for the trench!'");
+    announceRadio("WAKAN (TRENCH): 'Belle Isle dock on the far right—pull in if you want the trench, or stay on the grid!'");
   }
 
   function triggerWakanTrenchTransition(px, py) {
@@ -1115,7 +1123,6 @@
     } catch (_) {}
 
     gridState.wakanTransitionSequence = null;
-    gridState.lap = Math.min(GRID_CONFIG.totalLaps, gridState.lap + 1);
     gridState.weatherIdx = 2;
     addPopup(190, 140, "🌊 WAKAN TRENCH SECTOR READY!", "#34d399");
   }
@@ -1129,7 +1136,7 @@
     const c = findPrimaryCanvas();
     const h = (c && c.height) || 520;
     const scoutLane = Math.floor(getLaneCount() * 0.5);
-    const combatEscort = gridState.lap >= 2 || (gridState.cars.length + gridState.trucks.length >= 3);
+    const combatEscort = gridState.miles >= GRID_CONFIG.combatStartMiles || (gridState.cars.length + gridState.trucks.length >= 3);
 
     gridState.scoutCycle = {
       laneIdx: scoutLane,
@@ -1145,7 +1152,7 @@
     const threats = gridState.cars.length + gridState.trucks.length + gridState.syndicateUnits.length;
     if (combatEscort) {
       queueRadioExchange([
-        "313 CYCLE RECON: 'Heavy Syndicate convoy detected—engaging forward combat escort!'",
+        "313 CYCLE RECON: 'Syndicate convoy locked—engaging forward combat escort!'",
         "WAKAN (TRENCH): 'Your Cycle is lighting ’em up, cousin—stay on their six!'"
       ]);
     } else {
@@ -1354,7 +1361,7 @@
       [
         "MOTHER LUETTA: 'Do not yield an inch of Detroit soil to the Ouroboros Syndicate!'",
         "MARCUS PRIME: 'Detroit versus everybody—pushing 300 MPH down the grid!'",
-        "WAKAN (TRENCH): 'That’s how we roll, cousin—light ’em up with that Helix beam!'"
+        "WAKAN (TRENCH): 'That’s how we roll, cousin—light ’em up with that Trinity beam!'"
       ]
     ];
 
@@ -1477,7 +1484,6 @@
     }
   }
 
-  // Launches heat-seeking counter-missiles backward onto cars trailing behind Marcus Prime
   function launchRearHeatSeekers(px, py, count) {
     const rearCars = gridState.cars.filter(function (c) { return c.y >= py - 12; });
     const qty = Math.max(1, Math.min(3, count || 1));
@@ -1531,40 +1537,52 @@
     addPopup(fromX, fromY - 40, "⚡ ELECTRIC BEAM COUNTER!", "#38bdf8");
   }
 
-  function fireHelixOverchargeLaser(ox, oy, w, h, campaignsActive) {
+  // Option A: Full Trinity Finisher + Automatic Assist Sync at 100% Aura
+  function fireTrinityBeamFinisher(ox, oy, w, h, now, campaignsActive) {
+    const ts = now || Date.now();
     gridState.auraEnergy = 0;
     engineAudio.playElectricBeam();
-    triggerMicroShake(280, 4.6, Date.now());
-    gridState.helixLasers.push({ x: ox, yStart: oy - 34, life: 0.36 });
-    addPopup(ox, oy - 42, "⚡ DETROIT HELIX ARC-LASER!", "#fde047");
+    triggerMicroShake(300, 4.8, ts);
 
-    // Synchronized 3-lane crossfire when Zokito or Wing-Bikes are active
-    const crossfireActive = Boolean(gridState.scoutCycle) || Date.now() < gridState.wingBikesUntil || gridState.rescueFlightActive;
-    if (crossfireActive) {
-      [-58, 58].forEach(function (off) {
-        const fx = Math.max(24, Math.min(w - 24, ox + off));
-        gridState.helixLasers.push({ x: fx, yStart: oy - 24, life: 0.32 });
-      });
+    // Automatically call/sync assist escort if none is currently active
+    const hadAssist = Boolean(gridState.scoutCycle) || ts < gridState.wingBikesUntil || gridState.rescueFlightActive;
+    if (!hadAssist) {
+      gridState.wingBikesUntil = Math.max(gridState.wingBikesUntil, ts + 6500);
+      launchCycleReconScout(true);
+    } else {
+      gridState.wingBikesUntil = Math.max(gridState.wingBikesUntil, ts + 4500);
     }
 
+    const leftX = Math.max(24, Math.min(w - 24, ox - 58));
+    const rightX = Math.max(24, Math.min(w - 24, ox + 58));
+
+    gridState.helixLasers.push({ x: ox, yStart: oy - 34, life: 0.42, isTrinityMain: true });
+    gridState.helixLasers.push({ x: leftX, yStart: oy - 24, life: 0.36, isTrinityAssist: true });
+    gridState.helixLasers.push({ x: rightX, yStart: oy - 24, life: 0.36, isTrinityAssist: true });
+
+    addSparks(ox, oy - 36, "#fde047", 16);
+    addSparks(leftX, oy - 24, "#00f5d4", 10);
+    addSparks(rightX, oy - 24, "#c084fc", 10);
+    addPopup(ox, oy - 44, hadAssist ? "⚡ TRINITY BEAM + ASSIST SURGE!" : "⚡ TRINITY BEAM + ASSIST CALLED!", "#fde047");
+
     for (let d = gridState.cars.length - 1; d >= 0; d--) {
-      if (Math.abs(gridState.cars[d].x - ox) < 42) {
+      if (Math.abs(gridState.cars[d].x - ox) < 68) {
         addSparks(gridState.cars[d].x, gridState.cars[d].y, "#00f5d4", 12);
         gridState.cars.splice(d, 1);
         gridState.streetKills += 1;
-        if (!campaignsActive) awardRewards(150, 7);
+        if (!campaignsActive) awardRewards(160, 8);
       }
     }
     for (let k = gridState.trucks.length - 1; k >= 0; k--) {
-      if (Math.abs(gridState.trucks[k].x - ox) < 46) {
+      if (Math.abs(gridState.trucks[k].x - ox) < 72) {
         addSparks(gridState.trucks[k].x, gridState.trucks[k].y, "#fde047", 14);
         gridState.trucks.splice(k, 1);
         gridState.streetKills += 1;
-        if (!campaignsActive) awardRewards(260, 13);
+        if (!campaignsActive) awardRewards(270, 14);
       }
     }
     for (let u = gridState.syndicateUnits.length - 1; u >= 0; u--) {
-      if (Math.abs(gridState.syndicateUnits[u].x - ox) < 50) {
+      if (Math.abs(gridState.syndicateUnits[u].x - ox) < 76) {
         addSparks(gridState.syndicateUnits[u].x, gridState.syndicateUnits[u].y, "#38bdf8", 16);
         const unit = gridState.syndicateUnits[u];
         gridState.syndicateUnits.splice(u, 1);
@@ -1572,26 +1590,34 @@
         if (!campaignsActive) awardRewards(unit.pts, unit.ore);
       }
     }
-    if (gridState.tankActive && gridState.tank && Math.abs(gridState.tank.x - ox) < 58) {
-      gridState.tank.hp -= 5;
+    for (let hIdx = gridState.helicopters.length - 1; hIdx >= 0; hIdx--) {
+      if (Math.abs(gridState.helicopters[hIdx].x - ox) < 78) {
+        addSparks(gridState.helicopters[hIdx].x, gridState.helicopters[hIdx].y, "#fde047", 18);
+        gridState.helicopters.splice(hIdx, 1);
+        gridState.streetKills += 2;
+        if (!campaignsActive) awardRewards(400, 18);
+      }
+    }
+    if (gridState.tankActive && gridState.tank && Math.abs(gridState.tank.x - ox) < 82) {
+      gridState.tank.hp -= 6;
       addSparks(gridState.tank.x, gridState.tank.y, "#4ade80", 18);
       if (gridState.tank.hp <= 0) {
         gridState.tankActive = false;
         gridState.tank = null;
         gridState.tankDefeated = true;
-        addPopup(w * 0.5, 90, "💥 TANK MELTED BY HELIX LASER +500!", "#4ade80");
+        addPopup(w * 0.5, 90, "💥 TANK MELTED BY TRINITY BEAM +500!", "#4ade80");
         if (!campaignsActive) awardRewards(500, 22);
       }
     }
-    if (gridState.bossActive && gridState.boss && Math.abs(gridState.boss.x - ox) < 66) {
-      gridState.boss.hp -= 5;
+    if (gridState.bossActive && gridState.boss && Math.abs(gridState.boss.x - ox) < 88) {
+      gridState.boss.hp -= 6;
       addSparks(gridState.boss.x, gridState.boss.y, "#fde047", 20);
       if (gridState.boss.hp <= 0) {
         gridState.bossActive = false;
         gridState.boss = null;
         gridState.tankDefeated = false;
         gridState.streetKills = 0;
-        addPopup(w * 0.5, 90, "🏆 IRONCLAD VAPORIZED BY HELIX LASER +750!", "#fde047");
+        addPopup(w * 0.5, 90, "🏆 IRONCLAD VAPORIZED BY TRINITY BEAM +750!", "#fde047");
         if (!campaignsActive) awardRewards(750, 35);
       }
     }
@@ -1611,7 +1637,7 @@
     const campaignsActive = Boolean(window.RFLCampaigns && window.RFLCampaigns.state && window.RFLCampaigns.state.enabled);
 
     if (gridState.auraEnergy >= 100) {
-      fireHelixOverchargeLaser(ox, oy, w, h, campaignsActive);
+      fireTrinityBeamFinisher(ox, oy, w, h, ts, campaignsActive);
       return;
     }
 
@@ -1635,7 +1661,6 @@
       gridState.projectiles.push({ x: ox, y: oy - 30, vx: 0, vy: -9.8, dmg: dmg, color: shotColor });
     }
 
-    // Synchronized 3-lane crossfire bolts from Zokito / Wing-Bikes when active
     if (ts < gridState.wingBikesUntil || gridState.scoutCycle) {
       [-58, 58].forEach(function (off) {
         const fx = Math.max(24, Math.min(w - 24, ox + off));
@@ -1643,7 +1668,6 @@
       });
     }
 
-    // Automatic heat-seeking counter-missiles if a Syndicate car is trailing behind
     const hasRearPursuer = gridState.cars.some(function (car) { return car.y >= oy - 8; });
     if (hasRearPursuer && (aura.tier >= 2 || ts < gridState.domeUntil || gridState.rescueFlightActive)) {
       launchRearHeatSeekers(ox, oy, 1);
@@ -1685,7 +1709,7 @@
     const count = getLaneCount();
     const laneIdx = Math.floor(Math.random() * count);
     const roll = Math.random();
-    if (gridState.lap >= 3 && roll < 0.42) {
+    if (gridState.miles >= 1.5 && roll < 0.42) {
       gridState.syndicateUnits.push({
         kind: "semi_blockade",
         sheetRow: 0,
@@ -1796,13 +1820,13 @@
       addPopup(
         w * 0.5,
         h * 0.34,
-        freeway ? "🛣 ROUND 2 • I-75 / LODGE FREEWAY & COMBAT ACTIVE!" : "🏙 DOWNTOWN WOODWARD AVE (3 LANES)",
+        freeway ? "🛣 LAP " + gridState.lap + " • I-75 / LODGE FREEWAY ACTIVE!" : "🏙 DOWNTOWN WOODWARD AVE (3 LANES)",
         "#38bdf8"
       );
       if (freeway && gridState.lap >= 2) {
         queueRadioExchange([
-          "WAKAN (TRENCH): 'Round 2 on the freeway—Syndicate cars and trucks are opening fire!'",
-          "MARCUS PRIME: 'Bring the heat! Kinetic Dome and Volt ready!'"
+          "WAKAN (TRENCH): 'Lap " + gridState.lap + " on the freeway—Syndicate squads are pushing hard!'",
+          "MARCUS PRIME: 'Bring the heat! Kinetic Dome and Trinity Beam ready!'"
         ]);
       }
     }
@@ -1840,6 +1864,15 @@
     engineAudio.updateRpm(gridState.speedMph, isTurbo, isBraking, true, gridState.preferredRig, gridState.hoverActive);
 
     gridState.miles += dtSec * (gridState.speedMph / 60);
+    const computedLap = Math.min(
+      GRID_CONFIG.totalLaps,
+      1 + Math.floor(gridState.miles / GRID_CONFIG.milesPerLap)
+    );
+    if (computedLap > gridState.lap) {
+      gridState.lap = computedLap;
+      addPopup(w * 0.5, h * 0.24, "🏁 LAP " + gridState.lap + "/" + GRID_CONFIG.totalLaps + "!", "#fde047");
+    }
+
     gridState.roadScrollPx = (gridState.roadScrollPx + 6.8 * speedRatio) % 256;
     gridState.skylineScrollPx = (gridState.skylineScrollPx + 2.4 * speedRatio) % 320;
     gridState.signScrollPx += 5.2 * speedRatio;
@@ -1865,8 +1898,12 @@
     triggerCommandSequence(now);
     launchCycleReconScout(false);
 
-    if (gridState.lap >= 2 && !gridState.belleIsleBeacon && now - gridState.lastBeaconAt > GRID_CONFIG.beaconIntervalMs) {
-      gridState.lastBeaconAt = now;
+    if (
+      !gridState.belleIsleBeacon &&
+      !gridState.wakanTransitionSequence &&
+      gridState.miles >= gridState.nextDockMiles
+    ) {
+      gridState.nextDockMiles = gridState.miles + GRID_CONFIG.dockRepeatMiles;
       spawnBelleIsleBeacon(primaryCanvas);
     }
 
@@ -1878,7 +1915,7 @@
     if (gridState.belleIsleBeacon) {
       const bcn = gridState.belleIsleBeacon;
       bcn.y += bcn.vy * Math.max(0.85, speedRatio * 0.8);
-      if (Math.hypot(bcn.x - px, bcn.y - py) < bcn.r + 36) {
+      if (Math.hypot(bcn.x - px, bcn.y - py) < bcn.r + 14) {
         triggerWakanTrenchTransition(px, py);
       } else if (bcn.y > h + 50) {
         gridState.belleIsleBeacon = null;
@@ -1944,7 +1981,7 @@
       });
     }
 
-    if (!gridState.tankActive && !gridState.tankDefeated && gridState.streetKills >= GRID_CONFIG.streetKillsForTank && gridState.lap >= 3) {
+    if (!gridState.tankActive && !gridState.tankDefeated && gridState.streetKills >= GRID_CONFIG.streetKillsForTank && gridState.miles >= GRID_CONFIG.tankMinMiles) {
       gridState.tankActive = true;
       gridState.tank = {
         x: w * 0.5,
@@ -1985,7 +2022,7 @@
       const roll = Math.random();
       const closingTruckSpeed = Math.max(5.8, 4.95 * speedRatio + 1.15);
 
-      if (gridState.lap === 1) {
+      if (gridState.miles < GRID_CONFIG.combatStartMiles) {
         if (roll < 0.54) {
           gridState.trucks.push({
             laneIdx: laneIdx,
@@ -2035,13 +2072,25 @@
           hp: 2,
           fireCd: 1.85 + Math.random() * 0.7
         });
-      } else {
+      } else if (gridState.miles >= GRID_CONFIG.heavyUnitStartMiles) {
         spawnSyndicateHeavyUnit(primaryCanvas);
+      } else {
+        const chaseFromBehind = Math.random() < 0.5;
+        gridState.cars.push({
+          laneIdx: laneIdx,
+          x: getLaneX(primaryCanvas, laneIdx, chaseFromBehind ? h + 30 : -24),
+          y: chaseFromBehind ? h + 30 : -24,
+          vy: chaseFromBehind ? -3.55 : 3.75 * speedRatio,
+          chaseFromBehind: chaseFromBehind,
+          ramTimer: 0.85,
+          facing: "front",
+          fireCd: 1.8 + Math.random() * 0.7
+        });
       }
     }
 
     const heliInterval = gridState.hoverActive ? Math.round(GRID_CONFIG.heliSpawnMs * 0.72) : GRID_CONFIG.heliSpawnMs;
-    if (gridState.lap >= 2 && now - gridState.lastHeliSpawnAt > heliInterval && gridState.helicopters.length < (gridState.hoverActive ? 2 : 1) && !gridState.bossActive) {
+    if (gridState.miles >= GRID_CONFIG.heliStartMiles && now - gridState.lastHeliSpawnAt > heliInterval && gridState.helicopters.length < (gridState.hoverActive ? 2 : 1) && !gridState.bossActive) {
       gridState.lastHeliSpawnAt = now;
       spawnAttackHelicopter(primaryCanvas);
     }
@@ -2064,7 +2113,6 @@
       }
     }
 
-    // Syndicate Pursuit Cars (chase from behind with rear warning, ram & shoot from Round 2+)
     for (let cIdx = gridState.cars.length - 1; cIdx >= 0; cIdx--) {
       const car = gridState.cars[cIdx];
       if (car.chaseFromBehind) {
@@ -2091,7 +2139,7 @@
         car.x += (goalCarX - car.x) * Math.min(1, dtSec * 5.6);
       }
 
-      if (gridState.lap >= 2 && typeof car.fireCd === "number") {
+      if (gridState.miles >= GRID_CONFIG.combatStartMiles && typeof car.fireCd === "number") {
         car.fireCd -= dtSec;
         if (car.fireCd <= 0 && car.y > 30 && car.y < h - 20) {
           car.fireCd = 2.05;
@@ -2130,7 +2178,6 @@
       if (car.y > h + 75 || car.y < -90) gridState.cars.splice(cIdx, 1);
     }
 
-    // Aggressive Oncoming Trucks (true closing velocity + lane hunt)
     for (let tIdx = gridState.trucks.length - 1; tIdx >= 0; tIdx--) {
       const trk = gridState.trucks[tIdx];
       const closingVy = Math.max(5.8, 4.95 * speedRatio + 1.15);
@@ -2143,7 +2190,7 @@
       const goalTrkX = getLaneX(primaryCanvas, trk.laneIdx, trk.y);
       trk.x += (goalTrkX - trk.x) * Math.min(1, dtSec * 6.8);
 
-      if (gridState.lap >= 2 && typeof trk.fireCd === "number") {
+      if (gridState.miles >= GRID_CONFIG.combatStartMiles && typeof trk.fireCd === "number") {
         trk.fireCd -= dtSec;
         if (trk.fireCd <= 0 && trk.y > 30 && trk.y < py - 55) {
           trk.fireCd = 2.1;
@@ -2679,7 +2726,7 @@
       ctx.font = "900 8px system-ui, sans-serif";
       ctx.textAlign = "center";
       ctx.fillStyle = "#6ee7b7";
-      ctx.fillText("BELLE ISLE • WAKAN SUB", bcn.x, bcn.y - bcn.r - 6);
+      ctx.fillText("WAKAN DOCK (OPTIONAL)", bcn.x, bcn.y - bcn.r - 6);
       ctx.restore();
     }
 
@@ -3040,8 +3087,10 @@
       const cw = tacSheet.naturalWidth / 7;
       const ch = tacSheet.naturalHeight / 3;
       ctx.save();
+      ctx.translate(vx, vy);
+      ctx.rotate(Math.PI);
       ctx.imageSmoothingEnabled = true;
-      ctx.drawImage(tacSheet, 0, 2 * ch, cw, ch, vx - 40, vy - 50, 80, 100);
+      ctx.drawImage(tacSheet, 0, 2 * ch, cw, ch, -40, -50, 80, 100);
       ctx.restore();
       return;
     }
@@ -3075,11 +3124,15 @@
 
     ctx.fillStyle = "#e2e8f0";
     ctx.textAlign = "left";
-    ctx.fillText("T" + auraSpec.tier + " • LAP " + gridState.lap + "/" + GRID_CONFIG.totalLaps + " • " + Math.round(gridState.speedMph) + " MPH", 10, 8);
+    ctx.fillText(
+      "T" + auraSpec.tier + " • LAP " + gridState.lap + "/" + GRID_CONFIG.totalLaps + " • " + gridState.miles.toFixed(1) + "MI • " + Math.round(gridState.speedMph) + " MPH",
+      10,
+      8
+    );
 
     ctx.fillStyle = gridState.hull > 35 ? "#38bdf8" : "#ef4444";
     ctx.textAlign = "center";
-    ctx.fillText("HULL " + Math.round(gridState.hull) + "%", w * 0.56, 8);
+    ctx.fillText("HULL " + Math.round(gridState.hull) + "%", w * 0.63, 8);
 
     const domeActive = Date.now() < gridState.domeUntil;
     ctx.fillStyle = domeActive ? "#00f5d4" : auraSpec.rim;
@@ -3224,7 +3277,6 @@
       }
     });
 
-    // Aggressive Oncoming Trucks with front grille/headlight charge cues
     gridState.trucks.forEach(function (trk) {
       const spr = trk.facing === "front" ? gridState.sprites.truckFront : gridState.sprites.truckRear;
       drawVehicleWithFallback(ctx, spr, trk.x, trk.y, GRID_CONFIG.truckW, GRID_CONFIG.truckH, "truck", true);
@@ -3364,21 +3416,21 @@
 
     gridState.helixLasers.forEach(function (hl) {
       ctx.save();
-      ctx.globalAlpha = Math.max(0, hl.life / 0.36);
-      ctx.strokeStyle = "#00f5d4";
-      ctx.shadowColor = "#00f5d4";
-      ctx.shadowBlur = 18;
-      ctx.lineWidth = 10;
+      ctx.globalAlpha = Math.max(0, hl.life / 0.42);
+      ctx.strokeStyle = hl.isTrinityAssist ? "#c084fc" : "#00f5d4";
+      ctx.shadowColor = hl.isTrinityAssist ? "#c084fc" : "#00f5d4";
+      ctx.shadowBlur = hl.isTrinityMain ? 22 : 16;
+      ctx.lineWidth = hl.isTrinityMain ? 12 : 8;
       ctx.beginPath();
       ctx.moveTo(hl.x, hl.yStart);
       ctx.lineTo(hl.x, 0);
       ctx.stroke();
 
       ctx.strokeStyle = "#fde047";
-      ctx.lineWidth = 3.5;
+      ctx.lineWidth = hl.isTrinityMain ? 4 : 2.5;
       ctx.beginPath();
       for (let y = hl.yStart; y >= 0; y -= 24) {
-        const wave = Math.sin(y * 0.08 + hl.life * 30) * 9;
+        const wave = Math.sin(y * 0.08 + hl.life * 30) * (hl.isTrinityMain ? 11 : 7);
         if (y === hl.yStart) ctx.moveTo(hl.x + wave, y);
         else ctx.lineTo(hl.x + wave, y);
       }
