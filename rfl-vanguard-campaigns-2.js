@@ -1,14 +1,15 @@
 /**
- * rfl-vanguard-campaigns-2.js (v1.3 - Modular Hub & Portal Extension)
- * Keeps rfl-vanguard-campaigns.js (v3.42) locked while preserving MARROW MATRIX
- * routing to vanguard/index.html and restoring standalone Wakan Sub & Space Fleet.
+ * rfl-vanguard-campaigns-2.js (v1.4 - Modular Hub & Portal Extension)
+ * Keeps rfl-bridge.js and Games.html untouched, preserves MARROW MATRIX -> vanguard/index.html,
+ * and forces standalone routing to wakan-trench.html and spacefleet.html?autolaunch=1.
  */
 (function initRFLVanguardCampaigns2() {
   "use strict";
 
-  if (window.RFLCampaigns2Loaded && window.RFLCampaigns2Version === "1.3") return;
+  if (window.RFLCampaigns2Loaded && window.RFLCampaigns2Version === "1.4") return;
   window.RFLCampaigns2Loaded = true;
-  window.RFLCampaigns2Version = "1.3";
+  window.RFLCampaigns2Version = "1.4";
+  window.__RFL_FORCE_STANDALONE_GAMES__ = true;
 
   function getRootPrefix() {
     if (window.RFLBridge && typeof window.RFLBridge.getRootPrefix === "function") {
@@ -25,8 +26,17 @@
   function resolveStandaloneGameUrl(mode) {
     const prefix = getRootPrefix();
     if (mode === "wakan") return prefix + "wakan-trench.html";
-    if (mode === "fleet") return prefix + "spacefleet.html";
+    if (mode === "fleet") return prefix + "spacefleet.html?autolaunch=1";
     return null;
+  }
+
+  function handoffWalletState() {
+    try {
+      const wallet = localStorage.getItem("rhodes_legacy_wallet");
+      const save = localStorage.getItem("rfl_legacy_save_v1");
+      if (wallet) sessionStorage.setItem("rfl_wallet_handoff", wallet);
+      if (save) sessionStorage.setItem("rfl_save_handoff", save);
+    } catch (_) {}
   }
 
   function goToVanguardUnifiedHub(ev) {
@@ -35,6 +45,7 @@
       if (typeof ev.stopPropagation === "function") ev.stopPropagation();
       if (typeof ev.stopImmediatePropagation === "function") ev.stopImmediatePropagation();
     }
+    handoffWalletState();
     const target = resolveVanguardHubUrl();
     if (window.RFLBridge && typeof window.RFLBridge.navigateHubRoute === "function") {
       window.RFLBridge.navigateHubRoute(target);
@@ -52,14 +63,20 @@
       if (typeof ev.stopPropagation === "function") ev.stopPropagation();
       if (typeof ev.stopImmediatePropagation === "function") ev.stopImmediatePropagation();
     }
-    try {
-      const wallet = localStorage.getItem("rhodes_legacy_wallet");
-      const save = localStorage.getItem("rfl_legacy_save_v1");
-      if (wallet) sessionStorage.setItem("rfl_wallet_handoff", wallet);
-      if (save) sessionStorage.setItem("rfl_save_handoff", save);
-    } catch (_) {}
-    window.location.href = target;
+    handoffWalletState();
+    if (window.RFLBridge && typeof window.RFLBridge.navigateHubRoute === "function") {
+      window.RFLBridge.navigateHubRoute(target);
+    } else {
+      window.location.href = target;
+    }
     return false;
+  }
+
+  function findControlTarget(el) {
+    if (!el || el.nodeType !== 1) return null;
+    return el.closest
+      ? el.closest("button, a, [role='button'], [data-sector], [data-mode], [data-portal], [data-campaign], .nav-btn, .tab-btn, .portal-btn")
+      : null;
   }
 
   function getButtonBlob(btn) {
@@ -71,19 +88,13 @@
       btn.getAttribute("data-sector") || "",
       btn.getAttribute("data-mode") || "",
       btn.getAttribute("data-portal") || "",
+      btn.getAttribute("data-campaign") || "",
       btn.getAttribute("aria-label") || ""
     ]
       .join(" ")
       .toLowerCase()
       .replace(/\s+/g, " ")
       .trim();
-  }
-
-  function findControlTarget(el) {
-    if (!el || el.nodeType !== 1) return null;
-    return el.closest
-      ? el.closest("button, a, [role='button'], [data-sector], [data-mode], [data-portal], .nav-btn, .tab-btn, .portal-btn")
-      : null;
   }
 
   function detectStandaloneGameMode(el) {
@@ -99,7 +110,8 @@
       btn.id === "btn-wakan" ||
       blob.indexOf("wakan sub") !== -1 ||
       blob.indexOf("wakanda sub") !== -1 ||
-      blob.indexOf("wakan trench") !== -1
+      blob.indexOf("wakan trench") !== -1 ||
+      blob.indexOf("abyssal drill") !== -1
     ) {
       return "wakan";
     }
@@ -110,6 +122,7 @@
       btn.id === "btn-fleet" ||
       blob.indexOf("space fleet") !== -1 ||
       blob.indexOf("starfleet") !== -1 ||
+      blob.indexOf("orbital relay") !== -1 ||
       /\bfleet\b/.test(blob)
     ) {
       return "fleet";
@@ -117,11 +130,9 @@
     return null;
   }
 
-  // Matches the top-bar MARROW MATRIX button across Games.html, marrow.html, and hub pages
   function isTopMarrowMatrixButton(el) {
     const btn = findControlTarget(el);
     if (!btn) return false;
-
     const blob = getButtonBlob(btn);
     const isMatrixLabel =
       blob.indexOf("marrow matrix") !== -1 ||
@@ -135,7 +146,6 @@
       btn.getAttribute("data-portal") === "matrix" ||
       btn.getAttribute("data-sector") === "matrix";
 
-    // Never hijack explicit Space Fleet / 3D Command Deck / Back / Wakan buttons
     const isOtherRoute =
       blob.indexOf("space fleet") !== -1 ||
       blob.indexOf("starfleet") !== -1 ||
@@ -147,81 +157,59 @@
     return isMatrixLabel && !isOtherRoute;
   }
 
-  function rewireMatrixButtonElement(btn) {
-    if (!btn || btn.dataset.rflMatrixRewired === "1") return;
-    if (!isTopMarrowMatrixButton(btn)) return;
-
-    btn.dataset.rflMatrixRewired = "1";
-    if (btn.hasAttribute("onclick")) {
-      btn.removeAttribute("onclick");
-    }
-    btn.onclick = goToVanguardUnifiedHub;
-
-    if (btn.tagName === "A") {
-      btn.setAttribute("href", resolveVanguardHubUrl());
-    }
-    if (btn.hasAttribute("data-sector")) btn.setAttribute("data-sector", "vanguard-hub");
-    if (btn.hasAttribute("data-portal")) btn.setAttribute("data-portal", "vanguard-hub");
-  }
-
-  function rewireStandaloneGameButton(btn) {
-    if (!btn || btn.dataset.rflGameRewired === "1") return;
-    const mode = detectStandaloneGameMode(btn);
-    if (!mode) return;
-
-    btn.dataset.rflGameRewired = "1";
-    if (btn.hasAttribute("onclick")) {
-      btn.removeAttribute("onclick");
-    }
-    btn.onclick = function (ev) {
-      return openStandaloneGame(mode, ev);
-    };
-    if (btn.tagName === "A") {
-      btn.setAttribute("href", resolveStandaloneGameUrl(mode));
-    }
-  }
-
-  function scanAndRewireAll(root) {
+  function rewireButtons(root) {
     const scope = root && root.querySelectorAll ? root : document;
-    if (root && root.nodeType === 1) {
-      rewireMatrixButtonElement(root);
-      rewireStandaloneGameButton(root);
-    }
-    const nodes = scope.querySelectorAll("button, a, [role='button'], [data-sector], [data-mode], [data-portal]");
+    const nodes = scope.querySelectorAll("button, a, [role='button'], [data-sector], [data-mode], [data-portal], [data-campaign]");
     for (let i = 0; i < nodes.length; i++) {
-      rewireMatrixButtonElement(nodes[i]);
-      rewireStandaloneGameButton(nodes[i]);
+      const btn = nodes[i];
+      if (isTopMarrowMatrixButton(btn) && btn.dataset.rflMatrixRewired !== "1") {
+        btn.dataset.rflMatrixRewired = "1";
+        if (btn.hasAttribute("onclick")) btn.removeAttribute("onclick");
+        btn.onclick = goToVanguardUnifiedHub;
+        if (btn.tagName === "A") btn.setAttribute("href", resolveVanguardHubUrl());
+        continue;
+      }
+      const mode = detectStandaloneGameMode(btn);
+      if (mode && btn.dataset.rflGameRewired !== "1") {
+        btn.dataset.rflGameRewired = "1";
+        if (btn.hasAttribute("onclick")) btn.removeAttribute("onclick");
+        btn.onclick = function (ev) {
+          return openStandaloneGame(mode, ev);
+        };
+        if (btn.tagName === "A") btn.setAttribute("href", resolveStandaloneGameUrl(mode));
+      }
     }
   }
 
-  function patchV342Exports() {
+  function patchCampaignExports() {
     if (!window.RFLCampaigns) return;
     const origOpen = window.RFLCampaigns.openMarrowMatrixOrBrawler;
     window.RFLCampaigns.openMarrowMatrixOrBrawler = function (ev, autoStartBrawler) {
-      if (!autoStartBrawler) {
-        return goToVanguardUnifiedHub(ev);
-      }
+      if (!autoStartBrawler) return goToVanguardUnifiedHub(ev);
       return typeof origOpen === "function" ? origOpen.call(this, ev, true) : true;
     };
 
     const origSetSector = window.RFLCampaigns.setSector;
     window.RFLCampaigns.setSector = function (sector) {
-      if (sector === "matrix") {
-        return goToVanguardUnifiedHub(null);
-      }
-      if (sector === "wakan" || sector === "fleet") {
-        return openStandaloneGame(sector, null);
-      }
+      if (sector === "matrix") return goToVanguardUnifiedHub(null);
+      if (sector === "wakan" || sector === "fleet") return openStandaloneGame(sector, null);
       return typeof origSetSector === "function" ? origSetSector.call(this, sector) : undefined;
+    };
+
+    window.RFLCampaigns.launchStandaloneWakansub = function (ev) {
+      return openStandaloneGame("wakan", ev);
+    };
+    window.RFLCampaigns.launchStandaloneSpacefleet = function (ev) {
+      return openStandaloneGame("fleet", ev);
     };
   }
 
   function wrapHostPortalSwitchers() {
     ["switchPortal", "openPortal", "selectHubTab"].forEach(function (fnName) {
       const orig = window[fnName];
-      if (typeof orig === "function" && !orig._rflWrappedMatrix) {
+      if (typeof orig === "function" && !orig._rflWrappedV14) {
         const wrapped = function (target) {
-          const t = String(target || "").toLowerCase();
+          const t = String(target || "").toLowerCase().trim();
           if (t === "matrix" || t === "marrow-matrix" || t === "marrow_matrix") {
             return goToVanguardUnifiedHub(null);
           }
@@ -233,7 +221,7 @@
           }
           return orig.apply(this, arguments);
         };
-        wrapped._rflWrappedMatrix = true;
+        wrapped._rflWrappedV14 = true;
         window[fnName] = wrapped;
       }
     });
@@ -255,18 +243,16 @@
   );
 
   function boot() {
-    patchV342Exports();
+    patchCampaignExports();
     wrapHostPortalSwitchers();
-    scanAndRewireAll(document);
+    rewireButtons(document);
 
     if (typeof MutationObserver !== "undefined" && document.body) {
       const obs = new MutationObserver(function (mutations) {
         for (let i = 0; i < mutations.length; i++) {
           const added = mutations[i].addedNodes;
           for (let j = 0; j < added.length; j++) {
-            if (added[j].nodeType === 1) {
-              scanAndRewireAll(added[j]);
-            }
+            if (added[j].nodeType === 1) rewireButtons(added[j]);
           }
         }
       });
@@ -281,9 +267,9 @@
   }
 
   window.RFLCampaigns2 = {
-    version: "1.3",
+    version: "1.4",
     goToVanguardUnifiedHub: goToVanguardUnifiedHub,
     openStandaloneGame: openStandaloneGame,
-    rewireMatrixButtons: scanAndRewireAll
+    rewireButtons: rewireButtons
   };
 })();
