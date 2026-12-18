@@ -1,17 +1,20 @@
 /**
- * rfl-vanguard-campaigns-2.js (v1.8 - Matrix-Safe Wakan & Fleet Router)
+ * rfl-vanguard-campaigns-2.js (v1.9 - Matrix-Safe Router + 3-Stage Brawler Finale)
  * Keeps rfl-vanguard-campaigns.js, Games.html, and rfl-bridge.js untouched.
  *   1. MARROW MATRIX -> vanguard/index.html (preserved)
  *   2. 2. WAKAN SUB  -> wakan-trench.html?autolaunch=1
  *   3. 3. FLEET      -> spacefleet.html?autolaunch=1
+ *   4. Gauntlet Finale: Fleet complete -> 2D Apex Brawler (3 stages) -> 3D Globe Command Deck
  */
 (function () {
   "use strict";
 
-  if (window.RFLCampaigns2Version === "1.8") return;
-  window.RFLCampaigns2Version = "1.8";
+  if (window.RFLCampaigns2Version === "1.9") return;
+  window.RFLCampaigns2Version = "1.9";
 
   var navLockUntil = 0;
+  var FINALE_KEY = "rfl_gauntlet_finale_v1";
+  var FINALE_TOTAL_STAGES = 3;
 
   function getPrefix() {
     var p = (window.location.pathname || "").toLowerCase();
@@ -28,6 +31,24 @@
       var s = localStorage.getItem("rfl_legacy_save_v1");
       if (w) sessionStorage.setItem("rfl_wallet_handoff", w);
       if (s) sessionStorage.setItem("rfl_save_handoff", s);
+    } catch (_) {}
+  }
+
+  function readFinaleState() {
+    try {
+      var raw = sessionStorage.getItem(FINALE_KEY);
+      if (!raw) return null;
+      var parsed = JSON.parse(raw);
+      return parsed && parsed.active ? parsed : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function writeFinaleState(val) {
+    try {
+      if (!val) sessionStorage.removeItem(FINALE_KEY);
+      else sessionStorage.setItem(FINALE_KEY, JSON.stringify(val));
     } catch (_) {}
   }
 
@@ -98,6 +119,93 @@
     }
     window.location.assign(url);
     return false;
+  }
+
+  function clickButtonByLabels(labels) {
+    if (typeof document === "undefined") return false;
+    var nodes = Array.from(document.querySelectorAll("button, a, [role='button']"));
+    for (var i = 0; i < nodes.length; i++) {
+      var txt = (nodes[i].innerText || nodes[i].textContent || "").toUpperCase().replace(/\s+/g, " ").trim();
+      for (var j = 0; j < labels.length; j++) {
+        if (txt.indexOf(labels[j]) !== -1) {
+          nodes[i].click();
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  function startBrawlerFinale(stageNum) {
+    var stage = Math.max(1, Math.min(FINALE_TOTAL_STAGES, Number(stageNum || 1)));
+    writeFinaleState({
+      active: true,
+      stage: stage,
+      totalStages: FINALE_TOTAL_STAGES,
+      startedAt: Date.now()
+    });
+    stopEmbeddedCampaignLoops("brawler");
+
+    var portalBrawler = document.getElementById("portal-brawler");
+    var brawlerCanvas = document.getElementById("brawlerCanvas");
+    if (portalBrawler || (brawlerCanvas && brawlerCanvas.offsetParent !== null)) {
+      var globe = document.getElementById("portal-globe3d");
+      if (globe) globe.classList.add("hidden");
+      if (portalBrawler) {
+        portalBrawler.classList.remove("hidden");
+        portalBrawler.style.display = "";
+      }
+      if (typeof window.switchPortal === "function") {
+        try { window.switchPortal("brawler"); } catch (_) {}
+      }
+      return true;
+    }
+
+    if (clickButtonByLabels(["4. APEX BRAWLER", "APEX BRAWLER"])) return true;
+
+    if (currentPath().indexOf("games.html") === -1) {
+      handoffStorage();
+      window.location.assign(getPrefix() + "Games.html?gauntlet=brawler&rounds=" + FINALE_TOTAL_STAGES);
+      return true;
+    }
+    return false;
+  }
+
+  function returnToGlobeCommandDeck() {
+    writeFinaleState(null);
+    stopEmbeddedCampaignLoops("deck");
+
+    if (window.RFLCampaigns && typeof window.RFLCampaigns.openCommandDeck === "function") {
+      try {
+        window.RFLCampaigns.openCommandDeck(null);
+        return true;
+      } catch (_) {}
+    }
+
+    if (clickButtonByLabels(["CONTROL DECK", "← DECK", "3D COMMAND DECK"])) return true;
+
+    if (currentPath().indexOf("games.html") === -1) {
+      handoffStorage();
+      window.location.assign(getPrefix() + "Games.html");
+      return true;
+    }
+    return false;
+  }
+
+  function handleFinaleStageComplete(reportedStage) {
+    var cur = readFinaleState();
+    if (!cur) return false;
+    var completedStage = Math.max(cur.stage || 1, Number(reportedStage || cur.stage || 1));
+    if (completedStage < FINALE_TOTAL_STAGES) {
+      writeFinaleState({
+        active: true,
+        stage: completedStage + 1,
+        totalStages: FINALE_TOTAL_STAGES,
+        startedAt: cur.startedAt || Date.now()
+      });
+      return true;
+    }
+    return returnToGlobeCommandDeck();
   }
 
   function detectButtonRoute(target) {
@@ -174,8 +282,8 @@
     if (!key) return;
     if (el.hasAttribute("onclick")) el.removeAttribute("onclick");
     if (el.tagName === "A") el.setAttribute("href", routeForKey(key));
-    if (!el.dataset.rflCampaigns2V18) {
-      el.dataset.rflCampaigns2V18 = key;
+    if (!el.dataset.rflCampaigns2V19) {
+      el.dataset.rflCampaigns2V19 = key;
       el.addEventListener(
         "click",
         function (ev) {
@@ -189,7 +297,7 @@
   // Guard host switchPortal so 'matrix' stays locked and 'wakan'/'fleet' use standalone builds
   ["switchPortal", "openPortal", "selectHubTab"].forEach(function (fnName) {
     var orig = window[fnName];
-    if (typeof orig === "function" && !orig._rflV18) {
+    if (typeof orig === "function" && !orig._rflV19) {
       var wrapped = function (target) {
         var t = String(target || "").toLowerCase().trim();
         if (t === "matrix" || t === "marrow-matrix" || t === "mirror-matrix") {
@@ -206,19 +314,19 @@
         }
         return orig.apply(this, arguments);
       };
-      wrapped._rflV18 = true;
+      wrapped._rflV19 = true;
       window[fnName] = wrapped;
     }
   });
 
   // Also neutralize RFLCampaigns fallback to space when autoStartBrawler is false
-  if (window.RFLCampaigns && !window.RFLCampaigns._rflV18) {
+  if (window.RFLCampaigns && !window.RFLCampaigns._rflV19) {
     var origOpen = window.RFLCampaigns.openMarrowMatrixOrBrawler;
     window.RFLCampaigns.openMarrowMatrixOrBrawler = function (ev, autoStartBrawler) {
       if (!autoStartBrawler) return navigateExact("matrix", ev);
       return typeof origOpen === "function" ? origOpen.call(this, ev, true) : true;
     };
-    window.RFLCampaigns._rflV18 = true;
+    window.RFLCampaigns._rflV19 = true;
   }
 
   document.addEventListener(
@@ -231,8 +339,31 @@
     true
   );
 
+  // Bubble-phase finale handoff listener (keeps Campaign 2 as single owner of Fleet -> Brawler -> Deck)
+  window.addEventListener("message", function (ev) {
+    var data = ev && ev.data;
+    if (!data || typeof data !== "object") return;
+    if (data.type === "RFL_FLEET_COMPLETE" || data.nextSector === "brawler") {
+      startBrawlerFinale(1);
+    } else if (data.type === "RFL_BRAWLER_STAGE_COMPLETE") {
+      handleFinaleStageComplete(data.stage);
+    } else if (data.type === "RFL_BRAWLER_FINALE_COMPLETE") {
+      returnToGlobeCommandDeck();
+    }
+  }, false);
+
+  function checkQueryFinaleResume() {
+    try {
+      var params = new URLSearchParams(window.location.search || "");
+      if (params.get("gauntlet") === "brawler") {
+        startBrawlerFinale(1);
+      }
+    } catch (_) {}
+  }
+
   function init() {
     scrubButtons(document);
+    checkQueryFinaleResume();
     if (typeof MutationObserver !== "undefined" && document.body) {
       var obs = new MutationObserver(function (mutations) {
         for (var i = 0; i < mutations.length; i++) {
@@ -253,9 +384,13 @@
   }
 
   window.RFLCampaigns2 = Object.assign({}, window.RFLCampaigns2 || {}, {
-    version: "1.8",
+    version: "1.9",
     goMatrix: function (ev) { return navigateExact("matrix", ev); },
     goWakan: function (ev) { return navigateExact("wakan", ev); },
-    goFleet: function (ev) { return navigateExact("fleet", ev); }
+    goFleet: function (ev) { return navigateExact("fleet", ev); },
+    startBrawlerFinale: startBrawlerFinale,
+    completeBrawlerStage: handleFinaleStageComplete,
+    returnToGlobeCommandDeck: returnToGlobeCommandDeck,
+    getFinaleState: readFinaleState
   });
 })();
