@@ -1,0 +1,1091 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Apex Brawler v2 • Ancestral Vanguard</title>
+  <style>
+    :root {
+      --bg: #050a14;
+      --panel: rgba(8, 16, 32, 0.88);
+      --border: rgba(56, 189, 248, 0.45);
+      --gold: #f5c542;
+      --cyan: #38bdf8;
+      --purple: #a855f7;
+      --red: #ef4444;
+      --text: #f8fafc;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    #game-shell {
+      position: relative;
+      width: 100%;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      background: #040812;
+      overflow: hidden;
+    }
+
+    /* Slim Top HUD */
+    #top-hud {
+      position: relative;
+      z-index: 10;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 8px 10px;
+      background: linear-gradient(180deg, rgba(4, 9, 20, 0.96), rgba(4, 9, 20, 0.72));
+      border-bottom: 1px solid var(--border);
+      font-size: 12px;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .pill {
+      padding: 4px 8px;
+      border-radius: 6px;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      background: rgba(15, 23, 42, 0.85);
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      font-size: 11px;
+    }
+
+    .pill-btn {
+      cursor: pointer;
+      color: #fff;
+      border-color: var(--gold);
+      background: rgba(245, 197, 66, 0.16);
+    }
+
+    .pill-btn:active {
+      transform: scale(0.96);
+    }
+
+    #back-link {
+      text-decoration: none;
+      color: #fbbf24;
+      border-color: rgba(251, 191, 36, 0.6);
+    }
+
+    /* Canvas Stage */
+    #stage-wrap {
+      position: relative;
+      flex: 1 1 auto;
+      width: 100%;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    canvas#arena {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Portrait Health Bars inside canvas top */
+    #battle-bars {
+      position: absolute;
+      top: 8px;
+      left: 10px;
+      right: 10px;
+      z-index: 6;
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      gap: 8px;
+      align-items: center;
+      pointer-events: none;
+    }
+
+    .fighter-bar {
+      background: rgba(4, 10, 22, 0.78);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      border-radius: 8px;
+      padding: 4px 6px;
+    }
+
+    .fighter-bar.boss {
+      border-color: rgba(239, 68, 68, 0.55);
+      text-align: right;
+    }
+
+    .bar-label {
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      margin-bottom: 3px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .bar-track {
+      height: 8px;
+      width: 100%;
+      border-radius: 4px;
+      background: rgba(15, 23, 42, 0.9);
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      width: 100%;
+      transition: width 0.14s linear;
+    }
+
+    #hero-hp-fill { background: linear-gradient(90deg, #0ea5e9, #38bdf8); }
+    #boss-hp-fill { background: linear-gradient(90deg, #dc2626, #f97316); }
+
+    #stage-badge {
+      font-size: 10px;
+      font-weight: 900;
+      padding: 4px 7px;
+      border-radius: 6px;
+      border: 1px solid var(--gold);
+      background: rgba(15, 23, 42, 0.9);
+      color: var(--gold);
+      text-align: center;
+      line-height: 1.1;
+    }
+
+    /* Callout Banner */
+    #banner {
+      position: absolute;
+      top: 56px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 8;
+      padding: 6px 14px;
+      border-radius: 8px;
+      border: 1px solid rgba(245, 197, 66, 0.7);
+      background: rgba(6, 12, 26, 0.88);
+      color: var(--gold);
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+      text-align: center;
+      pointer-events: none;
+      max-width: 92%;
+    }
+
+    /* Bottom Control Dock (Portrait default) */
+    #controls {
+      position: relative;
+      z-index: 10;
+      padding: 8px 8px calc(10px + env(safe-area-inset-bottom));
+      background: linear-gradient(180deg, rgba(6, 12, 24, 0.94), rgba(3, 6, 14, 0.98));
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .ctrl-row {
+      display: grid;
+      gap: 6px;
+    }
+
+    .ctrl-row.actions {
+      grid-template-columns: repeat(4, 1fr);
+    }
+
+    .ctrl-row.move {
+      grid-template-columns: repeat(4, 1fr);
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid rgba(56, 189, 248, 0.55);
+      border-radius: 8px;
+      padding: 11px 6px;
+      background: linear-gradient(180deg, rgba(30, 58, 138, 0.85), rgba(15, 23, 42, 0.95));
+      color: #f8fafc;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.3px;
+      text-transform: uppercase;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .btn:active, .btn.active {
+      transform: translateY(1px) scale(0.97);
+      filter: brightness(1.22);
+    }
+
+    .btn-volt { border-color: #38bdf8; background: linear-gradient(180deg, #0369a1, #0f172a); }
+    .btn-orb { border-color: #c084fc; background: linear-gradient(180deg, #6b21a8, #0f172a); }
+    .btn-shield { border-color: #94a3b8; background: linear-gradient(180deg, #334155, #0f172a); }
+    .btn-luetta { border-color: var(--gold); background: linear-gradient(180deg, #b45309, #1c1917); color: #fef08a; }
+
+    /* Landscape Mode: Full-screen canvas + floating edge thumb pads */
+    @media (orientation: landscape) {
+      #controls {
+        position: absolute;
+        inset: auto 0 0 0;
+        background: transparent;
+        border-top: none;
+        flex-direction: row;
+        justify-content: space-between;
+        align-items: flex-end;
+        padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
+        pointer-events: none;
+      }
+
+      .ctrl-row {
+        pointer-events: auto;
+        opacity: 0.88;
+      }
+
+      .ctrl-row.move {
+        grid-template-columns: repeat(3, 68px);
+      }
+
+      .ctrl-row.actions {
+        grid-template-columns: repeat(4, 78px);
+      }
+
+      .btn {
+        padding: 10px 4px;
+        font-size: 10px;
+      }
+    }
+
+    /* Comic-Book Dossier Overlay */
+    #dossier {
+      position: absolute;
+      inset: 0;
+      z-index: 30;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background:
+        radial-gradient(circle, rgba(245, 197, 66, 0.14) 1px, transparent 1px),
+        rgba(3, 7, 18, 0.92);
+      background-size: 12px 12px, cover;
+    }
+
+    #dossier.open {
+      display: flex;
+    }
+
+    .comic-card {
+      width: min(560px, 100%);
+      background: #0b1220;
+      border: 4px solid #f8fafc;
+      box-shadow: 0 0 0 4px #000, 0 18px 40px rgba(0, 0, 0, 0.75);
+      border-radius: 6px;
+      padding: 16px;
+      position: relative;
+    }
+
+    .comic-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      border-bottom: 3px solid var(--gold);
+      padding-bottom: 8px;
+      margin-bottom: 12px;
+    }
+
+    .comic-title {
+      font-size: 18px;
+      font-weight: 900;
+      letter-spacing: 0.8px;
+      color: var(--gold);
+      text-transform: uppercase;
+    }
+
+    .stamp {
+      padding: 4px 8px;
+      border: 2px solid #ef4444;
+      color: #fca5a5;
+      font-size: 11px;
+      font-weight: 900;
+      transform: rotate(-4deg);
+      text-transform: uppercase;
+    }
+
+    .comic-panels {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .panel {
+      background: #111827;
+      border: 2px solid #38bdf8;
+      padding: 10px;
+      border-radius: 4px;
+      font-size: 12px;
+      line-height: 1.4;
+    }
+
+    .panel.luetta {
+      border-color: var(--gold);
+      background: rgba(120, 53, 15, 0.25);
+    }
+
+    .comic-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    @media (max-width: 480px) {
+      .comic-panels {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-shell">
+    <div id="top-hud">
+      <div class="hud-group">
+        <a id="back-link" class="pill" href="Games.html">&larr; DECK</a>
+        <button id="hero-toggle" class="pill pill-btn" type="button">HERO: MARCUS PRIME</button>
+        <button id="weather-toggle" class="pill pill-btn" type="button">SFX: ON</button>
+      </div>
+      <div class="hud-group">
+        <span class="pill" id="ore-pill">ORE: 0</span>
+        <span class="pill" id="score-pill">PTS: 0</span>
+      </div>
+    </div>
+
+    <div id="stage-wrap">
+      <canvas id="arena"></canvas>
+
+      <div id="battle-bars">
+        <div class="fighter-bar">
+          <div class="bar-label" id="hero-name-label">MARCUS PRIME</div>
+          <div class="bar-track"><div class="bar-fill" id="hero-hp-fill"></div></div>
+        </div>
+        <div id="stage-badge">STAGE 1/3<br>DETROIT</div>
+        <div class="fighter-bar boss">
+          <div class="bar-label" id="boss-name-label">CHRONO LOCK</div>
+          <div class="bar-track"><div class="bar-fill" id="boss-hp-fill"></div></div>
+        </div>
+      </div>
+
+      <div id="banner">ARRIVAL: DETROIT '313 GRID</div>
+
+      <div id="dossier">
+        <div class="comic-card">
+          <div class="comic-header">
+            <div class="comic-title" id="dossier-title">COMIC DOSSIER • REPORT</div>
+            <div class="stamp" id="dossier-stamp">NEUTRALIZED</div>
+          </div>
+          <div class="comic-panels">
+            <div class="panel">
+              <strong style="color:#38bdf8;">BATTLE REPORT</strong><br />
+              <div id="dossier-stats"></div>
+            </div>
+            <div class="panel luetta">
+              <strong style="color:#f5c542;">MOTHER LUETTA COMMS</strong><br />
+              <div id="dossier-luetta"></div>
+            </div>
+          </div>
+          <div class="comic-actions">
+            <a class="btn" style="text-decoration:none; display:inline-block;" href="Games.html">&larr; RETURN TO DECK</a>
+            <button id="next-stage-btn" class="btn btn-luetta" type="button">DEPLOY NEXT BOSS</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="controls">
+      <div class="ctrl-row move">
+        <button class="btn" id="btn-left" type="button">&larr; LEFT</button>
+        <button class="btn" id="btn-jump" type="button">&uarr; JUMP</button>
+        <button class="btn" id="btn-right" type="button">RIGHT &rarr;</button>
+        <button class="btn btn-shield" id="btn-shield" type="button">SHIELD</button>
+      </div>
+      <div class="ctrl-row actions">
+        <button class="btn btn-volt" id="btn-strike" type="button">VOLT</button>
+        <button class="btn btn-orb" id="btn-orb" type="button">ORB</button>
+        <button class="btn btn-luetta" id="btn-luetta" type="button">LUETTA</button>
+        <button class="btn" id="btn-replay" type="button">ARRIVAL</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const canvas = document.getElementById('arena');
+      const ctx = canvas.getContext('2d');
+
+      // DOM refs
+      const heroToggle = document.getElementById('hero-toggle');
+      const sfxToggle = document.getElementById('weather-toggle');
+      const heroNameLabel = document.getElementById('hero-name-label');
+      const bossNameLabel = document.getElementById('boss-name-label');
+      const heroHpFill = document.getElementById('hero-hp-fill');
+      const bossHpFill = document.getElementById('boss-hp-fill');
+      const stageBadge = document.getElementById('stage-badge');
+      const banner = document.getElementById('banner');
+      const orePill = document.getElementById('ore-pill');
+      const scorePill = document.getElementById('score-pill');
+      const dossier = document.getElementById('dossier');
+      const dossierStats = document.getElementById('dossier-stats');
+      const dossierLuetta = document.getElementById('dossier-luetta');
+      const nextStageBtn = document.getElementById('next-stage-btn');
+
+      // Optional Audio SFX (Web Audio procedural, zero external files)
+      let sfxEnabled = true;
+      let audioCtx = null;
+      function beep(freq, dur = 0.08, type = 'triangle', vol = 0.08) {
+        if (!sfxEnabled) return;
+        try {
+          if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = type;
+          osc.frequency.value = freq;
+          gain.gain.value = vol;
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start();
+          osc.stop(audioCtx.currentTime + dur);
+        } catch (_) {}
+      }
+
+      const HEROES = [
+        {
+          id: 'marcus',
+          name: 'MARCUS PRIME',
+          arena: 'DETROIT \'313',
+          color: '#38bdf8',
+          accent: '#f5c542',
+          vehicle: 'suv',
+          weather: 'rain'
+        },
+        {
+          id: 'wakan',
+          name: 'WAKAN',
+          arena: 'HARBOR PIER',
+          color: '#22d3ee',
+          accent: '#14b8a6',
+          vehicle: 'sub',
+          weather: 'mist'
+        },
+        {
+          id: 'amina',
+          name: 'AMINA ZAZZAU',
+          arena: 'LANDING ZONE',
+          color: '#c084fc',
+          accent: '#f97316',
+          vehicle: 'ship',
+          weather: 'embers'
+        }
+      ];
+
+      const BOSSES = [
+        {
+          id: 'chrono-lock',
+          name: 'CHRONO LOCK',
+          hp: 100,
+          color: '#ef4444',
+          brief: 'Watch his time-rift bolts. Use Shield to absorb the burst, then answer with Volt Lightning.'
+        },
+        {
+          id: 'magno-weaver',
+          name: 'MAGNO WEAVER',
+          hp: 120,
+          color: '#a855f7',
+          brief: 'Magnetic waves intensify on the pier. Keep moving and trigger Mother Luetta if your HP drops.'
+        },
+        {
+          id: 'apex-volt',
+          name: 'APEX VOLT',
+          hp: 140,
+          color: '#f59e0b',
+          brief: 'Final storm surge! Stay aggressive with Orbs and finish the breach cleanly.'
+        }
+      ];
+
+      // Parse URL params for future Command Deck radio callouts
+      const params = new URLSearchParams(window.location.search);
+      let heroIndex = Math.max(0, HEROES.findIndex(h => h.id === (params.get('hero') || '').toLowerCase()));
+      let bossIndex = Math.max(0, BOSSES.findIndex(b => b.id === (params.get('boss') || '').toLowerCase()));
+
+      let width = 800;
+      let height = 500;
+      let groundY = 400;
+
+      function resizeCanvas() {
+        const rect = canvas.parentElement.getBoundingClientRect();
+        width = Math.max(320, Math.floor(rect.width));
+        height = Math.max(240, Math.floor(rect.height));
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        groundY = Math.floor(height * 0.78);
+      }
+
+      window.addEventListener('resize', resizeCanvas);
+      window.addEventListener('orientationchange', () => setTimeout(resizeCanvas, 120));
+      resizeCanvas();
+
+      // Input state
+      const keys = { left: false, right: false, shield: false };
+
+      // Game State
+      let mode = 'arrival'; // arrival | walkup | fight | ko
+      let phaseTimer = 0;
+      let score = 0;
+      let ore = 0;
+      let hitstop = 0;
+      let flash = 0;
+      let shake = 0;
+      let luettaUsed = false;
+      let luettaGlow = 0;
+
+      const hero = {
+        x: 120, y: 0, vx: 0, vy: 0,
+        hp: 100, maxHp: 100, onGround: true, facing: 1, walkCycle: 0
+      };
+
+      const boss = {
+        x: 620, y: 0, vx: 0,
+        hp: 100, maxHp: 100, cooldown: 1.4
+      };
+
+      const vehicle = { x: -180, y: 0, alpha: 1 };
+      const projectiles = [];
+      const particles = [];
+
+      function spawnWeather() {
+        particles.length = 0;
+        for (let i = 0; i < 65; i++) {
+          particles.push({
+            x: Math.random() * width,
+            y: Math.random() * height,
+            speed: 180 + Math.random() * 240,
+            len: 8 + Math.random() * 14
+          });
+        }
+      }
+      spawnWeather();
+
+      function syncHUD() {
+        const h = HEROES[heroIndex];
+        const b = BOSSES[bossIndex];
+        heroToggle.textContent = `HERO: ${h.name}`;
+        heroNameLabel.textContent = h.name;
+        bossNameLabel.textContent = b.name;
+        stageBadge.innerHTML = `STAGE ${bossIndex + 1}/${BOSSES.length}<br>${h.arena}`;
+        heroHpFill.style.width = `${Math.max(0, (hero.hp / hero.maxHp) * 100)}%`;
+        bossHpFill.style.width = `${Math.max(0, (boss.hp / boss.maxHp) * 100)}%`;
+        orePill.textContent = `ORE: ${ore}`;
+        scorePill.textContent = `PTS: ${score}`;
+      }
+
+      function startStage() {
+        const h = HEROES[heroIndex];
+        const b = BOSSES[bossIndex];
+        mode = 'arrival';
+        phaseTimer = 0;
+        hitstop = 0;
+        flash = 0;
+        shake = 0;
+        luettaUsed = false;
+        luettaGlow = 0;
+        projectiles.length = 0;
+
+        hero.hp = hero.maxHp;
+        hero.x = width * 0.2;
+        hero.y = groundY;
+        hero.vy = 0;
+        hero.onGround = true;
+
+        boss.maxHp = b.hp;
+        boss.hp = b.hp;
+        boss.x = width * 0.8;
+        boss.y = groundY;
+        boss.cooldown = 1.6;
+
+        vehicle.x = h.vehicle === 'suv' ? -160 : width * 0.18;
+        vehicle.y = h.vehicle === 'ship' ? -120 : (h.vehicle === 'sub' ? groundY + 75 : groundY);
+
+        banner.textContent = `ARRIVAL: ${h.name} AT ${h.arena}`;
+        dossier.classList.remove('open');
+        syncHUD();
+      }
+
+      function fireHeroOrb() {
+        if (mode !== 'fight') return;
+        projectiles.push({
+          from: 'hero',
+          x: hero.x + 26 * hero.facing,
+          y: hero.y - 36,
+          vx: 420 * hero.facing,
+          r: 8,
+          dmg: 12,
+          color: HEROES[heroIndex].color
+        });
+        beep(520, 0.08, 'sine', 0.08);
+      }
+
+      function voltStrike() {
+        if (mode !== 'fight') return;
+        const dist = Math.abs(boss.x - hero.x);
+        flash = 0.22;
+        shake = 4;
+        beep(240, 0.11, 'sawtooth', 0.09);
+        if (dist < Math.max(115, width * 0.22)) {
+          boss.hp = Math.max(0, boss.hp - 16);
+          score += 250;
+          hitstop = 0.05;
+          checkKO();
+        }
+        syncHUD();
+      }
+
+      function triggerLuetta() {
+        if (luettaUsed || mode !== 'fight') return;
+        luettaUsed = true;
+        luettaGlow = 1.2;
+        hero.hp = Math.min(hero.maxHp, hero.hp + 45);
+        projectiles.length = 0;
+        flash = 0.45;
+        shake = 6;
+        banner.textContent = 'MOTHER LUETTA: GOLDEN COMEBACK (+45 HP)';
+        beep(660, 0.25, 'triangle', 0.11);
+        syncHUD();
+      }
+
+      function checkKO() {
+        if (boss.hp <= 0 && mode === 'fight') {
+          mode = 'ko';
+          ore += 120;
+          score += 1500;
+          flash = 0.6;
+          shake = 9;
+          banner.textContent = 'K.O. — THREAT NEUTRALIZED';
+          const nextBoss = BOSSES[(bossIndex + 1) % BOSSES.length];
+          dossierStats.innerHTML =
+            `Target: <strong>${BOSSES[bossIndex].name}</strong><br>` +
+            `Hero HP Left: <strong>${Math.round(hero.hp)}/${hero.maxHp}</strong><br>` +
+            `Larimar Ore Earned: <strong>+120</strong><br>` +
+            `Total Score: <strong>${score}</strong>`;
+          dossierLuetta.innerHTML =
+            `"Hold the line. <strong>${nextBoss.name}</strong> is moving in. ${nextBoss.brief}"`;
+          setTimeout(() => dossier.classList.add('open'), 650);
+          syncHUD();
+        } else if (hero.hp <= 0 && mode === 'fight') {
+          if (!luettaUsed) {
+            triggerLuetta();
+          } else {
+            mode = 'ko';
+            banner.textContent = 'BREACH OVERWHELMED — TAP ARRIVAL TO RETRY';
+          }
+        }
+      }
+
+      // Controls binding
+      function bindHold(id, keyName) {
+        const el = document.getElementById(id);
+        const on = (e) => { e.preventDefault(); keys[keyName] = true; el.classList.add('active'); };
+        const off = (e) => { e.preventDefault(); keys[keyName] = false; el.classList.remove('active'); };
+        el.addEventListener('pointerdown', on);
+        el.addEventListener('pointerup', off);
+        el.addEventListener('pointerleave', off);
+        el.addEventListener('pointercancel', off);
+      }
+      bindHold('btn-left', 'left');
+      bindHold('btn-right', 'right');
+      bindHold('btn-shield', 'shield');
+
+      document.getElementById('btn-jump').addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        if (hero.onGround && mode === 'fight') {
+          hero.vy = -440;
+          hero.onGround = false;
+          beep(320, 0.08, 'sine', 0.06);
+        }
+      });
+      document.getElementById('btn-strike').addEventListener('pointerdown', (e) => { e.preventDefault(); voltStrike(); });
+      document.getElementById('btn-orb').addEventListener('pointerdown', (e) => { e.preventDefault(); fireHeroOrb(); });
+      document.getElementById('btn-luetta').addEventListener('pointerdown', (e) => { e.preventDefault(); triggerLuetta(); });
+      document.getElementById('btn-replay').addEventListener('pointerdown', (e) => { e.preventDefault(); startStage(); });
+
+      heroToggle.addEventListener('click', () => {
+        heroIndex = (heroIndex + 1) % HEROES.length;
+        startStage();
+      });
+
+      sfxToggle.addEventListener('click', () => {
+        sfxEnabled = !sfxEnabled;
+        sfxToggle.textContent = `SFX: ${sfxEnabled ? 'ON' : 'OFF'}`;
+      });
+
+      nextStageBtn.addEventListener('click', () => {
+        bossIndex = (bossIndex + 1) % BOSSES.length;
+        startStage();
+      });
+
+      // Keyboard support for Chromebook / desktop
+      window.addEventListener('keydown', (e) => {
+        if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = true;
+        if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = true;
+        if (e.code === 'ShiftLeft' || e.code === 'KeyS') keys.shield = true;
+        if ((e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'Space') && hero.onGround && mode === 'fight') {
+          hero.vy = -440;
+          hero.onGround = false;
+        }
+        if (e.code === 'KeyJ') voltStrike();
+        if (e.code === 'KeyK') fireHeroOrb();
+        if (e.code === 'KeyL') triggerLuetta();
+      });
+      window.addEventListener('keyup', (e) => {
+        if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = false;
+        if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = false;
+        if (e.code === 'ShiftLeft' || e.code === 'KeyS') keys.shield = false;
+      });
+
+      // Draw Helpers
+      function drawBackdrop(h) {
+        const sky = ctx.createLinearGradient(0, 0, 0, height);
+        if (h.id === 'marcus') {
+          sky.addColorStop(0, '#04091a');
+          sky.addColorStop(0.7, '#10203d');
+          sky.addColorStop(1, '#1e293b');
+        } else if (h.id === 'wakan') {
+          sky.addColorStop(0, '#02131d');
+          sky.addColorStop(0.7, '#063245');
+          sky.addColorStop(1, '#082f49');
+        } else {
+          sky.addColorStop(0, '#130720');
+          sky.addColorStop(0.65, '#3b154d');
+          sky.addColorStop(1, '#1e1b2e');
+        }
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 0, width, height);
+
+        // Distant skyline silhouettes
+        ctx.fillStyle = 'rgba(2, 6, 18, 0.72)';
+        const bw = Math.max(36, width / 14);
+        for (let i = 0; i < 16; i++) {
+          const bh = 80 + ((i * 37) % 130);
+          ctx.fillRect(i * bw - 10, groundY - bh, bw + 4, bh);
+        }
+
+        // Ground / Asphalt / Pier
+        ctx.fillStyle = h.id === 'wakan' ? '#0c2736' : '#0f172a';
+        ctx.fillRect(0, groundY, width, height - groundY);
+        ctx.fillStyle = h.accent;
+        ctx.globalAlpha = 0.35;
+        ctx.fillRect(0, groundY, width, 3);
+        ctx.globalAlpha = 1;
+
+        // Wet dashed street lines
+        ctx.fillStyle = 'rgba(248, 250, 252, 0.28)';
+        for (let x = 20; x < width; x += 68) {
+          ctx.fillRect(x, groundY + 26, 36, 4);
+        }
+      }
+
+      function drawVehicle(h) {
+        ctx.save();
+        if (h.vehicle === 'suv') {
+          // Marcus 313 Helix SUV
+          ctx.fillStyle = '#0f172a';
+          ctx.strokeStyle = h.color;
+          ctx.lineWidth = 2;
+          ctx.fillRect(vehicle.x - 58, vehicle.y - 38, 116, 30);
+          ctx.strokeRect(vehicle.x - 58, vehicle.y - 38, 116, 30);
+          ctx.fillStyle = '#1e293b';
+          ctx.fillRect(vehicle.x - 32, vehicle.y - 54, 62, 18);
+          // Headlight beam
+          ctx.fillStyle = 'rgba(245, 197, 66, 0.2)';
+          ctx.beginPath();
+          ctx.moveTo(vehicle.x + 58, vehicle.y - 24);
+          ctx.lineTo(vehicle.x + 210, vehicle.y - 55);
+          ctx.lineTo(vehicle.x + 210, vehicle.y + 8);
+          ctx.closePath();
+          ctx.fill();
+        } else if (h.vehicle === 'sub') {
+          // Wakan Sub surfacing
+          ctx.fillStyle = '#0e7490';
+          ctx.strokeStyle = '#67e8f9';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.ellipse(vehicle.x, vehicle.y - 10, 68, 22, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillRect(vehicle.x - 16, vehicle.y - 44, 32, 24);
+        } else {
+          // Amina Zazzau Starfleet ship
+          ctx.fillStyle = '#3b0764';
+          ctx.strokeStyle = '#f97316';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(vehicle.x, vehicle.y - 54);
+          ctx.lineTo(vehicle.x + 62, vehicle.y - 8);
+          ctx.lineTo(vehicle.x - 62, vehicle.y - 8);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      function drawFighter(x, y, color, label, isHero, walking) {
+        const bob = walking ? Math.sin(hero.walkCycle * 10) * 4 : 0;
+        ctx.save();
+        // Shadow
+        ctx.fillStyle = 'rgba(0,0,0,0.45)';
+        ctx.beginPath();
+        ctx.ellipse(x, groundY + 2, 22, 6, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Body
+        ctx.fillStyle = color;
+        ctx.fillRect(x - 15, y - 54 + bob, 30, 38);
+        // Head
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath();
+        ctx.arc(x, y - 66 + bob, 11, 0, Math.PI * 2);
+        ctx.fill();
+        // Legs
+        ctx.fillStyle = '#0f172a';
+        const stride = walking ? Math.sin(hero.walkCycle * 10) * 8 : 0;
+        ctx.fillRect(x - 12 + stride, y - 16, 9, 16);
+        ctx.fillRect(x + 3 - stride, y - 16, 9, 16);
+
+        // Shield bubble
+        if (isHero && keys.shield) {
+          ctx.strokeStyle = '#38bdf8';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(x, y - 38, 42, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      function drawWeather(h) {
+        ctx.save();
+        if (h.weather === 'rain') {
+          ctx.strokeStyle = 'rgba(148, 197, 255, 0.32)';
+          ctx.lineWidth = 1.5;
+          particles.forEach(p => {
+            ctx.beginPath();
+            ctx.moveTo(p.x, p.y);
+            ctx.lineTo(p.x - 4, p.y + p.len);
+            ctx.stroke();
+          });
+        } else if (h.weather === 'mist') {
+          ctx.fillStyle = 'rgba(103, 232, 249, 0.2)';
+          particles.forEach(p => {
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, 2.5, 0, Math.PI * 2);
+            ctx.fill();
+          });
+        } else {
+          ctx.fillStyle = 'rgba(249, 115, 22, 0.55)';
+          particles.forEach(p => {
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, 2.2, 0, Math.PI * 2);
+            ctx.fill();
+          });
+        }
+        ctx.restore();
+      }
+
+      let lastTime = performance.now();
+      function loop(now) {
+        const rawDt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+
+        const dt = hitstop > 0 ? 0 : rawDt;
+        if (hitstop > 0) hitstop -= rawDt;
+        if (flash > 0) flash = Math.max(0, flash - rawDt * 1.4);
+        if (shake > 0) shake = Math.max(0, shake - rawDt * 18);
+        if (luettaGlow > 0) luettaGlow = Math.max(0, luettaGlow - rawDt * 0.9);
+
+        const h = HEROES[heroIndex];
+        const b = BOSSES[bossIndex];
+
+        // Weather update
+        particles.forEach(p => {
+          p.y += p.speed * rawDt * (h.weather === 'embers' ? -0.45 : 1);
+          p.x += (h.weather === 'rain' ? -45 : 22) * rawDt;
+          if (p.y > height) { p.y = -12; p.x = Math.random() * width; }
+          if (p.y < -16) { p.y = height + 8; p.x = Math.random() * width; }
+          if (p.x < 0) p.x = width;
+          if (p.x > width) p.x = 0;
+        });
+
+        // State machine
+        phaseTimer += dt;
+        if (mode === 'arrival') {
+          if (h.vehicle === 'suv') {
+            vehicle.x = Math.min(width * 0.2, vehicle.x + 260 * dt);
+            if (vehicle.x >= width * 0.2) {
+              mode = 'walkup';
+              phaseTimer = 0;
+              hero.x = vehicle.x + 30;
+              banner.textContent = 'WALK-UP: APPROACHING TARGET';
+            }
+          } else if (h.vehicle === 'sub') {
+            vehicle.y = Math.max(groundY, vehicle.y - 55 * dt);
+            if (vehicle.y <= groundY) {
+              mode = 'walkup';
+              phaseTimer = 0;
+              hero.x = vehicle.x + 30;
+              banner.textContent = 'WAKAN SURFACED: WALKING ON PIER';
+            }
+          } else {
+            vehicle.y = Math.min(groundY, vehicle.y + 195 * dt);
+            if (vehicle.y >= groundY) {
+              mode = 'walkup';
+              phaseTimer = 0;
+              hero.x = vehicle.x + 28;
+              shake = 6;
+              banner.textContent = 'TOUCHDOWN: AMINA ADVANCING';
+            }
+          }
+        } else if (mode === 'walkup') {
+          hero.walkCycle += dt;
+          hero.x += 90 * dt;
+          if (hero.x >= width * 0.34 || phaseTimer > 1.4) {
+            mode = 'fight';
+            banner.textContent = `FIGHT: ${h.name} VS ${b.name}`;
+          }
+        } else if (mode === 'fight') {
+          const speed = 220;
+          let moving = false;
+          if (keys.left) { hero.x -= speed * dt; hero.facing = -1; moving = true; }
+          if (keys.right) { hero.x += speed * dt; hero.facing = 1; moving = true; }
+          if (moving) hero.walkCycle += dt;
+          hero.x = Math.max(28, Math.min(width - 28, hero.x));
+
+          // Gravity
+          hero.vy += 1100 * dt;
+          hero.y += hero.vy * dt;
+          if (hero.y >= groundY) {
+            hero.y = groundY;
+            hero.vy = 0;
+            hero.onGround = true;
+          }
+
+          // Boss AI
+          const targetX = hero.x + 150;
+          if (boss.x > targetX + 12) boss.x -= 65 * dt;
+          if (boss.x < targetX - 12) boss.x += 65 * dt;
+          boss.x = Math.max(80, Math.min(width - 40, boss.x));
+
+          boss.cooldown -= dt;
+          if (boss.cooldown <= 0) {
+            boss.cooldown = 1.65;
+            projectiles.push({
+              from: 'boss',
+              x: boss.x - 24,
+              y: boss.y - 38,
+              vx: -290,
+              r: 8,
+              dmg: 14,
+              color: b.color
+            });
+          }
+
+          // Projectiles
+          for (let i = projectiles.length - 1; i >= 0; i--) {
+            const pr = projectiles[i];
+            pr.x += pr.vx * dt;
+            if (pr.x < -20 || pr.x > width + 20) {
+              projectiles.splice(i, 1);
+              continue;
+            }
+            if (pr.from === 'hero' && Math.abs(pr.x - boss.x) < 26 && Math.abs(pr.y - (boss.y - 38)) < 38) {
+              boss.hp = Math.max(0, boss.hp - pr.dmg);
+              score += 180;
+              projectiles.splice(i, 1);
+              hitstop = 0.03;
+              checkKO();
+              syncHUD();
+            } else if (pr.from === 'boss' && Math.abs(pr.x - hero.x) < 24 && Math.abs(pr.y - (hero.y - 36)) < 38) {
+              const dmg = keys.shield ? Math.floor(pr.dmg * 0.25) : pr.dmg;
+              hero.hp = Math.max(0, hero.hp - dmg);
+              projectiles.splice(i, 1);
+              shake = keys.shield ? 2 : 5;
+              checkKO();
+              syncHUD();
+            }
+          }
+        }
+
+        // Render
+        ctx.save();
+        if (shake > 0) {
+          ctx.translate((Math.random() - 0.5) * shake * 2, (Math.random() - 0.5) * shake * 2);
+        }
+
+        drawBackdrop(h);
+        drawVehicle(h);
+        if (mode !== 'arrival') {
+          drawFighter(hero.x, hero.y, h.color, h.name, true, mode === 'walkup' || keys.left || keys.right);
+        }
+        drawFighter(boss.x, boss.y, b.color, b.name, false, false);
+
+        // Projectiles
+        projectiles.forEach(pr => {
+          ctx.fillStyle = pr.color;
+          ctx.beginPath();
+          ctx.arc(pr.x, pr.y, pr.r, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        drawWeather(h);
+
+        if (luettaGlow > 0) {
+          ctx.fillStyle = `rgba(245, 197, 66, ${Math.min(0.45, luettaGlow * 0.35)})`;
+          ctx.fillRect(0, 0, width, height);
+        }
+        if (flash > 0) {
+          ctx.fillStyle = `rgba(255, 255, 255, ${flash})`;
+          ctx.fillRect(0, 0, width, height);
+        }
+        ctx.restore();
+
+        requestAnimationFrame(loop);
+      }
+
+      startStage();
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
