@@ -1,19 +1,22 @@
 /**
- * rfl-vanguard-campaigns-2.js (v1.3 - Modular Hub, Standalone Wakan/Fleet Mount & Matrix Guard)
+ * rfl-vanguard-campaigns-2.js (v1.3.1 - Modular Hub, Safe Standalone Wakan/Fleet Mount & Matrix Guard)
  * Keeps MARROW MATRIX routed to vanguard/index.html while mounting standalone Wakan Trench
- * and Space Fleet builds inside the active chapter/game panel without resetting the Matrix button.
+ * and Space Fleet builds with load/error fallbacks and non-blocking click guards.
  */
 (function initRFLVanguardCampaigns2() {
   "use strict";
 
-  if (window.RFLCampaigns2Loaded && window.RFLCampaigns2Version === "1.3") return;
+  if (window.RFLCampaigns2Loaded && window.RFLCampaigns2Version === "1.3.1") return;
   window.RFLCampaigns2Loaded = true;
-  window.RFLCampaigns2Version = "1.3";
+  window.RFLCampaigns2Version = "1.3.1";
 
   const STANDALONE_WAKAN_FILE = "wakan-trench.html";
   const STANDALONE_FLEET_FILE = "spacefleet.html?autolaunch=1";
   const FRAME_CONTAINER_ID = "rfl-standalone-sector-frame-wrap";
   const FRAME_ELEMENT_ID = "rfl-standalone-sector-iframe";
+  const FRAME_STATUS_ID = "rfl-standalone-sector-status";
+
+  let lastSectorTriggerAt = 0;
 
   function getRootPrefix() {
     if (window.RFLBridge && typeof window.RFLBridge.getRootPrefix === "function") {
@@ -39,8 +42,11 @@
       if (typeof ev.stopImmediatePropagation === "function") ev.stopImmediatePropagation();
     }
     const target = resolveVanguardHubUrl();
-    if (window.RFLBridge && typeof window.RFLBridge.navigateHubRoute === "function") {
-      window.RFLBridge.navigateHubRoute(target);
+    if (window.RFLBridge && typeof window.RFLBridge.navigate === "function") {
+      window.RFLBridge.navigate("hub");
+      if (window.location.pathname.toLowerCase().indexOf("/vanguard/") === -1) {
+        window.location.href = target;
+      }
     } else {
       window.location.href = target;
     }
@@ -144,12 +150,12 @@
 
   function findChapterViewportTarget(sector) {
     const canvasIds = sector === "fleet"
-      ? ["spaceCanvas", "fleetCanvas", "runnerCanvas", "subCanvas"]
-      : ["subCanvas", "runnerCanvas", "spaceCanvas", "fleetCanvas"];
+      ? ["spaceCanvas", "fleetCanvas", "subCanvas", "runnerCanvas"]
+      : ["subCanvas", "spaceCanvas", "fleetCanvas", "runnerCanvas"];
 
     for (let i = 0; i < canvasIds.length; i++) {
       const c = document.getElementById(canvasIds[i]);
-      if (c && c.parentElement) {
+      if (c && c.parentElement && c.offsetParent !== null) {
         return c.parentElement;
       }
     }
@@ -164,7 +170,7 @@
         (sector === "fleet" && (txt.indexOf("ORBITAL RELAY STATION SOS") !== -1 || txt.indexOf("VANGUARD FLEET") !== -1))
       ) {
         const card = el.closest("section, article, .panel, .card, .chapter-panel") || el.parentElement;
-        if (card) return card;
+        if (card && card.offsetParent !== null) return card;
       }
     }
 
@@ -179,11 +185,9 @@
   }
 
   function mountStandaloneSectorInPanel(sector, ev) {
-    if (ev) {
-      if (typeof ev.preventDefault === "function") ev.preventDefault();
-      if (typeof ev.stopPropagation === "function") ev.stopPropagation();
-      if (typeof ev.stopImmediatePropagation === "function") ev.stopImmediatePropagation();
-    }
+    const now = Date.now();
+    if (now - lastSectorTriggerAt < 250) return false;
+    lastSectorTriggerAt = now;
 
     const pathLower = ((window.location && window.location.pathname) || "").toLowerCase();
     if (sector === "wakan" && (pathLower.indexOf("wakan-trench") !== -1 || pathLower.indexOf("wakansub") !== -1)) {
@@ -195,9 +199,15 @@
 
     const host = findChapterViewportTarget(sector);
     const targetUrl = resolveStandaloneSectorUrl(sector);
-    if (!host) {
+    if (!host || !host.parentElement) {
+      if (ev && typeof ev.preventDefault === "function") ev.preventDefault();
       window.location.href = targetUrl;
       return false;
+    }
+
+    if (ev) {
+      if (typeof ev.preventDefault === "function") ev.preventDefault();
+      if (typeof ev.stopPropagation === "function") ev.stopPropagation();
     }
 
     let wrap = document.getElementById(FRAME_CONTAINER_ID);
@@ -239,18 +249,37 @@
       bar.appendChild(title);
       bar.appendChild(actions);
 
+      const status = document.createElement("div");
+      status.id = FRAME_STATUS_ID;
+      status.style.cssText =
+        "padding:6px 10px;background:#111827;color:#cbd5e1;font:700 10px/1.3 system-ui,-apple-system,sans-serif;border-bottom:1px solid #1e293b";
+      status.textContent = "Loading standalone build...";
+
       iframe = document.createElement("iframe");
       iframe.id = FRAME_ELEMENT_ID;
       iframe.style.cssText = "display:block;width:100%;height:430px;border:0;background:#020617";
       iframe.setAttribute("allowfullscreen", "true");
 
+      iframe.addEventListener("load", function () {
+        const st = document.getElementById(FRAME_STATUS_ID);
+        if (st) st.textContent = "Standalone build mounted. Use FULL VIEW if the page needs more room.";
+      });
+      iframe.addEventListener("error", function () {
+        const st = document.getElementById(FRAME_STATUS_ID);
+        if (st) {
+          st.innerHTML = 'Standalone file could not load inline. <a href="' + targetUrl + '" style="color:#fbbf24;text-decoration:underline">Open directly</a>';
+        }
+      });
+
       wrap.appendChild(bar);
+      wrap.appendChild(status);
       wrap.appendChild(iframe);
       host.parentElement.insertBefore(wrap, host);
     }
 
     const titleEl = document.getElementById("rfl-standalone-sector-title");
     const fullLink = document.getElementById("rfl-standalone-open-full");
+    const statusEl = document.getElementById(FRAME_STATUS_ID);
     if (titleEl) {
       titleEl.textContent = sector === "fleet"
         ? "🚀 STANDALONE SPACE FLEET BUILD"
@@ -259,7 +288,10 @@
     if (fullLink) {
       fullLink.href = targetUrl;
     }
-    if (iframe && iframe.dataset.loadedSector !== sector) {
+    if (statusEl) {
+      statusEl.textContent = "Loading " + targetUrl + "...";
+    }
+    if (iframe) {
       iframe.dataset.loadedSector = sector;
       iframe.src = targetUrl;
     }
@@ -368,7 +400,7 @@
     }
   });
 
-  // Capture-phase listener for Matrix routing and standalone Wakan / Fleet panel mounts
+  // Capture-phase listener for Matrix routing; bubble-safe mount for Wakan / Fleet
   document.addEventListener(
     "click",
     function (ev) {
@@ -378,7 +410,9 @@
       }
       const sector = detectSectorTrigger(ev.target);
       if (sector === "wakan" || sector === "fleet") {
-        mountStandaloneSectorInPanel(sector, ev);
+        setTimeout(function () {
+          mountStandaloneSectorInPanel(sector, ev);
+        }, 0);
       }
     },
     true
@@ -411,7 +445,7 @@
   }
 
   const publicApi = {
-    version: "1.3",
+    version: "1.3.1",
     goToVanguardUnifiedHub: goToVanguardUnifiedHub,
     mountStandaloneSectorInPanel: mountStandaloneSectorInPanel,
     removeStandaloneSectorMount: removeStandaloneSectorMount,
