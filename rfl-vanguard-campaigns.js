@@ -1,6 +1,6 @@
 /**
  * rfl-vanguard-campaigns.js (v3.47 - Locked MARROW MATRIX -> Vanguard Unified Hub (vanguard/index.html),
- * Space Fleet -> Command Deck Apex Brawler Preserved, & Auto-Loader for rfl-vanguard-campaigns-2.js)
+ * Space Fleet -> Command Deck Apex Brawler Preserved, & Standalone Wakan/Fleet Routing Fix)
  */
 (function () {
   'use strict';
@@ -145,6 +145,15 @@
     } catch (_) {}
   }
 
+  function handoffWalletAndSave() {
+    try {
+      const wallet = localStorage.getItem('rhodes_legacy_wallet');
+      const save = localStorage.getItem('rfl_legacy_save_v1');
+      if (wallet) sessionStorage.setItem('rfl_wallet_handoff', wallet);
+      if (save) sessionStorage.setItem('rfl_save_handoff', save);
+    } catch (_) {}
+  }
+
   const savedProg = loadSavedProgress();
 
   const state = {
@@ -191,44 +200,17 @@
     currentCarX: null,
     currentCarY: null,
     enemyCar: {
-      x: null,
-      y: null,
-      vx: 0,
-      vy: 0,
-      laneIdx: 2,
-      targetLaneIdx: 2,
-      aiMode: 'stalk',
-      modeUntil: 0,
-      hp: 85,
-      maxHp: 85,
-      respawnAt: 0,
-      lastShotAt: 0
+      x: null, y: null, vx: 0, vy: 0, laneIdx: 2, targetLaneIdx: 2,
+      aiMode: 'stalk', modeUntil: 0, hp: 85, maxHp: 85, respawnAt: 0, lastShotAt: 0
     },
     enemyTruck: {
-      x: null,
-      y: null,
-      vx: 0,
-      vy: 0,
-      laneIdx: 0,
-      nextLaneShiftAt: 0,
-      hp: 120,
-      maxHp: 120,
-      respawnAt: 0,
-      lastShotAt: 0
+      x: null, y: null, vx: 0, vy: 0, laneIdx: 0, nextLaneShiftAt: 0,
+      hp: 120, maxHp: 120, respawnAt: 0, lastShotAt: 0
     },
     enemyTank: { x: null, y: null, hp: 220, maxHp: 220, active: false, defeated: false, lastShotAt: 0 },
     ironclad: {
-      x: null,
-      y: null,
-      vx: 0,
-      hp: 280,
-      maxHp: 280,
-      active: false,
-      defeated: false,
-      announced: false,
-      stridePhase: 0,
-      nextAttackAt: 0,
-      lastShotAt: 0
+      x: null, y: null, vx: 0, hp: 280, maxHp: 280, active: false, defeated: false,
+      announced: false, stridePhase: 0, nextAttackAt: 0, lastShotAt: 0
     },
     lastPlayerShotAt: 0,
     playerShots: [],
@@ -272,22 +254,10 @@
     activeWakanBossIdx: 0,
     wakanChaptersCleared: 0,
     drillRigs: [],
-    bossHp: 140,
-    bossMaxHp: 140,
-    bossShield: 24,
-    bossMaxShield: 24,
-    bossPower: 100,
-    wakanBossHp: 280,
-    wakanBossMaxHp: 280,
-    lastDrainAt: 0,
-    lastEnemyFireAt: 0,
-    lastWakanFireAt: 0,
-    enemyProjectiles: [],
-    droids: [],
-    beams: [],
-    popups: [],
-    sparks: [],
-    sprites: {},
+    bossHp: 140, bossMaxHp: 140, bossShield: 24, bossMaxShield: 24, bossPower: 100,
+    wakanBossHp: 280, wakanBossMaxHp: 280,
+    lastDrainAt: 0, lastEnemyFireAt: 0, lastWakanFireAt: 0,
+    enemyProjectiles: [], droids: [], beams: [], popups: [], sparks: [], sprites: {},
     domHooksAttached: false
   };
 
@@ -412,9 +382,7 @@
       runner.style.height = 'auto';
       runner.style.maxHeight = '320px';
     }
-    if (sec === 'fleet') {
-      dismissFleetIntroModalIfPresent();
-    }
+    if (sec === 'fleet') dismissFleetIntroModalIfPresent();
   }
 
   function hideWakanOverlaysOnGlobe() {
@@ -452,12 +420,9 @@
     } catch (_) {}
     hideWakanOverlaysOnGlobe();
     saveProgress(state.campaignPoints, state.cycleUnlocked, state.craftUpgrades);
+    handoffWalletAndSave();
     if (isCommandDeckPage()) return true;
-    if (window.RFLBridge && typeof window.RFLBridge.navigateHubRoute === 'function') {
-      window.RFLBridge.navigateHubRoute(COMMAND_DECK_URL);
-    } else {
-      window.location.href = getRootPrefixSafe() + COMMAND_DECK_URL;
-    }
+    window.location.assign(getRootPrefixSafe() + COMMAND_DECK_URL);
     return true;
   }
 
@@ -470,12 +435,12 @@
       if (typeof ev.stopImmediatePropagation === 'function') ev.stopImmediatePropagation();
     }
     saveProgress(state.campaignPoints, state.cycleUnlocked, state.craftUpgrades);
+    handoffWalletAndSave();
 
     if (!autoStartBrawler) {
       state.activeSector = 'vanguard';
       state.userSelectedSector = false;
-      const targetUrl = resolveUnifiedCombatUrl('');
-      window.location.href = targetUrl;
+      window.location.assign(resolveUnifiedCombatUrl(''));
       return false;
     }
 
@@ -510,7 +475,7 @@
       }
     }
 
-    window.location.href = resolveUnifiedCombatUrl('brawler');
+    window.location.assign(resolveUnifiedCombatUrl('brawler'));
     return false;
   }
 
@@ -519,60 +484,60 @@
       dismissFleetIntroModalIfPresent();
       return false;
     }
-    const inlineCanvas = isCommandDeckPage() ? (document.getElementById('spaceCanvas') || document.getElementById('fleetCanvas')) : null;
-    if (inlineCanvas && inlineCanvas.offsetParent !== null) {
-      state.globeFirstBoot = false;
-      state.userSelectedSector = true;
-      state.activeSector = 'fleet';
-      state.fleetPhase = 'boss';
-      dismissFleetIntroModalIfPresent();
-      return false;
+    if (window.__RFL_FORCE_INLINE_CHAPTERS__ === true) {
+      const inlineCanvas = isCommandDeckPage() ? (document.getElementById('spaceCanvas') || document.getElementById('fleetCanvas')) : null;
+      if (inlineCanvas && inlineCanvas.offsetParent !== null) {
+        state.globeFirstBoot = false;
+        state.userSelectedSector = true;
+        state.activeSector = 'fleet';
+        state.fleetPhase = 'boss';
+        dismissFleetIntroModalIfPresent();
+        return false;
+      }
     }
     if (ev) {
       if (typeof ev.preventDefault === 'function') ev.preventDefault();
+      if (typeof ev.stopPropagation === 'function') ev.stopPropagation();
       if (typeof ev.stopImmediatePropagation === 'function') ev.stopImmediatePropagation();
     }
     state.globeFirstBoot = false;
     state.userSelectedSector = true;
     state.activeSector = 'fleet';
     saveProgress(state.campaignPoints, state.cycleUnlocked, state.craftUpgrades);
-    if (window.RFLBridge && typeof window.RFLBridge.navigateHubRoute === 'function') {
-      window.RFLBridge.navigateHubRoute(STANDALONE_SPACEFLEET_URL + '?autolaunch=1');
-    } else {
-      window.location.href = resolveSpacefleetUrl();
-    }
-    return true;
+    handoffWalletAndSave();
+    window.location.assign(resolveSpacefleetUrl());
+    return false;
   }
 
   function launchStandaloneWakansub(ev) {
     if (isStandaloneWakansubPage()) return false;
-    const inlineSub = isCommandDeckPage() ? document.getElementById('subCanvas') : null;
-    if (inlineSub && inlineSub.offsetParent !== null) {
-      state.globeFirstBoot = false;
-      state.userSelectedSector = true;
-      state.activeSector = 'wakan';
-      state.wakanPhase = 'rigs';
-      state.wakanWorldPanX = 0;
-      state.wakanFlares = 3;
-      state.wakanSonarEnergy = 100;
-      state.wakanHullIntegrity = 100;
-      initDrillRigs(inlineSub.width || 360, inlineSub.height || 260);
-      return false;
+    if (window.__RFL_FORCE_INLINE_CHAPTERS__ === true) {
+      const inlineSub = isCommandDeckPage() ? document.getElementById('subCanvas') : null;
+      if (inlineSub && inlineSub.offsetParent !== null) {
+        state.globeFirstBoot = false;
+        state.userSelectedSector = true;
+        state.activeSector = 'wakan';
+        state.wakanPhase = 'rigs';
+        state.wakanWorldPanX = 0;
+        state.wakanFlares = 3;
+        state.wakanSonarEnergy = 100;
+        state.wakanHullIntegrity = 100;
+        if (typeof initDrillRigs === 'function') initDrillRigs(inlineSub.width || 360, inlineSub.height || 260);
+        return false;
+      }
     }
     if (ev) {
       if (typeof ev.preventDefault === 'function') ev.preventDefault();
+      if (typeof ev.stopPropagation === 'function') ev.stopPropagation();
       if (typeof ev.stopImmediatePropagation === 'function') ev.stopImmediatePropagation();
     }
     state.globeFirstBoot = false;
     state.userSelectedSector = true;
     state.activeSector = 'wakan';
     saveProgress(state.campaignPoints, state.cycleUnlocked, state.craftUpgrades);
-    if (window.RFLBridge && typeof window.RFLBridge.navigateHubRoute === 'function') {
-      window.RFLBridge.navigateHubRoute(STANDALONE_WAKANSUB_URL);
-    } else {
-      window.location.href = resolveWakansubUrl();
-    }
-    return true;
+    handoffWalletAndSave();
+    window.location.assign(resolveWakansubUrl());
+    return false;
   }
 
   function isSpaceFleetTriggerText(rawText) {
@@ -612,16 +577,6 @@
     );
   }
 
-  function isCommandDeckTriggerText(rawText) {
-    const t = (rawText || '').toLowerCase().trim();
-    return (
-      t.indexOf('← deck') !== -1 ||
-      t.indexOf('← hub') !== -1 ||
-      t.indexOf('command deck') !== -1 ||
-      t.indexOf('3d command deck') !== -1
-    );
-  }
-
   function rewireMatrixButtonElement(btn) {
     if (!btn || btn.dataset.rflMatrixRewired === '1') return;
     const directLabel = [
@@ -637,19 +592,10 @@
     if (!isMarrowMatrixTriggerText(directLabel)) return;
 
     btn.dataset.rflMatrixRewired = '1';
-    if (btn.hasAttribute('onclick')) {
-      btn.removeAttribute('onclick');
-    }
-    btn.onclick = function (ev) {
-      return openMarrowMatrixOrBrawler(ev, false);
-    };
-    // Capture-phase listener directly on the button to beat any legacy Games.html listener
-    btn.addEventListener('click', function (ev) {
-      return openMarrowMatrixOrBrawler(ev, false);
-    }, true);
-    if (btn.tagName === 'A') {
-      btn.setAttribute('href', resolveUnifiedCombatUrl(''));
-    }
+    if (btn.hasAttribute('onclick')) btn.removeAttribute('onclick');
+    btn.onclick = function (ev) { return openMarrowMatrixOrBrawler(ev, false); };
+    btn.addEventListener('click', function (ev) { return openMarrowMatrixOrBrawler(ev, false); }, true);
+    if (btn.tagName === 'A') btn.setAttribute('href', resolveUnifiedCombatUrl(''));
     if (btn.hasAttribute('data-sector')) btn.setAttribute('data-sector', 'vanguard-hub');
     if (btn.hasAttribute('data-portal')) btn.setAttribute('data-portal', 'vanguard-hub');
   }
@@ -657,13 +603,9 @@
   function scanAndRewireMatrixButtons(root) {
     if (typeof document === 'undefined') return;
     const scope = root && root.querySelectorAll ? root : document;
-    if (root && root.nodeType === 1) {
-      rewireMatrixButtonElement(root);
-    }
+    if (root && root.nodeType === 1) rewireMatrixButtonElement(root);
     const nodes = scope.querySelectorAll('button, a, [role="button"], [data-sector], [data-mode], [data-portal], [data-campaign]');
-    for (let i = 0; i < nodes.length; i++) {
-      rewireMatrixButtonElement(nodes[i]);
-    }
+    for (let i = 0; i < nodes.length; i++) rewireMatrixButtonElement(nodes[i]);
   }
 
   function wrapHostPortalSwitchers() {
@@ -676,6 +618,12 @@
           if (t === 'matrix' || t === 'marrow-matrix' || t === 'marrow_matrix') {
             return openMarrowMatrixOrBrawler(null, false);
           }
+          if (t === 'wakan' || t === 'wakan-sub' || t === 'wakan-trench') {
+            return launchStandaloneWakansub(null);
+          }
+          if (t === 'fleet' || t === 'spacefleet' || t === 'starfleet') {
+            return launchStandaloneSpacefleet(null);
+          }
           return orig.apply(this, arguments);
         };
         wrapped._rflWrappedMatrix = true;
@@ -684,4 +632,60 @@
     });
   }
 
-  // ... (rest of your script remains unchanged)
+  function findTriggerButton(target) {
+    if (!target || target.nodeType !== 1 || !target.closest) return null;
+    return target.closest('button, a, [role="button"], [data-sector], [data-mode], [data-portal], [data-campaign]');
+  }
+
+  document.addEventListener('click', function (ev) {
+    const btn = findTriggerButton(ev.target);
+    if (!btn) return;
+    const label = [
+      btn.id || '',
+      btn.getAttribute('data-sector') || '',
+      btn.getAttribute('data-mode') || '',
+      btn.getAttribute('data-portal') || '',
+      btn.innerText || '',
+      btn.textContent || ''
+    ].join(' ');
+
+    if (isMarrowMatrixTriggerText(label)) {
+      openMarrowMatrixOrBrawler(ev, false);
+      return;
+    }
+    if (isWakanSubTriggerText(label) && !isStandaloneWakansubPage()) {
+      launchStandaloneWakansub(ev);
+      return;
+    }
+    if (isSpaceFleetTriggerText(label) && !isStandaloneSpacefleetPage()) {
+      launchStandaloneSpacefleet(ev);
+    }
+  }, true);
+
+  function bootCampaignsV347() {
+    wrapHostPortalSwitchers();
+    scanAndRewireMatrixButtons(document);
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', bootCampaignsV347);
+  } else {
+    bootCampaignsV347();
+  }
+
+  window.RFLCampaigns = Object.assign({}, window.RFLCampaigns || {}, {
+    version: '3.47',
+    state: state,
+    openCommandDeck: openCommandDeck,
+    openMarrowMatrixOrBrawler: openMarrowMatrixOrBrawler,
+    launchStandaloneSpacefleet: launchStandaloneSpacefleet,
+    launchStandaloneWakansub: launchStandaloneWakansub,
+    setSector: function (sector) {
+      if (sector === 'matrix') return openMarrowMatrixOrBrawler(null, false);
+      if (sector === 'wakan') return launchStandaloneWakansub(null);
+      if (sector === 'fleet') return launchStandaloneSpacefleet(null);
+      state.activeSector = sector;
+      return sector;
+    }
+  });
+})();
