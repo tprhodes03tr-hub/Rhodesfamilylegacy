@@ -276,11 +276,21 @@
 
   const SLICK_BANTER_LINES = COUSIN_JOKE_EXCHANGES.reduce(function (acc, pair) { return acc.concat(pair); }, []);
   let cousinBanterStep = 0;
+  let routeNavLockUntil = 0;
 
   function getRootPrefix() {
     const pathLower = window.location.pathname.toLowerCase();
     const inSubfolder = pathLower.indexOf("/vanguard/") !== -1 || pathLower.endsWith("/vanguard");
     return inSubfolder ? "../" : "./";
+  }
+
+  function handoffSessionStorage() {
+    try {
+      const w = localStorage.getItem(LEGACY_WALLET_KEY);
+      const s = localStorage.getItem(SHARED_WALLET_KEY);
+      if (w) sessionStorage.setItem("rfl_wallet_handoff", w);
+      if (s) sessionStorage.setItem("rfl_save_handoff", s);
+    } catch (_) {}
   }
 
   function isBrawlerPageContext() {
@@ -1239,10 +1249,25 @@
     if (window._rflShieldControlBound) return;
     window._rflShieldControlBound = true;
     document.addEventListener("click", function (ev) {
-      const target = ev.target && ev.target.closest ? ev.target.closest("button,[role='button'],.btn") : ev.target;
+      const target = ev.target && ev.target.closest ? ev.target.closest("button,a,[role='button'],.btn") : ev.target;
       if (!target) return;
       if (target.closest("#rfl-bridge-modal, #rfl-sector-squad-bar")) return;
-      const label = ((target.textContent || "") + " " + (target.id || "")).toLowerCase();
+      const label = ((target.textContent || "") + " " + (target.id || "") + " " + (target.getAttribute("data-sector") || "")).toLowerCase();
+
+      if (label.indexOf("2. wakan") !== -1 || label.indexOf("wakan sub") !== -1) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        ev.stopImmediatePropagation();
+        navigateHubRoute("wakan");
+        return;
+      }
+      if (label.indexOf("3. fleet") !== -1 || label.indexOf("space fleet") !== -1) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        ev.stopImmediatePropagation();
+        navigateHubRoute("fleet");
+        return;
+      }
 
       if (label.indexOf("assist") !== -1 || label.indexOf("radio check") !== -1 || label.indexOf("zokito") !== -1) {
         if (window.RFLCampaigns && typeof window.RFLCampaigns.triggerAidAndAssist === "function") {
@@ -1391,17 +1416,39 @@
 
   function navigateHubRoute(routeKey) {
     syncBridgeWallet(0, 0, 0);
+    handoffSessionStorage();
     const prefix = getRootPrefix();
+    const raw = String(routeKey || "hub").trim();
     const routeMap = {
       hub: { url: prefix + "index.html", view: "marrow_matrix" },
       resonance: { url: prefix + "vanguard.html", view: "resonance_hub" },
-      command_deck: { url: prefix + "Games.html?from=combat_portal", view: "command_deck" }
+      command_deck: { url: prefix + "Games.html?from=combat_portal", view: "command_deck" },
+      wakan: { url: prefix + "wakan-trench.html?autolaunch=1", view: "wakan_trench" },
+      fleet: { url: prefix + "spacefleet.html?autolaunch=1", view: "space_fleet" }
     };
-    const cfg = routeMap[routeKey] || routeMap.hub;
-    if (window.parent && window.parent !== window) {
-      try { window.parent.postMessage({ source: "rfl-bridge", type: "NAVIGATE_HUB", route: routeKey, view: cfg.view, url: cfg.url }, "*"); return; } catch (e) {}
+
+    let targetUrl = "";
+    let targetView = raw;
+    if (routeMap[raw]) {
+      targetUrl = routeMap[raw].url;
+      targetView = routeMap[raw].view;
+    } else if (raw.indexOf(".html") !== -1) {
+      targetUrl = raw.indexOf("./") === 0 || raw.indexOf("../") === 0 || raw.indexOf("http") === 0 ? raw : prefix + raw;
+    } else {
+      targetUrl = routeMap.hub.url;
+      targetView = routeMap.hub.view;
     }
-    window.location.href = cfg.url;
+
+    const now = Date.now();
+    if (now < routeNavLockUntil) return;
+    routeNavLockUntil = now + 900;
+
+    if (window.parent && window.parent !== window) {
+      try {
+        window.parent.postMessage({ source: "rfl-bridge", type: "NAVIGATE_HUB", route: raw, view: targetView, url: targetUrl }, "*");
+      } catch (e) {}
+    }
+    window.location.assign(targetUrl);
   }
 
   function createSpriteCanvas(w, h, drawFn) {
@@ -2075,6 +2122,7 @@
     linkModules: linkUnifiedModules,
     getRootPrefix: getRootPrefix,
     navigate: navigateHubRoute,
+    navigateHubRoute: navigateHubRoute,
     syncWallet: syncBridgeWallet,
     getUpgrades: loadUpgrades,
     getTier: function (sector) { const up = loadUpgrades(); return sector === "detroit" ? up.detroitTier : sector === "wakan" ? up.wakanTier : sector === "fleet" ? up.fleetTier : 1; },
