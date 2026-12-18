@@ -1,5 +1,5 @@
 /**
- * rfl-vanguard-campaigns-2.js (v1.9 - Matrix-Safe Router + 3-Stage Brawler Finale)
+ * rfl-vanguard-campaigns-2.js (v1.9.1 - Matrix-Safe Router + 3-Stage Brawler Finale)
  * Keeps rfl-vanguard-campaigns.js, Games.html, and rfl-bridge.js untouched.
  *   1. MARROW MATRIX -> vanguard/index.html (preserved)
  *   2. 2. WAKAN SUB  -> wakan-trench.html?autolaunch=1
@@ -9,8 +9,8 @@
 (function () {
   "use strict";
 
-  if (window.RFLCampaigns2Version === "1.9") return;
-  window.RFLCampaigns2Version = "1.9";
+  if (window.RFLCampaigns2Version === "1.9.1") return;
+  window.RFLCampaigns2Version = "1.9.1";
 
   var navLockUntil = 0;
   var FINALE_KEY = "rfl_gauntlet_finale_v1";
@@ -282,8 +282,8 @@
     if (!key) return;
     if (el.hasAttribute("onclick")) el.removeAttribute("onclick");
     if (el.tagName === "A") el.setAttribute("href", routeForKey(key));
-    if (!el.dataset.rflCampaigns2V19) {
-      el.dataset.rflCampaigns2V19 = key;
+    if (!el.dataset.rflCampaigns2V191) {
+      el.dataset.rflCampaigns2V191 = key;
       el.addEventListener(
         "click",
         function (ev) {
@@ -297,7 +297,7 @@
   // Guard host switchPortal so 'matrix' stays locked and 'wakan'/'fleet' use standalone builds
   ["switchPortal", "openPortal", "selectHubTab"].forEach(function (fnName) {
     var orig = window[fnName];
-    if (typeof orig === "function" && !orig._rflV19) {
+    if (typeof orig === "function" && !orig._rflV191) {
       var wrapped = function (target) {
         var t = String(target || "").toLowerCase().trim();
         if (t === "matrix" || t === "marrow-matrix" || t === "mirror-matrix") {
@@ -314,19 +314,19 @@
         }
         return orig.apply(this, arguments);
       };
-      wrapped._rflV19 = true;
+      wrapped._rflV191 = true;
       window[fnName] = wrapped;
     }
   });
 
   // Also neutralize RFLCampaigns fallback to space when autoStartBrawler is false
-  if (window.RFLCampaigns && !window.RFLCampaigns._rflV19) {
+  if (window.RFLCampaigns && !window.RFLCampaigns._rflV191) {
     var origOpen = window.RFLCampaigns.openMarrowMatrixOrBrawler;
     window.RFLCampaigns.openMarrowMatrixOrBrawler = function (ev, autoStartBrawler) {
       if (!autoStartBrawler) return navigateExact("matrix", ev);
       return typeof origOpen === "function" ? origOpen.call(this, ev, true) : true;
     };
-    window.RFLCampaigns._rflV19 = true;
+    window.RFLCampaigns._rflV191 = true;
   }
 
   document.addEventListener(
@@ -355,7 +355,9 @@
   function checkQueryFinaleResume() {
     try {
       var params = new URLSearchParams(window.location.search || "");
-      if (params.get("gauntlet") === "brawler") {
+      var gaun = (params.get("gauntlet") || "").toLowerCase().trim();
+      var sec = (params.get("sector") || "").toLowerCase().trim();
+      if (gaun === "brawler" || sec === "brawler" || sec === "apex") {
         startBrawlerFinale(1);
       }
     } catch (_) {}
@@ -384,7 +386,7 @@
   }
 
   window.RFLCampaigns2 = Object.assign({}, window.RFLCampaigns2 || {}, {
-    version: "1.9",
+    version: "1.9.1",
     goMatrix: function (ev) { return navigateExact("matrix", ev); },
     goWakan: function (ev) { return navigateExact("wakan", ev); },
     goFleet: function (ev) { return navigateExact("fleet", ev); },
