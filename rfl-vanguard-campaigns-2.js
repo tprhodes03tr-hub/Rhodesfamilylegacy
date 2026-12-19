@@ -451,4 +451,32 @@
     returnToGlobeCommandDeck: returnToGlobeCommandDeck,
     getFinaleState: readFinaleState
   });
+
+  // Standalone Apex Brawler v2 override (does not touch Matrix, Wakan, or Fleet)
+  document.addEventListener(
+    "click",
+    function (ev) {
+      var el = ev.target && ev.target.closest ? ev.target.closest("button, a, [role='button']") : null;
+      if (!el) return;
+      var txt = (el.innerText || el.textContent || "").toLowerCase().replace(/\s+/g, " ").trim();
+      var id = (el.id || "").toLowerCase();
+      if (
+        id === "btn-brawler" ||
+        /4\.\s*apex\s*brawler|apex\s*brawler|2d\s*brawler/.test(txt)
+      ) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        ev.stopImmediatePropagation();
+        handoffStorage();
+        writeFinaleState({
+          active: true,
+          stage: 1,
+          totalStages: FINALE_TOTAL_STAGES,
+          startedAt: Date.now()
+        });
+        window.location.assign(brawlerRouteForStage(1));
+      }
+    },
+    true
+  );
 })();
