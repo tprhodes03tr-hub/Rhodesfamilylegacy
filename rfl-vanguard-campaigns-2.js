@@ -1,5 +1,5 @@
 /**
- * rfl-vanguard-campaigns-2.js (v1.9.4 - Fixed Matrix + Built-In 3-Ship Fleet + Standalone Apex Brawler v2)
+ * rfl-vanguard-campaigns-2.js (v1.9.5 - Fixed Matrix + Built-In 3-Ship Fleet + Standalone Apex Brawler v2)
  *   1. MARROW MATRIX   -> ./vanguard/index.html (locked)
  *   2. 2. WAKAN SUB    -> ./wakan-trench.html?autolaunch=1 (preserved)
  *   3. 3. FLEET        -> Built-in Games.html 3-ship Orbital Relay SOS Defense (NO spacefleet.html redirect)
@@ -8,8 +8,8 @@
 (function () {
   "use strict";
 
-  if (window.RFLCampaigns2Version === "1.9.4") return;
-  window.RFLCampaigns2Version = "1.9.4";
+  if (window.RFLCampaigns2Version === "1.9.5") return;
+  window.RFLCampaigns2Version = "1.9.5";
 
   var navLockUntil = 0;
   var FINALE_KEY = "rfl_gauntlet_finale_v1";
@@ -56,7 +56,7 @@
 
   function isAlreadyOnRoute(key) {
     var p = currentPath();
-    if (key === "matrix") return p.indexOf("/vanguard/") !== -1;
+    if (key === "matrix") return /\/vanguard\/(?:index\.html)?$/.test(p);
     if (key === "wakan") return p.indexOf("wakan-trench.html") !== -1;
     if (key === "brawler") return p.indexOf("apex-brawler-v2.html") !== -1;
     return false;
@@ -93,27 +93,42 @@
     }
 
     window.location.assign(url);
-    return false;
+    return true;
+  }
+
+  function findCandidateElement(target) {
+    if (!target || target.nodeType !== 1 || !target.closest) return null;
+    return target.closest(
+      "button, a, [role='button'], [data-sector], [data-mode], [data-portal], [data-campaign]"
+    );
+  }
+
+  function isExplicitMatrixButton(el) {
+    if (!el) return false;
+    var id = (el.id || "").toLowerCase().trim();
+    var sector = (el.getAttribute("data-sector") || "").toLowerCase().trim();
+    var txt = (el.innerText || el.textContent || "").toLowerCase().replace(/\s+/g, " ").trim();
+    return (
+      id === "btn-matrix" ||
+      id === "marrowmatrixbtn" ||
+      sector === "matrix" ||
+      /\b(marrow|mirror|merrow)\s*matrix\b/.test(txt)
+    );
   }
 
   function detectButtonRoute(target) {
-    if (!target || target.nodeType !== 1 || !target.closest) return null;
-    var el = target.closest(
-      "button, a, [role='button'], [data-sector], [data-mode], [data-portal], [data-campaign]"
-    );
+    var el = findCandidateElement(target);
     if (!el) return null;
 
     var id = (el.id || "").toLowerCase().trim();
     var sector = (el.getAttribute("data-sector") || "").toLowerCase().trim();
     var txt = (el.innerText || el.textContent || "").toLowerCase().replace(/\s+/g, " ").trim();
 
-    // 1. MARROW / MIRROR MATRIX -> always vanguard/index.html
-    if (
-      id === "btn-matrix" ||
-      id === "marrowmatrixbtn" ||
-      sector === "matrix" ||
-      /marrow\s*matrix|mirror\s*matrix|merrow\s*matrix|unified\s*combat|resonance\s*hub/.test(txt)
-    ) {
+    // 1. MARROW / MIRROR MATRIX -> defer if already wired by host/v1 campaigns unless unguarded
+    if (isExplicitMatrixButton(el)) {
+      if (el.getAttribute("data-matrix-wired") === "1" || el.getAttribute("data-rfl-matrix-locked") === "1") {
+        return null;
+      }
       return "matrix";
     }
 
@@ -142,24 +157,60 @@
 
   function scrubMatrixAndBrawler(root) {
     var scope = root && root.querySelectorAll ? root : document;
-    var nodes = scope.querySelectorAll("button, a, [role='button']");
+    var nodes = scope.querySelectorAll("button, a, [role='button'], [data-sector]");
+    var matrixUrl = getPrefix() + "vanguard/index.html";
+    var brawlerUrl = brawlerRouteForStage(1);
+
     for (var i = 0; i < nodes.length; i++) {
-      var key = detectButtonRoute(nodes[i]);
-      if (key === "matrix") {
-        nodes[i].removeAttribute("onclick");
-        if (nodes[i].tagName === "A") nodes[i].setAttribute("href", getPrefix() + "vanguard/index.html");
-      } else if (key === "brawler") {
-        nodes[i].removeAttribute("onclick");
-        if (nodes[i].tagName === "A") nodes[i].setAttribute("href", brawlerRouteForStage(1));
+      var node = nodes[i];
+      if (isExplicitMatrixButton(node)) {
+        if (node.tagName === "A") node.setAttribute("href", matrixUrl);
+        if (node.getAttribute("onclick") && node.getAttribute("data-matrix-wired") !== "1") {
+          node.removeAttribute("onclick");
+        }
+      } else {
+        var key = detectButtonRoute(node);
+        if (key === "brawler") {
+          node.removeAttribute("onclick");
+          if (node.tagName === "A") node.setAttribute("href", brawlerUrl);
+        }
       }
     }
+  }
+
+  function installObserver() {
+    if (typeof MutationObserver === "undefined" || !document.documentElement) return;
+    var timer = null;
+    var observer = new MutationObserver(function (mutations) {
+      for (var i = 0; i < mutations.length; i++) {
+        if (mutations[i].addedNodes && mutations[i].addedNodes.length > 0) {
+          clearTimeout(timer);
+          timer = setTimeout(function () {
+            scrubMatrixAndBrawler(document);
+          }, 80);
+          break;
+        }
+      }
+    });
+    observer.observe(document.documentElement, { childList: true, subtree: true });
   }
 
   document.addEventListener(
     "click",
     function (ev) {
-      var key = detectButtonRoute(ev.target);
+      var el = findCandidateElement(ev.target);
+      var key = detectButtonRoute(el);
       if (!key) return;
+
+      // If rfl-vanguard-campaigns.js has an explicit Matrix rewire helper, let it handle Matrix first
+      if (key === "matrix" && window.RFLCampaigns && typeof window.RFLCampaigns.rewireMatrixButtonElement === "function") {
+        try {
+          window.RFLCampaigns.rewireMatrixButtonElement(el);
+          el.setAttribute("data-matrix-wired", "1");
+          return;
+        } catch (_) {}
+      }
+
       navigateExact(key, ev);
     },
     true
@@ -181,15 +232,20 @@
   );
 
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", function () { scrubMatrixAndBrawler(document); });
+    document.addEventListener("DOMContentLoaded", function () {
+      scrubMatrixAndBrawler(document);
+      installObserver();
+    });
   } else {
     scrubMatrixAndBrawler(document);
+    installObserver();
   }
 
   window.RFLCampaigns2 = {
-    version: "1.9.4",
+    version: "1.9.5",
     goMatrix: function (ev) { return navigateExact("matrix", ev); },
     goWakan: function (ev) { return navigateExact("wakan", ev); },
-    goBrawler: function (ev) { return navigateExact("brawler", ev); }
+    goBrawler: function (ev) { return navigateExact("brawler", ev); },
+    rescanMatrix: function () { scrubMatrixAndBrawler(document); }
   };
 })();
