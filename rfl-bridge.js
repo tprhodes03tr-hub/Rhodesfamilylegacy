@@ -1,7 +1,7 @@
 (function initRFLBridge() {
   "use strict";
 
-  const BRIDGE_VERSION = "3.57.7";
+  const BRIDGE_VERSION = "3.57.8";
   const SHARED_WALLET_KEY = "rfl_legacy_save_v1";
   const LEGACY_WALLET_KEY = "rhodes_legacy_wallet";
   const BRIDGE_UPGRADES_KEY = "rfl_bridge_upgrades_v1";
@@ -9,7 +9,8 @@
   const BRAWLER_DEPLOY_COST_ORE = 500;
   const SPRITE_SCALE_BOOST = 1.3;
   const TWEAKS_CACHE_TAG = "4.9.33";
-  const CAMPAIGNS_CACHE_TAG = "2.91";
+  const CAMPAIGNS_CACHE_TAG = "3.47";
+  const CAMPAIGNS_2_CACHE_TAG = "1.9.3";
   const DETROIT_313_CACHE_TAG = "1.0.3";
   const REPO_PAGES_BASE = "https://tprhodes03tr-hub.github.io/Rhodesfamilylegacy/";
 
@@ -1254,19 +1255,22 @@
       if (target.closest("#rfl-bridge-modal, #rfl-sector-squad-bar")) return;
       const label = ((target.textContent || "") + " " + (target.id || "") + " " + (target.getAttribute("data-sector") || "")).toLowerCase();
 
-      if (label.indexOf("2. wakan") !== -1 || label.indexOf("wakan sub") !== -1) {
-        ev.preventDefault();
-        ev.stopPropagation();
-        ev.stopImmediatePropagation();
-        navigateHubRoute("wakan");
-        return;
-      }
-      if (label.indexOf("3. fleet") !== -1 || label.indexOf("space fleet") !== -1) {
-        ev.preventDefault();
-        ev.stopPropagation();
-        ev.stopImmediatePropagation();
-        navigateHubRoute("fleet");
-        return;
+      // Let Campaign 2 own Wakan/Fleet/Brawler handoffs when loaded; never hijack Matrix here
+      if (!window.RFLCampaigns2) {
+        if (label.indexOf("2. wakan") !== -1 || label.indexOf("wakan sub") !== -1) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          ev.stopImmediatePropagation();
+          navigateHubRoute("wakan");
+          return;
+        }
+        if (label.indexOf("3. fleet") !== -1 || label.indexOf("space fleet") !== -1) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          ev.stopImmediatePropagation();
+          navigateHubRoute("fleet");
+          return;
+        }
       }
 
       if (label.indexOf("assist") !== -1 || label.indexOf("radio check") !== -1 || label.indexOf("zokito") !== -1) {
@@ -1348,26 +1352,26 @@
   function saveUpgrades(upgrades) {
     try {
       localStorage.setItem(BRIDGE_UPGRADES_KEY, JSON.stringify(upgrades));
-      const state = loadSaveState();
-      state.upgrades = upgrades;
-      localStorage.setItem(SHARED_WALLET_KEY, JSON.stringify(state));
+      const saveObj = loadSaveState();
+      saveObj.upgrades = upgrades;
+      localStorage.setItem(SHARED_WALLET_KEY, JSON.stringify(saveObj));
       try { window.dispatchEvent(new CustomEvent("rfl:forgeUpdated", { detail: { upgrades: upgrades } })); } catch (evtErr) {}
     } catch (e) {}
   }
 
   function syncBridgeWallet(deltaHubPts, deltaOre, deltaLegacyPts) {
     try {
-      const state = loadSaveState();
+      const saveObj = loadSaveState();
       const wallet = loadWalletState();
-      let legacyScore = typeof state.points === "number" ? state.points : typeof wallet.legacyScore === "number" ? wallet.legacyScore : 0;
-      let hubPoints = typeof state.hubPoints === "number" ? state.hubPoints : typeof wallet.hubPoints === "number" ? wallet.hubPoints : 0;
-      let larimarOre = typeof state.larimarOre === "number" ? state.larimarOre : typeof wallet.larimarOre === "number" ? wallet.larimarOre : 0;
+      let legacyScore = typeof saveObj.points === "number" ? saveObj.points : typeof wallet.legacyScore === "number" ? wallet.legacyScore : 0;
+      let hubPoints = typeof saveObj.hubPoints === "number" ? saveObj.hubPoints : typeof wallet.hubPoints === "number" ? wallet.hubPoints : 0;
+      let larimarOre = typeof saveObj.larimarOre === "number" ? saveObj.larimarOre : typeof wallet.larimarOre === "number" ? wallet.larimarOre : 0;
       if (typeof deltaLegacyPts === "number" && deltaLegacyPts !== 0) legacyScore = Math.max(0, legacyScore + deltaLegacyPts);
       if (typeof deltaHubPts === "number" && deltaHubPts !== 0) hubPoints = Math.max(0, hubPoints + deltaHubPts);
       if (typeof deltaOre === "number" && deltaOre !== 0) larimarOre = Math.max(0, larimarOre + deltaOre);
-      state.points = legacyScore; state.hubPoints = hubPoints; state.larimarOre = larimarOre; state.upgrades = loadUpgrades(); state.updatedAt = Date.now();
-      wallet.legacyScore = legacyScore; wallet.hubPoints = hubPoints; wallet.larimarOre = larimarOre; wallet.upgrades = state.upgrades; wallet.updatedAt = Date.now();
-      localStorage.setItem(SHARED_WALLET_KEY, JSON.stringify(state));
+      saveObj.points = legacyScore; saveObj.hubPoints = hubPoints; saveObj.larimarOre = larimarOre; saveObj.upgrades = loadUpgrades(); saveObj.updatedAt = Date.now();
+      wallet.legacyScore = legacyScore; wallet.hubPoints = hubPoints; wallet.larimarOre = larimarOre; wallet.upgrades = saveObj.upgrades; wallet.updatedAt = Date.now();
+      localStorage.setItem(SHARED_WALLET_KEY, JSON.stringify(saveObj));
       localStorage.setItem(LEGACY_WALLET_KEY, JSON.stringify(wallet));
       refreshPlainPointsHud(legacyScore, hubPoints, larimarOre);
       return { legacyScore: legacyScore, hubPoints: hubPoints, larimarOre: larimarOre };
@@ -1445,7 +1449,10 @@
 
     if (window.parent && window.parent !== window) {
       try {
-        window.parent.postMessage({ source: "rfl-bridge", type: "NAVIGATE_HUB", route: raw, view: targetView, url: targetUrl }, "*");
+        window.parent.postMessage(
+          { source: "rfl-bridge", type: "NAVIGATE_HUB", route: raw, view: targetView, url: targetUrl },
+          window.location.origin || "*"
+        );
       } catch (e) {}
     }
     window.location.assign(targetUrl);
@@ -2036,6 +2043,9 @@
       }
       installCampaignLayerHook();
     }
+    if (window.RFLCampaigns2) {
+      window.RFLBridge.campaigns2 = window.RFLCampaigns2;
+    }
   }
 
   function loadExtensionScripts() {
@@ -2064,6 +2074,18 @@
         if (v.src.indexOf("../") !== -1) v.src = "./rfl-vanguard-campaigns.js?v=" + CAMPAIGNS_CACHE_TAG;
       };
       parent.appendChild(v);
+    }
+
+    if (!window.RFLCampaigns2Version && !document.getElementById("rfl-vanguard-campaigns-2-script") && !document.querySelector('script[src*="rfl-vanguard-campaigns-2.js"]')) {
+      const v2 = document.createElement("script");
+      v2.id = "rfl-vanguard-campaigns-2-script";
+      v2.src = getRootPrefix() + "rfl-vanguard-campaigns-2.js?v=" + CAMPAIGNS_2_CACHE_TAG;
+      v2.defer = true;
+      v2.onload = linkUnifiedModules;
+      v2.onerror = function () {
+        if (v2.src.indexOf("../") !== -1) v2.src = "./rfl-vanguard-campaigns-2.js?v=" + CAMPAIGNS_2_CACHE_TAG;
+      };
+      parent.appendChild(v2);
     }
 
     if (!document.getElementById("rfl-detroit-313-script")) {
@@ -2118,6 +2140,7 @@
     version: BRIDGE_VERSION,
     tweaks: window.RFLGameTweaks || null,
     campaigns: window.RFLCampaigns || null,
+    campaigns2: window.RFLCampaigns2 || null,
     detroit313: window.RFLDetroit313 || null,
     linkModules: linkUnifiedModules,
     getRootPrefix: getRootPrefix,
