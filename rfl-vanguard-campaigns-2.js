@@ -1,15 +1,16 @@
 /**
- * rfl-vanguard-campaigns-2.js (v1.9.5 - Fixed Matrix + Built-In 3-Ship Fleet + Standalone Apex Brawler v2)
- *   1. MARROW MATRIX   -> ./vanguard/index.html (locked)
- *   2. 2. WAKAN SUB    -> ./wakan-trench.html?autolaunch=1 (preserved)
- *   3. 3. FLEET        -> Built-in Games.html 3-ship Orbital Relay SOS Defense (NO spacefleet.html redirect)
- *   4. 4. APEX BRAWLER -> ./apex-brawler-v2.html (new standalone big-screen brawler)
+ * rfl-vanguard-campaigns-2.js (v1.9.2 - Matrix-Safe Router + Standalone Apex Brawler v2)
+ * Keeps rfl-vanguard-campaigns.js, Games.html, and rfl-bridge.js untouched.
+ *   1. MARROW MATRIX -> vanguard/index.html (preserved)
+ *   2. 2. WAKAN SUB  -> wakan-trench.html?autolaunch=1
+ *   3. 3. FLEET      -> spacefleet.html?autolaunch=1
+ *   4. Gauntlet Finale: Fleet complete -> apex-brawler-v2.html (3 stages) -> 3D Globe Command Deck
  */
 (function () {
   "use strict";
 
-  if (window.RFLCampaigns2Version === "1.9.5") return;
-  window.RFLCampaigns2Version = "1.9.5";
+  if (window.RFLCampaigns2Version === "1.9.2") return;
+  window.RFLCampaigns2Version = "1.9.2";
 
   var navLockUntil = 0;
   var FINALE_KEY = "rfl_gauntlet_finale_v1";
@@ -38,6 +39,24 @@
     } catch (_) {}
   }
 
+  function readFinaleState() {
+    try {
+      var raw = sessionStorage.getItem(FINALE_KEY);
+      if (!raw) return null;
+      var parsed = JSON.parse(raw);
+      return parsed && parsed.active ? parsed : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function writeFinaleState(val) {
+    try {
+      if (!val) sessionStorage.removeItem(FINALE_KEY);
+      else sessionStorage.setItem(FINALE_KEY, JSON.stringify(val));
+    } catch (_) {}
+  }
+
   function brawlerRouteForStage(stageNum) {
     var stage = Math.max(1, Math.min(FINALE_TOTAL_STAGES, Number(stageNum || 1)));
     var m = FINALE_MATCHUPS[stage - 1] || FINALE_MATCHUPS[0];
@@ -54,20 +73,38 @@
     );
   }
 
+  function routeForKey(key) {
+    var prefix = getPrefix();
+    if (key === "matrix") return prefix + "vanguard/index.html";
+    if (key === "wakan") return prefix + "wakan-trench.html?autolaunch=1";
+    if (key === "fleet") return prefix + "spacefleet.html?autolaunch=1";
+    if (key === "brawler") return brawlerRouteForStage(1);
+    return null;
+  }
+
   function isAlreadyOnRoute(key) {
     var p = currentPath();
-    if (key === "matrix") return /\/vanguard\/(?:index\.html)?$/.test(p);
+    if (key === "matrix") return p.indexOf("/vanguard/") !== -1;
     if (key === "wakan") return p.indexOf("wakan-trench.html") !== -1;
+    if (key === "fleet") return p.indexOf("spacefleet.html") !== -1;
     if (key === "brawler") return p.indexOf("apex-brawler-v2.html") !== -1;
     return false;
   }
 
+  function stopEmbeddedCampaignLoops(key) {
+    try {
+      if (key !== "wakan" && window.RFLWakanSub && typeof window.RFLWakanSub.stop === "function") {
+        window.RFLWakanSub.stop();
+      }
+      if (key !== "fleet" && window.RFLSpaceFleet && typeof window.RFLSpaceFleet.stop === "function") {
+        window.RFLSpaceFleet.stop();
+      }
+    } catch (_) {}
+  }
+
   function navigateExact(key, ev) {
-    var url = null;
-    if (key === "matrix") url = getPrefix() + "vanguard/index.html";
-    else if (key === "wakan") url = getPrefix() + "wakan-trench.html?autolaunch=1";
-    else if (key === "brawler") url = brawlerRouteForStage(1);
-    else return false; // Never redirect "fleet" away from Games.html's built-in 3-ship portal
+    var url = key === "brawler" ? brawlerRouteForStage(1) : routeForKey(key);
+    if (!url) return false;
 
     if (ev) {
       if (typeof ev.preventDefault === "function") ev.preventDefault();
@@ -82,170 +119,336 @@
     navLockUntil = now + 900;
 
     handoffStorage();
+    stopEmbeddedCampaignLoops(key);
 
     if (key === "brawler") {
+      writeFinaleState({
+        active: true,
+        stage: 1,
+        totalStages: FINALE_TOTAL_STAGES,
+        startedAt: Date.now()
+      });
+      window.location.assign(url);
+      return false;
+    }
+
+    try {
+      if (window.RFLBridge && typeof window.RFLBridge.navigateHubRoute === "function") {
+        var bare =
+          key === "matrix"
+            ? "vanguard/index.html"
+            : key === "wakan"
+              ? "wakan-trench.html?autolaunch=1"
+              : "spacefleet.html?autolaunch=1";
+        window.RFLBridge.navigateHubRoute(bare);
+        return false;
+      }
+    } catch (_) {}
+
+    if (key === "matrix") {
       try {
-        sessionStorage.setItem(
-          FINALE_KEY,
-          JSON.stringify({ active: true, stage: 1, totalStages: FINALE_TOTAL_STAGES, startedAt: Date.now() })
-        );
+        window.location.replace(url);
+        return false;
+      } catch (_) {}
+    }
+    window.location.assign(url);
+    return false;
+  }
+
+  function clickButtonByLabels(labels) {
+    if (typeof document === "undefined") return false;
+    var nodes = Array.from(document.querySelectorAll("button, a, [role='button']"));
+    for (var i = 0; i < nodes.length; i++) {
+      var txt = (nodes[i].innerText || nodes[i].textContent || "").toUpperCase().replace(/\s+/g, " ").trim();
+      for (var j = 0; j < labels.length; j++) {
+        if (txt.indexOf(labels[j]) !== -1) {
+          nodes[i].click();
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  function startBrawlerFinale(stageNum) {
+    var stage = Math.max(1, Math.min(FINALE_TOTAL_STAGES, Number(stageNum || 1)));
+    writeFinaleState({
+      active: true,
+      stage: stage,
+      totalStages: FINALE_TOTAL_STAGES,
+      startedAt: Date.now()
+    });
+    stopEmbeddedCampaignLoops("brawler");
+    handoffStorage();
+
+    if (!isAlreadyOnRoute("brawler")) {
+      var now = Date.now();
+      if (now < navLockUntil) return true;
+      navLockUntil = now + 900;
+      window.location.assign(brawlerRouteForStage(stage));
+      return true;
+    }
+
+    var portalBrawler = document.getElementById("portal-brawler");
+    var brawlerCanvas = document.getElementById("brawlerCanvas");
+    if (portalBrawler || (brawlerCanvas && brawlerCanvas.offsetParent !== null)) {
+      var globe = document.getElementById("portal-globe3d");
+      if (globe) globe.classList.add("hidden");
+      if (portalBrawler) {
+        portalBrawler.classList.remove("hidden");
+        portalBrawler.style.display = "";
+      }
+      if (typeof window.switchPortal === "function") {
+        try { window.switchPortal("brawler"); } catch (_) {}
+      }
+      return true;
+    }
+
+    if (clickButtonByLabels(["4. APEX BRAWLER", "APEX BRAWLER"])) return true;
+    return false;
+  }
+
+  function returnToGlobeCommandDeck() {
+    writeFinaleState(null);
+    stopEmbeddedCampaignLoops("deck");
+
+    if (window.RFLCampaigns && typeof window.RFLCampaigns.openCommandDeck === "function") {
+      try {
+        window.RFLCampaigns.openCommandDeck(null);
+        return true;
       } catch (_) {}
     }
 
-    window.location.assign(url);
-    return true;
+    if (clickButtonByLabels(["CONTROL DECK", "← DECK", "3D COMMAND DECK"])) return true;
+
+    if (currentPath().indexOf("games.html") === -1) {
+      handoffStorage();
+      window.location.assign(getPrefix() + "Games.html");
+      return true;
+    }
+    return false;
   }
 
-  function findCandidateElement(target) {
-    if (!target || target.nodeType !== 1 || !target.closest) return null;
-    return target.closest(
-      "button, a, [role='button'], [data-sector], [data-mode], [data-portal], [data-campaign]"
-    );
-  }
-
-  function isExplicitMatrixButton(el) {
-    if (!el) return false;
-    var id = (el.id || "").toLowerCase().trim();
-    var sector = (el.getAttribute("data-sector") || "").toLowerCase().trim();
-    var txt = (el.innerText || el.textContent || "").toLowerCase().replace(/\s+/g, " ").trim();
-    return (
-      id === "btn-matrix" ||
-      id === "marrowmatrixbtn" ||
-      sector === "matrix" ||
-      /\b(marrow|mirror|merrow)\s*matrix\b/.test(txt)
-    );
+  function handleFinaleStageComplete(reportedStage) {
+    var cur = readFinaleState();
+    if (!cur) return false;
+    var completedStage = Math.max(cur.stage || 1, Number(reportedStage || cur.stage || 1));
+    if (completedStage < FINALE_TOTAL_STAGES) {
+      var nextStage = completedStage + 1;
+      writeFinaleState({
+        active: true,
+        stage: nextStage,
+        totalStages: FINALE_TOTAL_STAGES,
+        startedAt: cur.startedAt || Date.now()
+      });
+      if (!isAlreadyOnRoute("brawler")) {
+        window.location.assign(brawlerRouteForStage(nextStage));
+      }
+      return true;
+    }
+    return returnToGlobeCommandDeck();
   }
 
   function detectButtonRoute(target) {
-    var el = findCandidateElement(target);
+    if (!target || target.nodeType !== 1 || !target.closest) return null;
+    var el = target.closest(
+      "button, a, [role='button'], [data-sector], [data-mode], [data-portal], [data-campaign]"
+    );
     if (!el) return null;
 
-    var id = (el.id || "").toLowerCase().trim();
     var sector = (el.getAttribute("data-sector") || "").toLowerCase().trim();
+    var mode = (el.getAttribute("data-mode") || "").toLowerCase().trim();
+    var portal = (el.getAttribute("data-portal") || "").toLowerCase().trim();
+    var campaign = (el.getAttribute("data-campaign") || "").toLowerCase().trim();
+    var id = (el.id || "").toLowerCase().trim();
     var txt = (el.innerText || el.textContent || "").toLowerCase().replace(/\s+/g, " ").trim();
 
-    // 1. MARROW / MIRROR MATRIX -> defer if already wired by host/v1 campaigns unless unguarded
-    if (isExplicitMatrixButton(el)) {
-      if (el.getAttribute("data-matrix-wired") === "1" || el.getAttribute("data-rfl-matrix-locked") === "1") {
-        return null;
-      }
+    // 1. MARROW / MIRROR MATRIX (never let it hit spacefleet.html)
+    if (
+      sector === "matrix" ||
+      mode === "matrix" ||
+      portal === "matrix" ||
+      campaign === "matrix" ||
+      id === "btn-matrix" ||
+      id === "marrowmatrixbtn" ||
+      /marrow\s*matrix|mirror\s*matrix|merrow\s*matrix|unified\s*combat|resonance\s*hub/.test(txt)
+    ) {
       return "matrix";
     }
 
-    // 2. WAKAN SUB -> standalone wakan-trench.html
+    // 2. WAKAN SUB -> standalone wakan-trench.html?autolaunch=1
     if (
-      id === "btn-wakan" ||
       sector === "wakan" ||
-      /2\.\s*wakan|wakan\s*sub|wakan\s*trench/.test(txt)
+      mode === "wakan" ||
+      portal === "wakan" ||
+      campaign === "wakan" ||
+      id === "btn-wakan" ||
+      /2\.\s*wakan|wakan\s*sub|wakanda\s*sub|wakan\s*trench|trench\s*sub|abyssal\s*drill/.test(txt)
     ) {
       return "wakan";
     }
 
-    // 3. APEX BRAWLER -> standalone apex-brawler-v2.html
+    // 3. FLEET -> standalone spacefleet.html?autolaunch=1
     if (
-      id === "btn-brawler" ||
+      sector === "fleet" ||
+      mode === "fleet" ||
+      portal === "fleet" ||
+      campaign === "fleet" ||
+      id === "btn-fleet" ||
+      txt === "3. fleet" ||
+      txt === "fleet" ||
+      /space\s*fleet|starfleet|orbital\s*relay/.test(txt)
+    ) {
+      return "fleet";
+    }
+
+    // 4. APEX BRAWLER -> standalone apex-brawler-v2.html
+    if (
       sector === "brawler" ||
       sector === "apex" ||
+      mode === "brawler" ||
+      portal === "brawler" ||
+      campaign === "brawler" ||
+      id === "btn-brawler" ||
       /4\.\s*apex\s*brawler|apex\s*brawler/.test(txt)
     ) {
       return "brawler";
     }
 
-    // Note: "3. FLEET" is intentionally NOT intercepted so Games.html's 3-ship portal runs!
     return null;
   }
 
-  function scrubMatrixAndBrawler(root) {
+  function scrubButtons(root) {
     var scope = root && root.querySelectorAll ? root : document;
-    var nodes = scope.querySelectorAll("button, a, [role='button'], [data-sector]");
-    var matrixUrl = getPrefix() + "vanguard/index.html";
-    var brawlerUrl = brawlerRouteForStage(1);
-
+    if (root && root.nodeType === 1) {
+      applyButtonGuard(root);
+    }
+    var nodes = scope.querySelectorAll(
+      "button, a, [role='button'], [data-sector], [data-mode], [data-portal], [data-campaign]"
+    );
     for (var i = 0; i < nodes.length; i++) {
-      var node = nodes[i];
-      if (isExplicitMatrixButton(node)) {
-        if (node.tagName === "A") node.setAttribute("href", matrixUrl);
-        if (node.getAttribute("onclick") && node.getAttribute("data-matrix-wired") !== "1") {
-          node.removeAttribute("onclick");
-        }
-      } else {
-        var key = detectButtonRoute(node);
-        if (key === "brawler") {
-          node.removeAttribute("onclick");
-          if (node.tagName === "A") node.setAttribute("href", brawlerUrl);
-        }
-      }
+      applyButtonGuard(nodes[i]);
     }
   }
 
-  function installObserver() {
-    if (typeof MutationObserver === "undefined" || !document.documentElement) return;
-    var timer = null;
-    var observer = new MutationObserver(function (mutations) {
-      for (var i = 0; i < mutations.length; i++) {
-        if (mutations[i].addedNodes && mutations[i].addedNodes.length > 0) {
-          clearTimeout(timer);
-          timer = setTimeout(function () {
-            scrubMatrixAndBrawler(document);
-          }, 80);
-          break;
+  function applyButtonGuard(el) {
+    var key = detectButtonRoute(el);
+    if (!key) return;
+    if (el.hasAttribute("onclick")) el.removeAttribute("onclick");
+    if (el.tagName === "A") el.setAttribute("href", routeForKey(key));
+    if (!el.dataset.rflCampaigns2V192) {
+      el.dataset.rflCampaigns2V192 = key;
+      el.addEventListener(
+        "click",
+        function (ev) {
+          return navigateExact(key, ev);
+        },
+        true
+      );
+    }
+  }
+
+  // Guard host switchPortal so 'matrix' stays locked and 'wakan'/'fleet' use standalone builds
+  ["switchPortal", "openPortal", "selectHubTab"].forEach(function (fnName) {
+    var orig = window[fnName];
+    if (typeof orig === "function" && !orig._rflV192) {
+      var wrapped = function (target) {
+        var t = String(target || "").toLowerCase().trim();
+        if (t === "matrix" || t === "marrow-matrix" || t === "mirror-matrix") {
+          if (!isAlreadyOnRoute("matrix")) return navigateExact("matrix", null);
+          return false;
         }
-      }
-    });
-    observer.observe(document.documentElement, { childList: true, subtree: true });
+        if (t === "wakan" || t === "wakan-sub" || t === "wakan-trench") {
+          if (!isAlreadyOnRoute("wakan")) return navigateExact("wakan", null);
+          return false;
+        }
+        if (t === "fleet" || t === "spacefleet" || t === "space-fleet") {
+          if (!isAlreadyOnRoute("fleet")) return navigateExact("fleet", null);
+          return false;
+        }
+        return orig.apply(this, arguments);
+      };
+      wrapped._rflV192 = true;
+      window[fnName] = wrapped;
+    }
+  });
+
+  // Also neutralize RFLCampaigns fallback to space when autoStartBrawler is false
+  if (window.RFLCampaigns && !window.RFLCampaigns._rflV192) {
+    var origOpen = window.RFLCampaigns.openMarrowMatrixOrBrawler;
+    window.RFLCampaigns.openMarrowMatrixOrBrawler = function (ev, autoStartBrawler) {
+      if (!autoStartBrawler) return navigateExact("matrix", ev);
+      return typeof origOpen === "function" ? origOpen.call(this, ev, true) : true;
+    };
+    window.RFLCampaigns._rflV192 = true;
   }
 
   document.addEventListener(
     "click",
     function (ev) {
-      var el = findCandidateElement(ev.target);
-      var key = detectButtonRoute(el);
+      var key = detectButtonRoute(ev.target);
       if (!key) return;
-
-      // If rfl-vanguard-campaigns.js has an explicit Matrix rewire helper, let it handle Matrix first
-      if (key === "matrix" && window.RFLCampaigns && typeof window.RFLCampaigns.rewireMatrixButtonElement === "function") {
-        try {
-          window.RFLCampaigns.rewireMatrixButtonElement(el);
-          el.setAttribute("data-matrix-wired", "1");
-          return;
-        } catch (_) {}
-      }
-
+      if (key !== "brawler" && isAlreadyOnRoute(key)) return;
       navigateExact(key, ev);
     },
     true
   );
 
-  window.addEventListener(
-    "message",
-    function (ev) {
-      if (ev.origin && ev.origin !== window.location.origin && ev.origin !== "null") return;
-      var data = ev && ev.data;
-      if (!data || typeof data !== "object") return;
-      if (data.type === "RFL_FLEET_COMPLETE" || data.nextSector === "brawler") {
-        navigateExact("brawler", null);
-      } else if (data.type === "RFL_BRAWLER_FINALE_COMPLETE") {
-        window.location.assign(getPrefix() + "Games.html");
-      }
-    },
-    false
-  );
+  // Bubble-phase finale handoff listener (keeps Campaign 2 as single owner of Fleet -> Brawler -> Deck)
+  window.addEventListener("message", function (ev) {
+    var data = ev && ev.data;
+    if (!data || typeof data !== "object") return;
+    if (data.type === "RFL_FLEET_COMPLETE" || data.nextSector === "brawler") {
+      startBrawlerFinale(1);
+    } else if (data.type === "RFL_BRAWLER_STAGE_COMPLETE") {
+      handleFinaleStageComplete(data.stage);
+    } else if (data.type === "RFL_BRAWLER_FINALE_COMPLETE") {
+      returnToGlobeCommandDeck();
+    }
+  }, false);
 
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", function () {
-      scrubMatrixAndBrawler(document);
-      installObserver();
-    });
-  } else {
-    scrubMatrixAndBrawler(document);
-    installObserver();
+  function checkQueryFinaleResume() {
+    try {
+      var params = new URLSearchParams(window.location.search || "");
+      var gaun = (params.get("gauntlet") || "").toLowerCase().trim();
+      var sec = (params.get("sector") || "").toLowerCase().trim();
+      if (gaun === "brawler" || sec === "brawler" || sec === "apex") {
+        startBrawlerFinale(1);
+      }
+    } catch (_) {}
   }
 
-  window.RFLCampaigns2 = {
-    version: "1.9.5",
+  function init() {
+    scrubButtons(document);
+    checkQueryFinaleResume();
+    if (typeof MutationObserver !== "undefined" && document.body) {
+      var obs = new MutationObserver(function (mutations) {
+        for (var i = 0; i < mutations.length; i++) {
+          var added = mutations[i].addedNodes;
+          for (var j = 0; j < added.length; j++) {
+            if (added[j].nodeType === 1) scrubButtons(added[j]);
+          }
+        }
+      });
+      obs.observe(document.body, { childList: true, subtree: true });
+    }
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init);
+  } else {
+    init();
+  }
+
+  window.RFLCampaigns2 = Object.assign({}, window.RFLCampaigns2 || {}, {
+    version: "1.9.2",
     goMatrix: function (ev) { return navigateExact("matrix", ev); },
     goWakan: function (ev) { return navigateExact("wakan", ev); },
+    goFleet: function (ev) { return navigateExact("fleet", ev); },
     goBrawler: function (ev) { return navigateExact("brawler", ev); },
-    rescanMatrix: function () { scrubMatrixAndBrawler(document); }
-  };
+    startBrawlerFinale: startBrawlerFinale,
+    completeBrawlerStage: handleFinaleStageComplete,
+    returnToGlobeCommandDeck: returnToGlobeCommandDeck,
+    getFinaleState: readFinaleState
+  });
 })();
