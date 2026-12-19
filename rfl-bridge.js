@@ -1,7 +1,7 @@
 (function initRFLBridge() {
   "use strict";
 
-  const BRIDGE_VERSION = "3.57.9";
+  const BRIDGE_VERSION = "3.57.10";
   const SHARED_WALLET_KEY = "rfl_legacy_save_v1";
   const LEGACY_WALLET_KEY = "rhodes_legacy_wallet";
   const BRIDGE_UPGRADES_KEY = "rfl_bridge_upgrades_v1";
@@ -10,7 +10,7 @@
   const SPRITE_SCALE_BOOST = 1.3;
   const TWEAKS_CACHE_TAG = "4.9.70";
   const CAMPAIGNS_CACHE_TAG = "3.48";
-  const CAMPAIGNS_2_CACHE_TAG = "1.9.4";
+  const CAMPAIGNS_2_CACHE_TAG = "1.9.6";
   const DETROIT_313_CACHE_TAG = "1.0.3";
   const REPO_PAGES_BASE = "https://tprhodes03tr-hub.github.io/Rhodesfamilylegacy/";
 
@@ -1425,7 +1425,7 @@
     const raw = String(routeKey || "hub").trim();
     const routeMap = {
       hub: { url: prefix + "index.html", view: "marrow_matrix" },
-      matrix: { url: prefix + "vanguard/index.html", view: "marrow_matrix" },
+      matrix: { url: prefix + "vanguard.html", view: "marrow_matrix" },
       resonance: { url: prefix + "vanguard.html", view: "resonance_hub" },
       command_deck: { url: prefix + "Games.html?from=combat_portal", view: "command_deck" },
       wakan: { url: prefix + "wakan-trench.html?autolaunch=1", view: "wakan_trench" },
