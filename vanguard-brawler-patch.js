@@ -1,26 +1,26 @@
 /**
  * vanguard-brawler-patch.js
  * Complete Side-Brawler Patch for Rhodes Family Legacy (Unified Combat Portal)
- * Version: 2026-12-20.unified-combat-v4.1
- *
- * - Zero routing impact (Games.html / Marrow Matrix completely untouched)
- * - Keeps Vespera in VILLAIN_OPTIONS & preserves Xochitl / Zokito / Zoqquonet aliases
- * - Aura-matched shields for ALL Vanguard heroes (Marcus Prime absorbs impact, capped 1.85x)
- * - Kofi Osei persistent golden Anvil Hammer + ground vibration + golden pulse
- * - Amina Zazzau spear-raise lightning surge + returning boomerang spear
- * - Wakan dramatic layered curling tsunami + hydro-net freeze
- * - Zokito wing-glide dagger barrage & Trinity Surge vortex -> beam -> Solar Lion charge
- * - Villain phase gates (70% & 35% HP), Chrono-Lock blinks & clock shatter before banners
- * - Grounded feet, rolling Marrow Orbs with labels + wallet sync, aggressive spaced droids
+ * Version: 2026-12-20.unified-combat-v4.2
  */
 (function () {
   'use strict';
 
-  const PATCH_VERSION = '2026-12-20.unified-combat-v4.1';
+  const PATCH_VERSION = '2026-12-20.unified-combat-v4.2';
+  const MAX_VFX = 24;
+  const MAX_ORBS = 12;
+  const MAX_POPUPS = 16;
+  const MAX_DROIDS = 3;
 
-  // ---------------------------------------------------------------------------
-  // 1) HERO ALIASES, AURA/SHIELD PALETTES & OPTIONAL SOLAR LION SPRITE
-  // ---------------------------------------------------------------------------
+  const STORY_CHAPTERS = [
+    '1. Detroit',
+    '2. Sahel',
+    '3. Kumasi',
+    '4. Krieg Siege',
+    '5. Sahel Rift',
+    '∞ Overtime'
+  ];
+
   const HERO_ALIASES = {
     zoqquonet: 'xochitl',
     zokito: 'xochitl',
@@ -85,9 +85,6 @@
     return mapped || 'marcus';
   }
 
-  // ---------------------------------------------------------------------------
-  // 2) REGISTER VESPERA SAFELY
-  // ---------------------------------------------------------------------------
   function registerVespera() {
     if (!Array.isArray(window.VILLAIN_OPTIONS)) return;
     const exists = window.VILLAIN_OPTIONS.some((v) =>
@@ -108,9 +105,6 @@
     }
   }
 
-  // ---------------------------------------------------------------------------
-  // 3) PATCH COMBAT STATE
-  // ---------------------------------------------------------------------------
   const PATCH_FX = {
     marcusCharge: 0,
     vfx: [],
@@ -122,12 +116,16 @@
     chronoAiTimer: 1.4,
     chronoSide: 1,
     chronoTelegraph: 0,
-    droidAttackTimer: 1.6,
     koHoldRemaining: 0,
     koHoldBossKey: '',
     hiddenBannerEls: [],
     lastStrikeAt: 0,
-    seededDemoOrbs: false
+    seededDemoOrbs: false,
+    lastSurgeReadyState: null,
+    walletFlushTimer: 0,
+    pendingWalletPoints: 0,
+    chapterAdvanceCooldown: 0,
+    zokitoGlide: null
   };
 
   window.RFL_PATCH_FX = PATCH_FX;
@@ -152,10 +150,16 @@
   }
 
   function addVfx(effect) {
+    if (PATCH_FX.vfx.length >= MAX_VFX) {
+      PATCH_FX.vfx.shift();
+    }
     PATCH_FX.vfx.push(Object.assign({ age: 0, life: 0.7 }, effect));
   }
 
   function addPopup(x, y, text, color) {
+    if (PATCH_FX.popups.length >= MAX_POPUPS) {
+      PATCH_FX.popups.shift();
+    }
     PATCH_FX.popups.push({
       x,
       y,
@@ -163,7 +167,7 @@
       text,
       color: color || '#fde047',
       age: 0,
-      life: 1.2
+      life: 1.1
     });
   }
 
@@ -173,21 +177,33 @@
     if (heal && gs && typeof gs.heroHp === 'number') {
       gs.heroHp = Math.min(gs.heroMaxHp || 100, gs.heroHp + heal);
     }
+    PATCH_FX.pendingWalletPoints += pts;
+  }
+
+  function flushWalletIfNeeded(dt) {
+    if (PATCH_FX.pendingWalletPoints <= 0) return;
+    PATCH_FX.walletFlushTimer += dt;
+    if (PATCH_FX.walletFlushTimer < 0.75) return;
+    PATCH_FX.walletFlushTimer = 0;
+    const addPts = PATCH_FX.pendingWalletPoints;
+    PATCH_FX.pendingWalletPoints = 0;
     try {
       const raw = localStorage.getItem('rhodes_legacy_wallet');
-      if (raw) {
-        const wallet = JSON.parse(raw);
-        if (wallet && typeof wallet === 'object') {
-          wallet.hubPoints = (Number(wallet.hubPoints) || 0) + Math.round(pts * 0.25);
-          localStorage.setItem('rhodes_legacy_wallet', JSON.stringify(wallet));
-        }
+      if (!raw) return;
+      const wallet = JSON.parse(raw);
+      if (wallet && typeof wallet === 'object') {
+        wallet.hubPoints = (Number(wallet.hubPoints) || 0) + Math.round(addPts * 0.25);
+        localStorage.setItem('rhodes_legacy_wallet', JSON.stringify(wallet));
       }
     } catch (_) {
-      // Ignore storage restrictions
+      // Ignore storage errors
     }
   }
 
   function spawnMarrowOrb(x, groundY, forceType) {
+    if (PATCH_FX.orbs.length >= MAX_ORBS) {
+      PATCH_FX.orbs.shift();
+    }
     const canvas = getCombatCanvas();
     const w = canvas ? canvas.width : 400;
     const roll = Math.random();
@@ -198,75 +214,189 @@
       else type = 'cyan';
     }
     const palette = {
-      gold: { color: '#facc15', glow: 'rgba(250,204,21,0.95)', pts: 250, heal: 0, label: '+250 MARROW' },
-      cyan: { color: '#38bdf8', glow: 'rgba(56,189,248,0.95)', pts: 100, heal: 0, label: '+100 PTS' },
-      emerald: { color: '#10b981', glow: 'rgba(16,185,129,0.95)', pts: 50, heal: 14, label: '+14 HP' }
+      gold: { color: '#facc15', pts: 250, heal: 0, label: '+250 MARROW' },
+      cyan: { color: '#38bdf8', pts: 100, heal: 0, label: '+100 PTS' },
+      emerald: { color: '#10b981', pts: 50, heal: 14, label: '+14 HP' }
     }[type];
 
-    const safeX = Math.max(40, Math.min(w - 40, x + (Math.random() - 0.5) * 32));
+    const safeX = Math.max(40, Math.min(w - 40, x + (Math.random() - 0.5) * 28));
     PATCH_FX.orbs.push({
       x: safeX,
       y: groundY - 8,
-      vx: (Math.random() - 0.5) * 2.4,
+      vx: (Math.random() - 0.5) * 2.1,
       r: type === 'gold' ? 9 : 7.5,
-      spin: 0,
       type,
       color: palette.color,
-      glow: palette.glow,
       pts: palette.pts,
       heal: palette.heal,
       label: palette.label,
       grace: 0.55,
-      life: 18
+      life: 16
     });
   }
 
   window.RFLDropMarrowOrb = function (x, forceType) {
     const canvas = getCombatCanvas();
     const gy = getGroundY(canvas);
-    const ox = typeof x === 'number' ? x : (canvas ? canvas.width * 0.65 : 260);
+    const ox = typeof x === 'number' ? x : canvas ? canvas.width * 0.65 : 260;
     spawnMarrowOrb(ox, gy, forceType);
   };
 
   window.RFLOnEnemyDefeated = function (x, isBoss) {
     const canvas = getCombatCanvas();
     const gy = getGroundY(canvas);
-    const ox = typeof x === 'number' ? x : (canvas ? canvas.width * 0.72 : 300);
+    const ox = typeof x === 'number' ? x : canvas ? canvas.width * 0.72 : 300;
     spawnMarrowOrb(ox, gy, isBoss ? 'gold' : undefined);
     if (isBoss) spawnMarrowOrb(ox - 26, gy, 'cyan');
+    advanceStoryChapterIfReady();
   };
+
+  function advanceStoryChapterIfReady() {
+    const gs = window.gameState;
+    if (!gs || PATCH_FX.chapterAdvanceCooldown > 0) return;
+    if (gs.mode === 'versus') return;
+
+    const aliveDroids = PATCH_FX.droids.filter((d) => d.hp > 0).length;
+    const bossDead = !gs.enemy || (typeof gs.enemy.hp === 'number' && gs.enemy.hp <= 0);
+    const forcesZero = typeof gs.enemiesRemaining === 'number' && gs.enemiesRemaining <= 0;
+
+    if (!bossDead || (!forcesZero && aliveDroids > 0)) return;
+
+    const currentIdx =
+      typeof gs.storyChapterIndex === 'number'
+        ? gs.storyChapterIndex
+        : typeof gs.chapterIndex === 'number'
+          ? gs.chapterIndex
+          : 0;
+    const nextIdx = Math.min(STORY_CHAPTERS.length - 1, currentIdx + 1);
+    if (nextIdx === currentIdx) return;
+
+    PATCH_FX.chapterAdvanceCooldown = 1.4;
+    PATCH_FX.bossPhaseTriggered = {};
+    PATCH_FX.droids = [];
+
+    if (typeof gs.storyChapterIndex === 'number') gs.storyChapterIndex = nextIdx;
+    if (typeof gs.chapterIndex === 'number') gs.chapterIndex = nextIdx;
+    gs.chapterName = STORY_CHAPTERS[nextIdx];
+    gs.stage = STORY_CHAPTERS[nextIdx];
+
+    if (gs.enemy && typeof gs.enemy.maxHp === 'number') {
+      gs.enemy.hp = gs.enemy.maxHp;
+    }
+    if (typeof window.RFLAdvanceStoryChapter === 'function') {
+      window.RFLAdvanceStoryChapter(nextIdx, STORY_CHAPTERS[nextIdx]);
+    }
+    const canvas = getCombatCanvas();
+    addPopup(canvas ? canvas.width * 0.5 : 200, 72, `SECTOR: ${STORY_CHAPTERS[nextIdx]}`, '#38bdf8');
+  }
+
+  window.RFLAdvanceStoryChapter = window.RFLAdvanceStoryChapter || null;
 
   function ensureStoryDroids(canvas) {
     if (!canvas) return;
     const gs = window.gameState;
-    const isStory = !gs || gs.mode !== 'versus';
-    if (!isStory) return;
+    if (gs && (gs.mode === 'versus' || gs.paused)) return;
 
     const groundY = getGroundY(canvas);
     const alive = PATCH_FX.droids.filter((d) => d.hp > 0);
-    if (alive.length < 3 && (!gs || !gs.paused)) {
+    if (alive.length < MAX_DROIDS) {
       const w = canvas.width;
-      const slotOffsets = [64, 124, 184];
+      const slotOffsets = [68, 124, 180];
       const slot = slotOffsets[alive.length % slotOffsets.length];
       PATCH_FX.droids.push({
         id: 'droid_' + Date.now() + '_' + Math.floor(Math.random() * 999),
-        x: Math.min(w - 42, Math.max(w * 0.52, w - slot)),
+        x: Math.min(w - 46, Math.max(w * 0.56, w - slot)),
         y: groundY,
         hp: 42,
         maxHp: 42,
-        vx: -0.95,
+        vx: -0.9,
         flash: 0,
         frozen: 0,
         telegraph: 0,
-        attackCd: 1.2 + Math.random() * 1.0,
+        attackCd: 1.3 + Math.random() * 0.9,
         seed: Math.random() * Math.PI * 2
       });
     }
   }
 
-  // ---------------------------------------------------------------------------
-  // 4) HERO & VILLAIN SIGNATURE VFX TRIGGERS
-  // ---------------------------------------------------------------------------
+  function startZokitoGlideArc(canvas, heroX, heroY, groundY) {
+    const w = canvas ? canvas.width : 400;
+    PATCH_FX.zokitoGlide = {
+      age: 0,
+      duration: 1.45,
+      startX: heroX,
+      startY: heroY,
+      peakX: Math.min(w - 72, heroX + 135),
+      peakY: Math.max(58, groundY - 96),
+      groundY,
+      daggerTimer: 0
+    };
+  }
+
+  function updateZokitoGlide(dt, canvas) {
+    const g = PATCH_FX.zokitoGlide;
+    if (!g) return;
+    g.age += dt;
+    const t = Math.min(1, g.age / g.duration);
+
+    let x = g.startX;
+    let y = g.startY;
+    let pose = 'glide';
+
+    if (t < 0.25) {
+      // Phase 1: Jump up and to the right
+      const p = t / 0.25;
+      x = g.startX + (g.peakX - g.startX) * p;
+      y = g.startY + (g.peakY - g.startY) * Math.sin(p * Math.PI * 0.5);
+      pose = 'jump_right';
+    } else if (t < 0.8) {
+      // Phase 2: Slow glide left while firing dagger barrage
+      const p = (t - 0.25) / 0.55;
+      x = g.peakX + (g.startX - g.peakX) * p;
+      y = g.peakY + Math.sin(p * Math.PI) * 14;
+      pose = 'glide_left';
+
+      g.daggerTimer -= dt;
+      if (g.daggerTimer <= 0) {
+        g.daggerTimer = 0.16;
+        addVfx({
+          type: 'zokito_dagger',
+          x,
+          y: y + 10,
+          targetY: g.groundY - 12,
+          life: 0.35
+        });
+      }
+    } else {
+      // Phase 3: Descend back into ground stance
+      const p = (t - 0.8) / 0.2;
+      x = g.startX;
+      y = g.peakY + (g.groundY - g.peakY) * p;
+      pose = 'land';
+    }
+
+    const gs = window.gameState;
+    if (gs && typeof gs === 'object') {
+      gs.heroX = x;
+      gs.heroY = y;
+      gs.heroPose = pose;
+      gs.heroVx = 0;
+      gs.heroVy = 0;
+    }
+    if (typeof window.RFLSetHeroPose === 'function') {
+      window.RFLSetHeroPose(x, y, pose);
+    }
+
+    if (t >= 1) {
+      if (gs && typeof gs === 'object') {
+        gs.heroX = g.startX;
+        gs.heroY = g.groundY;
+        gs.heroPose = 'idle';
+      }
+      PATCH_FX.zokitoGlide = null;
+    }
+  }
+
   function triggerHeroMoveVfx(heroId, canvas, moveType) {
     if (!canvas) return;
     const w = canvas.width;
@@ -274,13 +404,7 @@
     PATCH_FX.lastStrikeAt = performance.now();
 
     if (heroId === 'xochitl') {
-      addVfx({
-        type: 'zokito_glide',
-        x: Math.min(w - 70, heroX + 145),
-        y: Math.max(52, heroY - 95),
-        endX: Math.max(60, heroX - 15),
-        life: 1.5
-      });
+      startZokitoGlideArc(canvas, heroX, heroY, groundY);
     } else if (heroId === 'amina') {
       const strikeX = Math.min(w - 50, Math.max(heroX + 95, w * 0.66));
       addVfx({ type: 'amina_spear_raise', x: heroX + 8, y: heroY - 38, life: 0.45 });
@@ -391,9 +515,6 @@
     PATCH_FX.hiddenBannerEls = [];
   }
 
-  // ---------------------------------------------------------------------------
-  // 5) SAFE EXECUTE STRIKE WRAPPER
-  // ---------------------------------------------------------------------------
   function installSafeExecuteStrike() {
     if (typeof window.executeStrike !== 'function') return false;
     if (window.executeStrike.__rflRestored) return true;
@@ -459,10 +580,11 @@
             triggerVillainMoveVfx(eId, canvas, 'defeat');
             holdVictoryBannerForShatter(1.9, eId);
           }
+          advanceStoryChapterIfReady();
         }
       }
 
-      syncTrinitySurgeButton();
+      syncTrinitySurgeButton(true);
       return result;
     }
 
@@ -479,9 +601,6 @@
     }
   };
 
-  // ---------------------------------------------------------------------------
-  // 6) CANVAS OVERLAY RENDERER
-  // ---------------------------------------------------------------------------
   function startOverlayLoop() {
     let lastTime = performance.now();
 
@@ -489,6 +608,11 @@
       const dt = Math.min(0.05, (now - lastTime) / 1000);
       lastTime = now;
       PATCH_FX.breathPhase += dt * 2.6;
+      if (PATCH_FX.chapterAdvanceCooldown > 0) {
+        PATCH_FX.chapterAdvanceCooldown = Math.max(0, PATCH_FX.chapterAdvanceCooldown - dt);
+      }
+
+      flushWalletIfNeeded(dt);
 
       if (PATCH_FX.koHoldRemaining > 0) {
         PATCH_FX.koHoldRemaining = Math.max(0, PATCH_FX.koHoldRemaining - dt);
@@ -505,6 +629,8 @@
         const h = canvas.height;
 
         if (w > 0 && h > 0 && ctx) {
+          updateZokitoGlide(dt, canvas);
+
           ctx.save();
           ctx.globalCompositeOperation = 'source-over';
 
@@ -535,18 +661,19 @@
                       ? Math.max(36, heroX - 64)
                       : Math.min(w - 48, heroX + 94);
                 }
-                if (typeof gs.heroHp === 'number' && !gs.isGuarding) {
-                  gs.heroHp = Math.max(1, gs.heroHp - 5);
-                } else if (gs.isGuarding) {
-                  window.RFLRecordShieldHit(activeHero);
+                if (typeof gs.heroHp === 'number') {
+                  if (gs.isGuarding) {
+                    window.RFLRecordShieldHit(activeHero);
+                  } else {
+                    gs.heroHp = Math.max(0, gs.heroHp - 5);
+                  }
                 }
               }
             }
           }
 
-          // B) Story Mode Articulated Droids
+          // B) Story Mode Articulated Droids (clamped inside arena)
           ensureStoryDroids(canvas);
-          PATCH_FX.droidAttackTimer -= dt;
           PATCH_FX.droids.forEach((d, idx) => {
             if (d.hp <= 0) {
               d.flash -= dt;
@@ -555,15 +682,16 @@
             if (d.frozen > 0) {
               d.frozen -= dt;
             } else if (!gs || !gs.paused) {
-              const targetX = Math.min(w - 38, heroX + 58 + idx * 44);
+              const targetX = Math.min(w - 46, heroX + 64 + idx * 48);
               if (d.x > targetX) d.x += d.vx;
               else if (d.x < targetX - 18) d.x += 0.4;
 
               PATCH_FX.droids.forEach((other, oIdx) => {
-                if (oIdx !== idx && other.hp > 0 && Math.abs(other.x - d.x) < 34) {
+                if (oIdx !== idx && other.hp > 0 && Math.abs(other.x - d.x) < 36) {
                   d.x += d.x < other.x ? -1.1 : 1.1;
                 }
               });
+              d.x = Math.max(heroX + 44, Math.min(w - 38, d.x));
 
               d.attackCd -= dt;
               if (d.attackCd <= 0.3 && d.attackCd > 0) {
@@ -577,7 +705,7 @@
                   if (gs.isGuarding) {
                     window.RFLRecordShieldHit(activeHero);
                   } else {
-                    gs.heroHp = Math.max(1, gs.heroHp - 3.5);
+                    gs.heroHp = Math.max(0, gs.heroHp - 3.5);
                   }
                 }
               }
@@ -610,34 +738,21 @@
             ctx.fillRect(-10, -50, 20, 12);
             ctx.fillStyle = d.telegraph > 0 ? '#f97316' : d.frozen > 0 ? '#bae6fd' : '#ef4444';
             ctx.fillRect(-7, -46, 14, 4);
-
-            if (d.frozen > 0) {
-              ctx.strokeStyle = 'rgba(56, 189, 248, 0.9)';
-              ctx.lineWidth = 1.3;
-              for (let gx = -18; gx <= 18; gx += 9) {
-                ctx.beginPath();
-                ctx.moveTo(gx, -52);
-                ctx.lineTo(gx, 2);
-                ctx.stroke();
-              }
-            }
             ctx.restore();
           });
 
-          // C) Ground-Rolling Color-Coded Marrow Orbs + Value Labels
+          // C) Ground-Rolling Color-Coded Marrow Orbs
           PATCH_FX.orbs.forEach((orb) => {
             orb.life -= dt;
             if (orb.grace > 0) orb.grace -= dt;
             orb.x += orb.vx;
             orb.vx *= 0.94;
-            orb.spin += dt * 5;
             orb.y = groundY - orb.r + 1;
 
             const dx = heroX - orb.x;
             if (orb.grace <= 0 && Math.abs(dx) < 110) {
               orb.x += Math.sign(dx) * Math.min(Math.abs(dx), 3.4);
             }
-
             if (orb.grace <= 0 && Math.abs(dx) < 28) {
               orb.life = 0;
               addPopup(heroX, groundY - 64, orb.label, orb.color);
@@ -645,8 +760,6 @@
             }
 
             ctx.save();
-            ctx.shadowBlur = 14;
-            ctx.shadowColor = orb.glow;
             ctx.fillStyle = orb.color;
             ctx.beginPath();
             ctx.arc(orb.x, orb.y, orb.r, 0, Math.PI * 2);
@@ -655,10 +768,8 @@
             ctx.lineWidth = 1.3;
             ctx.stroke();
 
-            ctx.shadowBlur = 0;
             ctx.font = 'bold 9px monospace';
             ctx.textAlign = 'center';
-            ctx.fillStyle = orb.color;
             ctx.fillText(orb.label, orb.x, orb.y - orb.r - 6);
             ctx.restore();
           });
@@ -674,8 +785,6 @@
             ctx.save();
             ctx.translate(heroX + 24, heroY - 26);
             ctx.rotate(swingAngle);
-            ctx.shadowBlur = 14;
-            ctx.shadowColor = 'rgba(245, 158, 11, 0.85)';
             ctx.fillStyle = '#78350f';
             ctx.fillRect(-3, -34, 6, 40);
             ctx.fillStyle = '#f59e0b';
@@ -695,8 +804,6 @@
             ctx.strokeStyle = sColor;
             ctx.fillStyle = sColor + '2c';
             ctx.lineWidth = activeHero === 'marcus' ? 3 + PATCH_FX.marcusCharge * 3 : 2.8;
-            ctx.shadowBlur = 16;
-            ctx.shadowColor = sColor;
             ctx.beginPath();
             ctx.arc(heroX + 6, heroY - 24, 35, 0, Math.PI * 2);
             ctx.fill();
@@ -704,56 +811,38 @@
             ctx.restore();
           }
 
-          // F) Signature Move VFX
+          // F) Signature Move VFX (no shadowBlur inside inner loop)
           PATCH_FX.vfx.forEach((fx) => {
             fx.age += dt;
             const t = Math.min(1, fx.age / fx.life);
 
-            if (fx.type === 'tidal_wave') {
+            if (fx.type === 'zokito_dagger') {
+              const dy = fx.y + (fx.targetY - fx.y) * t;
+              ctx.save();
+              ctx.strokeStyle = '#fde047';
+              ctx.lineWidth = 2.5;
+              ctx.beginPath();
+              ctx.moveTo(fx.x, dy);
+              ctx.lineTo(fx.x - 4, dy + 11);
+              ctx.stroke();
+              ctx.restore();
+            } else if (fx.type === 'tidal_wave') {
               const wx = fx.x + t * (w - 10);
               const waveH = 68 * Math.sin(Math.min(1, t * 1.25) * Math.PI * 0.78 + 0.22);
               ctx.save();
-              ctx.fillStyle = 'rgba(8, 145, 178, 0.45)';
-              ctx.fillRect(Math.max(0, wx - 96), groundY - 12, 96, 14);
-
-              const grad = ctx.createLinearGradient(wx - 68, groundY - waveH, wx + 24, groundY);
-              grad.addColorStop(0, 'rgba(6, 182, 212, 0.12)');
-              grad.addColorStop(0.5, 'rgba(14, 165, 233, 0.85)');
-              grad.addColorStop(0.85, 'rgba(125, 211, 252, 0.94)');
-              grad.addColorStop(1, 'rgba(240, 249, 255, 0.98)');
-              ctx.shadowBlur = 18;
-              ctx.shadowColor = '#22d3ee';
-              ctx.fillStyle = grad;
+              ctx.fillStyle = 'rgba(14, 165, 233, 0.78)';
               ctx.beginPath();
               ctx.moveTo(wx - 74, groundY);
               ctx.quadraticCurveTo(wx - 48, groundY - waveH * 1.22, wx + 10, groundY - waveH * 0.85);
               ctx.quadraticCurveTo(wx + 34, groundY - waveH * 0.35, wx + 22, groundY);
               ctx.closePath();
               ctx.fill();
-
-              ctx.strokeStyle = '#ffffff';
-              ctx.lineWidth = 3;
-              ctx.beginPath();
-              ctx.moveTo(wx - 44, groundY - waveH * 1.02);
-              ctx.quadraticCurveTo(wx - 10, groundY - waveH * 1.18, wx + 16, groundY - waveH * 0.78);
-              ctx.stroke();
-
-              for (let s = 0; s < 9; s++) {
-                const sx = wx - 42 + s * 8 + Math.sin(now * 0.025 + s) * 7;
-                const sy = groundY - waveH - ((fx.age * 95 + s * 13) % 34);
-                ctx.fillStyle = s % 2 === 0 ? '#ffffff' : '#bae6fd';
-                ctx.beginPath();
-                ctx.arc(sx, sy, 2.4, 0, Math.PI * 2);
-                ctx.fill();
-              }
               ctx.restore();
             } else if (fx.type === 'amina_spear_raise') {
               ctx.save();
               ctx.translate(fx.x, fx.y);
               ctx.rotate(-0.45);
               ctx.strokeStyle = '#fde047';
-              ctx.shadowBlur = 18;
-              ctx.shadowColor = '#a855f7';
               ctx.lineWidth = 4;
               ctx.beginPath();
               ctx.moveTo(0, 26);
@@ -763,19 +852,13 @@
             } else if (fx.type === 'sky_lightning') {
               ctx.save();
               ctx.strokeStyle = '#fef08a';
-              ctx.shadowBlur = 24;
-              ctx.shadowColor = '#38bdf8';
-              ctx.lineWidth = 5 * (1 - t);
+              ctx.lineWidth = 4.5 * (1 - t);
               ctx.beginPath();
               ctx.moveTo(fx.x, 0);
               ctx.lineTo(fx.x - 18, groundY * 0.32);
               ctx.lineTo(fx.x + 14, groundY * 0.64);
               ctx.lineTo(fx.x - 8, groundY);
               ctx.stroke();
-              ctx.fillStyle = `rgba(250, 204, 21, ${(1 - t) * 0.55})`;
-              ctx.beginPath();
-              ctx.ellipse(fx.x - 8, groundY, 34 * (0.4 + t), 7, 0, 0, Math.PI * 2);
-              ctx.fill();
               ctx.restore();
             } else if (fx.type === 'boomerang_spear') {
               const arcT = Math.sin(t * Math.PI);
@@ -785,8 +868,6 @@
               ctx.translate(bx, by);
               ctx.rotate(t * Math.PI * 6);
               ctx.strokeStyle = '#e879f9';
-              ctx.shadowBlur = 14;
-              ctx.shadowColor = '#a855f7';
               ctx.lineWidth = 4;
               ctx.beginPath();
               ctx.moveTo(-22, 0);
@@ -797,69 +878,32 @@
               ctx.save();
               ctx.translate(fx.x, fx.y);
               ctx.rotate(-1.35 + t * 2.3);
-              ctx.shadowBlur = 18;
-              ctx.shadowColor = '#f59e0b';
-              ctx.fillStyle = '#78350f';
-              ctx.fillRect(-3.5, -38, 7, 44);
               ctx.fillStyle = '#f59e0b';
-              ctx.strokeStyle = '#fef08a';
-              ctx.lineWidth = 1.5;
-              ctx.beginPath();
-              ctx.roundRect(-18, -50, 36, 18, 3);
-              ctx.fill();
-              ctx.stroke();
+              ctx.fillRect(-18, -50, 36, 18);
               ctx.restore();
             } else if (fx.type === 'golden_pulse' || fx.type === 'dread_wave') {
               const r = fx.maxR * t;
               ctx.save();
               ctx.strokeStyle = fx.type === 'golden_pulse' ? '#facc15' : '#ec4899';
-              ctx.lineWidth = 5 * (1 - t);
+              ctx.lineWidth = 4 * (1 - t);
               ctx.beginPath();
               ctx.arc(fx.x, groundY, r, Math.PI, 0);
               ctx.stroke();
-              ctx.restore();
-            } else if (fx.type === 'zokito_glide') {
-              const x = fx.x + (fx.endX - fx.x) * t;
-              const y = fx.y + Math.sin(t * Math.PI) * -18;
-              ctx.save();
-              ctx.shadowBlur = 16;
-              ctx.shadowColor = '#f97316';
-              ctx.fillStyle = 'rgba(251, 146, 60, 0.88)';
-              ctx.beginPath();
-              ctx.moveTo(x, y);
-              ctx.lineTo(x - 36, y - 22);
-              ctx.lineTo(x - 20, y + 6);
-              ctx.lineTo(x + 36, y - 22);
-              ctx.lineTo(x + 20, y + 6);
-              ctx.closePath();
-              ctx.fill();
-              for (let i = 0; i < 3; i++) {
-                const dx = x - 14 + i * 14;
-                const dy = y + 18 + ((fx.age * 240 + i * 35) % Math.max(20, groundY - y - 16));
-                ctx.fillStyle = '#fde047';
-                ctx.fillRect(dx, dy, 3, 12);
-              }
               ctx.restore();
             } else if (fx.type === 'marcus_bolt' || fx.type === 'apex_arc' || fx.type === 'droid_shot') {
               ctx.save();
               ctx.strokeStyle =
                 fx.type === 'marcus_bolt' ? '#38bdf8' : fx.type === 'droid_shot' ? '#fb7185' : '#a855f7';
-              ctx.shadowBlur = 14;
-              ctx.shadowColor = ctx.strokeStyle;
               ctx.lineWidth = (fx.thick || 3) * (1 - t);
               ctx.beginPath();
               ctx.moveTo(fx.x, fx.y);
-              ctx.lineTo((fx.x + fx.endX) / 2, fx.y + (Math.random() - 0.5) * 18);
               ctx.lineTo(fx.endX, fx.y);
               ctx.stroke();
               ctx.restore();
             } else if (fx.type === 'trinity_solar_lion' || fx.type === 'reverse_trinity_beam') {
               const isVoid = fx.type === 'reverse_trinity_beam';
               const cCore = isVoid ? '#a855f7' : '#fef08a';
-              const cGlow = isVoid ? '#581c87' : '#f59e0b';
               ctx.save();
-              ctx.shadowBlur = 26;
-              ctx.shadowColor = cGlow;
               if (t < 0.35) {
                 const vr = 14 + t * 80;
                 ctx.strokeStyle = cCore;
@@ -870,19 +914,12 @@
               } else {
                 const bt = (t - 0.35) / 0.65;
                 const beamH = 22 + Math.sin(bt * Math.PI) * 32;
-                const startX = isVoid ? 0 : fx.x;
-                const endX = isVoid ? fx.x : w;
                 ctx.fillStyle = cCore;
                 ctx.globalAlpha = 0.85 * (1 - bt * 0.3);
-                ctx.fillRect(startX, fx.y - beamH / 2, endX - startX, beamH);
+                ctx.fillRect(isVoid ? 0 : fx.x, fx.y - beamH / 2, isVoid ? fx.x : w - fx.x, beamH);
                 const lx = isVoid ? fx.x - bt * (w - 40) : fx.x + bt * (w - 40);
                 if (!isVoid && solarLionReady) {
                   ctx.drawImage(solarLionImg, lx - 34, fx.y - 30, 68, 56);
-                } else {
-                  ctx.fillStyle = isVoid ? '#1e1b4b' : '#f59e0b';
-                  ctx.beginPath();
-                  ctx.arc(lx, fx.y, 26, 0, Math.PI * 2);
-                  ctx.fill();
                 }
               }
               ctx.restore();
@@ -907,10 +944,6 @@
                 ctx.beginPath();
                 ctx.arc(0, 0, p.r, 0, Math.PI * 2);
                 ctx.stroke();
-                if (p.isGear) {
-                  ctx.fillStyle = '#f59e0b';
-                  ctx.fillRect(-p.r - 2, -1.5, (p.r + 2) * 2, 3);
-                }
                 ctx.restore();
               });
             }
@@ -941,10 +974,7 @@
     requestAnimationFrame(tick);
   }
 
-  // ---------------------------------------------------------------------------
-  // 7) TRINITY SURGE GLOW SYNC
-  // ---------------------------------------------------------------------------
-  function syncTrinitySurgeButton() {
+  function syncTrinitySurgeButton(force) {
     const buttons = Array.from(document.querySelectorAll('button'));
     const surgeBtn = buttons.find((b) =>
       (b.textContent || '').toUpperCase().includes('TRINITY SURGE')
@@ -953,6 +983,8 @@
 
     const txt = (surgeBtn.textContent || '').toUpperCase();
     const isFull = txt.includes('100%') || txt.includes('3/3');
+    if (!force && PATCH_FX.lastSurgeReadyState === isFull) return;
+    PATCH_FX.lastSurgeReadyState = isFull;
 
     if (isFull) {
       surgeBtn.disabled = false;
@@ -966,13 +998,10 @@
     }
   }
 
-  // ---------------------------------------------------------------------------
-  // 8) BOOT & KEEP-ALIVE
-  // ---------------------------------------------------------------------------
   function bootPatch() {
     registerVespera();
     installSafeExecuteStrike();
-    syncTrinitySurgeButton();
+    syncTrinitySurgeButton(true);
     startOverlayLoop();
   }
 
@@ -986,14 +1015,12 @@
   const timer = setInterval(() => {
     registerVespera();
     installSafeExecuteStrike();
-    syncTrinitySurgeButton();
+    syncTrinitySurgeButton(false);
     retries += 1;
-    if (retries > 40) clearInterval(timer);
-  }, 500);
+    if (retries > 20) clearInterval(timer);
+  }, 600);
 
-  setInterval(syncTrinitySurgeButton, 400);
+  setInterval(() => syncTrinitySurgeButton(false), 1200);
 
-  console.info(
-    `[RFL Brawler Patch] v${PATCH_VERSION} active — Kofi golden hammer, Amina spear-lightning, layered tsunami, Chrono shatter & Marrow Orbs online.`
-  );
+  console.info(`[RFL Brawler Patch] v${PATCH_VERSION} active.`);
 })();
