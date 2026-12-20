@@ -1,7 +1,7 @@
 /**
  * vanguard-brawler-patch.js
  * Complete Side-Brawler Patch for Rhodes Family Legacy (Unified Combat Portal)
- * Version: 2026-12-20.unified-combat-v4
+ * Version: 2026-12-20.unified-combat-v4.1
  *
  * - Zero routing impact (Games.html / Marrow Matrix completely untouched)
  * - Keeps Vespera in VILLAIN_OPTIONS & preserves Xochitl / Zokito / Zoqquonet aliases
@@ -16,10 +16,10 @@
 (function () {
   'use strict';
 
-  const PATCH_VERSION = '2026-12-20.unified-combat-v4';
+  const PATCH_VERSION = '2026-12-20.unified-combat-v4.1';
 
   // ---------------------------------------------------------------------------
-  // 1) HERO ALIASES & AURA/SHIELD PALETTES
+  // 1) HERO ALIASES, AURA/SHIELD PALETTES & OPTIONAL SOLAR LION SPRITE
   // ---------------------------------------------------------------------------
   const HERO_ALIASES = {
     zoqquonet: 'xochitl',
@@ -38,14 +38,21 @@
   };
 
   const HERO_AURA_COLORS = {
-    marcus: '#38bdf8',    // Electric blue (kinetic absorber)
-    kofi: '#f59e0b',      // Solar gold (Gold-Smith)
-    amina: '#a855f7',     // Uniform/aura violet-gold
-    xochitl: '#fb923c',   // Obsidian-sun fiery gold (Zokito)
-    wakan: '#06b6d4',     // Tidal cyan/aqua
-    sundiata: '#facc15',  // Solar Lion gold
+    marcus: '#38bdf8',
+    kofi: '#f59e0b',
+    amina: '#a855f7',
+    xochitl: '#fb923c',
+    wakan: '#06b6d4',
+    sundiata: '#facc15',
     default: '#38bdf8'
   };
+
+  const solarLionImg = new Image();
+  let solarLionReady = false;
+  solarLionImg.onload = () => {
+    solarLionReady = true;
+  };
+  solarLionImg.src = 'solar-lion-roar.png';
 
   function resolveHeroId(rawName) {
     const key = String(rawName || '').trim().toLowerCase();
@@ -66,10 +73,11 @@
     const mapped = resolveHeroId(raw);
     if (HERO_AURA_COLORS[mapped]) return mapped;
 
-    // Fallback: inspect HUD / log text if gameState uses custom labels like "Sovereign Custom"
     const hudText = (document.body && document.body.innerText) || '';
     const lower = hudText.toLowerCase();
-    if (lower.includes('kofi osei') || lower.includes('crucible hammer')) return 'kofi';
+    if (lower.includes('kofi osei') || lower.includes('anvil hammer') || lower.includes('crucible hammer')) {
+      return 'kofi';
+    }
     if (lower.includes('amina zazzau')) return 'amina';
     if (lower.includes('wakan') || lower.includes('guacan')) return 'wakan';
     if (lower.includes('zokito') || lower.includes('xochitl')) return 'xochitl';
@@ -101,30 +109,46 @@
   }
 
   // ---------------------------------------------------------------------------
-  // 3) PATCH COMBAT STATE (SHARED BY STORY MODE & HERO VS. VILLAIN / GAUNTLET)
+  // 3) PATCH COMBAT STATE
   // ---------------------------------------------------------------------------
   const PATCH_FX = {
-    marcusCharge: 0,        // 0..1 -> up to 1.85x damage multiplier
-    vfx: [],                // Active beams, spears, hammers, waves, wings, clocks
-    orbs: [],               // Ground-rolling Marrow Orbs with labels
-    popups: [],             // Floating point/status callouts
-    droids: [],             // Spaced, aggressive Story Mode procedural droids
-    bossPhaseTriggered: {}, // Tracks 70% / 35% / KO shatter gates per boss instance
+    marcusCharge: 0,
+    vfx: [],
+    orbs: [],
+    popups: [],
+    droids: [],
+    bossPhaseTriggered: {},
     breathPhase: 0,
     chronoAiTimer: 1.4,
-    chronoSide: 1,          // 1 = right/front, -1 = behind hero
+    chronoSide: 1,
     chronoTelegraph: 0,
     droidAttackTimer: 1.6,
     koHoldRemaining: 0,
     koHoldBossKey: '',
     hiddenBannerEls: [],
-    lastStrikeAt: 0
+    lastStrikeAt: 0,
+    seededDemoOrbs: false
   };
 
   window.RFL_PATCH_FX = PATCH_FX;
 
+  function getCombatCanvas() {
+    return document.getElementById('gameCanvas') || document.querySelector('canvas');
+  }
+
   function getGroundY(canvas) {
     return Math.max(48, (canvas ? canvas.height : 280) - 38);
+  }
+
+  function getHeroAnchor(canvas) {
+    const w = canvas ? canvas.width : 400;
+    const groundY = getGroundY(canvas);
+    const gs = window.gameState;
+    const rawX = gs && typeof gs.heroX === 'number' ? gs.heroX : w * 0.22;
+    const rawY = gs && typeof gs.heroY === 'number' ? gs.heroY : groundY;
+    const heroX = Math.max(36, Math.min(w - 48, rawX));
+    const heroY = Math.min(groundY, Math.max(44, rawY));
+    return { heroX, heroY, groundY };
   }
 
   function addVfx(effect) {
@@ -163,8 +187,9 @@
     }
   }
 
-  // Spawn a color-coded Marrow Orb rolling on the floor
   function spawnMarrowOrb(x, groundY, forceType) {
+    const canvas = getCombatCanvas();
+    const w = canvas ? canvas.width : 400;
     const roll = Math.random();
     let type = forceType || 'cyan';
     if (!forceType) {
@@ -178,10 +203,11 @@
       emerald: { color: '#10b981', glow: 'rgba(16,185,129,0.95)', pts: 50, heal: 14, label: '+14 HP' }
     }[type];
 
+    const safeX = Math.max(40, Math.min(w - 40, x + (Math.random() - 0.5) * 32));
     PATCH_FX.orbs.push({
-      x: x + (Math.random() - 0.5) * 32,
+      x: safeX,
       y: groundY - 8,
-      vx: (Math.random() - 0.5) * 3.2,
+      vx: (Math.random() - 0.5) * 2.4,
       r: type === 'gold' ? 9 : 7.5,
       spin: 0,
       type,
@@ -190,27 +216,26 @@
       pts: palette.pts,
       heal: palette.heal,
       label: palette.label,
-      life: 16
+      grace: 0.55,
+      life: 18
     });
   }
 
-  // Public hooks so the portal or external scripts can trigger orbs/kills directly
   window.RFLDropMarrowOrb = function (x, forceType) {
-    const canvas = document.getElementById('gameCanvas') || document.querySelector('canvas');
+    const canvas = getCombatCanvas();
     const gy = getGroundY(canvas);
     const ox = typeof x === 'number' ? x : (canvas ? canvas.width * 0.65 : 260);
     spawnMarrowOrb(ox, gy, forceType);
   };
 
   window.RFLOnEnemyDefeated = function (x, isBoss) {
-    const canvas = document.getElementById('gameCanvas') || document.querySelector('canvas');
+    const canvas = getCombatCanvas();
     const gy = getGroundY(canvas);
     const ox = typeof x === 'number' ? x : (canvas ? canvas.width * 0.72 : 300);
     spawnMarrowOrb(ox, gy, isBoss ? 'gold' : undefined);
     if (isBoss) spawnMarrowOrb(ox - 26, gy, 'cyan');
   };
 
-  // Spawn and space Story Mode procedural droids so they flank instead of clumping
   function ensureStoryDroids(canvas) {
     if (!canvas) return;
     const gs = window.gameState;
@@ -225,7 +250,7 @@
       const slot = slotOffsets[alive.length % slotOffsets.length];
       PATCH_FX.droids.push({
         id: 'droid_' + Date.now() + '_' + Math.floor(Math.random() * 999),
-        x: Math.min(w - 42, w - slot),
+        x: Math.min(w - 42, Math.max(w * 0.52, w - slot)),
         y: groundY,
         hp: 42,
         maxHp: 42,
@@ -245,9 +270,7 @@
   function triggerHeroMoveVfx(heroId, canvas, moveType) {
     if (!canvas) return;
     const w = canvas.width;
-    const groundY = getGroundY(canvas);
-    const heroX = (window.gameState && window.gameState.heroX) || w * 0.22;
-    const heroY = (window.gameState && window.gameState.heroY) || groundY;
+    const { heroX, heroY, groundY } = getHeroAnchor(canvas);
     PATCH_FX.lastStrikeAt = performance.now();
 
     if (heroId === 'xochitl') {
@@ -269,7 +292,9 @@
     } else if (heroId === 'wakan') {
       addVfx({ type: 'tidal_wave', x: heroX + 16, y: groundY, life: 1.45 });
       addVfx({ type: 'hydro_net', x: w * 0.68, y: groundY - 38, life: 1.25 });
-      PATCH_FX.droids.forEach((d) => { d.frozen = 1.25; });
+      PATCH_FX.droids.forEach((d) => {
+        d.frozen = 1.25;
+      });
     } else if (heroId === 'marcus') {
       const mult = 1 + Math.min(0.85, PATCH_FX.marcusCharge * 0.85);
       addVfx({
@@ -298,7 +323,7 @@
     if (!canvas) return;
     const w = canvas.width;
     const groundY = getGroundY(canvas);
-    const heroX = (window.gameState && window.gameState.heroX) || w * 0.22;
+    const { heroX } = getHeroAnchor(canvas);
     const key = String(bossId || '').toLowerCase();
 
     if (key.includes('void') || key.includes('nanami') || key.includes('nnamdi')) {
@@ -336,7 +361,6 @@
     }
   }
 
-  // Temporarily hold victory/Payhip modals so Chrono-Lock clock shatter & moves play out first
   function holdVictoryBannerForShatter(durationSec, bossKey) {
     PATCH_FX.koHoldRemaining = Math.max(PATCH_FX.koHoldRemaining, durationSec);
     PATCH_FX.koHoldBossKey = bossKey;
@@ -368,7 +392,7 @@
   }
 
   // ---------------------------------------------------------------------------
-  // 5) SAFE EXECUTE STRIKE WRAPPER (GUARDS, SHIELDS, PHASE GATES, DROIDS)
+  // 5) SAFE EXECUTE STRIKE WRAPPER
   // ---------------------------------------------------------------------------
   function installSafeExecuteStrike() {
     if (typeof window.executeStrike !== 'function') return false;
@@ -388,7 +412,7 @@
         if (mapped) args[0] = mapped;
       }
 
-      const canvas = document.getElementById('gameCanvas') || document.querySelector('canvas');
+      const canvas = getCombatCanvas();
       const groundY = getGroundY(canvas);
       const activeHero = detectActiveHeroId(args[0]);
 
@@ -397,7 +421,6 @@
 
       triggerHeroMoveVfx(activeHero, canvas, args[0] === 'trinity' ? 'trinity' : 'strike');
 
-      // Hit Story Mode procedural droids and roll Marrow Orbs on defeat
       let killedAny = false;
       PATCH_FX.droids.forEach((d) => {
         if (d.hp > 0) {
@@ -411,12 +434,11 @@
           }
         }
       });
-      if (!killedAny && Math.random() < 0.35 && canvas) {
+      if (!killedAny && Math.random() < 0.45 && canvas) {
         spawnMarrowOrb(canvas.width * 0.62, groundY);
       }
       PATCH_FX.droids = PATCH_FX.droids.filter((d) => d.hp > 0 || d.flash > 0);
 
-      // Boss Phase Gates (70%, 35%, and Chrono-Lock KO shatter before banners)
       if (gs && gs.enemy && gs.enemy.maxHp) {
         const eId = String(gs.enemy.id || gs.enemy.name || 'boss');
         const ratio = gs.enemy.hp / gs.enemy.maxHp;
@@ -458,7 +480,7 @@
   };
 
   // ---------------------------------------------------------------------------
-  // 6) CANVAS OVERLAY RENDERER (DROIDS, ORBS, SHIELDS, BREATHING & SIGNATURES)
+  // 6) CANVAS OVERLAY RENDERER
   // ---------------------------------------------------------------------------
   function startOverlayLoop() {
     let lastTime = performance.now();
@@ -475,22 +497,27 @@
         }
       }
 
-      const canvas = document.getElementById('gameCanvas') || document.querySelector('canvas');
+      const canvas = getCombatCanvas();
       if (canvas && canvas.getContext) {
         const ctx = canvas.getContext('2d');
         const gs = window.gameState;
         const w = canvas.width;
         const h = canvas.height;
-        const groundY = getGroundY(canvas);
 
         if (w > 0 && h > 0 && ctx) {
           ctx.save();
+          ctx.globalCompositeOperation = 'source-over';
 
-          const heroX = (gs && gs.heroX) || w * 0.22;
-          const heroY = (gs && gs.heroY) || groundY;
+          const { heroX, heroY, groundY } = getHeroAnchor(canvas);
           const activeHero = detectActiveHeroId();
 
-          // A) Aggressive Chrono-Lock Time-Shift Cadence (Story & Versus/Gauntlet)
+          if (!PATCH_FX.seededDemoOrbs && PATCH_FX.orbs.length === 0) {
+            PATCH_FX.seededDemoOrbs = true;
+            spawnMarrowOrb(w * 0.56, groundY, 'cyan');
+            spawnMarrowOrb(w * 0.66, groundY, 'gold');
+          }
+
+          // A) Chrono-Lock Time-Shift Cadence
           if (gs && gs.enemy && !gs.paused && gs.enemy.hp > 0) {
             const eKey = String(gs.enemy.id || gs.enemy.name || '').toLowerCase();
             if (eKey.includes('chrono')) {
@@ -517,7 +544,7 @@
             }
           }
 
-          // B) Story Mode Articulated Droids with Separation & Attack Cooldowns
+          // B) Story Mode Articulated Droids
           ensureStoryDroids(canvas);
           PATCH_FX.droidAttackTimer -= dt;
           PATCH_FX.droids.forEach((d, idx) => {
@@ -528,7 +555,7 @@
             if (d.frozen > 0) {
               d.frozen -= dt;
             } else if (!gs || !gs.paused) {
-              const targetX = heroX + 54 + idx * 44;
+              const targetX = Math.min(w - 38, heroX + 58 + idx * 44);
               if (d.x > targetX) d.x += d.vx;
               else if (d.x < targetX - 18) d.x += 0.4;
 
@@ -600,17 +627,18 @@
           // C) Ground-Rolling Color-Coded Marrow Orbs + Value Labels
           PATCH_FX.orbs.forEach((orb) => {
             orb.life -= dt;
+            if (orb.grace > 0) orb.grace -= dt;
             orb.x += orb.vx;
             orb.vx *= 0.94;
             orb.spin += dt * 5;
             orb.y = groundY - orb.r + 1;
 
             const dx = heroX - orb.x;
-            if (Math.abs(dx) < 130) {
-              orb.x += Math.sign(dx) * Math.min(Math.abs(dx), 4.0);
+            if (orb.grace <= 0 && Math.abs(dx) < 110) {
+              orb.x += Math.sign(dx) * Math.min(Math.abs(dx), 3.4);
             }
 
-            if (Math.abs(dx) < 34) {
+            if (orb.grace <= 0 && Math.abs(dx) < 28) {
               orb.life = 0;
               addPopup(heroX, groundY - 64, orb.label, orb.color);
               creditSharedWallet(orb.pts, orb.heal);
@@ -636,7 +664,7 @@
           });
           PATCH_FX.orbs = PATCH_FX.orbs.filter((o) => o.life > 0);
 
-          // D) Persistent Golden Anvil Hammer for Kofi Osei (idle & swing)
+          // D) Persistent Golden Anvil Hammer for Kofi Osei
           if (activeHero === 'kofi') {
             const sinceStrike = (now - PATCH_FX.lastStrikeAt) / 1000;
             const swingAngle =
@@ -660,7 +688,7 @@
             ctx.restore();
           }
 
-          // E) Active Hero Shield Aura (aura-matched across all Vanguard heroes)
+          // E) Active Hero Shield Aura
           if (gs && (gs.isGuarding || gs.heroShieldActive)) {
             const sColor = getHeroShieldColor(activeHero);
             ctx.save();
@@ -685,11 +713,9 @@
               const wx = fx.x + t * (w - 10);
               const waveH = 68 * Math.sin(Math.min(1, t * 1.25) * Math.PI * 0.78 + 0.22);
               ctx.save();
-              // Undertow base
               ctx.fillStyle = 'rgba(8, 145, 178, 0.45)';
               ctx.fillRect(Math.max(0, wx - 96), groundY - 12, 96, 14);
 
-              // Curling barrel gradient
               const grad = ctx.createLinearGradient(wx - 68, groundY - waveH, wx + 24, groundY);
               grad.addColorStop(0, 'rgba(6, 182, 212, 0.12)');
               grad.addColorStop(0.5, 'rgba(14, 165, 233, 0.85)');
@@ -705,7 +731,6 @@
               ctx.closePath();
               ctx.fill();
 
-              // Curling crest lip & foam streaks
               ctx.strokeStyle = '#ffffff';
               ctx.lineWidth = 3;
               ctx.beginPath();
@@ -747,7 +772,6 @@
               ctx.lineTo(fx.x + 14, groundY * 0.64);
               ctx.lineTo(fx.x - 8, groundY);
               ctx.stroke();
-              // Ground scorch flash
               ctx.fillStyle = `rgba(250, 204, 21, ${(1 - t) * 0.55})`;
               ctx.beginPath();
               ctx.ellipse(fx.x - 8, groundY, 34 * (0.4 + t), 7, 0, 0, Math.PI * 2);
@@ -852,10 +876,14 @@
                 ctx.globalAlpha = 0.85 * (1 - bt * 0.3);
                 ctx.fillRect(startX, fx.y - beamH / 2, endX - startX, beamH);
                 const lx = isVoid ? fx.x - bt * (w - 40) : fx.x + bt * (w - 40);
-                ctx.fillStyle = isVoid ? '#1e1b4b' : '#f59e0b';
-                ctx.beginPath();
-                ctx.arc(lx, fx.y, 26, 0, Math.PI * 2);
-                ctx.fill();
+                if (!isVoid && solarLionReady) {
+                  ctx.drawImage(solarLionImg, lx - 34, fx.y - 30, 68, 56);
+                } else {
+                  ctx.fillStyle = isVoid ? '#1e1b4b' : '#f59e0b';
+                  ctx.beginPath();
+                  ctx.arc(lx, fx.y, 26, 0, Math.PI * 2);
+                  ctx.fill();
+                }
               }
               ctx.restore();
             } else if (fx.type === 'chrono_shift') {
