@@ -2229,10 +2229,12 @@
     let playerHp = 100, isShieldActive = false, absorbedCharge = 0, bgScrollOffset = 0;
     let sundiataDrumBeat = { active: false, timer: 0, maxTimer: 16 };
     let xochitlFlight = { active: false, state: 'INACTIVE', x: 0, y: 0, timer: 0, diveAngle: 0 };
-    let lionRoars = [], daggers = [];
+    let lionRoars = [], lionCharges = [], daggers = [], tsunamiWaves = [], spears = [], sonicRings = [];
+    let kofiHammerSwing = { active: false, timer: 0 };
+    let trinityBeam = { active: false, timer: 0, maxTimer: 58, buildup: 18, x: 0, y: 0, dir: 1 };
     const trinityCollapseState = { active: false, timer: 0, maxTimer: 95, originX: 380, originY: 156, shattered: false, beamFired: false };
     let trinityState = { active: false, timer: 0, maxTimer: 110, announceText: "SYMBIOTIC PRIME GOLDEN LION WAR!", comboTitle: "3/3 GOLDEN LION WAR", flashAlpha: 0, showTrio: true };
-    let luettaState = { active: false, timer: 0, maxTimer: 100, yOffset: -55 };
+    let luettaState = { active: false, timer: 0, maxTimer: 120, yOffset: -55 };
     let currentWave = 1, mobsRemaining = 22, mobsTotal = 22, pendingSpawns = 0, enemies = [];
     let boss = { x: 385, y: 0, vy: 0, hp: 160, maxHp: 160, dmg: 12, active: false, type: "chrono", label: "Chrono-Lock", spriteKey: "boss", hitFlash: 0, phase: 1, alpha: 1, isVersusBoss: false, shieldActive: false };
     let screenShake = 0, gameActive = true, lightningBolts = [], particles = [], enemyBullets = [], plasmaOrbs = [];
@@ -2254,15 +2256,16 @@
       inputHeld.left = false; inputHeld.right = false;
       document.querySelectorAll(".btn.held").forEach(b => b.classList.remove("held"));
       leadX = 90; leadY = 0; leadVy = 0; leadFacing = 1; isGrounded = true; leadLean = 0; walkCadence = 0;
-      isShieldActive = false; bossTelegraph = { active: false, timer: 0, label: "" };
+      isShieldActive = false; absorbedCharge = 0; bossTelegraph = { active: false, timer: 0, label: "" };
       boss.shieldActive = false; boss.hitFlash = 0; boss.alpha = 1; boss.phase = 1;
       trinityCollapseState.active = false; trinityCollapseState.timer = 0; trinityCollapseState.shattered = false; trinityCollapseState.beamFired = false;
-      sundiataDrumBeat.active = false;
+      trinityBeam.active = false; trinityBeam.timer = 0;
+      sundiataDrumBeat.active = false; kofiHammerSwing.active = false;
       xochitlFlight = { active: false, state: 'INACTIVE', x: 0, y: 0, timer: 0, diveAngle: 0 };
       trinityState.active = false; trinityState.timer = 0; trinityState.flashAlpha = 0; trinityState.showTrio = true;
       luettaState.active = false; luettaState.timer = 0; luettaState.yOffset = -55;
       lightningBolts = []; particles = []; enemyBullets = []; plasmaOrbs = [];
-      lionRoars = []; daggers = []; floatingTexts = [];
+      lionRoars = []; lionCharges = []; daggers = []; tsunamiWaves = []; spears = []; sonicRings = []; floatingTexts = [];
       const pauseBtn = document.getElementById("pauseBtn");
       if (pauseBtn) { pauseBtn.classList.remove("paused"); pauseBtn.innerText = "⏸ Pause"; }
       const pauseOverlay = document.getElementById("pauseOverlay");
@@ -2714,41 +2717,68 @@
       for (let i = 0; i < count; i++) particles.push({ x, y, vx: (Math.random() - 0.5) * 7, vy: (Math.random() - 0.5) * 7, color, size: Math.random() * 4 + 2, life: 24 });
     }
 
+    function launchSolarLionCharge(damageAmt = 8) {
+      const dir = leadFacing || 1;
+      playSound('roar');
+      screenShake = 16;
+      lionCharges.push({
+        x: leadX + dir * 24,
+        y: (FLOOR_Y - 102) - leadY,
+        vx: dir * 10.2,
+        w: 122,
+        h: 98,
+        dir,
+        dmg: damageAmt,
+        life: 62,
+        hitIds: new Set(),
+        bossHitCooldown: 0
+      });
+      lionRoars.push({ x: leadX + dir * 48, y: FLOOR_Y - 52 - leadY, r: 22, life: 30 });
+    }
+
     function executeStrike() {
       if (!canActInBrawler()) return;
       initAudio();
+      const dir = leadFacing || 1;
       const target = getClosestTarget(leadX);
       const tx = target ? target.x : leadX + 240;
       const ty = boss.active ? FLOOR_Y - 50 + boss.y : (target ? target.y : FLOOR_Y - 50);
 
       if (activeLead === "xochitl") {
-        xochitlFlight.active = true;
-        xochitlFlight.timer = 40;
-        leadY = Math.max(leadY, 56);
-        isGrounded = false;
-        playSound('sonic');
+        xochitlFlight.active = true; xochitlFlight.timer = 40;
+        leadY = Math.max(leadY, 56); isGrounded = false; playSound('sonic');
         for (let i = 0; i < 3; i++) {
-          daggers.push({
-            x: leadX + 36,
-            y: (FLOOR_Y - 62) - leadY + i * 10,
-            vx: (leadFacing || 1) * (9.5 + i * 1.2),
-            vy: (i - 1) * 0.9,
-            life: 65
-          });
+          daggers.push({ x: leadX + 36, y: (FLOOR_Y - 62) - leadY + i * 10, vx: dir * (9.5 + i * 1.2), vy: (i - 1) * 0.9, life: 65 });
         }
-        applyDamageToTarget(target, 4, "#f59e0b");
-        addTrinityCharge(16);
-        return;
+        applyDamageToTarget(target, 4, "#f59e0b"); addTrinityCharge(16); return;
       }
-
       if (activeLead === "sundiata") {
-        playSound('drum');
-        sundiataDrumBeat.active = true;
-        sundiataDrumBeat.timer = 18;
-        lionRoars.push({ x: leadX + 42, y: FLOOR_Y - 48 - leadY, r: 16, life: 24 });
-        applyDamageToTarget(target, 5, "#facc15");
-        addTrinityCharge(18);
-        return;
+        playSound('drum'); sundiataDrumBeat.active = true; sundiataDrumBeat.timer = 18;
+        launchSolarLionCharge(7); addTrinityCharge(18); return;
+      }
+      if (activeLead === "wakan") {
+        playSound('net');
+        tsunamiWaves.push({ x: leadX + dir * 32, y: FLOOR_Y - 64, vx: dir * 7.5, w: 34, h: 64, life: 68 });
+        applyDamageToTarget(target, 4, "#38bdf8"); addTrinityCharge(16); return;
+      }
+      if (activeLead === "amina") {
+        playSound('zap');
+        spears.push({ x: leadX + dir * 36, y: (FLOOR_Y - 56) - leadY, vx: dir * 11.5, life: 55, returning: false });
+        applyDamageToTarget(target, 4, "#a78bfa"); addTrinityCharge(16); return;
+      }
+      if (activeLead === "kofi") {
+        playSound('drum'); kofiHammerSwing = { active: true, timer: 16 };
+        screenShake = 12; applyDamageToTarget(target, 6, "#fbbf24"); addTrinityCharge(18); return;
+      }
+      if (activeLead === "nenambi") {
+        playSound('sonic');
+        sonicRings.push({ x: leadX + dir * 36, y: (FLOOR_Y - 52) - leadY, vx: dir * 8.5, r: 14, life: 52 });
+        applyDamageToTarget(target, 4, "#66fcf1"); addTrinityCharge(18); return;
+      }
+      if (activeLead === "kensei") {
+        playSound('hit');
+        generateLightning(leadX + 28, FLOOR_Y - 58 - leadY, tx + 20, ty - 6, 6);
+        applyDamageToTarget(target, 6, "#e2e8f0"); addTrinityCharge(17); return;
       }
 
       playSound('zap');
@@ -2763,30 +2793,26 @@
       const dir = leadFacing || 1;
 
       if (activeLead === "xochitl") {
-        xochitlFlight.active = true;
-        xochitlFlight.timer = 48;
-        leadY = Math.max(leadY, 70);
-        isGrounded = false;
-        playSound('orb');
-        for (let i = -1; i <= 1; i++) {
-          daggers.push({
-            x: leadX + dir * 35,
-            y: FLOOR_Y - 60 - leadY,
-            vx: dir * 9.2,
-            vy: i * 1.8,
-            life: 75
-          });
-        }
-        addTrinityCharge(20);
-        return;
+        xochitlFlight.active = true; xochitlFlight.timer = 48;
+        leadY = Math.max(leadY, 70); isGrounded = false; playSound('orb');
+        for (let i = -1; i <= 1; i++) daggers.push({ x: leadX + dir * 35, y: FLOOR_Y - 60 - leadY, vx: dir * 9.2, vy: i * 1.8, life: 75 });
+        addTrinityCharge(20); return;
       }
-
-      if (activeLead === "sundiata") {
-        playSound('roar');
-        lionRoars.push({ x: leadX + dir * 48, y: FLOOR_Y - 52 - leadY, r: 24, life: 34 });
-        if (boss.active) applyDamageToTarget(boss, 6, "#facc15");
-        addTrinityCharge(20);
-        return;
+      if (activeLead === "sundiata") { launchSolarLionCharge(10); addTrinityCharge(20); return; }
+      if (activeLead === "wakan") {
+        playSound('orb');
+        tsunamiWaves.push({ x: leadX + dir * 28, y: FLOOR_Y - 82, vx: dir * 8.4, w: 48, h: 82, life: 75 });
+        addTrinityCharge(20); return;
+      }
+      if (activeLead === "nenambi") {
+        playSound('sonic');
+        sonicRings.push({ x: leadX + dir * 32, y: (FLOOR_Y - 52) - leadY, vx: dir * 9.2, r: 22, life: 60 });
+        addTrinityCharge(20); return;
+      }
+      if (activeLead === "amina") {
+        playSound('celestial');
+        for (let i = -1; i <= 1; i++) spears.push({ x: leadX + dir * 36, y: (FLOOR_Y - 62) - leadY + i * 12, vx: dir * 11, life: 60 });
+        addTrinityCharge(20); return;
       }
 
       playSound('orb');
@@ -2803,20 +2829,42 @@
     function executeTrinitySurge() {
       if (!canActInBrawler() || (trinityCharge < 67 && !lionWarActive)) return;
       initAudio();
+      const dir = leadFacing || 1;
+      const isFullBeat3 = trinityCharge >= 95 || lionWarActive;
+
       lionWarActive = true;
-      lionWarTimer = 140;
+      lionWarTimer = isFullBeat3 ? 170 : 120;
       trinityState.active = true;
-      trinityState.timer = 110;
-      trinityCharge = 0;
-      nenambiWaveWingActive = false;
-      nenambiAmplifyStack = 1.0;
-      lionRoars.push({ x: leadX + 36, y: FLOOR_Y - 48 - leadY, r: 28, life: 38 });
-      playSound('roar');
-      screenShake = 22;
-      spawnFloatingText(LOGICAL_W / 2, 86, "🦁 SOLAR LION WAR!", "#facc15");
-      logBrawler("🦁 SOLAR LION WAR unleashed! Golden Lion aura & 1.75x damage active!");
-      if (boss.active) applyDamageToTarget(boss, 18, "#facc15");
-      else enemies.forEach(e => { if (e.active) onEnemyDestroyed(e); });
+      trinityState.timer = 115;
+
+      // 80% drain curve
+      trinityCharge = Math.max(0, Math.round(trinityCharge * 0.2));
+      nenambiWaveWingActive = trinityCharge >= 67;
+      nenambiAmplifyStack = nenambiWaveWingActive ? 1.65 : 1.0;
+
+      trinityBeam = {
+        active: true,
+        timer: 58,
+        maxTimer: 58,
+        buildup: 18,
+        x: leadX + (dir > 0 ? 58 : 6),
+        y: (FLOOR_Y - 48) - leadY,
+        dir
+      };
+
+      playSound('drum');
+      screenShake = 26;
+      spawnFloatingText(LOGICAL_W / 2, 78, "🦁 BEAT 3/3: GOLDEN LION WAR!", "#facc15");
+      logBrawler("🦁 TRINITY SURGE: Golden Lion War wave tearing through — near-lethal finisher!");
+
+      if (boss.active) {
+        const finisherDmg = isFullBeat3
+          ? Math.max(45, Math.round(boss.maxHp * 0.78))
+          : Math.max(24, Math.round(boss.maxHp * 0.42));
+        applyDamageToTarget(boss, finisherDmg, "#facc15");
+      } else {
+        enemies.forEach(e => { if (e.active) onEnemyDestroyed(e); });
+      }
       updateHUD();
     }
 
@@ -2824,13 +2872,15 @@
       if (!canActInBrawler()) return;
       initAudio();
       luettaState.active = true;
-      luettaState.timer = 100;
+      luettaState.timer = 120;
       luettaState.yOffset = -55;
       playerHp = 100;
-      addTrinityCharge(30);
+      isShieldActive = true;
+      absorbedCharge = 100;
+      addTrinityCharge(25);
       playSound('celestial');
-      spawnFloatingText(leadX + 32, FLOOR_Y - 96 - leadY, "★ MOTHER LUETTA: FULL HEAL!", "#fde047");
-      logBrawler("★ MOTHER LUETTA descends! Team Health restored to 100 & Trinity Charge +30%!");
+      spawnFloatingText(leadX + 32, FLOOR_Y - 96 - leadY, "★ 100% HP + SHIELD!", "#fde047");
+      logBrawler("★ Mother Luetta descends in a celestial golden DNA beam, restoring Team Health & Shield!");
       updateHUD();
     }
 
@@ -2920,58 +2970,141 @@
         const dg = daggers[i];
         if (combatStarted && !isPaused && !countdownState.active) { dg.x += dg.vx; dg.y += dg.vy; dg.life--; }
         ctx.save();
-        ctx.fillStyle = "#f59e0b";
-        ctx.strokeStyle = "#fef08a";
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.moveTo(dg.x + 12, dg.y);
-        ctx.lineTo(dg.x - 10, dg.y - 4);
-        ctx.lineTo(dg.x - 6, dg.y + 4);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-        ctx.restore();
+        ctx.fillStyle = "#f59e0b"; ctx.strokeStyle = "#fef08a"; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(dg.x + 12, dg.y); ctx.lineTo(dg.x - 10, dg.y - 4); ctx.lineTo(dg.x - 6, dg.y + 4); ctx.closePath();
+        ctx.fill(); ctx.stroke(); ctx.restore();
         if (boss.active && Math.abs(dg.x - (boss.x + 35)) < 44) { applyDamageToTarget(boss, 3, "#f59e0b"); daggers.splice(i, 1); continue; }
         let hitD = false;
         enemies.forEach(e => { if (!hitD && e.active && Math.abs(dg.x - e.x) < 28) { applyDamageToTarget(e, 3, "#f59e0b"); hitD = true; } });
         if (hitD || dg.x < -30 || dg.x > LOGICAL_W + 30 || dg.life <= 0) daggers.splice(i, 1);
       }
 
-      // Solar Lion roar waves & aura
-      for (let i = lionRoars.length - 1; i >= 0; i--) {
-        const lr = lionRoars[i];
-        lr.r += 4.5;
-        lr.life--;
-        ctx.save();
-        ctx.strokeStyle = `rgba(250, 204, 21, ${Math.max(0, lr.life / 34)})`;
-        ctx.lineWidth = 5;
-        ctx.beginPath();
-        ctx.arc(lr.x, lr.y, lr.r, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
-        if (lr.life <= 0) lionRoars.splice(i, 1);
+      // Signature hero projectiles: Wakan tsunami, Amina spears, Nénambi sonic rings, Kofi hammer swing
+      for (let i = tsunamiWaves.length - 1; i >= 0; i--) {
+        const tw = tsunamiWaves[i];
+        if (combatStarted && !isPaused && !countdownState.active) { tw.x += tw.vx; tw.life--; }
+        ctx.save(); ctx.fillStyle = "rgba(56, 189, 248, 0.72)"; ctx.strokeStyle = "#e0f2fe"; ctx.lineWidth = 2;
+        ctx.fillRect(tw.x, tw.y, tw.w, tw.h); ctx.strokeRect(tw.x, tw.y, tw.w, tw.h); ctx.restore();
+        if (boss.active && Math.abs(tw.x - (boss.x + 30)) < 48) { applyDamageToTarget(boss, 4, "#38bdf8"); tsunamiWaves.splice(i, 1); continue; }
+        if (tw.life <= 0 || tw.x < -60 || tw.x > LOGICAL_W + 60) tsunamiWaves.splice(i, 1);
       }
-      if (lionWarActive && ASSETS.solarLion.complete && ASSETS.solarLion.naturalWidth > 0) {
-        ctx.save();
-        ctx.globalAlpha = 0.78;
-        ctx.drawImage(ASSETS.solarLion, leadX - 24, drawLeadY - 46, 132, 132);
-        ctx.restore();
+      for (let i = spears.length - 1; i >= 0; i--) {
+        const sp = spears[i];
+        if (combatStarted && !isPaused && !countdownState.active) { sp.x += sp.vx; sp.life--; }
+        ctx.save(); ctx.strokeStyle = "#c084fc"; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(sp.x - 16, sp.y); ctx.lineTo(sp.x + 18, sp.y); ctx.stroke(); ctx.restore();
+        if (boss.active && Math.abs(sp.x - (boss.x + 35)) < 44) { applyDamageToTarget(boss, 4, "#c084fc"); spears.splice(i, 1); continue; }
+        if (sp.life <= 0 || sp.x < -40 || sp.x > LOGICAL_W + 40) spears.splice(i, 1);
+      }
+      for (let i = sonicRings.length - 1; i >= 0; i--) {
+        const sr = sonicRings[i];
+        if (combatStarted && !isPaused && !countdownState.active) { sr.x += sr.vx; sr.r += 0.6; sr.life--; }
+        ctx.save(); ctx.strokeStyle = "#66fcf1"; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(sr.x, sr.y, sr.r, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+        if (boss.active && Math.abs(sr.x - (boss.x + 35)) < 48) { applyDamageToTarget(boss, 4, "#66fcf1"); sonicRings.splice(i, 1); continue; }
+        if (sr.life <= 0 || sr.x < -40 || sr.x > LOGICAL_W + 40) sonicRings.splice(i, 1);
+      }
+      if (kofiHammerSwing.active) {
+        kofiHammerSwing.timer--;
+        ctx.save(); ctx.strokeStyle = "#fbbf24"; ctx.lineWidth = 6;
+        ctx.beginPath(); ctx.arc(leadX + 46, (FLOOR_Y - 38) - leadY, 44, -0.8, 1.1); ctx.stroke(); ctx.restore();
+        if (kofiHammerSwing.timer <= 0) kofiHammerSwing.active = false;
       }
 
-      // Mother Luetta heavenly descent & auto-reset
+      // Forward-rushing Solar Lion
+      for (let i = lionCharges.length - 1; i >= 0; i--) {
+        const lc = lionCharges[i];
+        if (combatStarted && !isPaused && !countdownState.active) { lc.x += lc.vx; lc.life--; if (lc.bossHitCooldown > 0) lc.bossHitCooldown--; }
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, lc.life / 14);
+        ctx.translate(lc.x + (lc.dir < 0 ? lc.w : 0), lc.y);
+        ctx.scale(lc.dir, 1);
+        if (ASSETS.solarLion.complete && ASSETS.solarLion.naturalWidth > 0) ctx.drawImage(ASSETS.solarLion, 0, 0, lc.w, lc.h);
+        else { ctx.fillStyle = "#facc15"; ctx.fillRect(0, 12, lc.w, lc.h - 24); }
+        ctx.restore();
+        enemies.forEach((e) => { if (e.active && !lc.hitIds.has(e.uid) && Math.abs(e.x - (lc.x + lc.w * 0.5)) < 68) { lc.hitIds.add(e.uid); applyDamageToTarget(e, lc.dmg, "#facc15"); } });
+        if (boss.active && lc.bossHitCooldown <= 0 && Math.abs((boss.x + 35) - (lc.x + lc.w * 0.5)) < 76) { lc.bossHitCooldown = 12; applyDamageToTarget(boss, lc.dmg, "#facc15"); }
+        if (lc.x < -160 || lc.x > LOGICAL_W + 160 || lc.life <= 0) lionCharges.splice(i, 1);
+      }
+
+      // Solar Lion roar waves
+      for (let i = lionRoars.length - 1; i >= 0; i--) {
+        const lr = lionRoars[i];
+        lr.r += 4.5; lr.life--;
+        ctx.save();
+        ctx.strokeStyle = `rgba(250, 204, 21, ${Math.max(0, lr.life / 34)})`; ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.arc(lr.x, lr.y, lr.r, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+        if (lr.life <= 0) lionRoars.splice(i, 1);
+      }
+
+      // 3-Stage Trinity Surge: (1) Trio Lineup + Ring Buildup -> (2) Lion Rush + Full Horizontal Beam
+      if (trinityBeam.active) {
+        const elapsed = trinityBeam.maxTimer - trinityBeam.timer;
+        const beamY = (FLOOR_Y - 48) - leadY;
+        const ringR = 38 + Math.min(34, elapsed * 2.2);
+
+        ctx.save();
+        ctx.globalAlpha = 0.85;
+        if (ASSETS.sundiata.complete && ASSETS.sundiata.naturalWidth > 0) ctx.drawImage(ASSETS.sundiata, Math.max(8, leadX - 66), drawLeadY + 2, 56, 76);
+        if (ASSETS.nenambi.complete && ASSETS.nenambi.naturalWidth > 0) ctx.drawImage(ASSETS.nenambi, Math.max(24, leadX - 30), drawLeadY + 4, 56, 74);
+        ctx.strokeStyle = "rgba(250, 204, 21, 0.9)"; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.arc(leadX + 34, beamY, ringR, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+
+        if (elapsed === trinityBeam.buildup) launchSolarLionCharge(15);
+
+        if (elapsed >= trinityBeam.buildup) {
+          const beamStart = leadX + (trinityBeam.dir > 0 ? 52 : 12);
+          const beamEnd = trinityBeam.dir > 0 ? LOGICAL_W : 0;
+          const p = (elapsed - trinityBeam.buildup) / Math.max(1, trinityBeam.maxTimer - trinityBeam.buildup);
+          const thickness = 18 + Math.sin(p * Math.PI) * 28;
+          ctx.save();
+          const grad = ctx.createLinearGradient(beamStart, beamY - thickness, beamStart, beamY + thickness);
+          grad.addColorStop(0, "rgba(139, 92, 246, 0.88)");
+          grad.addColorStop(0.5, "rgba(102, 252, 241, 0.98)");
+          grad.addColorStop(1, "rgba(250, 204, 21, 0.95)");
+          ctx.fillStyle = grad;
+          ctx.fillRect(Math.min(beamStart, beamEnd), beamY - thickness * 0.5, Math.abs(beamEnd - beamStart), thickness);
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(Math.min(beamStart, beamEnd), beamY - thickness * 0.16, Math.abs(beamEnd - beamStart), thickness * 0.32);
+          ctx.restore();
+        }
+
+        if (combatStarted && !isPaused && !countdownState.active) {
+          trinityBeam.timer--;
+          if (elapsed >= trinityBeam.buildup && trinityBeam.timer % 6 === 0 && boss.active) applyDamageToTarget(boss, 5, "#66fcf1");
+          if (trinityBeam.timer <= 0) trinityBeam.active = false;
+        }
+      }
+
+      // Mother Luetta descent WITH vertical healing light beam + golden DNA weave
       if (luettaState.active) {
         luettaState.timer--;
         luettaState.yOffset = Math.min(0, luettaState.yOffset + 2.2);
+        const beamTop = 64 + luettaState.yOffset;
         ctx.save();
         ctx.globalAlpha = Math.min(1, luettaState.timer / 20);
-        if (ASSETS.luetta.complete && ASSETS.luetta.naturalWidth > 0) {
-          ctx.drawImage(ASSETS.luetta, leadX - 10, 14 + luettaState.yOffset, 84, 96);
+        const hGrad = ctx.createLinearGradient(leadX + 32, beamTop, leadX + 32, FLOOR_Y);
+        hGrad.addColorStop(0, "rgba(253, 224, 71, 0.68)");
+        hGrad.addColorStop(0.6, "rgba(102, 252, 241, 0.38)");
+        hGrad.addColorStop(1, "rgba(253, 224, 71, 0.1)");
+        ctx.fillStyle = hGrad;
+        ctx.fillRect(leadX - 18, beamTop, 100, FLOOR_Y - beamTop);
+        ctx.strokeStyle = "rgba(253, 224, 71, 0.9)";
+        ctx.lineWidth = 2.5;
+        for (let strand = 0; strand < 2; strand++) {
+          ctx.beginPath();
+          for (let py = beamTop; py <= FLOOR_Y; py += 8) {
+            const phase = (py - beamTop) * 0.08 + luettaState.timer * 0.25 + strand * Math.PI;
+            const px = (leadX + 32) + Math.sin(phase) * 34;
+            if (py === beamTop) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          }
+          ctx.stroke();
         }
-        ctx.strokeStyle = "#fde047";
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(leadX + 32, 62 + luettaState.yOffset, 48, 0, Math.PI * 2);
-        ctx.stroke();
+        if (ASSETS.luetta.complete && ASSETS.luetta.naturalWidth > 0) ctx.drawImage(ASSETS.luetta, leadX - 10, 14 + luettaState.yOffset, 84, 96);
+        ctx.strokeStyle = "#fde047"; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.arc(leadX + 32, 62 + luettaState.yOffset, 48, 0, Math.PI * 2); ctx.stroke();
         ctx.restore();
         if (luettaState.timer <= 0) luettaState.active = false;
       }
