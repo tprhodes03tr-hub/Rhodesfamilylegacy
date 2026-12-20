@@ -1,44 +1,76 @@
 /**
  * vanguard-clash-patch.js
- * Isolated Card Clash sprite & card-art patch for Rhodes Family Legacy
- * Keeps vanguard-universe.html, 3D Globe, and 2D Side-Brawler untouched.
+ * Isolated Card Clash + Codex Dossier sprite & card-art patch for Rhodes Family Legacy
+ * Keeps vanguard-universe.html, 3D Globe, Marrow Matrix, and 2D Side-Brawler untouched.
  */
 (function () {
   'use strict';
 
-  const CLASH_PATCH_VERSION = '2026-12-19.1';
+  const CLASH_PATCH_VERSION = '2026-12-19.2';
 
   // 1) Central sprite registry for the 4 newly uploaded sheets
   //    Using raw numeric filenames until you decide to rename them.
   const NEW_CLASH_SPRITES = {
     vanguard_brawler: {
       file: '1797716082027.png',
-      label: 'Vanguard Brawler',
+      label: 'Marcus Prime (Forge & Grid)',
       role: 'Strike / Heavy',
       // Percentage crop window for a clean card portrait
       crop: { size: '280% auto', pos: '22% 18%' },
-      stats: { atk: 88, def: 82, spd: 79 }
+      stats: { atk: 88, def: 82, spd: 79 },
+      dossier: {
+        id: 'dossier_1797716082027',
+        name: 'Marcus Prime (Forge & Grid)',
+        role: 'Vanguard Striker • Detroit 313',
+        baseHp: 132,
+        lore: 'Multi-stance vanguard sheet pairing red tactical gear, purple-lightning fists, and dundun/hammer combat poses.',
+        tip: 'Pairs cleanly with Zokito / Xochitl for high-tempo combos.'
+      }
     },
     void_caster: {
       file: '1797716166034.png',
-      label: 'Masked Void Caster',
+      label: 'Vespera (Void-Weaver)',
       role: 'Control / Surge',
       crop: { size: '280% auto', pos: '50% 18%' },
-      stats: { atk: 91, def: 74, spd: 86 }
+      stats: { atk: 91, def: 74, spd: 86 },
+      dossier: {
+        id: 'dossier_1797716166034',
+        name: 'Vespera (Void-Weaver Dossier)',
+        role: 'Syndicate Mystic • Rift Tier',
+        baseHp: 138,
+        lore: 'Masked purple-and-gold caster sheet capturing blade/staff strikes and rift-projection stances.',
+        tip: 'Flip the card to review Anti-Trinity tether counters.'
+      }
     },
     resonance_portrait: {
       file: '1797716603693.png',
-      label: 'Resonance Variant',
+      label: 'Zokito / Xochitl (Resonance)',
       role: 'Support / Tech',
       crop: { size: '120% auto', pos: '50% 20%' },
-      stats: { atk: 84, def: 80, spd: 88 }
+      stats: { atk: 84, def: 80, spd: 88 },
+      dossier: {
+        id: 'dossier_1797716603693',
+        name: 'Zokito / Xochitl (Resonance Variant)',
+        role: 'Solar Tactician • Obsidian Sun',
+        baseHp: 124,
+        lore: 'Alternate resonance portrait/sheet linked to Zokito & Xochitl for Codex and Clash previews.',
+        tip: 'Use special skills to pierce high-DEF Syndicate rigs.'
+      }
     },
     trio_lion_summon: {
       file: '1797716778538.png',
-      label: 'Trinity Lion Surge',
+      label: 'Nnamdi & Solar Lion Surge',
       role: 'Summon / Ultimate',
       crop: { size: '240% auto', pos: '50% 22%' },
-      stats: { atk: 96, def: 85, spd: 83 }
+      stats: { atk: 96, def: 85, spd: 83 },
+      dossier: {
+        id: 'dossier_1797716778538',
+        name: 'Nnamdi & Solar Lion Surge',
+        role: 'Trinity Conduit • Lion Aspect',
+        baseHp: 146,
+        lore: 'Trio and teal-purple lion sheet anchoring harmonic drum/horn resonance and summon bursts.',
+        tip: 'Anchor target when Voided Anti-Trinity is toggled ON.'
+      }
     }
   };
 
@@ -46,7 +78,7 @@
   window.RFL_CLASH_SPRITES = NEW_CLASH_SPRITES;
   window.RFL_CLASH_PATCH_VERSION = CLASH_PATCH_VERSION;
 
-  // 2) Inject lightweight portrait-framing CSS (only affects .rfl-clash-card)
+  // 2) Inject lightweight portrait-framing CSS (only affects .rfl-clash-card / .rfl-clash-art)
   function injectClashStyles() {
     if (document.getElementById('rfl-clash-patch-styles')) return;
     const style = document.createElement('style');
@@ -99,12 +131,43 @@
     return true;
   };
 
-  // 4) Auto-upgrade any existing Card Clash DOM node carrying data-clash-sprite
+  // 4) Sync dossier metadata into Clash Lab & optional [data-clash-sprite] nodes
+  function syncDossiersToPortal() {
+    if (window.RFLClashTweak && typeof window.RFLClashTweak.addCustomVillain === 'function') {
+      Object.keys(NEW_CLASH_SPRITES).forEach((key) => {
+        const entry = NEW_CLASH_SPRITES[key];
+        const d = entry.dossier;
+        if (!d) return;
+        window.RFLClashTweak.addCustomVillain({
+          id: d.id,
+          name: d.name,
+          role: d.role,
+          sprite: entry.file,
+          pwr: entry.stats.atk,
+          def: entry.stats.def,
+          baseHp: d.baseHp,
+          lore: d.lore,
+          tip: d.tip
+        });
+      });
+    }
+
+    document.querySelectorAll('[data-clash-sprite]').forEach((el) => {
+      const spriteKey = el.getAttribute('data-clash-sprite');
+      const entry = NEW_CLASH_SPRITES[spriteKey];
+      window.renderClashCardArt(el, spriteKey);
+      if (entry && entry.dossier) {
+        el.dataset.dossierName = entry.dossier.name;
+        el.dataset.dossierRole = entry.dossier.role;
+        el.dataset.dossierLore = entry.dossier.lore;
+      }
+    });
+  }
+
+  // 5) Auto-upgrade any existing Card Clash DOM node carrying data-clash-sprite
   function hydrateClashCards() {
     injectClashStyles();
-    document.querySelectorAll('[data-clash-sprite]').forEach((el) => {
-      window.renderClashCardArt(el, el.getAttribute('data-clash-sprite'));
-    });
+    syncDossiersToPortal();
   }
 
   if (document.readyState === 'loading') {
@@ -112,6 +175,8 @@
   } else {
     hydrateClashCards();
   }
+
+  window.addEventListener('rfl:voidExpansionLoaded', hydrateClashCards);
 
   console.info(`[RFL Clash Patch] v${CLASH_PATCH_VERSION} loaded (${Object.keys(NEW_CLASH_SPRITES).length} sprites registered).`);
 })();
