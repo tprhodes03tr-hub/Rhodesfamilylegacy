@@ -218,7 +218,7 @@
     <div class="brief-card">
       <h1 id="ov-title">Vanguard Space Fleet</h1>
       <p id="ov-desc">
-        Wipe full squadrons &amp; rescue <strong>SOS Pods</strong> to earn <strong>MK-UP Cores</strong>, survive <strong>Chrono Lock</strong> &amp; <strong>Dread Harmonic</strong>, then fly into the <strong>Apex Rift</strong> for the 2D Brawler!
+        Wipe droid squadrons &amp; rescue <strong>SOS Pods</strong> for <strong>MK-UP Cores</strong>, dodge or enter the <strong>Transwarp Tunnel</strong>, then fly into the <strong>Apex Rift</strong> for the 2D Brawler!
       </p>
       <div class="ov-actions">
         <button id="ov-btn" class="start-btn">LAUNCH SOLO FLAGSHIP</button>
@@ -290,18 +290,18 @@
     chapter: 1, bestChapter: loadBestChapter(), score: 0, metal: 0,
     rescuedDroids: 0, planetsSaved: 0, trinityCharge: 50, trinityTimer: 0,
     assistActive: false, assistTimer: 0, formation: 'DELTA_WEDGE',
-    autoFire: true, stageTimer: 0, portalY: -120, apexRiftY: -120,
-    shakeTime: 0, shakeMag: 0, shockwaves: [], harmonicWaves: [], squadTrackers: {},
-    stars: [], celestials: [], planetCrisis: null, asteroids: [], pickups: [],
-    enemies: [], bosses: [], playerBullets: [], enemyBullets: [], particles: [],
-    floatingTexts: [], wingmen: []
+    autoFire: true, stageTimer: 0, portalY: -140, portalX: 210, warpRoundsUntilNext: 0,
+    apexRiftY: -140, shakeTime: 0, shakeMag: 0, shockwaves: [], harmonicWaves: [],
+    squadTrackers: {}, stars: [], celestials: [], planetCrisis: null,
+    asteroids: [], pickups: [], enemies: [], bosses: [], playerBullets: [],
+    enemyBullets: [], particles: [], floatingTexts: [], wingmen: []
   };
 
   const player = {
     x: 210, y: 540, targetX: 210, targetY: 540, w: 68, h: 68,
     lives: 3, hp: 100, maxHp: 100, weaponTier: 1, apexTimer: 0,
     turboTimer: 0, turboCd: 0, slowTimer: 0, capturedBy: null,
-    mirrorShield: 0, fireCooldown: 0, invuln: 1.0, lastHitAt: 0, nanoAcc: 0
+    mirrorShield: 0, fireCooldown: 0, invuln: 1.0, lastHitAt: performance.now(), nanoAcc: 0
   };
 
   function getDifficultyMult() { return 1 + (state.chapter - 1) * 0.24; }
@@ -396,9 +396,9 @@
   };
 
   const DROID_TIERS = [
-    { name: 'Scout Drone', pts: 25, hp: 52, speed: 120, color: '#c77dff', col: 0, row: 0 },
-    { name: 'Striker Drone', pts: 60, hp: 86, speed: 95, color: '#ff4d6d', col: 1, row: 1 },
-    { name: 'Heavy Interceptor', pts: 120, hp: 130, speed: 78, color: '#00f5d4', col: 2, row: 2 }
+    { name: 'Scout Drone', pts: 25, hp: 58, speed: 120, color: '#c77dff', col: 0, row: 0 },
+    { name: 'Striker Drone', pts: 60, hp: 96, speed: 95, color: '#ff4d6d', col: 1, row: 1 },
+    { name: 'Heavy Interceptor', pts: 120, hp: 148, speed: 78, color: '#00f5d4', col: 2, row: 2 }
   ];
 
   function triggerScreenShake(mag = 5, duration = 0.22) {
@@ -429,7 +429,8 @@
     }));
     state.celestials = [
       { kind: 'planet', name: 'Aurelia', x: W * 0.78, y: H * 0.22, r: 44, vy: 12, vx: -5, mainColor: '#2563eb', bandColor: '#38bdf8', ring: true },
-      { kind: 'moon', name: 'Kael Moon', x: W * 0.22, y: H * 0.56, r: 17, vy: 20, vx: 4, mainColor: '#d97706', bandColor: '#fde047', ring: false }
+      { kind: 'moon', name: 'Kael Moon', x: W * 0.22, y: H * 0.56, r: 17, vy: 20, vx: 4, mainColor: '#d97706', bandColor: '#fde047', ring: false },
+      { kind: 'planet', name: 'Cinderis', x: W * 0.3, y: -70, r: 32, vy: 14, vx: 3, mainColor: '#991b1b', bandColor: '#fb923c', ring: false }
     ];
   }
 
@@ -449,10 +450,10 @@
       stage: 'topdown_patrol', chapter: 1, bestChapter: loadBestChapter(), score: 0, metal: 0,
       rescuedDroids: 0, planetsSaved: 0, trinityCharge: 50, trinityTimer: 0,
       assistActive: false, assistTimer: 0, formation: 'DELTA_WEDGE', stageTimer: 0,
-      portalY: -120, apexRiftY: -120, shakeTime: 0, shakeMag: 0,
-      shockwaves: [], harmonicWaves: [], squadTrackers: {}, planetCrisis: null,
-      asteroids: [], pickups: [], enemies: [], bosses: [], playerBullets: [],
-      enemyBullets: [], particles: [], floatingTexts: [], wingmen: []
+      portalY: -140, portalX: W * 0.5, warpRoundsUntilNext: 0, apexRiftY: -140,
+      shakeTime: 0, shakeMag: 0, shockwaves: [], harmonicWaves: [], squadTrackers: {},
+      planetCrisis: null, asteroids: [], pickups: [], enemies: [], bosses: [],
+      playerBullets: [], enemyBullets: [], particles: [], floatingTexts: [], wingmen: []
     });
     Object.assign(player, {
       lives: 3, hp: 100, maxHp: 100, weaponTier: 1, apexTimer: 0, turboTimer: 0,
@@ -544,16 +545,34 @@
     else state.formation = 'DELTA_WEDGE';
   }
 
-  function spawnPickup(kind, x, y) {
+  function spawnPickup(kind, x, y, guardSquad = false) {
+    const px = x ?? (W * 0.35 + Math.random() * (W * 0.3));
+    const py = y ?? 86;
     state.pickups.push({
-      kind, x: x ?? (36 + Math.random() * (W - 72)), y: y ?? -24,
-      r: kind === 'upgrade' ? 19 : 15,
-      vy: kind === 'rescue_pod' ? 75 : (kind === 'upgrade' ? 88 : 118),
+      kind, x: px, y: py,
+      r: kind === 'upgrade' ? 12 : 7,
+      vy: kind === 'rescue_pod' ? 62 : (kind === 'upgrade' ? 72 : 98),
       pulse: Math.random() * Math.PI * 2
     });
     if (kind === 'upgrade') {
       audio.powerup();
-      addFloatingText(x ?? W * 0.5, (y ?? 60) - 18, '★ MK-UP CORE!', '#ffd166');
+      addFloatingText(px, py - 18, '★ MK-UP CORE!', '#ffd166');
+      if (guardSquad) spawnOrbEscortDroids(px, py);
+    }
+  }
+
+  function spawnOrbEscortDroids(ox, oy) {
+    const diff = getDifficultyMult();
+    for (let i = 0; i < 2; i++) {
+      const side = i === 0 ? -1 : 1;
+      state.enemies.push({
+        type: 'droid_top', squadId: 0, tier: DROID_TIERS[i % 2], gangIdx: i, col: i,
+        x: Math.max(40, Math.min(W - 40, ox + side * 66)), y: Math.max(60, oy - 36),
+        formX: ox + side * 56, formY: oy + 14, diveActive: false, diveTimer: 2.2,
+        guardTargetX: ox, guardTargetY: oy, orbitAngle: i * Math.PI,
+        w: 54, h: 54, vx: side * 60, vy: 55, weavePhase: i,
+        hp: Math.round(72 * diff), maxHp: Math.round(72 * diff), pts: 65, hitFlash: 0, fireCd: 1.05
+      });
     }
   }
 
@@ -573,7 +592,7 @@
       state.score += bonusPts; state.metal += 10 * state.chapter;
       addTrinity(15); syncRFLRewards(bonusPts, 10 * state.chapter);
       addFloatingText(x, y - 16, `SQUADRON WIPED +${bonusPts}!`, '#00f5d4');
-      if (player.weaponTier < 3) spawnPickup('upgrade', x, y);
+      if (player.weaponTier < 3) spawnPickup('upgrade', x, y, true);
       else player.apexTimer = Math.min(26, player.apexTimer + 12);
     }
   }
@@ -607,7 +626,7 @@
         x: entrySide < 0 ? -42 - i * 46 : W + 42 + i * 46, y: -36 - i * 28,
         formX: W * (0.24 + i * 0.26), formY: Math.min(250, H * (0.18 + (i % 2) * 0.06)),
         diveActive: false, diveTimer: 1.45 + i * 0.52, tractorActive: false, canTractor: tier.pts === 120 && i === 1,
-        w: tier.pts === 120 ? 78 : 68, h: tier.pts === 120 ? 78 : 68,
+        w: tier.pts === 120 ? 64 : 56, h: tier.pts === 120 ? 64 : 56,
         vx: entrySide < 0 ? 155 : -155, vy: tier.speed * 1.05, weavePhase: i * 1.15,
         hp: Math.round(tier.hp * diff), maxHp: Math.round(tier.hp * diff), pts: tier.pts * state.chapter, hitFlash: 0, fireCd: 0.9 + i * 0.32
       });
@@ -621,7 +640,7 @@
       const y = Math.max(96, Math.min(H - 154, H * lanes[i % lanes.length]));
       state.enemies.push({
         type: 'droid_side', squadId, tier, gangIdx: i, row: tier.row, col: i % 2,
-        x: W + 58 + i * 62, y, baseY: y, w: tier.pts === 120 ? 92 : 78, h: tier.pts === 120 ? 76 : 64,
+        x: W + 58 + i * 62, y, baseY: y, w: tier.pts === 120 ? 74 : 62, h: tier.pts === 120 ? 62 : 54,
         vx: -(tier.speed * 1.5), waveOffset: i * 1.25,
         hp: Math.round(tier.hp * diff), maxHp: Math.round(tier.hp * diff), pts: tier.pts * state.chapter, hitFlash: 0, fireCd: 0.95 + i * 0.3
       });
@@ -631,21 +650,21 @@
   function startPlanetEruptionAndRescue() {
     state.stage = 'planet_crisis'; state.stageTimer = 0; hudMode.textContent = 'PLANET ERUPTION & RESCUE';
     const diff = getDifficultyMult();
-    state.planetCrisis = { name: 'Cinderis Prime', x: W * 0.5, y: H * 0.25, r: 54, eruptionHp: Math.round(240 * diff), maxEruptionHp: Math.round(240 * diff), podsRemaining: 3, ventTimer: 1.55 };
+    state.planetCrisis = { name: 'Cinderis Prime', x: W * 0.5, y: H * 0.25, r: 50, eruptionHp: Math.round(280 * diff), maxEruptionHp: Math.round(280 * diff), podsRemaining: 3, ventTimer: 1.55 };
     for (let p = 0; p < 3; p++) spawnPickup('rescue_pod', 70 + p * ((W - 140) / 2), H * 0.16 + p * 26);
     showBanner('CINDERIS ERUPTING — SAVE ALL 3 PODS FOR MK-UP!');
   }
 
   function startTopDownBoss() {
-    state.stage = 'topdown_boss'; state.asteroids = []; state.enemies = []; state.planetCrisis = null;
+    state.stage = 'topdown_boss'; state.asteroids = []; state.planetCrisis = null;
     hudMode.textContent = 'BOSS: CHRONO LOCK'; bossHud.style.display = 'flex';
     bossTitle.textContent = `CHRONO LOCK — CH.${state.chapter} TEMPORAL DREADNOUGHT`;
     audio.telegraph(); const diff = getDifficultyMult();
     state.bosses = [{
       id: 'chronolock_top', name: 'Chrono Lock', sprite: sprites.chronoDown, rotate180: true,
       x: W * 0.5, y: -115, targetY: Math.min(190, H * 0.24), w: 156, h: 156, vx: 112,
-      hp: Math.round(2400 * diff), maxHp: Math.round(2400 * diff),
-      barrier: Math.round(420 * diff), maxBarrier: Math.round(420 * diff),
+      hp: Math.round(3400 * diff), maxHp: Math.round(3400 * diff),
+      barrier: Math.round(680 * diff), maxBarrier: Math.round(680 * diff),
       dodgeCd: 1.2, specialCd: 2.4, sigTriggered65: false, sigTriggered30: false,
       telegraphTimer: 0, hitFlash: 0, fireCd: 0.92
     }];
@@ -653,9 +672,9 @@
   }
 
   function enterTimeWarpPortal() {
-    state.stage = 'warp_portal'; state.stageTimer = 0; state.portalY = -90; state.enemyBullets = [];
-    bossHud.style.display = 'none'; hudMode.textContent = 'TIME WARP GATE'; audio.powerup();
-    showBanner('CHRONO LOCK BROKEN — FLY INTO THE CYAN WARP GATE!');
+    state.stage = 'warp_portal'; state.stageTimer = 0; state.portalY = -120; state.portalX = W * 0.5; state.enemyBullets = [];
+    bossHud.style.display = 'none'; hudMode.textContent = 'TRANSWARP TUNNEL (DODGE OR ENTER)'; audio.powerup();
+    showBanner('TRANSWARP TUNNEL — FLY IN FOR SIDE-SCROLL OR DODGE!');
   }
 
   function startSideScrollerWaves() {
@@ -666,20 +685,20 @@
   }
 
   function startSideFleetBosses() {
-    state.stage = 'side_fleet_boss'; state.enemies = []; hudMode.textContent = 'FINAL FLEET DOGFIGHT'; bossHud.style.display = 'flex';
+    state.stage = 'side_fleet_boss'; hudMode.textContent = 'FINAL FLEET DOGFIGHT'; bossHud.style.display = 'flex';
     bossTitle.textContent = `CH.${state.chapter} STRIKE FLEET: CHRONO LOCK, DREAD HARMONIC & FLAGSHIP`;
     audio.telegraph(); const diff = getDifficultyMult(), baseX = W - Math.min(118, W * 0.25);
     state.bosses = [
-      { id: 'chronolock_side', name: 'Chrono Lock', sprite: sprites.chronoSide, x: W + 115, targetX: baseX, y: H * 0.21, w: 154, h: 108, vy: 72, hp: Math.round(1750 * diff), maxHp: Math.round(1750 * diff), specialCd: 2.5, sigTriggered65: false, sigTriggered30: false, telegraphTimer: 0, hitFlash: 0, fireCd: 1.05 },
-      { id: 'dread_harmonic_side', name: 'Dread Harmonic Cruiser', sprite: sprites.dreadHarmonic, x: W + 160, targetX: baseX - 14, y: H * 0.43, w: 140, h: 124, vy: -78, hp: Math.round(1850 * diff), maxHp: Math.round(1850 * diff), specialCd: 2.9, sigTriggered65: false, sigTriggered30: false, telegraphTimer: 0, hitFlash: 0, fireCd: 0.96 },
-      { id: 'magna_weaver_side', name: 'Syndicate Flagship', sprite: sprites.magnaWeaver, x: W + 205, targetX: baseX - 6, y: H * 0.64, w: 140, h: 124, vy: 68, hp: Math.round(1800 * diff), maxHp: Math.round(1800 * diff), specialCd: 3.3, sigTriggered65: false, sigTriggered30: false, telegraphTimer: 0, vortexTimer: 0, hitFlash: 0, fireCd: 1.15 }
+      { id: 'chronolock_side', name: 'Chrono Lock', sprite: sprites.chronoSide, x: W + 115, targetX: baseX, y: H * 0.21, w: 154, h: 108, vy: 72, hp: Math.round(2550 * diff), maxHp: Math.round(2550 * diff), specialCd: 2.5, sigTriggered65: false, sigTriggered30: false, telegraphTimer: 0, hitFlash: 0, fireCd: 1.05 },
+      { id: 'dread_harmonic_side', name: 'Dread Harmonic Cruiser', sprite: sprites.dreadHarmonic, x: W + 160, targetX: baseX - 14, y: H * 0.43, w: 140, h: 124, vy: -78, hp: Math.round(2650 * diff), maxHp: Math.round(2650 * diff), specialCd: 2.9, sigTriggered65: false, sigTriggered30: false, telegraphTimer: 0, hitFlash: 0, fireCd: 0.96 },
+      { id: 'magna_weaver_side', name: 'Syndicate Flagship', sprite: sprites.magnaWeaver, x: W + 205, targetX: baseX - 6, y: H * 0.64, w: 140, h: 124, vy: 68, hp: Math.round(2600 * diff), maxHp: Math.round(2600 * diff), specialCd: 3.3, sigTriggered65: false, sigTriggered30: false, telegraphTimer: 0, vortexTimer: 0, hitFlash: 0, fireCd: 1.15 }
     ];
   }
 
   function enterApexRiftGate() {
-    state.stage = 'apex_rift'; state.stageTimer = 0; state.apexRiftY = -110; state.enemyBullets = []; state.harmonicWaves = [];
+    state.stage = 'apex_rift'; state.stageTimer = 0; state.apexRiftY = -120; state.enemyBullets = []; state.harmonicWaves = [];
     bossHud.style.display = 'none'; hudMode.textContent = 'APEX BRAWLER RIFT'; audio.trinity();
-    showBanner('FLEET CLEARED — FLY INTO THE CRIMSON APEX RIFT!');
+    showBanner('FLEET CLEARED — FLY INTO THE APEX RIFT!');
   }
 
   function spawnExplosion(x, y, color, count = 12) {
@@ -693,9 +712,9 @@
     boss.hitFlash = 0.08;
     const prevBarrier = boss.barrier || 0;
     if (prevBarrier > 0) {
-      const absorbed = Math.min(prevBarrier, dmg * 0.58);
-      boss.barrier -= absorbed; boss.hp -= dmg * 0.42;
-      if (boss.barrier <= 0 && player.weaponTier < 3) spawnPickup('upgrade', boss.x, boss.y);
+      const absorbed = Math.min(prevBarrier, dmg * 0.62);
+      boss.barrier -= absorbed; boss.hp -= dmg * 0.38;
+      if (boss.barrier <= 0 && player.weaponTier < 3) spawnPickup('upgrade', boss.x, boss.y, true);
     } else {
       boss.hp -= dmg;
     }
@@ -708,11 +727,11 @@
     const isApex = player.apexTimer > 0, tier = isApex ? 3 : player.weaponTier;
     audio.laser(isApex);
     if (state.perspective === 'topdown') {
-      state.playerBullets.push({ x: player.x - 10, y: player.y - 26, vx: 0, vy: -610, dmg: 16 * tier, color: isApex ? '#ffd166' : '#00f5d4' });
-      state.playerBullets.push({ x: player.x + 10, y: player.y - 26, vx: 0, vy: -610, dmg: 16 * tier, color: isApex ? '#ffd166' : '#00f5d4' });
+      state.playerBullets.push({ x: player.x - 10, y: player.y - 26, vx: 0, vy: -610, dmg: 14 * tier, color: isApex ? '#ffd166' : '#00f5d4' });
+      state.playerBullets.push({ x: player.x + 10, y: player.y - 26, vx: 0, vy: -610, dmg: 14 * tier, color: isApex ? '#ffd166' : '#00f5d4' });
     } else {
-      state.playerBullets.push({ x: player.x + 28, y: player.y - 8, vx: 640, vy: 0, dmg: 18 * tier, color: '#ffd166' });
-      state.playerBullets.push({ x: player.x + 28, y: player.y + 8, vx: 640, vy: 0, dmg: 18 * tier, color: '#00f5d4' });
+      state.playerBullets.push({ x: player.x + 28, y: player.y - 8, vx: 640, vy: 0, dmg: 15 * tier, color: '#ffd166' });
+      state.playerBullets.push({ x: player.x + 28, y: player.y + 8, vx: 640, vy: 0, dmg: 15 * tier, color: '#00f5d4' });
     }
   }
 
@@ -742,7 +761,7 @@
     ovDesc.innerHTML = `Score: <strong>${state.score.toLocaleString()}</strong> | +<strong>${rewardPts.toLocaleString()} Hub Pts</strong>.<br>Entering <strong>Apex Brawler v2</strong> finale...`;
     ovBtn.textContent = 'ENTER APEX BRAWLER NOW →'; ovSecondaryBtn.style.display = 'block'; overlay.style.display = 'flex';
     clearTimeout(brawlerWarpTimer);
-    brawlerWarpTimer = setTimeout(transitionToApexBrawler, 2200);
+    brawlerWarpTimer = setTimeout(transitionToApexBrawler, 2400);
   }
 
   let lastTime = performance.now(), spawnAcc = 0;
@@ -771,9 +790,14 @@
       if (sw.life <= 0) state.shockwaves.splice(i, 1);
     }
 
+    const warpMult = state.stage === 'warp_portal' ? 3.4 : (player.turboTimer > 0 ? 2.9 : 1);
     for (const s of state.stars) {
-      if (state.perspective === 'topdown') { s.y += s.speed * dt; if (s.y > H) { s.y = 0; s.x = Math.random() * W; } }
-      else { s.x -= s.speed * 1.6 * dt; if (s.x < 0) { s.x = W; s.y = Math.random() * H; } }
+      if (state.perspective === 'topdown') { s.y += s.speed * warpMult * dt; if (s.y > H) { s.y = 0; s.x = Math.random() * W; } }
+      else { s.x -= s.speed * 1.6 * warpMult * dt; if (s.x < 0) { s.x = W; s.y = Math.random() * H; } }
+    }
+    for (const cel of state.celestials) {
+      cel.y += cel.vy * dt; cel.x += cel.vx * dt;
+      if (cel.y - cel.r > H + 30) { cel.y = -cel.r - 30; cel.x = 40 + Math.random() * (W - 80); }
     }
 
     const moveSpd = (player.turboTimer > 0 ? 780 : 335) * (player.slowTimer > 0 ? 0.52 : 1);
@@ -818,7 +842,7 @@
           w.fireCd -= dt;
           if (w.fireCd <= 0) {
             w.fireCd = 0.24;
-            state.playerBullets.push({ x: w.x, y: w.y - 20, vx: state.perspective === 'sidescroll' ? 600 : 0, vy: state.perspective === 'sidescroll' ? 0 : -600, dmg: 18, color: w.color });
+            state.playerBullets.push({ x: w.x, y: w.y - 20, vx: state.perspective === 'sidescroll' ? 600 : 0, vy: state.perspective === 'sidescroll' ? 0 : -600, dmg: 16, color: w.color });
           }
         });
       }
@@ -828,36 +852,44 @@
       state.trinityTimer -= dt;
       const target = state.bosses[0] || state.enemies[0];
       if (target) {
-        const drain = (state.assistActive ? 275 : 195) * dt;
+        const drain = (state.assistActive ? 155 : 115) * dt;
         if (target.maxHp > 200) applyBossDamage(target, drain); else target.hp -= drain;
       }
     }
 
     if (state.stage === 'topdown_patrol') {
-      if (spawnAcc >= 0.82) { spawnAcc = 0; if (Math.random() < 0.35) spawnAsteroid(); else spawnTopDownDroidSquad(); }
-      if (state.stageTimer >= 10) { state.stage = 'asteroid_field'; state.stageTimer = 0; hudMode.textContent = 'ASTEROID BELT'; }
+      if (spawnAcc >= 0.82) { spawnAcc = 0; if (Math.random() < 0.32) spawnAsteroid(); else spawnTopDownDroidSquad(); }
+      if (state.stageTimer >= 12) { state.stage = 'asteroid_field'; state.stageTimer = 0; hudMode.textContent = 'ASTEROID BELT'; }
     } else if (state.stage === 'asteroid_field') {
       if (spawnAcc >= 0.65) { spawnAcc = 0; spawnAsteroid(26 + Math.random() * 12); }
       if (state.stageTimer >= 9) startPlanetEruptionAndRescue();
     } else if (state.stage === 'planet_crisis') {
       const pc = state.planetCrisis;
       if (pc && (pc.eruptionHp <= 0 || state.stageTimer >= 15)) {
-        if (pc.podsRemaining === 0 && player.weaponTier < 3) spawnPickup('upgrade', pc.x, pc.y + 40);
+        if (pc.podsRemaining === 0 && player.weaponTier < 3) spawnPickup('upgrade', pc.x, pc.y + 48, true);
         startTopDownBoss();
       }
     } else if (state.stage === 'warp_portal') {
-      state.portalY += 155 * dt;
-      if (Math.hypot(player.x - W * 0.5, player.y - state.portalY) < 75 || state.portalY > H + 70) startSideScrollerWaves();
+      state.portalY += 112 * dt;
+      state.portalX = W * 0.5 + Math.sin(state.stageTimer * 1.6) * (W * 0.18);
+      if (Math.hypot(player.x - state.portalX, player.y - state.portalY) < 68) {
+        startSideScrollerWaves();
+      } else if (state.portalY > H + 85) {
+        // Dodged! Stay in top-down patrol and bring the portal back after 2 wave cycles
+        state.warpRoundsUntilNext = 2;
+        state.stage = 'topdown_patrol'; state.stageTimer = 0;
+        hudMode.textContent = 'TOP-DOWN (WARP DODGED)';
+        showBanner('WARP DODGED — RETURNS IN 2 ROUNDS!');
+      }
     } else if (state.stage === 'side_waves') {
       if (spawnAcc >= 0.85) { spawnAcc = 0; spawnSideDroidWave(); }
       if (state.stageTimer >= 18) startSideFleetBosses();
     } else if (state.stage === 'apex_rift') {
-      state.apexRiftY += 105 * dt;
+      state.apexRiftY += 86 * dt;
       if (Math.hypot(player.x - W * 0.5, player.y - state.apexRiftY) < 82) transitionToApexBrawler();
-      if (state.apexRiftY > H + 90) finishVictory();
+      if (state.apexRiftY > H + 110) finishVictory();
     }
 
-    // Player bullets
     for (let i = state.playerBullets.length - 1; i >= 0; i--) {
       const b = state.playerBullets[i]; b.x += b.vx * dt; b.y += b.vy * dt;
       if (b.x < -30 || b.x > W + 30 || b.y < -30 || b.y > H + 30) { state.playerBullets.splice(i, 1); continue; }
@@ -888,17 +920,16 @@
       if (hit) state.playerBullets.splice(i, 1);
     }
 
-    // Pickups (with magnetic pull on MK-UP upgrade cores!)
     for (let i = state.pickups.length - 1; i >= 0; i--) {
       const p = state.pickups[i]; p.pulse += dt * 6;
       if (p.kind === 'upgrade') {
         const dx = player.x - p.x, dy = player.y - p.y, dist = Math.hypot(dx, dy);
-        if (dist < 190 && dist > 1) { p.x += (dx / dist) * 210 * dt; p.y += (dy / dist) * 210 * dt; }
+        if (dist < 165 && dist > 1) { p.x += (dx / dist) * 185 * dt; p.y += (dy / dist) * 185 * dt; }
         else p.y += p.vy * dt;
       } else {
         p.y += p.vy * dt;
       }
-      if (Math.hypot(p.x - player.x, p.y - player.y) < 42) {
+      if (Math.hypot(p.x - player.x, p.y - player.y) < 38) {
         audio.powerup();
         if (p.kind === 'upgrade') {
           player.weaponTier = Math.min(3, player.weaponTier + 1);
@@ -914,12 +945,15 @@
       if (p.y > H + 50) state.pickups.splice(i, 1);
     }
 
-    // Enemies
     for (let i = state.enemies.length - 1; i >= 0; i--) {
       const en = state.enemies[i];
       if (en.type === 'droid_top') {
         en.weavePhase += dt * 3.2;
-        if (!en.diveActive) {
+        if (en.guardTargetX != null) {
+          en.orbitAngle = (en.orbitAngle || 0) + dt * 2.4;
+          en.x += (en.guardTargetX + Math.cos(en.orbitAngle) * 58 - en.x) * Math.min(1, dt * 3);
+          en.y += (en.guardTargetY + Math.sin(en.orbitAngle) * 32 - en.y) * Math.min(1, dt * 3);
+        } else if (!en.diveActive) {
           en.x += (en.formX - en.x) * Math.min(1, dt * 2.8); en.y += (en.formY - en.y) * Math.min(1, dt * 2.4);
           en.diveTimer -= dt;
           if (en.diveTimer <= 0 && en.y > 40) { en.diveActive = true; en.vy = Math.max(150, en.vy * 1.32); }
@@ -930,7 +964,6 @@
       if (en.y > H + 60 || en.x < -70) { markSquadronEscaped(en.squadId); state.enemies.splice(i, 1); }
     }
 
-    // Harmonic waves (NOW ACTUALLY RENDERED & APPLYING SLOW!)
     for (let i = state.harmonicWaves.length - 1; i >= 0; i--) {
       const hw = state.harmonicWaves[i]; hw.x += hw.vx * dt; hw.life -= dt;
       if (Math.abs(hw.x - player.x) < 28 && Math.abs(hw.y - player.y) < hw.halfH) {
@@ -941,7 +974,6 @@
       if (hw.life <= 0 || hw.x < -60) state.harmonicWaves.splice(i, 1);
     }
 
-    // Bosses with guaranteed signature moves
     for (let i = state.bosses.length - 1; i >= 0; i--) {
       const b = state.bosses[i];
       if (state.perspective === 'topdown') {
@@ -978,7 +1010,17 @@
       if (b.telegraphTimer > 0) b.telegraphTimer = Math.max(0, b.telegraphTimer - dt);
       b.fireCd -= dt;
       if (b.fireCd <= 0) { b.fireCd = 1.05; state.enemyBullets.push({ x: b.x - 24, y: b.y, vx: state.perspective === 'sidescroll' ? -310 : 0, vy: state.perspective === 'sidescroll' ? 0 : 285, color: '#ff4d6d' }); }
-      if (b.hp <= 0) { audio.explosion(true); state.score += 1400 * state.chapter; state.bosses.splice(i, 1); }
+      if (b.hp <= 0) {
+        audio.explosion(true); state.score += 1400 * state.chapter;
+        if (state.stage === 'topdown_boss' && state.warpRoundsUntilNext > 0) {
+          state.warpRoundsUntilNext -= 1;
+          state.bosses.splice(i, 1);
+          if (state.warpRoundsUntilNext === 0) enterTimeWarpPortal();
+          else { state.stage = 'topdown_patrol'; state.stageTimer = 0; showBanner('1 ROUND LEFT UNTIL TRANSWARP!'); }
+          continue;
+        }
+        state.bosses.splice(i, 1);
+      }
     }
 
     if (state.stage === 'topdown_boss' && state.bosses.length === 0) enterTimeWarpPortal();
@@ -1010,63 +1052,101 @@
     }
   }
 
+  function drawCelestials() {
+    for (const cel of state.celestials) {
+      ctx.save(); ctx.translate(cel.x, cel.y); ctx.globalAlpha = 0.65;
+      const g = ctx.createRadialGradient(-cel.r * 0.3, -cel.r * 0.3, cel.r * 0.15, 0, 0, cel.r);
+      g.addColorStop(0, cel.bandColor); g.addColorStop(1, cel.mainColor);
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, cel.r, 0, Math.PI * 2); ctx.fill();
+      if (cel.ring) { ctx.strokeStyle = 'rgba(255,209,102,0.45)'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.ellipse(0, 0, cel.r * 1.55, cel.r * 0.38, -0.25, 0, Math.PI * 2); ctx.stroke(); }
+      ctx.restore();
+    }
+  }
+
   function render() {
     ctx.save();
     if (state.shakeTime > 0 && state.shakeMag > 0) ctx.translate((Math.random() - 0.5) * 2 * state.shakeMag, (Math.random() - 0.5) * 2 * state.shakeMag);
     const bg = ctx.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#040714'); bg.addColorStop(1, '#091128');
     ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
 
-    for (const s of state.stars) { ctx.fillStyle = `rgba(220,235,255,${s.alpha})`; ctx.beginPath(); ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2); ctx.fill(); }
+    const streaking = state.stage === 'warp_portal' || player.turboTimer > 0;
+    for (const s of state.stars) {
+      ctx.fillStyle = `rgba(220,235,255,${s.alpha})`;
+      if (streaking) ctx.fillRect(s.x, s.y, 2, 18);
+      else { ctx.beginPath(); ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2); ctx.fill(); }
+    }
+    drawCelestials();
 
-    // Gate 1: Smooth Cyan-Violet Time Warp Gate
+    // Multi-ring Transwarp Tunnel
     if (state.stage === 'warp_portal') {
-      ctx.save(); ctx.strokeStyle = '#00f5d4'; ctx.fillStyle = 'rgba(0,245,212,0.28)'; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.ellipse(W * 0.5, state.portalY, 105, 34, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#fff'; ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('TIME WARP → SIDE', W * 0.5, state.portalY + 4); ctx.restore();
-    }
-
-    // Gate 2: Jagged Crimson-Gold Apex Brawler Rift
-    if (state.stage === 'apex_rift') {
-      ctx.save(); ctx.translate(W * 0.5, state.apexRiftY);
-      ctx.fillStyle = 'rgba(220, 38, 38, 0.35)'; ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 3.5;
-      ctx.beginPath(); ctx.moveTo(0, -64); ctx.lineTo(54, 0); ctx.lineTo(0, 64); ctx.lineTo(-54, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#ffd166'; ctx.font = '900 10px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('APEX RIFT → 2D', 0, 4); ctx.restore();
-    }
-
-    // Pickups: MK-UP Upgrade Cores = pulsing gold-white diamond + beacon
-    for (const p of state.pickups) {
-      ctx.save(); ctx.translate(p.x, p.y);
-      if (p.kind === 'upgrade') {
-        const r = 16 + Math.sin(p.pulse) * 4;
-        ctx.strokeStyle = '#00f5d4'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(0, 0, r + 5, 0, Math.PI * 2); ctx.stroke();
-        ctx.fillStyle = '#ffd166'; ctx.beginPath(); ctx.moveTo(0, -r); ctx.lineTo(r, 0); ctx.lineTo(0, r); ctx.lineTo(-r, 0); ctx.closePath(); ctx.fill();
-        ctx.fillStyle = '#090d1a'; ctx.font = '900 8px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('MK', 0, 3);
-      } else if (p.kind === 'rescue_pod') {
-        ctx.fillStyle = '#4ade80'; ctx.beginPath(); ctx.arc(0, 0, 12, 0, Math.PI * 2); ctx.fill();
-      } else { ctx.fillStyle = '#ffd166'; ctx.fillRect(-9, -7, 18, 14); }
+      ctx.save(); ctx.translate(state.portalX, state.portalY);
+      for (let ring = 3; ring >= 1; ring--) {
+        ctx.strokeStyle = ring % 2 === 0 ? 'rgba(0,245,212,0.85)' : 'rgba(199,125,255,0.85)';
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.ellipse(0, 0, ring * 38, ring * 13, Math.sin(performance.now() * 0.004 + ring) * 0.12, 0, Math.PI * 2); ctx.stroke();
+      }
+      ctx.fillStyle = '#fff'; ctx.font = 'bold 9.5px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('TRANSWARP (DODGEABLE)', 0, 3);
       ctx.restore();
     }
 
-    // Harmonic Waves (Dread Harmonic slow rings)
+    // Jagged Crimson-Gold Apex Brawler Rift
+    if (state.stage === 'apex_rift') {
+      ctx.save(); ctx.translate(W * 0.5, state.apexRiftY);
+      const pulse = 1 + Math.sin(performance.now() * 0.012) * 0.08;
+      ctx.scale(pulse, pulse);
+      ctx.fillStyle = 'rgba(220, 38, 38, 0.36)'; ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 3.5;
+      ctx.beginPath(); ctx.moveTo(0, -64); ctx.lineTo(54, 0); ctx.lineTo(0, 64); ctx.lineTo(-54, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = '#c084fc'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(0, -48); ctx.lineTo(14, 0); ctx.lineTo(-10, 22); ctx.lineTo(0, 48); ctx.stroke();
+      ctx.fillStyle = '#ffd166'; ctx.font = '900 10px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('APEX RIFT → 2D', 0, 4);
+      ctx.restore();
+    }
+
+    // Compact pickups
+    for (const p of state.pickups) {
+      ctx.save(); ctx.translate(p.x, p.y);
+      if (p.kind === 'upgrade') {
+        const r = 12 + Math.sin(p.pulse) * 2;
+        ctx.strokeStyle = '#00f5d4'; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.arc(0, 0, r + 4, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = '#ffd166'; ctx.beginPath(); ctx.moveTo(0, -r); ctx.lineTo(r, 0); ctx.lineTo(0, r); ctx.lineTo(-r, 0); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#090d1a'; ctx.font = '900 7.5px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('MK', 0, 2.5);
+      } else if (p.kind === 'rescue_pod') {
+        ctx.fillStyle = '#4ade80'; ctx.beginPath(); ctx.arc(0, 0, 8, 0, Math.PI * 2); ctx.fill();
+      } else { ctx.fillStyle = '#ffd166'; ctx.fillRect(-5.5, -4.5, 11, 9); }
+      ctx.restore();
+    }
+
     for (const hw of state.harmonicWaves) {
       ctx.save(); ctx.strokeStyle = '#ff9f1c'; ctx.lineWidth = 4;
       ctx.beginPath(); ctx.arc(hw.x, hw.y, hw.halfH, -Math.PI * 0.45, Math.PI * 0.45); ctx.stroke(); ctx.restore();
     }
 
+    // Droid sprites with safe fallback
     for (const en of state.enemies) {
-      ctx.fillStyle = en.tier.color; ctx.beginPath(); ctx.arc(en.x, en.y, en.w * 0.36, 0, Math.PI * 2); ctx.fill();
+      ctx.save();
+      if (en.type === 'droid_top' && sprites.droidsTop.ready && sprites.droidsTop.img.naturalWidth > 0) {
+        const cw = sprites.droidsTop.img.naturalWidth / 6, ch = sprites.droidsTop.img.naturalHeight / 6;
+        ctx.drawImage(sprites.droidsTop.img, (en.col % 6) * cw, 0, cw, ch, en.x - en.w * 0.5, en.y - en.h * 0.5, en.w, en.h);
+      } else if (en.type === 'droid_side' && sprites.droidsSide.ready && sprites.droidsSide.img.naturalWidth > 0) {
+        const cw = sprites.droidsSide.img.naturalWidth / 2, ch = sprites.droidsSide.img.naturalHeight / 3;
+        ctx.drawImage(sprites.droidsSide.img, (en.col % 2) * cw, (en.row % 3) * ch, cw, ch, en.x - en.w * 0.5, en.y - en.h * 0.5, en.w, en.h);
+      } else {
+        ctx.fillStyle = en.tier.color; ctx.beginPath(); ctx.arc(en.x, en.y, en.w * 0.34, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
     }
 
+    // Bosses facing left toward the player in side-scroller view
     for (const b of state.bosses) {
-      if (b.vortexTimer > 0) {
-        ctx.save(); ctx.strokeStyle = '#00f5d4'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(b.x, b.y, 84 + Math.sin(performance.now() * 0.02) * 10, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
-      }
-      if (b.sprite && b.sprite.ready) ctx.drawImage(b.sprite.img, b.x - b.w * 0.5, b.y - b.h * 0.5, b.w, b.h);
-      else { ctx.fillStyle = '#ff2a5f'; ctx.fillRect(b.x - 36, b.y - 36, 72, 72); }
+      ctx.save(); ctx.translate(b.x, b.y);
+      if (state.perspective === 'sidescroll' && b.sprite !== sprites.chronoSide) ctx.scale(-1, 1);
+      if (b.sprite && b.sprite.ready) ctx.drawImage(b.sprite.img, -b.w * 0.5, -b.h * 0.5, b.w, b.h);
+      else { ctx.fillStyle = '#ff2a5f'; ctx.fillRect(-36, -36, 72, 72); }
+      ctx.restore();
     }
 
     if (state.assistActive) {
-      for (const w of state.wingmen) { ctx.fillStyle = w.color; ctx.beginPath(); ctx.arc(w.x, w.y, 14, 0, Math.PI * 2); ctx.fill(); }
+      for (const w of state.wingmen) { ctx.fillStyle = w.color; ctx.beginPath(); ctx.arc(w.x, w.y, 12, 0, Math.PI * 2); ctx.fill(); }
     }
 
     const shipSpr = player.apexTimer > 0 && sprites.playerApex.ready ? sprites.playerApex : sprites.playerTop;
@@ -1076,15 +1156,27 @@
     else { ctx.fillStyle = '#00f5d4'; ctx.beginPath(); ctx.moveTo(0, -28); ctx.lineTo(24, 24); ctx.lineTo(-24, 24); ctx.closePath(); ctx.fill(); }
     ctx.restore();
 
+    // Pure dual-layer laser Trinity beam
     if (state.trinityTimer > 0) {
       const target = state.bosses[0] || state.enemies[0];
-      const tx = target ? target.x : player.x, ty = target ? target.y : 0;
-      ctx.save(); ctx.strokeStyle = '#ffd166'; ctx.lineWidth = state.assistActive ? 18 : 10;
-      ctx.beginPath(); ctx.moveTo(player.x, player.y); ctx.lineTo(tx, ty); ctx.stroke(); ctx.restore();
+      const tx = target ? target.x : (state.perspective === 'topdown' ? player.x : W);
+      const ty = target ? target.y : (state.perspective === 'topdown' ? 0 : player.y);
+      const origins = [[player.x, player.y]];
+      if (state.assistActive) state.wingmen.forEach(w => origins.push([w.x, w.y]));
+      origins.forEach(([ox, oy]) => {
+        ctx.save(); ctx.lineCap = 'round';
+        ctx.strokeStyle = 'rgba(0, 245, 212, 0.35)'; ctx.lineWidth = state.assistActive ? 24 : 18;
+        ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(tx, ty); ctx.stroke();
+        ctx.strokeStyle = 'rgba(255, 209, 102, 0.72)'; ctx.lineWidth = state.assistActive ? 12 : 9;
+        ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(tx, ty); ctx.stroke();
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3.5;
+        ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(tx, ty); ctx.stroke();
+        ctx.restore();
+      });
     }
 
-    for (const b of state.playerBullets) { ctx.fillStyle = b.color; ctx.beginPath(); ctx.arc(b.x, b.y, 4.5, 0, Math.PI * 2); ctx.fill(); }
-    for (const eb of state.enemyBullets) { ctx.fillStyle = eb.color; ctx.beginPath(); ctx.arc(eb.x, eb.y, 4.8, 0, Math.PI * 2); ctx.fill(); }
+    for (const b of state.playerBullets) { ctx.fillStyle = b.color; ctx.beginPath(); ctx.arc(b.x, b.y, 4, 0, Math.PI * 2); ctx.fill(); }
+    for (const eb of state.enemyBullets) { ctx.fillStyle = eb.color; ctx.beginPath(); ctx.arc(eb.x, eb.y, 4.2, 0, Math.PI * 2); ctx.fill(); }
     for (const pt of state.particles) { ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife); ctx.fillStyle = pt.color; ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2); ctx.fill(); }
     ctx.globalAlpha = 1;
 
