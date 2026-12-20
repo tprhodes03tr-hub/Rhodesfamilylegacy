@@ -1,12 +1,12 @@
 /**
  * vanguard-brawler-patch.js
  * Complete Side-Brawler Patch for Rhodes Family Legacy (Unified Combat Portal)
- * Version: 2026-12-20.unified-combat-v4.2
+ * Version: 2026-12-20.unified-combat-v4.3-weave
  */
 (function () {
   'use strict';
 
-  const PATCH_VERSION = '2026-12-20.unified-combat-v4.2';
+  const PATCH_VERSION = '2026-12-20.unified-combat-v4.3-weave';
   const MAX_VFX = 24;
   const MAX_ORBS = 12;
   const MAX_POPUPS = 16;
@@ -20,6 +20,70 @@
     '5. Sahel Rift',
     '∞ Overtime'
   ];
+
+  // Stage backdrop registry: distinct image + procedural fallback per Story Mode sector
+  const STAGE_BACKGROUNDS = {
+    0: {
+      key: 'detroit',
+      label: 'DETROIT 313 GRID',
+      candidates: ['assets/stages/bg-detroit.png', 'bg-detroit.png', 'detroit-bg.png'],
+      top: '#090d16',
+      mid: '#1e293b',
+      horizon: '#0ea5e9',
+      ground: '#111827',
+      stripe: '#38bdf8'
+    },
+    1: {
+      key: 'sahel',
+      label: 'SAHEL DUNES',
+      candidates: ['assets/stages/bg-sahel.png', 'bg-sahel.png', 'sahel-bg.png'],
+      top: '#451a03',
+      mid: '#b45309',
+      horizon: '#f59e0b',
+      ground: '#78350f',
+      stripe: '#fde68a'
+    },
+    2: {
+      key: 'kumasi',
+      label: 'KUMASI CITADEL',
+      candidates: ['assets/stages/bg-kumasi.png', 'bg-kumasi.png', 'kumasi-bg.png'],
+      top: '#1c1917',
+      mid: '#78350f',
+      horizon: '#d97706',
+      ground: '#292524',
+      stripe: '#fbbf24'
+    },
+    3: {
+      key: 'krieg',
+      label: 'KRIEG SIEGE',
+      candidates: ['assets/stages/bg-krieg-siege.png', 'bg-krieg-siege.png', 'krieg-bg.png'],
+      top: '#18181b',
+      mid: '#7f1d1d',
+      horizon: '#dc2626',
+      ground: '#27272a',
+      stripe: '#fca5a5'
+    },
+    4: {
+      key: 'sahel_rift',
+      label: 'SAHEL RIFT',
+      candidates: ['assets/stages/bg-sahel-rift.png', 'bg-sahel-rift.png', 'sahel-rift-bg.png'],
+      top: '#1e1b4b',
+      mid: '#6b21a8',
+      horizon: '#c084fc',
+      ground: '#171336',
+      stripe: '#f0abfc'
+    },
+    5: {
+      key: 'overtime',
+      label: 'OVERTIME NEXUS',
+      candidates: ['assets/stages/bg-overtime.png', 'bg-overtime.png', 'overtime-bg.png'],
+      top: '#040711',
+      mid: '#0f766e',
+      horizon: '#22d3ee',
+      ground: '#090d16',
+      stripe: '#67e8f9'
+    }
+  };
 
   const HERO_ALIASES = {
     zoqquonet: 'xochitl',
@@ -125,7 +189,10 @@
     walletFlushTimer: 0,
     pendingWalletPoints: 0,
     chapterAdvanceCooldown: 0,
-    zokitoGlide: null
+    zokitoGlide: null,
+    stageBgCache: {},
+    activeStageIdx: -1,
+    savedArenaStyles: null
   };
 
   window.RFL_PATCH_FX = PATCH_FX;
@@ -148,6 +215,174 @@
     const heroY = Math.min(groundY, Math.max(44, rawY));
     return { heroX, heroY, groundY };
   }
+
+  // --- WEAVE FIXER: Stage Backdrop Resolution, CSS Un-Lock & Chapter Sync ---
+  function resolveChapterIndex() {
+    const gs = window.gameState;
+    if (gs) {
+      if (typeof gs.storyChapterIndex === 'number') {
+        return Math.max(0, Math.min(STORY_CHAPTERS.length - 1, gs.storyChapterIndex));
+      }
+      if (typeof gs.chapterIndex === 'number') {
+        return Math.max(0, Math.min(STORY_CHAPTERS.length - 1, gs.chapterIndex));
+      }
+      const label = String(gs.chapterName || gs.stage || '').toLowerCase();
+      const found = STORY_CHAPTERS.findIndex((c) => label && c.toLowerCase().includes(label.replace(/^\d+\.\s*/, '')));
+      if (found >= 0) return found;
+    }
+
+    const bodyText = ((document.body && document.body.innerText) || '').toLowerCase();
+    for (let i = 0; i < STORY_CHAPTERS.length; i++) {
+      const bare = STORY_CHAPTERS[i].replace(/^\d+\.\s*/, '').toLowerCase();
+      if (bodyText.includes(`sector: ${bare}`) || bodyText.includes(STORY_CHAPTERS[i].toLowerCase())) {
+        return i;
+      }
+    }
+    return 0;
+  }
+
+  function isStageStandby() {
+    const gs = window.gameState;
+    if (!gs) return false;
+    const mode = String(gs.mode || '').toLowerCase();
+    const hasActiveCombat =
+      Boolean(gs.inCombat) ||
+      Boolean(gs.active) ||
+      (typeof gs.heroHp === 'number' && gs.heroHp > 0) ||
+      (gs.enemy && typeof gs.enemy.hp === 'number' && gs.enemy.hp > 0);
+    return (mode === 'standby' || mode === 'hub') && !hasActiveCombat;
+  }
+
+  function loadStageImage(idx) {
+    const cfg = STAGE_BACKGROUNDS[idx] || STAGE_BACKGROUNDS[0];
+    if (PATCH_FX.stageBgCache[idx]) return PATCH_FX.stageBgCache[idx];
+
+    const entry = { img: new Image(), status: 'loading', candidateIdx: 0 };
+    PATCH_FX.stageBgCache[idx] = entry;
+
+    const tryNext = () => {
+      if (entry.candidateIdx >= cfg.candidates.length) {
+        entry.status = 'fallback';
+        return;
+      }
+      const src = cfg.candidates[entry.candidateIdx++];
+      entry.img.onload = () => {
+        entry.status = 'ready';
+      };
+      entry.img.onerror = tryNext;
+      entry.img.src = src;
+    };
+
+    tryNext();
+    return entry;
+  }
+
+  function syncArenaContainerStyles(standby, idx) {
+    const canvas = getCombatCanvas();
+    const host = canvas && canvas.parentElement;
+    if (!canvas || !host) return;
+
+    if (standby) {
+      if (PATCH_FX.savedArenaStyles) {
+        canvas.style.background = PATCH_FX.savedArenaStyles.canvasBg;
+        canvas.style.backgroundImage = PATCH_FX.savedArenaStyles.canvasBgImg;
+        host.style.background = PATCH_FX.savedArenaStyles.hostBg;
+        host.style.backgroundImage = PATCH_FX.savedArenaStyles.hostBgImg;
+        PATCH_FX.savedArenaStyles = null;
+      }
+      return;
+    }
+
+    if (!PATCH_FX.savedArenaStyles) {
+      PATCH_FX.savedArenaStyles = {
+        canvasBg: canvas.style.background || '',
+        canvasBgImg: canvas.style.backgroundImage || '',
+        hostBg: host.style.background || '',
+        hostBgImg: host.style.backgroundImage || ''
+      };
+    }
+
+    const cfg = STAGE_BACKGROUNDS[idx] || STAGE_BACKGROUNDS[0];
+    canvas.style.backgroundImage = 'none';
+    canvas.style.backgroundColor = cfg.top;
+    host.style.backgroundImage = 'none';
+  }
+
+  function drawStageBackdrop(ctx, w, h, groundY) {
+    const standby = isStageStandby();
+    const idx = resolveChapterIndex();
+    syncArenaContainerStyles(standby, idx);
+
+    if (standby) return;
+
+    const cfg = STAGE_BACKGROUNDS[idx] || STAGE_BACKGROUNDS[0];
+    const entry = loadStageImage(idx);
+
+    if (entry.status === 'ready' && entry.img.complete && entry.img.naturalWidth > 0) {
+      ctx.drawImage(entry.img, 0, 0, w, h);
+      return;
+    }
+
+    // Distinct procedural backdrop per chapter so Tree of Life never leaks into combat
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, groundY);
+    skyGrad.addColorStop(0, cfg.top);
+    skyGrad.addColorStop(0.62, cfg.mid);
+    skyGrad.addColorStop(1, cfg.horizon);
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(0, 0, w, groundY);
+
+    ctx.fillStyle = cfg.ground;
+    ctx.fillRect(0, groundY, w, h - groundY);
+
+    ctx.strokeStyle = cfg.stripe;
+    ctx.globalAlpha = 0.25;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(0, groundY);
+    ctx.lineTo(w, groundY);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+
+  function weaveStoryStartButtons() {
+    const buttons = Array.from(document.querySelectorAll('button'));
+    buttons.forEach((btn) => {
+      if (btn.__rflStageWeaved) return;
+      const label = (btn.textContent || '').toUpperCase();
+      if (label.includes('START STORY MODE') || label.includes('NEXT CHAPTER') || label.includes('STAGE')) {
+        btn.__rflStageWeaved = true;
+        btn.addEventListener('click', () => {
+          const gs = window.gameState;
+          if (gs && gs.mode === 'standby') gs.mode = 'story';
+          const idx = resolveChapterIndex();
+          loadStageImage(idx);
+          syncArenaContainerStyles(false, idx);
+        });
+      }
+    });
+  }
+
+  function installChapterAdvanceWeave() {
+    const prevAdvance = window.RFLAdvanceStoryChapter;
+    window.RFLAdvanceStoryChapter = function (nextIdx, label) {
+      const safeIdx = Math.max(0, Math.min(STORY_CHAPTERS.length - 1, Number(nextIdx) || 0));
+      const gs = window.gameState;
+      if (gs && typeof gs === 'object') {
+        gs.storyChapterIndex = safeIdx;
+        gs.chapterIndex = safeIdx;
+        gs.chapterName = label || STORY_CHAPTERS[safeIdx];
+        gs.stage = gs.chapterName;
+        if (gs.mode === 'standby') gs.mode = 'story';
+      }
+      PATCH_FX.activeStageIdx = safeIdx;
+      loadStageImage(safeIdx);
+      syncArenaContainerStyles(false, safeIdx);
+      if (typeof prevAdvance === 'function') {
+        return prevAdvance.apply(this, arguments);
+      }
+    };
+  }
+  // --- END WEAVE FIXER ---
 
   function addVfx(effect) {
     if (PATCH_FX.vfx.length >= MAX_VFX) {
@@ -262,12 +497,7 @@
 
     if (!bossDead || (!forcesZero && aliveDroids > 0)) return;
 
-    const currentIdx =
-      typeof gs.storyChapterIndex === 'number'
-        ? gs.storyChapterIndex
-        : typeof gs.chapterIndex === 'number'
-          ? gs.chapterIndex
-          : 0;
+    const currentIdx = resolveChapterIndex();
     const nextIdx = Math.min(STORY_CHAPTERS.length - 1, currentIdx + 1);
     if (nextIdx === currentIdx) return;
 
@@ -344,13 +574,11 @@
     let pose = 'glide';
 
     if (t < 0.25) {
-      // Phase 1: Jump up and to the right
       const p = t / 0.25;
       x = g.startX + (g.peakX - g.startX) * p;
       y = g.startY + (g.peakY - g.startY) * Math.sin(p * Math.PI * 0.5);
       pose = 'jump_right';
     } else if (t < 0.8) {
-      // Phase 2: Slow glide left while firing dagger barrage
       const p = (t - 0.25) / 0.55;
       x = g.peakX + (g.startX - g.peakX) * p;
       y = g.peakY + Math.sin(p * Math.PI) * 14;
@@ -368,7 +596,6 @@
         });
       }
     } else {
-      // Phase 3: Descend back into ground stance
       const p = (t - 0.8) / 0.2;
       x = g.startX;
       y = g.peakY + (g.groundY - g.peakY) * p;
@@ -637,6 +864,9 @@
           const { heroX, heroY, groundY } = getHeroAnchor(canvas);
           const activeHero = detectActiveHeroId();
 
+          // Stage backdrop weave runs before droids, orbs, and VFX
+          drawStageBackdrop(ctx, w, h, groundY);
+
           if (!PATCH_FX.seededDemoOrbs && PATCH_FX.orbs.length === 0) {
             PATCH_FX.seededDemoOrbs = true;
             spawnMarrowOrb(w * 0.56, groundY, 'cyan');
@@ -672,7 +902,7 @@
             }
           }
 
-          // B) Story Mode Articulated Droids (clamped inside arena)
+          // B) Story Mode Articulated Droids
           ensureStoryDroids(canvas);
           PATCH_FX.droids.forEach((d, idx) => {
             if (d.hp <= 0) {
@@ -811,7 +1041,7 @@
             ctx.restore();
           }
 
-          // F) Signature Move VFX (no shadowBlur inside inner loop)
+          // F) Signature Move VFX
           PATCH_FX.vfx.forEach((fx) => {
             fx.age += dt;
             const t = Math.min(1, fx.age / fx.life);
@@ -1000,6 +1230,9 @@
 
   function bootPatch() {
     registerVespera();
+    installChapterAdvanceWeave();
+    weaveStoryStartButtons();
+    loadStageImage(resolveChapterIndex());
     installSafeExecuteStrike();
     syncTrinitySurgeButton(true);
     startOverlayLoop();
@@ -1014,6 +1247,8 @@
   let retries = 0;
   const timer = setInterval(() => {
     registerVespera();
+    installChapterAdvanceWeave();
+    weaveStoryStartButtons();
     installSafeExecuteStrike();
     syncTrinitySurgeButton(false);
     retries += 1;
