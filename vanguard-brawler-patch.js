@@ -1,16 +1,18 @@
 /**
  * vanguard-brawler-patch.js
  * Complete Side-Brawler Patch for Rhodes Family Legacy (Unified Combat Portal)
- * Version: 2026-12-20.unified-combat-v4.3-weave
+ * Version: 2026-12-20.unified-combat-v4.4-clash
  */
 (function () {
   'use strict';
 
-  const PATCH_VERSION = '2026-12-20.unified-combat-v4.3-weave';
-  const MAX_VFX = 24;
+  const PATCH_VERSION = '2026-12-20.unified-combat-v4.4-clash';
+  const MAX_VFX = 28;
   const MAX_ORBS = 12;
   const MAX_POPUPS = 16;
   const MAX_DROIDS = 3;
+  const DOME_MAX_DURATION = 4.2;
+  const DOME_MAX_STACKS = 3;
 
   const STORY_CHAPTERS = [
     '1. Detroit',
@@ -21,7 +23,14 @@
     '∞ Overtime'
   ];
 
-  // Stage backdrop registry: distinct image + procedural fallback per Story Mode sector
+  const BOSS_ROTATION_POOL = [
+    { id: 'chrono_lock', name: 'Chrono-Lock', color: '#facc15' },
+    { id: 'dread_harmonic', name: 'Dread Harmonic', color: '#f472b6' },
+    { id: 'apex_volt', name: 'Apex Volt', color: '#38bdf8' },
+    { id: 'prism_ghost', name: 'Prism-Ghost', color: '#a855f7' },
+    { id: 'vespera', name: 'Vespera (The Void-Weaver)', color: '#c084fc' }
+  ];
+
   const STAGE_BACKGROUNDS = {
     0: {
       key: 'detroit',
@@ -88,6 +97,7 @@
   const HERO_ALIASES = {
     zoqquonet: 'xochitl',
     zokito: 'xochitl',
+    zokino: 'xochitl',
     xochitl: 'xochitl',
     sundiata: 'sundiata',
     'sundiata prime': 'sundiata',
@@ -98,7 +108,8 @@
     kofi: 'kofi',
     'kofi osei': 'kofi',
     amina: 'amina',
-    'amina zazzau': 'amina'
+    'amina zazzau': 'amina',
+    'amina zau zau': 'amina'
   };
 
   const HERO_AURA_COLORS = {
@@ -137,14 +148,13 @@
     const mapped = resolveHeroId(raw);
     if (HERO_AURA_COLORS[mapped]) return mapped;
 
-    const hudText = (document.body && document.body.innerText) || '';
-    const lower = hudText.toLowerCase();
+    const lower = ((document.body && document.body.innerText) || '').toLowerCase();
     if (lower.includes('kofi osei') || lower.includes('anvil hammer') || lower.includes('crucible hammer')) {
       return 'kofi';
     }
-    if (lower.includes('amina zazzau')) return 'amina';
+    if (lower.includes('amina zazzau') || lower.includes('amina zau zau')) return 'amina';
     if (lower.includes('wakan') || lower.includes('guacan')) return 'wakan';
-    if (lower.includes('zokito') || lower.includes('xochitl')) return 'xochitl';
+    if (lower.includes('zokito') || lower.includes('zokino') || lower.includes('xochitl')) return 'xochitl';
     if (lower.includes('sundiata')) return 'sundiata';
     return mapped || 'marcus';
   }
@@ -171,11 +181,14 @@
 
   const PATCH_FX = {
     marcusCharge: 0,
+    marcusDomeTimer: 0,
     vfx: [],
     orbs: [],
     popups: [],
     droids: [],
     bossPhaseTriggered: {},
+    defeatedBossIds: [],
+    bossSigCd: 3.6,
     breathPhase: 0,
     chronoAiTimer: 1.4,
     chronoSide: 1,
@@ -184,6 +197,9 @@
     koHoldBossKey: '',
     hiddenBannerEls: [],
     lastStrikeAt: 0,
+    lastHeroSigAt: 0,
+    lastBossSigAt: 0,
+    clash: null, // { active, timer, maxTimer, clashX, power, heroColor, bossColor, resolved }
     seededDemoOrbs: false,
     lastSurgeReadyState: null,
     walletFlushTimer: 0,
@@ -216,19 +232,23 @@
     return { heroX, heroY, groundY };
   }
 
-  // --- WEAVE FIXER: Stage Backdrop Resolution, CSS Un-Lock & Chapter Sync ---
+  // --- Stage Backdrop Resolution & Chapter Sync ---
   function resolveChapterIndex() {
     const gs = window.gameState;
     if (gs) {
-      if (typeof gs.storyChapterIndex === 'number') {
-        return Math.max(0, Math.min(STORY_CHAPTERS.length - 1, gs.storyChapterIndex));
+      for (const key of ['storyChapterIndex', 'chapterIndex', 'stageIndex']) {
+        if (typeof gs[key] === 'number' && !Number.isNaN(gs[key])) {
+          return Math.max(0, Math.min(STORY_CHAPTERS.length - 1, Math.floor(gs[key])));
+        }
       }
-      if (typeof gs.chapterIndex === 'number') {
-        return Math.max(0, Math.min(STORY_CHAPTERS.length - 1, gs.chapterIndex));
+      const label = String(gs.chapterName || gs.stage || gs.stageKey || '').toLowerCase();
+      if (label) {
+        const idx = STORY_CHAPTERS.findIndex((c) => {
+          const bare = c.replace(/^\d+\.\s*/, '').toLowerCase();
+          return label.includes(bare) || c.toLowerCase().includes(label);
+        });
+        if (idx >= 0) return idx;
       }
-      const label = String(gs.chapterName || gs.stage || '').toLowerCase();
-      const found = STORY_CHAPTERS.findIndex((c) => label && c.toLowerCase().includes(label.replace(/^\d+\.\s*/, '')));
-      if (found >= 0) return found;
     }
 
     const bodyText = ((document.body && document.body.innerText) || '').toLowerCase();
@@ -256,7 +276,6 @@
   function loadStageImage(idx) {
     const cfg = STAGE_BACKGROUNDS[idx] || STAGE_BACKGROUNDS[0];
     if (PATCH_FX.stageBgCache[idx]) return PATCH_FX.stageBgCache[idx];
-
     const entry = { img: new Image(), status: 'loading', candidateIdx: 0 };
     PATCH_FX.stageBgCache[idx] = entry;
 
@@ -272,7 +291,6 @@
       entry.img.onerror = tryNext;
       entry.img.src = src;
     };
-
     tryNext();
     return entry;
   }
@@ -312,7 +330,6 @@
     const standby = isStageStandby();
     const idx = resolveChapterIndex();
     syncArenaContainerStyles(standby, idx);
-
     if (standby) return;
 
     const cfg = STAGE_BACKGROUNDS[idx] || STAGE_BACKGROUNDS[0];
@@ -323,7 +340,6 @@
       return;
     }
 
-    // Distinct procedural backdrop per chapter so Tree of Life never leaks into combat
     const skyGrad = ctx.createLinearGradient(0, 0, 0, groundY);
     skyGrad.addColorStop(0, cfg.top);
     skyGrad.addColorStop(0.62, cfg.mid);
@@ -335,7 +351,7 @@
     ctx.fillRect(0, groundY, w, h - groundY);
 
     ctx.strokeStyle = cfg.stripe;
-    ctx.globalAlpha = 0.25;
+    ctx.globalAlpha = 0.3;
     ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.moveTo(0, groundY);
@@ -344,9 +360,38 @@
     ctx.globalAlpha = 1;
   }
 
+  function pickNextBossForChapter(chapterIdx) {
+    const currentId = String(
+      (window.gameState && window.gameState.enemy && (window.gameState.enemy.id || window.gameState.enemy.name)) || ''
+    ).toLowerCase();
+
+    let pool = BOSS_ROTATION_POOL.filter(
+      (b) => !PATCH_FX.defeatedBossIds.includes(b.id) && !currentId.includes(b.id.split('_')[0])
+    );
+    if (pool.length === 0) {
+      PATCH_FX.defeatedBossIds = [];
+      pool = BOSS_ROTATION_POOL.filter((b) => !currentId.includes(b.id.split('_')[0]));
+    }
+    if (pool.length === 0) pool = BOSS_ROTATION_POOL;
+    return pool[chapterIdx % pool.length];
+  }
+
+  function rotateStoryBoss(chapterIdx) {
+    const gs = window.gameState;
+    if (!gs || gs.mode === 'versus') return;
+    const nextBoss = pickNextBossForChapter(chapterIdx);
+    if (gs.enemy && typeof gs.enemy === 'object') {
+      gs.enemy.id = nextBoss.id;
+      gs.enemy.name = nextBoss.name;
+      gs.enemy.color = nextBoss.color;
+      if (typeof gs.enemy.maxHp === 'number') {
+        gs.enemy.hp = gs.enemy.maxHp;
+      }
+    }
+  }
+
   function weaveStoryStartButtons() {
-    const buttons = Array.from(document.querySelectorAll('button'));
-    buttons.forEach((btn) => {
+    document.querySelectorAll('button').forEach((btn) => {
       if (btn.__rflStageWeaved) return;
       const label = (btn.textContent || '').toUpperCase();
       if (label.includes('START STORY MODE') || label.includes('NEXT CHAPTER') || label.includes('STAGE')) {
@@ -375,6 +420,7 @@
         if (gs.mode === 'standby') gs.mode = 'story';
       }
       PATCH_FX.activeStageIdx = safeIdx;
+      rotateStoryBoss(safeIdx);
       loadStageImage(safeIdx);
       syncArenaContainerStyles(false, safeIdx);
       if (typeof prevAdvance === 'function') {
@@ -382,19 +428,15 @@
       }
     };
   }
-  // --- END WEAVE FIXER ---
 
+  // --- VFX & Shared Wallet ---
   function addVfx(effect) {
-    if (PATCH_FX.vfx.length >= MAX_VFX) {
-      PATCH_FX.vfx.shift();
-    }
+    if (PATCH_FX.vfx.length >= MAX_VFX) PATCH_FX.vfx.shift();
     PATCH_FX.vfx.push(Object.assign({ age: 0, life: 0.7 }, effect));
   }
 
   function addPopup(x, y, text, color) {
-    if (PATCH_FX.popups.length >= MAX_POPUPS) {
-      PATCH_FX.popups.shift();
-    }
+    if (PATCH_FX.popups.length >= MAX_POPUPS) PATCH_FX.popups.shift();
     PATCH_FX.popups.push({
       x,
       y,
@@ -430,33 +472,23 @@
         wallet.hubPoints = (Number(wallet.hubPoints) || 0) + Math.round(addPts * 0.25);
         localStorage.setItem('rhodes_legacy_wallet', JSON.stringify(wallet));
       }
-    } catch (_) {
-      // Ignore storage errors
-    }
+    } catch (_) {}
   }
 
   function spawnMarrowOrb(x, groundY, forceType) {
-    if (PATCH_FX.orbs.length >= MAX_ORBS) {
-      PATCH_FX.orbs.shift();
-    }
+    if (PATCH_FX.orbs.length >= MAX_ORBS) PATCH_FX.orbs.shift();
     const canvas = getCombatCanvas();
     const w = canvas ? canvas.width : 400;
     const roll = Math.random();
-    let type = forceType || 'cyan';
-    if (!forceType) {
-      if (roll < 0.3) type = 'gold';
-      else if (roll < 0.54) type = 'emerald';
-      else type = 'cyan';
-    }
+    const type = forceType || (roll < 0.3 ? 'gold' : roll < 0.54 ? 'emerald' : 'cyan');
     const palette = {
       gold: { color: '#facc15', pts: 250, heal: 0, label: '+250 MARROW' },
       cyan: { color: '#38bdf8', pts: 100, heal: 0, label: '+100 PTS' },
       emerald: { color: '#10b981', pts: 50, heal: 14, label: '+14 HP' }
     }[type];
 
-    const safeX = Math.max(40, Math.min(w - 40, x + (Math.random() - 0.5) * 28));
     PATCH_FX.orbs.push({
-      x: safeX,
+      x: Math.max(40, Math.min(w - 40, x + (Math.random() - 0.5) * 28)),
       y: groundY - 8,
       vx: (Math.random() - 0.5) * 2.1,
       r: type === 'gold' ? 9 : 7.5,
@@ -472,29 +504,29 @@
 
   window.RFLDropMarrowOrb = function (x, forceType) {
     const canvas = getCombatCanvas();
-    const gy = getGroundY(canvas);
-    const ox = typeof x === 'number' ? x : canvas ? canvas.width * 0.65 : 260;
-    spawnMarrowOrb(ox, gy, forceType);
+    spawnMarrowOrb(typeof x === 'number' ? x : (canvas ? canvas.width * 0.65 : 260), getGroundY(canvas), forceType);
   };
 
   window.RFLOnEnemyDefeated = function (x, isBoss) {
     const canvas = getCombatCanvas();
     const gy = getGroundY(canvas);
-    const ox = typeof x === 'number' ? x : canvas ? canvas.width * 0.72 : 300;
+    const ox = typeof x === 'number' ? x : (canvas ? canvas.width * 0.72 : 300);
     spawnMarrowOrb(ox, gy, isBoss ? 'gold' : undefined);
-    if (isBoss) spawnMarrowOrb(ox - 26, gy, 'cyan');
+    if (isBoss) {
+      spawnMarrowOrb(ox - 26, gy, 'cyan');
+      const eId = String((window.gameState && window.gameState.enemy && window.gameState.enemy.id) || '').toLowerCase();
+      if (eId && !PATCH_FX.defeatedBossIds.includes(eId)) PATCH_FX.defeatedBossIds.push(eId);
+    }
     advanceStoryChapterIfReady();
   };
 
   function advanceStoryChapterIfReady() {
     const gs = window.gameState;
-    if (!gs || PATCH_FX.chapterAdvanceCooldown > 0) return;
-    if (gs.mode === 'versus') return;
+    if (!gs || PATCH_FX.chapterAdvanceCooldown > 0 || gs.mode === 'versus') return;
 
     const aliveDroids = PATCH_FX.droids.filter((d) => d.hp > 0).length;
     const bossDead = !gs.enemy || (typeof gs.enemy.hp === 'number' && gs.enemy.hp <= 0);
     const forcesZero = typeof gs.enemiesRemaining === 'number' && gs.enemiesRemaining <= 0;
-
     if (!bossDead || (!forcesZero && aliveDroids > 0)) return;
 
     const currentIdx = resolveChapterIndex();
@@ -505,22 +537,23 @@
     PATCH_FX.bossPhaseTriggered = {};
     PATCH_FX.droids = [];
 
-    if (typeof gs.storyChapterIndex === 'number') gs.storyChapterIndex = nextIdx;
-    if (typeof gs.chapterIndex === 'number') gs.chapterIndex = nextIdx;
+    if (gs.enemy && (gs.enemy.id || gs.enemy.name)) {
+      const k = String(gs.enemy.id || gs.enemy.name).toLowerCase();
+      if (!PATCH_FX.defeatedBossIds.includes(k)) PATCH_FX.defeatedBossIds.push(k);
+    }
+
+    gs.storyChapterIndex = nextIdx;
+    gs.chapterIndex = nextIdx;
     gs.chapterName = STORY_CHAPTERS[nextIdx];
     gs.stage = STORY_CHAPTERS[nextIdx];
+    rotateStoryBoss(nextIdx);
 
-    if (gs.enemy && typeof gs.enemy.maxHp === 'number') {
-      gs.enemy.hp = gs.enemy.maxHp;
-    }
     if (typeof window.RFLAdvanceStoryChapter === 'function') {
       window.RFLAdvanceStoryChapter(nextIdx, STORY_CHAPTERS[nextIdx]);
     }
     const canvas = getCombatCanvas();
     addPopup(canvas ? canvas.width * 0.5 : 200, 72, `SECTOR: ${STORY_CHAPTERS[nextIdx]}`, '#38bdf8');
   }
-
-  window.RFLAdvanceStoryChapter = window.RFLAdvanceStoryChapter || null;
 
   function ensureStoryDroids(canvas) {
     if (!canvas) return;
@@ -549,11 +582,12 @@
     }
   }
 
+  // --- Zokino Feather-Fire Wing Glide & Dagger Barrage ---
   function startZokitoGlideArc(canvas, heroX, heroY, groundY) {
     const w = canvas ? canvas.width : 400;
     PATCH_FX.zokitoGlide = {
       age: 0,
-      duration: 1.45,
+      duration: 1.5,
       startX: heroX,
       startY: heroY,
       peakX: Math.min(w - 72, heroX + 135),
@@ -578,25 +612,29 @@
       x = g.startX + (g.peakX - g.startX) * p;
       y = g.startY + (g.peakY - g.startY) * Math.sin(p * Math.PI * 0.5);
       pose = 'jump_right';
-    } else if (t < 0.8) {
-      const p = (t - 0.25) / 0.55;
+    } else if (t < 0.82) {
+      const p = (t - 0.25) / 0.57;
       x = g.peakX + (g.startX - g.peakX) * p;
       y = g.peakY + Math.sin(p * Math.PI) * 14;
       pose = 'glide_left';
 
       g.daggerTimer -= dt;
       if (g.daggerTimer <= 0) {
-        g.daggerTimer = 0.16;
-        addVfx({
-          type: 'zokito_dagger',
-          x,
-          y: y + 10,
-          targetY: g.groundY - 12,
-          life: 0.35
+        g.daggerTimer = 0.14;
+        // Piercing fan of 3 feather daggers aimed across enemies
+        [-0.22, 0, 0.22].forEach((spread) => {
+          addVfx({
+            type: 'zokito_dagger',
+            x: x + 16,
+            y: y + 6,
+            vx: 310,
+            vy: spread * 140 + 45,
+            life: 0.45
+          });
         });
       }
     } else {
-      const p = (t - 0.8) / 0.2;
+      const p = (t - 0.82) / 0.18;
       x = g.startX;
       y = g.peakY + (g.groundY - g.peakY) * p;
       pose = 'land';
@@ -624,49 +662,139 @@
     }
   }
 
+  function drawZokinoFeatherWings(ctx, heroX, heroY, mode, phase) {
+    const flap = Math.sin(phase * 2.4) * 0.22;
+    ctx.save();
+    ctx.translate(heroX + 2, heroY - 26);
+
+    const drawWing = (side) => {
+      ctx.save();
+      ctx.scale(side, 1);
+      let angle = -0.35 + flap;
+      if (mode === 'attack') angle = 0.28;
+      if (mode === 'shield') angle = 1.12; // Wing curls in front as blazing barrier
+      ctx.rotate(angle);
+
+      const grad = ctx.createLinearGradient(0, 0, -56, -24);
+      grad.addColorStop(0, '#fef08a');
+      grad.addColorStop(0.55, '#fb923c');
+      grad.addColorStop(1, '#dc2626');
+      ctx.fillStyle = grad;
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 1.4;
+
+      for (let i = 0; i < 4; i++) {
+        ctx.save();
+        ctx.rotate(-0.26 + i * 0.2);
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.quadraticCurveTo(-24, -12, -52, -3);
+        ctx.quadraticCurveTo(-26, 6, 0, 4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.restore();
+    };
+
+    if (mode === 'shield') {
+      drawWing(1);
+      drawWing(-1);
+    } else {
+      drawWing(-1);
+      drawWing(1);
+    }
+    ctx.restore();
+  }
+
+  // --- DBZ-Style Beam Struggle / Signature Clash ---
+  function triggerBeamClash(canvas, heroColor, bossColor) {
+    const w = canvas ? canvas.width : 400;
+    const groundY = getGroundY(canvas);
+    PATCH_FX.clash = {
+      active: true,
+      timer: 0,
+      maxTimer: 1.25,
+      clashX: w * 0.52,
+      y: groundY - 34,
+      power: 1 + Math.min(1, PATCH_FX.marcusCharge),
+      heroColor: heroColor || '#38bdf8',
+      bossColor: bossColor || '#a855f7',
+      resolved: false
+    };
+    addPopup(w * 0.52, groundY - 82, 'SIGNATURE CLASH!', '#fef08a');
+  }
+
+  function maybeStartBeamClash(canvas, heroColor, bossColor) {
+    const now = performance.now();
+    const withinWindow =
+      Math.abs(PATCH_FX.lastHeroSigAt - PATCH_FX.lastBossSigAt) < 1350 &&
+      now - PATCH_FX.lastHeroSigAt < 1400 &&
+      now - PATCH_FX.lastBossSigAt < 1400;
+    if (withinWindow && (!PATCH_FX.clash || !PATCH_FX.clash.active)) {
+      triggerBeamClash(canvas, heroColor, bossColor);
+    }
+  }
+
   function triggerHeroMoveVfx(heroId, canvas, moveType) {
     if (!canvas) return;
     const w = canvas.width;
     const { heroX, heroY, groundY } = getHeroAnchor(canvas);
     PATCH_FX.lastStrikeAt = performance.now();
 
+    const isSig = moveType === 'trinity' || moveType === 'special';
+    if (isSig) PATCH_FX.lastHeroSigAt = performance.now();
+
     if (heroId === 'xochitl') {
       startZokitoGlideArc(canvas, heroX, heroY, groundY);
     } else if (heroId === 'amina') {
-      const strikeX = Math.min(w - 50, Math.max(heroX + 95, w * 0.66));
+      const baseX = Math.min(w - 60, Math.max(heroX + 105, w * 0.65));
       addVfx({ type: 'amina_spear_raise', x: heroX + 8, y: heroY - 38, life: 0.45 });
-      addVfx({ type: 'sky_lightning', x: strikeX, y: 0, groundY, life: 0.72 });
+      // Multi-beam electric volley
+      [-46, 0, 46].forEach((offset, idx) => {
+        addVfx({
+          type: 'sky_lightning',
+          x: Math.max(60, Math.min(w - 28, baseX + offset)),
+          y: 0,
+          groundY,
+          life: 0.72 + idx * 0.08
+        });
+      });
       addVfx({ type: 'boomerang_spear', x: heroX + 20, y: heroY - 28, maxX: w * 0.88, life: 1.1 });
     } else if (heroId === 'kofi') {
-      addVfx({ type: 'kofi_hammer', x: heroX + 26, y: heroY - 18, groundY, life: 0.85 });
-      addVfx({ type: 'golden_pulse', x: heroX + 34, y: groundY, maxR: w * 0.88, life: 0.95 });
+      addVfx({ type: 'kofi_hammer', x: heroX + 28, y: heroY - 18, groundY, life: 0.9 });
+      addVfx({ type: 'golden_pulse', x: heroX + 34, y: groundY, maxR: w * 0.92, life: 1.0 });
     } else if (heroId === 'wakan') {
       addVfx({ type: 'tidal_wave', x: heroX + 16, y: groundY, life: 1.45 });
-      addVfx({ type: 'hydro_net', x: w * 0.68, y: groundY - 38, life: 1.25 });
+      addVfx({ type: 'hydro_net', x: w * 0.68, y: groundY - 38, life: 1.35 });
       PATCH_FX.droids.forEach((d) => {
-        d.frozen = 1.25;
+        d.frozen = 1.35;
       });
     } else if (heroId === 'marcus') {
-      const mult = 1 + Math.min(0.85, PATCH_FX.marcusCharge * 0.85);
+      const stacks = Math.min(DOME_MAX_STACKS, Math.round(PATCH_FX.marcusCharge * DOME_MAX_STACKS));
+      const mult = 1 + stacks * 0.45;
       addVfx({
         type: 'marcus_bolt',
         x: heroX + 24,
         y: heroY - 30,
         endX: w - 36,
-        thick: 3.5 + mult * 3.5,
-        life: 0.48
+        thick: 4 + mult * 3.5,
+        life: 0.55
       });
+      if (stacks > 0) {
+        addPopup(heroX + 36, groundY - 72, `DOME SURGE ${mult.toFixed(1)}x!`, '#38bdf8');
+      }
       if (moveType === 'special' || PATCH_FX.marcusCharge > 0) {
         PATCH_FX.marcusCharge = 0;
+        PATCH_FX.marcusDomeTimer = 0;
       }
     } else if (heroId === 'sundiata' || moveType === 'trinity') {
-      addVfx({
-        type: 'trinity_solar_lion',
-        x: heroX + 30,
-        y: heroY - 34,
-        w,
-        life: 1.75
-      });
+      addVfx({ type: 'trinity_solar_lion', x: heroX + 30, y: heroY - 34, w, life: 1.75 });
+    }
+
+    if (isSig) {
+      maybeStartBeamClash(canvas, HERO_AURA_COLORS[heroId] || '#38bdf8', '#a855f7');
     }
   }
 
@@ -677,9 +805,11 @@
     const { heroX } = getHeroAnchor(canvas);
     const key = String(bossId || '').toLowerCase();
 
-    if (key.includes('void') || key.includes('nanami') || key.includes('nnamdi')) {
+    if (key.includes('void') || key.includes('nanami') || key.includes('nnamdi') || key.includes('vespera')) {
+      PATCH_FX.lastBossSigAt = performance.now();
       addVfx({ type: 'reverse_trinity_beam', x: w - 44, y: groundY - 34, w, life: 1.65 });
-      addPopup(w * 0.72, groundY - 76, 'VOID TRINITY!', '#c084fc');
+      addPopup(w * 0.72, groundY - 76, 'VOID SIGNATURE!', '#c084fc');
+      maybeStartBeamClash(canvas, getHeroShieldColor(detectActiveHeroId()), '#c084fc');
     } else if (key.includes('chrono')) {
       const targetX = phaseTag === 'behind' ? Math.max(48, heroX - 66) : Math.min(w - 56, heroX + 92);
       addVfx({ type: 'chrono_shift', fromX: w * 0.65, toX: targetX, y: groundY - 32, life: 0.75 });
@@ -693,7 +823,6 @@
             vx: Math.cos(ang) * spd,
             vy: Math.sin(ang) * spd * 0.7 - 70,
             r: 5 + (i % 3) * 3.5,
-            isGear: i % 2 === 0,
             rot: Math.random() * Math.PI * 2
           });
         }
@@ -701,9 +830,12 @@
         spawnMarrowOrb(targetX, groundY, 'gold');
       }
     } else if (key.includes('dread')) {
+      PATCH_FX.lastBossSigAt = performance.now();
       addVfx({ type: 'dread_wave', x: w * 0.72, y: groundY, maxR: w * 0.75, life: 1.05 });
       addPopup(w * 0.7, groundY - 72, 'HARMONIC LOCK!', '#f472b6');
+      maybeStartBeamClash(canvas, getHeroShieldColor(detectActiveHeroId()), '#f472b6');
     } else if (key.includes('apex') || key.includes('volt')) {
+      PATCH_FX.lastBossSigAt = performance.now();
       addVfx({ type: 'apex_arc', x: w * 0.75, y: groundY - 34, endX: heroX, life: 0.55 });
       addPopup(w * 0.65, groundY - 72, 'ARC SHOCK!', '#38bdf8');
     } else if (key.includes('prism')) {
@@ -715,7 +847,6 @@
   function holdVictoryBannerForShatter(durationSec, bossKey) {
     PATCH_FX.koHoldRemaining = Math.max(PATCH_FX.koHoldRemaining, durationSec);
     PATCH_FX.koHoldBossKey = bossKey;
-
     const candidates = Array.from(document.querySelectorAll('div, section, aside, dialog')).filter((el) => {
       if (el.id === 'rfl-bridge-modal' || el.closest('#rfl-bridge-modal')) return false;
       const txt = (el.textContent || '').toLowerCase();
@@ -726,7 +857,6 @@
         txt.length < 700
       );
     });
-
     candidates.forEach((el) => {
       if (!PATCH_FX.hiddenBannerEls.some((item) => item.el === el)) {
         PATCH_FX.hiddenBannerEls.push({ el, prevVisibility: el.style.visibility });
@@ -745,7 +875,6 @@
   function installSafeExecuteStrike() {
     if (typeof window.executeStrike !== 'function') return false;
     if (window.executeStrike.__rflRestored) return true;
-
     const originalExecuteStrike = window.executeStrike;
 
     function wrappedExecuteStrike(...args) {
@@ -754,7 +883,6 @@
         gs.powersLocked = false;
         gs.surgeLocked = false;
       }
-
       if (args[0] && typeof args[0] === 'string') {
         const mapped = resolveHeroId(args[0]);
         if (mapped) args[0] = mapped;
@@ -763,7 +891,6 @@
       const canvas = getCombatCanvas();
       const groundY = getGroundY(canvas);
       const activeHero = detectActiveHeroId(args[0]);
-
       const beforeHp = gs && gs.enemy ? gs.enemy.hp : null;
       const result = originalExecuteStrike.apply(this, args);
 
@@ -802,8 +929,10 @@
           triggerVillainMoveVfx(eId, canvas, 'p35');
         } else if (gs.enemy.hp <= 0 && !trig.defeat) {
           trig.defeat = true;
+          const k = eId.toLowerCase();
+          if (!PATCH_FX.defeatedBossIds.includes(k)) PATCH_FX.defeatedBossIds.push(k);
           spawnMarrowOrb(canvas ? canvas.width * 0.72 : 300, groundY, 'gold');
-          if (eId.toLowerCase().includes('chrono')) {
+          if (k.includes('chrono')) {
             triggerVillainMoveVfx(eId, canvas, 'defeat');
             holdVictoryBannerForShatter(1.9, eId);
           }
@@ -824,7 +953,8 @@
   window.RFLRecordShieldHit = function (heroName) {
     const id = resolveHeroId(heroName || detectActiveHeroId());
     if (id === 'marcus') {
-      PATCH_FX.marcusCharge = Math.min(1, PATCH_FX.marcusCharge + 0.34);
+      PATCH_FX.marcusCharge = Math.min(1, PATCH_FX.marcusCharge + 1 / DOME_MAX_STACKS);
+      PATCH_FX.marcusDomeTimer = Math.min(DOME_MAX_DURATION, Math.max(PATCH_FX.marcusDomeTimer, 2.2) + 0.65);
     }
   };
 
@@ -843,9 +973,7 @@
 
       if (PATCH_FX.koHoldRemaining > 0) {
         PATCH_FX.koHoldRemaining = Math.max(0, PATCH_FX.koHoldRemaining - dt);
-        if (PATCH_FX.koHoldRemaining === 0) {
-          releaseHeldVictoryBanner();
-        }
+        if (PATCH_FX.koHoldRemaining === 0) releaseHeldVictoryBanner();
       }
 
       const canvas = getCombatCanvas();
@@ -858,13 +986,25 @@
         if (w > 0 && h > 0 && ctx) {
           updateZokitoGlide(dt, canvas);
 
+          // Kinetic Dome Shield auto-decay so it never stays stuck
+          if (gs && (gs.isGuarding || gs.heroShieldActive)) {
+            if (PATCH_FX.marcusDomeTimer <= 0) PATCH_FX.marcusDomeTimer = DOME_MAX_DURATION;
+            PATCH_FX.marcusDomeTimer -= dt;
+            if (PATCH_FX.marcusDomeTimer <= 0) {
+              gs.isGuarding = false;
+              gs.heroShieldActive = false;
+              PATCH_FX.marcusDomeTimer = 0;
+            }
+          } else {
+            PATCH_FX.marcusDomeTimer = 0;
+          }
+
           ctx.save();
           ctx.globalCompositeOperation = 'source-over';
 
           const { heroX, heroY, groundY } = getHeroAnchor(canvas);
           const activeHero = detectActiveHeroId();
 
-          // Stage backdrop weave runs before droids, orbs, and VFX
           drawStageBackdrop(ctx, w, h, groundY);
 
           if (!PATCH_FX.seededDemoOrbs && PATCH_FX.orbs.length === 0) {
@@ -873,9 +1013,15 @@
             spawnMarrowOrb(w * 0.66, groundY, 'gold');
           }
 
-          // A) Chrono-Lock Time-Shift Cadence
+          // Boss Signature AI & Chrono-Lock Cadence
           if (gs && gs.enemy && !gs.paused && gs.enemy.hp > 0) {
             const eKey = String(gs.enemy.id || gs.enemy.name || '').toLowerCase();
+            PATCH_FX.bossSigCd -= dt;
+            if (PATCH_FX.bossSigCd <= 0) {
+              PATCH_FX.bossSigCd = 4.6;
+              triggerVillainMoveVfx(eKey, canvas, 'sig');
+            }
+
             if (eKey.includes('chrono')) {
               PATCH_FX.chronoAiTimer -= dt;
               if (PATCH_FX.chronoAiTimer <= 0.32 && PATCH_FX.chronoAiTimer > 0) {
@@ -887,22 +1033,17 @@
                 triggerVillainMoveVfx(eKey, canvas, PATCH_FX.chronoSide < 0 ? 'behind' : 'front');
                 if (typeof gs.enemy.x === 'number') {
                   gs.enemy.x =
-                    PATCH_FX.chronoSide < 0
-                      ? Math.max(36, heroX - 64)
-                      : Math.min(w - 48, heroX + 94);
+                    PATCH_FX.chronoSide < 0 ? Math.max(36, heroX - 64) : Math.min(w - 48, heroX + 94);
                 }
                 if (typeof gs.heroHp === 'number') {
-                  if (gs.isGuarding) {
-                    window.RFLRecordShieldHit(activeHero);
-                  } else {
-                    gs.heroHp = Math.max(0, gs.heroHp - 5);
-                  }
+                  if (gs.isGuarding) window.RFLRecordShieldHit(activeHero);
+                  else gs.heroHp = Math.max(0, gs.heroHp - 5);
                 }
               }
             }
           }
 
-          // B) Story Mode Articulated Droids
+          // Articulated Droids
           ensureStoryDroids(canvas);
           PATCH_FX.droids.forEach((d, idx) => {
             if (d.hp <= 0) {
@@ -915,7 +1056,6 @@
               const targetX = Math.min(w - 46, heroX + 64 + idx * 48);
               if (d.x > targetX) d.x += d.vx;
               else if (d.x < targetX - 18) d.x += 0.4;
-
               PATCH_FX.droids.forEach((other, oIdx) => {
                 if (oIdx !== idx && other.hp > 0 && Math.abs(other.x - d.x) < 36) {
                   d.x += d.x < other.x ? -1.1 : 1.1;
@@ -924,19 +1064,14 @@
               d.x = Math.max(heroX + 44, Math.min(w - 38, d.x));
 
               d.attackCd -= dt;
-              if (d.attackCd <= 0.3 && d.attackCd > 0) {
-                d.telegraph = d.attackCd;
-              }
+              if (d.attackCd <= 0.3 && d.attackCd > 0) d.telegraph = d.attackCd;
               if (d.attackCd <= 0) {
                 d.attackCd = 1.9 + idx * 0.45;
                 d.telegraph = 0;
                 addVfx({ type: 'droid_shot', x: d.x - 10, y: groundY - 26, endX: heroX + 10, life: 0.28 });
                 if (gs && typeof gs.heroHp === 'number') {
-                  if (gs.isGuarding) {
-                    window.RFLRecordShieldHit(activeHero);
-                  } else {
-                    gs.heroHp = Math.max(0, gs.heroHp - 3.5);
-                  }
+                  if (gs.isGuarding) window.RFLRecordShieldHit(activeHero);
+                  else gs.heroHp = Math.max(0, gs.heroHp - 3.5);
                 }
               }
             }
@@ -947,12 +1082,10 @@
             const stride = d.frozen > 0 ? 0 : Math.sin(now * 0.009 + d.seed) * 5;
             ctx.save();
             ctx.translate(d.x, groundY);
-
             ctx.fillStyle = 'rgba(0,0,0,0.45)';
             ctx.beginPath();
             ctx.ellipse(0, 2, 18, 5, 0, 0, Math.PI * 2);
             ctx.fill();
-
             ctx.scale(1 / breath, breath);
             ctx.fillStyle = '#1e293b';
             ctx.fillRect(-10, -12, 7, 12 + stride * 0.25);
@@ -971,24 +1104,20 @@
             ctx.restore();
           });
 
-          // C) Ground-Rolling Color-Coded Marrow Orbs
+          // Ground-Rolling Marrow Orbs
           PATCH_FX.orbs.forEach((orb) => {
             orb.life -= dt;
             if (orb.grace > 0) orb.grace -= dt;
             orb.x += orb.vx;
             orb.vx *= 0.94;
             orb.y = groundY - orb.r + 1;
-
             const dx = heroX - orb.x;
-            if (orb.grace <= 0 && Math.abs(dx) < 110) {
-              orb.x += Math.sign(dx) * Math.min(Math.abs(dx), 3.4);
-            }
+            if (orb.grace <= 0 && Math.abs(dx) < 110) orb.x += Math.sign(dx) * Math.min(Math.abs(dx), 3.4);
             if (orb.grace <= 0 && Math.abs(dx) < 28) {
               orb.life = 0;
               addPopup(heroX, groundY - 64, orb.label, orb.color);
               creditSharedWallet(orb.pts, orb.heal);
             }
-
             ctx.save();
             ctx.fillStyle = orb.color;
             ctx.beginPath();
@@ -997,7 +1126,6 @@
             ctx.strokeStyle = '#ffffff';
             ctx.lineWidth = 1.3;
             ctx.stroke();
-
             ctx.font = 'bold 9px monospace';
             ctx.textAlign = 'center';
             ctx.fillText(orb.label, orb.x, orb.y - orb.r - 6);
@@ -1005,68 +1133,103 @@
           });
           PATCH_FX.orbs = PATCH_FX.orbs.filter((o) => o.life > 0);
 
-          // D) Persistent Golden Anvil Hammer for Kofi Osei
+          // Zokino Feather-Fire Wings
+          if (activeHero === 'xochitl') {
+            const guarding = Boolean(gs && (gs.isGuarding || gs.heroShieldActive));
+            const attacking = Boolean(PATCH_FX.zokitoGlide) || now - PATCH_FX.lastStrikeAt < 450;
+            const mode = guarding ? 'shield' : attacking ? 'attack' : 'ascend';
+            drawZokinoFeatherWings(ctx, heroX, heroY, mode, PATCH_FX.breathPhase);
+          }
+
+          // Kofi Osei Larger Power Hammer
           if (activeHero === 'kofi') {
             const sinceStrike = (now - PATCH_FX.lastStrikeAt) / 1000;
             const swingAngle =
               sinceStrike < 0.55
-                ? -1.35 + (sinceStrike / 0.55) * 2.25
+                ? -1.45 + (sinceStrike / 0.55) * 2.45
                 : -0.45 + Math.sin(PATCH_FX.breathPhase) * 0.08;
             ctx.save();
-            ctx.translate(heroX + 24, heroY - 26);
+            ctx.translate(heroX + 26, heroY - 28);
             ctx.rotate(swingAngle);
             ctx.fillStyle = '#78350f';
-            ctx.fillRect(-3, -34, 6, 40);
+            ctx.fillRect(-4, -44, 8, 50);
             ctx.fillStyle = '#f59e0b';
             ctx.strokeStyle = '#fef08a';
-            ctx.lineWidth = 1.5;
+            ctx.lineWidth = 2.2;
+            ctx.shadowColor = '#facc15';
+            ctx.shadowBlur = 10;
             ctx.beginPath();
-            ctx.roundRect(-16, -46, 32, 16, 3);
+            ctx.roundRect(-24, -62, 48, 22, 4);
             ctx.fill();
             ctx.stroke();
             ctx.restore();
           }
 
-          // E) Active Hero Shield Aura
+          // Shield Aura
           if (gs && (gs.isGuarding || gs.heroShieldActive)) {
             const sColor = getHeroShieldColor(activeHero);
+            const stacks = activeHero === 'marcus' ? Math.round(PATCH_FX.marcusCharge * DOME_MAX_STACKS) : 0;
             ctx.save();
             ctx.strokeStyle = sColor;
-            ctx.fillStyle = sColor + '2c';
-            ctx.lineWidth = activeHero === 'marcus' ? 3 + PATCH_FX.marcusCharge * 3 : 2.8;
+            ctx.fillStyle = sColor + (stacks > 0 ? '40' : '28');
+            ctx.lineWidth = 2.8 + stacks * 1.4;
             ctx.beginPath();
-            ctx.arc(heroX + 6, heroY - 24, 35, 0, Math.PI * 2);
+            ctx.arc(heroX + 6, heroY - 24, 35 + stacks * 2, 0, Math.PI * 2);
             ctx.fill();
             ctx.stroke();
             ctx.restore();
           }
 
-          // F) Signature Move VFX
+          // VFX Layer
           PATCH_FX.vfx.forEach((fx) => {
             fx.age += dt;
             const t = Math.min(1, fx.age / fx.life);
 
             if (fx.type === 'zokito_dagger') {
-              const dy = fx.y + (fx.targetY - fx.y) * t;
+              const px = fx.x + (fx.vx || 280) * fx.age;
+              const py = fx.y + (fx.vy || 0) * fx.age;
               ctx.save();
+              ctx.translate(px, py);
+              ctx.rotate(Math.atan2(fx.vy || 0, fx.vx || 280));
               ctx.strokeStyle = '#fde047';
-              ctx.lineWidth = 2.5;
+              ctx.lineWidth = 3;
               ctx.beginPath();
-              ctx.moveTo(fx.x, dy);
-              ctx.lineTo(fx.x - 4, dy + 11);
+              ctx.moveTo(-10, 0);
+              ctx.lineTo(12, 0);
               ctx.stroke();
               ctx.restore();
             } else if (fx.type === 'tidal_wave') {
               const wx = fx.x + t * (w - 10);
-              const waveH = 68 * Math.sin(Math.min(1, t * 1.25) * Math.PI * 0.78 + 0.22);
+              const waveH = 74 * Math.sin(Math.min(1, t * 1.25) * Math.PI * 0.78 + 0.22);
               ctx.save();
-              ctx.fillStyle = 'rgba(14, 165, 233, 0.78)';
+              const grad = ctx.createLinearGradient(wx - 74, groundY - waveH, wx + 22, groundY);
+              grad.addColorStop(0, 'rgba(34, 211, 238, 0.92)');
+              grad.addColorStop(0.6, 'rgba(14, 165, 233, 0.82)');
+              grad.addColorStop(1, 'rgba(3, 105, 161, 0.65)');
+              ctx.fillStyle = grad;
               ctx.beginPath();
-              ctx.moveTo(wx - 74, groundY);
-              ctx.quadraticCurveTo(wx - 48, groundY - waveH * 1.22, wx + 10, groundY - waveH * 0.85);
-              ctx.quadraticCurveTo(wx + 34, groundY - waveH * 0.35, wx + 22, groundY);
+              ctx.moveTo(wx - 78, groundY);
+              ctx.quadraticCurveTo(wx - 48, groundY - waveH * 1.28, wx + 12, groundY - waveH * 0.88);
+              ctx.quadraticCurveTo(wx + 38, groundY - waveH * 0.35, wx + 24, groundY);
               ctx.closePath();
               ctx.fill();
+              ctx.strokeStyle = '#e0f2fe';
+              ctx.lineWidth = 2;
+              ctx.stroke();
+              ctx.restore();
+            } else if (fx.type === 'hydro_net') {
+              const r = 18 + t * 34;
+              ctx.save();
+              ctx.strokeStyle = `rgba(103, 232, 249, ${1 - t})`;
+              ctx.lineWidth = 1.6;
+              for (let i = -2; i <= 2; i++) {
+                ctx.beginPath();
+                ctx.moveTo(fx.x - r, fx.y + i * 11);
+                ctx.lineTo(fx.x + r, fx.y + i * 11);
+                ctx.moveTo(fx.x + i * 11, fx.y - r);
+                ctx.lineTo(fx.x + i * 11, fx.y + r);
+                ctx.stroke();
+              }
               ctx.restore();
             } else if (fx.type === 'amina_spear_raise') {
               ctx.save();
@@ -1082,7 +1245,7 @@
             } else if (fx.type === 'sky_lightning') {
               ctx.save();
               ctx.strokeStyle = '#fef08a';
-              ctx.lineWidth = 4.5 * (1 - t);
+              ctx.lineWidth = 5 * (1 - t);
               ctx.beginPath();
               ctx.moveTo(fx.x, 0);
               ctx.lineTo(fx.x - 18, groundY * 0.32);
@@ -1092,10 +1255,8 @@
               ctx.restore();
             } else if (fx.type === 'boomerang_spear') {
               const arcT = Math.sin(t * Math.PI);
-              const bx = fx.x + arcT * (fx.maxX - fx.x);
-              const by = fx.y - arcT * 24;
               ctx.save();
-              ctx.translate(bx, by);
+              ctx.translate(fx.x + arcT * (fx.maxX - fx.x), fx.y - arcT * 24);
               ctx.rotate(t * Math.PI * 6);
               ctx.strokeStyle = '#e879f9';
               ctx.lineWidth = 4;
@@ -1107,15 +1268,16 @@
             } else if (fx.type === 'kofi_hammer') {
               ctx.save();
               ctx.translate(fx.x, fx.y);
-              ctx.rotate(-1.35 + t * 2.3);
+              ctx.rotate(-1.45 + t * 2.45);
               ctx.fillStyle = '#f59e0b';
-              ctx.fillRect(-18, -50, 36, 18);
+              ctx.fillRect(-24, -62, 48, 22);
               ctx.restore();
-            } else if (fx.type === 'golden_pulse' || fx.type === 'dread_wave') {
+            } else if (fx.type === 'golden_pulse' || fx.type === 'dread_wave' || fx.type === 'clash_shockwave') {
               const r = fx.maxR * t;
               ctx.save();
-              ctx.strokeStyle = fx.type === 'golden_pulse' ? '#facc15' : '#ec4899';
-              ctx.lineWidth = 4 * (1 - t);
+              ctx.strokeStyle =
+                fx.type === 'golden_pulse' ? '#facc15' : fx.type === 'dread_wave' ? '#ec4899' : '#fef08a';
+              ctx.lineWidth = (fx.type === 'clash_shockwave' ? 6 : 4) * (1 - t);
               ctx.beginPath();
               ctx.arc(fx.x, groundY, r, Math.PI, 0);
               ctx.stroke();
@@ -1148,9 +1310,7 @@
                 ctx.globalAlpha = 0.85 * (1 - bt * 0.3);
                 ctx.fillRect(isVoid ? 0 : fx.x, fx.y - beamH / 2, isVoid ? fx.x : w - fx.x, beamH);
                 const lx = isVoid ? fx.x - bt * (w - 40) : fx.x + bt * (w - 40);
-                if (!isVoid && solarLionReady) {
-                  ctx.drawImage(solarLionImg, lx - 34, fx.y - 30, 68, 56);
-                }
+                if (!isVoid && solarLionReady) ctx.drawImage(solarLionImg, lx - 34, fx.y - 30, 68, 56);
               }
               ctx.restore();
             } else if (fx.type === 'chrono_shift') {
@@ -1180,7 +1340,48 @@
           });
           PATCH_FX.vfx = PATCH_FX.vfx.filter((fx) => fx.age < fx.life);
 
-          // G) Floating Callouts
+          // DBZ-Style Beam Clash Overlay
+          if (PATCH_FX.clash && PATCH_FX.clash.active) {
+            const c = PATCH_FX.clash;
+            c.timer += dt;
+            const prog = Math.min(1, c.timer / c.maxTimer);
+            const jitter = (Math.random() - 0.5) * 14;
+            const lockX = c.clashX + Math.sin(now * 0.03) * 18;
+
+            ctx.save();
+            // Hero beam -> lock
+            ctx.fillStyle = c.heroColor;
+            ctx.fillRect(heroX + 20, c.y - 12 + jitter * 0.4, Math.max(10, lockX - heroX - 20), 24);
+            // Boss/Void beam -> lock
+            ctx.fillStyle = c.bossColor;
+            ctx.fillRect(lockX, c.y - 12 - jitter * 0.4, Math.max(10, w - 32 - lockX), 24);
+
+            // Expanding clash orb
+            const orbR = 16 + prog * 36;
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(lockX, c.y + jitter * 0.5, orbR * 0.45, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#fde047';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.arc(lockX, c.y + jitter * 0.5, orbR, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+
+            if (prog >= 1 && !c.resolved) {
+              c.resolved = true;
+              c.active = false;
+              addVfx({ type: 'clash_shockwave', x: lockX, y: groundY, maxR: w * 0.95, life: 0.75 });
+              addPopup(lockX, c.y - 44, 'OVERDRIVE BLAST!', '#38bdf8');
+              if (gs && gs.enemy && typeof gs.enemy.hp === 'number') {
+                gs.enemy.hp = Math.max(0, gs.enemy.hp - Math.round(38 * c.power));
+              }
+              creditSharedWallet(300, 0);
+            }
+          }
+
+          // Floating Callouts
           PATCH_FX.popups.forEach((pop) => {
             pop.age += dt;
             pop.y += pop.vy * dt;
@@ -1205,12 +1406,10 @@
   }
 
   function syncTrinitySurgeButton(force) {
-    const buttons = Array.from(document.querySelectorAll('button'));
-    const surgeBtn = buttons.find((b) =>
+    const surgeBtn = Array.from(document.querySelectorAll('button')).find((b) =>
       (b.textContent || '').toUpperCase().includes('TRINITY SURGE')
     );
     if (!surgeBtn) return;
-
     const txt = (surgeBtn.textContent || '').toUpperCase();
     const isFull = txt.includes('100%') || txt.includes('3/3');
     if (!force && PATCH_FX.lastSurgeReadyState === isFull) return;
