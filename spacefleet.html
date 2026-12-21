@@ -9,7 +9,7 @@
     #rfl-bridge-fab, #rfl-bridge-modal-trigger { display: none !important; }
     * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
     html, body {
-      width: 100%; height: 100dvh; overflow: hidden;
+      width: 100%; height: 100%; overflow: hidden;
       background: #010308; color: #f4f7ff;
       font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
       display: flex; justify-content: center; align-items: center;
@@ -17,7 +17,7 @@
     #game-wrap {
       position: relative;
       width: min(540px, 100vw);
-      height: 100dvh;
+      height: 100%;
       max-height: 920px;
       border-left: 1px solid rgba(255, 209, 102, 0.35);
       border-right: 1px solid rgba(255, 209, 102, 0.35);
@@ -123,39 +123,68 @@
       border: 1px solid rgba(255, 209, 102, 0.45);
     }
 
-    /* Guaranteed-visible edge-docked combat pills */
-    #hud-bottom {
-      position: absolute;
-      bottom: max(12px, calc(8px + env(safe-area-inset-bottom)));
-      left: 8px; right: 8px;
-      display: flex; justify-content: space-between; align-items: center;
-      pointer-events: none; gap: 6px; z-index: 25;
+    /* Fixed viewport-locked edge dock so buttons are always visible above Android nav bar */
+    #sf-action-dock {
+      position: fixed !important;
+      bottom: max(12px, calc(8px + env(safe-area-inset-bottom))) !important;
+      left: 50% !important;
+      transform: translateX(-50%) !important;
+      width: min(532px, calc(100vw - 12px)) !important;
+      display: flex !important;
+      visibility: visible !important;
+      opacity: 1 !important;
+      justify-content: space-between;
+      align-items: flex-end;
+      pointer-events: none;
+      gap: 6px;
+      z-index: 9999 !important;
     }
-    .ctrl-row { display: flex; gap: 6px; align-items: center; pointer-events: auto; }
+    .dock-cluster {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      pointer-events: auto;
+    }
+    .dock-row {
+      display: flex;
+      gap: 5px;
+      align-items: center;
+    }
     .action-btn {
-      border: 1px solid rgba(255,255,255,0.38); border-radius: 999px;
-      padding: 7px 11px; min-height: 34px;
-      font-size: 9.5px; font-weight: 900; letter-spacing: 0.35px;
-      text-transform: uppercase; cursor: pointer; touch-action: manipulation;
-      color: #fff; background: rgba(14, 24, 48, 0.86);
-      backdrop-filter: blur(6px);
-      line-height: 1; white-space: nowrap;
-      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+      border: 1px solid rgba(255,255,255,0.42);
+      border-radius: 999px;
+      padding: 7px 10px;
+      min-height: 34px;
+      font-size: 9.5px;
+      font-weight: 900;
+      letter-spacing: 0.3px;
+      text-transform: uppercase;
+      cursor: pointer;
+      touch-action: manipulation;
+      color: #fff;
+      background: rgba(12, 22, 46, 0.82);
+      backdrop-filter: blur(5px);
+      line-height: 1;
+      white-space: nowrap;
+      box-shadow: 0 3px 12px rgba(0, 0, 0, 0.5);
     }
-    .action-btn:active { transform: scale(0.94); }
-    .action-btn:disabled { opacity: 0.42; cursor: not-allowed; }
+    .action-btn:active, .action-btn.held { transform: scale(0.93); filter: brightness(1.22); }
+    .action-btn:disabled { opacity: 0.4; cursor: not-allowed; }
     #btn-view { background: rgba(29, 78, 216, 0.88); border-color: #93c5fd; border-radius: 9px; padding: 6px 8px; min-height: 30px; font-size: 9px; }
     #btn-sound { border-radius: 9px; padding: 6px 8px; min-height: 30px; font-size: 9px; }
     #btn-hub { background: rgba(12, 18, 36, 0.9); border-color: rgba(255, 209, 102, 0.7); color: #ffd166; text-decoration: none; display: inline-flex; align-items: center; border-radius: 9px; padding: 6px 8px; min-height: 30px; font-size: 9px; }
+
+    #btn-left, #btn-right { min-width: 44px; padding: 8px 11px; background: rgba(15, 28, 58, 0.84); border-color: rgba(148, 163, 184, 0.55); }
     #btn-turbo { background: linear-gradient(135deg, rgba(15, 118, 110, 0.92), rgba(0, 180, 216, 0.88)); border-color: #99f6e4; }
     #btn-assist { background: linear-gradient(135deg, rgba(0, 119, 182, 0.92), rgba(0, 180, 216, 0.88)); border-color: #90e0ef; }
-    #btn-trinity { background: linear-gradient(135deg, rgba(181, 23, 158, 0.94), rgba(247, 127, 0, 0.9)); border-color: #ffd166; }
+    #btn-trinity { background: linear-gradient(135deg, rgba(181, 23, 158, 0.94), rgba(247, 127, 0, 0.92)); border-color: #ffd166; }
+    #btn-trinity:not(:disabled) { box-shadow: 0 0 14px rgba(255, 209, 102, 0.85); }
     #btn-fire { background: linear-gradient(135deg, rgba(217, 4, 41, 0.94), rgba(239, 35, 60, 0.9)); border-color: #ffccd5; }
 
     #overlay {
       position: absolute; inset: 0; background: rgba(3, 6, 16, 0.58);
       display: flex; justify-content: center; align-items: center;
-      padding: 18px; z-index: 30;
+      padding: 18px; z-index: 10000;
     }
     .brief-card {
       background: rgba(8, 13, 28, 0.95);
@@ -219,14 +248,25 @@
     <div id="countdown-label">SPACE FLEET &mdash; LAUNCH SEQUENCE</div>
   </div>
 
-  <div id="hud-bottom">
-    <div class="ctrl-row">
-      <button id="btn-turbo" class="action-btn" type="button">TURBO</button>
-      <button id="btn-assist" class="action-btn" type="button" disabled>ASSIST</button>
+  <div id="sf-action-dock">
+    <div class="dock-cluster">
+      <div class="dock-row">
+        <button id="btn-turbo" class="action-btn" type="button">TURBO WARP</button>
+      </div>
+      <div class="dock-row">
+        <button id="btn-left" class="action-btn" type="button">&larr; LEFT</button>
+        <button id="btn-right" class="action-btn" type="button">RIGHT &rarr;</button>
+      </div>
     </div>
-    <div class="ctrl-row">
-      <button id="btn-trinity" class="action-btn" type="button" disabled>TRINITY 50%</button>
-      <button id="btn-fire" class="action-btn" type="button">AUTO</button>
+
+    <div class="dock-cluster" style="align-items:flex-end;">
+      <div class="dock-row">
+        <button id="btn-trinity" class="action-btn" type="button" disabled>TRINITY 50%</button>
+      </div>
+      <div class="dock-row">
+        <button id="btn-assist" class="action-btn" type="button" disabled>ASSIST</button>
+        <button id="btn-fire" class="action-btn" type="button">FIRE: AUTO</button>
+      </div>
     </div>
   </div>
 
@@ -234,7 +274,7 @@
     <div class="brief-card">
       <h1 id="ov-title">Vanguard Space Fleet</h1>
       <p id="ov-desc">
-        Drag to fly &amp; weave. Grab <strong>Gold MK-UP Orbs</strong> to evolve your ship (<strong>MK-1</strong> &rarr; <strong>MK-4</strong>), <strong>Cyan</strong> for hull repair, <strong>Crimson</strong> for EMP slow, and clear the fleet into the <strong>2D Cyber Brawler</strong>.
+        Drag or steer <strong>Left / Right</strong> to weave. Grab <strong>Gold MK-UP Orbs</strong> to evolve your ship (<strong>MK-1</strong> &rarr; <strong>MK-4</strong>), fire <strong>Turbo Warp</strong> &amp; <strong>Trinity Surge</strong>, and clear the fleet into the <strong>2D Cyber Brawler</strong>.
       </p>
       <div class="ov-actions">
         <button id="ov-btn" class="start-btn" type="button">LAUNCH SOLO FLAGSHIP</button>
@@ -278,6 +318,8 @@
   const countdownNum = document.getElementById('countdown-num');
   const btnHub = document.getElementById('btn-hub');
   const btnView = document.getElementById('btn-view');
+  const btnLeft = document.getElementById('btn-left');
+  const btnRight = document.getElementById('btn-right');
   const btnTurbo = document.getElementById('btn-turbo');
   const btnAssist = document.getElementById('btn-assist');
   const btnTrinity = document.getElementById('btn-trinity');
@@ -322,7 +364,8 @@
     chapter: 1, bestChapter: loadBestChapter(), score: 0, metal: 0,
     rescuedDroids: 0, planetsSaved: 0, trinityCharge: 50, trinityTimer: 0,
     assistActive: false, assistTimer: 0, formation: 'DELTA_WEDGE',
-    autoFire: true, stageTimer: 0, portalY: -140, portalX: 210, warpRoundsUntilNext: 0,
+    autoFire: true, manualFireHeld: false,
+    stageTimer: 0, portalY: -140, portalX: 210, warpRoundsUntilNext: 0,
     apexRiftY: -140, shakeTime: 0, shakeMag: 0, shockwaves: [], harmonicWaves: [],
     squadTrackers: {}, stars: [], celestials: [], planetCrisis: null,
     asteroids: [], pickups: [], enemies: [], bosses: [], playerBullets: [],
@@ -517,7 +560,7 @@
     state.perspective = state.preferredPerspective;
     btnView.textContent = state.perspective === 'sidescroll' ? 'VIEW: SIDE' : 'VIEW: TOP';
     player.x = state.perspective === 'sidescroll' ? Math.min(96, W * 0.2) : W * 0.5;
-    player.y = state.perspective === 'sidescroll' ? H * 0.44 : H * 0.66;
+    player.y = state.perspective === 'sidescroll' ? H * 0.44 : H * 0.64;
     player.targetX = player.x; player.targetY = player.y;
   }
 
@@ -560,20 +603,53 @@
   });
   window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
 
+  function bindHoldSteer(btn, keyName) {
+    const down = (e) => { e.preventDefault(); e.stopPropagation(); audio.unlock(); keys[keyName] = true; btn.classList.add('held'); };
+    const up = (e) => { e.preventDefault(); keys[keyName] = false; btn.classList.remove('held'); };
+    btn.addEventListener('pointerdown', down);
+    btn.addEventListener('pointerup', up);
+    btn.addEventListener('pointerleave', up);
+    btn.addEventListener('pointercancel', up);
+  }
+  bindHoldSteer(btnLeft, 'arrowleft');
+  bindHoldSteer(btnRight, 'arrowright');
+
+  btnFire.addEventListener('pointerdown', (e) => {
+    e.preventDefault(); e.stopPropagation(); audio.unlock();
+    state.manualFireHeld = true;
+    btnFire.classList.add('held');
+    if (state.running && !['warp_portal', 'apex_rift'].includes(state.stage)) {
+      firePlayerSalvo();
+      player.fireCooldown = 0.14;
+    }
+  });
+  const releaseFire = (e) => {
+    if (e) e.preventDefault();
+    state.manualFireHeld = false;
+    btnFire.classList.remove('held');
+  };
+  btnFire.addEventListener('pointerup', releaseFire);
+  btnFire.addEventListener('pointerleave', releaseFire);
+  btnFire.addEventListener('pointercancel', releaseFire);
+  btnFire.addEventListener('click', (e) => {
+    e.stopPropagation();
+    state.autoFire = !state.autoFire;
+    btnFire.textContent = state.autoFire ? 'FIRE: AUTO' : 'FIRE: HOLD';
+  });
+
   function updatePointer(clientX, clientY) {
     if (!state.running) return;
     const rect = canvas.getBoundingClientRect();
     player.targetX = Math.max(34, Math.min(W - 34, clientX - rect.left));
-    player.targetY = Math.max(82, Math.min(H - 118, clientY - rect.top - 22));
+    player.targetY = Math.max(82, Math.min(H - 126, clientY - rect.top - 22));
   }
   canvas.addEventListener('pointerdown', e => { audio.unlock(); updatePointer(e.clientX, e.clientY); });
   canvas.addEventListener('pointermove', e => { if (e.buttons > 0 || e.pointerType === 'touch') updatePointer(e.clientX, e.clientY); });
 
   btnView.addEventListener('click', () => setPerspectiveMode(state.perspective === 'topdown' ? 'sidescroll' : 'topdown'));
-  btnTurbo.addEventListener('click', triggerTurboJump);
-  btnFire.addEventListener('click', () => { state.autoFire = !state.autoFire; btnFire.textContent = state.autoFire ? 'AUTO' : 'MANUAL'; });
-  btnTrinity.addEventListener('click', triggerTrinityBeam);
-  btnAssist.addEventListener('click', summonAssistSquad);
+  btnTurbo.addEventListener('click', (e) => { e.stopPropagation(); triggerTurboJump(); });
+  btnTrinity.addEventListener('click', (e) => { e.stopPropagation(); triggerTrinityBeam(); });
+  btnAssist.addEventListener('click', (e) => { e.stopPropagation(); summonAssistSquad(); });
   ovBtn.addEventListener('click', () => {
     overlay.style.display = 'none'; ovSecondaryBtn.style.display = 'none';
     if (overlayPrimaryAction === 'brawler') transitionToApexBrawler();
@@ -598,7 +674,7 @@
       player.targetY = Math.max(104, H * 0.52);
     } else {
       player.targetX = Math.min(W * 0.36, Math.max(68, player.x - 45));
-      player.targetY = player.y < H * 0.5 ? Math.min(H - 140, H * 0.68) : Math.max(112, H * 0.28);
+      player.targetY = player.y < H * 0.5 ? Math.min(H - 144, H * 0.68) : Math.max(112, H * 0.28);
     }
 
     for (const cel of state.celestials) {
@@ -734,7 +810,7 @@
     const tier = DROID_TIERS[Math.floor(Math.random() * DROID_TIERS.length)];
     const squadId = registerSquadronSpawn(3), diff = getDifficultyMult(), lanes = [0.22, 0.45, 0.68];
     for (let i = 0; i < 3; i++) {
-      const y = Math.max(96, Math.min(H - 168, H * lanes[i % lanes.length]));
+      const y = Math.max(96, Math.min(H - 176, H * lanes[i % lanes.length]));
       state.enemies.push({
         type: 'droid_side', squadId, tier, gangIdx: i, row: tier.row, col: i % 2,
         x: W + 58 + i * 62, y, baseY: y, w: tier.pts === 120 ? 96 : 82, h: tier.pts === 120 ? 80 : 68,
@@ -938,7 +1014,7 @@
         else {
           countdownLayer.style.display = 'none'; state.countingDown = false; state.running = true;
           showBanner('CHAPTER 1: VANGUARD SOLO PATROL');
-          showRadio('MOTHER LUETTA', 'Drag to weave. Grab Gold MK-UP orbs.', 3.0);
+          showRadio('MOTHER LUETTA', 'Steer Left/Right or drag to weave.', 3.0);
         }
       }
       return;
@@ -997,7 +1073,7 @@
       if (cel.y - cel.r > H + 30) { cel.y = -cel.r - 30; cel.x = 40 + Math.random() * (W - 80); }
     }
 
-    const moveSpd = (player.turboTimer > 0 ? 940 : 335 + (player.weaponTier - 1) * 28) * (player.slowTimer > 0 ? 0.52 : 1);
+    const moveSpd = (player.turboTimer > 0 ? 940 : 355 + (player.weaponTier - 1) * 28) * (player.slowTimer > 0 ? 0.52 : 1);
     if (keys['arrowleft'] || keys['a']) player.targetX -= moveSpd * dt;
     if (keys['arrowright'] || keys['d']) player.targetX += moveSpd * dt;
     if (keys['arrowup'] || keys['w']) player.targetY -= moveSpd * dt;
@@ -1012,13 +1088,13 @@
     }
 
     player.targetX = Math.max(34, Math.min(W - 34, player.targetX));
-    player.targetY = Math.max(82, Math.min(H - 118, player.targetY));
+    player.targetY = Math.max(82, Math.min(H - 126, player.targetY));
     player.x += (player.targetX - player.x) * Math.min(1, dt * (player.turboTimer > 0 ? 22 : 13));
     player.y += (player.targetY - player.y) * Math.min(1, dt * (player.turboTimer > 0 ? 22 : 13));
     if (player.invuln > 0) player.invuln -= dt;
 
     player.fireCooldown -= dt;
-    if (state.autoFire && player.fireCooldown <= 0 && !['warp_portal', 'apex_rift'].includes(state.stage)) {
+    if ((state.autoFire || state.manualFireHeld) && player.fireCooldown <= 0 && !['warp_portal', 'apex_rift'].includes(state.stage)) {
       player.fireCooldown = player.apexTimer > 0 ? 0.12 : (player.weaponTier === 1 ? 0.2 : (player.weaponTier === 2 ? 0.17 : (player.weaponTier === 3 ? 0.15 : 0.13)));
       firePlayerSalvo();
     }
@@ -1199,12 +1275,12 @@
         }
       } else {
         if (b.x > b.targetX) b.x -= 130 * dt;
-        b.y += b.vy * dt * timeScale; if (b.y < 96 || b.y > H - 180) b.vy *= -1;
+        b.y += b.vy * dt * timeScale; if (b.y < 96 || b.y > H - 186) b.vy *= -1;
         b.specialCd -= dt * timeScale;
         if (b.specialCd <= 0) {
           b.specialCd = 3.0; b.telegraphTimer = 0.75; audio.telegraph();
           if (b.id === 'chronolock_side') {
-            b.y = Math.max(104, Math.min(H - 186, player.y + (Math.random() < 0.5 ? -68 : 68)));
+            b.y = Math.max(104, Math.min(H - 190, player.y + (Math.random() < 0.5 ? -68 : 68)));
             player.slowTimer = Math.max(player.slowTimer, 1.4);
             addFloatingText(b.x, b.y - 24, 'CHRONO SHIFT!', '#c77dff');
           } else if (b.id === 'dread_harmonic_side') {
@@ -1257,8 +1333,10 @@
     hudLives.textContent = String(Math.max(0, player.lives)); hudHp.textContent = `${Math.max(0, Math.round(player.hp))}%`;
     hudTier.textContent = player.apexTimer > 0 ? `APEX ${Math.ceil(player.apexTimer)}s` : `MK-${player.weaponTier}`;
     hudTrinity.textContent = `${Math.floor(state.trinityCharge)}%`;
+    btnTurbo.disabled = player.turboCd > 0;
+    btnTurbo.textContent = player.turboCd > 0 ? `WARP ${Math.ceil(player.turboCd)}s` : 'TURBO WARP';
     btnTrinity.disabled = state.trinityCharge < 100 || state.trinityTimer > 0;
-    btnTrinity.textContent = state.trinityTimer > 0 ? 'TRINITY!' : (state.trinityCharge >= 100 ? 'TRINITY!' : `TRINITY ${Math.floor(state.trinityCharge)}%`);
+    btnTrinity.textContent = state.trinityTimer > 0 ? 'TRINITY!' : (state.trinityCharge >= 100 ? 'TRINITY SURGE!' : `TRINITY ${Math.floor(state.trinityCharge)}%`);
     if (state.bosses.length > 0) {
       bossBarFill.style.width = `${(state.bosses.reduce((s, b) => s + Math.max(0, b.hp), 0) / state.bosses.reduce((s, b) => s + b.maxHp, 0)) * 100}%`;
     }
@@ -1332,7 +1410,7 @@
       ctx.scale(pulse, pulse);
       ctx.fillStyle = 'rgba(220, 38, 38, 0.36)'; ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 3.5;
       ctx.beginPath(); ctx.moveTo(0, -64); ctx.lineTo(54, 0); ctx.lineTo(0, 64); ctx.lineTo(-54, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#ffd166'; ctx.font = '900 10px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('APEX RIFT &rarr; 2D', 0, 4);
+      ctx.fillStyle = '#ffd166'; ctx.font = '900 10px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('APEX RIFT → 2D', 0, 4);
       ctx.restore();
     }
 
