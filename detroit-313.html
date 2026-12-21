@@ -56,7 +56,6 @@
     #tree-intro-sub {
       font: 800 9.5px/1.2 system-ui, sans-serif; color: #cbd5e1; letter-spacing: 1.1px; text-transform: uppercase;
     }
-    /* Slim non-blocking comms ticker */
     #radio-banner {
       position: absolute; top: 6px; left: 50%; transform: translateX(-50%); z-index: 9;
       max-width: min(90%, 360px); padding: 3px 9px; border-radius: 999px;
@@ -173,16 +172,16 @@
       const RIGS = ['HELIX', 'HOVERCRAFT', 'JEEP', 'BATTLE TANK'];
       const MILE_EXCHANGES = [
         [
-          { speaker: 'WAKAN', text: 'How you doing there, cousin on the 313 grid?' },
-          { speaker: 'MARCUS', text: 'Detroit vs. Everybody—locked in.' }
+          { speaker: 'WAKAN', text: '313 grid live, cousin.' },
+          { speaker: 'MARCUS', text: 'Locked in on Woodward.' }
         ],
         [
-          { speaker: 'WAKAN', text: 'Sonar clear, cuz. Watch the flankers.' },
-          { speaker: 'MARCUS', text: 'Rear seekers hot. Pushing through.' }
+          { speaker: 'WAKAN', text: 'Sonar clear. Watch the flankers.' },
+          { speaker: 'MARCUS', text: 'Copy. Holding the line.' }
         ],
         [
-          { speaker: 'WAKAN', text: 'Dock ring ahead if you need the trench.' },
-          { speaker: 'MARCUS', text: 'Copy that, cousin. Holding the line.' }
+          { speaker: 'WAKAN', text: 'Dock beacon ahead if you need the trench.' },
+          { speaker: 'MARCUS', text: 'Got eyes on it, cuz.' }
         ]
       ];
 
@@ -265,18 +264,6 @@
         ctx.restore();
         return true;
       }
-      function drawGridFrame(img, cols, rows, idx, cx, cy, drawW, drawH, alpha = 1, blendMode = 'source-over') {
-        if (!ready(img)) return false;
-        const frame = Math.max(0, idx) % (cols * rows);
-        const col = frame % cols, row = Math.floor(frame / cols);
-        const cw = img.naturalWidth / cols, ch = img.naturalHeight / rows;
-        ctx.save();
-        ctx.globalAlpha = alpha;
-        ctx.globalCompositeOperation = blendMode;
-        ctx.drawImage(img, col * cw, row * ch, cw, ch, cx - drawW * 0.5, cy - drawH * 0.5, drawW, drawH);
-        ctx.restore();
-        return true;
-      }
 
       const sprites = {
         helixCar: loadImg(['marcus-prime-313-helix.png', '1796960817572.png']),
@@ -285,7 +272,6 @@
         battleTank: loadImg(['1797873913895.png', '1796960817572.png']),
         cycleHolo: loadImg(['marcus-prime-313-cycle-helix.png']),
         zokitoShip: loadImg(['zokito-star-interceptor-helix.png']),
-        trinityPrime: loadImg(['1797716603693.jpg']),
         apacheHeli: loadImg(['1797871075380.png']),
         enemyCar: loadImg(['Screenshot_20261210_125859_Chrome.png', 'ouroboros-car-front.png']),
         enemyTruck: loadImg(['Screenshot_20261209_224635_Chrome.png']),
@@ -296,10 +282,11 @@
         rigIdx: 0, lap: 1, maxLaps: 15, miles: 0, speed: 155, hull: 100, aura: 35,
         domeActive: false, domeCharge: 0, domePulseTimer: 0,
         turboTimer: 0, zokitoTimer: 0, zokitoBeamTimer: 0,
-        surgeAnimTimer: 0, surgeAnimStart: 0, decoyTimer: 0,
-        scoutY: -60, scoutActive: false, boltArcs: [], missiles: [],
+        decoyTimer: 0, shiftRingTimer: 0,
+        scoutY: -60, scoutActive: false, scoutReported: false, scoutTrail: [],
+        boltArcs: [], missiles: [],
         hitCooldown: 0, roadScroll: 0, shake: 0, scoreBank: 0,
-        radioTimer: 0, radioQueue: [], lastMileCheckin: -1, exchangeCursor: 0,
+        radioTimer: 0, radioCooldown: 0, radioQueue: [], lastMileCheckin: -1, exchangeCursor: 0,
         dockMiles: 1.6, dockScreenY: -120, dockScreenX: 0, dockActive: false,
         apaches: [], siegeTank: null,
         chasers: [], oncomingTrucks: [], orbs: [], shots: [], sparks: [], slipstream: []
@@ -309,6 +296,7 @@
       const input = { left: false, right: false, gas: false, brake: false };
 
       function currentRig() { return RIGS[state.rigIdx]; }
+      function isHoverMode() { return currentRig() === 'HOVERCRAFT'; }
       function activeSprite() {
         const rig = currentRig();
         if (rig === 'BATTLE TANK') return sprites.battleTank;
@@ -333,19 +321,21 @@
           try {
             window.speechSynthesis.cancel();
             const u = new SpeechSynthesisUtterance(text);
-            u.rate = 1.06;
-            u.pitch = speaker === 'WAKAN' ? 0.92 : 1.08;
+            u.rate = 1.04;
+            u.pitch = speaker === 'WAKAN' ? 0.92 : 1.06;
             window.speechSynthesis.speak(u);
           } catch (_) {}
         }
       }
 
-      function queueMileExchange() {
+      function queueMileExchange(force = false) {
+        if (!force && (state.radioTimer > 0 || state.radioCooldown > 0 || state.radioQueue.length > 0)) return;
         const pair = MILE_EXCHANGES[state.exchangeCursor % MILE_EXCHANGES.length];
         state.exchangeCursor += 1;
         state.radioQueue = pair.slice();
+        state.radioCooldown = 28;
         const first = state.radioQueue.shift();
-        if (first) showRadio(first.speaker, first.text, 2.7, true);
+        if (first) showRadio(first.speaker, first.text, 2.5, true);
       }
 
       function sparks(x, y, color, n = 8) {
@@ -357,14 +347,19 @@
 
       function shiftRig() {
         state.rigIdx = (state.rigIdx + 1) % RIGS.length;
+        state.shiftRingTimer = 0.65;
         document.getElementById('hud-rig').textContent = currentRig();
         playMotoRoar();
-        showRadio('MARCUS', `${currentRig()} chassis`, 1.4);
+        showRadio('MARCUS', isHoverMode() ? 'Mag-lev hover grid active.' : `${currentRig()} chassis`, 1.6);
       }
 
       function deployScoutAndHolograms() {
-        state.scoutActive = true; state.scoutY = player.y - 24;
-        state.decoyTimer = 7.0; state.zokitoTimer = Math.max(state.zokitoTimer, 6.5);
+        state.scoutActive = true;
+        state.scoutReported = false;
+        state.scoutY = player.y - 24;
+        state.scoutTrail = [];
+        state.decoyTimer = 7.5;
+        state.zokitoTimer = Math.max(state.zokitoTimer, 6.5);
         playMotoRoar();
       }
 
@@ -386,13 +381,11 @@
         }
         state.boltArcs.push({ pts, dmg, life: 0.18, color: state.domeCharge >= 50 ? '#fde047' : '#38bdf8' });
 
-        // Forward missiles
         const spread = state.rigIdx >= 2 ? [-120, 0, 120] : [-65, 65];
         spread.forEach(vx => state.missiles.push({
           x: player.x, y: player.y - 30, vx, vy: -420, dmg: Math.round(dmg * 0.65), seekRear: false, age: 0
         }));
 
-        // Rear-arc heat-seeking missiles to break flankers boxing you in
         [-1, 1].forEach(side => {
           state.missiles.push({
             x: player.x + side * 26,
@@ -450,13 +443,17 @@
 
       function activateTurbo() {
         state.turboTimer = 4.2;
-        state.shake = Math.max(state.shake, 9);
+        state.shake = Math.max(state.shake, 8);
         playTurboRev();
-        for (let i = 0; i < 28; i++) {
+        const roadW = Math.min(W * 0.78, 420);
+        const leftEdge = (W - roadW) * 0.5;
+        const rightEdge = (W + roadW) * 0.5;
+        for (let i = 0; i < 16; i++) {
+          const sideLeft = i % 2 === 0;
           state.slipstream.push({
-            x: Math.random() * W,
+            x: sideLeft ? Math.random() * Math.max(12, leftEdge - 10) : Math.min(W - 6, rightEdge + 10 + Math.random() * Math.max(12, W - rightEdge - 14)),
             y: Math.random() * H,
-            len: 64 + Math.random() * 48
+            len: 44 + Math.random() * 34
           });
         }
       }
@@ -467,15 +464,13 @@
         state.domeActive = true;
         state.domeCharge = 100;
         blastWithDomePulse();
-        state.surgeAnimTimer = 1.4;
-        state.surgeAnimStart = performance.now();
         state.shake = Math.max(state.shake, 11);
 
         const primaryTarget = state.siegeTank || state.apaches[0] || state.oncomingTrucks[0];
         const tx = primaryTarget ? primaryTarget.x : player.x;
         const ty = primaryTarget ? primaryTarget.y : 72;
         surgeBeam = {
-          timer: 0.95, duration: 0.95,
+          timer: 1.05, duration: 1.05,
           x1: player.x, y1: player.y - 28, x2: tx, y2: ty, globeRadius: 26
         };
 
@@ -498,13 +493,15 @@
         state.apaches = [];
         for (let i = 0; i < count; i++) {
           state.apaches.push({
-            x: count === 1 ? W * 0.5 : (i === 0 ? W * 0.28 : W * 0.72),
-            y: 118 + i * 16, vx: count === 1 ? 76 : (i === 0 ? 64 : -64),
-            hp: 160, maxHp: 160, shotCd: 1.3, telegraph: 0, rotor: 0
+            x: count === 1 ? W * 0.5 : (i === 0 ? W * 0.25 : W * 0.75),
+            y: 108 + i * 44,
+            vx: 0,
+            phase: i === 0 ? 0 : Math.PI,
+            hp: 160, maxHp: 160, shotCd: 1.35 + i * 0.45, telegraph: 0, rotor: 0
           });
         }
         document.getElementById('boss-hud').style.display = 'block';
-        document.getElementById('boss-label').textContent = count === 2 ? 'DUAL OUROBOROS APACHES • SYNCED' : 'OUROBOROS APACHE • GUNSHIP';
+        document.getElementById('boss-label').textContent = count === 2 ? 'DUAL OUROBOROS APACHES • SPLIT SWEEP' : 'OUROBOROS APACHE • GUNSHIP';
       }
 
       function spawnEndOfRoadTank() {
@@ -521,7 +518,6 @@
         state.orbs.push({ kind: kinds[Math.floor(Math.random() * kinds.length)], lane, y: -28, x: laneCenterX(lane, -28) });
       }
 
-      // Touch-drag steering on canvas (plus Wakan Dock tap)
       let dragActive = false, dragLastX = 0, dragAccum = 0;
       canvas.addEventListener('pointerdown', (e) => {
         const rect = canvas.getBoundingClientRect();
@@ -562,20 +558,24 @@
       document.getElementById('btn-surge').addEventListener('pointerdown', e => { e.preventDefault(); triggerTrinitySurge(); });
       document.getElementById('btn-dock').addEventListener('pointerdown', e => { e.preventDefault(); portalToWakan(); });
       document.getElementById('fs-btn').addEventListener('click', () => document.documentElement.requestFullscreen?.().catch(() => {}));
-      document.getElementById('sfx-btn').addEventListener('click', function () { sfxOn = !sfxOn; this.textContent = sfxOn ? 'SFX' : 'MUTE'; });
+      document.getElementById('sfx-btn').addEventListener('click', function () {
+        sfxOn = !sfxOn;
+        this.textContent = sfxOn ? 'SFX' : 'MUTE';
+        if (!sfxOn && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+      });
       document.getElementById('forge-link').addEventListener('click', () => { const m = document.getElementById('rfl-bridge-modal'); if (m) m.style.display = 'flex'; });
 
       let laneDebounce = 0, chaserTimer = 1.4, truckTimer = 1.8, orbTimer = 2.6, last = performance.now();
       document.getElementById('hud-wallet').textContent = `${readWalletPts().toLocaleString()}`;
-      setTimeout(() => queueMileExchange(), 900);
-      setTimeout(() => deployScoutAndHolograms(), 1800);
+      setTimeout(() => queueMileExchange(true), 1200);
 
       function update(dt) {
+        state.radioCooldown = Math.max(0, state.radioCooldown - dt);
         if (state.radioTimer > 0) {
           state.radioTimer -= dt;
           if (state.radioTimer <= 0) {
             const next = state.radioQueue.shift();
-            if (next) showRadio(next.speaker, next.text, 2.5, true);
+            if (next) showRadio(next.speaker, next.text, 2.4, true);
             else document.getElementById('radio-banner').style.display = 'none';
           }
         }
@@ -584,7 +584,7 @@
         state.zokitoTimer = Math.max(0, state.zokitoTimer - dt);
         state.zokitoBeamTimer = Math.max(0, state.zokitoBeamTimer - dt);
         state.domePulseTimer = Math.max(0, state.domePulseTimer - dt);
-        state.surgeAnimTimer = Math.max(0, state.surgeAnimTimer - dt);
+        state.shiftRingTimer = Math.max(0, state.shiftRingTimer - dt);
         state.decoyTimer = Math.max(0, state.decoyTimer - dt);
         state.hitCooldown = Math.max(0, state.hitCooldown - dt);
         state.shake = Math.max(0, state.shake - dt * 24);
@@ -595,26 +595,27 @@
         state.roadScroll += state.speed * dt * (turboActive ? 1.55 : 1.25);
         state.miles += (state.speed / 3600) * dt * 18;
 
-        if (turboActive && Math.random() < dt * 45) {
+        const roadW = Math.min(W * 0.78, 420);
+        const leftEdge = (W - roadW) * 0.5;
+        const rightEdge = (W + roadW) * 0.5;
+        if (turboActive && Math.random() < dt * 18) {
+          const sideLeft = Math.random() < 0.5;
           state.slipstream.push({
-            x: Math.random() * W,
+            x: sideLeft ? Math.random() * Math.max(12, leftEdge - 10) : Math.min(W - 6, rightEdge + 10 + Math.random() * Math.max(12, W - rightEdge - 14)),
             y: -40,
-            len: 70 + Math.random() * 40
+            len: 46 + Math.random() * 30
           });
         }
 
-        // One check-in per mile
         const mileMark = Math.floor(state.miles);
         if (mileMark > 0 && mileMark > state.lastMileCheckin) {
           state.lastMileCheckin = mileMark;
-          queueMileExchange();
+          queueMileExchange(false);
         }
 
-        // Anchored Wakan Dock projection
         const milesToDock = state.dockMiles - state.miles;
         const pixelsPerMile = 520;
         state.dockScreenY = player.y - milesToDock * pixelsPerMile;
-        const roadW = Math.min(W * 0.78, 420);
         state.dockScreenX = (W + roadW) * 0.5 + roadCurveOffset(state.dockScreenY) - 18;
         state.dockActive = state.dockScreenY > -70 && state.dockScreenY < H + 70;
         if (state.dockActive && Math.hypot(player.x - state.dockScreenX, player.y - state.dockScreenY) < 62) {
@@ -646,10 +647,22 @@
         }
 
         if (state.scoutActive) {
-          state.scoutY -= 390 * dt;
+          state.scoutTrail.push({ x: player.x, y: state.scoutY + 24, life: 0.25 });
+          state.scoutY -= 440 * dt;
           state.oncomingTrucks.forEach(t => { t.scouted = true; });
+          if (!state.scoutReported && state.scoutY < H * 0.22) {
+            state.scoutReported = true;
+            const aheadTruck = state.oncomingTrucks.find(t => t.y < player.y);
+            const report = aheadTruck
+              ? `Scout: heavy truck in lane ${aheadTruck.lane + 1}.`
+              : state.apaches.length
+                ? 'Scout: choppers sweeping overhead.'
+                : 'Scout: lanes scanned, flankers marked.';
+            showRadio('SCOUT', report, 2.5, false);
+          }
           if (state.scoutY < -80) state.scoutActive = false;
         }
+        state.scoutTrail = state.scoutTrail.filter(pt => { pt.life -= dt; return pt.life > 0; });
 
         chaserTimer -= dt;
         if (chaserTimer <= 0 && state.chasers.length < 2) {
@@ -775,12 +788,21 @@
           if (hit || m.y < -40 || m.y > H + 120 || m.age > 3.2) state.missiles.splice(i, 1);
         }
 
-        state.apaches.forEach(a => {
+        const tNow = performance.now() * 0.0014;
+        state.apaches.forEach((a, idx) => {
           a.rotor += dt * 28;
-          const targetX = state.decoyTimer > 0 ? (a.x < W * 0.5 ? W * 0.16 : W * 0.84) : player.x;
-          a.x += Math.sign(targetX - a.x) * 76 * dt;
+          const sweepSpan = Math.min(W * 0.34, 155);
+          const baseCenter = state.apaches.length === 2
+            ? (idx === 0 ? W * 0.30 : W * 0.70)
+            : W * 0.5;
+          const decoyBias = state.decoyTimer > 0 ? (idx === 0 ? -24 : 24) : 0;
+          const targetX = baseCenter + decoyBias + Math.sin(tNow * 1.15 + (a.phase || 0)) * (state.apaches.length === 2 ? sweepSpan * 0.42 : sweepSpan);
+          const baseY = state.apaches.length === 2 ? (idx === 0 ? 104 : 158) : 118;
+          const targetY = baseY + Math.cos(tNow * 1.7 + (a.phase || 0)) * 12;
+          a.x += (targetX - a.x) * Math.min(1, dt * 4.5);
+          a.y += (targetY - a.y) * Math.min(1, dt * 4.5);
           a.shotCd -= dt; a.telegraph = a.shotCd <= 0.45 && a.shotCd > 0 ? 0.45 : 0;
-          if (a.shotCd <= 0) { a.shotCd = 1.5; state.shots.push({ x: a.x, y: a.y + 34, vy: 315, color: '#84cc16' }); }
+          if (a.shotCd <= 0) { a.shotCd = 1.65; state.shots.push({ x: a.x, y: a.y + 34, vy: 315, color: '#84cc16' }); }
         });
 
         if (state.siegeTank) {
@@ -828,7 +850,7 @@
         }
 
         for (let i = state.slipstream.length - 1; i >= 0; i--) {
-          state.slipstream[i].y += state.speed * 2.4 * dt;
+          state.slipstream[i].y += state.speed * 2.1 * dt;
           if (state.slipstream[i].y > H + 60) state.slipstream.splice(i, 1);
         }
         if (state.scoreBank >= 500) { syncWallet(state.scoreBank, 5); state.scoreBank = 0; }
@@ -840,29 +862,60 @@
       }
 
       function render() {
+        const hover = isHoverMode();
         ctx.save();
         if (state.shake > 0) ctx.translate((Math.random() - 0.5) * state.shake, (Math.random() - 0.5) * state.shake);
-        ctx.fillStyle = '#071b2e'; ctx.fillRect(0, 0, W, H);
-        ctx.fillStyle = 'rgba(56, 189, 248, 0.14)'; ctx.fillRect(W * 0.85, 0, W * 0.15, H);
-        for (let y = (state.roadScroll * 0.8) % 72; y < H; y += 72) {
-          ctx.fillStyle = '#f59e0b'; ctx.fillRect(6, y, 8, 16);
-          ctx.strokeStyle = 'rgba(125,211,252,0.35)'; ctx.beginPath(); ctx.moveTo(W - 36, y); ctx.lineTo(W - 8, y + 10); ctx.stroke();
-        }
+        ctx.fillStyle = hover ? '#051329' : '#071b2e';
+        ctx.fillRect(0, 0, W, H);
 
         const roadW = Math.min(W * 0.78, 420);
+        const leftShoulderW = (W - roadW) * 0.5;
+        const rightStartX = (W + roadW) * 0.5;
+
+        // Detroit '313 side grid & shoulder markers
+        ctx.strokeStyle = hover ? 'rgba(56, 189, 248, 0.24)' : 'rgba(245, 197, 66, 0.16)';
+        ctx.lineWidth = 1;
+        for (let y = (state.roadScroll * 0.65) % 48; y < H; y += 48) {
+          ctx.beginPath();
+          ctx.moveTo(0, y); ctx.lineTo(Math.max(0, leftShoulderW - 4), y);
+          ctx.moveTo(Math.min(W, rightStartX + 4), y); ctx.lineTo(W, y);
+          ctx.stroke();
+          ctx.fillStyle = hover ? '#38bdf8' : '#f59e0b';
+          ctx.fillRect(4, y - 4, 5, 8);
+          ctx.fillRect(W - 9, y - 4, 5, 8);
+        }
+
         ctx.beginPath();
         for (let y = 0; y <= H; y += 20) { const l = (W - roadW) * 0.5 + roadCurveOffset(y); y === 0 ? ctx.moveTo(l, y) : ctx.lineTo(l, y); }
         for (let y = H; y >= 0; y -= 20) { const r = (W + roadW) * 0.5 + roadCurveOffset(y); ctx.lineTo(r, y); }
-        ctx.closePath(); ctx.fillStyle = currentRig() === 'HOVERCRAFT' ? '#091a33' : '#0d1629'; ctx.fill();
-        ctx.strokeStyle = currentRig() === 'HOVERCRAFT' ? '#38bdf8' : '#fde047'; ctx.lineWidth = 2.5; ctx.stroke();
+        ctx.closePath();
+        ctx.fillStyle = hover ? '#061630' : '#0d1629';
+        ctx.fill();
+        ctx.strokeStyle = hover ? '#38bdf8' : '#fde047';
+        ctx.lineWidth = hover ? 3 : 2.5;
+        ctx.stroke();
 
-        ctx.strokeStyle = 'rgba(250, 204, 21, 0.42)'; ctx.setLineDash([16, 18]); ctx.lineDashOffset = -state.roadScroll;
-        for (let l = 1; l < LANES; l++) {
-          ctx.beginPath();
-          for (let y = 0; y <= H; y += 20) { const lx = (W - roadW) * 0.5 + roadCurveOffset(y) + (l / LANES) * roadW; y === 0 ? ctx.moveTo(lx, y) : ctx.lineTo(lx, y); }
-          ctx.stroke();
+        // Lane dividers (mag-lev chevrons when in HOVERCRAFT mode)
+        if (hover) {
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.34)';
+          ctx.lineWidth = 2;
+          for (let l = 0; l < LANES; l++) {
+            for (let y = (state.roadScroll * 1.3) % 76; y < H; y += 76) {
+              const cx = laneCenterX(l, y);
+              ctx.beginPath();
+              ctx.moveTo(cx - 12, y + 8); ctx.lineTo(cx, y - 6); ctx.lineTo(cx + 12, y + 8);
+              ctx.stroke();
+            }
+          }
+        } else {
+          ctx.strokeStyle = 'rgba(250, 204, 21, 0.42)'; ctx.setLineDash([16, 18]); ctx.lineDashOffset = -state.roadScroll;
+          for (let l = 1; l < LANES; l++) {
+            ctx.beginPath();
+            for (let y = 0; y <= H; y += 20) { const lx = (W - roadW) * 0.5 + roadCurveOffset(y) + (l / LANES) * roadW; y === 0 ? ctx.moveTo(lx, y) : ctx.lineTo(lx, y); }
+            ctx.stroke();
+          }
+          ctx.setLineDash([]);
         }
-        ctx.setLineDash([]);
 
         if (state.dockActive) {
           ctx.save();
@@ -885,11 +938,19 @@
           if (t.scouted) { ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2; ctx.strokeRect(t.x - 34, t.y - 42, 68, 84); }
         });
 
+        // Scout bike trail + forward bike + pulsing left/right holograms
+        state.scoutTrail.forEach(pt => {
+          ctx.fillStyle = `rgba(56, 189, 248, ${pt.life * 2.4})`;
+          ctx.beginPath(); ctx.arc(pt.x, pt.y, 5, 0, Math.PI * 2); ctx.fill();
+        });
         if (state.scoutActive) drawSpriteFit(sprites.cycleHolo, player.x, state.scoutY, 46, 66, '#38bdf8');
         if (state.decoyTimer > 0) {
-          ctx.save(); ctx.globalAlpha = 0.72;
-          drawSpriteFit(sprites.cycleHolo, W * 0.14, player.y - 26, 48, 68, '#c084fc');
-          drawSpriteFit(sprites.cycleHolo, W * 0.86, player.y - 26, 48, 68, '#c084fc');
+          const holoPulse = 0.55 + Math.sin(performance.now() * 0.012) * 0.25;
+          const leftHoloX = Math.max(24, leftShoulderW * 0.52);
+          const rightHoloX = Math.min(W - 24, rightStartX + (W - rightStartX) * 0.48);
+          ctx.save(); ctx.globalAlpha = holoPulse;
+          drawSpriteFit(sprites.cycleHolo, leftHoloX, player.y - 24, 48, 68, '#c084fc');
+          drawSpriteFit(sprites.cycleHolo, rightHoloX, player.y - 24, 48, 68, '#c084fc');
           ctx.restore();
         }
 
@@ -921,23 +982,21 @@
           drawSpriteFit(sprites.zokitoShip, zx, zy, 92, 92, '#f5c542');
         }
 
-        if (state.surgeAnimTimer > 0) {
-          const sFrame = Math.floor((performance.now() - state.surgeAnimStart) / 140) % 6;
-          drawGridFrame(sprites.trinityPrime, 3, 2, sFrame, player.x, player.y - 24, 196, 168, 0.9, 'screen');
-        }
-
+        // Triple-core Trinity Surge laser beam
         if (surgeBeam) {
           const p = Math.max(0, surgeBeam.timer / surgeBeam.duration);
-          const pulse = 1 + Math.sin(performance.now() * 0.045) * 0.18;
+          const pulse = 1 + Math.sin(performance.now() * 0.045) * 0.16;
           ctx.save();
           ctx.globalAlpha = Math.min(1, p * 1.25);
           ctx.lineCap = 'round';
-          ctx.strokeStyle = 'rgba(56, 189, 248, 0.42)'; ctx.lineWidth = 28 * pulse;
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.36)'; ctx.lineWidth = 34 * pulse;
           ctx.beginPath(); ctx.moveTo(surgeBeam.x1, surgeBeam.y1); ctx.lineTo(surgeBeam.x2, surgeBeam.y2); ctx.stroke();
-          ctx.strokeStyle = 'rgba(250, 204, 21, 0.85)'; ctx.lineWidth = 13 * pulse;
+          ctx.strokeStyle = 'rgba(250, 204, 21, 0.88)'; ctx.lineWidth = 16 * pulse;
           ctx.beginPath(); ctx.moveTo(surgeBeam.x1, surgeBeam.y1); ctx.lineTo(surgeBeam.x2, surgeBeam.y2); ctx.stroke();
-          ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4;
+          ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 5;
           ctx.beginPath(); ctx.moveTo(surgeBeam.x1, surgeBeam.y1); ctx.lineTo(surgeBeam.x2, surgeBeam.y2); ctx.stroke();
+          ctx.strokeStyle = '#fde047'; ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.arc(surgeBeam.x2, surgeBeam.y2, 22 * pulse, 0, Math.PI * 2); ctx.stroke();
           ctx.restore();
         }
 
@@ -959,8 +1018,24 @@
           });
         }
 
-        const lift = currentRig() === 'HOVERCRAFT' ? -8 : 0;
+        const lift = hover ? -8 : 0;
+        if (hover) {
+          ctx.save();
+          ctx.fillStyle = 'rgba(56, 189, 248, 0.24)';
+          ctx.beginPath();
+          ctx.ellipse(player.x, player.y + 26, 38, 12, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
         drawSpriteFit(activeSprite(), player.x, player.y + lift, 82, 96, currentRig() === 'BATTLE TANK' ? '#f5c542' : '#38bdf8');
+
+        if (state.shiftRingTimer > 0) {
+          const p = 1 - state.shiftRingTimer / 0.65;
+          ctx.save(); ctx.globalAlpha = Math.max(0, 1 - p);
+          ctx.strokeStyle = hover ? '#38bdf8' : '#fde047'; ctx.lineWidth = 4;
+          ctx.beginPath(); ctx.arc(player.x, player.y + lift, 32 + p * 54, 0, Math.PI * 2); ctx.stroke();
+          ctx.restore();
+        }
 
         if (state.domePulseTimer > 0) {
           const p = 1 - state.domePulseTimer / 0.36;
@@ -975,8 +1050,11 @@
           ctx.lineWidth = 3 + (state.domeCharge / 100) * 4;
           ctx.beginPath(); ctx.arc(player.x, player.y, 54, 0, Math.PI * 2); ctx.stroke();
         }
-        ctx.strokeStyle = 'rgba(253, 224, 71, 0.55)';
+
+        // Edge-only slipstream rails
+        ctx.strokeStyle = 'rgba(253, 224, 71, 0.42)';
         state.slipstream.forEach(s => { ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(s.x, s.y + s.len); ctx.stroke(); });
+
         state.sparks.forEach(sp => { sp.x += sp.vx * 0.016; sp.y += sp.vy * 0.016; sp.life -= 0.016; ctx.fillStyle = sp.color; ctx.fillRect(sp.x, sp.y, 4, 4); });
         state.sparks = state.sparks.filter(sp => sp.life > 0);
         ctx.restore();
