@@ -218,7 +218,7 @@
     <div class="brief-card">
       <h1 id="ov-title">Vanguard Space Fleet</h1>
       <p id="ov-desc">
-        Wipe droid squadrons &amp; rescue <strong>SOS Pods</strong> for <strong>MK-UP Cores</strong>, dodge or enter the <strong>Transwarp Tunnel</strong>, then fly into the <strong>Apex Rift</strong> for the 2D Brawler!
+        Wipe droid squadrons &amp; rescue <strong>SOS Pods</strong> for <strong>MK-UP Cores</strong>, dodge or enter the <strong>Transwarp Tunnel</strong>, then fly into the <strong>Apex Rift</strong> for the 2D Cyber Brawler!
       </p>
       <div class="ov-actions">
         <button id="ov-btn" class="start-btn">LAUNCH SOLO FLAGSHIP</button>
@@ -233,6 +233,7 @@
   window.__RFL_STANDALONE_SPACEFLEET__ = true;
 
   const BEST_CHAPTER_KEY = 'rfl_spacefleet_best_chapter_v1';
+  const BRAWLER_PAGE = 'apex-brawler-v2.html';
   const wrap = document.getElementById('game-wrap');
   const canvas = document.getElementById('fleetCanvas');
   const ctx = canvas.getContext('2d');
@@ -265,7 +266,7 @@
   const ovBtn = document.getElementById('ov-btn');
   const ovSecondaryBtn = document.getElementById('ov-secondary-btn');
 
-  let W = 420, H = 740, overlayPrimaryAction = 'launch', nextSquadId = 1, brawlerWarpTimer = null;
+  let W = 420, H = 740, overlayPrimaryAction = 'launch', nextSquadId = 1, brawlerWarpTimer = null, brawlerTransitionLock = false;
 
   function loadBestChapter() {
     try { return Math.max(1, Number(localStorage.getItem(BEST_CHAPTER_KEY) || 1)); } catch (_) { return 1; }
@@ -317,37 +318,56 @@
 
   function returnToCommandDeck(ev) {
     clearTimeout(brawlerWarpTimer);
+    brawlerTransitionLock = false;
     state.running = false; state.countingDown = false; countdownLayer.style.display = 'none';
     if (ev && ev.preventDefault) ev.preventDefault();
     window.location.href = 'Games.html';
   }
 
-  // Restored original working handoff so it does not 404 on GitHub Pages
+  // Fixed handoff: routes straight to the 2D Cyber Brawler instead of falling back to Games.html
   function transitionToApexBrawler() {
+    if (brawlerTransitionLock) return;
+    brawlerTransitionLock = true;
     clearTimeout(brawlerWarpTimer);
     state.running = false; state.countingDown = false; countdownLayer.style.display = 'none';
     overlay.style.display = 'none';
 
+    const brawlerUrl = `${BRAWLER_PAGE}?autolaunch=1&from=spacefleet&chapter=${encodeURIComponent(String(state.chapter))}&score=${encodeURIComponent(String(state.score))}`;
+
     try {
-      if (window.parent && window.parent !== window && typeof window.parent.postMessage === 'function') {
-        window.parent.postMessage({ type: 'RFL_FLEET_COMPLETE', nextSector: 'brawler', chapter: state.chapter }, '*');
-        window.parent.postMessage({ type: 'RFL_START_SECTOR', sector: 'brawler', chapter: state.chapter }, '*');
+      sessionStorage.setItem('rfl_pending_brawler_handoff', JSON.stringify({
+        source: 'spacefleet',
+        chapter: state.chapter,
+        score: state.score,
+        metal: state.metal,
+        weaponTier: player.weaponTier,
+        ts: Date.now()
+      }));
+    } catch (_) {}
+
+    try {
+      if (window.parent && window.parent !== window) {
+        if (typeof window.parent.postMessage === 'function') {
+          window.parent.postMessage({
+            type: 'RFL_LAUNCH_CYBER_BRAWLER',
+            target: BRAWLER_PAGE,
+            sector: 'brawler',
+            chapter: state.chapter,
+            score: state.score
+          }, '*');
+        }
+        if (window.parent.RFLCampaigns && typeof window.parent.RFLCampaigns.launchBrawler === 'function') {
+          window.parent.RFLCampaigns.launchBrawler({ chapter: state.chapter, score: state.score });
+          return;
+        }
       }
-      if (window.parent && window.parent.RFLCampaigns && typeof window.parent.RFLCampaigns.selectSector === 'function') {
-        window.parent.RFLCampaigns.selectSector('brawler');
-        return;
-      }
-      if (window.RFLCampaigns && typeof window.RFLCampaigns.selectSector === 'function') {
-        window.RFLCampaigns.selectSector('brawler');
-        return;
-      }
-      if (window.RFLBridge && typeof window.RFLBridge.navigateHubRoute === 'function') {
-        window.RFLBridge.navigateHubRoute('Games.html?sector=brawler');
+      if (window.RFLCampaigns && typeof window.RFLCampaigns.launchBrawler === 'function') {
+        window.RFLCampaigns.launchBrawler({ chapter: state.chapter, score: state.score });
         return;
       }
     } catch (_) {}
 
-    window.location.href = 'Games.html?sector=brawler';
+    window.location.href = brawlerUrl;
   }
 
   btnHub.addEventListener('click', returnToCommandDeck);
@@ -461,6 +481,7 @@
 
   function prepareMissionState() {
     clearTimeout(brawlerWarpTimer);
+    brawlerTransitionLock = false;
     audio.unlock(); ovSecondaryBtn.style.display = 'none';
     Object.assign(state, {
       stage: 'topdown_patrol', chapter: 1, bestChapter: loadBestChapter(), score: 0, metal: 0,
@@ -713,7 +734,7 @@
 
   function enterApexRiftGate() {
     state.stage = 'apex_rift'; state.stageTimer = 0; state.apexRiftY = -120; state.enemyBullets = []; state.harmonicWaves = [];
-    bossHud.style.display = 'none'; hudMode.textContent = 'APEX BRAWLER RIFT'; audio.trinity();
+    bossHud.style.display = 'none'; hudMode.textContent = '2D CYBER BRAWLER RIFT'; audio.trinity();
     showBanner('FLEET CLEARED — FLY INTO THE APEX RIFT!');
   }
 
@@ -774,8 +795,8 @@
     syncRFLRewards(rewardPts, state.metal);
     overlayPrimaryAction = 'brawler';
     ovTitle.textContent = 'Fleet Command Cleared!';
-    ovDesc.innerHTML = `Score: <strong>${state.score.toLocaleString()}</strong> | +<strong>${rewardPts.toLocaleString()} Hub Pts</strong>.<br>Entering <strong>Apex Brawler</strong> finale...`;
-    ovBtn.textContent = 'ENTER APEX BRAWLER NOW →'; ovSecondaryBtn.style.display = 'block'; overlay.style.display = 'flex';
+    ovDesc.innerHTML = `Score: <strong>${state.score.toLocaleString()}</strong> | +<strong>${rewardPts.toLocaleString()} Hub Pts</strong>.<br>Entering <strong>2D Cyber Brawler</strong> finale...`;
+    ovBtn.textContent = 'ENTER 2D CYBER BRAWLER NOW →'; ovSecondaryBtn.style.display = 'block'; overlay.style.display = 'flex';
     clearTimeout(brawlerWarpTimer);
     brawlerWarpTimer = setTimeout(transitionToApexBrawler, 2400);
   }
@@ -1147,7 +1168,6 @@
       ctx.restore();
     }
 
-    // Bosses facing toward the player in BOTH views
     for (const b of state.bosses) {
       ctx.save();
       ctx.translate(b.x, b.y);
@@ -1164,7 +1184,6 @@
       ctx.restore();
     }
 
-    // Restored Assist Squad cruiser sprites
     if (state.assistActive) {
       for (const w of state.wingmen) {
         ctx.save();
