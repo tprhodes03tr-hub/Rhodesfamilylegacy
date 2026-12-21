@@ -17,6 +17,9 @@
       --text: #f8fafc;
     }
 
+    /* Hide floating bridge FAB inside detroit-313 so it never covers SHOCK/TURBO */
+    #rfl-bridge-fab { display: none !important; }
+
     * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
     html, body { width: 100%; height: 100dvh; overflow: hidden; background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
 
@@ -252,20 +255,30 @@
         hudWallet.textContent = `PTS ${readWalletPts().toLocaleString()}`;
       }
 
-      function loadImg(src) {
+      function loadImg(candidates) {
+        const list = Array.isArray(candidates) ? candidates : [candidates];
+        let idx = 0;
         const img = new Image();
-        img._ready = false;
-        img.onload = () => { img._ready = true; };
-        img.src = src;
+        img.onerror = () => {
+          idx += 1;
+          if (idx < list.length) img.src = list[idx];
+        };
+        img.src = list[0];
         return img;
       }
+
+      function imgReady(img) {
+        return Boolean(img && img.complete && img.naturalWidth > 0);
+      }
+
       const sprites = {
-        hoverCar: loadImg('1797819338413.png'),
-        suvCar: loadImg('1796960817572.png'),
-        zokitoShip: loadImg('zokito-star-interceptor-helix.png'),
-        ironclad: loadImg('ironclad.png'),
-        enemyCar: loadImg('ouroboros-car-front.png'),
-        enemyTruck: loadImg('ouroboros-truck-front.png')
+        hoverCar: loadImg(['1797819338413.png', 'marcus-prime-313-helix.png']),
+        suvCar: loadImg(['1796960817572.png', 'marcus-prime-313-helix.png']),
+        zokitoShip: loadImg(['zokito-star-interceptor-helix.png']),
+        ironclad: loadImg(['ironclad.png']),
+        enemyCar: loadImg(['Screenshot_20261210_125859_Chrome.png', 'ouroboros-car-rear.png', 'ouroboros-car-front.png']),
+        enemyTruck: loadImg(['Screenshot_20261209_224635_Chrome.png', 'ouroboros-truck-rear.png', 'ouroboros-truck-front.png']),
+        enemyTank: loadImg(['1796936787369.png', 'ironclad.png'])
       };
 
       let sfxOn = true, audioCtx = null;
@@ -295,31 +308,34 @@
         hull: 100, aura: 35, shockCharge: 0,
         hoverMode: true, turboTimer: 0, shockTimer: 0, zokitoTimer: 0, zokitoCd: 0,
         roadScroll: 0, shake: 0, scoreBank: 0,
-        ironclad: null, ironcladSpawnedLap5: false, ironcladCleared: false,
-        dockPortal: null, // { x, y, r, active }
-        traffic: [], orbs: [], bolts: [], bikes: [], particles: [],
-        paused: false
+        ironclad: null, ironcladSpawnedLap5: false,
+        dockPortal: null,
+        traffic: [], orbs: [], bolts: [], bikes: []
       };
 
       const player = { lane: 1, x: W * 0.4, y: H - 145, targetX: W * 0.4 };
       const input = { left: false, right: false, gas: false, brake: false };
 
+      function roadCurveOffset(yPos) {
+        // Gentle, readable S-curve instead of dizzying whip
+        return Math.sin((yPos / H) * Math.PI * 1.45 + state.roadScroll * 0.0018) * (W * 0.042);
+      }
+
       function laneCenterX(laneIdx, yPos) {
-        const roadW = Math.min(W * 0.76, 420);
-        const curve = Math.sin((yPos / H) * Math.PI * 2 + state.roadScroll * 0.004) * (W * 0.085);
-        const left = (W - roadW) * 0.5 + curve;
+        const roadW = Math.min(W * 0.78, 420);
+        const left = (W - roadW) * 0.5 + roadCurveOffset(yPos);
         return left + ((laneIdx + 0.5) / LANES) * roadW;
       }
 
       function spawnTraffic() {
         const roll = Math.random();
-        const kind = roll < 0.16 ? 'heli' : (roll < 0.36 ? 'truck' : 'car');
+        const kind = roll < 0.16 ? 'tank' : (roll < 0.42 ? 'truck' : 'car');
         state.traffic.push({
           kind,
           lane: Math.floor(Math.random() * LANES),
-          y: -70,
-          vy: kind === 'heli' ? 130 : (kind === 'truck' ? 195 : 255),
-          hp: kind === 'truck' ? 75 : (kind === 'heli' ? 60 : 35),
+          y: -80,
+          vy: kind === 'tank' ? 140 : (kind === 'truck' ? 190 : 245),
+          hp: kind === 'tank' ? 95 : (kind === 'truck' ? 75 : 35),
           x: W * 0.5
         });
       }
@@ -337,7 +353,7 @@
         if (state.ironclad) return;
         state.ironclad = {
           name: 'IRONCLAD • STREET DREADNOUGHT',
-          x: W * 0.5, y: 150, vx: 65, hp: 380, maxHp: 380, fireCd: 1.5, shattered: false
+          x: W * 0.5, y: 150, vx: 65, hp: 380, maxHp: 380
         };
         bossHud.style.display = 'block';
         banner.textContent = 'BOSS INBOUND: UPSCALED IRONCLAD!';
@@ -348,7 +364,6 @@
       function spawnZokitoAssist() {
         if (state.zokitoCd > 0) return;
         state.zokitoTimer = 5.0; state.zokitoCd = 10.0;
-        // Left & right hologram cycles clear lanes
         state.bikes.push({ side: -1, y: H - 80, vy: -460 }, { side: 1, y: H - 80, vy: -460 });
         showRadio('ZOKITO', 'Hologram cycles sweeping lanes—EMP traps cleared!', 2.6);
         beep(640, 0.14, 'triangle', 0.07);
@@ -362,9 +377,8 @@
           banner.textContent = `SUPERCHARGED VOLT (${Math.round(mult * 100)}%)!`;
           state.shockCharge = 0;
         }
-        beep(superchargedOrDefault(mult > 1), 0.1, 'sawtooth', 0.07);
+        beep(mult > 1 ? 980 : 540, 0.1, 'sawtooth', 0.07);
       }
-      function superchargedOrDefault(isSuper) { return isSuper ? 980 : 540; }
 
       function activateShock() {
         state.shockTimer = 2.6;
@@ -375,7 +389,7 @@
 
       function activateTurbo() {
         state.turboTimer = 2.2;
-        state.shake = 7;
+        state.shake = 5;
         banner.textContent = '300 MPH TURBO OVERDRIVE!';
         beep(760, 0.18, 'sawtooth', 0.08);
       }
@@ -395,7 +409,6 @@
         }
       }
 
-      // Controls
       function hold(id, key) {
         const el = document.getElementById(id);
         const on = e => { e.preventDefault(); input[key] = true; el.classList.add('active'); };
@@ -415,7 +428,8 @@
       document.getElementById('ov-replay').addEventListener('click', () => { overlay.style.display = 'none'; state.dockPortal = null; state.lap = Math.min(state.maxLaps, state.lap + 1); });
 
       document.getElementById('forge-link').addEventListener('click', () => {
-        if (window.RFLBridge && typeof window.RFLBridge.openForge === 'function') window.RFLBridge.openForge();
+        const modal = document.getElementById('rfl-bridge-modal');
+        if (modal) modal.style.display = 'flex';
         else syncWallet(0, 0);
       });
       document.getElementById('fs-btn').addEventListener('click', () => {
@@ -456,7 +470,7 @@
 
         const targetSpeed = state.turboTimer > 0 ? 305 : (input.gas ? 225 : (input.brake ? 95 : 175));
         state.speed += (targetSpeed - state.speed) * Math.min(1, dt * 5);
-        state.roadScroll += state.speed * dt * 1.4;
+        state.roadScroll += state.speed * dt * 1.25;
         state.miles += (state.speed / 3600) * dt * 18;
 
         if (state.miles >= state.lap * 2.1 && state.lap < state.maxLaps) {
@@ -465,7 +479,7 @@
           banner.textContent = `LAP ${state.lap}/${state.maxLaps} • I-75 / WOODWARD S-CURVE`;
           if (state.lap === 5 && !state.ironcladSpawnedLap5) { state.ironcladSpawnedLap5 = true; spawnIronclad(); }
           if (state.lap >= 3 && !state.dockPortal) {
-            state.dockPortal = { x: W * 0.84, y: 70, r: 28 };
+            state.dockPortal = { x: W * 0.85, y: 70, r: 30 };
             btnDock.textContent = 'WAKAN DOCK PORTAL (GREEN RING ACTIVE)';
             showRadio('MARCUS PRIME', 'Green Wakan Dock incursion ring locked on the right Belle Isle lane!', 3.2);
           }
@@ -481,11 +495,10 @@
         player.x += (player.targetX - player.x) * Math.min(1, dt * 12);
 
         trafficTimer -= dt;
-        if (trafficTimer <= 0) { trafficTimer = Math.max(0.48, 1.05 - state.lap * 0.03); spawnTraffic(); }
+        if (trafficTimer <= 0) { trafficTimer = Math.max(0.55, 1.15 - state.lap * 0.03); spawnTraffic(); }
         orbTimer -= dt;
         if (orbTimer <= 0) { orbTimer = 3.2; spawnOrb(); }
 
-        // Zokito hologram bikes
         for (let i = state.bikes.length - 1; i >= 0; i--) {
           const bk = state.bikes[i]; bk.y += bk.vy * dt;
           for (let j = state.traffic.length - 1; j >= 0; j--) {
@@ -495,7 +508,6 @@
           if (bk.y < -40) state.bikes.splice(i, 1);
         }
 
-        // Bolts
         for (let i = state.bolts.length - 1; i >= 0; i--) {
           const b = state.bolts[i]; b.y -= 620 * dt;
           if (state.ironclad && Math.hypot(b.x - state.ironclad.x, b.y - state.ironclad.y) < 62) {
@@ -504,13 +516,13 @@
               syncWallet(state.scoreBank + 600, 40); state.scoreBank = 0;
               state.ironclad = null; bossHud.style.display = 'none';
               banner.textContent = 'IRONCLAD SHATTERED! +600 PTS';
-              state.dockPortal = { x: W * 0.84, y: 80, r: 30 };
+              state.dockPortal = { x: W * 0.85, y: 80, r: 30 };
             }
             continue;
           }
           for (let j = state.traffic.length - 1; j >= 0; j--) {
             const tr = state.traffic[j];
-            if (Math.hypot(b.x - tr.x, b.y - tr.y) < 36) {
+            if (Math.hypot(b.x - tr.x, b.y - tr.y) < 38) {
               tr.hp -= b.dmg; state.bolts.splice(i, 1);
               if (tr.hp <= 0) { state.scoreBank += 100; state.aura = Math.min(100, state.aura + 8); state.traffic.splice(j, 1); }
               break;
@@ -519,23 +531,21 @@
           if (b.y < -30) state.bolts.splice(i, 1);
         }
 
-        // Traffic & collisions
         for (let i = state.traffic.length - 1; i >= 0; i--) {
           const tr = state.traffic[i];
           tr.y += (tr.vy + state.speed * 0.35) * dt;
           tr.x = laneCenterX(tr.lane, tr.y);
-          if (Math.hypot(tr.x - player.x, tr.y - player.y) < 38) {
+          if (Math.hypot(tr.x - player.x, tr.y - player.y) < 40) {
             if (state.shockTimer > 0) {
               state.shockCharge = Math.min(100, state.shockCharge + 35);
               state.scoreBank += 90; state.traffic.splice(i, 1); continue;
             }
-            if (!state.hoverMode) { state.hull = Math.max(15, state.hull - 8); state.shake = 6; }
+            if (!state.hoverMode) { state.hull = Math.max(15, state.hull - 8); state.shake = 5; }
             state.traffic.splice(i, 1); continue;
           }
-          if (tr.y > H + 80) state.traffic.splice(i, 1);
+          if (tr.y > H + 90) state.traffic.splice(i, 1);
         }
 
-        // Orbs
         for (let i = state.orbs.length - 1; i >= 0; i--) {
           const o = state.orbs[i]; o.y += (state.speed * 0.7) * dt; o.x = laneCenterX(o.lane, o.y);
           if (Math.hypot(o.x - player.x, o.y - player.y) < 36) {
@@ -546,7 +556,6 @@
           if (o.y > H + 40) state.orbs.splice(i, 1);
         }
 
-        // Ironclad boss
         if (state.ironclad) {
           const ic = state.ironclad;
           ic.x += ic.vx * dt;
@@ -554,16 +563,14 @@
           bossFill.style.width = `${Math.max(0, (ic.hp / ic.maxHp) * 100)}%`;
         }
 
-        // Green Wakan Dock incursion ring (right side)
         if (state.dockPortal) {
-          state.dockPortal.y += 92 * dt;
+          state.dockPortal.y += 88 * dt;
           if (Math.hypot(player.x - state.dockPortal.x, player.y - state.dockPortal.y) < state.dockPortal.r + 28) {
             enterWakanDock(); return;
           }
           if (state.dockPortal.y > H + 60) state.dockPortal.y = -40;
         }
 
-        // Periodic wallet commit
         if (state.scoreBank >= 500) { syncWallet(state.scoreBank, 5); state.scoreBank = 0; }
 
         hudLap.textContent = `LAP ${state.lap}/${state.maxLaps}`;
@@ -577,22 +584,25 @@
         ctx.save();
         if (state.shake > 0) ctx.translate((Math.random() - 0.5) * state.shake, (Math.random() - 0.5) * state.shake);
 
-        // Belle Isle water edges + Woodward S-curve asphalt
+        // Belle Isle water backdrop + calm horizontal ripples
         const waterGrad = ctx.createLinearGradient(0, 0, W, 0);
-        waterGrad.addColorStop(0, '#07243b'); waterGrad.addColorStop(0.15, '#0b3b5e');
-        waterGrad.addColorStop(0.85, '#0b3b5e'); waterGrad.addColorStop(1, '#07243b');
+        waterGrad.addColorStop(0, '#062b46'); waterGrad.addColorStop(0.18, '#0c4a6e');
+        waterGrad.addColorStop(0.82, '#0c4a6e'); waterGrad.addColorStop(1, '#062b46');
         ctx.fillStyle = waterGrad; ctx.fillRect(0, 0, W, H);
 
-        const roadW = Math.min(W * 0.76, 420);
+        ctx.strokeStyle = 'rgba(125, 211, 252, 0.14)'; ctx.lineWidth = 1.5;
+        for (let y = (state.roadScroll * 0.25) % 44; y < H; y += 44) {
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+        }
+
+        const roadW = Math.min(W * 0.78, 420);
         ctx.beginPath();
-        for (let y = 0; y <= H; y += 24) {
-          const curve = Math.sin((y / H) * Math.PI * 2 + state.roadScroll * 0.004) * (W * 0.085);
-          const left = (W - roadW) * 0.5 + curve;
+        for (let y = 0; y <= H; y += 20) {
+          const left = (W - roadW) * 0.5 + roadCurveOffset(y);
           if (y === 0) ctx.moveTo(left, y); else ctx.lineTo(left, y);
         }
-        for (let y = H; y >= 0; y -= 24) {
-          const curve = Math.sin((y / H) * Math.PI * 2 + state.roadScroll * 0.004) * (W * 0.085);
-          const right = (W + roadW) * 0.5 + curve;
+        for (let y = H; y >= 0; y -= 20) {
+          const right = (W + roadW) * 0.5 + roadCurveOffset(y);
           ctx.lineTo(right, y);
         }
         ctx.closePath();
@@ -600,12 +610,11 @@
         ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.5; ctx.stroke();
 
         // Lane dashes
-        ctx.strokeStyle = 'rgba(250, 204, 21, 0.45)'; ctx.lineWidth = 2; ctx.setLineDash([16, 18]); ctx.lineDashOffset = -state.roadScroll;
+        ctx.strokeStyle = 'rgba(250, 204, 21, 0.42)'; ctx.lineWidth = 2; ctx.setLineDash([16, 18]); ctx.lineDashOffset = -state.roadScroll;
         for (let l = 1; l < LANES; l++) {
           ctx.beginPath();
-          for (let y = 0; y <= H; y += 24) {
-            const curve = Math.sin((y / H) * Math.PI * 2 + state.roadScroll * 0.004) * (W * 0.085);
-            const lx = (W - roadW) * 0.5 + curve + (l / LANES) * roadW;
+          for (let y = 0; y <= H; y += 20) {
+            const lx = (W - roadW) * 0.5 + roadCurveOffset(y) + (l / LANES) * roadW;
             if (y === 0) ctx.moveTo(lx, y); else ctx.lineTo(lx, y);
           }
           ctx.stroke();
@@ -616,7 +625,7 @@
         if (state.dockPortal) {
           const dp = state.dockPortal;
           ctx.save();
-          ctx.strokeStyle = '#22c55e'; ctx.fillStyle = 'rgba(34, 197, 94, 0.22)'; ctx.lineWidth = 4;
+          ctx.strokeStyle = '#22c55e'; ctx.fillStyle = 'rgba(21, 128, 61, 0.35)'; ctx.lineWidth = 4;
           ctx.beginPath(); ctx.arc(dp.x, dp.y, dp.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
           ctx.fillStyle = '#dcfce7'; ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center';
           ctx.fillText('WAKAN DOCK', dp.x, dp.y + 3);
@@ -629,12 +638,19 @@
           ctx.beginPath(); ctx.arc(o.x, o.y, 10, 0, Math.PI * 2); ctx.fill();
         });
 
-        // Traffic
+        // Traffic with real sprites
         state.traffic.forEach(tr => {
-          const w = tr.kind === 'truck' ? 46 : 38, h = tr.kind === 'truck' ? 76 : 56;
-          const img = tr.kind === 'truck' ? sprites.enemyTruck : sprites.enemyCar;
-          if (img && img._ready) ctx.drawImage(img, tr.x - w * 0.5, tr.y - h * 0.5, w, h);
-          else { ctx.fillStyle = tr.kind === 'heli' ? '#f97316' : '#dc2626'; ctx.fillRect(tr.x - w * 0.5, tr.y - h * 0.5, w, h); }
+          const w = tr.kind === 'tank' ? 58 : (tr.kind === 'truck' ? 56 : 48);
+          const h = tr.kind === 'tank' ? 74 : (tr.kind === 'truck' ? 80 : 66);
+          const img = tr.kind === 'tank' ? sprites.enemyTank : (tr.kind === 'truck' ? sprites.enemyTruck : sprites.enemyCar);
+          if (imgReady(img)) {
+            ctx.drawImage(img, tr.x - w * 0.5, tr.y - h * 0.5, w, h);
+          } else {
+            ctx.fillStyle = tr.kind === 'tank' ? '#166534' : '#334155';
+            ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.roundRect(tr.x - w * 0.42, tr.y - h * 0.42, w * 0.84, h * 0.84, 8);
+            ctx.fill(); ctx.stroke();
+          }
         });
 
         // Hologram cycles
@@ -653,19 +669,19 @@
         // Upscaled Ironclad boss
         if (state.ironclad) {
           const ic = state.ironclad;
-          if (sprites.ironclad && sprites.ironclad._ready) ctx.drawImage(sprites.ironclad, ic.x - 56, ic.y - 44, 112, 88);
+          if (imgReady(sprites.ironclad)) ctx.drawImage(sprites.ironclad, ic.x - 56, ic.y - 44, 112, 88);
           else { ctx.fillStyle = '#64748b'; ctx.strokeStyle = '#fde047'; ctx.lineWidth = 3; ctx.fillRect(ic.x - 52, ic.y - 36, 104, 72); ctx.strokeRect(ic.x - 52, ic.y - 36, 104, 72); }
         }
 
         // Zokito assist ship
         if (state.zokitoTimer > 0) {
           const zx = player.x + 56, zy = player.y - 26;
-          if (sprites.zokitoShip && sprites.zokitoShip._ready) ctx.drawImage(sprites.zokitoShip, zx - 26, zy - 26, 52, 52);
+          if (imgReady(sprites.zokitoShip)) ctx.drawImage(sprites.zokitoShip, zx - 26, zy - 26, 52, 52);
           else { ctx.fillStyle = '#c084fc'; ctx.beginPath(); ctx.arc(zx, zy, 14, 0, Math.PI * 2); ctx.fill(); }
         }
 
         // Marcus Prime car
-        const pImg = state.hoverMode && sprites.hoverCar._ready ? sprites.hoverCar : (sprites.suvCar._ready ? sprites.suvCar : null);
+        const pImg = state.hoverMode && imgReady(sprites.hoverCar) ? sprites.hoverCar : (imgReady(sprites.suvCar) ? sprites.suvCar : null);
         if (pImg) ctx.drawImage(pImg, player.x - 34, player.y - 42, 68, 84);
         else { ctx.fillStyle = '#0ea5e9'; ctx.fillRect(player.x - 24, player.y - 34, 48, 68); }
 
