@@ -1,7 +1,7 @@
 (function initRFLBridge() {
   "use strict";
 
-  const BRIDGE_VERSION = "3.57.8";
+  const BRIDGE_VERSION = "3.57.9";
   const SHARED_WALLET_KEY = "rfl_legacy_save_v1";
   const LEGACY_WALLET_KEY = "rhodes_legacy_wallet";
   const BRIDGE_UPGRADES_KEY = "rfl_bridge_upgrades_v1";
@@ -1278,6 +1278,20 @@
         navigateHubRoute("fleet");
         return;
       }
+      if (
+        target.id === "btn-brawler" ||
+        label.indexOf("4. apex brawler") !== -1 ||
+        label.indexOf("apex brawler") !== -1 ||
+        label.indexOf("2d brawler") !== -1 ||
+        target.getAttribute("data-sector") === "brawler" ||
+        target.getAttribute("data-sector") === "apex"
+      ) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        ev.stopImmediatePropagation();
+        navigateHubRoute("brawler");
+        return;
+      }
 
       if (label.indexOf("assist") !== -1 || label.indexOf("radio check") !== -1 || label.indexOf("zokito") !== -1) {
         if (window.RFLCampaigns && typeof window.RFLCampaigns.triggerAidAndAssist === "function") {
@@ -1329,7 +1343,7 @@
       let attemptIdx = 0;
       const img = new Image();
       img.crossOrigin = "anonymous";
-      img.onerror = function () { attemptIdx++; if (attemptIdx < candidates.length) img.src = candidates[idx]; };
+      img.onerror = function () { attemptIdx++; if (attemptIdx < candidates.length) img.src = candidates[attemptIdx]; };
       img.src = candidates[0];
       loaded[sector] = img;
     });
@@ -1435,7 +1449,8 @@
       resonance: { url: prefix + "vanguard.html", view: "resonance_hub" },
       command_deck: { url: prefix + "Games.html?from=combat_portal", view: "command_deck" },
       wakan: { url: prefix + "wakan-trench.html?autolaunch=1", view: "wakan_trench" },
-      fleet: { url: prefix + "spacefleet.html?autolaunch=1", view: "space_fleet" }
+      fleet: { url: prefix + "spacefleet.html?autolaunch=1", view: "space_fleet" },
+      brawler: { url: prefix + "apex-brawler-v2.html?hero=marcus&boss=chrono-lock&gauntlet=1&stage=1&total=3", view: "apex_brawler_v2" }
     };
 
     let targetUrl = "";
@@ -2134,6 +2149,7 @@
     getRootPrefix: getRootPrefix,
     navigate: navigateHubRoute,
     navigateHubRoute: navigateHubRoute,
+    launchBrawler: function () { navigateHubRoute("brawler"); },
     syncWallet: syncBridgeWallet,
     getUpgrades: loadUpgrades,
     getTier: function (sector) { const up = loadUpgrades(); return sector === "detroit" ? up.detroitTier : sector === "wakan" ? up.wakanTier : sector === "fleet" ? up.fleetTier : 1; },
