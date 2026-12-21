@@ -374,7 +374,23 @@
         return img;
       }
 
+      function drawGridFrame(img, cols, rows, col, row, x, y, drawW, drawH, alpha = 1) {
+        if (!img || !img._ready || !img.naturalWidth) return false;
+        const cw = img.naturalWidth / cols;
+        const ch = img.naturalHeight / rows;
+        const c = Math.max(0, Math.min(cols - 1, col));
+        const r = Math.max(0, Math.min(rows - 1, row));
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.drawImage(img, c * cw, r * ch, cw, ch, x - drawW * 0.5, y - drawH, drawW, drawH);
+        ctx.restore();
+        return true;
+      }
+
       const bgDetroit = loadSprite('bg-detroit.jpg');
+      // New 2x3 Trinity Surge sprite sheets
+      const trinityPrimeSheet = loadSprite('1797716603693.jpg'); // Golden Lion + Prime Trinity (Marcus, Symbiote, Nnamdi)
+      const trinityVoidSheet = loadSprite('1797716778538.png');  // Violet/Teal Voided Trinity (Nnamdi Void, Marcus Void, Sundiata Void)
 
       const HEROES = [
         { id: 'marcus', name: 'MARCUS PRIME', arena: "DETROIT '313", color: '#38bdf8', accent: '#f5c542', vehicle: 'suv', weather: 'rain', portrait: 'marcus.png', sheet: 'marcus_prime_spritesheet.png', frames: 4, vehicleSprite: '1797819338413.png', finisher: '313 HELIX SLAM', volleyType: 'volt_arc', isPrime: true },
@@ -428,17 +444,18 @@
 
       const keys = { left: false, right: false, shield: false };
 
-      let mode = 'arrival'; // crash | arrival | walkup | fight | clash | ko | defeat
+      let mode = 'arrival';
       let phaseTimer = 0, score = 0, ore = 0, surge = 0, hitstop = 0, flash = 0, shake = 0;
       let luettaUsed = false, luettaGlow = 0, beamTimer = 0, notifySent = false, revFired = false;
-      let shieldCharge = 0;      // Marcus Prime kinetic shield energy (0–100)
+      let primeOverlayTimer = 0;
+      let shieldCharge = 0;
       let comboStep = 0, comboTimer = 0;
       let stunTimer = 0;
       let solarShieldTimer = 0;
-      let elecZone = null;       // { x, timer }
-      let tsunamiWave = null;    // { x, timer }
-      let clash = null;          // { progress: 0.5, timer: 3.2 }
-      let crashShip = null;      // { x, y, vx, vy }
+      let elecZone = null;
+      let tsunamiWave = null;
+      let clash = null;
+      let crashShip = null;
       let floatTexts = [];
 
       const hero = { x: 120, y: 0, vx: 0, vy: 0, hp: 100, maxHp: 100, onGround: true, facing: 1, walkCycle: 0 };
@@ -494,7 +511,7 @@
         const h = HEROES[heroIndex];
         const b = BOSSES[bossIndex];
         phaseTimer = 0; hitstop = 0; flash = 0; shake = 0;
-        luettaUsed = false; luettaGlow = 0; beamTimer = 0; notifySent = false; revFired = false;
+        luettaUsed = false; luettaGlow = 0; beamTimer = 0; primeOverlayTimer = 0; notifySent = false; revFired = false;
         shieldCharge = 0; comboStep = 0; comboTimer = 0; stunTimer = 0; solarShieldTimer = 0;
         elecZone = null; tsunamiWave = null; clash = null; crashShip = null;
         boss.shattered = false; boss.telegraph = 0;
@@ -574,22 +591,20 @@
         if (mode !== 'fight') return;
         const h = HEROES[heroIndex];
 
-        // 3-hit combo chain timer
         if (comboTimer > 0 && comboStep < 3) comboStep += 1;
         else comboStep = 1;
         comboTimer = 0.6;
 
-        // Marcus Prime Kinetic Shield Charge bonus
         let chargeMult = 1;
         if (h.id === 'marcus' && shieldCharge > 0) {
-          chargeMult = 1 + (shieldCharge / 100) * 1.5; // up to 2.5x stronger bolt!
+          chargeMult = 1 + (shieldCharge / 100) * 1.5;
           addFloatText(hero.x + 12, hero.y - 96, `CHARGED ${Math.round(chargeMult * 100)}%!`, '#fde047');
           shieldCharge = 0;
         }
 
         const isFinisher = comboStep === 3;
         const isAirDive = !hero.onGround;
-        if (isAirDive) { hero.vy = 520; }
+        if (isAirDive) hero.vy = 520;
 
         const dist = Math.abs(boss.x - hero.x);
         const reach = Math.max(185, width * 0.36);
@@ -632,10 +647,10 @@
         const b = BOSSES[bossIndex];
         surge = 0;
 
-        // Canon-only DBZ Beam Clash: Prime hero vs Nnamdi Void (Voided Anti-Trinity)
         if (h.isPrime && b.isVoidAnchor) {
           mode = 'clash';
           clash = { progress: 0.48, timer: 3.4 };
+          primeOverlayTimer = 3.4;
           projectiles.length = 0;
           banner.textContent = 'TRINITY CLASH! TAP VOLT / SURGE!';
           beep(720, 0.3, 'sawtooth', 0.12);
@@ -648,10 +663,11 @@
         beep(780, 0.28, 'sawtooth', 0.12);
 
         if (h.id === 'marcus') {
-          beamTimer = 0.55;
+          beamTimer = 0.65;
+          primeOverlayTimer = 1.4;
           elecZone = { x: boss.x, timer: 3.2 };
           boss.hp = Math.max(0, boss.hp - 42);
-          banner.textContent = '313 HELIX SLAM + ELECTRIFIED ZONE!';
+          banner.textContent = '313 HELIX SLAM + PRIME TRINITY LION!';
         } else if (h.id === 'wakan') {
           tsunamiWave = { x: hero.x + 20, timer: 1.4 };
           boss.hp = Math.max(0, boss.hp - 36);
@@ -672,9 +688,10 @@
           banner.textContent = 'SOLAR DAGGER STORM + SHIELD!';
         } else {
           stunTimer = 1.6;
+          primeOverlayTimer = 1.4;
           vfxQueue.push({ type: 'sonic_ring', x1: hero.x + 18, y1: hero.y - 40, x2: boss.x, y2: boss.y - 40, color: '#a855f7', accent: '#38bdf8', life: 0.65, maxLife: 0.65 });
           boss.hp = Math.max(0, boss.hp - 34);
-          banner.textContent = 'RESONANCE PULSE: BOSS STUNNED!';
+          banner.textContent = 'RESONANCE PULSE + PRIME TRINITY!';
         }
         score += 900;
         checkKO();
@@ -814,15 +831,18 @@
         const sheet = entity._sheetImg, portrait = entity._portraitImg || entity._spriteImg;
         ctx.save();
 
-        // Nnamdi Void's two shadow clones (Marcus Void & Sundiata Void) during clash/boss phase
+        // Prime Trinity Golden Lion backdrop overlay (1797716603693.jpg) during SURGE / CLASH
+        if (isHero && entity.isPrime && (primeOverlayTimer > 0 || mode === 'clash')) {
+          const pCol = Math.floor(performance.now() / 180) % 3;
+          const pRow = mode === 'clash' ? 1 : 0;
+          drawGridFrame(trinityPrimeSheet, 3, 2, pCol, pRow, x, y + 6, 170 * scale, 150 * scale, 0.9);
+        }
+
+        // Nnamdi Void's Voided Anti-Trinity sheet (1797716778538.png) during clash or telegraph
         if (!isHero && entity.isVoidAnchor && (mode === 'clash' || boss.telegraph > 0)) {
-          ctx.save(); ctx.globalAlpha = 0.42;
-          [-38, 36].forEach(ox => {
-            ctx.fillStyle = '#581c87';
-            ctx.beginPath(); ctx.ellipse(x + ox, y - 42 * scale, 18 * scale, 40 * scale, 0, 0, Math.PI * 2); ctx.fill();
-            ctx.strokeStyle = '#c084fc'; ctx.lineWidth = 2; ctx.stroke();
-          });
-          ctx.restore();
+          const vCol = Math.floor(performance.now() / 180) % 3;
+          const vRow = mode === 'clash' ? 1 : 0;
+          drawGridFrame(trinityVoidSheet, 3, 2, vCol, vRow, x, y + 6, 176 * scale, 156 * scale, 0.92);
         }
 
         ctx.fillStyle = 'rgba(0,0,0,0.45)';
@@ -897,6 +917,7 @@
         if (shake > 0) shake = Math.max(0, shake - rawDt * 18);
         if (luettaGlow > 0) luettaGlow = Math.max(0, luettaGlow - rawDt * 0.9);
         if (beamTimer > 0) beamTimer = Math.max(0, beamTimer - rawDt);
+        if (primeOverlayTimer > 0) primeOverlayTimer = Math.max(0, primeOverlayTimer - rawDt);
         if (comboTimer > 0) { comboTimer -= rawDt; if (comboTimer <= 0) comboStep = 0; }
         if (stunTimer > 0) stunTimer = Math.max(0, stunTimer - rawDt);
         if (solarShieldTimer > 0) solarShieldTimer = Math.max(0, solarShieldTimer - rawDt);
