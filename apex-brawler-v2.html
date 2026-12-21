@@ -88,6 +88,40 @@
     }
     canvas#arena { display: block; width: 100%; height: 100%; }
 
+    #tree-intro {
+      position: absolute; inset: 0; z-index: 24;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+      background: radial-gradient(circle at 50% 48%, rgba(15, 23, 42, 0.55), rgba(3, 7, 18, 0.94));
+      cursor: pointer;
+    }
+    #tree-intro-ring {
+      position: relative; width: 152px; height: 152px; border-radius: 999px;
+      border: 3px solid var(--gold);
+      box-shadow: 0 0 28px rgba(245, 197, 66, 0.45), inset 0 0 24px rgba(56, 189, 248, 0.22);
+      display: flex; align-items: center; justify-content: center; overflow: hidden;
+      background: rgba(6, 14, 32, 0.9);
+    }
+    #tree-intro-img {
+      width: 84%; height: 84%; object-fit: contain; opacity: 0.45;
+      filter: drop-shadow(0 0 8px rgba(250, 204, 21, 0.55));
+    }
+    #tree-intro-num {
+      position: relative; z-index: 2;
+      font: 900 54px/1 system-ui, -apple-system, sans-serif;
+      color: #fde047; text-shadow: 0 2px 14px rgba(0, 0, 0, 0.95);
+    }
+    #tree-intro-label {
+      padding: 6px 16px; border-radius: 999px;
+      border: 1px solid rgba(250, 204, 21, 0.72);
+      background: rgba(6, 14, 32, 0.92); color: #7dd3fc;
+      font: 900 11px/1.2 system-ui, -apple-system, sans-serif;
+      letter-spacing: 0.9px; text-transform: uppercase; text-align: center;
+    }
+    #tree-intro-sub {
+      font: 800 9.5px/1.2 system-ui, -apple-system, sans-serif;
+      color: #cbd5e1; letter-spacing: 1.1px; text-transform: uppercase;
+    }
+
     #battle-bars {
       position: absolute;
       top: 6px; left: 8px; right: 8px;
@@ -225,6 +259,14 @@
 
     <div id="stage-wrap">
       <canvas id="arena"></canvas>
+      <div id="tree-intro" title="Tap to launch immediately">
+        <div id="tree-intro-ring">
+          <img id="tree-intro-img" src="packed-marrow-tree.png" alt="" onerror="this.style.display='none';" />
+          <div id="tree-intro-num">3</div>
+        </div>
+        <div id="tree-intro-label">APEX BRAWLER V2 &mdash; ARRIVAL LOCK</div>
+        <div id="tree-intro-sub">PRIME TRINITY &bull; MARROW NEXUS</div>
+      </div>
 
       <div id="battle-bars">
         <div class="fighter-bar">
@@ -1098,7 +1140,28 @@
       }
 
       startStage(true);
-      requestAnimationFrame(loop);
+      let brawlerIntroDone = false;
+      function startBrawlerLoop() {
+        if (brawlerIntroDone) return;
+        brawlerIntroDone = true;
+        const introEl = document.getElementById('tree-intro');
+        if (introEl && introEl.parentElement) introEl.parentElement.removeChild(introEl);
+        lastTime = performance.now();
+        requestAnimationFrame(loop);
+      }
+
+      (() => {
+        const introEl = document.getElementById('tree-intro');
+        const numEl = document.getElementById('tree-intro-num');
+        if (!introEl || !numEl) { startBrawlerLoop(); return; }
+        let left = 3;
+        introEl.addEventListener('click', startBrawlerLoop, { once: true });
+        const iv = setInterval(() => {
+          left -= 1;
+          if (left <= 0) { clearInterval(iv); startBrawlerLoop(); }
+          else numEl.textContent = String(left);
+        }, 850);
+      })();
     })();
   </script>
 </body>
