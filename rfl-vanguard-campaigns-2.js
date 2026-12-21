@@ -1,6 +1,7 @@
 /**
- * rfl-vanguard-campaigns-2.js (v1.9.2 - Matrix-Safe Router + Standalone Apex Brawler v2)
+ * rfl-vanguard-campaigns-2.js (v1.9.3 - Matrix-Safe Router + Detroit '313 + Standalone Apex Brawler v2)
  * Keeps rfl-vanguard-campaigns.js, Games.html, and rfl-bridge.js untouched.
+ *   0. DETROIT '313  -> detroit-313.html?mode=campaign (green Wakan Dock handoff)
  *   1. MARROW MATRIX -> vanguard/index.html (preserved)
  *   2. 2. WAKAN SUB  -> wakan-trench.html?autolaunch=1
  *   3. 3. FLEET      -> spacefleet.html?autolaunch=1
@@ -9,8 +10,8 @@
 (function () {
   "use strict";
 
-  if (window.RFLCampaigns2Version === "1.9.2") return;
-  window.RFLCampaigns2Version = "1.9.2";
+  if (window.RFLCampaigns2Version === "1.9.3") return;
+  window.RFLCampaigns2Version = "1.9.3";
 
   var navLockUntil = 0;
   var FINALE_KEY = "rfl_gauntlet_finale_v1";
@@ -75,6 +76,7 @@
 
   function routeForKey(key) {
     var prefix = getPrefix();
+    if (key === "detroit") return prefix + "detroit-313.html?mode=campaign";
     if (key === "matrix") return prefix + "vanguard/index.html";
     if (key === "wakan") return prefix + "wakan-trench.html?autolaunch=1";
     if (key === "fleet") return prefix + "spacefleet.html?autolaunch=1";
@@ -84,6 +86,7 @@
 
   function isAlreadyOnRoute(key) {
     var p = currentPath();
+    if (key === "detroit") return p.indexOf("detroit-313.html") !== -1;
     if (key === "matrix") return p.indexOf("/vanguard/") !== -1;
     if (key === "wakan") return p.indexOf("wakan-trench.html") !== -1;
     if (key === "fleet") return p.indexOf("spacefleet.html") !== -1;
@@ -135,11 +138,13 @@
     try {
       if (window.RFLBridge && typeof window.RFLBridge.navigateHubRoute === "function") {
         var bare =
-          key === "matrix"
-            ? "vanguard/index.html"
-            : key === "wakan"
-              ? "wakan-trench.html?autolaunch=1"
-              : "spacefleet.html?autolaunch=1";
+          key === "detroit"
+            ? "detroit-313.html?mode=campaign"
+            : key === "matrix"
+              ? "vanguard/index.html"
+              : key === "wakan"
+                ? "wakan-trench.html?autolaunch=1"
+                : "spacefleet.html?autolaunch=1";
         window.RFLBridge.navigateHubRoute(bare);
         return false;
       }
@@ -263,7 +268,7 @@
     var id = (el.id || "").toLowerCase().trim();
     var txt = (el.innerText || el.textContent || "").toLowerCase().replace(/\s+/g, " ").trim();
 
-    // 1. MARROW / MIRROR MATRIX (never let it hit spacefleet.html)
+    // 1. MARROW / MIRROR MATRIX (never let it hit spacefleet.html or detroit-313.html)
     if (
       sector === "matrix" ||
       mode === "matrix" ||
@@ -274,6 +279,20 @@
       /marrow\s*matrix|mirror\s*matrix|merrow\s*matrix|unified\s*combat|resonance\s*hub/.test(txt)
     ) {
       return "matrix";
+    }
+
+    // 0. DETROIT '313 GRID -> standalone detroit-313.html?mode=campaign
+    if (
+      sector === "detroit" ||
+      sector === "313" ||
+      mode === "detroit" ||
+      portal === "detroit" ||
+      campaign === "detroit" ||
+      id === "btn-detroit" ||
+      id === "btn-313" ||
+      /1\.\s*detroit|detroit\s*['’]?\s*313|313\s*grid|woodward/.test(txt)
+    ) {
+      return "detroit";
     }
 
     // 2. WAKAN SUB -> standalone wakan-trench.html?autolaunch=1
@@ -336,8 +355,8 @@
     if (!key) return;
     if (el.hasAttribute("onclick")) el.removeAttribute("onclick");
     if (el.tagName === "A") el.setAttribute("href", routeForKey(key));
-    if (!el.dataset.rflCampaigns2V192) {
-      el.dataset.rflCampaigns2V192 = key;
+    if (!el.dataset.rflCampaigns2V193) {
+      el.dataset.rflCampaigns2V193 = key;
       el.addEventListener(
         "click",
         function (ev) {
@@ -348,12 +367,16 @@
     }
   }
 
-  // Guard host switchPortal so 'matrix' stays locked and 'wakan'/'fleet' use standalone builds
+  // Guard host switchPortal so 'matrix' stays locked and 'detroit'/'wakan'/'fleet' use standalone builds
   ["switchPortal", "openPortal", "selectHubTab"].forEach(function (fnName) {
     var orig = window[fnName];
-    if (typeof orig === "function" && !orig._rflV192) {
+    if (typeof orig === "function" && !orig._rflV193) {
       var wrapped = function (target) {
         var t = String(target || "").toLowerCase().trim();
+        if (t === "detroit" || t === "313" || t === "detroit-313") {
+          if (!isAlreadyOnRoute("detroit")) return navigateExact("detroit", null);
+          return false;
+        }
         if (t === "matrix" || t === "marrow-matrix" || t === "mirror-matrix") {
           if (!isAlreadyOnRoute("matrix")) return navigateExact("matrix", null);
           return false;
@@ -368,19 +391,19 @@
         }
         return orig.apply(this, arguments);
       };
-      wrapped._rflV192 = true;
+      wrapped._rflV193 = true;
       window[fnName] = wrapped;
     }
   });
 
-  // Also neutralize RFLCampaigns fallback to space when autoStartBrawler is false
-  if (window.RFLCampaigns && !window.RFLCampaigns._rflV192) {
+  // Neutralize RFLCampaigns fallback to space when autoStartBrawler is false
+  if (window.RFLCampaigns && !window.RFLCampaigns._rflV193) {
     var origOpen = window.RFLCampaigns.openMarrowMatrixOrBrawler;
     window.RFLCampaigns.openMarrowMatrixOrBrawler = function (ev, autoStartBrawler) {
       if (!autoStartBrawler) return navigateExact("matrix", ev);
       return typeof origOpen === "function" ? origOpen.call(this, ev, true) : true;
     };
-    window.RFLCampaigns._rflV192 = true;
+    window.RFLCampaigns._rflV193 = true;
   }
 
   document.addEventListener(
@@ -394,11 +417,13 @@
     true
   );
 
-  // Bubble-phase finale handoff listener (keeps Campaign 2 as single owner of Fleet -> Brawler -> Deck)
+  // Bubble-phase finale & sector handoff listener
   window.addEventListener("message", function (ev) {
     var data = ev && ev.data;
     if (!data || typeof data !== "object") return;
-    if (data.type === "RFL_FLEET_COMPLETE" || data.nextSector === "brawler") {
+    if (data.type === "RFL_LAUNCH_DETROIT" || (data.type === "RFL_START_SECTOR" && data.sector === "detroit")) {
+      navigateExact("detroit", null);
+    } else if (data.type === "RFL_FLEET_COMPLETE" || data.nextSector === "brawler") {
       startBrawlerFinale(1);
     } else if (data.type === "RFL_BRAWLER_STAGE_COMPLETE") {
       handleFinaleStageComplete(data.stage);
@@ -414,6 +439,8 @@
       var sec = (params.get("sector") || "").toLowerCase().trim();
       if (gaun === "brawler" || sec === "brawler" || sec === "apex") {
         startBrawlerFinale(1);
+      } else if (sec === "detroit" || sec === "313") {
+        navigateExact("detroit", null);
       }
     } catch (_) {}
   }
@@ -441,7 +468,8 @@
   }
 
   window.RFLCampaigns2 = Object.assign({}, window.RFLCampaigns2 || {}, {
-    version: "1.9.2",
+    version: "1.9.3",
+    goDetroit: function (ev) { return navigateExact("detroit", ev); },
     goMatrix: function (ev) { return navigateExact("matrix", ev); },
     goWakan: function (ev) { return navigateExact("wakan", ev); },
     goFleet: function (ev) { return navigateExact("fleet", ev); },
@@ -452,7 +480,7 @@
     getFinaleState: readFinaleState
   });
 
-  // Standalone Apex Brawler v2 override (does not touch Matrix, Wakan, or Fleet)
+  // Standalone Apex Brawler v2 override (does not touch Matrix, Detroit, Wakan, or Fleet)
   document.addEventListener(
     "click",
     function (ev) {
