@@ -482,26 +482,60 @@
       const retryStageBtn = document.getElementById('retry-stage-btn');
       const nextStageBtn = document.getElementById('next-stage-btn');
 
-      // Optional Audio SFX (Web Audio procedural, zero external files)
+      // Procedural Web Audio SFX (including Marcus Prime's double engine rev)
       let sfxEnabled = true;
       let audioCtx = null;
-      function beep(freq, dur = 0.08, type = 'triangle', vol = 0.08) {
-        if (!sfxEnabled) return;
+      function ensureAudio() {
+        if (!sfxEnabled) return null;
         try {
           if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-          const osc = audioCtx.createOscillator();
-          const gain = audioCtx.createGain();
+          if (audioCtx.state === 'suspended') audioCtx.resume();
+          return audioCtx;
+        } catch (_) { return null; }
+      }
+
+      function beep(freq, dur = 0.08, type = 'triangle', vol = 0.08) {
+        const ac = ensureAudio();
+        if (!ac) return;
+        try {
+          const osc = ac.createOscillator();
+          const gain = ac.createGain();
           osc.type = type;
           osc.frequency.value = freq;
           gain.gain.value = vol;
           osc.connect(gain);
-          gain.connect(audioCtx.destination);
+          gain.connect(ac.destination);
           osc.start();
-          osc.stop(audioCtx.currentTime + dur);
+          osc.stop(ac.currentTime + dur);
         } catch (_) {}
       }
 
-      // Safe repo sprite loader (falls back to Canvas shapes if missing/unloaded)
+      function playEngineRev() {
+        const ac = ensureAudio();
+        if (!ac) return;
+        try {
+          const now = ac.currentTime;
+          const osc = ac.createOscillator();
+          const gain = ac.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(62, now);
+          osc.frequency.exponentialRampToValueAtTime(148, now + 0.28);
+          osc.frequency.exponentialRampToValueAtTime(86, now + 0.48);
+          osc.frequency.exponentialRampToValueAtTime(165, now + 0.78);
+          osc.frequency.exponentialRampToValueAtTime(58, now + 1.12);
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(0.085, now + 0.14);
+          gain.gain.exponentialRampToValueAtTime(0.04, now + 0.48);
+          gain.gain.linearRampToValueAtTime(0.095, now + 0.74);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 1.15);
+          osc.connect(gain);
+          gain.connect(ac.destination);
+          osc.start(now);
+          osc.stop(now + 1.18);
+        } catch (_) {}
+      }
+
+      // Safe repo sprite loader
       const imageCache = new Map();
       function loadSprite(src) {
         if (!src) return null;
@@ -529,8 +563,9 @@
           portrait: 'marcus.png',
           sheet: 'marcus_prime_spritesheet.png',
           frames: 4,
-          vehicleSprite: 'marcus-prime-313-helix.png',
-          finisher: '313 HELIX SLAM'
+          vehicleSprite: '1797819338413.png',
+          finisher: '313 HELIX SLAM',
+          volleyType: 'volt_arc'
         },
         {
           id: 'wakan',
@@ -540,11 +575,12 @@
           accent: '#14b8a6',
           vehicle: 'sub',
           weather: 'mist',
-          portrait: 'wakan_spritesheet.png',
-          sheet: 'wakan_spritesheet.png',
-          frames: 4,
+          portrait: 'guacan-sheet.png',
+          sheet: null,
+          frames: 1,
           vehicleSprite: 'wakan-sub-side-helix.png',
-          finisher: 'TRENCH SURGE'
+          finisher: 'TRENCH SURGE',
+          volleyType: 'tide_wave'
         },
         {
           id: 'amina',
@@ -558,7 +594,8 @@
           sheet: null,
           frames: 1,
           vehicleSprite: 'chronolock-ship-side.png',
-          finisher: 'ORBITAL LANCE'
+          finisher: 'ORBITAL LANCE',
+          volleyType: 'orbital_lance'
         },
         {
           id: 'xochitl',
@@ -572,7 +609,8 @@
           sheet: 'xochitl_sprite_sheet.png',
           frames: 4,
           vehicleSprite: 'xochitl-solar-striker-helix.png',
-          finisher: 'SOLAR DAGGER'
+          finisher: 'SOLAR DAGGER',
+          volleyType: 'solar_slash'
         },
         {
           id: 'nenambi',
@@ -586,7 +624,8 @@
           sheet: 'nenambi_spritesheet.png',
           frames: 4,
           vehicleSprite: 'nenambi-resonance-cruiser-helix.png',
-          finisher: 'RESONANCE PULSE'
+          finisher: 'RESONANCE PULSE',
+          volleyType: 'sonic_ring'
         }
       ];
 
@@ -597,8 +636,8 @@
           hp: 100,
           color: '#ef4444',
           sprite: 'chrono-lock.png',
-          sheet: 'chronolock_spritesheet.png',
-          frames: 4,
+          sheet: null,
+          frames: 1,
           shatter: true,
           brief: 'Time-rift bolts incoming. Shield the burst, charge Trinity Surge, and shatter his core.'
         },
@@ -714,7 +753,7 @@
         b._sheetImg = loadSprite(b.sheet);
       });
 
-      // Parse URL params for Campaign 2 handoffs
+      // Parse URL params for Campaign 2 / Space Fleet handoffs
       const params = new URLSearchParams(window.location.search);
       let heroIndex = Math.max(0, HEROES.findIndex(h => h.id === (params.get('hero') || '').toLowerCase()));
       let bossIndex = Math.max(0, BOSSES.findIndex(b => b.id === (params.get('boss') || '').toLowerCase()));
@@ -756,6 +795,7 @@
       let luettaGlow = 0;
       let beamTimer = 0;
       let notifySent = false;
+      let revFired = false;
 
       const hero = {
         x: 120, y: 0, vx: 0, vy: 0,
@@ -764,13 +804,15 @@
 
       const boss = {
         x: 620, y: 0, vx: 0,
-        hp: 100, maxHp: 100, cooldown: 1.4, shattered: false
+        hp: 100, maxHp: 100, cooldown: 1.4, telegraph: 0, shattered: false
       };
 
       const vehicle = { x: -180, y: 0 };
       const projectiles = [];
       const particles = [];
       const shards = [];
+      const vfxQueue = [];
+      const arrivalDust = [];
 
       function spawnWeather() {
         particles.length = 0;
@@ -784,6 +826,23 @@
         }
       }
       spawnWeather();
+
+      function spawnArrivalBurst(kind, x, y, color) {
+        const count = kind === 'ship' ? 28 : 20;
+        for (let i = 0; i < count; i++) {
+          const dir = i % 2 === 0 ? 1 : -1;
+          arrivalDust.push({
+            x: x + (Math.random() - 0.5) * 38,
+            y: y - Math.random() * 12,
+            vx: dir * (70 + Math.random() * 210),
+            vy: -(35 + Math.random() * 140),
+            r: 4 + Math.random() * 10,
+            life: 0.55 + Math.random() * 0.35,
+            maxLife: 0.9,
+            color
+          });
+        }
+      }
 
       function syncHUD() {
         const h = HEROES[heroIndex];
@@ -818,9 +877,13 @@
         luettaGlow = 0;
         beamTimer = 0;
         notifySent = false;
+        revFired = false;
         boss.shattered = false;
+        boss.telegraph = 0;
         shards.length = 0;
         projectiles.length = 0;
+        vfxQueue.length = 0;
+        arrivalDust.length = 0;
 
         hero.hp = hero.maxHp;
         hero.x = width * 0.2;
@@ -834,7 +897,7 @@
         boss.y = groundY;
         boss.cooldown = 1.6;
 
-        vehicle.x = h.vehicle === 'suv' ? -160 : width * 0.18;
+        vehicle.x = h.vehicle === 'suv' ? -180 : width * 0.18;
         vehicle.y = h.vehicle === 'ship' ? -120 : (h.vehicle === 'sub' ? groundY + 75 : groundY);
 
         banner.textContent = `ARRIVAL: ${h.name} AT ${h.arena}`;
@@ -890,11 +953,30 @@
 
       function voltStrike() {
         if (mode !== 'fight') return;
+        const h = HEROES[heroIndex];
         const dist = Math.abs(boss.x - hero.x);
-        flash = 0.22;
-        shake = 4;
+        const reach = Math.max(170, width * 0.34);
+        const hitBoss = dist < reach;
+        const targetX = hitBoss ? boss.x : hero.x + reach * hero.facing;
+        const targetY = boss.y - 42;
+
+        vfxQueue.push({
+          type: h.volleyType || 'volt_arc',
+          x1: hero.x + 20 * hero.facing,
+          y1: hero.y - 42,
+          x2: targetX,
+          y2: targetY,
+          color: h.color,
+          accent: h.accent,
+          life: 0.34,
+          maxLife: 0.34
+        });
+
+        flash = 0.24;
+        shake = 5;
         beep(240, 0.11, 'sawtooth', 0.09);
-        if (dist < Math.max(125, width * 0.24)) {
+
+        if (hitBoss) {
           boss.hp = Math.max(0, boss.hp - 16);
           score += 250;
           addSurge(22);
@@ -982,7 +1064,7 @@
       // Controls binding
       function bindHold(id, keyName) {
         const el = document.getElementById(id);
-        const on = (e) => { e.preventDefault(); keys[keyName] = true; el.classList.add('active'); };
+        const on = (e) => { e.preventDefault(); ensureAudio(); keys[keyName] = true; el.classList.add('active'); };
         const off = (e) => { e.preventDefault(); keys[keyName] = false; el.classList.remove('active'); };
         el.addEventListener('pointerdown', on);
         el.addEventListener('pointerup', off);
@@ -995,6 +1077,7 @@
 
       document.getElementById('btn-jump').addEventListener('pointerdown', (e) => {
         e.preventDefault();
+        ensureAudio();
         if (hero.onGround && mode === 'fight') {
           hero.vy = -440;
           hero.onGround = false;
@@ -1103,8 +1186,8 @@
         const img = h._vehicleImg;
         ctx.save();
         if (img && img._ready) {
-          const vw = Math.min(165, Math.max(105, width * 0.24));
-          const vh = vw * 0.56;
+          const vw = Math.min(185, Math.max(115, width * 0.27));
+          const vh = vw * 0.54;
           ctx.drawImage(img, vehicle.x - vw * 0.5, vehicle.y - vh + 6, vw, vh);
         } else if (h.vehicle === 'suv') {
           ctx.fillStyle = '#0f172a';
@@ -1137,6 +1220,115 @@
         ctx.restore();
       }
 
+      function drawArrivalEffects(h) {
+        const t = performance.now() * 0.004;
+
+        // 1. Marcus Prime / SUV: neon slipstream + headlight cone on wet asphalt
+        if (h.vehicle === 'suv' && mode === 'arrival') {
+          ctx.save();
+          // Rear thruster slipstream
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.moveTo(vehicle.x - 140, vehicle.y - 26);
+          ctx.lineTo(vehicle.x - 54, vehicle.y - 26);
+          ctx.stroke();
+          ctx.strokeStyle = 'rgba(245, 197, 66, 0.45)';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(vehicle.x - 115, vehicle.y - 12);
+          ctx.lineTo(vehicle.x - 50, vehicle.y - 12);
+          ctx.stroke();
+
+          // Headlight cone
+          const cone = ctx.createLinearGradient(vehicle.x + 56, vehicle.y - 22, vehicle.x + 195, vehicle.y + 8);
+          cone.addColorStop(0, 'rgba(224, 242, 254, 0.42)');
+          cone.addColorStop(1, 'rgba(56, 189, 248, 0)');
+          ctx.fillStyle = cone;
+          ctx.beginPath();
+          ctx.moveTo(vehicle.x + 56, vehicle.y - 26);
+          ctx.lineTo(vehicle.x + 195, vehicle.y - 6);
+          ctx.lineTo(vehicle.x + 195, vehicle.y + 18);
+          ctx.lineTo(vehicle.x + 56, vehicle.y - 8);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // 2. Amina Zazzau / Ship: parting clouds + twin thruster plumes
+        if (h.vehicle === 'ship' && mode === 'arrival') {
+          const progress = Math.max(0, Math.min(1, (vehicle.y + 120) / (groundY + 120)));
+          const spread = 55 + progress * 150;
+          ctx.save();
+          ctx.fillStyle = `rgba(226, 232, 240, ${0.42 * (1 - progress * 0.55)})`;
+          [-spread, spread].forEach((offset, idx) => {
+            const cx = width * 0.5 + offset;
+            const cy = Math.max(46, groundY * 0.34 + (idx === 0 ? -10 : 12));
+            ctx.beginPath();
+            ctx.arc(cx, cy, 44, 0, Math.PI * 2);
+            ctx.arc(cx + (idx === 0 ? -28 : 28), cy + 8, 32, 0, Math.PI * 2);
+            ctx.fill();
+          });
+
+          [-22, 22].forEach(jx => {
+            const flameLen = 28 + Math.sin(t * 7 + jx) * 12;
+            const grad = ctx.createLinearGradient(vehicle.x + jx, vehicle.y - 6, vehicle.x + jx, vehicle.y + flameLen);
+            grad.addColorStop(0, '#fef08a');
+            grad.addColorStop(0.5, '#f97316');
+            grad.addColorStop(1, 'rgba(168, 85, 247, 0)');
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.moveTo(vehicle.x + jx - 8, vehicle.y - 6);
+            ctx.lineTo(vehicle.x + jx + 8, vehicle.y - 6);
+            ctx.lineTo(vehicle.x + jx, vehicle.y + flameLen);
+            ctx.closePath();
+            ctx.fill();
+          });
+          ctx.restore();
+        }
+
+        // 3. Wakan / Sub: Harbor dock pilings, beacons & surfacing wake rings
+        if (h.vehicle === 'sub') {
+          ctx.save();
+          ctx.fillStyle = 'rgba(30, 41, 59, 0.9)';
+          ctx.fillRect(0, groundY - 8, width * 0.44, 10);
+          for (let px = 22; px < width * 0.44; px += 62) {
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(px, groundY, 12, height - groundY);
+            ctx.fillStyle = '#38bdf8';
+            ctx.fillRect(px + 2, groundY + 4, 8, 3);
+          }
+          if (mode === 'arrival') {
+            ctx.strokeStyle = 'rgba(103, 232, 249, 0.65)';
+            ctx.lineWidth = 2.5;
+            for (let r = 1; r <= 3; r++) {
+              const rad = 26 * r + ((t * 28) % 24);
+              ctx.beginPath();
+              ctx.ellipse(vehicle.x, groundY + 4, rad, rad * 0.24, 0, 0, Math.PI * 2);
+              ctx.stroke();
+            }
+          }
+          ctx.restore();
+        }
+
+        // 4. Shared dust / foam / ember burst particles
+        for (let i = arrivalDust.length - 1; i >= 0; i--) {
+          const d = arrivalDust[i];
+          d.x += d.vx * 0.016;
+          d.y += d.vy * 0.016;
+          d.vy += 260 * 0.016;
+          d.life -= 0.016;
+          if (d.life <= 0) { arrivalDust.splice(i, 1); continue; }
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, d.life / d.maxLife) * 0.72;
+          ctx.fillStyle = d.color;
+          ctx.beginPath();
+          ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
       function drawFighter(x, y, entity, isHero, walking) {
         const scale = Math.max(0.82, Math.min(1.25, height / 520));
         const bob = walking ? Math.sin(hero.walkCycle * 10) * 4 : 0;
@@ -1149,6 +1341,17 @@
         ctx.ellipse(x, groundY + 2, 24 * scale, 6 * scale, 0, 0, Math.PI * 2);
         ctx.fill();
 
+        // Boss telegraph warning ring before firing
+        if (!isHero && boss.telegraph > 0) {
+          ctx.strokeStyle = entity.color;
+          ctx.lineWidth = 3.5;
+          ctx.globalAlpha = 0.45 + Math.sin(performance.now() * 0.03) * 0.35;
+          ctx.beginPath();
+          ctx.arc(x, y - 42 * scale, 48 * scale, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.globalAlpha = 1;
+        }
+
         if (sheet && sheet._ready && entity.frames > 1) {
           const fw = sheet.naturalWidth / entity.frames;
           const fh = sheet.naturalHeight;
@@ -1157,8 +1360,10 @@
           const drawW = Math.min(92 * scale, drawH * (fw / Math.max(1, fh)));
           ctx.drawImage(sheet, frameIdx * fw, 0, fw, fh, x - drawW * 0.5, y - drawH + bob, drawW, drawH);
         } else if (portrait && portrait._ready) {
-          const size = 78 * scale;
-          ctx.drawImage(portrait, x - size * 0.5, y - size + bob, size, size);
+          const drawH = 92 * scale;
+          const ratio = portrait.naturalWidth / Math.max(1, portrait.naturalHeight);
+          const drawW = Math.min(96 * scale, drawH * ratio);
+          ctx.drawImage(portrait, x - drawW * 0.5, y - drawH + bob, drawW, drawH);
         } else {
           ctx.fillStyle = entity.color;
           ctx.fillRect(x - 15 * scale, y - 54 * scale + bob, 30 * scale, 38 * scale);
@@ -1176,6 +1381,68 @@
           ctx.stroke();
         }
         ctx.restore();
+      }
+
+      function drawVfxQueue() {
+        for (let i = vfxQueue.length - 1; i >= 0; i--) {
+          const fx = vfxQueue[i];
+          const alpha = Math.max(0, fx.life / fx.maxLife);
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+
+          if (fx.type === 'tide_wave') {
+            ctx.strokeStyle = '#22d3ee';
+            ctx.lineWidth = 14;
+            ctx.beginPath();
+            ctx.moveTo(fx.x1, fx.y1 + 10);
+            ctx.quadraticCurveTo((fx.x1 + fx.x2) * 0.5, fx.y1 - 48, fx.x2, fx.y2 + 6);
+            ctx.stroke();
+            ctx.strokeStyle = '#e0f2fe';
+            ctx.lineWidth = 5;
+            ctx.stroke();
+          } else if (fx.type === 'orbital_lance' || fx.type === 'solar_slash') {
+            ctx.strokeStyle = fx.color;
+            ctx.lineWidth = 12;
+            ctx.beginPath();
+            ctx.moveTo(fx.x1, fx.y1);
+            ctx.lineTo(fx.x2, fx.y2);
+            ctx.stroke();
+            ctx.strokeStyle = '#fef08a';
+            ctx.lineWidth = 4;
+            ctx.stroke();
+          } else if (fx.type === 'sonic_ring') {
+            const radius = 18 + (1 - alpha) * 95;
+            ctx.strokeStyle = fx.color;
+            ctx.lineWidth = 6;
+            ctx.beginPath();
+            ctx.arc(fx.x1, fx.y1, radius, -0.7, 0.7);
+            ctx.stroke();
+          } else {
+            const segs = 8;
+            const buildBolt = () => {
+              ctx.beginPath();
+              ctx.moveTo(fx.x1, fx.y1);
+              for (let s = 1; s < segs; s++) {
+                const t = s / segs;
+                const px = fx.x1 + (fx.x2 - fx.x1) * t;
+                const py = fx.y1 + (fx.y2 - fx.y1) * t + (Math.random() - 0.5) * 32;
+                ctx.lineTo(px, py);
+              }
+              ctx.lineTo(fx.x2, fx.y2);
+            };
+            ctx.strokeStyle = '#38bdf8';
+            ctx.lineWidth = 9;
+            buildBolt();
+            ctx.stroke();
+            ctx.strokeStyle = '#fef08a';
+            ctx.lineWidth = 3;
+            buildBolt();
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
       }
 
       function drawWeather(h) {
@@ -1219,6 +1486,11 @@
         if (luettaGlow > 0) luettaGlow = Math.max(0, luettaGlow - rawDt * 0.9);
         if (beamTimer > 0) beamTimer = Math.max(0, beamTimer - rawDt);
 
+        for (let i = vfxQueue.length - 1; i >= 0; i--) {
+          vfxQueue[i].life -= rawDt;
+          if (vfxQueue[i].life <= 0) vfxQueue.splice(i, 1);
+        }
+
         const h = HEROES[heroIndex];
         const b = BOSSES[bossIndex];
 
@@ -1234,12 +1506,16 @@
         phaseTimer += dt;
         if (mode === 'arrival') {
           if (h.vehicle === 'suv') {
-            vehicle.x = Math.min(width * 0.2, vehicle.x + 260 * dt);
-            if (vehicle.x >= width * 0.2) {
+            if (!revFired) { revFired = true; playEngineRev(); }
+            shake = Math.max(shake, 2.2);
+            vehicle.x = Math.min(width * 0.22, vehicle.x + 280 * dt);
+            if (vehicle.x >= width * 0.22) {
               mode = 'walkup';
               phaseTimer = 0;
               hero.x = vehicle.x + 36;
-              banner.textContent = 'WALK-UP: APPROACHING TARGET';
+              shake = 8;
+              spawnArrivalBurst('suv', vehicle.x - 44, groundY, '#38bdf8');
+              banner.textContent = '313 DRIFT-LOCK: APPROACHING TARGET';
             }
           } else if (h.vehicle === 'sub') {
             vehicle.y = Math.max(groundY, vehicle.y - 55 * dt);
@@ -1247,15 +1523,18 @@
               mode = 'walkup';
               phaseTimer = 0;
               hero.x = vehicle.x + 36;
+              shake = 5;
+              spawnArrivalBurst('sub', vehicle.x, groundY, '#67e8f9');
               banner.textContent = 'WAKAN SURFACED: WALKING ON PIER';
             }
           } else {
-            vehicle.y = Math.min(groundY, vehicle.y + 195 * dt);
+            vehicle.y = Math.min(groundY, vehicle.y + 215 * dt);
             if (vehicle.y >= groundY) {
               mode = 'walkup';
               phaseTimer = 0;
               hero.x = vehicle.x + 34;
-              shake = 6;
+              shake = 9;
+              spawnArrivalBurst('ship', vehicle.x, groundY, '#e2e8f0');
               banner.textContent = 'TOUCHDOWN: ADVANCING';
             }
           }
@@ -1287,18 +1566,26 @@
           if (boss.x < targetX - 12) boss.x += 65 * dt;
           boss.x = Math.max(90, Math.min(width - 42, boss.x));
 
-          boss.cooldown -= dt;
-          if (boss.cooldown <= 0) {
-            boss.cooldown = 1.65;
-            projectiles.push({
-              from: 'boss',
-              x: boss.x - 24,
-              y: boss.y - 38,
-              vx: -290,
-              r: 8,
-              dmg: 14,
-              color: b.color
-            });
+          if (boss.telegraph > 0) {
+            boss.telegraph = Math.max(0, boss.telegraph - dt);
+            if (boss.telegraph === 0) {
+              projectiles.push({
+                from: 'boss',
+                x: boss.x - 24,
+                y: boss.y - 38,
+                vx: -290,
+                r: 8,
+                dmg: 14,
+                color: b.color
+              });
+            }
+          } else {
+            boss.cooldown -= dt;
+            if (boss.cooldown <= 0) {
+              boss.cooldown = 1.65;
+              boss.telegraph = 0.45;
+              beep(180, 0.08, 'square', 0.04);
+            }
           }
 
           for (let i = projectiles.length - 1; i >= 0; i--) {
@@ -1351,12 +1638,15 @@
 
         drawBackdrop(h);
         drawVehicle(h);
+        drawArrivalEffects(h);
         if (mode !== 'arrival') {
           drawFighter(hero.x, hero.y, h, true, mode === 'walkup' || keys.left || keys.right);
         }
         if (!boss.shattered) {
           drawFighter(boss.x, boss.y, b, false, false);
         }
+
+        drawVfxQueue();
 
         // Shatter shards
         shards.forEach(s => {
