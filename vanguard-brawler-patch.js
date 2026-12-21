@@ -1,12 +1,12 @@
 /**
  * vanguard-brawler-patch.js
  * Complete Side-Brawler Patch for Rhodes Family Legacy (Unified Combat Portal)
- * Version: 2026-12-20.unified-combat-v4.5-signatures
+ * Version: 2026-12-20.unified-combat-v4.6-luetta-clash
  */
 (function () {
   'use strict';
 
-  const PATCH_VERSION = '2026-12-20.unified-combat-v4.5-signatures';
+  const PATCH_VERSION = '2026-12-20.unified-combat-v4.6-luetta-clash';
   const MAX_VFX = 32;
   const MAX_ORBS = 12;
   const MAX_POPUPS = 16;
@@ -182,6 +182,12 @@
   const PATCH_FX = {
     marcusCharge: 0,
     marcusDomeTimer: 0,
+    luettaUsed: false,
+    luettaAscentTimer: 0,
+    voidWeakenedTimer: 0,
+    voidSurgeSuppressTimer: 0,
+    voidSurgeMult: 1,
+    clashOutcomeFx: null,
     vfx: [],
     fissures: [],
     enemyOrdnance: [],
@@ -234,7 +240,6 @@
     return { heroX, heroY, groundY };
   }
 
-  // --- Stage Backdrop Resolution & Chapter Sync ---
   function resolveChapterIndex() {
     const gs = window.gameState;
     if (gs) {
@@ -386,9 +391,7 @@
       gs.enemy.id = nextBoss.id;
       gs.enemy.name = nextBoss.name;
       gs.enemy.color = nextBoss.color;
-      if (typeof gs.enemy.maxHp === 'number') {
-        gs.enemy.hp = gs.enemy.maxHp;
-      }
+      if (typeof gs.enemy.maxHp === 'number') gs.enemy.hp = gs.enemy.maxHp;
     }
   }
 
@@ -425,13 +428,10 @@
       rotateStoryBoss(safeIdx);
       loadStageImage(safeIdx);
       syncArenaContainerStyles(false, safeIdx);
-      if (typeof prevAdvance === 'function') {
-        return prevAdvance.apply(this, arguments);
-      }
+      if (typeof prevAdvance === 'function') return prevAdvance.apply(this, arguments);
     };
   }
 
-  // --- VFX, Fissures, Ordnance & Shared Wallet ---
   function addVfx(effect) {
     if (PATCH_FX.vfx.length >= MAX_VFX) PATCH_FX.vfx.shift();
     PATCH_FX.vfx.push(Object.assign({ age: 0, life: 0.7 }, effect));
@@ -439,13 +439,7 @@
 
   function addFissure(x, groundY, dir) {
     if (PATCH_FX.fissures.length >= 6) PATCH_FX.fissures.shift();
-    PATCH_FX.fissures.push({
-      x,
-      groundY,
-      dir: dir || 1,
-      age: 0,
-      life: 2.2
-    });
+    PATCH_FX.fissures.push({ x, groundY, dir: dir || 1, age: 0, life: 2.2 });
   }
 
   function spawnVillainOrdnance(bossKey, canvas, groundY) {
@@ -458,7 +452,7 @@
         ? 'clock_shard'
         : bossKey.includes('apex') || bossKey.includes('volt')
           ? 'arc_lance'
-          : bossKey.includes('void') || bossKey.includes('vespera') || bossKey.includes('nanami')
+          : bossKey.includes('void') || bossKey.includes('vespera') || bossKey.includes('nanami') || bossKey.includes('nnamdi')
             ? 'void_ribbon'
             : 'ember_core';
 
@@ -477,15 +471,7 @@
 
   function addPopup(x, y, text, color) {
     if (PATCH_FX.popups.length >= MAX_POPUPS) PATCH_FX.popups.shift();
-    PATCH_FX.popups.push({
-      x,
-      y,
-      vy: -26,
-      text,
-      color: color || '#fde047',
-      age: 0,
-      life: 1.1
-    });
+    PATCH_FX.popups.push({ x, y, vy: -26, text, color: color || '#fde047', age: 0, life: 1.1 });
   }
 
   function creditSharedWallet(pts, heal) {
@@ -622,7 +608,6 @@
     }
   }
 
-  // --- Zokito Fiery Wings & Curved Obsidian Feather Daggers ---
   function startZokitoGlideArc(canvas, heroX, heroY, groundY) {
     const w = canvas ? canvas.width : 400;
     PATCH_FX.zokitoGlide = {
@@ -662,14 +647,7 @@
       if (g.daggerTimer <= 0) {
         g.daggerTimer = 0.14;
         [-0.22, 0, 0.22].forEach((spread) => {
-          addVfx({
-            type: 'zokito_dagger',
-            x: x + 16,
-            y: y + 6,
-            vx: 320,
-            vy: spread * 130 + 38,
-            life: 0.52
-          });
+          addVfx({ type: 'zokito_dagger', x: x + 16, y: y + 6, vx: 320, vy: spread * 130 + 38, life: 0.52 });
         });
       }
     } else {
@@ -681,22 +659,12 @@
 
     const gs = window.gameState;
     if (gs && typeof gs === 'object') {
-      gs.heroX = x;
-      gs.heroY = y;
-      gs.heroPose = pose;
-      gs.heroVx = 0;
-      gs.heroVy = 0;
+      gs.heroX = x; gs.heroY = y; gs.heroPose = pose; gs.heroVx = 0; gs.heroVy = 0;
     }
-    if (typeof window.RFLSetHeroPose === 'function') {
-      window.RFLSetHeroPose(x, y, pose);
-    }
+    if (typeof window.RFLSetHeroPose === 'function') window.RFLSetHeroPose(x, y, pose);
 
     if (t >= 1) {
-      if (gs && typeof gs === 'object') {
-        gs.heroX = g.startX;
-        gs.heroY = g.groundY;
-        gs.heroPose = 'idle';
-      }
+      if (gs && typeof gs === 'object') { gs.heroX = g.startX; gs.heroY = g.groundY; gs.heroPose = 'idle'; }
       PATCH_FX.zokitoGlide = null;
     }
   }
@@ -715,12 +683,8 @@
       ctx.rotate(angle);
 
       const grad = ctx.createLinearGradient(0, 0, -64, -28);
-      grad.addColorStop(0, '#fef08a');
-      grad.addColorStop(0.5, '#fb923c');
-      grad.addColorStop(1, '#b91c1c');
-      ctx.fillStyle = grad;
-      ctx.strokeStyle = '#fde047';
-      ctx.lineWidth = 1.5;
+      grad.addColorStop(0, '#fef08a'); grad.addColorStop(0.5, '#fb923c'); grad.addColorStop(1, '#b91c1c');
+      ctx.fillStyle = grad; ctx.strokeStyle = '#fde047'; ctx.lineWidth = 1.5;
 
       for (let i = 0; i < 5; i++) {
         ctx.save();
@@ -730,65 +694,35 @@
         ctx.quadraticCurveTo(-28, -15, -62, -4);
         ctx.quadraticCurveTo(-30, 7, 0, 4);
         ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
+        ctx.fill(); ctx.stroke();
         ctx.restore();
       }
       ctx.restore();
     };
 
-    drawWing(-1);
-    drawWing(1);
+    drawWing(-1); drawWing(1);
     ctx.restore();
   }
 
-  // --- Kofi Osei Akan / Asante Forge Hammer ---
   function drawKofiAkanHammer(ctx, x, y, angle) {
     ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(angle);
-
-    // Shaft with carved gold bands
-    ctx.fillStyle = '#451a03';
-    ctx.fillRect(-4, -46, 8, 54);
-    ctx.fillStyle = '#facc15';
-    ctx.fillRect(-5, -18, 10, 4);
-    ctx.fillRect(-5, -4, 10, 4);
-
-    // Twin-headed ceremonial/forge sledge with Adinkra collar
+    ctx.translate(x, y); ctx.rotate(angle);
+    ctx.fillStyle = '#451a03'; ctx.fillRect(-4, -46, 8, 54);
+    ctx.fillStyle = '#facc15'; ctx.fillRect(-5, -18, 10, 4); ctx.fillRect(-5, -4, 10, 4);
     const headGrad = ctx.createLinearGradient(-32, -66, 32, -38);
-    headGrad.addColorStop(0, '#1e293b');
-    headGrad.addColorStop(0.5, '#f59e0b');
-    headGrad.addColorStop(1, '#1e293b');
-    ctx.fillStyle = headGrad;
-    ctx.strokeStyle = '#fef08a';
-    ctx.lineWidth = 2;
-    ctx.shadowColor = '#fbbf24';
-    ctx.shadowBlur = 12;
-
+    headGrad.addColorStop(0, '#1e293b'); headGrad.addColorStop(0.5, '#f59e0b'); headGrad.addColorStop(1, '#1e293b');
+    ctx.fillStyle = headGrad; ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 2;
+    ctx.shadowColor = '#fbbf24'; ctx.shadowBlur = 12;
     ctx.beginPath();
-    ctx.moveTo(-30, -54);
-    ctx.quadraticCurveTo(-16, -68, 0, -60);
-    ctx.quadraticCurveTo(16, -68, 30, -54);
-    ctx.quadraticCurveTo(16, -40, 0, -48);
-    ctx.quadraticCurveTo(-16, -40, -30, -54);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-
-    // Adinkra diamond emblem at center
+    ctx.moveTo(-30, -54); ctx.quadraticCurveTo(-16, -68, 0, -60); ctx.quadraticCurveTo(16, -68, 30, -54);
+    ctx.quadraticCurveTo(16, -40, 0, -48); ctx.quadraticCurveTo(-16, -40, -30, -54);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
     ctx.fillStyle = '#fef08a';
-    ctx.beginPath();
-    ctx.moveTo(0, -60);
-    ctx.lineTo(7, -54);
-    ctx.lineTo(0, -48);
-    ctx.lineTo(-7, -54);
-    ctx.closePath();
+    ctx.beginPath(); ctx.moveTo(0, -60); ctx.lineTo(7, -54); ctx.lineTo(0, -48); ctx.lineTo(-7, -54); ctx.closePath();
     ctx.fill();
     ctx.restore();
   }
 
-  // --- DBZ-Style Beam Struggle / Signature Clash ---
   function triggerBeamClash(canvas, heroColor, bossColor) {
     const w = canvas ? canvas.width : 400;
     const groundY = getGroundY(canvas);
@@ -817,6 +751,60 @@
     }
   }
 
+  // Mother Luetta Golden Ascent + Corrupted-DNA Void Surge Suppression
+  function applyLuettaVoidCorruption(durationSec = 5.0) {
+    const gs = window.gameState;
+    const enemy = gs && gs.enemy;
+    const key = String((enemy && (enemy.id || enemy.name)) || '').toLowerCase();
+    const isVoid = /void|nanami|nnamdi|vespera/.test(key);
+    if (!isVoid) return false;
+
+    PATCH_FX.voidWeakenedTimer = Math.max(PATCH_FX.voidWeakenedTimer, durationSec);
+    PATCH_FX.voidSurgeSuppressTimer = Math.max(PATCH_FX.voidSurgeSuppressTimer, durationSec);
+    PATCH_FX.voidSurgeMult = 0.35;
+
+    if (enemy && typeof enemy === 'object') {
+      if (typeof enemy.trinityCharge === 'number') enemy.trinityCharge = Math.max(0, enemy.trinityCharge - 35);
+      if (typeof enemy.surge === 'number') enemy.surge = Math.max(0, enemy.surge - 35);
+      enemy.surgeSuppressed = true;
+    }
+
+    if (PATCH_FX.clash && PATCH_FX.clash.active) {
+      PATCH_FX.clash.power = Math.max(1.35, PATCH_FX.clash.power + 0.65);
+      PATCH_FX.clash.clashX = Math.min((getCombatCanvas()?.width || 400) - 56, PATCH_FX.clash.clashX + 82);
+    }
+
+    const canvas = getCombatCanvas();
+    const groundY = getGroundY(canvas);
+    addPopup((canvas?.width || 400) * 0.72, groundY - 86, 'DNA CORRUPTED • SURGE WEAKENED!', '#e879f9');
+    return true;
+  }
+
+  window.RFLTriggerLuettaAscent = function () {
+    if (PATCH_FX.luettaUsed) return false;
+    PATCH_FX.luettaUsed = true;
+    PATCH_FX.luettaAscentTimer = 2.6;
+
+    const canvas = getCombatCanvas();
+    const { heroX, groundY } = getHeroAnchor(canvas);
+    const gs = window.gameState;
+
+    if (gs && typeof gs === 'object' && typeof gs.heroHp === 'number') {
+      gs.heroHp = Math.min(gs.heroMaxHp || 100, gs.heroHp + 45);
+    }
+
+    applyLuettaVoidCorruption(5.0);
+
+    if (PATCH_FX.clash && PATCH_FX.clash.active) {
+      PATCH_FX.clash.power += 0.55;
+      PATCH_FX.clash.timer = Math.max(PATCH_FX.clash.timer, PATCH_FX.clash.maxTimer * 0.85);
+      PATCH_FX.clash.clashX = Math.min((canvas ? canvas.width : 400) - 64, PATCH_FX.clash.clashX + 68);
+    }
+
+    addPopup(heroX + 18, groundY - 88, 'LUETTA ASCENT!', '#fde047');
+    return true;
+  };
+
   function triggerHeroMoveVfx(heroId, canvas, moveType) {
     if (!canvas) return;
     const w = canvas.width;
@@ -832,13 +820,7 @@
       const baseX = Math.min(w - 60, Math.max(heroX + 105, w * 0.65));
       addVfx({ type: 'amina_spear_raise', x: heroX + 8, y: heroY - 38, life: 0.45 });
       [-46, 0, 46].forEach((offset, idx) => {
-        addVfx({
-          type: 'sky_lightning',
-          x: Math.max(60, Math.min(w - 28, baseX + offset)),
-          y: 0,
-          groundY,
-          life: 0.72 + idx * 0.08
-        });
+        addVfx({ type: 'sky_lightning', x: Math.max(60, Math.min(w - 28, baseX + offset)), y: 0, groundY, life: 0.72 + idx * 0.08 });
       });
       addVfx({ type: 'boomerang_spear', x: heroX + 20, y: heroY - 28, maxX: w * 0.88, life: 1.1 });
     } else if (heroId === 'kofi') {
@@ -848,35 +830,18 @@
     } else if (heroId === 'wakan') {
       addVfx({ type: 'tidal_wave', x: heroX + 16, y: groundY, life: 1.45 });
       addVfx({ type: 'hydro_net', x: w * 0.68, y: groundY - 38, life: 1.35 });
-      PATCH_FX.droids.forEach((d) => {
-        d.frozen = 1.35;
-      });
+      PATCH_FX.droids.forEach((d) => { d.frozen = 1.35; });
     } else if (heroId === 'marcus') {
       const stacks = Math.min(DOME_MAX_STACKS, Math.round(PATCH_FX.marcusCharge * DOME_MAX_STACKS));
       const mult = 1 + stacks * 0.55;
-      addVfx({
-        type: 'marcus_bolt',
-        x: heroX + 24,
-        y: heroY - 30,
-        endX: w - 36,
-        thick: 4 + mult * 4.2,
-        stacks,
-        life: 0.65
-      });
-      if (stacks > 0) {
-        addPopup(heroX + 36, groundY - 72, `DOME SURGE ${mult.toFixed(1)}x!`, '#38bdf8');
-      }
-      if (moveType === 'special' || PATCH_FX.marcusCharge > 0) {
-        PATCH_FX.marcusCharge = 0;
-        PATCH_FX.marcusDomeTimer = 0;
-      }
+      addVfx({ type: 'marcus_bolt', x: heroX + 24, y: heroY - 30, endX: w - 36, thick: 4 + mult * 4.2, stacks, life: 0.65 });
+      if (stacks > 0) addPopup(heroX + 36, groundY - 72, `DOME SURGE ${mult.toFixed(1)}x!`, '#38bdf8');
+      if (moveType === 'special' || PATCH_FX.marcusCharge > 0) { PATCH_FX.marcusCharge = 0; PATCH_FX.marcusDomeTimer = 0; }
     } else if (heroId === 'sundiata' || moveType === 'trinity') {
       addVfx({ type: 'trinity_solar_lion', x: heroX + 30, y: heroY - 34, w, life: 1.75 });
     }
 
-    if (isSig) {
-      maybeStartBeamClash(canvas, HERO_AURA_COLORS[heroId] || '#38bdf8', '#a855f7');
-    }
+    if (isSig) maybeStartBeamClash(canvas, HERO_AURA_COLORS[heroId] || '#38bdf8', '#a855f7');
   }
 
   function triggerVillainMoveVfx(bossId, canvas, phaseTag) {
@@ -902,12 +867,7 @@
         for (let i = 0; i < 16; i++) {
           const ang = (i / 16) * Math.PI * 2;
           const spd = 85 + Math.random() * 130;
-          pieces.push({
-            vx: Math.cos(ang) * spd,
-            vy: Math.sin(ang) * spd * 0.7 - 70,
-            r: 5 + (i % 3) * 3.5,
-            rot: Math.random() * Math.PI * 2
-          });
+          pieces.push({ vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd * 0.7 - 70, r: 5 + (i % 3) * 3.5, rot: Math.random() * Math.PI * 2 });
         }
         addVfx({ type: 'clock_shatter', x: targetX, y: groundY - 34, groundY, life: 1.9, pieces });
         spawnMarrowOrb(targetX, groundY, 'gold');
@@ -934,11 +894,7 @@
       if (el.id === 'rfl-bridge-modal' || el.closest('#rfl-bridge-modal')) return false;
       const txt = (el.textContent || '').toLowerCase();
       const visible = el.offsetParent !== null || getComputedStyle(el).display !== 'none';
-      return (
-        visible &&
-        (txt.includes('payhip') || txt.includes('resonance restored') || txt.includes('victory')) &&
-        txt.length < 700
-      );
+      return visible && (txt.includes('payhip') || txt.includes('resonance restored') || txt.includes('victory')) && txt.length < 700;
     });
     candidates.forEach((el) => {
       if (!PATCH_FX.hiddenBannerEls.some((item) => item.el === el)) {
@@ -949,9 +905,7 @@
   }
 
   function releaseHeldVictoryBanner() {
-    PATCH_FX.hiddenBannerEls.forEach(({ el, prevVisibility }) => {
-      el.style.visibility = prevVisibility || '';
-    });
+    PATCH_FX.hiddenBannerEls.forEach(({ el, prevVisibility }) => { el.style.visibility = prevVisibility || ''; });
     PATCH_FX.hiddenBannerEls = [];
   }
 
@@ -962,10 +916,7 @@
 
     function wrappedExecuteStrike(...args) {
       const gs = window.gameState;
-      if (gs && typeof gs === 'object') {
-        gs.powersLocked = false;
-        gs.surgeLocked = false;
-      }
+      if (gs && typeof gs === 'object') { gs.powersLocked = false; gs.surgeLocked = false; }
       if (args[0] && typeof args[0] === 'string') {
         const mapped = resolveHeroId(args[0]);
         if (mapped) args[0] = mapped;
@@ -983,18 +934,11 @@
       PATCH_FX.droids.forEach((d) => {
         if (d.hp > 0) {
           const dmg = activeHero === 'marcus' ? 18 * (1 + PATCH_FX.marcusCharge * 0.95) : 18;
-          d.hp -= dmg;
-          d.flash = 0.24;
-          if (d.hp <= 0) {
-            killedAny = true;
-            spawnMarrowOrb(d.x, groundY);
-            addPopup(d.x, groundY - 48, 'ORB DROP!', '#38bdf8');
-          }
+          d.hp -= dmg; d.flash = 0.24;
+          if (d.hp <= 0) { killedAny = true; spawnMarrowOrb(d.x, groundY); addPopup(d.x, groundY - 48, 'ORB DROP!', '#38bdf8'); }
         }
       });
-      if (!killedAny && Math.random() < 0.45 && canvas) {
-        spawnMarrowOrb(canvas.width * 0.62, groundY);
-      }
+      if (!killedAny && Math.random() < 0.45 && canvas) spawnMarrowOrb(canvas.width * 0.62, groundY);
       PATCH_FX.droids = PATCH_FX.droids.filter((d) => d.hp > 0 || d.flash > 0);
 
       if (gs && gs.enemy && gs.enemy.maxHp) {
@@ -1003,22 +947,17 @@
         const trig = PATCH_FX.bossPhaseTriggered[eId] || (PATCH_FX.bossPhaseTriggered[eId] = {});
 
         if (beforeHp !== null && ratio <= 0.7 && !trig.p70 && gs.enemy.hp > 0) {
-          trig.p70 = true;
-          gs.enemy.hp = Math.max(gs.enemy.hp, gs.enemy.maxHp * 0.68);
+          trig.p70 = true; gs.enemy.hp = Math.max(gs.enemy.hp, gs.enemy.maxHp * 0.68);
           triggerVillainMoveVfx(eId, canvas, 'p70');
         } else if (beforeHp !== null && ratio <= 0.35 && !trig.p35 && gs.enemy.hp > 0) {
-          trig.p35 = true;
-          gs.enemy.hp = Math.max(gs.enemy.hp, gs.enemy.maxHp * 0.33);
+          trig.p35 = true; gs.enemy.hp = Math.max(gs.enemy.hp, gs.enemy.maxHp * 0.33);
           triggerVillainMoveVfx(eId, canvas, 'p35');
         } else if (gs.enemy.hp <= 0 && !trig.defeat) {
           trig.defeat = true;
           const k = eId.toLowerCase();
           if (!PATCH_FX.defeatedBossIds.includes(k)) PATCH_FX.defeatedBossIds.push(k);
           spawnMarrowOrb(canvas ? canvas.width * 0.72 : 300, groundY, 'gold');
-          if (k.includes('chrono')) {
-            triggerVillainMoveVfx(eId, canvas, 'defeat');
-            holdVictoryBannerForShatter(1.9, eId);
-          }
+          if (k.includes('chrono')) { triggerVillainMoveVfx(eId, canvas, 'defeat'); holdVictoryBannerForShatter(1.9, eId); }
           advanceStoryChapterIfReady();
         }
       }
@@ -1073,8 +1012,14 @@
       const dt = Math.min(0.05, (now - lastTime) / 1000);
       lastTime = now;
       PATCH_FX.breathPhase += dt * 2.6;
-      if (PATCH_FX.chapterAdvanceCooldown > 0) {
-        PATCH_FX.chapterAdvanceCooldown = Math.max(0, PATCH_FX.chapterAdvanceCooldown - dt);
+      if (PATCH_FX.chapterAdvanceCooldown > 0) PATCH_FX.chapterAdvanceCooldown = Math.max(0, PATCH_FX.chapterAdvanceCooldown - dt);
+      if (PATCH_FX.voidWeakenedTimer > 0) PATCH_FX.voidWeakenedTimer = Math.max(0, PATCH_FX.voidWeakenedTimer - dt);
+      if (PATCH_FX.voidSurgeSuppressTimer > 0) {
+        PATCH_FX.voidSurgeSuppressTimer = Math.max(0, PATCH_FX.voidSurgeSuppressTimer - dt);
+        if (PATCH_FX.voidSurgeSuppressTimer === 0) {
+          PATCH_FX.voidSurgeMult = 1;
+          if (window.gameState && window.gameState.enemy) window.gameState.enemy.surgeSuppressed = false;
+        }
       }
 
       flushWalletIfNeeded(dt);
@@ -1097,11 +1042,7 @@
           if (gs && (gs.isGuarding || gs.heroShieldActive)) {
             if (PATCH_FX.marcusDomeTimer <= 0) PATCH_FX.marcusDomeTimer = DOME_MAX_DURATION;
             PATCH_FX.marcusDomeTimer -= dt;
-            if (PATCH_FX.marcusDomeTimer <= 0) {
-              gs.isGuarding = false;
-              gs.heroShieldActive = false;
-              PATCH_FX.marcusDomeTimer = 0;
-            }
+            if (PATCH_FX.marcusDomeTimer <= 0) { gs.isGuarding = false; gs.heroShieldActive = false; PATCH_FX.marcusDomeTimer = 0; }
           } else {
             PATCH_FX.marcusDomeTimer = 0;
           }
@@ -1114,23 +1055,34 @@
 
           drawStageBackdrop(ctx, w, h, groundY);
 
+          // Mother Luetta Golden Ascent Pillar
+          if (PATCH_FX.luettaAscentTimer > 0) {
+            PATCH_FX.luettaAscentTimer = Math.max(0, PATCH_FX.luettaAscentTimer - dt);
+            const alpha = Math.min(1, PATCH_FX.luettaAscentTimer * 1.3) * 0.65;
+            ctx.save();
+            ctx.globalAlpha = alpha;
+            const g = ctx.createLinearGradient(heroX - 36, 0, heroX + 36, 0);
+            g.addColorStop(0, 'rgba(250, 204, 21, 0)');
+            g.addColorStop(0.5, 'rgba(254, 240, 138, 0.85)');
+            g.addColorStop(1, 'rgba(250, 204, 21, 0)');
+            ctx.fillStyle = g;
+            ctx.fillRect(heroX - 40, 0, 80, groundY + 8);
+            ctx.restore();
+          }
+
+          // Suppress enemy surge meter when DNA corruption is active
+          if (PATCH_FX.voidSurgeSuppressTimer > 0 && gs && gs.enemy) {
+            if (typeof gs.enemy.trinityCharge === 'number') gs.enemy.trinityCharge = Math.max(0, gs.enemy.trinityCharge - 18 * dt);
+            if (typeof gs.enemy.surge === 'number') gs.enemy.surge = Math.max(0, gs.enemy.surge - 18 * dt);
+          }
+
           // Kofi Osei Larimar Floor Fissures
           PATCH_FX.fissures.forEach((f) => {
             f.age += dt;
             const alpha = Math.max(0, 1 - f.age / f.life);
-            ctx.save();
-            ctx.globalAlpha = alpha;
-            ctx.strokeStyle = '#facc15';
-            ctx.lineWidth = 3;
-            ctx.beginPath();
-            ctx.moveTo(f.x - 10, f.groundY + 2);
-            ctx.lineTo(f.x + 28, f.groundY + 7);
-            ctx.lineTo(f.x + 68, f.groundY + 3);
-            ctx.stroke();
-            ctx.strokeStyle = '#22d3ee';
-            ctx.lineWidth = 1.4;
-            ctx.stroke();
-            ctx.restore();
+            ctx.save(); ctx.globalAlpha = alpha; ctx.strokeStyle = '#facc15'; ctx.lineWidth = 3;
+            ctx.beginPath(); ctx.moveTo(f.x - 10, f.groundY + 2); ctx.lineTo(f.x + 28, f.groundY + 7); ctx.lineTo(f.x + 68, f.groundY + 3); ctx.stroke();
+            ctx.strokeStyle = '#22d3ee'; ctx.lineWidth = 1.4; ctx.stroke(); ctx.restore();
           });
           PATCH_FX.fissures = PATCH_FX.fissures.filter((f) => f.age < f.life);
 
@@ -1143,7 +1095,7 @@
           // Boss Signature AI & Chrono-Lock Cadence
           if (gs && gs.enemy && !gs.paused && gs.enemy.hp > 0) {
             const eKey = String(gs.enemy.id || gs.enemy.name || '').toLowerCase();
-            PATCH_FX.bossSigCd -= dt;
+            PATCH_FX.bossSigCd -= dt * (PATCH_FX.voidSurgeSuppressTimer > 0 ? PATCH_FX.voidSurgeMult : 1);
             if (PATCH_FX.bossSigCd <= 0) {
               PATCH_FX.bossSigCd = 4.2;
               triggerVillainMoveVfx(eKey, canvas, 'sig');
@@ -1151,17 +1103,11 @@
 
             if (eKey.includes('chrono')) {
               PATCH_FX.chronoAiTimer -= dt;
-              if (PATCH_FX.chronoAiTimer <= 0.32 && PATCH_FX.chronoAiTimer > 0) {
-                PATCH_FX.chronoTelegraph = 0.32;
-              }
+              if (PATCH_FX.chronoAiTimer <= 0.32 && PATCH_FX.chronoAiTimer > 0) PATCH_FX.chronoTelegraph = 0.32;
               if (PATCH_FX.chronoAiTimer <= 0) {
-                PATCH_FX.chronoSide *= -1;
-                PATCH_FX.chronoAiTimer = 1.65;
+                PATCH_FX.chronoSide *= -1; PATCH_FX.chronoAiTimer = 1.65;
                 triggerVillainMoveVfx(eKey, canvas, PATCH_FX.chronoSide < 0 ? 'behind' : 'front');
-                if (typeof gs.enemy.x === 'number') {
-                  gs.enemy.x =
-                    PATCH_FX.chronoSide < 0 ? Math.max(36, heroX - 64) : Math.min(w - 48, heroX + 94);
-                }
+                if (typeof gs.enemy.x === 'number') gs.enemy.x = PATCH_FX.chronoSide < 0 ? Math.max(36, heroX - 64) : Math.min(w - 48, heroX + 94);
                 if (typeof gs.heroHp === 'number') {
                   if (gs.isGuarding) window.RFLRecordShieldHit(activeHero);
                   else gs.heroHp = Math.max(0, gs.heroHp - 5);
@@ -1172,50 +1118,24 @@
 
           // Signature Villain Ordnance
           PATCH_FX.enemyOrdnance.forEach((ord) => {
-            ord.age += dt;
-            ord.x += ord.vx * dt;
-            ord.rot += dt * 11;
-            ctx.save();
-            ctx.translate(ord.x, ord.y);
+            ord.age += dt; ord.x += ord.vx * dt; ord.rot += dt * 11;
+            ctx.save(); ctx.translate(ord.x, ord.y);
             if (ord.kind === 'drill_slug') {
-              ctx.rotate(ord.rot);
-              ctx.fillStyle = '#f97316';
-              ctx.beginPath();
-              ctx.moveTo(-14, -7);
-              ctx.lineTo(14, 0);
-              ctx.lineTo(-14, 7);
-              ctx.closePath();
-              ctx.fill();
+              ctx.rotate(ord.rot); ctx.fillStyle = '#f97316';
+              ctx.beginPath(); ctx.moveTo(-14, -7); ctx.lineTo(14, 0); ctx.lineTo(-14, 7); ctx.closePath(); ctx.fill();
             } else if (ord.kind === 'clock_shard') {
-              ctx.rotate(ord.rot);
-              ctx.strokeStyle = '#facc15';
-              ctx.lineWidth = 2.5;
-              ctx.beginPath();
-              ctx.moveTo(-10, 0);
-              ctx.lineTo(10, 0);
-              ctx.moveTo(0, -10);
-              ctx.lineTo(0, 10);
-              ctx.stroke();
+              ctx.rotate(ord.rot); ctx.strokeStyle = '#facc15'; ctx.lineWidth = 2.5;
+              ctx.beginPath(); ctx.moveTo(-10, 0); ctx.lineTo(10, 0); ctx.moveTo(0, -10); ctx.lineTo(0, 10); ctx.stroke();
             } else if (ord.kind === 'void_ribbon') {
-              ctx.strokeStyle = '#c084fc';
-              ctx.lineWidth = 3.5;
-              ctx.beginPath();
-              ctx.moveTo(-14, Math.sin(ord.rot) * 6);
-              ctx.quadraticCurveTo(0, -Math.sin(ord.rot) * 10, 14, Math.sin(ord.rot) * 6);
-              ctx.stroke();
+              ctx.strokeStyle = '#c084fc'; ctx.lineWidth = 3.5;
+              ctx.beginPath(); ctx.moveTo(-14, Math.sin(ord.rot) * 6); ctx.quadraticCurveTo(0, -Math.sin(ord.rot) * 10, 14, Math.sin(ord.rot) * 6); ctx.stroke();
             } else {
-              ctx.fillStyle = '#38bdf8';
-              ctx.beginPath();
-              ctx.arc(0, 0, 7, 0, Math.PI * 2);
-              ctx.fill();
+              ctx.fillStyle = '#38bdf8'; ctx.beginPath(); ctx.arc(0, 0, 7, 0, Math.PI * 2); ctx.fill();
             }
             ctx.restore();
-
             if (Math.abs(ord.x - (heroX + 12)) < 26) {
               ord.age = ord.life;
-              if (gs && (gs.isGuarding || gs.heroShieldActive)) {
-                window.RFLRecordShieldHit(activeHero);
-              }
+              if (gs && (gs.isGuarding || gs.heroShieldActive)) window.RFLRecordShieldHit(activeHero);
             }
           });
           PATCH_FX.enemyOrdnance = PATCH_FX.enemyOrdnance.filter((o) => o.age < o.life && o.x > -30);
@@ -1223,28 +1143,21 @@
           // Articulated Droids
           ensureStoryDroids(canvas);
           PATCH_FX.droids.forEach((d, idx) => {
-            if (d.hp <= 0) {
-              d.flash -= dt;
-              return;
-            }
-            if (d.frozen > 0) {
-              d.frozen -= dt;
-            } else if (!gs || !gs.paused) {
+            if (d.hp <= 0) { d.flash -= dt; return; }
+            if (d.frozen > 0) d.frozen -= dt;
+            else if (!gs || !gs.paused) {
               const targetX = Math.min(w - 46, heroX + 64 + idx * 48);
               if (d.x > targetX) d.x += d.vx;
               else if (d.x < targetX - 18) d.x += 0.4;
               PATCH_FX.droids.forEach((other, oIdx) => {
-                if (oIdx !== idx && other.hp > 0 && Math.abs(other.x - d.x) < 36) {
-                  d.x += d.x < other.x ? -1.1 : 1.1;
-                }
+                if (oIdx !== idx && other.hp > 0 && Math.abs(other.x - d.x) < 36) d.x += d.x < other.x ? -1.1 : 1.1;
               });
               d.x = Math.max(heroX + 44, Math.min(w - 38, d.x));
 
               d.attackCd -= dt;
               if (d.attackCd <= 0.3 && d.attackCd > 0) d.telegraph = d.attackCd;
               if (d.attackCd <= 0) {
-                d.attackCd = 1.9 + idx * 0.45;
-                d.telegraph = 0;
+                d.attackCd = 1.9 + idx * 0.45; d.telegraph = 0;
                 addVfx({ type: 'droid_shot', x: d.x - 10, y: groundY - 26, endX: heroX + 10, life: 0.28 });
                 if (gs && typeof gs.heroHp === 'number') {
                   if (gs.isGuarding) window.RFLRecordShieldHit(activeHero);
@@ -1257,25 +1170,15 @@
 
             const breath = 1 + Math.sin(PATCH_FX.breathPhase + d.seed) * 0.035;
             const stride = d.frozen > 0 ? 0 : Math.sin(now * 0.009 + d.seed) * 5;
-            ctx.save();
-            ctx.translate(d.x, groundY);
-            ctx.fillStyle = 'rgba(0,0,0,0.45)';
-            ctx.beginPath();
-            ctx.ellipse(0, 2, 18, 5, 0, 0, Math.PI * 2);
-            ctx.fill();
+            ctx.save(); ctx.translate(d.x, groundY);
+            ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.beginPath(); ctx.ellipse(0, 2, 18, 5, 0, 0, Math.PI * 2); ctx.fill();
             ctx.scale(1 / breath, breath);
-            ctx.fillStyle = '#1e293b';
-            ctx.fillRect(-10, -12, 7, 12 + stride * 0.25);
-            ctx.fillRect(3, -12, 7, 12 - stride * 0.25);
+            ctx.fillStyle = '#1e293b'; ctx.fillRect(-10, -12, 7, 12 + stride * 0.25); ctx.fillRect(3, -12, 7, 12 - stride * 0.25);
             ctx.fillStyle = d.flash > 0 ? '#ffffff' : d.frozen > 0 ? '#38bdf8' : '#334155';
             ctx.strokeStyle = d.telegraph > 0 ? '#f97316' : '#94a3b8';
             ctx.lineWidth = d.telegraph > 0 ? 2.5 : 1.5;
-            ctx.beginPath();
-            ctx.roundRect(-16, -38, 32, 26, 4);
-            ctx.fill();
-            ctx.stroke();
-            ctx.fillStyle = '#0f172a';
-            ctx.fillRect(-10, -50, 20, 12);
+            ctx.beginPath(); ctx.roundRect(-16, -38, 32, 26, 4); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = '#0f172a'; ctx.fillRect(-10, -50, 20, 12);
             ctx.fillStyle = d.telegraph > 0 ? '#f97316' : d.frozen > 0 ? '#bae6fd' : '#ef4444';
             ctx.fillRect(-7, -46, 14, 4);
             ctx.restore();
@@ -1283,52 +1186,32 @@
 
           // Ground-Rolling Marrow Orbs
           PATCH_FX.orbs.forEach((orb) => {
-            orb.life -= dt;
-            if (orb.grace > 0) orb.grace -= dt;
-            orb.x += orb.vx;
-            orb.vx *= 0.94;
-            orb.y = groundY - orb.r + 1;
+            orb.life -= dt; if (orb.grace > 0) orb.grace -= dt;
+            orb.x += orb.vx; orb.vx *= 0.94; orb.y = groundY - orb.r + 1;
             const dx = heroX - orb.x;
             if (orb.grace <= 0 && Math.abs(dx) < 110) orb.x += Math.sign(dx) * Math.min(Math.abs(dx), 3.4);
             if (orb.grace <= 0 && Math.abs(dx) < 28) {
-              orb.life = 0;
-              addPopup(heroX, groundY - 64, orb.label, orb.color);
-              creditSharedWallet(orb.pts, orb.heal);
+              orb.life = 0; addPopup(heroX, groundY - 64, orb.label, orb.color); creditSharedWallet(orb.pts, orb.heal);
             }
-            ctx.save();
-            ctx.fillStyle = orb.color;
-            ctx.beginPath();
-            ctx.arc(orb.x, orb.y, orb.r, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.strokeStyle = '#ffffff';
-            ctx.lineWidth = 1.3;
-            ctx.stroke();
-            ctx.font = 'bold 9px monospace';
-            ctx.textAlign = 'center';
-            ctx.fillText(orb.label, orb.x, orb.y - orb.r - 6);
+            ctx.save(); ctx.fillStyle = orb.color; ctx.beginPath(); ctx.arc(orb.x, orb.y, orb.r, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.3; ctx.stroke();
+            ctx.font = 'bold 9px monospace'; ctx.textAlign = 'center'; ctx.fillText(orb.label, orb.x, orb.y - orb.r - 6);
             ctx.restore();
           });
           PATCH_FX.orbs = PATCH_FX.orbs.filter((o) => o.life > 0);
 
-          // Zokito Fiery Wings
           if (activeHero === 'xochitl') {
             const guarding = Boolean(gs && (gs.isGuarding || gs.heroShieldActive));
             const attacking = Boolean(PATCH_FX.zokitoGlide) || now - PATCH_FX.lastStrikeAt < 450;
-            const mode = guarding ? 'shield' : attacking ? 'attack' : 'ascend';
-            drawZokitoFeatherWings(ctx, heroX, heroY, mode, PATCH_FX.breathPhase);
+            drawZokitoFeatherWings(ctx, heroX, heroY, guarding ? 'shield' : attacking ? 'attack' : 'ascend', PATCH_FX.breathPhase);
           }
 
-          // Kofi Osei Akan Forge Hammer
           if (activeHero === 'kofi') {
             const sinceStrike = (now - PATCH_FX.lastStrikeAt) / 1000;
-            const swingAngle =
-              sinceStrike < 0.55
-                ? -1.45 + (sinceStrike / 0.55) * 2.45
-                : -0.45 + Math.sin(PATCH_FX.breathPhase) * 0.08;
+            const swingAngle = sinceStrike < 0.55 ? -1.45 + (sinceStrike / 0.55) * 2.45 : -0.45 + Math.sin(PATCH_FX.breathPhase) * 0.08;
             drawKofiAkanHammer(ctx, heroX + 26, heroY - 28, swingAngle);
           }
 
-          // Kinetic Dome Shield with Visible Charge Stacks & Orbiting Plasma Motes
           if (gs && (gs.isGuarding || gs.heroShieldActive)) {
             const sColor = getHeroShieldColor(activeHero);
             const stacks = activeHero === 'marcus' ? Math.round(PATCH_FX.marcusCharge * DOME_MAX_STACKS) : 0;
@@ -1337,19 +1220,11 @@
             ctx.strokeStyle = stacks >= 2 ? '#fde047' : sColor;
             ctx.fillStyle = sColor + (stacks > 0 ? '44' : '28');
             ctx.lineWidth = 2.8 + stacks * 1.5;
-            ctx.beginPath();
-            ctx.arc(heroX + 6, heroY - 24, radius, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.stroke();
-
+            ctx.beginPath(); ctx.arc(heroX + 6, heroY - 24, radius, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
             for (let m = 0; m < stacks * 2; m++) {
               const ang = now * 0.006 + (m / Math.max(1, stacks * 2)) * Math.PI * 2;
-              const mx = heroX + 6 + Math.cos(ang) * (radius + 4);
-              const my = heroY - 24 + Math.sin(ang) * (radius + 4);
               ctx.fillStyle = '#fef08a';
-              ctx.beginPath();
-              ctx.arc(mx, my, 3.2, 0, Math.PI * 2);
-              ctx.fill();
+              ctx.beginPath(); ctx.arc(heroX + 6 + Math.cos(ang) * (radius + 4), heroY - 24 + Math.sin(ang) * (radius + 4), 3.2, 0, Math.PI * 2); ctx.fill();
             }
             ctx.restore();
           }
@@ -1360,133 +1235,66 @@
             const t = Math.min(1, fx.age / fx.life);
 
             if (fx.type === 'zokito_dagger') {
-              const px = fx.x + (fx.vx || 280) * fx.age;
-              const py = fx.y + (fx.vy || 0) * fx.age;
-              ctx.save();
-              ctx.translate(px, py);
-              ctx.rotate(Math.atan2(fx.vy || 0, fx.vx || 280));
-              // Curved obsidian-glass feather blade with ember edge
-              ctx.fillStyle = '#0f172a';
-              ctx.strokeStyle = '#fb923c';
-              ctx.lineWidth = 1.6;
-              ctx.beginPath();
-              ctx.moveTo(15, 0);
-              ctx.quadraticCurveTo(-2, -6, -13, -2);
-              ctx.quadraticCurveTo(-6, 5, 15, 0);
-              ctx.closePath();
-              ctx.fill();
-              ctx.stroke();
-              ctx.restore();
+              const px = fx.x + (fx.vx || 280) * fx.age, py = fx.y + (fx.vy || 0) * fx.age;
+              ctx.save(); ctx.translate(px, py); ctx.rotate(Math.atan2(fx.vy || 0, fx.vx || 280));
+              ctx.fillStyle = '#0f172a'; ctx.strokeStyle = '#fb923c'; ctx.lineWidth = 1.6;
+              ctx.beginPath(); ctx.moveTo(15, 0); ctx.quadraticCurveTo(-2, -6, -13, -2); ctx.quadraticCurveTo(-6, 5, 15, 0); ctx.closePath();
+              ctx.fill(); ctx.stroke(); ctx.restore();
             } else if (fx.type === 'tidal_wave') {
-              const wx = fx.x + t * (w - 10);
-              const waveH = 76 * Math.sin(Math.min(1, t * 1.25) * Math.PI * 0.78 + 0.22);
+              const wx = fx.x + t * (w - 10), waveH = 76 * Math.sin(Math.min(1, t * 1.25) * Math.PI * 0.78 + 0.22);
               ctx.save();
               const grad = ctx.createLinearGradient(wx - 78, groundY - waveH, wx + 24, groundY);
-              grad.addColorStop(0, 'rgba(8, 47, 73, 0.92)');
-              grad.addColorStop(0.55, 'rgba(6, 182, 212, 0.86)');
-              grad.addColorStop(1, 'rgba(224, 242, 254, 0.95)');
+              grad.addColorStop(0, 'rgba(8, 47, 73, 0.92)'); grad.addColorStop(0.55, 'rgba(6, 182, 212, 0.86)'); grad.addColorStop(1, 'rgba(224, 242, 254, 0.95)');
               ctx.fillStyle = grad;
-              ctx.beginPath();
-              ctx.moveTo(wx - 82, groundY);
-              ctx.quadraticCurveTo(wx - 48, groundY - waveH * 1.32, wx + 14, groundY - waveH * 0.88);
-              ctx.quadraticCurveTo(wx + 42, groundY - waveH * 0.35, wx + 24, groundY);
-              ctx.closePath();
-              ctx.fill();
-              ctx.strokeStyle = '#ffffff';
-              ctx.lineWidth = 2.4;
-              ctx.stroke();
-              ctx.restore();
+              ctx.beginPath(); ctx.moveTo(wx - 82, groundY); ctx.quadraticCurveTo(wx - 48, groundY - waveH * 1.32, wx + 14, groundY - waveH * 0.88);
+              ctx.quadraticCurveTo(wx + 42, groundY - waveH * 0.35, wx + 24, groundY); ctx.closePath();
+              ctx.fill(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.4; ctx.stroke(); ctx.restore();
             } else if (fx.type === 'hydro_net') {
               const r = 20 + t * 36;
-              ctx.save();
-              ctx.strokeStyle = `rgba(103, 232, 249, ${1 - t})`;
-              ctx.lineWidth = 1.6;
+              ctx.save(); ctx.strokeStyle = `rgba(103, 232, 249, ${1 - t})`; ctx.lineWidth = 1.6;
               for (let i = -2; i <= 2; i++) {
-                ctx.beginPath();
-                ctx.moveTo(fx.x - r, fx.y + i * 11);
-                ctx.lineTo(fx.x + r, fx.y + i * 11);
-                ctx.moveTo(fx.x + i * 11, fx.y - r);
-                ctx.lineTo(fx.x + i * 11, fx.y + r);
-                ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(fx.x - r, fx.y + i * 11); ctx.lineTo(fx.x + r, fx.y + i * 11);
+                ctx.moveTo(fx.x + i * 11, fx.y - r); ctx.lineTo(fx.x + i * 11, fx.y + r); ctx.stroke();
               }
               ctx.restore();
             } else if (fx.type === 'amina_spear_raise') {
-              ctx.save();
-              ctx.translate(fx.x, fx.y);
-              ctx.rotate(-0.45);
-              ctx.strokeStyle = '#fde047';
-              ctx.lineWidth = 4;
-              ctx.beginPath();
-              ctx.moveTo(0, 26);
-              ctx.lineTo(0, -34);
-              ctx.stroke();
-              ctx.restore();
+              ctx.save(); ctx.translate(fx.x, fx.y); ctx.rotate(-0.45); ctx.strokeStyle = '#fde047'; ctx.lineWidth = 4;
+              ctx.beginPath(); ctx.moveTo(0, 26); ctx.lineTo(0, -34); ctx.stroke(); ctx.restore();
             } else if (fx.type === 'sky_lightning') {
-              ctx.save();
-              ctx.strokeStyle = '#fef08a';
-              ctx.lineWidth = 5 * (1 - t);
-              ctx.beginPath();
-              ctx.moveTo(fx.x, 0);
-              ctx.lineTo(fx.x - 18, groundY * 0.32);
-              ctx.lineTo(fx.x + 14, groundY * 0.64);
-              ctx.lineTo(fx.x - 8, groundY);
-              ctx.stroke();
-              ctx.restore();
+              ctx.save(); ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 5 * (1 - t);
+              ctx.beginPath(); ctx.moveTo(fx.x, 0); ctx.lineTo(fx.x - 18, groundY * 0.32); ctx.lineTo(fx.x + 14, groundY * 0.64); ctx.lineTo(fx.x - 8, groundY); ctx.stroke(); ctx.restore();
             } else if (fx.type === 'boomerang_spear') {
               const arcT = Math.sin(t * Math.PI);
-              ctx.save();
-              ctx.translate(fx.x + arcT * (fx.maxX - fx.x), fx.y - arcT * 24);
-              ctx.rotate(t * Math.PI * 6);
-              ctx.strokeStyle = '#e879f9';
-              ctx.lineWidth = 4;
-              ctx.beginPath();
-              ctx.moveTo(-22, 0);
-              ctx.lineTo(22, 0);
-              ctx.stroke();
-              ctx.restore();
+              ctx.save(); ctx.translate(fx.x + arcT * (fx.maxX - fx.x), fx.y - arcT * 24); ctx.rotate(t * Math.PI * 6);
+              ctx.strokeStyle = '#e879f9'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(-22, 0); ctx.lineTo(22, 0); ctx.stroke(); ctx.restore();
             } else if (fx.type === 'kofi_hammer') {
               drawKofiAkanHammer(ctx, fx.x, fx.y, -1.45 + t * 2.45);
             } else if (fx.type === 'golden_pulse' || fx.type === 'dread_wave' || fx.type === 'clash_shockwave') {
               const r = fx.maxR * t;
-              ctx.save();
-              ctx.strokeStyle =
-                fx.type === 'golden_pulse' ? '#facc15' : fx.type === 'dread_wave' ? '#ec4899' : '#fef08a';
+              ctx.save(); ctx.strokeStyle = fx.type === 'golden_pulse' ? '#facc15' : fx.type === 'dread_wave' ? '#ec4899' : '#fef08a';
               ctx.lineWidth = (fx.type === 'clash_shockwave' ? 6 : 4) * (1 - t);
-              ctx.beginPath();
-              ctx.arc(fx.x, groundY, r, Math.PI, 0);
-              ctx.stroke();
-              ctx.restore();
+              ctx.beginPath(); ctx.arc(fx.x, groundY, r, Math.PI, 0); ctx.stroke(); ctx.restore();
             } else if (fx.type === 'marcus_bolt' || fx.type === 'apex_arc' || fx.type === 'droid_shot') {
               ctx.save();
               const isMarcus = fx.type === 'marcus_bolt';
               ctx.strokeStyle = isMarcus ? '#38bdf8' : fx.type === 'droid_shot' ? '#fb7185' : '#a855f7';
-              ctx.lineWidth = (fx.thick || 3) * (1 - t);
-              ctx.beginPath();
-              ctx.moveTo(fx.x, fx.y);
+              ctx.lineWidth = (fx.thick || 3) * (1 - t); ctx.beginPath(); ctx.moveTo(fx.x, fx.y);
               const segs = isMarcus ? 6 : 1;
-              for (let s = 1; s <= segs; s++) {
-                const sx = fx.x + ((fx.endX - fx.x) * s) / segs;
-                const sy = fx.y + (s < segs ? (Math.random() - 0.5) * (14 + (fx.stacks || 0) * 7) : 0);
-                ctx.lineTo(sx, sy);
-              }
-              ctx.stroke();
-              ctx.restore();
+              for (let s = 1; s <= segs; s++) ctx.lineTo(fx.x + ((fx.endX - fx.x) * s) / segs, fx.y + (s < segs ? (Math.random() - 0.5) * (14 + (fx.stacks || 0) * 7) : 0));
+              ctx.stroke(); ctx.restore();
             } else if (fx.type === 'trinity_solar_lion' || fx.type === 'reverse_trinity_beam') {
               const isVoid = fx.type === 'reverse_trinity_beam';
-              const cCore = isVoid ? '#a855f7' : '#fef08a';
+              const suppressed = isVoid && PATCH_FX.voidSurgeSuppressTimer > 0;
+              const cCore = isVoid ? (suppressed ? '#c084fc' : '#a855f7') : '#fef08a';
               ctx.save();
               if (t < 0.35) {
                 const vr = 14 + t * 80;
-                ctx.strokeStyle = cCore;
-                ctx.lineWidth = 4;
-                ctx.beginPath();
-                ctx.arc(fx.x, fx.y, vr, now * 0.015, now * 0.015 + Math.PI * 1.4);
-                ctx.stroke();
+                ctx.strokeStyle = cCore; ctx.lineWidth = suppressed ? 2 : 4;
+                ctx.beginPath(); ctx.arc(fx.x, fx.y, vr, now * 0.015, now * 0.015 + Math.PI * 1.4); ctx.stroke();
               } else {
                 const bt = (t - 0.35) / 0.65;
-                const beamH = 22 + Math.sin(bt * Math.PI) * 32;
-                ctx.fillStyle = cCore;
-                ctx.globalAlpha = 0.85 * (1 - bt * 0.3);
+                const beamH = (22 + Math.sin(bt * Math.PI) * 32) * (suppressed ? 0.45 : 1);
+                ctx.fillStyle = cCore; ctx.globalAlpha = (suppressed ? 0.45 : 0.85) * (1 - bt * 0.3);
                 ctx.fillRect(isVoid ? 0 : fx.x, fx.y - beamH / 2, isVoid ? fx.x : w - fx.x, beamH);
                 const lx = isVoid ? fx.x - bt * (w - 40) : fx.x + bt * (w - 40);
                 if (!isVoid && solarLionReady) ctx.drawImage(solarLionImg, lx - 34, fx.y - 30, 68, 56);
@@ -1494,26 +1302,14 @@
               ctx.restore();
             } else if (fx.type === 'chrono_shift') {
               const cx = fx.fromX + (fx.toX - fx.fromX) * Math.min(1, t * 1.6);
-              ctx.save();
-              ctx.strokeStyle = '#fde047';
-              ctx.lineWidth = 2.5;
-              ctx.beginPath();
-              ctx.arc(cx, fx.y, 26 * (1 - t * 0.4), 0, Math.PI * 2);
-              ctx.stroke();
-              ctx.restore();
+              ctx.save(); ctx.strokeStyle = '#fde047'; ctx.lineWidth = 2.5;
+              ctx.beginPath(); ctx.arc(cx, fx.y, 26 * (1 - t * 0.4), 0, Math.PI * 2); ctx.stroke(); ctx.restore();
             } else if (fx.type === 'clock_shatter') {
               (fx.pieces || []).forEach((p, i) => {
-                const px = fx.x + p.vx * fx.age;
-                const py = Math.min(groundY - p.r * 0.4, fx.y + p.vy * fx.age + 240 * fx.age * fx.age);
-                ctx.save();
-                ctx.translate(px, py);
-                ctx.rotate(p.rot + fx.age * (i % 2 === 0 ? 7 : -7));
-                ctx.strokeStyle = i % 3 === 0 ? '#38bdf8' : '#facc15';
-                ctx.lineWidth = 2;
-                ctx.beginPath();
-                ctx.arc(0, 0, p.r, 0, Math.PI * 2);
-                ctx.stroke();
-                ctx.restore();
+                const px = fx.x + p.vx * fx.age, py = Math.min(groundY - p.r * 0.4, fx.y + p.vy * fx.age + 240 * fx.age * fx.age);
+                ctx.save(); ctx.translate(px, py); ctx.rotate(p.rot + fx.age * (i % 2 === 0 ? 7 : -7));
+                ctx.strokeStyle = i % 3 === 0 ? '#38bdf8' : '#facc15'; ctx.lineWidth = 2;
+                ctx.beginPath(); ctx.arc(0, 0, p.r, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
               });
             }
           });
@@ -1526,48 +1322,71 @@
             const prog = Math.min(1, c.timer / c.maxTimer);
             const jitter = (Math.random() - 0.5) * 14;
             const lockX = c.clashX + Math.sin(now * 0.03) * 18;
+            const voidScale = PATCH_FX.voidSurgeSuppressTimer > 0 ? 0.45 : 1;
 
             ctx.save();
             ctx.fillStyle = c.heroColor;
             ctx.fillRect(heroX + 20, c.y - 12 + jitter * 0.4, Math.max(10, lockX - heroX - 20), 24);
             ctx.fillStyle = c.bossColor;
-            ctx.fillRect(lockX, c.y - 12 - jitter * 0.4, Math.max(10, w - 32 - lockX), 24);
+            ctx.fillRect(lockX, c.y - 12 * voidScale - jitter * 0.4, Math.max(10, w - 32 - lockX), 24 * voidScale);
 
             const orbR = 16 + prog * 36;
-            ctx.fillStyle = '#ffffff';
-            ctx.beginPath();
-            ctx.arc(lockX, c.y + jitter * 0.5, orbR * 0.45, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.strokeStyle = '#fde047';
-            ctx.lineWidth = 4;
-            ctx.beginPath();
-            ctx.arc(lockX, c.y + jitter * 0.5, orbR, 0, Math.PI * 2);
-            ctx.stroke();
+            ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(lockX, c.y + jitter * 0.5, orbR * 0.45, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = '#fde047'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(lockX, c.y + jitter * 0.5, orbR, 0, Math.PI * 2); ctx.stroke();
             ctx.restore();
 
             if (prog >= 1 && !c.resolved) {
-              c.resolved = true;
-              c.active = false;
+              c.resolved = true; c.active = false;
+              const heroWon = c.power >= 1;
+              PATCH_FX.clashOutcomeFx = {
+                heroWon,
+                targetX: heroWon ? w - 68 : heroX + 20,
+                dir: heroWon ? 1 : -1,
+                age: 0,
+                life: 0.65
+              };
               addVfx({ type: 'clash_shockwave', x: lockX, y: groundY, maxR: w * 0.95, life: 0.75 });
-              addPopup(lockX, c.y - 44, 'OVERDRIVE BLAST!', '#38bdf8');
-              if (gs && gs.enemy && typeof gs.enemy.hp === 'number') {
-                gs.enemy.hp = Math.max(0, gs.enemy.hp - Math.round(38 * c.power));
+              if (heroWon) {
+                addPopup(lockX, c.y - 44, 'OVERDRIVE BLAST!', '#38bdf8');
+                if (gs && gs.enemy && typeof gs.enemy.hp === 'number') {
+                  gs.enemy.hp = Math.max(0, gs.enemy.hp - Math.round(38 * c.power));
+                  if (typeof gs.enemy.x === 'number') gs.enemy.x = Math.min(w - 36, gs.enemy.x + 54);
+                }
+                creditSharedWallet(300, 0);
+              } else {
+                addPopup(heroX + 24, c.y - 44, 'VOID RECOIL!', '#e879f9');
+                if (gs && typeof gs.heroX === 'number') gs.heroX = Math.max(32, gs.heroX - 48);
+                if (gs && typeof gs.heroHp === 'number') gs.heroHp = Math.max(0, gs.heroHp - 18);
               }
-              creditSharedWallet(300, 0);
             }
+          }
+
+          // Winner Knockback & Evaporation Light Overlay
+          if (PATCH_FX.clashOutcomeFx) {
+            const fx = PATCH_FX.clashOutcomeFx;
+            fx.age += dt;
+            const t = Math.min(1, fx.age / fx.life);
+            const flashAlpha = Math.max(0, (1 - t * 1.8) * 0.75);
+            const beamColor = fx.heroWon ? '#fef9c3' : '#e879f9';
+
+            ctx.save();
+            if (flashAlpha > 0) { ctx.fillStyle = beamColor; ctx.globalAlpha = flashAlpha; ctx.fillRect(0, 0, w, h); }
+            ctx.globalAlpha = (1 - t) * 0.85;
+            ctx.fillStyle = beamColor;
+            ctx.beginPath();
+            ctx.ellipse(fx.targetX + fx.dir * t * 48, groundY - 38, 34 + t * 28, 56 * (1 - t * 0.35), 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+
+            if (t >= 1) PATCH_FX.clashOutcomeFx = null;
           }
 
           // Floating Callouts
           PATCH_FX.popups.forEach((pop) => {
-            pop.age += dt;
-            pop.y += pop.vy * dt;
-            ctx.save();
-            ctx.globalAlpha = Math.max(0, 1 - pop.age / pop.life);
-            ctx.font = 'bold 10px monospace';
-            ctx.textAlign = 'center';
-            ctx.fillStyle = pop.color;
-            ctx.fillText(pop.text, pop.x, pop.y);
-            ctx.restore();
+            pop.age += dt; pop.y += pop.vy * dt;
+            ctx.save(); ctx.globalAlpha = Math.max(0, 1 - pop.age / pop.life);
+            ctx.font = 'bold 10px monospace'; ctx.textAlign = 'center'; ctx.fillStyle = pop.color;
+            ctx.fillText(pop.text, pop.x, pop.y); ctx.restore();
           });
           PATCH_FX.popups = PATCH_FX.popups.filter((p) => p.age < p.life);
 
@@ -1592,42 +1411,27 @@
     PATCH_FX.lastSurgeReadyState = isFull;
 
     if (isFull) {
-      surgeBtn.disabled = false;
-      surgeBtn.removeAttribute('disabled');
-      surgeBtn.style.opacity = '1';
-      surgeBtn.style.pointerEvents = 'auto';
+      surgeBtn.disabled = false; surgeBtn.removeAttribute('disabled');
+      surgeBtn.style.opacity = '1'; surgeBtn.style.pointerEvents = 'auto';
       surgeBtn.style.background = 'linear-gradient(90deg, #f59e0b, #a855f7, #06b6d4)';
-      surgeBtn.style.color = '#ffffff';
-      surgeBtn.style.border = '1px solid #fde047';
+      surgeBtn.style.color = '#ffffff'; surgeBtn.style.border = '1px solid #fde047';
       surgeBtn.style.boxShadow = '0 0 14px rgba(250, 204, 21, 0.75)';
     }
   }
 
   function bootPatch() {
-    registerVespera();
-    installChapterAdvanceWeave();
-    weaveStoryStartButtons();
-    loadStageImage(resolveChapterIndex());
-    installSafeExecuteStrike();
-    installAuxiliarySkillHooks();
-    syncTrinitySurgeButton(true);
-    startOverlayLoop();
+    registerVespera(); installChapterAdvanceWeave(); weaveStoryStartButtons();
+    loadStageImage(resolveChapterIndex()); installSafeExecuteStrike();
+    installAuxiliarySkillHooks(); syncTrinitySurgeButton(true); startOverlayLoop();
   }
 
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', bootPatch);
-  } else {
-    bootPatch();
-  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bootPatch);
+  else bootPatch();
 
   let retries = 0;
   const timer = setInterval(() => {
-    registerVespera();
-    installChapterAdvanceWeave();
-    weaveStoryStartButtons();
-    installSafeExecuteStrike();
-    installAuxiliarySkillHooks();
-    syncTrinitySurgeButton(false);
+    registerVespera(); installChapterAdvanceWeave(); weaveStoryStartButtons();
+    installSafeExecuteStrike(); installAuxiliarySkillHooks(); syncTrinitySurgeButton(false);
     retries += 1;
     if (retries > 20) clearInterval(timer);
   }, 600);
