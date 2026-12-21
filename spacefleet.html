@@ -67,14 +67,31 @@
     }
 
     #stage-banner {
-      position: absolute; top: 30%; left: 50%; transform: translate(-50%, -50%);
+      position: absolute; top: 28%; left: 50%; transform: translate(-50%, -50%);
       padding: 10px 18px; border-radius: 12px;
       background: rgba(8, 13, 28, 0.94);
       border: 1px solid #ffd166;
-      color: #ffd166; font-size: 13.5px; font-weight: 900;
+      color: #ffd166; font-size: 13px; font-weight: 900;
       letter-spacing: 1.1px; text-transform: uppercase;
       text-align: center; pointer-events: none;
       opacity: 0; transition: opacity 0.3s ease; z-index: 7;
+    }
+
+    /* Cross-sector walkie-talkie comms banner */
+    #radio-banner {
+      position: absolute; top: 106px; left: 50%; transform: translateX(-50%);
+      width: 90%; background: rgba(6, 16, 36, 0.94);
+      border: 1px solid #00f5d4; border-left: 5px solid #ffd166;
+      border-radius: 10px; padding: 8px 12px;
+      display: none; pointer-events: none; z-index: 8;
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.65);
+    }
+    #radio-speaker {
+      font-size: 10px; font-weight: 900; letter-spacing: 1px;
+      text-transform: uppercase; color: #ffd166;
+    }
+    #radio-text {
+      font-size: 11.5px; color: #e2e8f0; margin-top: 2px; line-height: 1.3;
     }
 
     #countdown-layer {
@@ -103,7 +120,7 @@
 
     #hud-bottom {
       position: absolute; bottom: 10px; left: 8px; right: 8px;
-      padding: 7px 8px 8px; border-radius: 12px;
+      padding: 7px 8px calc(8px + env(safe-area-inset-bottom)); border-radius: 12px;
       background: rgba(6, 11, 24, 0.9);
       border: 1px solid rgba(255, 209, 102, 0.35);
       display: flex; justify-content: space-between; align-items: flex-end;
@@ -179,6 +196,11 @@
 
   <div id="stage-banner">CHAPTER 1: VANGUARD SOLO PATROL</div>
 
+  <div id="radio-banner">
+    <div id="radio-speaker">MOTHER LUETTA</div>
+    <div id="radio-text">Orbital Relay under attack. Grab Gold MK-UP Cores to evolve your ship!</div>
+  </div>
+
   <div id="countdown-layer">
     <div id="countdown-tree-ring">
       <img id="countdown-tree-img" src="packed-marrow-tree.png" alt="Golden Helix Tree" />
@@ -218,7 +240,7 @@
     <div class="brief-card">
       <h1 id="ov-title">Vanguard Space Fleet</h1>
       <p id="ov-desc">
-        Wipe droid squadrons &amp; rescue <strong>SOS Pods</strong> for <strong>MK-UP Cores</strong>, dodge or enter the <strong>Transwarp Tunnel</strong>, then fly into the <strong>Apex Rift</strong> for the 2D Cyber Brawler!
+        Grab <strong>Gold MK-UP Orbs</strong> to evolve your ship (<strong>MK-1</strong> &rarr; <strong>Solar Striker</strong> &rarr; <strong>Apex Flagship</strong>), <strong>Cyan</strong> for hull repair, <strong>Crimson</strong> for EMP slow. Shoot down the fleet to watch them crash toward Earth and jump into the <strong>2D Cyber Brawler</strong>!
       </p>
       <div class="ov-actions">
         <button id="ov-btn" class="start-btn">LAUNCH SOLO FLAGSHIP</button>
@@ -233,7 +255,11 @@
   window.__RFL_STANDALONE_SPACEFLEET__ = true;
 
   const BEST_CHAPTER_KEY = 'rfl_spacefleet_best_chapter_v1';
+  const HANDOFF_KEY = 'rfl_campaign_handoff';
   const BRAWLER_PAGE = 'apex-brawler-v2.html';
+  const params = new URLSearchParams(window.location.search);
+  const isCampaignMode = params.get('mode') === 'campaign';
+
   const wrap = document.getElementById('game-wrap');
   const canvas = document.getElementById('fleetCanvas');
   const ctx = canvas.getContext('2d');
@@ -251,6 +277,9 @@
   const bossTitle = document.getElementById('boss-title');
   const bossBarFill = document.getElementById('boss-bar-fill');
   const stageBanner = document.getElementById('stage-banner');
+  const radioBanner = document.getElementById('radio-banner');
+  const radioSpeaker = document.getElementById('radio-speaker');
+  const radioText = document.getElementById('radio-text');
   const countdownLayer = document.getElementById('countdown-layer');
   const countdownNum = document.getElementById('countdown-num');
   const btnHub = document.getElementById('btn-hub');
@@ -267,6 +296,14 @@
   const ovSecondaryBtn = document.getElementById('ov-secondary-btn');
 
   let W = 420, H = 740, overlayPrimaryAction = 'launch', nextSquadId = 1, brawlerWarpTimer = null, brawlerTransitionLock = false;
+  let radioTimer = 0;
+
+  function showRadio(speaker, text, duration = 3.8) {
+    radioSpeaker.textContent = speaker;
+    radioText.textContent = text;
+    radioBanner.style.display = 'block';
+    radioTimer = duration;
+  }
 
   function loadBestChapter() {
     try { return Math.max(1, Number(localStorage.getItem(BEST_CHAPTER_KEY) || 1)); } catch (_) { return 1; }
@@ -295,7 +332,8 @@
     apexRiftY: -140, shakeTime: 0, shakeMag: 0, shockwaves: [], harmonicWaves: [],
     squadTrackers: {}, stars: [], celestials: [], planetCrisis: null,
     asteroids: [], pickups: [], enemies: [], bosses: [], playerBullets: [],
-    enemyBullets: [], particles: [], floatingTexts: [], wingmen: []
+    enemyBullets: [], particles: [], floatingTexts: [], wingmen: [],
+    empTimer: 0, evolveFlash: 0, crashingBoss: null, crashTimer: 0, lastDefeatedBossId: 'chrono-lock'
   };
 
   const player = {
@@ -324,7 +362,6 @@
     window.location.href = 'Games.html';
   }
 
-  // Fixed handoff: routes straight to the 2D Cyber Brawler instead of falling back to Games.html
   function transitionToApexBrawler() {
     if (brawlerTransitionLock) return;
     brawlerTransitionLock = true;
@@ -332,17 +369,23 @@
     state.running = false; state.countingDown = false; countdownLayer.style.display = 'none';
     overlay.style.display = 'none';
 
-    const brawlerUrl = `${BRAWLER_PAGE}?autolaunch=1&from=spacefleet&chapter=${encodeURIComponent(String(state.chapter))}&score=${encodeURIComponent(String(state.score))}`;
+    const bossSlug = state.lastDefeatedBossId || 'chrono-lock';
+    const brawlerUrl = `${BRAWLER_PAGE}?autolaunch=1&mode=campaign&intro=crash&boss=${encodeURIComponent(bossSlug)}&from=spacefleet&chapter=${encodeURIComponent(String(state.chapter))}&score=${encodeURIComponent(String(state.score))}`;
+
+    const handoffPayload = {
+      source: 'spacefleet',
+      boss: bossSlug,
+      bossStartHpPct: 0.85,
+      chapter: state.chapter,
+      score: state.score,
+      metal: state.metal,
+      weaponTier: player.weaponTier,
+      ts: Date.now()
+    };
 
     try {
-      sessionStorage.setItem('rfl_pending_brawler_handoff', JSON.stringify({
-        source: 'spacefleet',
-        chapter: state.chapter,
-        score: state.score,
-        metal: state.metal,
-        weaponTier: player.weaponTier,
-        ts: Date.now()
-      }));
+      sessionStorage.setItem('rfl_pending_brawler_handoff', JSON.stringify(handoffPayload));
+      localStorage.setItem(HANDOFF_KEY, JSON.stringify(handoffPayload));
     } catch (_) {}
 
     try {
@@ -353,16 +396,18 @@
             target: BRAWLER_PAGE,
             sector: 'brawler',
             chapter: state.chapter,
-            score: state.score
+            score: state.score,
+            boss: bossSlug,
+            intro: 'crash'
           }, '*');
         }
         if (window.parent.RFLCampaigns && typeof window.parent.RFLCampaigns.launchBrawler === 'function') {
-          window.parent.RFLCampaigns.launchBrawler({ chapter: state.chapter, score: state.score });
+          window.parent.RFLCampaigns.launchBrawler(handoffPayload);
           return;
         }
       }
       if (window.RFLCampaigns && typeof window.RFLCampaigns.launchBrawler === 'function') {
-        window.RFLCampaigns.launchBrawler({ chapter: state.chapter, score: state.score });
+        window.RFLCampaigns.launchBrawler(handoffPayload);
         return;
       }
     } catch (_) {}
@@ -418,10 +463,13 @@
     return obj;
   }
 
+  // Locked Google Doc ship sprites + existing Space Fleet assets
   const sprites = {
-    playerTop: loadSprite('vanguard-starship-top-helix.png'),
-    playerApex: loadSprite('1797389763012.png'),
-    wingman1: loadSprite('nenambi-resonance-cruiser-helix.png'),
+    playerTop: loadSprite('vanguard-starship-top-helix.png'),          // MK-1 Scout
+    playerTier2: loadSprite('xochitl-solar-striker-helix.png'),        // MK-2 Solar Striker
+    playerApex: loadSprite('1797389763012.png'),                       // MK-3 Apex Flagship (top)
+    playerLandingSide: loadSprite('1797824190375.png'),                // Locked Crimson/Gold Side Landing Ship
+    wingman1: loadSprite('nenambi-resonance-cruiser-helix.png'),       // Nénambi Cruiser
     wingman2: loadSprite('vanguard-starship-top-helix.png'),
     chronoDown: loadSprite('Screenshot_20261209_170234_Chrome.png'),
     chronoSide: loadSprite('Screenshot_20261209_170318_Chrome.png'),
@@ -490,7 +538,8 @@
       portalY: -140, portalX: W * 0.5, warpRoundsUntilNext: 0, apexRiftY: -140,
       shakeTime: 0, shakeMag: 0, shockwaves: [], harmonicWaves: [], squadTrackers: {},
       planetCrisis: null, asteroids: [], pickups: [], enemies: [], bosses: [],
-      playerBullets: [], enemyBullets: [], particles: [], floatingTexts: [], wingmen: []
+      playerBullets: [], enemyBullets: [], particles: [], floatingTexts: [], wingmen: [],
+      empTimer: 0, evolveFlash: 0, crashingBoss: null, crashTimer: 0, lastDefeatedBossId: 'chrono-lock'
     });
     Object.assign(player, {
       lives: 3, hp: 100, maxHp: 100, weaponTier: 1, apexTimer: 0, turboTimer: 0,
@@ -568,10 +617,11 @@
     if (!state.running || state.assistActive) return;
     state.assistActive = true; state.assistTimer = 12.0; audio.powerup();
     state.wingmen = [
-      { name: 'Nanami Prime', sprite: sprites.wingman1, x: player.x - 46, y: player.y + 24, phase: 0, fireCd: 0.22, color: '#00f5d4', role: 'intercept' },
+      { name: 'Nénambi Prime', sprite: sprites.wingman1, x: player.x - 46, y: player.y + 24, phase: 0, fireCd: 0.22, color: '#00f5d4', role: 'intercept' },
       { name: 'Symbiotic Prime', sprite: sprites.wingman2, x: player.x + 46, y: player.y + 24, phase: Math.PI, fireCd: 0.26, color: '#ffd166', role: 'tagteam' }
     ];
     btnAssist.disabled = true; btnAssist.textContent = 'SQUAD ACTIVE';
+    showRadio('NÉNAMBI PRIME', 'Cruisers locked on your wings—firing cover volley!', 2.6);
   }
 
   function updateFormationState() {
@@ -587,8 +637,8 @@
     const py = y ?? 86;
     state.pickups.push({
       kind, x: px, y: py,
-      r: kind === 'upgrade' ? 12 : 7,
-      vy: kind === 'rescue_pod' ? 62 : (kind === 'upgrade' ? 72 : 98),
+      r: kind === 'upgrade' ? 12 : (kind === 'repair' || kind === 'emp' ? 10 : 7),
+      vy: kind === 'rescue_pod' ? 62 : (kind === 'upgrade' ? 72 : 92),
       pulse: Math.random() * Math.PI * 2
     });
     if (kind === 'upgrade') {
@@ -630,7 +680,10 @@
       addTrinity(15); syncRFLRewards(bonusPts, 10 * state.chapter);
       addFloatingText(x, y - 16, `SQUADRON WIPED +${bonusPts}!`, '#00f5d4');
       if (player.weaponTier < 3) spawnPickup('upgrade', x, y, true);
-      else player.apexTimer = Math.min(26, player.apexTimer + 12);
+      else {
+        player.apexTimer = Math.min(26, player.apexTimer + 12);
+        spawnPickup(Math.random() < 0.5 ? 'repair' : 'emp', x, y, false);
+      }
     }
   }
 
@@ -690,6 +743,7 @@
     state.planetCrisis = { name: 'Cinderis Prime', x: W * 0.5, y: H * 0.25, r: 50, eruptionHp: Math.round(280 * diff), maxEruptionHp: Math.round(280 * diff), podsRemaining: 3, ventTimer: 1.55 };
     for (let p = 0; p < 3; p++) spawnPickup('rescue_pod', 70 + p * ((W - 140) / 2), H * 0.16 + p * 26);
     showBanner('CINDERIS ERUPTING — SAVE ALL 3 PODS FOR MK-UP!');
+    showRadio('WAKAN', 'Trench sensors picking up seismic spikes from Cinderis—grab those SOS pods!', 3.2);
   }
 
   function startTopDownBoss() {
@@ -706,6 +760,7 @@
       telegraphTimer: 0, hitFlash: 0, fireCd: 0.92
     }];
     showBanner('WARNING: CHRONO LOCK INBOUND!');
+    showRadio('MARCUS PRIME', 'Detroit 313 Grid is locked—Chrono Lock is directly above your relay!', 3.4);
   }
 
   function enterTimeWarpPortal() {
@@ -719,6 +774,7 @@
     player.x = Math.min(96, W * 0.2); player.y = H * 0.44; player.targetX = player.x; player.targetY = player.y;
     hudMode.textContent = 'SIDE-SCROLLER FLEET'; btnAssist.disabled = false; btnAssist.textContent = 'CALL ASSIST SQUAD';
     showBanner('SIDE-SCROLLER SECTOR ENGAGED!');
+    showRadio('AMINA ZAZZAU', 'Side-scroll vector locked—push through to the Syndicate Flagship!', 3.0);
   }
 
   function startSideFleetBosses() {
@@ -732,6 +788,29 @@
     ];
   }
 
+  function startBossCrashToEarth(lastBoss) {
+    state.stage = 'boss_crashing';
+    state.crashTimer = 2.6;
+    state.enemyBullets = [];
+    state.harmonicWaves = [];
+    bossHud.style.display = 'none';
+    hudMode.textContent = 'ATMOSPHERE BREACH — EARTH';
+    state.lastDefeatedBossId = (lastBoss && lastBoss.id && lastBoss.id.includes('dread')) ? 'dread-harmonic'
+      : (lastBoss && lastBoss.id && lastBoss.id.includes('magna')) ? 'magma-weaver' : 'chrono-lock';
+    state.crashingBoss = {
+      x: lastBoss ? lastBoss.x : W * 0.68,
+      y: lastBoss ? lastBoss.y : H * 0.35,
+      w: lastBoss ? lastBoss.w : 140,
+      h: lastBoss ? lastBoss.h : 112,
+      sprite: lastBoss ? lastBoss.sprite : sprites.chronoSide,
+      rot: 0
+    };
+    triggerScreenShake(11, 0.7);
+    spawnExplosion(state.crashingBoss.x, state.crashingBoss.y, '#ff9f1c', 36);
+    showBanner('FLAGSHIP GOING DOWN — TAKE IT TO EARTH!');
+    showRadio('AMINA ZAZZAU', 'Enemy flagship is sparking and breaching atmosphere! Taking this battle to Earth!', 3.2);
+  }
+
   function enterApexRiftGate() {
     state.stage = 'apex_rift'; state.stageTimer = 0; state.apexRiftY = -120; state.enemyBullets = []; state.harmonicWaves = [];
     bossHud.style.display = 'none'; hudMode.textContent = '2D CYBER BRAWLER RIFT'; audio.trinity();
@@ -739,7 +818,7 @@
   }
 
   function spawnExplosion(x, y, color, count = 12) {
-    for (let i = 0; i < Math.min(count, Math.max(0, 120 - state.particles.length)); i++) {
+    for (let i = 0; i < Math.min(count, Math.max(0, 140 - state.particles.length)); i++) {
       const a = Math.random() * Math.PI * 2, spd = 35 + Math.random() * 165;
       state.particles.push({ x, y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, life: 0.4 + Math.random() * 0.35, maxLife: 0.75, color, r: 2 + Math.random() * 3.2 });
     }
@@ -760,15 +839,40 @@
     else if (!boss.sigTriggered30 && pct <= 0.30 && boss.hp > 0) { boss.sigTriggered30 = true; boss.telegraphTimer = 1.05; audio.telegraph(); }
   }
 
+  // Distinct firepower per ship tier (MK-1 Scout -> MK-2 Solar Striker -> MK-3 Apex Flagship)
   function firePlayerSalvo() {
     const isApex = player.apexTimer > 0, tier = isApex ? 3 : player.weaponTier;
     audio.laser(isApex);
     if (state.perspective === 'topdown') {
-      state.playerBullets.push({ x: player.x - 10, y: player.y - 26, vx: 0, vy: -610, dmg: 14 * tier, color: isApex ? '#ffd166' : '#00f5d4' });
-      state.playerBullets.push({ x: player.x + 10, y: player.y - 26, vx: 0, vy: -610, dmg: 14 * tier, color: isApex ? '#ffd166' : '#00f5d4' });
+      if (tier === 1) {
+        state.playerBullets.push({ x: player.x - 10, y: player.y - 26, vx: 0, vy: -610, dmg: 14, color: '#00f5d4' });
+        state.playerBullets.push({ x: player.x + 10, y: player.y - 26, vx: 0, vy: -610, dmg: 14, color: '#00f5d4' });
+      } else if (tier === 2) {
+        // 3-beam fan spread
+        state.playerBullets.push({ x: player.x, y: player.y - 28, vx: 0, vy: -690, dmg: 22, color: '#ffd166' });
+        state.playerBullets.push({ x: player.x - 16, y: player.y - 18, vx: -135, vy: -640, dmg: 18, color: '#00f5d4' });
+        state.playerBullets.push({ x: player.x + 16, y: player.y - 18, vx: 135, vy: -640, dmg: 18, color: '#00f5d4' });
+      } else {
+        // MK-3 Apex Flagship: piercing center lances + flanking pods
+        state.playerBullets.push({ x: player.x - 8, y: player.y - 30, vx: 0, vy: -780, dmg: 32, color: '#ffd166', pierce: true });
+        state.playerBullets.push({ x: player.x + 8, y: player.y - 30, vx: 0, vy: -780, dmg: 32, color: '#ffd166', pierce: true });
+        state.playerBullets.push({ x: player.x - 32, y: player.y - 8, vx: -70, vy: -720, dmg: 22, color: '#00f5d4' });
+        state.playerBullets.push({ x: player.x + 32, y: player.y - 8, vx: 70, vy: -720, dmg: 22, color: '#00f5d4' });
+      }
     } else {
-      state.playerBullets.push({ x: player.x + 28, y: player.y - 8, vx: 640, vy: 0, dmg: 15 * tier, color: '#ffd166' });
-      state.playerBullets.push({ x: player.x + 28, y: player.y + 8, vx: 640, vy: 0, dmg: 15 * tier, color: '#00f5d4' });
+      if (tier === 1) {
+        state.playerBullets.push({ x: player.x + 28, y: player.y - 8, vx: 640, vy: 0, dmg: 15, color: '#ffd166' });
+        state.playerBullets.push({ x: player.x + 28, y: player.y + 8, vx: 640, vy: 0, dmg: 15, color: '#00f5d4' });
+      } else if (tier === 2) {
+        state.playerBullets.push({ x: player.x + 30, y: player.y, vx: 720, vy: 0, dmg: 24, color: '#ffd166' });
+        state.playerBullets.push({ x: player.x + 22, y: player.y - 16, vx: 670, vy: -115, dmg: 18, color: '#00f5d4' });
+        state.playerBullets.push({ x: player.x + 22, y: player.y + 16, vx: 670, vy: 115, dmg: 18, color: '#00f5d4' });
+      } else {
+        state.playerBullets.push({ x: player.x + 34, y: player.y - 7, vx: 800, vy: 0, dmg: 34, color: '#ffd166', pierce: true });
+        state.playerBullets.push({ x: player.x + 34, y: player.y + 7, vx: 800, vy: 0, dmg: 34, color: '#ffd166', pierce: true });
+        state.playerBullets.push({ x: player.x + 14, y: player.y - 28, vx: 740, vy: -55, dmg: 22, color: '#00f5d4' });
+        state.playerBullets.push({ x: player.x + 14, y: player.y + 28, vx: 740, vy: 55, dmg: 22, color: '#00f5d4' });
+      }
     }
   }
 
@@ -798,29 +902,67 @@
     ovDesc.innerHTML = `Score: <strong>${state.score.toLocaleString()}</strong> | +<strong>${rewardPts.toLocaleString()} Hub Pts</strong>.<br>Entering <strong>2D Cyber Brawler</strong> finale...`;
     ovBtn.textContent = 'ENTER 2D CYBER BRAWLER NOW →'; ovSecondaryBtn.style.display = 'block'; overlay.style.display = 'flex';
     clearTimeout(brawlerWarpTimer);
-    brawlerWarpTimer = setTimeout(transitionToApexBrawler, 2400);
+    brawlerWarpTimer = setTimeout(transitionToApexBrawler, isCampaignMode ? 900 : 2400);
   }
 
   let lastTime = performance.now(), spawnAcc = 0;
 
   function update(dt) {
+    if (radioTimer > 0) {
+      radioTimer -= dt;
+      if (radioTimer <= 0) radioBanner.style.display = 'none';
+    }
     if (state.countingDown) {
       state.countdownAcc += dt;
       if (state.countdownAcc >= 0.85) {
         state.countdownAcc = 0; state.countdownVal -= 1;
         if (state.countdownVal > 0) { countdownNum.textContent = String(state.countdownVal); audio.powerup(); }
-        else { countdownLayer.style.display = 'none'; state.countingDown = false; state.running = true; showBanner('CHAPTER 1: VANGUARD SOLO PATROL'); }
+        else {
+          countdownLayer.style.display = 'none'; state.countingDown = false; state.running = true;
+          showBanner('CHAPTER 1: VANGUARD SOLO PATROL');
+          showRadio('MOTHER LUETTA', 'Hold the orbital relay line! Grab Gold MK-UP orbs to evolve your ship.', 3.6);
+        }
       }
       return;
     }
     if (!state.running) return;
     state.stageTimer += dt; spawnAcc += dt;
     if (state.shakeTime > 0) state.shakeTime = Math.max(0, state.shakeTime - dt);
+    if (state.empTimer > 0) state.empTimer = Math.max(0, state.empTimer - dt);
+    if (state.evolveFlash > 0) state.evolveFlash = Math.max(0, state.evolveFlash - dt * 2.2);
     if (player.apexTimer > 0) player.apexTimer = Math.max(0, player.apexTimer - dt);
     if (player.turboTimer > 0) player.turboTimer = Math.max(0, player.turboTimer - dt);
     if (player.turboCd > 0) player.turboCd = Math.max(0, player.turboCd - dt);
     if (player.slowTimer > 0) player.slowTimer = Math.max(0, player.slowTimer - dt);
     if (player.mirrorShield > 0) player.mirrorShield = Math.max(0, player.mirrorShield - dt);
+
+    const timeScale = state.empTimer > 0 ? 0.35 : 1;
+
+    // Sparks -> fire -> diving toward Earth crash sequence
+    if (state.stage === 'boss_crashing' && state.crashingBoss) {
+      state.crashTimer -= dt;
+      state.crashingBoss.y += 185 * dt;
+      state.crashingBoss.x += Math.sin(state.crashTimer * 18) * 1.9;
+      state.crashingBoss.rot += 1.6 * dt;
+      if (Math.random() < 0.85) {
+        spawnExplosion(
+          state.crashingBoss.x + (Math.random() - 0.5) * 56,
+          state.crashingBoss.y + (Math.random() - 0.5) * 32,
+          Math.random() < 0.5 ? '#ff5500' : '#ffd166',
+          3
+        );
+      }
+      for (let i = state.particles.length - 1; i >= 0; i--) {
+        const pt = state.particles[i]; pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.life -= dt;
+        if (pt.life <= 0) state.particles.splice(i, 1);
+      }
+      if (state.crashTimer <= 0) {
+        state.crashingBoss = null;
+        if (isCampaignMode) transitionToApexBrawler();
+        else enterApexRiftGate();
+      }
+      return;
+    }
 
     for (let i = state.shockwaves.length - 1; i >= 0; i--) {
       const sw = state.shockwaves[i]; sw.life -= dt; sw.r = 10 + (sw.maxR - 10) * (1 - Math.max(0, sw.life / sw.maxLife));
@@ -837,7 +979,7 @@
       if (cel.y - cel.r > H + 30) { cel.y = -cel.r - 30; cel.x = 40 + Math.random() * (W - 80); }
     }
 
-    const moveSpd = (player.turboTimer > 0 ? 780 : 335) * (player.slowTimer > 0 ? 0.52 : 1);
+    const moveSpd = (player.turboTimer > 0 ? 780 : 335 + (player.weaponTier - 1) * 30) * (player.slowTimer > 0 ? 0.52 : 1);
     if (keys['arrowleft'] || keys['a'] || dpadState.left) player.targetX -= moveSpd * dt;
     if (keys['arrowright'] || keys['d'] || dpadState.right) player.targetX += moveSpd * dt;
     if (keys['arrowup'] || keys['w'] || dpadState.up) player.targetY -= moveSpd * dt;
@@ -859,7 +1001,7 @@
 
     player.fireCooldown -= dt;
     if (state.autoFire && player.fireCooldown <= 0 && !['warp_portal', 'apex_rift'].includes(state.stage)) {
-      player.fireCooldown = player.apexTimer > 0 ? 0.13 : 0.19;
+      player.fireCooldown = player.apexTimer > 0 ? 0.13 : (player.weaponTier === 1 ? 0.2 : 0.16);
       firePlayerSalvo();
     }
 
@@ -941,7 +1083,10 @@
         if (Math.abs(b.x - en.x) < en.w * 0.54 && Math.abs(b.y - en.y) < en.h * 0.54) {
           en.hp -= b.dmg; hit = true;
           if (en.hp <= 0) {
-            state.score += en.pts || 50; spawnPickup('metal', en.x, en.y); spawnExplosion(en.x, en.y, '#ff4d6d', 10);
+            state.score += en.pts || 50;
+            const dropRoll = Math.random();
+            spawnPickup(dropRoll < 0.14 ? 'repair' : (dropRoll < 0.25 ? 'emp' : 'metal'), en.x, en.y);
+            spawnExplosion(en.x, en.y, '#ff4d6d', 10);
             const sq = en.squadId; state.enemies.splice(j, 1); recordSquadronKill(sq, en.x, en.y);
           }
         }
@@ -953,7 +1098,7 @@
           if (ast.hp <= 0) { splitAsteroidIntoBarrage(ast); state.asteroids.splice(k, 1); }
         }
       }
-      if (hit) state.playerBullets.splice(i, 1);
+      if (hit && !b.pierce) state.playerBullets.splice(i, 1);
     }
 
     for (let i = state.pickups.length - 1; i >= 0; i--) {
@@ -970,7 +1115,22 @@
         if (p.kind === 'upgrade') {
           player.weaponTier = Math.min(3, player.weaponTier + 1);
           player.apexTimer = Math.max(player.apexTimer, 12);
+          state.evolveFlash = 1.0;
+          addShockwave(player.x, player.y, '#ffd166', 140, 0.45);
+          if (player.weaponTier === 2) {
+            showRadio('GOLDSMITH', 'Solar Striker chassis online! 3-beam spread engaged.', 2.8);
+          } else {
+            showRadio('AMINA ZAZZAU', 'APEX FLAGSHIP online! Piercing lances & flanking pods live!', 3.0);
+          }
           addFloatingText(p.x, p.y, `SHIP MK-${player.weaponTier} ONLINE!`, '#ffd166');
+        } else if (p.kind === 'repair') {
+          player.hp = Math.min(player.maxHp, player.hp + 35);
+          addShockwave(player.x, player.y, '#00f5d4', 100, 0.35);
+          addFloatingText(p.x, p.y, 'NANOBOT +35% HP!', '#00f5d4');
+        } else if (p.kind === 'emp') {
+          state.empTimer = 4.0;
+          addShockwave(player.x, player.y, '#ff2a5f', 180, 0.55);
+          addFloatingText(p.x, p.y, 'EMP TIME-SLOW!', '#ff6b8b');
         } else if (p.kind === 'rescue_pod') {
           state.rescuedDroids += 1;
           if (state.planetCrisis) state.planetCrisis.podsRemaining = Math.max(0, state.planetCrisis.podsRemaining - 1);
@@ -984,24 +1144,24 @@
     for (let i = state.enemies.length - 1; i >= 0; i--) {
       const en = state.enemies[i];
       if (en.type === 'droid_top') {
-        en.weavePhase += dt * 3.2;
+        en.weavePhase += dt * 3.2 * timeScale;
         if (en.guardTargetX != null) {
-          en.orbitAngle = (en.orbitAngle || 0) + dt * 2.4;
+          en.orbitAngle = (en.orbitAngle || 0) + dt * 2.4 * timeScale;
           en.x += (en.guardTargetX + Math.cos(en.orbitAngle) * 58 - en.x) * Math.min(1, dt * 3);
           en.y += (en.guardTargetY + Math.sin(en.orbitAngle) * 32 - en.y) * Math.min(1, dt * 3);
         } else if (!en.diveActive) {
           en.x += (en.formX - en.x) * Math.min(1, dt * 2.8); en.y += (en.formY - en.y) * Math.min(1, dt * 2.4);
-          en.diveTimer -= dt;
+          en.diveTimer -= dt * timeScale;
           if (en.diveTimer <= 0 && en.y > 40) { en.diveActive = true; en.vy = Math.max(150, en.vy * 1.32); }
-        } else { en.x += Math.cos(en.weavePhase) * 85 * dt; en.y += en.vy * dt; }
-      } else { en.waveOffset += dt * 3.2; en.x += en.vx * dt; en.y = en.baseY + Math.sin(en.waveOffset) * 34; }
-      en.fireCd -= dt;
+        } else { en.x += Math.cos(en.weavePhase) * 85 * dt * timeScale; en.y += en.vy * dt * timeScale; }
+      } else { en.waveOffset += dt * 3.2 * timeScale; en.x += en.vx * dt * timeScale; en.y = en.baseY + Math.sin(en.waveOffset) * 34; }
+      en.fireCd -= dt * timeScale;
       if (en.fireCd <= 0) { en.fireCd = 1.35; state.enemyBullets.push({ x: en.x, y: en.y + 18, vx: state.perspective === 'sidescroll' ? -300 : 0, vy: state.perspective === 'sidescroll' ? 0 : 280, color: '#ff4d6d' }); }
       if (en.y > H + 60 || en.x < -70) { markSquadronEscaped(en.squadId); state.enemies.splice(i, 1); }
     }
 
     for (let i = state.harmonicWaves.length - 1; i >= 0; i--) {
-      const hw = state.harmonicWaves[i]; hw.x += hw.vx * dt; hw.life -= dt;
+      const hw = state.harmonicWaves[i]; hw.x += hw.vx * dt * timeScale; hw.life -= dt;
       if (Math.abs(hw.x - player.x) < 28 && Math.abs(hw.y - player.y) < hw.halfH) {
         if (player.mirrorShield > 0 || player.turboTimer > 0) { audio.reflect(); addFloatingText(player.x, player.y - 18, 'DEFLECTED!', '#90e0ef'); }
         else { player.slowTimer = Math.max(player.slowTimer, 1.8); damagePlayer(14); addFloatingText(player.x, player.y - 24, 'SLOWED!', '#ff9f1c'); }
@@ -1014,9 +1174,9 @@
       const b = state.bosses[i];
       if (state.perspective === 'topdown') {
         if (b.y < b.targetY) b.y += 95 * dt;
-        b.x += b.vx * dt;
+        b.x += b.vx * dt * timeScale;
         if (b.x < b.w * 0.5 + 18 || b.x > W - b.w * 0.5 - 18) b.vx *= -1;
-        b.specialCd -= dt;
+        b.specialCd -= dt * timeScale;
         if (b.specialCd <= 0) {
           b.specialCd = 2.6; b.telegraphTimer = 0.7; audio.telegraph();
           b.x = Math.max(55, Math.min(W - 55, player.x + (Math.random() < 0.5 ? -62 : 62)));
@@ -1026,8 +1186,8 @@
         }
       } else {
         if (b.x > b.targetX) b.x -= 130 * dt;
-        b.y += b.vy * dt; if (b.y < 96 || b.y > H - 170) b.vy *= -1;
-        b.specialCd -= dt;
+        b.y += b.vy * dt * timeScale; if (b.y < 96 || b.y > H - 170) b.vy *= -1;
+        b.specialCd -= dt * timeScale;
         if (b.specialCd <= 0) {
           b.specialCd = 3.0; b.telegraphTimer = 0.75; audio.telegraph();
           if (b.id === 'chronolock_side') {
@@ -1044,26 +1204,29 @@
         }
       }
       if (b.telegraphTimer > 0) b.telegraphTimer = Math.max(0, b.telegraphTimer - dt);
-      b.fireCd -= dt;
+      b.fireCd -= dt * timeScale;
       if (b.fireCd <= 0) { b.fireCd = 1.05; state.enemyBullets.push({ x: b.x - 24, y: b.y, vx: state.perspective === 'sidescroll' ? -310 : 0, vy: state.perspective === 'sidescroll' ? 0 : 285, color: '#ff4d6d' }); }
       if (b.hp <= 0) {
         audio.explosion(true); state.score += 1400 * state.chapter;
+        const defeated = state.bosses[i];
+        state.bosses.splice(i, 1);
         if (state.stage === 'topdown_boss' && state.warpRoundsUntilNext > 0) {
           state.warpRoundsUntilNext -= 1;
-          state.bosses.splice(i, 1);
           if (state.warpRoundsUntilNext === 0) enterTimeWarpPortal();
           else { state.stage = 'topdown_patrol'; state.stageTimer = 0; showBanner('1 ROUND LEFT UNTIL TRANSWARP!'); }
           continue;
         }
-        state.bosses.splice(i, 1);
+        if (state.stage === 'side_fleet_boss' && state.bosses.length === 0) {
+          startBossCrashToEarth(defeated);
+          return;
+        }
       }
     }
 
     if (state.stage === 'topdown_boss' && state.bosses.length === 0) enterTimeWarpPortal();
-    else if (state.stage === 'side_fleet_boss' && state.bosses.length === 0) enterApexRiftGate();
 
     for (let i = state.enemyBullets.length - 1; i >= 0; i--) {
-      const eb = state.enemyBullets[i]; eb.x += eb.vx * dt; eb.y += eb.vy * dt;
+      const eb = state.enemyBullets[i]; eb.x += eb.vx * dt * timeScale; eb.y += eb.vy * dt * timeScale;
       const dist = Math.hypot(eb.x - player.x, eb.y - player.y);
       if ((player.mirrorShield > 0 || player.turboTimer > 0) && dist < 46) {
         audio.reflect(); state.playerBullets.push({ x: eb.x, y: eb.y, vx: -eb.vx * 2, vy: -eb.vy * 2, dmg: 55, color: '#90e0ef' });
@@ -1102,16 +1265,30 @@
   function render() {
     ctx.save();
     if (state.shakeTime > 0 && state.shakeMag > 0) ctx.translate((Math.random() - 0.5) * 2 * state.shakeMag, (Math.random() - 0.5) * 2 * state.shakeMag);
-    const bg = ctx.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#040714'); bg.addColorStop(1, '#091128');
+    const bg = ctx.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, '#040714');
+    bg.addColorStop(1, state.stage === 'boss_crashing' ? '#2c0f08' : '#091128');
     ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
 
-    const streaking = state.stage === 'warp_portal' || player.turboTimer > 0;
+    const streaking = state.stage === 'warp_portal' || player.turboTimer > 0 || state.stage === 'boss_crashing';
     for (const s of state.stars) {
       ctx.fillStyle = `rgba(220,235,255,${s.alpha})`;
       if (streaking) ctx.fillRect(s.x, s.y, 2, 18);
       else { ctx.beginPath(); ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2); ctx.fill(); }
     }
     drawCelestials();
+
+    if (state.empTimer > 0) {
+      ctx.fillStyle = 'rgba(255, 42, 95, 0.08)';
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    for (const sw of state.shockwaves) {
+      ctx.save(); ctx.globalAlpha = Math.max(0, sw.life / sw.maxLife);
+      ctx.strokeStyle = sw.color; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
 
     if (state.stage === 'warp_portal') {
       ctx.save(); ctx.translate(state.portalX, state.portalY);
@@ -1143,6 +1320,12 @@
         ctx.strokeStyle = '#00f5d4'; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.arc(0, 0, r + 4, 0, Math.PI * 2); ctx.stroke();
         ctx.fillStyle = '#ffd166'; ctx.beginPath(); ctx.moveTo(0, -r); ctx.lineTo(r, 0); ctx.lineTo(0, r); ctx.lineTo(-r, 0); ctx.closePath(); ctx.fill();
         ctx.fillStyle = '#090d1a'; ctx.font = '900 7.5px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('MK', 0, 2.5);
+      } else if (p.kind === 'repair') {
+        ctx.fillStyle = '#00f5d4'; ctx.beginPath(); ctx.arc(0, 0, 10, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#051020'; ctx.font = '900 9px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('+HP', 0, 3);
+      } else if (p.kind === 'emp') {
+        ctx.fillStyle = '#ff2a5f'; ctx.beginPath(); ctx.arc(0, 0, 10, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.font = '900 7.5px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('EMP', 0, 2.5);
       } else if (p.kind === 'rescue_pod') {
         ctx.fillStyle = '#4ade80'; ctx.beginPath(); ctx.arc(0, 0, 8, 0, Math.PI * 2); ctx.fill();
       } else { ctx.fillStyle = '#ffd166'; ctx.fillRect(-5.5, -4.5, 11, 9); }
@@ -1184,6 +1367,18 @@
       ctx.restore();
     }
 
+    if (state.crashingBoss) {
+      ctx.save();
+      ctx.translate(state.crashingBoss.x, state.crashingBoss.y);
+      ctx.rotate(state.crashingBoss.rot);
+      if (state.crashingBoss.sprite && state.crashingBoss.sprite.ready) {
+        ctx.drawImage(state.crashingBoss.sprite.img, -state.crashingBoss.w * 0.5, -state.crashingBoss.h * 0.5, state.crashingBoss.w, state.crashingBoss.h);
+      } else {
+        ctx.fillStyle = '#ff5500'; ctx.fillRect(-40, -28, 80, 56);
+      }
+      ctx.restore();
+    }
+
     if (state.assistActive) {
       for (const w of state.wingmen) {
         ctx.save();
@@ -1199,10 +1394,22 @@
       }
     }
 
-    const shipSpr = player.apexTimer > 0 && sprites.playerApex.ready ? sprites.playerApex : sprites.playerTop;
+    // Evolved Player Ship using your locked sprites
+    let shipSpr = sprites.playerTop;
+    if (state.perspective === 'sidescroll' && sprites.playerLandingSide.ready && (player.weaponTier >= 3 || player.apexTimer > 0)) {
+      shipSpr = sprites.playerLandingSide;
+    } else if (player.apexTimer > 0 && sprites.playerApex.ready) {
+      shipSpr = sprites.playerApex;
+    } else if (player.weaponTier === 3 && sprites.playerApex.ready) {
+      shipSpr = sprites.playerApex;
+    } else if (player.weaponTier === 2 && sprites.playerTier2.ready) {
+      shipSpr = sprites.playerTier2;
+    }
+
     ctx.save(); ctx.translate(player.x, player.y);
-    if (state.perspective === 'sidescroll') ctx.rotate(Math.PI / 2);
-    if (shipSpr.ready) ctx.drawImage(shipSpr.img, -36, -36, 72, 72);
+    if (state.perspective === 'sidescroll' && shipSpr !== sprites.playerLandingSide) ctx.rotate(Math.PI / 2);
+    const sz = player.weaponTier === 3 ? 84 : (player.weaponTier === 2 ? 78 : 72);
+    if (shipSpr.ready) ctx.drawImage(shipSpr.img, -sz * 0.5, -sz * 0.5, sz, sz);
     else { ctx.fillStyle = '#00f5d4'; ctx.beginPath(); ctx.moveTo(0, -28); ctx.lineTo(24, 24); ctx.lineTo(-24, 24); ctx.closePath(); ctx.fill(); }
     ctx.restore();
 
@@ -1224,7 +1431,12 @@
       });
     }
 
-    for (const b of state.playerBullets) { ctx.fillStyle = b.color; ctx.beginPath(); ctx.arc(b.x, b.y, 4, 0, Math.PI * 2); ctx.fill(); }
+    if (state.evolveFlash > 0) {
+      ctx.fillStyle = `rgba(255, 209, 102, ${state.evolveFlash * 0.32})`;
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    for (const b of state.playerBullets) { ctx.fillStyle = b.color; ctx.beginPath(); ctx.arc(b.x, b.y, b.pierce ? 5.2 : 4, 0, Math.PI * 2); ctx.fill(); }
     for (const eb of state.enemyBullets) { ctx.fillStyle = eb.color; ctx.beginPath(); ctx.arc(eb.x, eb.y, 4.2, 0, Math.PI * 2); ctx.fill(); }
     for (const pt of state.particles) { ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife); ctx.fillStyle = pt.color; ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2); ctx.fill(); }
     ctx.globalAlpha = 1;
