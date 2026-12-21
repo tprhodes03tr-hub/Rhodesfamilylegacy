@@ -240,7 +240,7 @@
     <div class="brief-card">
       <h1 id="ov-title">Vanguard Space Fleet</h1>
       <p id="ov-desc">
-        Grab <strong>Gold MK-UP Orbs</strong> to evolve your ship (<strong>MK-1</strong> &rarr; <strong>Solar Striker</strong> &rarr; <strong>Apex Flagship</strong>), <strong>Cyan</strong> for hull repair, <strong>Crimson</strong> for EMP slow. Shoot down the fleet to watch them crash toward Earth and jump into the <strong>2D Cyber Brawler</strong>!
+        Grab <strong>Gold MK-UP Orbs</strong> to evolve your ship (<strong>MK-1 Zokito Interceptor</strong> &rarr; <strong>MK-2 Helix Wing Striker</strong> &rarr; <strong>MK-3 Solar Striker</strong> &rarr; <strong>MK-4 Sovereign Cruiser</strong>), <strong>Cyan</strong> for hull repair, <strong>Crimson</strong> for EMP slow. Shoot down the fleet to watch them crash toward Earth and jump into the <strong>2D Cyber Brawler</strong>!
       </p>
       <div class="ov-actions">
         <button id="ov-btn" class="start-btn">LAUNCH SOLO FLAGSHIP</button>
@@ -463,11 +463,12 @@
     return obj;
   }
 
-  // Locked Google Doc ship sprites + existing Space Fleet assets
+  // 4-Tier Vanguard Ship Upgrade Ladder + Locked Side Landing Ship
   const sprites = {
-    playerTop: loadSprite('vanguard-starship-top-helix.png'),          // MK-1 Scout
-    playerTier2: loadSprite('xochitl-solar-striker-helix.png'),        // MK-2 Solar Striker
-    playerApex: loadSprite('1797389763012.png'),                       // MK-3 Apex Flagship (top)
+    playerTop: loadSprite('zokito-star-interceptor-helix.png'),      // MK-1 Zokito Star Interceptor
+    playerTier2: loadSprite('1797389763012.png'),                      // MK-2 Helix Wing Striker
+    playerTier3: loadSprite('xochitl-solar-striker-helix.png'),        // MK-3 Solar Striker Vanguard
+    playerTier4: loadSprite('1796360523044.png'),                      // MK-4 Sovereign Astral Cruiser
     playerLandingSide: loadSprite('1797824190375.png'),                // Locked Crimson/Gold Side Landing Ship
     wingman1: loadSprite('nenambi-resonance-cruiser-helix.png'),       // Nénambi Cruiser
     wingman2: loadSprite('vanguard-starship-top-helix.png'),
@@ -679,7 +680,7 @@
       state.score += bonusPts; state.metal += 10 * state.chapter;
       addTrinity(15); syncRFLRewards(bonusPts, 10 * state.chapter);
       addFloatingText(x, y - 16, `SQUADRON WIPED +${bonusPts}!`, '#00f5d4');
-      if (player.weaponTier < 3) spawnPickup('upgrade', x, y, true);
+      if (player.weaponTier < 4) spawnPickup('upgrade', x, y, true);
       else {
         player.apexTimer = Math.min(26, player.apexTimer + 12);
         spawnPickup(Math.random() < 0.5 ? 'repair' : 'emp', x, y, false);
@@ -830,7 +831,7 @@
     if (prevBarrier > 0) {
       const absorbed = Math.min(prevBarrier, dmg * 0.62);
       boss.barrier -= absorbed; boss.hp -= dmg * 0.38;
-      if (boss.barrier <= 0 && player.weaponTier < 3) spawnPickup('upgrade', boss.x, boss.y, true);
+      if (boss.barrier <= 0 && player.weaponTier < 4) spawnPickup('upgrade', boss.x, boss.y, true);
     } else {
       boss.hp -= dmg;
     }
@@ -839,25 +840,31 @@
     else if (!boss.sigTriggered30 && pct <= 0.30 && boss.hp > 0) { boss.sigTriggered30 = true; boss.telegraphTimer = 1.05; audio.telegraph(); }
   }
 
-  // Distinct firepower per ship tier (MK-1 Scout -> MK-2 Solar Striker -> MK-3 Apex Flagship)
+  // Distinct firepower per ship tier (MK-1 Zokito -> MK-2 Helix Wing -> MK-3 Solar Striker -> MK-4 Sovereign Cruiser)
   function firePlayerSalvo() {
-    const isApex = player.apexTimer > 0, tier = isApex ? 3 : player.weaponTier;
+    const isApex = player.apexTimer > 0, tier = isApex ? 4 : player.weaponTier;
     audio.laser(isApex);
     if (state.perspective === 'topdown') {
       if (tier === 1) {
         state.playerBullets.push({ x: player.x - 10, y: player.y - 26, vx: 0, vy: -610, dmg: 14, color: '#00f5d4' });
         state.playerBullets.push({ x: player.x + 10, y: player.y - 26, vx: 0, vy: -610, dmg: 14, color: '#00f5d4' });
       } else if (tier === 2) {
-        // 3-beam fan spread
         state.playerBullets.push({ x: player.x, y: player.y - 28, vx: 0, vy: -690, dmg: 22, color: '#ffd166' });
-        state.playerBullets.push({ x: player.x - 16, y: player.y - 18, vx: -135, vy: -640, dmg: 18, color: '#00f5d4' });
-        state.playerBullets.push({ x: player.x + 16, y: player.y - 18, vx: 135, vy: -640, dmg: 18, color: '#00f5d4' });
+        state.playerBullets.push({ x: player.x - 18, y: player.y - 16, vx: -115, vy: -640, dmg: 18, color: '#00f5d4' });
+        state.playerBullets.push({ x: player.x + 18, y: player.y - 16, vx: 115, vy: -640, dmg: 18, color: '#00f5d4' });
+      } else if (tier === 3) {
+        state.playerBullets.push({ x: player.x - 8, y: player.y - 30, vx: 0, vy: -750, dmg: 28, color: '#ffd166', pierce: true });
+        state.playerBullets.push({ x: player.x + 8, y: player.y - 30, vx: 0, vy: -750, dmg: 28, color: '#ffd166', pierce: true });
+        state.playerBullets.push({ x: player.x - 28, y: player.y - 10, vx: -120, vy: -690, dmg: 20, color: '#ff9f1c' });
+        state.playerBullets.push({ x: player.x + 28, y: player.y - 10, vx: 120, vy: -690, dmg: 20, color: '#ff9f1c' });
       } else {
-        // MK-3 Apex Flagship: piercing center lances + flanking pods
-        state.playerBullets.push({ x: player.x - 8, y: player.y - 30, vx: 0, vy: -780, dmg: 32, color: '#ffd166', pierce: true });
-        state.playerBullets.push({ x: player.x + 8, y: player.y - 30, vx: 0, vy: -780, dmg: 32, color: '#ffd166', pierce: true });
-        state.playerBullets.push({ x: player.x - 32, y: player.y - 8, vx: -70, vy: -720, dmg: 22, color: '#00f5d4' });
-        state.playerBullets.push({ x: player.x + 32, y: player.y - 8, vx: 70, vy: -720, dmg: 22, color: '#00f5d4' });
+        // MK-4 Sovereign Astral Cruiser: twin piercing gold lances + flanking cyan pods + wide wing cannons
+        state.playerBullets.push({ x: player.x - 9, y: player.y - 34, vx: 0, vy: -820, dmg: 36, color: '#ffd166', pierce: true });
+        state.playerBullets.push({ x: player.x + 9, y: player.y - 34, vx: 0, vy: -820, dmg: 36, color: '#ffd166', pierce: true });
+        state.playerBullets.push({ x: player.x - 32, y: player.y - 8, vx: -45, vy: -760, dmg: 24, color: '#00f5d4' });
+        state.playerBullets.push({ x: player.x + 32, y: player.y - 8, vx: 45, vy: -760, dmg: 24, color: '#00f5d4' });
+        state.playerBullets.push({ x: player.x - 42, y: player.y + 4, vx: -180, vy: -680, dmg: 20, color: '#c77dff' });
+        state.playerBullets.push({ x: player.x + 42, y: player.y + 4, vx: 180, vy: -680, dmg: 20, color: '#c77dff' });
       }
     } else {
       if (tier === 1) {
@@ -867,11 +874,18 @@
         state.playerBullets.push({ x: player.x + 30, y: player.y, vx: 720, vy: 0, dmg: 24, color: '#ffd166' });
         state.playerBullets.push({ x: player.x + 22, y: player.y - 16, vx: 670, vy: -115, dmg: 18, color: '#00f5d4' });
         state.playerBullets.push({ x: player.x + 22, y: player.y + 16, vx: 670, vy: 115, dmg: 18, color: '#00f5d4' });
+      } else if (tier === 3) {
+        state.playerBullets.push({ x: player.x + 34, y: player.y - 7, vx: 780, vy: 0, dmg: 30, color: '#ffd166', pierce: true });
+        state.playerBullets.push({ x: player.x + 34, y: player.y + 7, vx: 780, vy: 0, dmg: 30, color: '#ffd166', pierce: true });
+        state.playerBullets.push({ x: player.x + 14, y: player.y - 26, vx: 720, vy: -75, dmg: 20, color: '#ff9f1c' });
+        state.playerBullets.push({ x: player.x + 14, y: player.y + 26, vx: 720, vy: 75, dmg: 20, color: '#ff9f1c' });
       } else {
-        state.playerBullets.push({ x: player.x + 34, y: player.y - 7, vx: 800, vy: 0, dmg: 34, color: '#ffd166', pierce: true });
-        state.playerBullets.push({ x: player.x + 34, y: player.y + 7, vx: 800, vy: 0, dmg: 34, color: '#ffd166', pierce: true });
-        state.playerBullets.push({ x: player.x + 14, y: player.y - 28, vx: 740, vy: -55, dmg: 22, color: '#00f5d4' });
-        state.playerBullets.push({ x: player.x + 14, y: player.y + 28, vx: 740, vy: 55, dmg: 22, color: '#00f5d4' });
+        state.playerBullets.push({ x: player.x + 38, y: player.y - 8, vx: 840, vy: 0, dmg: 38, color: '#ffd166', pierce: true });
+        state.playerBullets.push({ x: player.x + 38, y: player.y + 8, vx: 840, vy: 0, dmg: 38, color: '#ffd166', pierce: true });
+        state.playerBullets.push({ x: player.x + 18, y: player.y - 28, vx: 770, vy: -50, dmg: 24, color: '#00f5d4' });
+        state.playerBullets.push({ x: player.x + 18, y: player.y + 28, vx: 770, vy: 50, dmg: 24, color: '#00f5d4' });
+        state.playerBullets.push({ x: player.x + 8, y: player.y - 36, vx: 690, vy: -155, dmg: 20, color: '#c77dff' });
+        state.playerBullets.push({ x: player.x + 8, y: player.y + 36, vx: 690, vy: 155, dmg: 20, color: '#c77dff' });
       }
     }
   }
@@ -938,7 +952,6 @@
 
     const timeScale = state.empTimer > 0 ? 0.35 : 1;
 
-    // Sparks -> fire -> diving toward Earth crash sequence
     if (state.stage === 'boss_crashing' && state.crashingBoss) {
       state.crashTimer -= dt;
       state.crashingBoss.y += 185 * dt;
@@ -979,7 +992,7 @@
       if (cel.y - cel.r > H + 30) { cel.y = -cel.r - 30; cel.x = 40 + Math.random() * (W - 80); }
     }
 
-    const moveSpd = (player.turboTimer > 0 ? 780 : 335 + (player.weaponTier - 1) * 30) * (player.slowTimer > 0 ? 0.52 : 1);
+    const moveSpd = (player.turboTimer > 0 ? 780 : 335 + (player.weaponTier - 1) * 28) * (player.slowTimer > 0 ? 0.52 : 1);
     if (keys['arrowleft'] || keys['a'] || dpadState.left) player.targetX -= moveSpd * dt;
     if (keys['arrowright'] || keys['d'] || dpadState.right) player.targetX += moveSpd * dt;
     if (keys['arrowup'] || keys['w'] || dpadState.up) player.targetY -= moveSpd * dt;
@@ -1001,7 +1014,7 @@
 
     player.fireCooldown -= dt;
     if (state.autoFire && player.fireCooldown <= 0 && !['warp_portal', 'apex_rift'].includes(state.stage)) {
-      player.fireCooldown = player.apexTimer > 0 ? 0.13 : (player.weaponTier === 1 ? 0.2 : 0.16);
+      player.fireCooldown = player.apexTimer > 0 ? 0.12 : (player.weaponTier === 1 ? 0.2 : (player.weaponTier === 2 ? 0.17 : (player.weaponTier === 3 ? 0.15 : 0.13)));
       firePlayerSalvo();
     }
 
@@ -1045,7 +1058,7 @@
     } else if (state.stage === 'planet_crisis') {
       const pc = state.planetCrisis;
       if (pc && (pc.eruptionHp <= 0 || state.stageTimer >= 15)) {
-        if (pc.podsRemaining === 0 && player.weaponTier < 3) spawnPickup('upgrade', pc.x, pc.y + 48, true);
+        if (pc.podsRemaining === 0 && player.weaponTier < 4) spawnPickup('upgrade', pc.x, pc.y + 48, true);
         startTopDownBoss();
       }
     } else if (state.stage === 'warp_portal') {
@@ -1113,14 +1126,16 @@
       if (Math.hypot(p.x - player.x, p.y - player.y) < 38) {
         audio.powerup();
         if (p.kind === 'upgrade') {
-          player.weaponTier = Math.min(3, player.weaponTier + 1);
+          player.weaponTier = Math.min(4, player.weaponTier + 1);
           player.apexTimer = Math.max(player.apexTimer, 12);
           state.evolveFlash = 1.0;
           addShockwave(player.x, player.y, '#ffd166', 140, 0.45);
           if (player.weaponTier === 2) {
-            showRadio('GOLDSMITH', 'Solar Striker chassis online! 3-beam spread engaged.', 2.8);
+            showRadio('GOLDSMITH', 'Helix Wing Striker (MK-2) online! Dual wing cannons & 3-beam spread engaged.', 2.8);
+          } else if (player.weaponTier === 3) {
+            showRadio('XOCHITL', 'Solar Striker Vanguard (MK-3) online! Piercing solar lances engaged.', 2.8);
           } else {
-            showRadio('AMINA ZAZZAU', 'APEX FLAGSHIP online! Piercing lances & flanking pods live!', 3.0);
+            showRadio('AMINA ZAZZAU', 'Sovereign Astral Cruiser (MK-4) online! Full 6-beam flagship arsenal live!', 3.2);
           }
           addFloatingText(p.x, p.y, `SHIP MK-${player.weaponTier} ONLINE!`, '#ffd166');
         } else if (p.kind === 'repair') {
@@ -1394,21 +1409,21 @@
       }
     }
 
-    // Evolved Player Ship using your locked sprites
+    // Evolved Player Ship using your 4-tier upgrade ladder + locked side landing ship
     let shipSpr = sprites.playerTop;
     if (state.perspective === 'sidescroll' && sprites.playerLandingSide.ready && (player.weaponTier >= 3 || player.apexTimer > 0)) {
       shipSpr = sprites.playerLandingSide;
-    } else if (player.apexTimer > 0 && sprites.playerApex.ready) {
-      shipSpr = sprites.playerApex;
-    } else if (player.weaponTier === 3 && sprites.playerApex.ready) {
-      shipSpr = sprites.playerApex;
+    } else if ((player.apexTimer > 0 || player.weaponTier === 4) && sprites.playerTier4.ready) {
+      shipSpr = sprites.playerTier4;
+    } else if (player.weaponTier === 3 && sprites.playerTier3.ready) {
+      shipSpr = sprites.playerTier3;
     } else if (player.weaponTier === 2 && sprites.playerTier2.ready) {
       shipSpr = sprites.playerTier2;
     }
 
     ctx.save(); ctx.translate(player.x, player.y);
     if (state.perspective === 'sidescroll' && shipSpr !== sprites.playerLandingSide) ctx.rotate(Math.PI / 2);
-    const sz = player.weaponTier === 3 ? 84 : (player.weaponTier === 2 ? 78 : 72);
+    const sz = player.weaponTier === 4 ? 92 : (player.weaponTier === 3 ? 84 : (player.weaponTier === 2 ? 78 : 72));
     if (shipSpr.ready) ctx.drawImage(shipSpr.img, -sz * 0.5, -sz * 0.5, sz, sz);
     else { ctx.fillStyle = '#00f5d4'; ctx.beginPath(); ctx.moveTo(0, -28); ctx.lineTo(24, 24); ctx.lineTo(-24, 24); ctx.closePath(); ctx.fill(); }
     ctx.restore();
