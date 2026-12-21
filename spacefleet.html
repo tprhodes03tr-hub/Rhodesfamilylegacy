@@ -322,16 +322,32 @@
     window.location.href = 'Games.html';
   }
 
+  // Restored original working handoff so it does not 404 on GitHub Pages
   function transitionToApexBrawler() {
     clearTimeout(brawlerWarpTimer);
     state.running = false; state.countingDown = false; countdownLayer.style.display = 'none';
     overlay.style.display = 'none';
+
     try {
-      if (window.parent && window.parent !== window && window.parent.postMessage) {
+      if (window.parent && window.parent !== window && typeof window.parent.postMessage === 'function') {
         window.parent.postMessage({ type: 'RFL_FLEET_COMPLETE', nextSector: 'brawler', chapter: state.chapter }, '*');
+        window.parent.postMessage({ type: 'RFL_START_SECTOR', sector: 'brawler', chapter: state.chapter }, '*');
+      }
+      if (window.parent && window.parent.RFLCampaigns && typeof window.parent.RFLCampaigns.selectSector === 'function') {
+        window.parent.RFLCampaigns.selectSector('brawler');
+        return;
+      }
+      if (window.RFLCampaigns && typeof window.RFLCampaigns.selectSector === 'function') {
+        window.RFLCampaigns.selectSector('brawler');
+        return;
+      }
+      if (window.RFLBridge && typeof window.RFLBridge.navigateHubRoute === 'function') {
+        window.RFLBridge.navigateHubRoute('Games.html?sector=brawler');
+        return;
       }
     } catch (_) {}
-    window.location.href = './apex-brawler-v2.html?hero=marcus&boss=chrono-lock&gauntlet=1&stage=1&total=3';
+
+    window.location.href = 'Games.html?sector=brawler';
   }
 
   btnHub.addEventListener('click', returnToCommandDeck);
@@ -570,7 +586,7 @@
         x: Math.max(40, Math.min(W - 40, ox + side * 66)), y: Math.max(60, oy - 36),
         formX: ox + side * 56, formY: oy + 14, diveActive: false, diveTimer: 2.2,
         guardTargetX: ox, guardTargetY: oy, orbitAngle: i * Math.PI,
-        w: 54, h: 54, vx: side * 60, vy: 55, weavePhase: i,
+        w: 68, h: 68, vx: side * 60, vy: 55, weavePhase: i,
         hp: Math.round(72 * diff), maxHp: Math.round(72 * diff), pts: 65, hitFlash: 0, fireCd: 1.05
       });
     }
@@ -626,7 +642,7 @@
         x: entrySide < 0 ? -42 - i * 46 : W + 42 + i * 46, y: -36 - i * 28,
         formX: W * (0.24 + i * 0.26), formY: Math.min(250, H * (0.18 + (i % 2) * 0.06)),
         diveActive: false, diveTimer: 1.45 + i * 0.52, tractorActive: false, canTractor: tier.pts === 120 && i === 1,
-        w: tier.pts === 120 ? 64 : 56, h: tier.pts === 120 ? 64 : 56,
+        w: tier.pts === 120 ? 84 : 74, h: tier.pts === 120 ? 84 : 74,
         vx: entrySide < 0 ? 155 : -155, vy: tier.speed * 1.05, weavePhase: i * 1.15,
         hp: Math.round(tier.hp * diff), maxHp: Math.round(tier.hp * diff), pts: tier.pts * state.chapter, hitFlash: 0, fireCd: 0.9 + i * 0.32
       });
@@ -640,7 +656,7 @@
       const y = Math.max(96, Math.min(H - 154, H * lanes[i % lanes.length]));
       state.enemies.push({
         type: 'droid_side', squadId, tier, gangIdx: i, row: tier.row, col: i % 2,
-        x: W + 58 + i * 62, y, baseY: y, w: tier.pts === 120 ? 74 : 62, h: tier.pts === 120 ? 62 : 54,
+        x: W + 58 + i * 62, y, baseY: y, w: tier.pts === 120 ? 96 : 82, h: tier.pts === 120 ? 80 : 68,
         vx: -(tier.speed * 1.5), waveOffset: i * 1.25,
         hp: Math.round(tier.hp * diff), maxHp: Math.round(tier.hp * diff), pts: tier.pts * state.chapter, hitFlash: 0, fireCd: 0.95 + i * 0.3
       });
@@ -758,7 +774,7 @@
     syncRFLRewards(rewardPts, state.metal);
     overlayPrimaryAction = 'brawler';
     ovTitle.textContent = 'Fleet Command Cleared!';
-    ovDesc.innerHTML = `Score: <strong>${state.score.toLocaleString()}</strong> | +<strong>${rewardPts.toLocaleString()} Hub Pts</strong>.<br>Entering <strong>Apex Brawler v2</strong> finale...`;
+    ovDesc.innerHTML = `Score: <strong>${state.score.toLocaleString()}</strong> | +<strong>${rewardPts.toLocaleString()} Hub Pts</strong>.<br>Entering <strong>Apex Brawler</strong> finale...`;
     ovBtn.textContent = 'ENTER APEX BRAWLER NOW →'; ovSecondaryBtn.style.display = 'block'; overlay.style.display = 'flex';
     clearTimeout(brawlerWarpTimer);
     brawlerWarpTimer = setTimeout(transitionToApexBrawler, 2400);
@@ -875,7 +891,6 @@
       if (Math.hypot(player.x - state.portalX, player.y - state.portalY) < 68) {
         startSideScrollerWaves();
       } else if (state.portalY > H + 85) {
-        // Dodged! Stay in top-down patrol and bring the portal back after 2 wave cycles
         state.warpRoundsUntilNext = 2;
         state.stage = 'topdown_patrol'; state.stageTimer = 0;
         hudMode.textContent = 'TOP-DOWN (WARP DODGED)';
@@ -1077,7 +1092,6 @@
     }
     drawCelestials();
 
-    // Multi-ring Transwarp Tunnel
     if (state.stage === 'warp_portal') {
       ctx.save(); ctx.translate(state.portalX, state.portalY);
       for (let ring = 3; ring >= 1; ring--) {
@@ -1089,7 +1103,6 @@
       ctx.restore();
     }
 
-    // Jagged Crimson-Gold Apex Brawler Rift
     if (state.stage === 'apex_rift') {
       ctx.save(); ctx.translate(W * 0.5, state.apexRiftY);
       const pulse = 1 + Math.sin(performance.now() * 0.012) * 0.08;
@@ -1102,7 +1115,6 @@
       ctx.restore();
     }
 
-    // Compact pickups
     for (const p of state.pickups) {
       ctx.save(); ctx.translate(p.x, p.y);
       if (p.kind === 'upgrade') {
@@ -1121,7 +1133,6 @@
       ctx.beginPath(); ctx.arc(hw.x, hw.y, hw.halfH, -Math.PI * 0.45, Math.PI * 0.45); ctx.stroke(); ctx.restore();
     }
 
-    // Droid sprites with safe fallback
     for (const en of state.enemies) {
       ctx.save();
       if (en.type === 'droid_top' && sprites.droidsTop.ready && sprites.droidsTop.img.naturalWidth > 0) {
@@ -1136,17 +1147,37 @@
       ctx.restore();
     }
 
-    // Bosses facing left toward the player in side-scroller view
+    // Bosses facing toward the player in BOTH views
     for (const b of state.bosses) {
-      ctx.save(); ctx.translate(b.x, b.y);
-      if (state.perspective === 'sidescroll' && b.sprite !== sprites.chronoSide) ctx.scale(-1, 1);
-      if (b.sprite && b.sprite.ready) ctx.drawImage(b.sprite.img, -b.w * 0.5, -b.h * 0.5, b.w, b.h);
-      else { ctx.fillStyle = '#ff2a5f'; ctx.fillRect(-36, -36, 72, 72); }
+      ctx.save();
+      ctx.translate(b.x, b.y);
+      if (state.perspective === 'sidescroll') {
+        if (b.sprite !== sprites.chronoSide) ctx.rotate(Math.PI / 2);
+      } else if (b.rotate180) {
+        ctx.rotate(Math.PI);
+      }
+      if (b.sprite && b.sprite.ready) {
+        ctx.drawImage(b.sprite.img, -b.w * 0.5, -b.h * 0.5, b.w, b.h);
+      } else {
+        ctx.fillStyle = '#ff2a5f'; ctx.fillRect(-36, -36, 72, 72);
+      }
       ctx.restore();
     }
 
+    // Restored Assist Squad cruiser sprites
     if (state.assistActive) {
-      for (const w of state.wingmen) { ctx.fillStyle = w.color; ctx.beginPath(); ctx.arc(w.x, w.y, 12, 0, Math.PI * 2); ctx.fill(); }
+      for (const w of state.wingmen) {
+        ctx.save();
+        ctx.translate(w.x, w.y);
+        if (state.perspective === 'sidescroll') ctx.rotate(Math.PI / 2);
+        if (w.sprite && w.sprite.ready) {
+          ctx.drawImage(w.sprite.img, -28, -28, 56, 56);
+        } else {
+          ctx.fillStyle = w.color;
+          ctx.beginPath(); ctx.moveTo(0, -18); ctx.lineTo(14, 16); ctx.lineTo(-14, 16); ctx.closePath(); ctx.fill();
+        }
+        ctx.restore();
+      }
     }
 
     const shipSpr = player.apexTimer > 0 && sprites.playerApex.ready ? sprites.playerApex : sprites.playerTop;
@@ -1156,7 +1187,6 @@
     else { ctx.fillStyle = '#00f5d4'; ctx.beginPath(); ctx.moveTo(0, -28); ctx.lineTo(24, 24); ctx.lineTo(-24, 24); ctx.closePath(); ctx.fill(); }
     ctx.restore();
 
-    // Pure dual-layer laser Trinity beam
     if (state.trinityTimer > 0) {
       const target = state.bosses[0] || state.enemies[0];
       const tx = target ? target.x : (state.perspective === 'topdown' ? player.x : W);
