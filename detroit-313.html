@@ -35,22 +35,26 @@
     canvas#gridCanvas { display: block; width: 100%; height: 100%; touch-action: none; }
     #tree-intro {
       position: absolute; inset: 0; z-index: 24;
-      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
       background: radial-gradient(circle at 50% 48%, rgba(15, 23, 42, 0.55), rgba(3, 7, 18, 0.94)); cursor: pointer;
     }
     #tree-intro-ring {
-      position: relative; width: 152px; height: 152px; border-radius: 999px;
+      position: relative; width: 156px; height: 156px; border-radius: 999px;
       border: 3px solid var(--gold); box-shadow: 0 0 28px rgba(245, 197, 66, 0.45);
       display: grid; place-items: center; overflow: hidden; background: rgba(6, 14, 32, 0.92);
     }
-    #tree-intro-img { grid-area: 1 / 1; width: 84%; height: 84%; object-fit: contain; opacity: 0.45; }
+    #tree-intro-img { grid-area: 1 / 1; width: 84%; height: 84%; object-fit: contain; opacity: 0.52; }
     #tree-intro-num {
       grid-area: 1 / 1; position: relative; z-index: 2; display: flex; align-items: center; justify-content: center;
-      width: 100%; height: 100%; font: 900 56px/1 system-ui, sans-serif; color: #fde047;
+      width: 100%; height: 100%; font: 900 58px/1 system-ui, sans-serif; color: #fde047;
+      text-shadow: 0 0 18px rgba(0, 0, 0, 0.95), 0 0 12px rgba(245, 197, 66, 0.7);
     }
     #tree-intro-label {
       padding: 6px 16px; border-radius: 999px; border: 1px solid rgba(250, 204, 21, 0.72);
       background: rgba(6, 14, 32, 0.92); color: #7dd3fc; font: 900 11px/1.2 system-ui, sans-serif; text-transform: uppercase;
+    }
+    #tree-intro-sub {
+      font: 800 9.5px/1.2 system-ui, sans-serif; color: #cbd5e1; letter-spacing: 1.1px; text-transform: uppercase;
     }
     #radio-banner {
       position: absolute; top: 8px; left: 50%; transform: translateX(-50%); z-index: 9;
@@ -115,10 +119,11 @@
       <canvas id="gridCanvas"></canvas>
       <div id="tree-intro" title="Tap to launch immediately">
         <div id="tree-intro-ring">
-          <img id="tree-intro-img" src="packed-marrow-tree.png" alt="" onerror="this.style.display='none';" />
+          <img id="tree-intro-img" src="packed-marrow-tree.png" alt="Helix Tree" onerror="this.style.display='none';" />
           <div id="tree-intro-num">3</div>
         </div>
         <div id="tree-intro-label">DETROIT '313 &mdash; LAUNCH SEQUENCE</div>
+        <div id="tree-intro-sub">PRIME TRINITY &bull; MARROW NEXUS</div>
       </div>
       <div id="radio-banner">
         <div id="radio-speaker">MOTHER LUETTA</div>
@@ -241,6 +246,18 @@
         ctx.restore();
         return true;
       }
+      function drawGridFrame(img, cols, rows, idx, cx, cy, drawW, drawH, alpha = 1, blendMode = 'source-over') {
+        if (!ready(img)) return false;
+        const frame = Math.max(0, idx) % (cols * rows);
+        const col = frame % cols, row = Math.floor(frame / cols);
+        const cw = img.naturalWidth / cols, ch = img.naturalHeight / rows;
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.globalCompositeOperation = blendMode;
+        ctx.drawImage(img, col * cw, row * ch, cw, ch, cx - drawW * 0.5, cy - drawH * 0.5, drawW, drawH);
+        ctx.restore();
+        return true;
+      }
 
       const sprites = {
         helixCar: loadImg(['marcus-prime-313-helix.png', '1796960817572.png']),
@@ -249,6 +266,7 @@
         battleTank: loadImg(['1797873913895.png', '1796960817572.png']),
         cycleHolo: loadImg(['marcus-prime-313-cycle-helix.png']),
         zokitoShip: loadImg(['zokito-star-interceptor-helix.png']),
+        trinityPrime: loadImg(['1797716603693.jpg']),
         apacheHeli: loadImg(['1797871075380.png']),
         enemyCar: loadImg(['Screenshot_20261210_125859_Chrome.png', 'ouroboros-car-front.png']),
         enemyTruck: loadImg(['Screenshot_20261209_224635_Chrome.png']),
@@ -257,13 +275,15 @@
 
       const state = {
         rigIdx: 0, lap: 1, maxLaps: 15, miles: 0, speed: 155, hull: 100, aura: 35,
-        domeActive: false, domeCharge: 0, turboTimer: 0, zokitoTimer: 0, decoyTimer: 0,
+        domeActive: false, domeCharge: 0, turboTimer: 0, zokitoTimer: 0, zokitoBeamTimer: 0,
+        surgeAnimTimer: 0, surgeAnimStart: 0, decoyTimer: 0,
         scoutY: -60, scoutActive: false, boltArcs: [], missiles: [],
         hitCooldown: 0, roadScroll: 0, shake: 0, scoreBank: 0, radioTimer: 0,
         chatterIdx: 0, chatterCooldown: 8,
         apaches: [], siegeTank: null,
         chasers: [], oncomingTrucks: [], orbs: [], shots: [], sparks: [], slipstream: []
       };
+      let surgeBeam = null; // High-tech Trinity Laser Globe Beam
       const player = { lane: 1, x: W * 0.5, y: H - 145 };
       const input = { left: false, right: false, gas: false, brake: false };
 
@@ -326,6 +346,16 @@
         showRadio('VOLT CYCLE', 'ROAR! Scout ahead + holograms locking Apache fire!', 3.0);
       }
 
+      function triggerZokitoRescue(autoRescue = false) {
+        state.zokitoTimer = Math.max(state.zokitoTimer, 7.5);
+        state.zokitoBeamTimer = 1.6;
+        state.hull = Math.min(100, state.hull + (autoRescue ? 34 : 18));
+        state.hitCooldown = Math.max(state.hitCooldown, 1.1);
+        playTurboRev();
+        sparks(player.x, player.y, '#f5c542', 14);
+        showRadio('ZOKITO SHIP', autoRescue ? 'Backup tractor beam locked—rebuilding Helix nanobots!' : 'Tractor rescue online—nanobot hull patch active!', 2.8);
+      }
+
       function fireVolt() {
         const amp = 1 + (state.domeCharge / 100) * 1.8 + state.rigIdx * 0.15;
         const dmg = Math.round(42 * amp);
@@ -351,11 +381,35 @@
       }
 
       function triggerTrinitySurge() {
-        deployScoutAndHolograms(); state.domeActive = true; state.domeCharge = 100;
-        state.chasers = []; state.oncomingTrucks = []; state.shots = [];
-        state.apaches.forEach(a => { a.hp -= 120; });
-        if (state.siegeTank) state.siegeTank.hp -= 140;
-        state.scoreBank += 300;
+        deployScoutAndHolograms();
+        triggerZokitoRescue(false);
+        state.domeActive = true;
+        state.domeCharge = 100;
+        state.surgeAnimTimer = 1.4;
+        state.surgeAnimStart = performance.now();
+        state.shake = Math.max(state.shake, 11);
+
+        const primaryTarget = state.siegeTank || state.apaches[0] || state.oncomingTrucks[0];
+        const tx = primaryTarget ? primaryTarget.x : player.x;
+        const ty = primaryTarget ? primaryTarget.y : 72;
+        surgeBeam = {
+          timer: 0.95,
+          duration: 0.95,
+          x1: player.x,
+          y1: player.y - 28,
+          x2: tx,
+          y2: ty,
+          globeRadius: 26
+        };
+
+        state.chasers = [];
+        state.oncomingTrucks = [];
+        state.shots = [];
+        state.apaches.forEach(a => { a.hp -= 140; });
+        if (state.siegeTank) state.siegeTank.hp -= 170;
+        state.scoreBank += 350;
+        playTurboRev();
+        showRadio('PRIME TRINITY', 'Globe locked—high-tech Trinity laser lance cutting the 313!', 3.2);
       }
 
       function portalToWakan() {
@@ -427,6 +481,8 @@
 
         state.turboTimer = Math.max(0, state.turboTimer - dt);
         state.zokitoTimer = Math.max(0, state.zokitoTimer - dt);
+        state.zokitoBeamTimer = Math.max(0, state.zokitoBeamTimer - dt);
+        state.surgeAnimTimer = Math.max(0, state.surgeAnimTimer - dt);
         state.decoyTimer = Math.max(0, state.decoyTimer - dt);
         state.hitCooldown = Math.max(0, state.hitCooldown - dt);
         state.shake = Math.max(0, state.shake - dt * 24);
@@ -451,6 +507,18 @@
         }
         player.y = input.gas ? Math.max(H * 0.56, player.y - 140 * dt) : (input.brake ? Math.min(H - 110, player.y + 140 * dt) : player.y + (H - 150 - player.y) * Math.min(1, dt * 4));
         player.x += (laneCenterX(player.lane, player.y) - player.x) * Math.min(1, dt * 14);
+
+        if (surgeBeam) {
+          surgeBeam.timer -= dt;
+          const anchor = state.siegeTank || state.apaches[0];
+          surgeBeam.x1 = player.x;
+          surgeBeam.y1 = player.y - 28;
+          if (anchor) {
+            surgeBeam.x2 = anchor.x;
+            surgeBeam.y2 = anchor.y;
+          }
+          if (surgeBeam.timer <= 0) surgeBeam = null;
+        }
 
         if (state.scoutActive) {
           state.scoutY -= 390 * dt;
@@ -572,7 +640,11 @@
           const s = state.shots[i]; s.y += s.vy * dt;
           if (Math.hypot(s.x - player.x, s.y - player.y) < (state.domeActive ? 54 : 36)) {
             if (state.domeActive) { state.domeCharge = Math.min(100, state.domeCharge + 28); sparks(s.x, s.y, '#fde047', 7); }
-            else if (currentRig() !== 'HOVERCRAFT' && state.hitCooldown <= 0) { state.hitCooldown = 0.45; state.hull = Math.max(10, state.hull - 7); }
+            else if (currentRig() !== 'HOVERCRAFT' && state.hitCooldown <= 0) {
+              state.hitCooldown = 0.45;
+              state.hull = Math.max(10, state.hull - 7);
+              if (state.hull <= 24) triggerZokitoRescue(true);
+            }
             state.shots.splice(i, 1); continue;
           }
           if (s.y > H + 40 || s.y < -40) state.shots.splice(i, 1);
@@ -671,9 +743,55 @@
 
         if (state.zokitoTimer > 0) {
           const zx = player.x + 68, zy = player.y - 58;
-          ctx.strokeStyle = 'rgba(250, 204, 21, 0.55)'; ctx.lineWidth = 3;
+          ctx.save();
+          ctx.strokeStyle = state.zokitoBeamTimer > 0 ? 'rgba(56, 189, 248, 0.85)' : 'rgba(250, 204, 21, 0.55)';
+          ctx.lineWidth = state.zokitoBeamTimer > 0 ? 5 : 3;
           ctx.beginPath(); ctx.moveTo(player.x, player.y); ctx.lineTo(zx, zy); ctx.stroke();
+          ctx.restore();
           drawSpriteFit(sprites.zokitoShip, zx, zy, 92, 92, '#f5c542');
+        }
+
+        if (state.surgeAnimTimer > 0) {
+          const sFrame = Math.floor((performance.now() - state.surgeAnimStart) / 140) % 6;
+          drawGridFrame(sprites.trinityPrime, 3, 2, sFrame, player.x, player.y - 24, 196, 168, 0.9, 'screen');
+        }
+
+        if (surgeBeam) {
+          const p = Math.max(0, surgeBeam.timer / surgeBeam.duration);
+          const pulse = 1 + Math.sin(performance.now() * 0.045) * 0.18;
+          ctx.save();
+          ctx.globalAlpha = Math.min(1, p * 1.25);
+          ctx.lineCap = 'round';
+
+          // Multi-layer Trinity Laser Beam
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.42)';
+          ctx.lineWidth = 28 * pulse;
+          ctx.beginPath(); ctx.moveTo(surgeBeam.x1, surgeBeam.y1); ctx.lineTo(surgeBeam.x2, surgeBeam.y2); ctx.stroke();
+
+          ctx.strokeStyle = 'rgba(250, 204, 21, 0.85)';
+          ctx.lineWidth = 13 * pulse;
+          ctx.beginPath(); ctx.moveTo(surgeBeam.x1, surgeBeam.y1); ctx.lineTo(surgeBeam.x2, surgeBeam.y2); ctx.stroke();
+
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 4;
+          ctx.beginPath(); ctx.moveTo(surgeBeam.x1, surgeBeam.y1); ctx.lineTo(surgeBeam.x2, surgeBeam.y2); ctx.stroke();
+
+          // High-tech Laser Globe at origin & impact
+          [[surgeBeam.x1, surgeBeam.y1, 0.85], [surgeBeam.x2, surgeBeam.y2, 1.35]].forEach(([gx, gy, mult]) => {
+            const r = surgeBeam.globeRadius * mult * pulse;
+            const grad = ctx.createRadialGradient(gx, gy, r * 0.12, gx, gy, r);
+            grad.addColorStop(0, 'rgba(255, 255, 255, 0.98)');
+            grad.addColorStop(0.45, 'rgba(250, 204, 21, 0.85)');
+            grad.addColorStop(0.78, 'rgba(56, 189, 248, 0.45)');
+            grad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+            ctx.fillStyle = grad;
+            ctx.beginPath(); ctx.arc(gx, gy, r, 0, Math.PI * 2); ctx.fill();
+
+            ctx.strokeStyle = '#fde047';
+            ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.arc(gx, gy, r * 0.92, 0, Math.PI * 2); ctx.stroke();
+          });
+          ctx.restore();
         }
 
         const lift = currentRig() === 'HOVERCRAFT' ? -8 : 0;
