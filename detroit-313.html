@@ -303,15 +303,14 @@
         lap: 1, maxLaps: 15, miles: 0, speed: 155,
         hull: 100, aura: 35, shockCharge: 0,
         hoverMode: true, turboTimer: 0, shockTimer: 0, zokitoTimer: 0, zokitoCd: 0,
-        trinityBeamTimer: 0, carsDefeated: 0,
+        trinityBeamTimer: 0, carsDefeated: 0, hitCooldown: 0,
         roadScroll: 0, shake: 0, scoreBank: 0,
-        tankBoss: null, tankSpawned: false,
-        ironclad: null, ironcladSpawnedLap5: false,
+        tankBoss: null, ironclad: null, ironcladSpawnedLap5: false,
         dockPortal: null,
-        traffic: [], enemyShots: [], orbs: [], bolts: [], bikes: [], slipstream: []
+        traffic: [], enemyShots: [], orbs: [], bolts: [], bikes: [], slipstream: [], sparks: []
       };
 
-      const player = { lane: 1, x: W * 0.4, y: H - 145, targetX: W * 0.4 };
+      const player = { lane: 1, x: W * 0.4, y: H - 145, targetX: W * 0.4, prevX: W * 0.4 };
       const input = { left: false, right: false, gas: false, brake: false };
 
       function roadCurveOffset(yPos) {
@@ -324,6 +323,14 @@
         return left + ((laneIdx + 0.5) / LANES) * roadW;
       }
 
+      function spawnSparks(x, y, color, count = 8) {
+        for (let i = 0; i < count; i++) {
+          const ang = Math.random() * Math.PI * 2;
+          const spd = 70 + Math.random() * 170;
+          state.sparks.push({ x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, life: 0.35, color });
+        }
+      }
+
       function spawnTraffic() {
         const roll = Math.random();
         const kind = roll < 0.62 ? 'car' : (roll < 0.80 ? 'truck' : (roll < 0.92 ? 'heli' : 'tank'));
@@ -334,15 +341,17 @@
           y: -80,
           vy: kind === 'car' ? 255 : (kind === 'truck' ? 185 : (kind === 'heli' ? 145 : 120)),
           hp: kind === 'tank' ? 130 : (kind === 'truck' ? 75 : (kind === 'heli' ? 55 : 35)),
+          radius: kind === 'tank' ? 44 : (kind === 'truck' ? 38 : 30),
           weaveCd: 1.0 + Math.random() * 1.4,
           shotCd: 1.4 + Math.random() * 1.2,
+          telegraph: 0,
           x: W * 0.5
         });
       }
 
       function spawnTankMiniBoss() {
         if (state.tankBoss || state.ironclad) return;
-        state.tankBoss = { x: W * 0.5, y: 120, vx: 42, hp: 220, maxHp: 220, shotCd: 1.4 };
+        state.tankBoss = { x: W * 0.5, y: 120, vx: 42, hp: 220, maxHp: 220, shotCd: 1.4, telegraph: 0 };
         banner.textContent = 'ARBORAL TANK INBOUND — CENTER LANE!';
         showRadio('MARCUS PRIME', 'Heavy green tank pushing down Woodward—dome up and fire!', 3.2);
       }
@@ -356,7 +365,7 @@
       function spawnIronclad() {
         if (state.ironclad) return;
         state.tankBoss = null;
-        state.ironclad = { name: 'IRONCLAD • STREET DREADNOUGHT', x: W * 0.5, y: 150, vx: 65, hp: 380, maxHp: 380 };
+        state.ironclad = { name: 'IRONCLAD • STREET DREADNOUGHT', x: W * 0.5, y: 150, vx: 65, hp: 380, maxHp: 380, shotCd: 1.8, telegraph: 0 };
         bossHud.style.display = 'block';
         banner.textContent = 'BOSS INBOUND: UPSCALED IRONCLAD!';
         showRadio('WAKAN', 'Belle Isle sensors show Ironclad blocking Woodward! Break his plating!', 3.6);
@@ -385,17 +394,21 @@
       function activateShock() {
         state.shockTimer = 2.6;
         state.shockCharge = Math.min(100, state.shockCharge + 35);
-        // Kinetic dome pushback & absorption
+        spawnSparks(player.x, player.y, '#38bdf8', 12);
         for (let i = state.traffic.length - 1; i >= 0; i--) {
           const tr = state.traffic[i];
           const d = Math.hypot(tr.x - player.x, tr.y - player.y);
-          if (d < 130) {
+          if (d < 138) {
             tr.lane = tr.x < player.x ? Math.max(0, tr.lane - 1) : Math.min(LANES - 1, tr.lane + 1);
-            tr.y -= 55;
-            if (state.shockCharge >= 95 && tr.kind === 'car') { state.scoreBank += 90; state.traffic.splice(i, 1); }
+            tr.y -= 62;
+            tr.shotCd = Math.max(tr.shotCd, 1.4);
+            if (state.shockCharge >= 95 && tr.kind === 'car') {
+              spawnSparks(tr.x, tr.y, '#fde047', 10);
+              state.scoreBank += 90; state.traffic.splice(i, 1);
+            }
           }
         }
-        banner.textContent = 'KINETIC DOME PUSHBACK ACTIVE!';
+        banner.textContent = 'KINETIC DOME PUSHBACK & STUN!';
         beep(440, 0.12, 'sine', 0.06);
       }
 
@@ -415,12 +428,13 @@
           return;
         }
         spawnZokitoAssist();
-        state.trinityBeamTimer = 1.1;
-        state.shockTimer = Math.max(state.shockTimer, 2.2);
+        state.trinityBeamTimer = 1.25;
+        state.shockTimer = Math.max(state.shockTimer, 2.4);
         state.shake = 8;
         state.aura = Math.max(0, state.aura - 35);
         state.shockCharge = 0;
         const wiped = state.traffic.length;
+        state.traffic.forEach(tr => spawnSparks(tr.x, tr.y, '#fde047', 8));
         state.traffic.length = 0;
         state.enemyShots.length = 0;
         if (state.tankBoss) state.tankBoss.hp -= 95;
@@ -509,6 +523,7 @@
         if (state.zokitoTimer > 0) state.zokitoTimer = Math.max(0, state.zokitoTimer - dt);
         if (state.zokitoCd > 0) state.zokitoCd = Math.max(0, state.zokitoCd - dt);
         if (state.trinityBeamTimer > 0) state.trinityBeamTimer = Math.max(0, state.trinityBeamTimer - dt);
+        if (state.hitCooldown > 0) state.hitCooldown = Math.max(0, state.hitCooldown - dt);
         if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 22);
 
         const targetSpeed = state.turboTimer > 0 ? 305 : (input.gas ? 225 : (input.brake ? 95 : 175));
@@ -519,6 +534,10 @@
         for (let i = state.slipstream.length - 1; i >= 0; i--) {
           state.slipstream[i].y += (state.speed * 2.4) * dt;
           if (state.slipstream[i].y > H + 60) state.slipstream.splice(i, 1);
+        }
+        for (let i = state.sparks.length - 1; i >= 0; i--) {
+          const sp = state.sparks[i]; sp.x += sp.vx * dt; sp.y += sp.vy * dt; sp.life -= dt;
+          if (sp.life <= 0) state.sparks.splice(i, 1);
         }
 
         if (state.miles >= state.lap * 2.1 && state.lap < state.maxLaps) {
@@ -539,16 +558,17 @@
           if (input.left) { player.lane = Math.max(0, player.lane - 1); laneDebounce = steerDelay; }
           else if (input.right) { player.lane = Math.min(LANES - 1, player.lane + 1); laneDebounce = steerDelay; }
         }
+        player.prevX = player.x;
         player.y = input.gas ? Math.max(H * 0.56, player.y - 140 * dt) : (input.brake ? Math.min(H - 110, player.y + 140 * dt) : player.y + (H - 150 - player.y) * Math.min(1, dt * 4));
         player.targetX = laneCenterX(player.lane, player.y);
         player.x += (player.targetX - player.x) * Math.min(1, dt * (state.hoverMode ? 15 : 11));
+        if (!state.hoverMode && Math.abs(player.x - player.prevX) > 7) spawnSparks(player.x, player.y + 24, '#f59e0b', 2);
 
         trafficTimer -= dt;
         if (trafficTimer <= 0) { trafficTimer = Math.max(0.52, 1.05 - state.lap * 0.03); spawnTraffic(); }
         orbTimer -= dt;
         if (orbTimer <= 0) { orbTimer = 2.6; spawnOrb(); }
 
-        // Hologram cycles
         for (let i = state.bikes.length - 1; i >= 0; i--) {
           const bk = state.bikes[i]; bk.y += bk.vy * dt;
           for (let j = state.traffic.length - 1; j >= 0; j--) {
@@ -557,16 +577,15 @@
           if (bk.y < -40) state.bikes.splice(i, 1);
         }
 
-        // Bolts
         for (let i = state.bolts.length - 1; i >= 0; i--) {
           const b = state.bolts[i]; b.y -= 620 * dt;
-          if (state.tankBoss && Math.hypot(b.x - state.tankBoss.x, b.y - state.tankBoss.y) < 56) {
-            state.tankBoss.hp -= b.dmg; state.scoreBank += 110; state.bolts.splice(i, 1);
+          if (state.tankBoss && Math.hypot(b.x - state.tankBoss.x, b.y - state.tankBoss.y) < 58) {
+            state.tankBoss.hp -= b.dmg; spawnSparks(b.x, b.y, '#fde047', 6); state.scoreBank += 110; state.bolts.splice(i, 1);
             if (state.tankBoss.hp <= 0) { syncWallet(state.scoreBank + 350, 20); state.scoreBank = 0; state.tankBoss = null; }
             continue;
           }
-          if (state.ironclad && Math.hypot(b.x - state.ironclad.x, b.y - state.ironclad.y) < 62) {
-            state.ironclad.hp -= b.dmg; state.scoreBank += 120; state.bolts.splice(i, 1);
+          if (state.ironclad && Math.hypot(b.x - state.ironclad.x, b.y - state.ironclad.y) < 64) {
+            state.ironclad.hp -= b.dmg; spawnSparks(b.x, b.y, '#38bdf8', 6); state.scoreBank += 120; state.bolts.splice(i, 1);
             if (state.ironclad.hp <= 0) {
               syncWallet(state.scoreBank + 600, 40); state.scoreBank = 0;
               state.ironclad = null; bossHud.style.display = 'none';
@@ -577,8 +596,8 @@
           }
           for (let j = state.traffic.length - 1; j >= 0; j--) {
             const tr = state.traffic[j];
-            if (Math.hypot(b.x - tr.x, b.y - tr.y) < 38) {
-              tr.hp -= b.dmg; state.bolts.splice(i, 1);
+            if (Math.hypot(b.x - tr.x, b.y - tr.y) < tr.radius + 10) {
+              tr.hp -= b.dmg; spawnSparks(b.x, b.y, '#fde047', 5); state.bolts.splice(i, 1);
               if (tr.hp <= 0) {
                 state.scoreBank += 100; state.aura = Math.min(100, state.aura + 9);
                 if (tr.kind === 'car') { state.carsDefeated += 1; if (state.carsDefeated % 8 === 0) spawnTankMiniBoss(); }
@@ -590,7 +609,6 @@
           if (b.y < -30) state.bolts.splice(i, 1);
         }
 
-        // Traffic weaving & box-in AI
         for (let i = state.traffic.length - 1; i >= 0; i--) {
           const tr = state.traffic[i];
           tr.y += (tr.vy + state.speed * 0.35) * dt;
@@ -602,42 +620,58 @@
               tr.lane = Math.max(0, Math.min(LANES - 1, desired));
             }
           }
-          tr.shotCd -= dt;
-          if ((tr.kind === 'heli' || tr.kind === 'tank') && tr.shotCd <= 0 && tr.y > 40 && tr.y < player.y - 70) {
-            tr.shotCd = 2.1;
-            state.enemyShots.push({ x: tr.x, y: tr.y + 24, vy: 280 });
+          if (tr.kind === 'heli' || tr.kind === 'tank') {
+            tr.shotCd -= dt;
+            if (tr.shotCd <= 0.45 && tr.shotCd > 0 && tr.y > 40 && tr.y < player.y - 70) tr.telegraph = 0.45;
+            if (tr.shotCd <= 0 && tr.y > 40 && tr.y < player.y - 70) {
+              tr.shotCd = 2.1; tr.telegraph = 0;
+              state.enemyShots.push({ x: tr.x, y: tr.y + 24, vy: 280 });
+            }
           }
           tr.x = laneCenterX(tr.lane, tr.y);
 
-          if (Math.hypot(tr.x - player.x, tr.y - player.y) < 40) {
+          if (Math.hypot(tr.x - player.x, tr.y - player.y) < tr.radius + 22) {
             if (state.shockTimer > 0) {
               state.shockCharge = Math.min(100, state.shockCharge + 35);
+              spawnSparks(tr.x, tr.y, '#38bdf8', 10);
               state.scoreBank += 90; state.traffic.splice(i, 1); continue;
             }
-            if (!state.hoverMode) { state.hull = Math.max(15, state.hull - 8); state.shake = 5; }
-            else { state.shockCharge = Math.min(100, state.shockCharge + 10); }
+            if (state.hitCooldown <= 0) {
+              state.hitCooldown = 0.55;
+              if (state.hoverMode) {
+                state.shockCharge = Math.min(100, state.shockCharge + 12);
+                spawnSparks(tr.x, tr.y, '#fde047', 6);
+                tr.lane = tr.x < player.x ? Math.max(0, tr.lane - 1) : Math.min(LANES - 1, tr.lane + 1);
+                tr.y -= 36;
+                continue;
+              }
+              state.hull = Math.max(15, state.hull - 8);
+              state.shake = 6;
+              spawnSparks(tr.x, tr.y, '#ef4444', 10);
+            }
             state.traffic.splice(i, 1); continue;
           }
           if (tr.y > H + 90) state.traffic.splice(i, 1);
         }
 
-        // Enemy shots (feed kinetic dome!)
         for (let i = state.enemyShots.length - 1; i >= 0; i--) {
           const s = state.enemyShots[i]; s.y += s.vy * dt;
           if (Math.hypot(s.x - player.x, s.y - player.y) < 36) {
             if (state.shockTimer > 0) {
               state.shockCharge = Math.min(100, state.shockCharge + 40);
               state.aura = Math.min(100, state.aura + 15);
+              spawnSparks(s.x, s.y, '#fde047', 7);
               state.scoreBank += 70;
-            } else if (!state.hoverMode) {
+            } else if (!state.hoverMode && state.hitCooldown <= 0) {
+              state.hitCooldown = 0.45;
               state.hull = Math.max(15, state.hull - 6);
+              spawnSparks(s.x, s.y, '#f97316', 7);
             }
             state.enemyShots.splice(i, 1); continue;
           }
           if (s.y > H + 30) state.enemyShots.splice(i, 1);
         }
 
-        // Orbs with distinct roles
         for (let i = state.orbs.length - 1; i >= 0; i--) {
           const o = state.orbs[i]; o.y += (state.speed * 0.7) * dt; o.x = laneCenterX(o.lane, o.y);
           if (Math.hypot(o.x - player.x, o.y - player.y) < 36) {
@@ -654,6 +688,7 @@
           tb.x += tb.vx * dt;
           if (tb.x < W * 0.25 || tb.x > W * 0.75) tb.vx *= -1;
           tb.shotCd -= dt;
+          tb.telegraph = tb.shotCd <= 0.45 && tb.shotCd > 0 ? 0.45 : 0;
           if (tb.shotCd <= 0) { tb.shotCd = 1.6; state.enemyShots.push({ x: tb.x, y: tb.y + 34, vy: 290 }); }
         }
 
@@ -661,6 +696,9 @@
           const ic = state.ironclad;
           ic.x += ic.vx * dt;
           if (ic.x < W * 0.25 || ic.x > W * 0.75) ic.vx *= -1;
+          ic.shotCd -= dt;
+          ic.telegraph = ic.shotCd <= 0.45 && ic.shotCd > 0 ? 0.45 : 0;
+          if (ic.shotCd <= 0) { ic.shotCd = 1.8; state.enemyShots.push({ x: ic.x, y: ic.y + 42, vy: 310 }); }
           bossFill.style.width = `${Math.max(0, (ic.hp / ic.maxHp) * 100)}%`;
         }
 
@@ -688,16 +726,21 @@
         ctx.save();
         if (state.shake > 0) ctx.translate((Math.random() - 0.5) * state.shake, (Math.random() - 0.5) * state.shake);
 
-        // Belle Isle water backdrop + ripples
+        // Belle Isle river corridor + ripples + waterfront pylons (no buildings)
         const waterGrad = ctx.createLinearGradient(0, 0, W, 0);
-        waterGrad.addColorStop(0, '#062b46'); waterGrad.addColorStop(0.18, '#0c4a6e');
-        waterGrad.addColorStop(0.82, '#0c4a6e'); waterGrad.addColorStop(1, '#062b46');
+        waterGrad.addColorStop(0, '#052238'); waterGrad.addColorStop(0.18, '#0b4466');
+        waterGrad.addColorStop(0.82, '#0b4466'); waterGrad.addColorStop(1, '#052238');
         ctx.fillStyle = waterGrad; ctx.fillRect(0, 0, W, H);
 
         ctx.strokeStyle = 'rgba(125, 211, 252, 0.14)'; ctx.lineWidth = 1.5;
         for (let y = (state.roadScroll * 0.25) % 44; y < H; y += 44) {
           ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
         }
+
+        // Subtle bridge/pier shadow bands
+        const shadowY = ((state.roadScroll * 0.35) % (H + 260)) - 130;
+        ctx.fillStyle = 'rgba(2, 8, 20, 0.28)';
+        ctx.fillRect(0, shadowY, W, 44);
 
         const roadW = Math.min(W * 0.78, 420);
         ctx.beginPath();
@@ -713,7 +756,19 @@
         ctx.fillStyle = state.hoverMode ? '#091a33' : '#0d1629'; ctx.fill();
         ctx.strokeStyle = state.hoverMode ? '#fde047' : '#38bdf8'; ctx.lineWidth = 2.5; ctx.stroke();
 
-        // Lane dashes + cybernetic mag-rails when hovering
+        // Waterfront buoys & gold/cyan edge chevrons
+        for (let y = (state.roadScroll * 0.7) % 86; y < H; y += 86) {
+          const left = (W - roadW) * 0.5 + roadCurveOffset(y);
+          const right = (W + roadW) * 0.5 + roadCurveOffset(y);
+          ctx.fillStyle = '#f59e0b';
+          ctx.beginPath(); ctx.arc(Math.max(10, left - 12), y, 4.5, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(Math.min(W - 10, right + 12), y, 4.5, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.5)'; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.moveTo(left + 4, y + 10); ctx.lineTo(left + 12, y); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(right - 4, y + 10); ctx.lineTo(right - 12, y); ctx.stroke();
+        }
+
+        // Lane dashes
         ctx.strokeStyle = state.hoverMode ? 'rgba(56, 189, 248, 0.55)' : 'rgba(250, 204, 21, 0.42)';
         ctx.lineWidth = 2; ctx.setLineDash([16, 18]); ctx.lineDashOffset = -state.roadScroll;
         for (let l = 1; l < LANES; l++) {
@@ -726,9 +781,14 @@
         }
         ctx.setLineDash([]);
 
-        // Turbo slipstream streaks
+        // Turbo slipstream streaks & hover wake spray
         ctx.strokeStyle = 'rgba(253, 224, 71, 0.55)'; ctx.lineWidth = 2;
         state.slipstream.forEach(s => { ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(s.x, s.y + s.len); ctx.stroke(); });
+        if (state.hoverMode) {
+          ctx.strokeStyle = 'rgba(125, 211, 252, 0.45)'; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.moveTo(player.x - 26, player.y + 32); ctx.lineTo(player.x - 42, player.y + 62); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(player.x + 26, player.y + 32); ctx.lineTo(player.x + 42, player.y + 62); ctx.stroke();
+        }
 
         // Green Wakan Dock Incursion Ring
         if (state.dockPortal) {
@@ -741,14 +801,18 @@
           ctx.restore();
         }
 
-        // Metal orbs with distinct colors
+        // Metal orbs
         state.orbs.forEach(o => {
           ctx.fillStyle = o.kind === 'aura' ? '#facc15' : (o.kind === 'charge' ? '#38bdf8' : '#22c55e');
           ctx.beginPath(); ctx.arc(o.x, o.y, 10, 0, Math.PI * 2); ctx.fill();
         });
 
-        // Traffic + Apache helicopter fallback
+        // Traffic & telegraphs
         state.traffic.forEach(tr => {
+          if (tr.telegraph > 0) {
+            ctx.strokeStyle = '#fde047'; ctx.lineWidth = 2.5;
+            ctx.beginPath(); ctx.arc(tr.x, tr.y + 24, 18, 0, Math.PI * 2); ctx.stroke();
+          }
           const isTank = tr.kind === 'tank';
           const w = isTank ? 72 : (tr.kind === 'truck' ? 56 : 48);
           const h = isTank ? 88 : (tr.kind === 'truck' ? 80 : 66);
@@ -787,6 +851,10 @@
         // Center-lane Arboral Tank mini-boss
         if (state.tankBoss) {
           const tb = state.tankBoss;
+          if (tb.telegraph > 0) {
+            ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 3;
+            ctx.beginPath(); ctx.arc(tb.x, tb.y + 34, 24, 0, Math.PI * 2); ctx.stroke();
+          }
           if (imgReady(sprites.enemyTank)) ctx.drawImage(sprites.enemyTank, tb.x - 48, tb.y - 52, 96, 104);
           else { ctx.fillStyle = '#166534'; ctx.fillRect(tb.x - 42, tb.y - 44, 84, 88); }
         }
@@ -794,6 +862,10 @@
         // Upscaled Ironclad boss
         if (state.ironclad) {
           const ic = state.ironclad;
+          if (ic.telegraph > 0) {
+            ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 3;
+            ctx.beginPath(); ctx.arc(ic.x, ic.y + 42, 26, 0, Math.PI * 2); ctx.stroke();
+          }
           if (imgReady(sprites.ironclad)) ctx.drawImage(sprites.ironclad, ic.x - 56, ic.y - 44, 112, 88);
           else { ctx.fillStyle = '#64748b'; ctx.fillRect(ic.x - 52, ic.y - 36, 104, 72); }
         }
@@ -812,7 +884,7 @@
           ctx.fillStyle = grad; ctx.fillRect(player.x - 28, 0, 56, player.y);
         }
 
-        // Marcus Prime car (hover vs asphalt)
+        // Marcus Prime car
         const pImg = state.hoverMode && imgReady(sprites.hoverCar) ? sprites.hoverCar : (imgReady(sprites.suvCar) ? sprites.suvCar : null);
         if (pImg) ctx.drawImage(pImg, player.x - 34, player.y - 42, 68, 84);
         else { ctx.fillStyle = '#0ea5e9'; ctx.fillRect(player.x - 24, player.y - 34, 48, 68); }
@@ -821,6 +893,13 @@
           ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 3.5;
           ctx.beginPath(); ctx.arc(player.x, player.y, 48, 0, Math.PI * 2); ctx.stroke();
         }
+
+        // Impact sparks
+        state.sparks.forEach(sp => {
+          ctx.fillStyle = sp.color;
+          ctx.beginPath(); ctx.arc(sp.x, sp.y, 3, 0, Math.PI * 2); ctx.fill();
+        });
+
         ctx.restore();
       }
 
