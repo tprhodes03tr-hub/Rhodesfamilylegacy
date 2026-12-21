@@ -163,7 +163,7 @@
       const COUSIN_CHATTER = [
         { speaker: 'WAKAN', text: 'Hey cousin, how you doing over there?' },
         { speaker: 'MARCUS PRIME', text: "Yeah, I'm handling my business on the 313." },
-        { speaker: 'WAKAN', text: 'Sub sonar is clean—hit that green Wakan Dock ring whenever you want to dive.' },
+        { speaker: 'WAKAN', text: 'Sub sonar is clean—steer into that green Wakan Dock ring when it rolls past!' },
         { speaker: 'MARCUS PRIME', text: 'Copy that, cousin. Dome charged and Apaches in my sights.' }
       ];
 
@@ -275,15 +275,18 @@
 
       const state = {
         rigIdx: 0, lap: 1, maxLaps: 15, miles: 0, speed: 155, hull: 100, aura: 35,
-        domeActive: false, domeCharge: 0, turboTimer: 0, zokitoTimer: 0, zokitoBeamTimer: 0,
+        domeActive: false, domeCharge: 0, domePulseTimer: 0,
+        turboTimer: 0, zokitoTimer: 0, zokitoBeamTimer: 0,
         surgeAnimTimer: 0, surgeAnimStart: 0, decoyTimer: 0,
         scoutY: -60, scoutActive: false, boltArcs: [], missiles: [],
         hitCooldown: 0, roadScroll: 0, shake: 0, scoreBank: 0, radioTimer: 0,
         chatterIdx: 0, chatterCooldown: 8,
+        // Anchored Wakan Dock beacon on world/miles coordinates
+        dockMiles: 1.6, dockScreenY: -120, dockScreenX: 0, dockActive: false,
         apaches: [], siegeTank: null,
         chasers: [], oncomingTrucks: [], orbs: [], shots: [], sparks: [], slipstream: []
       };
-      let surgeBeam = null; // High-tech Trinity Laser Globe Beam
+      let surgeBeam = null;
       const player = { lane: 1, x: W * 0.5, y: H - 145 };
       const input = { left: false, right: false, gas: false, brake: false };
 
@@ -370,9 +373,52 @@
         playBump(680);
       }
 
+      function blastWithDomePulse() {
+        const pulseRadius = 148;
+        state.domePulseTimer = 0.36;
+        state.shake = Math.max(state.shake, 8);
+        playBump(180);
+        sparks(player.x, player.y, '#38bdf8', 18);
+
+        let cleared = 0;
+        for (let i = state.chasers.length - 1; i >= 0; i--) {
+          const c = state.chasers[i];
+          const dx = c.x - player.x, dy = c.y - player.y, dist = Math.hypot(dx, dy);
+          if (dist < pulseRadius) {
+            const nx = dist > 0.01 ? dx / dist : (i % 2 === 0 ? -1 : 1);
+            c.hp = (c.hp ?? 60) - 55;
+            if (c.hp <= 0 || dist < 76) {
+              sparks(c.x, c.y, '#fde047', 16);
+              state.scoreBank += 120;
+              state.chasers.splice(i, 1);
+              cleared += 1;
+            } else {
+              c.vx = nx * 420;
+              c.vy = 260; // shove backwards behind player
+              c.stun = 0.7;
+              sparks(c.x, c.y, '#38bdf8', 10);
+            }
+          }
+        }
+        state.oncomingTrucks.forEach(t => {
+          const dx = t.x - player.x, dy = t.y - player.y, dist = Math.hypot(dx, dy);
+          if (dist < pulseRadius) {
+            t.hp -= 35;
+            t.y -= 95;
+            sparks(t.x, t.y, '#f97316', 10);
+          }
+        });
+        return cleared;
+      }
+
       function toggleDome() {
         state.domeActive = !state.domeActive;
-        showRadio('MARCUS PRIME', state.domeActive ? 'Kinetic Dome UP—absorb hits to charge VOLT!' : 'Dome lowered.', 1.9);
+        if (state.domeActive) {
+          const cleared = blastWithDomePulse();
+          showRadio('MARCUS PRIME', cleared > 0 ? `Kinetic Dome SHOCKWAVE! Shattered ${cleared} flanker${cleared > 1 ? 's' : ''}!` : 'Kinetic Dome UP—shockwave pushed enemies back!', 2.2);
+        } else {
+          showRadio('MARCUS PRIME', 'Dome lowered.', 1.9);
+        }
       }
 
       function activateTurbo() {
@@ -385,6 +431,7 @@
         triggerZokitoRescue(false);
         state.domeActive = true;
         state.domeCharge = 100;
+        blastWithDomePulse();
         state.surgeAnimTimer = 1.4;
         state.surgeAnimStart = performance.now();
         state.shake = Math.max(state.shake, 11);
@@ -446,9 +493,10 @@
       }
 
       canvas.addEventListener('pointerdown', (e) => {
+        if (!state.dockActive) return;
         const rect = canvas.getBoundingClientRect();
         const px = e.clientX - rect.left, py = e.clientY - rect.top;
-        if (Math.hypot(px - (W - 18), py - H * 0.46) <= 46) portalToWakan();
+        if (Math.hypot(px - state.dockScreenX, py - state.dockScreenY) <= 56) portalToWakan();
       });
 
       const hold = (id, key) => {
@@ -482,6 +530,7 @@
         state.turboTimer = Math.max(0, state.turboTimer - dt);
         state.zokitoTimer = Math.max(0, state.zokitoTimer - dt);
         state.zokitoBeamTimer = Math.max(0, state.zokitoBeamTimer - dt);
+        state.domePulseTimer = Math.max(0, state.domePulseTimer - dt);
         state.surgeAnimTimer = Math.max(0, state.surgeAnimTimer - dt);
         state.decoyTimer = Math.max(0, state.decoyTimer - dt);
         state.hitCooldown = Math.max(0, state.hitCooldown - dt);
@@ -491,6 +540,22 @@
         state.speed += (targetSpd - state.speed) * Math.min(1, dt * 5);
         state.roadScroll += state.speed * dt * 1.25;
         state.miles += (state.speed / 3600) * dt * 18;
+
+        // Anchored Wakan Dock projection: fixed in world miles so driving faster closes the gap!
+        const milesToDock = state.dockMiles - state.miles;
+        const pixelsPerMile = 520;
+        state.dockScreenY = player.y - milesToDock * pixelsPerMile;
+        const roadW = Math.min(W * 0.78, 420);
+        state.dockScreenX = (W + roadW) * 0.5 + roadCurveOffset(state.dockScreenY) - 18;
+        state.dockActive = state.dockScreenY > -70 && state.dockScreenY < H + 70;
+        if (state.dockActive && Math.hypot(player.x - state.dockScreenX, player.y - state.dockScreenY) < 62) {
+          portalToWakan();
+          return;
+        }
+        // Re-anchor dock further down the highway after passing it
+        if (milesToDock < -1.1) {
+          state.dockMiles = state.miles + 3.2;
+        }
 
         if (state.miles >= state.lap * 2.1 && state.lap < state.maxLaps) {
           state.lap += 1; state.scoreBank += 150;
@@ -530,7 +595,7 @@
         if (chaserTimer <= 0 && state.chasers.length < 2) {
           chaserTimer = 2.6;
           const lane = Math.max(0, Math.min(LANES - 1, player.lane + (Math.random() < 0.5 ? -1 : 1)));
-          state.chasers.push({ lane, x: laneCenterX(lane, H + 50), y: H + 50, shotCd: 1.4 });
+          state.chasers.push({ lane, x: laneCenterX(lane, H + 50), y: H + 50, vx: 0, vy: 0, hp: 60, stun: 0, shotCd: 1.4 });
         }
         truckTimer -= dt;
         if (truckTimer <= 0) {
@@ -541,22 +606,53 @@
         orbTimer -= dt;
         if (orbTimer <= 0) { orbTimer = 3.1; spawnOrb(); }
 
-        for (let i = 0; i < state.chasers.length; i++) {
+        for (let i = state.chasers.length - 1; i >= 0; i--) {
           const c = state.chasers[i];
-          const targetLane = c.lane < player.lane ? Math.max(0, player.lane - 1) : Math.min(LANES - 1, player.lane + 1);
-          c.x += (laneCenterX(targetLane, c.y) - c.x) * Math.min(1, dt * 4);
-          c.y += (player.y + 16 - c.y) * Math.min(1, dt * 1.4);
-          c.shotCd -= dt;
-          if (c.shotCd <= 0) { c.shotCd = 1.9; state.shots.push({ x: c.x, y: c.y - 24, vy: -240, color: '#ef4444' }); }
-          const dx = c.x - player.x, dy = c.y - player.y, dist = Math.hypot(dx, dy);
-          if (dist < 58 && dist > 0.01) {
-            const push = (58 - dist) * 0.65;
-            c.x += (dx / dist) * push * (state.rigIdx >= 2 ? 1.8 : 1);
-            player.x -= (dx / dist) * push * (state.rigIdx >= 3 ? 0.25 : 0.6);
-            if (state.domeActive) state.domeCharge = Math.min(100, state.domeCharge + 18);
-            else if (state.hitCooldown <= 0) { state.hitCooldown = 0.65; state.hull = Math.max(10, state.hull - 6); }
-            playBump(140); sparks((player.x + c.x) * 0.5, (player.y + c.y) * 0.5, '#fde047', 6);
+          if (c.stun > 0) {
+            c.stun -= dt;
+            c.x += (c.vx || 0) * dt;
+            c.y += (c.vy || 0) * dt;
+            c.vx *= 0.9; c.vy *= 0.9;
+          } else {
+            // Anti-flank rule: only the first chaser pulls alongside; second staggers behind
+            const desiredY = i === 0 ? player.y + 18 : player.y + 115;
+            const targetLane = i === 0
+              ? (c.lane < player.lane ? Math.max(0, player.lane - 1) : Math.min(LANES - 1, player.lane + 1))
+              : player.lane;
+            c.x += (laneCenterX(targetLane, c.y) - c.x) * Math.min(1, dt * 4);
+            c.y += (desiredY - c.y) * Math.min(1, dt * 2.1);
+            c.shotCd -= dt;
+            if (c.shotCd <= 0) { c.shotCd = 1.9; state.shots.push({ x: c.x, y: c.y - 24, vy: -240, color: '#ef4444' }); }
           }
+
+          const dx = c.x - player.x, dy = c.y - player.y, dist = Math.hypot(dx, dy);
+          const hitRadius = state.domeActive ? 78 : 58;
+          if (dist < hitRadius && dist > 0.01) {
+            const nx = dx / dist, ny = dy / dist;
+            if (state.domeActive) {
+              // Active Dome violently bounces & damages flanking cars instead of letting them pin you
+              c.vx = nx * 380;
+              c.vy = Math.max(180, ny * 260);
+              c.stun = 0.65;
+              c.hp = (c.hp ?? 60) - 35;
+              state.domeCharge = Math.min(100, state.domeCharge + 18);
+              playBump(220);
+              sparks((player.x + c.x) * 0.5, (player.y + c.y) * 0.5, '#38bdf8', 10);
+              if (c.hp <= 0) {
+                sparks(c.x, c.y, '#fde047', 14);
+                state.scoreBank += 120;
+                state.chasers.splice(i, 1);
+                continue;
+              }
+            } else {
+              const push = (hitRadius - dist) * 0.65;
+              c.x += nx * push * (state.rigIdx >= 2 ? 1.8 : 1);
+              player.x -= nx * push * (state.rigIdx >= 3 ? 0.25 : 0.6);
+              if (state.hitCooldown <= 0) { state.hitCooldown = 0.65; state.hull = Math.max(10, state.hull - 6); }
+              playBump(140); sparks((player.x + c.x) * 0.5, (player.y + c.y) * 0.5, '#fde047', 6);
+            }
+          }
+          if (c.y > H + 190) state.chasers.splice(i, 1);
         }
 
         for (let i = state.oncomingTrucks.length - 1; i >= 0; i--) {
@@ -569,9 +665,9 @@
             state.shots.push({ x: t.x, y: t.y + 34, vy: 320, color: '#f97316' });
           }
           const dist = Math.hypot(t.x - player.x, t.y - player.y);
-          if (dist < 66) {
-            t.y -= 36;
-            if (state.domeActive) state.domeCharge = Math.min(100, state.domeCharge + 25);
+          if (dist < (state.domeActive ? 82 : 66)) {
+            t.y -= state.domeActive ? 85 : 36;
+            if (state.domeActive) { state.domeCharge = Math.min(100, state.domeCharge + 25); t.hp -= 25; }
             else if (state.hitCooldown <= 0) { state.hitCooldown = 0.65; state.hull = Math.max(10, state.hull - (state.rigIdx >= 3 ? 2 : 9)); }
             playBump(95); sparks(t.x, t.y, '#f97316', 8);
           }
@@ -699,20 +795,23 @@
         }
         ctx.setLineDash([]);
 
-        // Clickable Wakan Dock green ring on right edge
-        const dockX = W - 18, dockY = H * 0.46;
-        ctx.save();
-        ctx.strokeStyle = '#22c55e'; ctx.fillStyle = 'rgba(21, 128, 61, 0.25)'; ctx.lineWidth = 4;
-        ctx.beginPath(); ctx.arc(dockX, dockY, 34 + Math.sin(performance.now() * 0.006) * 3, 0, Math.PI * 2);
-        ctx.fill(); ctx.stroke();
-        ctx.fillStyle = '#dcfce7'; ctx.font = '900 8px sans-serif'; ctx.textAlign = 'center';
-        ctx.fillText('WAKAN', dockX - 6, dockY - 2); ctx.fillText('DOCK', dockX - 6, dockY + 8);
-        ctx.restore();
+        // Anchored Wakan Dock green ring scrolling past at real road speed
+        if (state.dockActive) {
+          ctx.save();
+          ctx.strokeStyle = '#22c55e'; ctx.fillStyle = 'rgba(21, 128, 61, 0.3)'; ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.arc(state.dockScreenX, state.dockScreenY, 36 + Math.sin(performance.now() * 0.008) * 3, 0, Math.PI * 2);
+          ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#dcfce7'; ctx.font = '900 8.5px sans-serif'; ctx.textAlign = 'center';
+          ctx.fillText('WAKAN', state.dockScreenX, state.dockScreenY - 2);
+          ctx.fillText('DOCK', state.dockScreenX, state.dockScreenY + 9);
+          ctx.restore();
+        }
 
         const orbColors = { aura: '#facc15', shock: '#38bdf8', nano: '#22c55e', dome: '#fb923c' };
         state.orbs.forEach(o => { ctx.fillStyle = orbColors[o.kind] || '#facc15'; ctx.beginPath(); ctx.arc(o.x, o.y, 10, 0, Math.PI * 2); ctx.fill(); });
 
-        state.chasers.forEach(c => drawSpriteFit(sprites.enemyCar, c.x, c.y, 60, 74, '#ef4444'));
+        state.chasers.forEach(c => drawSpriteFit(sprites.enemyCar, c.x, c.y, 60, 74, c.stun > 0 ? '#38bdf8' : '#ef4444'));
         state.oncomingTrucks.forEach(t => {
           drawSpriteFit(sprites.enemyTruck, t.x, t.y, 68, 86, '#f97316');
           if (t.scouted) { ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2; ctx.strokeRect(t.x - 34, t.y - 42, 68, 84); }
@@ -762,21 +861,16 @@
           ctx.save();
           ctx.globalAlpha = Math.min(1, p * 1.25);
           ctx.lineCap = 'round';
-
-          // Multi-layer Trinity Laser Beam
           ctx.strokeStyle = 'rgba(56, 189, 248, 0.42)';
           ctx.lineWidth = 28 * pulse;
           ctx.beginPath(); ctx.moveTo(surgeBeam.x1, surgeBeam.y1); ctx.lineTo(surgeBeam.x2, surgeBeam.y2); ctx.stroke();
-
           ctx.strokeStyle = 'rgba(250, 204, 21, 0.85)';
           ctx.lineWidth = 13 * pulse;
           ctx.beginPath(); ctx.moveTo(surgeBeam.x1, surgeBeam.y1); ctx.lineTo(surgeBeam.x2, surgeBeam.y2); ctx.stroke();
-
           ctx.strokeStyle = '#ffffff';
           ctx.lineWidth = 4;
           ctx.beginPath(); ctx.moveTo(surgeBeam.x1, surgeBeam.y1); ctx.lineTo(surgeBeam.x2, surgeBeam.y2); ctx.stroke();
 
-          // High-tech Laser Globe at origin & impact
           [[surgeBeam.x1, surgeBeam.y1, 0.85], [surgeBeam.x2, surgeBeam.y2, 1.35]].forEach(([gx, gy, mult]) => {
             const r = surgeBeam.globeRadius * mult * pulse;
             const grad = ctx.createRadialGradient(gx, gy, r * 0.12, gx, gy, r);
@@ -786,7 +880,6 @@
             grad.addColorStop(1, 'rgba(56, 189, 248, 0)');
             ctx.fillStyle = grad;
             ctx.beginPath(); ctx.arc(gx, gy, r, 0, Math.PI * 2); ctx.fill();
-
             ctx.strokeStyle = '#fde047';
             ctx.lineWidth = 2;
             ctx.beginPath(); ctx.arc(gx, gy, r * 0.92, 0, Math.PI * 2); ctx.stroke();
@@ -796,6 +889,20 @@
 
         const lift = currentRig() === 'HOVERCRAFT' ? -8 : 0;
         drawSpriteFit(activeSprite(), player.x, player.y + lift, 82, 96, currentRig() === 'BATTLE TANK' ? '#f5c542' : '#38bdf8');
+
+        // Expanding shockwave ring on Dome trigger
+        if (state.domePulseTimer > 0) {
+          const p = 1 - state.domePulseTimer / 0.36;
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, 1 - p);
+          ctx.strokeStyle = '#38bdf8';
+          ctx.lineWidth = 6 * (1 - p * 0.6);
+          ctx.beginPath();
+          ctx.arc(player.x, player.y, 56 + p * 98, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+
         if (state.domeActive) {
           ctx.strokeStyle = state.domeCharge >= 60 ? '#fde047' : '#38bdf8';
           ctx.lineWidth = 3 + (state.domeCharge / 100) * 4;
