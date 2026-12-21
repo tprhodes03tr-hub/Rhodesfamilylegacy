@@ -1,7 +1,7 @@
 (function initRFLBridge() {
   "use strict";
 
-  const BRIDGE_VERSION = "3.57.7";
+  const BRIDGE_VERSION = "3.57.8";
   const SHARED_WALLET_KEY = "rfl_legacy_save_v1";
   const LEGACY_WALLET_KEY = "rhodes_legacy_wallet";
   const BRIDGE_UPGRADES_KEY = "rfl_bridge_upgrades_v1";
@@ -1254,6 +1254,16 @@
       if (target.closest("#rfl-bridge-modal, #rfl-sector-squad-bar")) return;
       const label = ((target.textContent || "") + " " + (target.id || "") + " " + (target.getAttribute("data-sector") || "")).toLowerCase();
 
+      if (target.id === "marrowmatrixbtn" || target.id === "btn-matrix" || label.indexOf("marrow matrix") !== -1) {
+        return;
+      }
+      if (label.indexOf("detroit-313") !== -1 || label.indexOf("1. detroit") !== -1) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        ev.stopImmediatePropagation();
+        navigateHubRoute("detroit");
+        return;
+      }
       if (label.indexOf("2. wakan") !== -1 || label.indexOf("wakan sub") !== -1) {
         ev.preventDefault();
         ev.stopPropagation();
@@ -1319,7 +1329,7 @@
       let attemptIdx = 0;
       const img = new Image();
       img.crossOrigin = "anonymous";
-      img.onerror = function () { attemptIdx++; if (attemptIdx < candidates.length) img.src = candidates[attemptIdx]; };
+      img.onerror = function () { attemptIdx++; if (attemptIdx < candidates.length) img.src = candidates[idx]; };
       img.src = candidates[0];
       loaded[sector] = img;
     });
@@ -1421,6 +1431,7 @@
     const raw = String(routeKey || "hub").trim();
     const routeMap = {
       hub: { url: prefix + "index.html", view: "marrow_matrix" },
+      detroit: { url: prefix + "detroit-313.html?mode=campaign", view: "detroit_313" },
       resonance: { url: prefix + "vanguard.html", view: "resonance_hub" },
       command_deck: { url: prefix + "Games.html?from=combat_portal", view: "command_deck" },
       wakan: { url: prefix + "wakan-trench.html?autolaunch=1", view: "wakan_trench" },
