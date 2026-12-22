@@ -54,7 +54,7 @@
 
     #boss-hud {
       position: absolute; top: 76px; left: 50%; transform: translateX(-50%);
-      width: 86%; display: none; flex-direction: column; gap: 2px;
+      width: 88%; display: none; flex-direction: column; gap: 2px;
       pointer-events: none; z-index: 6;
     }
     #boss-title {
@@ -63,7 +63,8 @@
       text-shadow: 0 0 8px rgba(255, 70, 110, 0.7);
     }
     #boss-bar-bg {
-      width: 100%; height: 7px; border-radius: 999px;
+      position: relative;
+      width: 100%; height: 9px; border-radius: 999px;
       background: rgba(255,255,255,0.12);
       border: 1px solid rgba(255, 107, 139, 0.6);
       overflow: hidden;
@@ -72,6 +73,13 @@
       width: 100%; height: 100%;
       background: linear-gradient(90deg, #ff2a5f, #ff9f1c);
       transition: width 0.08s linear;
+    }
+    #boss-barrier-fill {
+      position: absolute; top: 0; left: 0;
+      width: 0%; height: 100%;
+      background: linear-gradient(90deg, rgba(0, 245, 212, 0.72), rgba(199, 125, 255, 0.78));
+      transition: width 0.08s linear;
+      pointer-events: none;
     }
 
     #stage-banner {
@@ -86,7 +94,7 @@
     }
 
     #radio-banner {
-      position: absolute; top: 104px; left: 50%; transform: translateX(-50%);
+      position: absolute; top: 106px; left: 50%; transform: translateX(-50%);
       max-width: 90%; background: rgba(6, 16, 36, 0.82);
       border: 1px solid rgba(0, 245, 212, 0.65); border-left: 4px solid #ffd166;
       border-radius: 999px; padding: 4px 10px;
@@ -123,7 +131,6 @@
       border: 1px solid rgba(255, 209, 102, 0.45);
     }
 
-    /* Fixed viewport-locked edge dock so buttons are always visible above Android nav bar */
     #sf-action-dock {
       position: fixed !important;
       bottom: max(12px, calc(8px + env(safe-area-inset-bottom))) !important;
@@ -230,7 +237,10 @@
 
   <div id="boss-hud">
     <div id="boss-title">CHRONO LOCK DETECTED</div>
-    <div id="boss-bar-bg"><div id="boss-bar-fill"></div></div>
+    <div id="boss-bar-bg">
+      <div id="boss-bar-fill"></div>
+      <div id="boss-barrier-fill"></div>
+    </div>
   </div>
 
   <div id="stage-banner">CHAPTER 1: VANGUARD SOLO PATROL</div>
@@ -274,7 +284,7 @@
     <div class="brief-card">
       <h1 id="ov-title">Vanguard Space Fleet</h1>
       <p id="ov-desc">
-        Drag or steer <strong>Left / Right</strong> to weave. Grab <strong>Gold MK-UP Orbs</strong> to evolve your ship (<strong>MK-1</strong> &rarr; <strong>MK-4</strong>), fire <strong>Turbo Warp</strong> &amp; <strong>Trinity Surge</strong>, and clear the fleet into the <strong>2D Cyber Brawler</strong>.
+        Drag or steer <strong>Left / Right</strong> to weave. Grab <strong>Gold MK-UP Orbs</strong> to evolve your ship (<strong>MK-1</strong> &rarr; <strong>MK-4</strong>), crack <strong>Chrono Lock's barrier</strong>, fire <strong>Turbo Warp</strong> &amp; <strong>Trinity Surge</strong>, and clear the fleet into the <strong>2D Cyber Brawler</strong>.
       </p>
       <div class="ov-actions">
         <button id="ov-btn" class="start-btn" type="button">LAUNCH SOLO FLAGSHIP</button>
@@ -310,6 +320,7 @@
   const bossHud = document.getElementById('boss-hud');
   const bossTitle = document.getElementById('boss-title');
   const bossBarFill = document.getElementById('boss-bar-fill');
+  const bossBarrierFill = document.getElementById('boss-barrier-fill');
   const stageBanner = document.getElementById('stage-banner');
   const radioBanner = document.getElementById('radio-banner');
   const radioSpeaker = document.getElementById('radio-speaker');
@@ -836,14 +847,15 @@
     audio.telegraph(); const diff = getDifficultyMult();
     state.bosses = [{
       id: 'chronolock_top', name: 'Chrono Lock', sprite: sprites.chronoDown, rotate180: true,
-      x: W * 0.5, y: -115, targetY: Math.min(190, H * 0.24), w: 156, h: 156, vx: 112,
-      hp: Math.round(3400 * diff), maxHp: Math.round(3400 * diff),
-      barrier: Math.round(680 * diff), maxBarrier: Math.round(680 * diff),
-      dodgeCd: 1.2, specialCd: 2.4, sigTriggered65: false, sigTriggered30: false,
-      telegraphTimer: 0, hitFlash: 0, fireCd: 0.92
+      x: W * 0.5, y: -115, targetY: Math.min(198, H * 0.25), w: 162, h: 162, vx: 148,
+      hp: Math.round(6200 * diff), maxHp: Math.round(6200 * diff),
+      barrier: Math.round(1450 * diff), maxBarrier: Math.round(1450 * diff),
+      barrierRegenDelay: 0, barrierBrokenStun: 0, phase: 0,
+      dodgeCd: 1.1, specialCd: 2.05, sigTriggered65: false, sigTriggered30: false,
+      telegraphTimer: 0, hitFlash: 0, fireCd: 0.72
     }];
-    showBanner('WARNING: CHRONO LOCK INBOUND!');
-    showRadio('MARCUS PRIME', 'Chrono Lock directly above your relay.', 2.8);
+    showBanner('WARNING: CHRONO LOCK — CRACK HIS BARRIER!');
+    showRadio('MARCUS PRIME', 'Use bursts and Trinity to break Chrono Lock’s shield.', 3.0);
   }
 
   function enterTimeWarpPortal() {
@@ -865,9 +877,9 @@
     bossTitle.textContent = `CH.${state.chapter} STRIKE FLEET`;
     audio.telegraph(); const diff = getDifficultyMult(), baseX = W - Math.min(118, W * 0.25);
     state.bosses = [
-      { id: 'chronolock_side', name: 'Chrono Lock', sprite: sprites.chronoSide, x: W + 115, targetX: baseX, y: H * 0.21, w: 154, h: 108, vy: 72, hp: Math.round(2550 * diff), maxHp: Math.round(2550 * diff), specialCd: 2.5, sigTriggered65: false, sigTriggered30: false, telegraphTimer: 0, hitFlash: 0, fireCd: 1.05 },
-      { id: 'dread_harmonic_side', name: 'Dread Harmonic Cruiser', sprite: sprites.dreadHarmonic, x: W + 160, targetX: baseX - 14, y: H * 0.43, w: 140, h: 124, vy: -78, hp: Math.round(2650 * diff), maxHp: Math.round(2650 * diff), specialCd: 2.9, sigTriggered65: false, sigTriggered30: false, telegraphTimer: 0, hitFlash: 0, fireCd: 0.96 },
-      { id: 'magna_weaver_side', name: 'Syndicate Flagship', sprite: sprites.magnaWeaver, x: W + 205, targetX: baseX - 6, y: H * 0.64, w: 140, h: 124, vy: 68, hp: Math.round(2600 * diff), maxHp: Math.round(2600 * diff), specialCd: 3.3, sigTriggered65: false, sigTriggered30: false, telegraphTimer: 0, vortexTimer: 0, hitFlash: 0, fireCd: 1.15 }
+      { id: 'chronolock_side', name: 'Chrono Lock', sprite: sprites.chronoSide, x: W + 115, targetX: baseX, y: H * 0.21, w: 158, h: 112, vy: 98, hp: Math.round(4400 * diff), maxHp: Math.round(4400 * diff), barrier: Math.round(650 * diff), maxBarrier: Math.round(650 * diff), barrierRegenDelay: 0, barrierBrokenStun: 0, phase: 0, specialCd: 2.1, sigTriggered65: false, sigTriggered30: false, telegraphTimer: 0, hitFlash: 0, fireCd: 0.78 },
+      { id: 'dread_harmonic_side', name: 'Dread Harmonic Cruiser', sprite: sprites.dreadHarmonic, x: W + 160, targetX: baseX - 14, y: H * 0.43, w: 142, h: 126, vy: -88, hp: Math.round(3100 * diff), maxHp: Math.round(3100 * diff), barrier: 0, maxBarrier: 0, specialCd: 2.7, sigTriggered65: false, sigTriggered30: false, telegraphTimer: 0, hitFlash: 0, fireCd: 0.92 },
+      { id: 'magna_weaver_side', name: 'Syndicate Flagship', sprite: sprites.magnaWeaver, x: W + 205, targetX: baseX - 6, y: H * 0.64, w: 142, h: 126, vy: 76, hp: Math.round(3050 * diff), maxHp: Math.round(3050 * diff), barrier: 0, maxBarrier: 0, specialCd: 3.1, sigTriggered65: false, sigTriggered30: false, telegraphTimer: 0, vortexTimer: 0, hitFlash: 0, fireCd: 1.05 }
     ];
   }
 
@@ -907,19 +919,44 @@
     }
   }
 
-  function applyBossDamage(boss, dmg) {
+  function applyBossDamage(boss, dmg, fromTrinity = false) {
     boss.hitFlash = 0.08;
+    const isChrono = boss.id && boss.id.includes('chronolock');
     const prevBarrier = boss.barrier || 0;
+
     if (prevBarrier > 0) {
-      const absorbed = Math.min(prevBarrier, dmg * 0.62);
-      boss.barrier -= absorbed; boss.hp -= dmg * 0.38;
-      if (boss.barrier <= 0 && player.weaponTier < 4) spawnPickup('upgrade', boss.x, boss.y, true);
+      boss.barrierRegenDelay = 3.8;
+      const mult = fromTrinity ? 1.45 : 0.72;
+      const absorbed = Math.min(prevBarrier, dmg * mult);
+      boss.barrier = Math.max(0, prevBarrier - absorbed);
+      boss.hp -= dmg * (fromTrinity ? 0.38 : 0.16);
+      if (boss.barrier <= 0) {
+        boss.barrierBrokenStun = 1.65;
+        addShockwave(boss.x, boss.y, '#00f5d4', 150, 0.45);
+        addFloatingText(boss.x, boss.y - 26, 'CHRONO SHIELD SHATTERED!', '#00f5d4');
+        if (player.weaponTier < 4) spawnPickup('upgrade', boss.x, boss.y, true);
+      }
     } else {
-      boss.hp -= dmg;
+      const armorMult = (boss.barrierBrokenStun && boss.barrierBrokenStun > 0) ? 1.25 : (isChrono ? 0.78 : 1);
+      boss.hp -= dmg * armorMult;
     }
+
     const pct = boss.hp / Math.max(1, boss.maxHp);
-    if (!boss.sigTriggered65 && pct <= 0.65 && boss.hp > 0) { boss.sigTriggered65 = true; boss.telegraphTimer = 1.05; audio.telegraph(); }
-    else if (!boss.sigTriggered30 && pct <= 0.30 && boss.hp > 0) { boss.sigTriggered30 = true; boss.telegraphTimer = 1.05; audio.telegraph(); }
+    if (!boss.sigTriggered65 && pct <= 0.65 && boss.hp > 0) {
+      boss.sigTriggered65 = true;
+      boss.phase = 1;
+      boss.telegraphTimer = 1.1;
+      if (isChrono && (boss.barrier || 0) < (boss.maxBarrier || 0) * 0.45) {
+        boss.barrier = Math.round((boss.maxBarrier || 1200) * 0.55);
+        addFloatingText(boss.x, boss.y - 42, 'PHASE 2 AEGIS!', '#c77dff');
+      }
+      audio.telegraph();
+    } else if (!boss.sigTriggered30 && pct <= 0.30 && boss.hp > 0) {
+      boss.sigTriggered30 = true;
+      boss.phase = 2;
+      boss.telegraphTimer = 1.15;
+      audio.telegraph();
+    }
   }
 
   function firePlayerSalvo() {
@@ -1125,8 +1162,8 @@
       state.trinityTimer -= dt;
       const target = state.bosses[0] || state.enemies[0];
       if (target) {
-        const drain = (state.assistActive ? 155 : 115) * dt;
-        if (target.maxHp > 200) applyBossDamage(target, drain); else target.hp -= drain;
+        const drain = (state.assistActive ? 195 : 145) * dt;
+        if (target.maxHp > 200) applyBossDamage(target, drain, true); else target.hp -= drain;
       }
     }
 
@@ -1170,7 +1207,7 @@
         state.planetCrisis.eruptionHp = Math.max(0, state.planetCrisis.eruptionHp - b.dmg * 1.2); hit = true;
       }
       for (const boss of state.bosses) {
-        if (!hit && Math.abs(b.x - boss.x) < boss.w * 0.46 && Math.abs(b.y - boss.y) < boss.h * 0.46) { applyBossDamage(boss, b.dmg); addTrinity(2.2); hit = true; break; }
+        if (!hit && Math.abs(b.x - boss.x) < boss.w * 0.46 && Math.abs(b.y - boss.y) < boss.h * 0.46) { applyBossDamage(boss, b.dmg, false); addTrinity(2.0); hit = true; break; }
       }
       for (let j = state.enemies.length - 1; !hit && j >= 0; j--) {
         const en = state.enemies[j];
@@ -1261,28 +1298,48 @@
 
     for (let i = state.bosses.length - 1; i >= 0; i--) {
       const b = state.bosses[i];
+      const isChrono = b.id && b.id.includes('chronolock');
+
+      if (b.barrierBrokenStun && b.barrierBrokenStun > 0) {
+        b.barrierBrokenStun = Math.max(0, b.barrierBrokenStun - dt);
+      } else if (isChrono && (b.barrier || 0) > 0 && (b.barrier || 0) < (b.maxBarrier || 0)) {
+        b.barrierRegenDelay = Math.max(0, (b.barrierRegenDelay || 0) - dt);
+        if (b.barrierRegenDelay <= 0) {
+          b.barrier = Math.min(b.maxBarrier, b.barrier + 58 * dt);
+        }
+      }
+
+      const speedBoost = (b.phase === 2 ? 1.38 : (b.phase === 1 ? 1.2 : 1)) * ((b.barrierBrokenStun || 0) > 0 ? 0.35 : 1);
+
       if (state.perspective === 'topdown') {
         if (b.y < b.targetY) b.y += 95 * dt;
-        b.x += b.vx * dt * timeScale;
+        b.x += b.vx * speedBoost * dt * timeScale;
         if (b.x < b.w * 0.5 + 18 || b.x > W - b.w * 0.5 - 18) b.vx *= -1;
-        b.specialCd -= dt * timeScale;
+        b.specialCd -= dt * timeScale * ((b.barrierBrokenStun || 0) > 0 ? 0.25 : 1);
         if (b.specialCd <= 0) {
-          b.specialCd = 2.6; b.telegraphTimer = 0.7; audio.telegraph();
-          b.x = Math.max(55, Math.min(W - 55, player.x + (Math.random() < 0.5 ? -62 : 62)));
-          player.slowTimer = Math.max(player.slowTimer, 1.4);
-          addFloatingText(b.x, b.y + 34, 'CHRONO BLINK + NOVA!', '#c77dff');
-          [-0.4, -0.2, 0, 0.2, 0.4].forEach(ang => state.enemyBullets.push({ x: b.x, y: b.y + 40, vx: Math.sin(ang) * 285, vy: Math.cos(ang) * 285, color: '#c77dff' }));
+          b.specialCd = b.phase === 2 ? 1.65 : (b.phase === 1 ? 1.95 : 2.25);
+          b.telegraphTimer = 0.72;
+          audio.telegraph();
+          b.x = Math.max(55, Math.min(W - 55, player.x + (Math.random() < 0.5 ? -68 : 68)));
+          player.slowTimer = Math.max(player.slowTimer, 1.35);
+          addFloatingText(b.x, b.y + 34, 'CHRONO BLINK + RIFT!', '#c77dff');
+          const spread = b.phase === 2 ? [-0.55, -0.32, -0.14, 0, 0.14, 0.32, 0.55] : [-0.42, -0.2, 0, 0.2, 0.42];
+          spread.forEach(ang => state.enemyBullets.push({ x: b.x, y: b.y + 42, vx: Math.sin(ang) * 315, vy: Math.cos(ang) * 315, color: '#c77dff' }));
         }
       } else {
         if (b.x > b.targetX) b.x -= 130 * dt;
-        b.y += b.vy * dt * timeScale; if (b.y < 96 || b.y > H - 186) b.vy *= -1;
-        b.specialCd -= dt * timeScale;
+        b.y += b.vy * speedBoost * dt * timeScale;
+        if (b.y < 96 || b.y > H - 186) b.vy *= -1;
+        b.specialCd -= dt * timeScale * ((b.barrierBrokenStun || 0) > 0 ? 0.25 : 1);
         if (b.specialCd <= 0) {
-          b.specialCd = 3.0; b.telegraphTimer = 0.75; audio.telegraph();
+          b.specialCd = b.id === 'chronolock_side' ? (b.phase === 2 ? 1.8 : 2.3) : 2.9;
+          b.telegraphTimer = 0.75;
+          audio.telegraph();
           if (b.id === 'chronolock_side') {
-            b.y = Math.max(104, Math.min(H - 190, player.y + (Math.random() < 0.5 ? -68 : 68)));
-            player.slowTimer = Math.max(player.slowTimer, 1.4);
+            b.y = Math.max(104, Math.min(H - 190, player.y + (Math.random() < 0.5 ? -72 : 72)));
+            player.slowTimer = Math.max(player.slowTimer, 1.35);
             addFloatingText(b.x, b.y - 24, 'CHRONO SHIFT!', '#c77dff');
+            [-115, 0, 115].forEach(vy => state.enemyBullets.push({ x: b.x - 36, y: b.y, vx: -345, vy, color: '#c77dff' }));
           } else if (b.id === 'dread_harmonic_side') {
             state.harmonicWaves.push({ x: b.x - 45, y: b.y, vx: -420, halfH: 38, life: 2.2 });
             addFloatingText(b.x, b.y - 24, 'HARMONIC WAVE!', '#ff9f1c');
@@ -1293,8 +1350,17 @@
         }
       }
       if (b.telegraphTimer > 0) b.telegraphTimer = Math.max(0, b.telegraphTimer - dt);
-      b.fireCd -= dt * timeScale;
-      if (b.fireCd <= 0) { b.fireCd = 1.05; state.enemyBullets.push({ x: b.x - 24, y: b.y, vx: state.perspective === 'sidescroll' ? -310 : 0, vy: state.perspective === 'sidescroll' ? 0 : 285, color: '#ff4d6d' }); }
+      b.fireCd -= dt * timeScale * ((b.barrierBrokenStun || 0) > 0 ? 0.35 : 1);
+      if (b.fireCd <= 0) {
+        b.fireCd = isChrono ? (b.phase === 2 ? 0.62 : 0.84) : 1.02;
+        if (state.perspective === 'sidescroll') {
+          state.enemyBullets.push({ x: b.x - 24, y: b.y - 12, vx: -335, vy: -35, color: '#ff4d6d' });
+          state.enemyBullets.push({ x: b.x - 24, y: b.y + 12, vx: -335, vy: 35, color: '#c77dff' });
+        } else {
+          state.enemyBullets.push({ x: b.x - 18, y: b.y + 24, vx: -35, vy: 325, color: '#ff4d6d' });
+          state.enemyBullets.push({ x: b.x + 18, y: b.y + 24, vx: 35, vy: 325, color: '#c77dff' });
+        }
+      }
       if (b.hp <= 0) {
         audio.explosion(true); state.score += 1400 * state.chapter;
         const defeated = state.bosses[i];
@@ -1321,7 +1387,7 @@
         audio.reflect(); state.playerBullets.push({ x: eb.x, y: eb.y, vx: -eb.vx * 2, vy: -eb.vy * 2, dmg: 55, color: '#90e0ef' });
         state.enemyBullets.splice(i, 1); continue;
       }
-      if (dist < 22) { damagePlayer(10); state.enemyBullets.splice(i, 1); continue; }
+      if (dist < 22) { damagePlayer(11); state.enemyBullets.splice(i, 1); continue; }
       if (eb.x < -30 || eb.x > W + 30 || eb.y < -30 || eb.y > H + 30) state.enemyBullets.splice(i, 1);
     }
 
@@ -1338,7 +1404,12 @@
     btnTrinity.disabled = state.trinityCharge < 100 || state.trinityTimer > 0;
     btnTrinity.textContent = state.trinityTimer > 0 ? 'TRINITY!' : (state.trinityCharge >= 100 ? 'TRINITY SURGE!' : `TRINITY ${Math.floor(state.trinityCharge)}%`);
     if (state.bosses.length > 0) {
-      bossBarFill.style.width = `${(state.bosses.reduce((s, b) => s + Math.max(0, b.hp), 0) / state.bosses.reduce((s, b) => s + b.maxHp, 0)) * 100}%`;
+      const hpPct = (state.bosses.reduce((s, b) => s + Math.max(0, b.hp), 0) / state.bosses.reduce((s, b) => s + b.maxHp, 0)) * 100;
+      const lead = state.bosses[0];
+      const barPct = (lead && lead.maxBarrier > 0) ? (Math.max(0, lead.barrier || 0) / lead.maxBarrier) * 100 : 0;
+      bossBarFill.style.width = `${hpPct}%`;
+      bossBarrierFill.style.width = `${barPct}%`;
+      bossTitle.textContent = barPct > 1 ? `${lead.name} • SHIELD ${Math.round(barPct)}%` : `${lead.name} • CH.${state.chapter}`;
     }
   }
 
@@ -1455,6 +1526,17 @@
     for (const b of state.bosses) {
       ctx.save();
       ctx.translate(b.x, b.y);
+      if ((b.barrier || 0) > 0) {
+        ctx.strokeStyle = 'rgba(0, 245, 212, 0.72)';
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(0, 0, Math.max(b.w, b.h) * 0.54, 0, Math.PI * 2); ctx.stroke();
+      } else if ((b.barrierBrokenStun || 0) > 0) {
+        ctx.strokeStyle = 'rgba(255, 209, 102, 0.85)';
+        ctx.setLineDash([7, 5]);
+        ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.arc(0, 0, Math.max(b.w, b.h) * 0.52, 0, Math.PI * 2); ctx.stroke();
+        ctx.setLineDash([]);
+      }
       if (state.perspective === 'sidescroll') {
         if (b.sprite !== sprites.chronoSide) ctx.rotate(Math.PI / 2);
       } else if (b.rotate180) {
