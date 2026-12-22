@@ -227,11 +227,41 @@
     .btn-heavy { border-color: #fb923c; background: linear-gradient(180deg, #c2410c, #1c1917); color: #ffedd5; }
     .btn-orb { border-color: #c084fc; background: linear-gradient(180deg, #6b21a8, #0f172a); }
     .btn-sig { border-color: #2dd4bf; background: linear-gradient(180deg, #0f766e, #042f2e); color: #ccfbf1; }
-    .btn-surge { border-color: #fde047; background: linear-gradient(180deg, #ca8a04, #1e1b18); color: #fef9c3; }
+    .btn-surge { border-color: #fde047; background: linear-gradient(180deg, #ca8a04, #1e1b18); color: #fef9c3; min-height: 18px; padding: 2px; font-size: 7.5px; }
     .btn-surge.ready { box-shadow: 0 0 12px rgba(250, 204, 21, 0.82); }
     .btn-shield { border-color: #94a3b8; background: linear-gradient(180deg, #334155, #0f172a); }
     .btn-luetta { border-color: var(--gold); background: linear-gradient(180deg, #b45309, #1c1917); color: #fef08a; }
     .btn-luetta.pulse { box-shadow: 0 0 14px rgba(250, 204, 21, 0.95); border-color: #fef08a; }
+
+    .btn-split {
+      display: grid;
+      grid-template-rows: 1fr 1fr;
+      gap: 3px;
+      padding: 2px;
+      border: 1px solid rgba(253, 224, 71, 0.55);
+      border-radius: 8px;
+      background: rgba(15, 23, 42, 0.92);
+    }
+    .btn-trinity {
+      appearance: none;
+      border: 1px solid #fde047;
+      border-radius: 6px;
+      background: linear-gradient(90deg, #7c3aed, #ca8a04, #38bdf8);
+      color: #fff;
+      font-size: 8px;
+      font-weight: 900;
+      letter-spacing: 0.3px;
+      text-transform: uppercase;
+      cursor: pointer;
+      touch-action: manipulation;
+      padding: 2px;
+    }
+    .btn-trinity:active, .btn-trinity.active { transform: scale(0.97); filter: brightness(1.22); }
+    .btn-trinity.clash-live { animation: trinityPulse 0.45s infinite alternate; }
+    @keyframes trinityPulse {
+      from { box-shadow: 0 0 6px rgba(253, 224, 71, 0.65); }
+      to { box-shadow: 0 0 16px rgba(56, 189, 248, 0.95); }
+    }
 
     @media (orientation: landscape) {
       #controls {
@@ -350,7 +380,10 @@
         <button class="btn btn-heavy" id="btn-heavy" type="button">HEAVY</button>
         <button class="btn btn-orb" id="btn-orb" type="button">ORB</button>
         <button class="btn btn-sig" id="btn-sig" type="button">SIG</button>
-        <button class="btn btn-surge" id="btn-surge" type="button">SURGE</button>
+        <div class="btn-split">
+          <button class="btn btn-surge" id="btn-surge" type="button">SURGE</button>
+          <button class="btn-trinity" id="btn-trinity" type="button">TRINITY</button>
+        </div>
         <button class="btn btn-luetta" id="btn-luetta" type="button">LUETTA</button>
       </div>
     </div>
@@ -371,6 +404,7 @@
       const bossHpFill = document.getElementById('boss-hp-fill');
       const sigBtn = document.getElementById('btn-sig');
       const surgeBtn = document.getElementById('btn-surge');
+      const trinityBtn = document.getElementById('btn-trinity');
       const luettaBtn = document.getElementById('btn-luetta');
       const luettaBanner = document.getElementById('luetta-banner');
       const comboBadge = document.getElementById('combo-badge');
@@ -460,7 +494,6 @@
       }
 
       const bgDetroit = loadSpriteFallback(['bg-detroit.jpg']);
-      // Locked-in Trinity Surge overlays
       const trinityPrimeOverlay = loadSpriteFallback(['Screenshot_20261221_232756_Gallery.png', '1797716603693.jpg']);
       const trinityVoidAura = loadSpriteFallback(['Screenshot_20261221_233240_Photos.png', '1797716778538.png']);
       const solarLionImg = loadSpriteFallback(['solar-lion-roar.png']);
@@ -496,7 +529,7 @@
           portrait: ['amina-zazzau.png', 'amina-zazou.png'],
           sheet: [], frames: 1,
           vehicleSprite: ['1797824190375.png'],
-          sigLabel: 'SPEAR', comicPop: 'CRACK!', volleyType: 'orbital_lance', isPrime: false, whiteBg: true
+          sigLabel: 'SPEAR', comicPop: 'CRACK!', volleyType: 'orbital_lance', isPrime: false
         },
         {
           id: 'wakan', name: 'WAKAN', arena: 'HARBOR PIER',
@@ -667,6 +700,8 @@
         heroSurgeFill.style.width = `${Math.min(100, surge)}%`;
         bossHpFill.style.width = `${Math.max(0, (boss.hp / boss.maxHp) * 100)}%`;
         surgeBtn.classList.toggle('ready', surge >= 100);
+        trinityBtn.classList.toggle('clash-live', mode === 'clash');
+        trinityBtn.textContent = mode === 'clash' ? 'PUSH!' : 'TRINITY';
         luettaBtn.classList.toggle('pulse', mode === 'clash' && !luettaUsed);
         shieldPill.textContent = `CHG: ${Math.round(shieldCharge)}%`;
         shieldPill.style.display = h.id === 'marcus' ? 'inline-block' : 'none';
@@ -918,7 +953,7 @@
       }
 
       function triggerTrinitySurge() {
-        if (mode === 'clash') { pushClash(0.12); return; }
+        if (mode === 'clash') { pushClash(0.14); return; }
         if (mode !== 'fight' || surge < 100) return;
         const h = HEROES[heroIndex];
         const b = BOSSES[bossIndex];
@@ -927,18 +962,21 @@
         if (h.isPrime && b.isVoidAnchor) {
           mode = 'clash';
           clash = {
-            phase: 'allies', // 'allies' -> 'beam_tug'
+            phase: 'allies',
             phaseTime: 0,
-            alliesDur: 1.15,
-            tugDur: 2.8,
+            alliesDur: 1.5,
+            dissolveDur: 0.65,
+            tugDur: 3.4,
+            lionAlpha: 1,
+            beamAlpha: 0,
             progress: 0.5,
-            timer: 3.95
+            timer: 5.55
           };
-          primeOverlayTimer = 3.95;
+          primeOverlayTimer = 5.55;
           primeOverlayStart = performance.now();
           projectiles.length = 0;
           addComicPop(width * 0.5, groundY - 120, 'OGWU-NWANNE!', '#fde047');
-          banner.textContent = 'ALLIANCE CLASH! GET READY FOR THE BEAM TUG-OF-WAR!';
+          banner.textContent = 'LIONS CLASH FIRST — THEN DISSOLVE INTO THE BEAM!';
           beep(720, 0.3, 'sawtooth', 0.12);
           syncHUD();
           return;
@@ -1081,6 +1119,12 @@
       document.getElementById('btn-orb').addEventListener('pointerdown', (e) => { e.preventDefault(); fireHeroOrb(); });
       sigBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); triggerSignature(); });
       surgeBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); triggerTrinitySurge(); });
+      trinityBtn.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        ensureAudio();
+        if (mode === 'clash') pushClash(0.14);
+        else triggerTrinitySurge();
+      });
       luettaBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); triggerLuetta(); });
       document.getElementById('btn-replay').addEventListener('click', () => startStage(false));
 
@@ -1190,14 +1234,19 @@
         const h = HEROES[heroIndex];
         const b = BOSSES[bossIndex];
         const inAllies = mode === 'clash' && clash && clash.phase === 'allies';
+        const inDissolve = mode === 'clash' && clash && clash.phase === 'dissolve';
         const inBeamTug = mode === 'clash' && clash && clash.phase === 'beam_tug';
-        const lunge = inAllies ? Math.min(1, clash.phaseTime / clash.alliesDur) * 58 : 0;
-        const tugFade = inBeamTug ? 0.34 : 1;
+        const lunge = inAllies
+          ? Math.min(1, clash.phaseTime / clash.alliesDur) * 64
+          : (inDissolve ? 64 : 0);
+        const lionAlpha = (mode === 'clash' && clash) ? clash.lionAlpha : 1;
 
-        // Prime Trinity Surge (Solar Lion — silent manifestation of unified lineage)
+        if (lionAlpha <= 0.02 && mode === 'clash' && inBeamTug) return;
+
         if (h.isPrime && (primeOverlayTimer > 0 || mode === 'clash') && trinityPrimeOverlay && trinityPrimeOverlay._ready) {
           ctx.save();
-          const pulseAlpha = mode === 'clash' ? 0.9 * tugFade : Math.min(0.92, primeOverlayTimer * 1.4);
+          ctx.globalCompositeOperation = 'screen';
+          const pulseAlpha = mode === 'clash' ? 0.92 * lionAlpha : Math.min(0.92, primeOverlayTimer * 1.4);
           ctx.globalAlpha = pulseAlpha;
           const r = trinityPrimeOverlay.naturalWidth / Math.max(1, trinityPrimeOverlay.naturalHeight);
           const drawH = 195 * scale;
@@ -1206,13 +1255,13 @@
           ctx.restore();
         }
 
-        // Ogwu-Nwanne Void Lion (flickers & jitters when Clone Drift rises)
         if (b.isVoidAnchor && !boss.shattered && (mode === 'clash' || boss.telegraph > 0) && trinityVoidAura && trinityVoidAura._ready) {
           ctx.save();
+          ctx.globalCompositeOperation = 'screen';
           const drift = boss.cloneDrift || 0;
           const flicker = drift >= 0.45 ? (Math.sin(now * 0.045) > 0.25 ? 0.88 : 0.42) : 1;
           const driftJitter = drift >= 0.45 ? Math.sin(now * 0.06) * (6 + drift * 10) : 0;
-          const pulseAlpha = (mode === 'clash' ? 0.9 * tugFade : 0.72) * flicker;
+          const pulseAlpha = (mode === 'clash' ? 0.92 * lionAlpha : 0.72) * flicker;
           ctx.globalAlpha = pulseAlpha;
           const r = trinityVoidAura.naturalWidth / Math.max(1, trinityVoidAura.naturalHeight);
           const drawH = 195 * scale;
@@ -1223,11 +1272,11 @@
       }
 
       function drawTrinityClash(now) {
-        if (clash.phase === 'allies') {
-          const p = Math.min(1, clash.phaseTime / clash.alliesDur);
-          const midX = width * 0.5 + Math.sin(now * 0.03) * 28;
+        if (clash.phase === 'allies' || clash.phase === 'dissolve') {
+          const p = Math.min(1, clash.phaseTime / (clash.phase === 'allies' ? clash.alliesDur : clash.dissolveDur));
+          const midX = width * 0.5 + Math.sin(now * 0.03) * 24;
           ctx.save();
-          ctx.globalAlpha = 0.88 * (1 - p * 0.28);
+          ctx.globalAlpha = 0.88 * (clash.phase === 'dissolve' ? 1 - p : 1);
           ctx.strokeStyle = '#fde047';
           ctx.lineWidth = 3.5;
           for (let i = 0; i < 6; i++) {
@@ -1238,7 +1287,7 @@
             ctx.stroke();
           }
           ctx.restore();
-          return;
+          if (clash.beamAlpha <= 0.01) return;
         }
 
         const midX = hero.x + (boss.x - hero.x) * clash.progress;
@@ -1246,6 +1295,7 @@
         const pulse = 1 + Math.sin(now * 0.045) * 0.16;
 
         ctx.save();
+        ctx.globalAlpha = Math.max(0, Math.min(1, clash.beamAlpha));
         ctx.strokeStyle = 'rgba(192, 132, 252, 0.78)';
         ctx.lineWidth = 2.5;
         ctx.beginPath();
@@ -1293,26 +1343,32 @@
           ctx.beginPath(); ctx.arc(x, y - 42 * scale, 48 * scale, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1;
         }
 
+        if (entity.id === 'amina') {
+          ctx.filter = 'brightness(1.45) contrast(1.12)';
+          ctx.shadowColor = '#38bdf8';
+          ctx.shadowBlur = 14;
+        }
+
         if (sheet && sheet._ready && entity.frames > 1) {
-          const fw = sheet.naturalWidth / entity.frames, fh = sheet.naturalHeight;
+          const isVertical = sheet.naturalHeight > sheet.naturalWidth * 1.5;
+          const fw = isVertical ? sheet.naturalWidth : sheet.naturalWidth / entity.frames;
+          const fh = isVertical ? sheet.naturalHeight / entity.frames : sheet.naturalHeight;
           const frameIdx = walking ? (Math.floor(hero.walkCycle * 8) % entity.frames) : 0;
+          const sx = isVertical ? 0 : frameIdx * fw;
+          const sy = isVertical ? frameIdx * fh : 0;
           const drawH = 88 * scale, drawW = Math.min(92 * scale, drawH * (fw / Math.max(1, fh)));
-          ctx.drawImage(sheet, frameIdx * fw, 0, fw, fh, x - drawW * 0.5, y - drawH + bob, drawW, drawH);
+          ctx.drawImage(sheet, sx, sy, fw, fh, x - drawW * 0.5, y - drawH + bob, drawW, drawH);
         } else if (portrait && portrait._ready) {
           const drawH = 96 * scale, ratio = portrait.naturalWidth / Math.max(1, portrait.naturalHeight);
           const drawW = Math.min(104 * scale, drawH * ratio);
-          if (entity.whiteBg) {
-            ctx.save();
-            ctx.globalCompositeOperation = 'multiply';
-            ctx.drawImage(portrait, x - drawW * 0.5, y - drawH + bob, drawW, drawH);
-            ctx.restore();
-          } else {
-            ctx.drawImage(portrait, x - drawW * 0.5, y - drawH + bob, drawW, drawH);
-          }
+          ctx.drawImage(portrait, x - drawW * 0.5, y - drawH + bob, drawW, drawH);
         } else {
           ctx.fillStyle = entity.color; ctx.fillRect(x - 15 * scale, y - 54 * scale + bob, 30 * scale, 38 * scale);
           ctx.fillStyle = '#f8fafc'; ctx.beginPath(); ctx.arc(x, y - 66 * scale + bob, 11 * scale, 0, Math.PI * 2); ctx.fill();
         }
+
+        ctx.filter = 'none';
+        ctx.shadowBlur = 0;
 
         if (!isHero && boss.guarding) {
           ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 4;
@@ -1448,12 +1504,25 @@
             shake = Math.max(shake, 4.5);
 
             if (clash.phase === 'allies') {
+              clash.lionAlpha = 1;
+              clash.beamAlpha = 0;
               if (clash.phaseTime >= clash.alliesDur) {
+                clash.phase = 'dissolve';
+                clash.phaseTime = 0;
+                banner.textContent = 'LIONS DISSOLVING — BEAM TAKING CONTROL!';
+              }
+            } else if (clash.phase === 'dissolve') {
+              const t = Math.min(1, clash.phaseTime / clash.dissolveDur);
+              clash.lionAlpha = 1 - t;
+              clash.beamAlpha = t;
+              if (t >= 1) {
                 clash.phase = 'beam_tug';
                 clash.phaseTime = 0;
+                clash.lionAlpha = 0;
+                clash.beamAlpha = 1;
                 flash = 0.28;
                 addComicPop(width * 0.5, groundY - 120, 'BEAM LOCK!', '#38bdf8');
-                banner.textContent = 'BEAM TUG-OF-WAR! TAP LIGHT / SURGE OR CALL LUETTA!';
+                banner.textContent = 'BEAM TUG-OF-WAR! TAP PUSH! / LIGHT OR CALL LUETTA!';
               }
             } else {
               const baseVoidDrain = boss.voidWeakenedTimer > 0 ? 0.05 : 0.14;
