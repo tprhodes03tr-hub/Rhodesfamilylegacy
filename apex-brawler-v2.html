@@ -459,20 +459,6 @@
         return img;
       }
 
-      function drawGridFrame(img, cols, rows, col, row, x, y, drawW, drawH, alpha = 1, blendMode = 'source-over') {
-        if (!img || !img._ready || !img.naturalWidth) return false;
-        const cw = img.naturalWidth / cols;
-        const ch = img.naturalHeight / rows;
-        const c = Math.max(0, Math.min(cols - 1, col));
-        const r = Math.max(0, Math.min(rows - 1, row));
-        ctx.save();
-        ctx.globalAlpha = alpha;
-        if (blendMode && blendMode !== 'source-over') ctx.globalCompositeOperation = blendMode;
-        ctx.drawImage(img, c * cw, r * ch, cw, ch, x - drawW * 0.5, y - drawH, drawW, drawH);
-        ctx.restore();
-        return true;
-      }
-
       const bgDetroit = loadSpriteFallback(['bg-detroit.jpg']);
       // Locked-in Trinity Surge overlays
       const trinityPrimeOverlay = loadSpriteFallback(['Screenshot_20261221_232756_Gallery.png', '1797716603693.jpg']);
@@ -731,7 +717,7 @@
 
       function pushClash(amount) {
         if (!clash) return;
-        clash.progress = Math.min(1, clash.progress + amount);
+        clash.progress = Math.min(1, clash.progress + (clash.phase === 'beam_tug' ? amount : amount * 0.45));
         shake = Math.max(shake, 6);
         beep(580 + clash.progress * 320, 0.06, 'sawtooth', 0.09);
       }
@@ -890,11 +876,19 @@
 
         if (h.isPrime && b.isVoidAnchor) {
           mode = 'clash';
-          clash = { progress: 0.48, timer: 3.6 };
-          primeOverlayTimer = 3.6;
+          clash = {
+            phase: 'allies', // 'allies' -> 'beam_tug'
+            phaseTime: 0,
+            alliesDur: 1.15,
+            tugDur: 2.8,
+            progress: 0.5,
+            timer: 3.95
+          };
+          primeOverlayTimer = 3.95;
           primeOverlayStart = performance.now();
           projectiles.length = 0;
-          banner.textContent = 'BEAM CLASH! TAP LIGHT / SURGE OR CALL LUETTA!';
+          addComicPop(width * 0.5, groundY - 120, 'ALLIANCE CLASH!', '#fde047');
+          banner.textContent = 'ALLIANCE CLASH! GET READY FOR THE BEAM TUG-OF-WAR!';
           beep(720, 0.3, 'sawtooth', 0.12);
           syncHUD();
           return;
@@ -1139,32 +1133,55 @@
         const scale = Math.max(0.82, Math.min(1.25, height / 520));
         const h = HEROES[heroIndex];
         const b = BOSSES[bossIndex];
+        const inAllies = mode === 'clash' && clash && clash.phase === 'allies';
+        const inBeamTug = mode === 'clash' && clash && clash.phase === 'beam_tug';
+        const lunge = inAllies ? Math.min(1, clash.phaseTime / clash.alliesDur) * 58 : 0;
+        const tugFade = inBeamTug ? 0.34 : 1;
 
         // Prime Trinity Surge (Marcus Prime, Symbiote Prime, Nnamdi Prime)
         if (h.isPrime && (primeOverlayTimer > 0 || mode === 'clash') && trinityPrimeOverlay && trinityPrimeOverlay._ready) {
           ctx.save();
-          const pulseAlpha = mode === 'clash' ? 0.82 : Math.min(0.92, primeOverlayTimer * 1.4);
+          const pulseAlpha = mode === 'clash' ? 0.9 * tugFade : Math.min(0.92, primeOverlayTimer * 1.4);
           ctx.globalAlpha = pulseAlpha;
           const r = trinityPrimeOverlay.naturalWidth / Math.max(1, trinityPrimeOverlay.naturalHeight);
           const drawH = 195 * scale;
           const drawW = Math.min(width * 0.56, drawH * r);
-          ctx.drawImage(trinityPrimeOverlay, hero.x - drawW * 0.45, hero.y - drawH + 14, drawW, drawH);
+          ctx.drawImage(trinityPrimeOverlay, hero.x - drawW * 0.45 + lunge, hero.y - drawH + 14, drawW, drawH);
           ctx.restore();
         }
 
         // Nnamdi Void Corrupted Trinity Surge
         if (b.isVoidAnchor && !boss.shattered && (mode === 'clash' || boss.telegraph > 0) && trinityVoidAura && trinityVoidAura._ready) {
           ctx.save();
-          ctx.globalAlpha = mode === 'clash' ? 0.85 : 0.72;
+          const pulseAlpha = mode === 'clash' ? 0.9 * tugFade : 0.72;
+          ctx.globalAlpha = pulseAlpha;
           const r = trinityVoidAura.naturalWidth / Math.max(1, trinityVoidAura.naturalHeight);
           const drawH = 195 * scale;
           const drawW = Math.min(width * 0.56, drawH * r);
-          ctx.drawImage(trinityVoidAura, boss.x - drawW * 0.55, boss.y - drawH + 14, drawW, drawH);
+          ctx.drawImage(trinityVoidAura, boss.x - drawW * 0.55 - lunge, boss.y - drawH + 14, drawW, drawH);
           ctx.restore();
         }
       }
 
       function drawTrinityClash(now) {
+        if (clash.phase === 'allies') {
+          const p = Math.min(1, clash.phaseTime / clash.alliesDur);
+          const midX = width * 0.5 + Math.sin(now * 0.03) * 28;
+          ctx.save();
+          ctx.globalAlpha = 0.88 * (1 - p * 0.28);
+          ctx.strokeStyle = '#fde047';
+          ctx.lineWidth = 3.5;
+          for (let i = 0; i < 6; i++) {
+            const ang = (i / 6) * Math.PI * 2 + now * 0.024;
+            ctx.beginPath();
+            ctx.moveTo(midX, groundY - 56);
+            ctx.lineTo(midX + Math.cos(ang) * (28 + p * 60), groundY - 56 + Math.sin(ang) * (28 + p * 40));
+            ctx.stroke();
+          }
+          ctx.restore();
+          return;
+        }
+
         const midX = hero.x + (boss.x - hero.x) * clash.progress;
         const beamY = groundY - 46;
         const pulse = 1 + Math.sin(now * 0.045) * 0.16;
@@ -1365,28 +1382,40 @@
             hero.walkCycle += dt; hero.x += 90 * dt;
             if (hero.x >= width * 0.34 || phaseTimer > 1.4) { mode = 'fight'; banner.textContent = `FIGHT: ${h.name} VS ${b.name}`; }
           } else if (mode === 'clash' && clash) {
+            clash.phaseTime += dt;
             clash.timer -= dt;
-            const voidDrain = boss.voidWeakenedTimer > 0 ? 0.05 : 0.14;
-            clash.progress = Math.max(0, clash.progress - voidDrain * dt);
-            if (boss.voidWeakenedTimer > 0) clash.progress = Math.min(1, clash.progress + 0.12 * dt);
             shake = Math.max(shake, 4.5);
 
-            if (clash.progress >= 1 || clash.progress <= 0 || clash.timer <= 0) {
-              const won = clash.progress >= 0.5;
-              clash = null; mode = 'fight';
-              flash = 0.72; shake = 14; hitstop = 0.045;
-              if (won) {
-                knockbackTarget = 'boss'; knockbackDir = 1; knockbackTimer = 0.42;
-                applyBossHit(125, true, 'CLASH! '); score += 1200; ore += 60;
-                addComicPop(boss.x, boss.y - 115, 'ROAR!', '#fde047');
-                banner.textContent = 'PRIME TRINITY OVERWHELMS NNAMDI VOID!';
-              } else {
-                knockbackTarget = 'hero'; knockbackDir = -1; knockbackTimer = 0.42;
-                hero.hp = Math.max(0, hero.hp - 24);
-                addFloatText(hero.x, hero.y - 90, 'VOID PUSHBACK -24', '#c084fc');
-                banner.textContent = 'VOIDED TRINITY BROKE THROUGH!';
+            if (clash.phase === 'allies') {
+              if (clash.phaseTime >= clash.alliesDur) {
+                clash.phase = 'beam_tug';
+                clash.phaseTime = 0;
+                flash = 0.28;
+                addComicPop(width * 0.5, groundY - 120, 'BEAM LOCK!', '#38bdf8');
+                banner.textContent = 'BEAM TUG-OF-WAR! TAP LIGHT / SURGE OR CALL LUETTA!';
               }
-              checkKO(); syncHUD();
+            } else {
+              const voidDrain = boss.voidWeakenedTimer > 0 ? 0.05 : 0.14;
+              clash.progress = Math.max(0, clash.progress - voidDrain * dt);
+              if (boss.voidWeakenedTimer > 0) clash.progress = Math.min(1, clash.progress + 0.12 * dt);
+
+              if (clash.progress >= 1 || clash.progress <= 0 || clash.timer <= 0) {
+                const won = clash.progress >= 0.5;
+                clash = null; mode = 'fight';
+                flash = 0.72; shake = 14; hitstop = 0.045;
+                if (won) {
+                  knockbackTarget = 'boss'; knockbackDir = 1; knockbackTimer = 0.42;
+                  applyBossHit(125, true, 'CLASH! '); score += 1200; ore += 60;
+                  addComicPop(boss.x, boss.y - 115, 'ROAR!', '#fde047');
+                  banner.textContent = 'PRIME TRINITY OVERWHELMS NNAMDI VOID!';
+                } else {
+                  knockbackTarget = 'hero'; knockbackDir = -1; knockbackTimer = 0.42;
+                  hero.hp = Math.max(0, hero.hp - 24);
+                  addFloatText(hero.x, hero.y - 90, 'VOID PUSHBACK -24', '#c084fc');
+                  banner.textContent = 'VOIDED TRINITY BROKE THROUGH!';
+                }
+                checkKO(); syncHUD();
+              }
             }
           } else if (mode === 'fight') {
             const speed = 225;
