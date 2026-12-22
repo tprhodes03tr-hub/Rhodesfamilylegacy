@@ -474,8 +474,9 @@
       }
 
       const bgDetroit = loadSpriteFallback(['bg-detroit.jpg']);
-      const trinityPrimeSheet = loadSpriteFallback(['1797716603693.jpg']);
-      const trinityVoidAura = loadSpriteFallback(['1797716778538.png']);
+      // Locked-in Trinity Surge overlays
+      const trinityPrimeOverlay = loadSpriteFallback(['Screenshot_20261221_232756_Gallery.png', '1797716603693.jpg']);
+      const trinityVoidAura = loadSpriteFallback(['Screenshot_20261221_233240_Photos.png', '1797716778538.png']);
       const solarLionImg = loadSpriteFallback(['solar-lion-roar.png']);
 
       const HEROES = [
@@ -904,19 +905,23 @@
         beep(780, 0.28, 'sawtooth', 0.12);
 
         if (h.id === 'marcus') {
+          primeOverlayTimer = 1.65;
+          primeOverlayStart = performance.now();
           beamTimer = 0.65;
           elecZone = { x: boss.x, timer: 3.2 };
           applyBossHit(74, true, 'BEAM ');
           addComicPop(boss.x, boss.y - 115, 'ZAP!', '#38bdf8');
           banner.textContent = 'MARCUS PRIME: MARROW ELECTRIC BEAM!';
         } else if (h.id === 'symbiote') {
-          primeOverlayTimer = 1.45;
+          primeOverlayTimer = 1.65;
           primeOverlayStart = performance.now();
           lionRush = { x: hero.x, timer: 1.05, hit: false };
           applyBossHit(80, true, 'LION ');
           addComicPop(boss.x, boss.y - 115, 'ROAR!', '#fde047');
           banner.textContent = 'SYMBIOTE PRIME: GOLDEN LION RUSH!';
         } else if (h.id === 'nnamdi') {
+          primeOverlayTimer = 1.65;
+          primeOverlayStart = performance.now();
           stunTimer = 2.0;
           vfxQueue.push({ type: 'sonic_ring', x1: hero.x + 18, y1: hero.y - 40, x2: boss.x, y2: boss.y - 40, color: '#a855f7', accent: '#38bdf8', life: 0.72, maxLife: 0.72 });
           applyBossHit(68, true, 'WAVE ');
@@ -1134,19 +1139,27 @@
         const scale = Math.max(0.82, Math.min(1.25, height / 520));
         const h = HEROES[heroIndex];
         const b = BOSSES[bossIndex];
-        const frameIdx = Math.floor((now - primeOverlayStart) / 140) % 6;
-        const col = frameIdx % 3, row = Math.floor(frameIdx / 3);
 
-        if ((h.id === 'symbiote' && primeOverlayTimer > 0) || (h.isPrime && mode === 'clash')) {
-          drawGridFrame(trinityPrimeSheet, 3, 2, col, row, hero.x, hero.y + 8, 195 * scale, 168 * scale, 0.9, 'screen');
+        // Prime Trinity Surge (Marcus Prime, Symbiote Prime, Nnamdi Prime)
+        if (h.isPrime && (primeOverlayTimer > 0 || mode === 'clash') && trinityPrimeOverlay && trinityPrimeOverlay._ready) {
+          ctx.save();
+          const pulseAlpha = mode === 'clash' ? 0.82 : Math.min(0.92, primeOverlayTimer * 1.4);
+          ctx.globalAlpha = pulseAlpha;
+          const r = trinityPrimeOverlay.naturalWidth / Math.max(1, trinityPrimeOverlay.naturalHeight);
+          const drawH = 195 * scale;
+          const drawW = Math.min(width * 0.56, drawH * r);
+          ctx.drawImage(trinityPrimeOverlay, hero.x - drawW * 0.45, hero.y - drawH + 14, drawW, drawH);
+          ctx.restore();
         }
+
+        // Nnamdi Void Corrupted Trinity Surge
         if (b.isVoidAnchor && !boss.shattered && (mode === 'clash' || boss.telegraph > 0) && trinityVoidAura && trinityVoidAura._ready) {
           ctx.save();
-          ctx.globalAlpha = mode === 'clash' ? 0.62 : 0.45;
+          ctx.globalAlpha = mode === 'clash' ? 0.85 : 0.72;
           const r = trinityVoidAura.naturalWidth / Math.max(1, trinityVoidAura.naturalHeight);
-          const drawH = 148 * scale;
-          const drawW = Math.min(width * 0.48, drawH * r);
-          ctx.drawImage(trinityVoidAura, boss.x - drawW * 0.55, boss.y - drawH + 12, drawW, drawH);
+          const drawH = 195 * scale;
+          const drawW = Math.min(width * 0.56, drawH * r);
+          ctx.drawImage(trinityVoidAura, boss.x - drawW * 0.55, boss.y - drawH + 14, drawW, drawH);
           ctx.restore();
         }
       }
