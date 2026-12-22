@@ -494,8 +494,9 @@
       }
 
       const bgDetroit = loadSpriteFallback(['bg-detroit.jpg']);
+      // True transparent trio sprites locked from Rhodesfamilylegacy repo
       const trinityPrimeOverlay = loadSpriteFallback(['Screenshot_20261221_232756_Gallery.png', '1797716603693.jpg']);
-      const trinityVoidAura = loadSpriteFallback(['Screenshot_20261221_233240_Photos.png', '1797716778538.png']);
+      const trinityVoidAura = loadSpriteFallback(['1797913307945.png', 'Screenshot_20261221_233240_Photos.png', '1797716778538.png']);
       const solarLionImg = loadSpriteFallback(['solar-lion-roar.png']);
 
       const HEROES = [
@@ -1237,36 +1238,38 @@
         const inDissolve = mode === 'clash' && clash && clash.phase === 'dissolve';
         const inBeamTug = mode === 'clash' && clash && clash.phase === 'beam_tug';
         const lunge = inAllies
-          ? Math.min(1, clash.phaseTime / clash.alliesDur) * 64
-          : (inDissolve ? 64 : 0);
-        const lionAlpha = (mode === 'clash' && clash) ? clash.lionAlpha : 1;
+          ? Math.min(1, clash.phaseTime / clash.alliesDur) * 56
+          : (inDissolve ? 56 : 0);
 
-        if (lionAlpha <= 0.02 && mode === 'clash' && inBeamTug) return;
+        // Keep true trio sprites visible behind the beams during beam_tug
+        const trioAlpha = (mode === 'clash' && clash)
+          ? (inBeamTug ? 0.86 : 0.96)
+          : Math.min(0.95, primeOverlayTimer * 1.4);
 
+        // Prime Trinity true transparent sprite (Screenshot_20261221_232756_Gallery.png)
         if (h.isPrime && (primeOverlayTimer > 0 || mode === 'clash') && trinityPrimeOverlay && trinityPrimeOverlay._ready) {
           ctx.save();
-          ctx.globalCompositeOperation = 'screen';
-          const pulseAlpha = mode === 'clash' ? 0.92 * lionAlpha : Math.min(0.92, primeOverlayTimer * 1.4);
-          ctx.globalAlpha = pulseAlpha;
+          ctx.globalAlpha = trioAlpha;
           const r = trinityPrimeOverlay.naturalWidth / Math.max(1, trinityPrimeOverlay.naturalHeight);
-          const drawH = 195 * scale;
-          const drawW = Math.min(width * 0.56, drawH * r);
-          ctx.drawImage(trinityPrimeOverlay, hero.x - drawW * 0.45 + lunge, hero.y - drawH + 14, drawW, drawH);
+          const drawH = 210 * scale;
+          const drawW = Math.min(width * 0.54, drawH * r);
+          const dx = inBeamTug ? hero.x - drawW * 0.34 : hero.x - drawW * 0.44 + lunge;
+          ctx.drawImage(trinityPrimeOverlay, dx, hero.y - drawH + 14, drawW, drawH);
           ctx.restore();
         }
 
+        // Ogwu-Nwanne Void true transparent sprite (1797913307945.png)
         if (b.isVoidAnchor && !boss.shattered && (mode === 'clash' || boss.telegraph > 0) && trinityVoidAura && trinityVoidAura._ready) {
           ctx.save();
-          ctx.globalCompositeOperation = 'screen';
           const drift = boss.cloneDrift || 0;
-          const flicker = drift >= 0.45 ? (Math.sin(now * 0.045) > 0.25 ? 0.88 : 0.42) : 1;
-          const driftJitter = drift >= 0.45 ? Math.sin(now * 0.06) * (6 + drift * 10) : 0;
-          const pulseAlpha = (mode === 'clash' ? 0.92 * lionAlpha : 0.72) * flicker;
-          ctx.globalAlpha = pulseAlpha;
+          const flicker = drift >= 0.45 ? (Math.sin(now * 0.045) > 0.25 ? 0.92 : 0.48) : 1;
+          const driftJitter = drift >= 0.45 ? Math.sin(now * 0.06) * (5 + drift * 8) : 0;
+          ctx.globalAlpha = (mode === 'clash' ? trioAlpha : 0.78) * flicker;
           const r = trinityVoidAura.naturalWidth / Math.max(1, trinityVoidAura.naturalHeight);
           const drawH = 195 * scale;
-          const drawW = Math.min(width * 0.56, drawH * r);
-          ctx.drawImage(trinityVoidAura, boss.x - drawW * 0.55 - lunge + driftJitter, boss.y - drawH + 14, drawW, drawH);
+          const drawW = Math.min(width * 0.52, drawH * r);
+          const dx = inBeamTug ? boss.x - drawW * 0.66 : boss.x - drawW * 0.54 - lunge + driftJitter;
+          ctx.drawImage(trinityVoidAura, dx, boss.y - drawH + 14, drawW, drawH);
           ctx.restore();
         }
       }
