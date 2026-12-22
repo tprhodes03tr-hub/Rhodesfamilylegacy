@@ -200,7 +200,7 @@
       display: grid;
       grid-template-columns: 0.85fr 1.35fr;
       gap: 6px;
-      padding: 6px 6px calc(10px + env(safe-area-inset-bottom));
+      padding: 6px 6px calc(54px + env(safe-area-inset-bottom));
       background: linear-gradient(180deg, rgba(6, 12, 24, 0.96), rgba(3, 6, 14, 0.99));
       border-top: 1px solid var(--border);
       align-items: stretch;
@@ -521,7 +521,7 @@
           id: 'nnamdi', name: 'NNAMDI PRIME', arena: 'RESONANCE AVE',
           color: '#a855f7', accent: '#38bdf8', vehicle: 'suv', weather: 'rain',
           portrait: ['nenambi.png', 'marcus.png'],
-          sheet: ['nenambi_spritesheet.png'], frames: 4,
+          sheet: [], frames: 1,
           vehicleSprite: ['nenambi-resonance-cruiser-helix.png', '1797819338413.png'],
           sigLabel: 'BELL', comicPop: 'BING!', volleyType: 'sonic_ring', isPrime: true
         },
@@ -1177,7 +1177,6 @@
       }
 
       function drawVehicle(h) {
-        // Only show arrival vehicle during entry—keeps combat & lions completely clean
         if (mode !== 'arrival' && mode !== 'walkup' && mode !== 'crash') return;
         const img = h._vehicleImg;
         ctx.save();
@@ -1249,17 +1248,17 @@
           ? (inBeamTug ? 0.85 : 0.94)
           : Math.min(0.92, primeOverlayTimer * 1.4);
 
-        // Prime Trinity trio backdrop (left side, proportional scale)
         if (h.isPrime && (primeOverlayTimer > 0 || mode === 'clash')) {
           ctx.save();
           ctx.globalAlpha = trioAlpha;
           if (trinityPrimeOverlay && trinityPrimeOverlay._ready) {
-            const r = trinityPrimeOverlay.naturalWidth / Math.max(1, trinityPrimeOverlay.naturalHeight);
+            const cropW = trinityPrimeOverlay.naturalWidth * 0.90;
+            const cropH = trinityPrimeOverlay.naturalHeight;
+            const r = cropW / Math.max(1, cropH);
             const drawW = Math.min(width * 0.44, trioH * r);
             const dx = Math.max(4, hero.x - drawW * 0.48 + (inBeamTug ? -10 : lunge * 0.4));
-            ctx.drawImage(trinityPrimeOverlay, dx, groundY - trioH + 6, drawW, trioH);
+            ctx.drawImage(trinityPrimeOverlay, 0, 0, cropW, cropH, dx, groundY - trioH + 6, drawW, trioH);
           } else {
-            // Clean golden aura fallback if PNG hasn't decoded yet
             const g = ctx.createRadialGradient(hero.x, groundY - 62 * scale, 10, hero.x, groundY - 62 * scale, 72 * scale);
             g.addColorStop(0, 'rgba(253, 224, 71, 0.55)');
             g.addColorStop(1, 'rgba(56, 189, 248, 0)');
@@ -1269,7 +1268,6 @@
           ctx.restore();
         }
 
-        // Ogwu-Nwanne trio backdrop (right side, proportional scale matching Nnamdi Void)
         if (b.isVoidAnchor && !boss.shattered && (mode === 'clash' || boss.telegraph > 0)) {
           ctx.save();
           const drift = boss.cloneDrift || 0;
@@ -1305,7 +1303,6 @@
         const scale = Math.max(0.82, Math.min(1.25, height / 520));
         const midY = groundY - 56 * scale;
 
-        // 1) Draw BOTH Lions clashing & dissolving
         if (clash.lionAlpha > 0.02) {
           const lunge = clash.phase === 'allies'
             ? Math.min(1, clash.phaseTime / 0.55)
@@ -1317,7 +1314,6 @@
           ctx.save();
           ctx.globalAlpha = clash.lionAlpha;
 
-          // Golden Solar Lion (left)
           if (solarLionImg && solarLionImg._ready) {
             ctx.drawImage(solarLionImg, cx - offset - lw * 0.85, midY - lh * 0.52, lw, lh);
           } else {
@@ -1325,7 +1321,6 @@
             ctx.beginPath(); ctx.ellipse(cx - offset - 36, midY, 44 * scale, 32 * scale, 0, 0, Math.PI * 2); ctx.fill();
           }
 
-          // Void Lion (right, flipped to roar toward Golden Lion)
           ctx.save();
           ctx.translate(cx + offset + lw * 0.35, midY);
           ctx.scale(-1, 1);
@@ -1338,7 +1333,6 @@
           }
           ctx.restore();
 
-          // Mid-arena impact sparks
           const sparkX = cx + Math.sin(now * 0.03) * 16;
           ctx.strokeStyle = '#fde047';
           ctx.lineWidth = 3;
@@ -1352,7 +1346,6 @@
           ctx.restore();
         }
 
-        // 2) Draw Beam Tug-of-War (with preview fade during dissolve)
         const beamAlpha = clash.phase === 'dissolve'
           ? Math.max(0.25, clash.beamAlpha)
           : clash.beamAlpha;
@@ -1365,7 +1358,6 @@
         ctx.save();
         ctx.globalAlpha = Math.max(0, Math.min(1, beamAlpha));
 
-        // Vertical rift line
         ctx.strokeStyle = 'rgba(192, 132, 252, 0.72)';
         ctx.lineWidth = 2.5;
         ctx.beginPath();
@@ -1374,7 +1366,6 @@
         ctx.lineTo(width * 0.5 + 12, groundY);
         ctx.stroke();
 
-        // Prime Golden/Cyan Beam
         const primeGrad = ctx.createLinearGradient(hero.x, beamY, midX, beamY);
         primeGrad.addColorStop(0, '#38bdf8');
         primeGrad.addColorStop(0.58, '#f5c542');
@@ -1383,7 +1374,6 @@
         ctx.fillRect(hero.x + 14, beamY - 17 * pulse, Math.max(0, midX - hero.x - 14), 34 * pulse);
         drawJaggedArc(hero.x + 14, midX, beamY, '#fef08a', 24, 7);
 
-        // Void Purple Beam
         const voidHalf = (boss.voidWeakenedTimer > 0 || boss.cloneDrift >= 0.85) ? 9 : (boss.cloneDrift >= 0.45 ? 12 : 17);
         const voidGrad = ctx.createLinearGradient(midX, beamY, boss.x, beamY);
         voidGrad.addColorStop(0, '#f0abfc');
@@ -1392,7 +1382,6 @@
         ctx.fillRect(midX, beamY - voidHalf * pulse, Math.max(0, boss.x - 14 - midX), voidHalf * 2 * pulse);
         drawJaggedArc(midX, boss.x - 14, beamY, '#e879f9', 22, 7);
 
-        // Clash Core Explosion
         const r = 24 * pulse;
         const coreGrad = ctx.createRadialGradient(midX, beamY, 2, midX, beamY, r * 1.6);
         coreGrad.addColorStop(0, '#ffffff');
