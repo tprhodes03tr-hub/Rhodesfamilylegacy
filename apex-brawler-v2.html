@@ -292,7 +292,7 @@
           <img id="tree-intro-img" src="packed-marrow-tree.png" alt="Helix Tree" onerror="this.style.display='none';" />
           <div id="tree-intro-num">3</div>
         </div>
-        <div id="tree-intro-label">APEX BRAWLER V2 &mdash; FINALE LOCK</div>
+        <div id="tree-intro-label">APEX BRAWLER V2 &mdash; OGWU-NWANNE</div>
         <div id="tree-intro-sub">PRIME TRINITY &bull; COMBO ARENA</div>
       </div>
 
@@ -518,7 +518,7 @@
 
       const BOSSES = [
         { id: 'chrono-lock', name: 'CHRONO LOCK', hp: 340, color: '#ef4444', sprite: ['chrono-lock.png'], shatter: true, brief: 'Time-rift bolts incoming. Break guard with HEAVY and chain into your signature.' },
-        { id: 'nnamdi-void', name: 'NNAMDI VOID', hp: 520, color: '#9333ea', sprite: ['nnamdi-void.png'], shatter: true, isVoidAnchor: true, brief: 'Corrupted anti-Trinity clone! Answer his Voided Trinity with your Prime SURGE or Mother Luetta!' },
+        { id: 'nnamdi-void', name: 'NNAMDI VOID', hp: 520, color: '#9333ea', sprite: ['nnamdi-void.png'], shatter: true, isVoidAnchor: true, brief: 'Ogwu-Nwanne anchor! Marcus Void (The Faultline) and Symbio Void (The Unclaimed) owe him their existence—not their obedience.' },
         { id: 'magno-weaver', name: 'MAGNO WEAVER', hp: 390, color: '#a855f7', sprite: ['magma-weaver.png'], shatter: false, brief: 'Magnetic waves intensify on the pier. Keep moving and watch his guard stance.' },
         { id: 'apex-volt', name: 'APEX VOLT', hp: 440, color: '#f59e0b', sprite: ['apex-volt.png'], shatter: true, brief: 'Storm surge at full power! Absorb bolts with Shield for a charged counter.' },
         { id: 'dread-harmonic', name: 'DREAD HARMONIC', hp: 410, color: '#ec4899', sprite: ['dread-harmonic.png'], shatter: false, brief: 'Sonic dissonance fractures the street. Stay inside guard range.' },
@@ -528,6 +528,13 @@
         { id: 'ironclad', name: 'IRONCLAD', hp: 480, color: '#94a3b8', sprite: ['ironclad.png'], shatter: false, brief: 'Reinforced plating. Use SIG and HEAVY to crack him open.' },
         { id: 'vortex-q', name: 'VORTEX-Q', hp: 495, color: '#c084fc', sprite: ['vortex-q.png'], shatter: true, brief: 'Gravity distortion active. Watch your spacing.' },
         { id: 'nexus-zero', name: 'NEXUS ZERO', hp: 550, color: '#facc15', sprite: ['nexus-zero.png'], shatter: true, brief: 'Apex anomaly at maximum threat. Save Mother Luetta for emergencies.' }
+      ];
+
+      const CLONE_DRIFT_LINES = [
+        'NOT YOURS...',
+        'WAIT—',
+        'SIGNAL DRIFT',
+        'STAND BACK, BROTHER'
       ];
 
       HEROES.forEach(h => {
@@ -575,7 +582,8 @@
       const hero = { x: 120, y: 0, vx: 0, vy: 0, hp: 100, maxHp: 100, onGround: true, facing: 1, walkCycle: 0 };
       const boss = {
         x: 620, y: 0, vx: 0, hp: 340, maxHp: 340, cooldown: 1.35, telegraph: 0,
-        shattered: false, guarding: false, guardTimer: 0, guardCd: 2.5, voidWeakenedTimer: 0
+        shattered: false, guarding: false, guardTimer: 0, guardCd: 2.5,
+        voidWeakenedTimer: 0, cloneDrift: 0, driftBannerStep: 0
       };
       const vehicle = { x: -180, y: 0 };
       const projectiles = [], particles = [], shards = [], vfxQueue = [], arrivalDust = [];
@@ -607,13 +615,51 @@
         }
       }
 
+      function updateVoidCloneLore() {
+        const b = BOSSES[bossIndex];
+        if (!b.isVoidAnchor) return;
+
+        const hpRatio = boss.hp / Math.max(1, boss.maxHp);
+        const targetDrift =
+          boss.voidWeakenedTimer > 0 ? 1.0 :
+          hpRatio < 0.35 ? 0.85 :
+          hpRatio < 0.65 ? 0.45 : 0;
+
+        boss.cloneDrift = Math.max(boss.cloneDrift || 0, targetDrift);
+
+        if (boss.cloneDrift >= 0.45 && boss.driftBannerStep < 1) {
+          boss.driftBannerStep = 1;
+          addFloatText(boss.x, boss.y - 108, 'SIGNAL DRIFT', '#e879f9', 12);
+          banner.textContent = 'OGWU-NWANNE: MARCUS VOID & SYMBIO VOID HESITATE';
+        } else if (boss.cloneDrift >= 0.85 && boss.driftBannerStep < 2) {
+          boss.driftBannerStep = 2;
+          addFloatText(boss.x, boss.y - 112, 'NOT YOURS...', '#c084fc', 12);
+          banner.textContent = 'BROTHERS EASE THEIR GRIP — VOID LION FLICKERS';
+        }
+
+        if (mode === 'clash' && clash && clash.phase === 'beam_tug' && boss.cloneDrift >= 0.45) {
+          if (Math.random() < 0.022) {
+            const line = CLONE_DRIFT_LINES[Math.floor(Math.random() * CLONE_DRIFT_LINES.length)];
+            addFloatText(boss.x + (Math.random() - 0.5) * 44, boss.y - 108, line, '#e879f9', 11);
+          }
+        }
+      }
+
       function syncHUD() {
         const h = HEROES[heroIndex];
         const b = BOSSES[bossIndex];
         heroToggle.textContent = `HERO: ${h.name}`;
         bossToggle.textContent = `BOSS: ${b.name}`;
         heroNameLabel.textContent = h.name;
-        bossNameLabel.textContent = boss.voidWeakenedTimer > 0 ? `${b.name} (WEAK)` : b.name;
+        if (b.isVoidAnchor && boss.cloneDrift >= 0.85) {
+          bossNameLabel.textContent = `${b.name} (DRIFTING)`;
+        } else if (boss.voidWeakenedTimer > 0) {
+          bossNameLabel.textContent = `${b.name} (WEAK)`;
+        } else if (b.isVoidAnchor) {
+          bossNameLabel.textContent = `${b.name} • OGWU-NWANNE`;
+        } else {
+          bossNameLabel.textContent = b.name;
+        }
         sigBtn.textContent = sigCooldown > 0 ? `${h.sigLabel} ${Math.ceil(sigCooldown)}` : h.sigLabel;
         sigBtn.disabled = sigCooldown > 0;
         stageBadge.innerHTML = `STAGE ${bossIndex + 1}/${totalStages}<br>${h.arena}`;
@@ -646,7 +692,8 @@
         stunTimer = 0; netTrapTimer = 0; solarShieldTimer = 0;
         elecZone = null; tsunamiWave = null; lionRush = null; clash = null; crashShip = null;
         knockbackTimer = 0; knockbackDir = 0; knockbackTarget = null;
-        boss.shattered = false; boss.telegraph = 0; boss.guarding = false; boss.guardTimer = 0; boss.guardCd = 3.0; boss.voidWeakenedTimer = 0;
+        boss.shattered = false; boss.telegraph = 0; boss.guarding = false; boss.guardTimer = 0; boss.guardCd = 3.0;
+        boss.voidWeakenedTimer = 0; boss.cloneDrift = 0; boss.driftBannerStep = 0;
         shards.length = 0; projectiles.length = 0; vfxQueue.length = 0; arrivalDust.length = 0; floatTexts.length = 0; comicPops.length = 0;
 
         hero.hp = hero.maxHp; hero.x = width * 0.2; hero.y = groundY; hero.vy = 0; hero.onGround = true;
@@ -664,7 +711,9 @@
           banner.textContent = `INCOMING: ${b.name} CRASHING FROM ORBIT!`;
         } else {
           mode = 'arrival';
-          banner.textContent = `ARRIVAL: ${h.name} AT ${h.arena}`;
+          banner.textContent = b.isVoidAnchor
+            ? `OGWU-NWANNE: ${h.name} FACES THE VOID TRIAD`
+            : `ARRIVAL: ${h.name} AT ${h.arena}`;
         }
         dossier.classList.remove('open');
         syncHUD();
@@ -688,6 +737,7 @@
         boss.hp = Math.max(0, boss.hp - dmg);
         score += dmg * 12;
         addSurge(isGuardBreaker ? 18 : 10);
+        updateVoidCloneLore();
         checkKO();
       }
 
@@ -887,7 +937,7 @@
           primeOverlayTimer = 3.95;
           primeOverlayStart = performance.now();
           projectiles.length = 0;
-          addComicPop(width * 0.5, groundY - 120, 'ALLIANCE CLASH!', '#fde047');
+          addComicPop(width * 0.5, groundY - 120, 'OGWU-NWANNE!', '#fde047');
           banner.textContent = 'ALLIANCE CLASH! GET READY FOR THE BEAM TUG-OF-WAR!';
           beep(720, 0.3, 'sawtooth', 0.12);
           syncHUD();
@@ -961,13 +1011,17 @@
         flash = 0.5;
         shake = 7;
 
+        if (BOSSES[bossIndex]?.isVoidAnchor) {
+          boss.voidWeakenedTimer = 4.5;
+          boss.cloneDrift = 1.0;
+        }
+
         if (mode === 'clash' && clash) {
           clash.progress = Math.min(1, clash.progress + 0.36);
           clash.timer = Math.max(clash.timer, 2.2);
           if (BOSSES[bossIndex]?.isVoidAnchor) {
-            boss.voidWeakenedTimer = 4.5;
-            addComicPop(boss.x, boss.y - 118, 'WEAKENED!', '#c084fc');
-            banner.textContent = 'LUETTA SEALED THE RIFT — VOID DNA BACKFIRED!';
+            addComicPop(boss.x, boss.y - 118, 'DRIFTING!', '#c084fc');
+            banner.textContent = 'LUETTA SEALED THE RIFT — OGWU-NWANNE PULLS BACK!';
           } else {
             banner.textContent = 'MOTHER LUETTA: CLASH OVERPOWERED!';
           }
@@ -988,10 +1042,12 @@
           syncWallet(1500, 120);
           spawnBossShatter(b);
           banner.textContent = `K.O. — ${b.name} SHATTERED`;
-          dossierTitle.textContent = 'COMIC DOSSIER • REPORT';
-          dossierStamp.textContent = 'NEUTRALIZED';
+          dossierTitle.textContent = b.isVoidAnchor ? 'COMIC DOSSIER • OGWU-NWANNE' : 'COMIC DOSSIER • REPORT';
+          dossierStamp.textContent = b.isVoidAnchor ? 'RECLAIMED' : 'NEUTRALIZED';
           dossierStats.innerHTML = `Target: <strong>${b.name}</strong><br>Hero HP Left: <strong>${Math.round(hero.hp)}/${hero.maxHp}</strong><br>Larimar Ore Earned: <strong>+120</strong><br>Total Score: <strong>${score}</strong>`;
-          dossierLuetta.innerHTML = `"Hold the line. <strong>${nextBoss.name}</strong> is moving in. ${nextBoss.brief}"`;
+          dossierLuetta.innerHTML = b.isVoidAnchor
+            ? `"The Ouroboros Syndicate tried to override Marcus Void and Symbio Void—and the brothers stood between them and Nnamdi Void. <em>'We owe you our existence, not our obedience.'</em> Ogwu-Nwanne walks alone now."`
+            : `"Hold the line. <strong>${nextBoss.name}</strong> is moving in. ${nextBoss.brief}"`;
           notifyParentStageComplete(bossIndex + 1);
           setTimeout(() => { if (mode === 'ko') dossier.classList.add('open'); }, 850);
           syncHUD();
@@ -1138,7 +1194,7 @@
         const lunge = inAllies ? Math.min(1, clash.phaseTime / clash.alliesDur) * 58 : 0;
         const tugFade = inBeamTug ? 0.34 : 1;
 
-        // Prime Trinity Surge (Marcus Prime, Symbiote Prime, Nnamdi Prime)
+        // Prime Trinity Surge (Solar Lion — silent manifestation of unified lineage)
         if (h.isPrime && (primeOverlayTimer > 0 || mode === 'clash') && trinityPrimeOverlay && trinityPrimeOverlay._ready) {
           ctx.save();
           const pulseAlpha = mode === 'clash' ? 0.9 * tugFade : Math.min(0.92, primeOverlayTimer * 1.4);
@@ -1150,15 +1206,18 @@
           ctx.restore();
         }
 
-        // Nnamdi Void Corrupted Trinity Surge
+        // Ogwu-Nwanne Void Lion (flickers & jitters when Clone Drift rises)
         if (b.isVoidAnchor && !boss.shattered && (mode === 'clash' || boss.telegraph > 0) && trinityVoidAura && trinityVoidAura._ready) {
           ctx.save();
-          const pulseAlpha = mode === 'clash' ? 0.9 * tugFade : 0.72;
+          const drift = boss.cloneDrift || 0;
+          const flicker = drift >= 0.45 ? (Math.sin(now * 0.045) > 0.25 ? 0.88 : 0.42) : 1;
+          const driftJitter = drift >= 0.45 ? Math.sin(now * 0.06) * (6 + drift * 10) : 0;
+          const pulseAlpha = (mode === 'clash' ? 0.9 * tugFade : 0.72) * flicker;
           ctx.globalAlpha = pulseAlpha;
           const r = trinityVoidAura.naturalWidth / Math.max(1, trinityVoidAura.naturalHeight);
           const drawH = 195 * scale;
           const drawW = Math.min(width * 0.56, drawH * r);
-          ctx.drawImage(trinityVoidAura, boss.x - drawW * 0.55 - lunge, boss.y - drawH + 14, drawW, drawH);
+          ctx.drawImage(trinityVoidAura, boss.x - drawW * 0.55 - lunge + driftJitter, boss.y - drawH + 14, drawW, drawH);
           ctx.restore();
         }
       }
@@ -1202,7 +1261,7 @@
         ctx.fillStyle = primeGrad;
         ctx.fillRect(hero.x + 18, beamY - 15 * pulse, Math.max(0, midX - hero.x - 18), 30 * pulse);
 
-        const voidHalf = boss.voidWeakenedTimer > 0 ? 8 : 15;
+        const voidHalf = (boss.voidWeakenedTimer > 0 || boss.cloneDrift >= 0.85) ? 8 : (boss.cloneDrift >= 0.45 ? 11 : 15);
         const voidGrad = ctx.createLinearGradient(midX, beamY, boss.x, beamY);
         voidGrad.addColorStop(0, '#e879f9');
         voidGrad.addColorStop(1, '#581c87');
@@ -1260,8 +1319,9 @@
           ctx.beginPath(); ctx.arc(x, y - 42 * scale, 46 * scale, Math.PI * 0.65, Math.PI * 1.35); ctx.stroke();
         }
 
-        if (!isHero && boss.voidWeakenedTimer > 0) {
-          ctx.strokeStyle = '#c084fc'; ctx.lineWidth = 2.5;
+        if (!isHero && (boss.voidWeakenedTimer > 0 || boss.cloneDrift >= 0.45)) {
+          ctx.strokeStyle = boss.cloneDrift >= 0.85 ? '#e879f9' : '#c084fc';
+          ctx.lineWidth = 2.5;
           ctx.beginPath(); ctx.arc(x, y - 44 * scale, 42 * scale, 0, Math.PI * 2); ctx.stroke();
         }
 
@@ -1356,6 +1416,7 @@
           });
 
           phaseTimer += dt;
+          updateVoidCloneLore();
 
           if (mode === 'crash' && crashShip) {
             crashShip.x += crashShip.vx * dt; crashShip.y += crashShip.vy * dt;
@@ -1395,7 +1456,8 @@
                 banner.textContent = 'BEAM TUG-OF-WAR! TAP LIGHT / SURGE OR CALL LUETTA!';
               }
             } else {
-              const voidDrain = boss.voidWeakenedTimer > 0 ? 0.05 : 0.14;
+              const baseVoidDrain = boss.voidWeakenedTimer > 0 ? 0.05 : 0.14;
+              const voidDrain = baseVoidDrain * (1 - (boss.cloneDrift || 0) * 0.45);
               clash.progress = Math.max(0, clash.progress - voidDrain * dt);
               if (boss.voidWeakenedTimer > 0) clash.progress = Math.min(1, clash.progress + 0.12 * dt);
 
@@ -1407,12 +1469,14 @@
                   knockbackTarget = 'boss'; knockbackDir = 1; knockbackTimer = 0.42;
                   applyBossHit(125, true, 'CLASH! '); score += 1200; ore += 60;
                   addComicPop(boss.x, boss.y - 115, 'ROAR!', '#fde047');
-                  banner.textContent = 'PRIME TRINITY OVERWHELMS NNAMDI VOID!';
+                  banner.textContent = boss.cloneDrift >= 0.45
+                    ? 'OGWU-NWANNE EASED THEIR GRIP — PRIME TRINITY BREAKS THROUGH!'
+                    : 'PRIME TRINITY OVERWHELMS NNAMDI VOID!';
                 } else {
                   knockbackTarget = 'hero'; knockbackDir = -1; knockbackTimer = 0.42;
                   hero.hp = Math.max(0, hero.hp - 24);
                   addFloatText(hero.x, hero.y - 90, 'VOID PUSHBACK -24', '#c084fc');
-                  banner.textContent = 'VOIDED TRINITY BROKE THROUGH!';
+                  banner.textContent = 'OGWU-NWANNE HELD THE LINE!';
                 }
                 checkKO(); syncHUD();
               }
