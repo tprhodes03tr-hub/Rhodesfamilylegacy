@@ -1,12 +1,12 @@
 /**
  * vanguard-brawler-patch.js
  * Complete Side-Brawler Patch for Rhodes Family Legacy (Unified Combat Portal)
- * Version: 2026-12-20.unified-combat-v4.6-luetta-clash-mobile-safe
+ * Version: 2026-12-21.unified-combat-v4.7-alliance-tug-mobile-safe
  */
 (function () {
   'use strict';
 
-  const PATCH_VERSION = '2026-12-20.unified-combat-v4.6-luetta-clash-mobile-safe';
+  const PATCH_VERSION = '2026-12-21.unified-combat-v4.7-alliance-tug-mobile-safe';
   const MAX_VFX = 32;
   const MAX_ORBS = 12;
   const MAX_POPUPS = 16;
@@ -209,6 +209,7 @@
     voidSurgeSuppressTimer: 0,
     voidSurgeMult: 1,
     clashOutcomeFx: null,
+    allianceClash: null,
     vfx: [],
     fissures: [],
     enemyOrdnance: [],
@@ -796,23 +797,27 @@
     ctx.restore();
   }
 
-  function triggerBeamClash(canvas, heroColor, bossColor) {
+  function startAllianceThenBeamClash(canvas, heroColor, bossColor) {
     const w = canvas ? canvas.width : 400;
     const groundY = getGroundY(canvas);
-    PATCH_FX.clash = {
+    triggerSurgeOverlay('prime', 2.4);
+    triggerSurgeOverlay('void', 2.4);
+    PATCH_FX.clash = null;
+    PATCH_FX.allianceClash = {
       active: true,
+      phase: 'allies', // 'allies' -> 'beam_tug'
       timer: 0,
-      maxTimer: 1.25,
-      clashX: w * 0.52,
-      y: groundY - 34,
-      power: 1 + Math.min(1, PATCH_FX.marcusCharge),
+      alliesDur: 1.1,
+      tugDur: 2.05,
+      tugPos: 0.5,
+      heroPower: 1 + Math.min(0.85, PATCH_FX.marcusCharge * 0.9),
+      bossPower: PATCH_FX.voidSurgeSuppressTimer > 0 ? 0.55 : 1.05,
       heroColor: heroColor || '#38bdf8',
       bossColor: bossColor || '#a855f7',
+      y: groundY - 34,
       resolved: false
     };
-    triggerSurgeOverlay('prime', 1.45);
-    triggerSurgeOverlay('void', 1.45);
-    addPopup(w * 0.52, groundY - 82, 'SIGNATURE CLASH!', '#fef08a');
+    addPopup(w * 0.52, groundY - 86, 'ALLIANCE CLASH!', '#fde047');
   }
 
   function maybeStartBeamClash(canvas, heroColor, bossColor) {
@@ -821,8 +826,11 @@
       Math.abs(PATCH_FX.lastHeroSigAt - PATCH_FX.lastBossSigAt) < 1350 &&
       now - PATCH_FX.lastHeroSigAt < 1400 &&
       now - PATCH_FX.lastBossSigAt < 1400;
-    if (withinWindow && (!PATCH_FX.clash || !PATCH_FX.clash.active)) {
-      triggerBeamClash(canvas, heroColor, bossColor);
+    const clashBusy =
+      (PATCH_FX.clash && PATCH_FX.clash.active) ||
+      (PATCH_FX.allianceClash && PATCH_FX.allianceClash.active);
+    if (withinWindow && !clashBusy) {
+      startAllianceThenBeamClash(canvas, heroColor, bossColor);
     }
   }
 
@@ -848,6 +856,10 @@
     if (PATCH_FX.clash && PATCH_FX.clash.active) {
       PATCH_FX.clash.power = Math.max(1.35, PATCH_FX.clash.power + 0.65);
       PATCH_FX.clash.clashX = Math.min(w - 56, PATCH_FX.clash.clashX + 82);
+    }
+    if (PATCH_FX.allianceClash && PATCH_FX.allianceClash.active) {
+      PATCH_FX.allianceClash.tugPos = Math.min(1, PATCH_FX.allianceClash.tugPos + 0.24);
+      PATCH_FX.allianceClash.heroPower += 0.45;
     }
 
     const groundY = getGroundY(canvas);
@@ -875,6 +887,10 @@
       PATCH_FX.clash.timer = Math.max(PATCH_FX.clash.timer, PATCH_FX.clash.maxTimer * 0.85);
       PATCH_FX.clash.clashX = Math.min((canvas ? canvas.width : 400) - 64, PATCH_FX.clash.clashX + 68);
     }
+    if (PATCH_FX.allianceClash && PATCH_FX.allianceClash.active) {
+      PATCH_FX.allianceClash.tugPos = Math.min(1, PATCH_FX.allianceClash.tugPos + 0.28);
+      PATCH_FX.allianceClash.timer = Math.max(0, PATCH_FX.allianceClash.timer - 0.35);
+    }
 
     addPopup(heroX + 18, groundY - 88, 'LUETTA ASCENT!', '#fde047');
     return true;
@@ -885,6 +901,10 @@
     const w = canvas.width;
     const { heroX, heroY, groundY } = getHeroAnchor(canvas);
     PATCH_FX.lastStrikeAt = performance.now();
+
+    if (PATCH_FX.allianceClash && PATCH_FX.allianceClash.active && PATCH_FX.allianceClash.phase === 'beam_tug') {
+      PATCH_FX.allianceClash.tugPos = Math.min(1, PATCH_FX.allianceClash.tugPos + (moveType === 'trinity' ? 0.16 : 0.08));
+    }
 
     const isSig = moveType === 'trinity' || moveType === 'special';
     if (isSig) PATCH_FX.lastHeroSigAt = performance.now();
@@ -968,17 +988,22 @@
 
   function drawTrinitySurgeOverlays(ctx, w, h, groundY, activeHero, enemy) {
     const eKey = String((enemy && (enemy.id || enemy.name)) || '').toLowerCase();
-    const inClash = Boolean(PATCH_FX.clash && PATCH_FX.clash.active);
+    const ac = PATCH_FX.allianceClash;
+    const inAllies = Boolean(ac && ac.active && ac.phase === 'allies');
+    const inBeamTug = Boolean(ac && ac.active && ac.phase === 'beam_tug');
+    const inClash = Boolean(PATCH_FX.clash && PATCH_FX.clash.active) || inAllies || inBeamTug;
     const maxW = Math.min(w * 0.44, 240);
     const maxH = Math.min(h * 0.62, groundY + 12);
+    const tugFade = inBeamTug ? 0.34 : 1;
 
     if (
       trinityPrimeOverlay.ready &&
       (PATCH_FX.primeSurgeTimer > 0 || (inClash && PRIME_SURGE_HEROES.has(activeHero)))
     ) {
-      const alpha = inClash
-        ? 0.78
+      const baseAlpha = inClash
+        ? 0.84
         : Math.min(0.9, (PATCH_FX.primeSurgeTimer / Math.max(0.2, PATCH_FX.primeSurgeMax)) * 1.45);
+      const lungeX = inAllies ? 8 + Math.min(1, ac.timer / ac.alliesDur) * 32 : 8;
       const ratio = trinityPrimeOverlay.img.naturalWidth / Math.max(1, trinityPrimeOverlay.img.naturalHeight);
       let drawH = maxH;
       let drawW = drawH * ratio;
@@ -988,8 +1013,8 @@
       }
       ctx.save();
       ctx.globalCompositeOperation = 'source-over';
-      ctx.globalAlpha = Math.max(0, Math.min(0.9, alpha));
-      ctx.drawImage(trinityPrimeOverlay.img, 8, Math.max(4, groundY - drawH + 8), drawW, drawH);
+      ctx.globalAlpha = Math.max(0, Math.min(0.9, baseAlpha * tugFade));
+      ctx.drawImage(trinityPrimeOverlay.img, lungeX, Math.max(4, groundY - drawH + 8), drawW, drawH);
       ctx.restore();
     }
 
@@ -1000,8 +1025,8 @@
       isVoidBossKey(eKey) &&
       (PATCH_FX.voidSurgeTimer > 0 || inClash)
     ) {
-      const alpha = inClash
-        ? 0.82
+      const baseAlpha = inClash
+        ? 0.86
         : Math.min(0.9, (PATCH_FX.voidSurgeTimer / Math.max(0.2, PATCH_FX.voidSurgeMax)) * 1.45);
       const ratio = trinityVoidOverlay.img.naturalWidth / Math.max(1, trinityVoidOverlay.img.naturalHeight);
       let drawH = maxH;
@@ -1010,11 +1035,94 @@
         drawW = maxW;
         drawH = drawW / ratio;
       }
+      const lungeX = inAllies
+        ? w - drawW - 8 - Math.min(1, ac.timer / ac.alliesDur) * 32
+        : w - drawW - 8;
       ctx.save();
       ctx.globalCompositeOperation = 'source-over';
-      ctx.globalAlpha = Math.max(0, Math.min(0.9, alpha));
-      ctx.drawImage(trinityVoidOverlay.img, w - drawW - 8, Math.max(4, groundY - drawH + 8), drawW, drawH);
+      ctx.globalAlpha = Math.max(0, Math.min(0.9, baseAlpha * tugFade));
+      ctx.drawImage(trinityVoidOverlay.img, lungeX, Math.max(4, groundY - drawH + 8), drawW, drawH);
       ctx.restore();
+    }
+  }
+
+  function stepAndDrawAllianceClash(ctx, dt, now, w, groundY, heroX, gs) {
+    const ac = PATCH_FX.allianceClash;
+    if (!ac || !ac.active) return;
+
+    ac.timer += dt;
+    const bossSuppressed = PATCH_FX.voidSurgeSuppressTimer > 0;
+    const bossDrain = bossSuppressed ? 0.08 : 0.21;
+    const heroPush = 0.16 * ac.heroPower + (PATCH_FX.luettaAscentTimer > 0 ? 0.24 : 0);
+
+    if (ac.phase === 'allies') {
+      const p = Math.min(1, ac.timer / ac.alliesDur);
+      const midX = w * 0.5 + Math.sin(now * 0.025) * 26;
+      ctx.save();
+      ctx.globalAlpha = 0.85 * (1 - p * 0.35);
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 3;
+      for (let i = 0; i < 5; i++) {
+        const ang = (i / 5) * Math.PI * 2 + now * 0.02;
+        ctx.beginPath();
+        ctx.moveTo(midX, groundY - 44);
+        ctx.lineTo(midX + Math.cos(ang) * (22 + p * 44), groundY - 44 + Math.sin(ang) * (22 + p * 28));
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      if (ac.timer >= ac.alliesDur) {
+        ac.phase = 'beam_tug';
+        ac.timer = 0;
+        addPopup(w * 0.52, groundY - 92, 'BEAM TUG-OF-WAR!', '#38bdf8');
+      }
+      return;
+    }
+
+    ac.tugPos = Math.max(0, Math.min(1, ac.tugPos + (heroPush - bossDrain) * dt));
+    const lockX = heroX + 24 + (w - heroX - 68) * ac.tugPos;
+    const pulse = 1 + Math.sin(now * 0.05) * 0.18;
+
+    ctx.save();
+    ctx.fillStyle = ac.heroColor;
+    ctx.fillRect(heroX + 20, ac.y - 12 * pulse, Math.max(8, lockX - heroX - 20), 24 * pulse);
+    ctx.fillStyle = bossSuppressed ? '#c084fc' : ac.bossColor;
+    ctx.fillRect(lockX, ac.y - 10 * pulse, Math.max(8, w - 36 - lockX), 20 * pulse);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(lockX, ac.y, 16 * pulse, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#fde047';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.restore();
+
+    const decided = ac.tugPos >= 0.96 || ac.tugPos <= 0.04 || ac.timer >= ac.tugDur;
+    if (decided && !ac.resolved) {
+      ac.resolved = true;
+      ac.active = false;
+      const heroWon = ac.tugPos >= 0.5;
+      PATCH_FX.clashOutcomeFx = {
+        heroWon,
+        targetX: heroWon ? w - 68 : heroX + 20,
+        dir: heroWon ? 1 : -1,
+        age: 0,
+        life: 0.65
+      };
+      addVfx({ type: 'clash_shockwave', x: lockX, y: groundY, maxR: w * 0.95, life: 0.75 });
+      if (heroWon) {
+        addPopup(lockX, ac.y - 44, 'TRINITY WINS TUG!', '#fde047');
+        if (gs && gs.enemy && typeof gs.enemy.hp === 'number') {
+          gs.enemy.hp = Math.max(0, gs.enemy.hp - 64);
+          if (typeof gs.enemy.x === 'number') gs.enemy.x = Math.min(w - 36, gs.enemy.x + 54);
+        }
+        creditSharedWallet(450, 0);
+      } else {
+        addPopup(heroX + 28, ac.y - 44, 'VOID WINS TUG!', '#e879f9');
+        if (gs && typeof gs.heroX === 'number') gs.heroX = Math.max(32, gs.heroX - 48);
+        if (gs && typeof gs.heroHp === 'number') gs.heroHp = Math.max(0, gs.heroHp - 24);
+      }
     }
   }
 
@@ -1451,6 +1559,8 @@
           }
         });
         PATCH_FX.vfx = PATCH_FX.vfx.filter((fx) => fx.age < fx.life);
+
+        stepAndDrawAllianceClash(ctx, dt, now, w, groundY, heroX, gs);
 
         if (PATCH_FX.clash && PATCH_FX.clash.active) {
           const c = PATCH_FX.clash;
