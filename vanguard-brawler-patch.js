@@ -103,6 +103,10 @@
     'sundiata prime': 'sundiata',
     marcus: 'marcus',
     'marcus prime': 'marcus',
+    nnamdi: 'nnamdi',
+    'nnamdi prime': 'nnamdi',
+    nanami: 'nnamdi',
+    'nanami prime': 'nnamdi',
     wakan: 'wakan',
     guacan: 'wakan',
     kofi: 'kofi',
@@ -119,18 +123,33 @@
     xochitl: '#fb923c',
     wakan: '#06b6d4',
     sundiata: '#facc15',
+    nnamdi: '#c084fc',
     default: '#38bdf8'
   };
 
-  const solarLionImg = new Image();
-  let solarLionReady = false;
-  solarLionImg.onload = () => {
-    solarLionReady = true;
-  };
-  solarLionImg.onerror = () => {
-    solarLionReady = false;
-  };
-  solarLionImg.src = 'solar-lion-roar.png';
+  const PRIME_SURGE_HEROES = new Set(['marcus', 'sundiata', 'nnamdi']);
+
+  function loadImageFallback(candidates) {
+    const list = (Array.isArray(candidates) ? candidates : [candidates]).filter(Boolean);
+    const entry = { img: new Image(), ready: false, failed: false, idx: 0 };
+    entry.img.decoding = 'async';
+    const next = () => {
+      if (entry.idx >= list.length) {
+        entry.failed = true;
+        return;
+      }
+      entry.img.onload = () => { entry.ready = true; };
+      entry.img.onerror = next;
+      entry.img.src = list[entry.idx++];
+    };
+    next();
+    return entry;
+  }
+
+  const solarLionAsset = loadImageFallback(['solar-lion-roar.png']);
+  // Locked-in Trinity Surge overlays
+  const trinityPrimeOverlay = loadImageFallback(['Screenshot_20261221_232756_Gallery.png', '1797716603693.jpg']);
+  const trinityVoidOverlay = loadImageFallback(['Screenshot_20261221_233240_Photos.png', '1797716778538.png']);
 
   function resolveHeroId(rawName) {
     const key = String(rawName || '').trim().toLowerCase();
@@ -151,6 +170,10 @@
     const mapped = resolveHeroId(raw);
     if (HERO_AURA_COLORS[mapped]) return mapped;
     return mapped || 'marcus';
+  }
+
+  function isVoidBossKey(key) {
+    return /void|nanami|nnamdi|vespera/.test(String(key || '').toLowerCase());
   }
 
   function registerVespera() {
@@ -178,6 +201,10 @@
     marcusDomeTimer: 0,
     luettaUsed: false,
     luettaAscentTimer: 0,
+    primeSurgeTimer: 0,
+    primeSurgeMax: 1.5,
+    voidSurgeTimer: 0,
+    voidSurgeMax: 1.5,
     voidWeakenedTimer: 0,
     voidSurgeSuppressTimer: 0,
     voidSurgeMult: 1,
@@ -219,6 +246,17 @@
   };
 
   window.RFL_PATCH_FX = PATCH_FX;
+
+  function triggerSurgeOverlay(kind, durationSec) {
+    const dur = typeof durationSec === 'number' ? durationSec : 1.5;
+    if (kind === 'prime') {
+      PATCH_FX.primeSurgeMax = dur;
+      PATCH_FX.primeSurgeTimer = Math.max(PATCH_FX.primeSurgeTimer, dur);
+    } else if (kind === 'void') {
+      PATCH_FX.voidSurgeMax = dur;
+      PATCH_FX.voidSurgeTimer = Math.max(PATCH_FX.voidSurgeTimer, dur);
+    }
+  }
 
   function drawRoundedRectPath(ctx, x, y, w, h, r) {
     if (typeof ctx.roundRect === 'function') {
@@ -322,9 +360,7 @@
         return;
       }
       const src = cfg.candidates[entry.candidateIdx++];
-      entry.img.onload = () => {
-        entry.status = 'ready';
-      };
+      entry.img.onload = () => { entry.status = 'ready'; };
       entry.img.onerror = tryNext;
       entry.img.src = src;
     };
@@ -490,7 +526,7 @@
         ? 'clock_shard'
         : bossKey.includes('apex') || bossKey.includes('volt')
           ? 'arc_lance'
-          : bossKey.includes('void') || bossKey.includes('vespera') || bossKey.includes('nanami') || bossKey.includes('nnamdi')
+          : isVoidBossKey(bossKey)
             ? 'void_ribbon'
             : 'ember_core';
 
@@ -774,6 +810,8 @@
       bossColor: bossColor || '#a855f7',
       resolved: false
     };
+    triggerSurgeOverlay('prime', 1.45);
+    triggerSurgeOverlay('void', 1.45);
     addPopup(w * 0.52, groundY - 82, 'SIGNATURE CLASH!', '#fef08a');
   }
 
@@ -793,8 +831,7 @@
     const gs = window.gameState;
     const enemy = gs && gs.enemy;
     const key = String((enemy && (enemy.id || enemy.name)) || '').toLowerCase();
-    const isVoid = /void|nanami|nnamdi|vespera/.test(key);
-    if (!isVoid) return false;
+    if (!isVoidBossKey(key)) return false;
 
     PATCH_FX.voidWeakenedTimer = Math.max(PATCH_FX.voidWeakenedTimer, dur);
     PATCH_FX.voidSurgeSuppressTimer = Math.max(PATCH_FX.voidSurgeSuppressTimer, dur);
@@ -851,6 +888,9 @@
 
     const isSig = moveType === 'trinity' || moveType === 'special';
     if (isSig) PATCH_FX.lastHeroSigAt = performance.now();
+    if (moveType === 'trinity' && PRIME_SURGE_HEROES.has(heroId)) {
+      triggerSurgeOverlay('prime', 1.55);
+    }
 
     if (heroId === 'xochitl') {
       startZokitoGlideArc(canvas, heroX, heroY, groundY);
@@ -891,8 +931,9 @@
 
     spawnVillainOrdnance(key, canvas, groundY);
 
-    if (key.includes('void') || key.includes('nanami') || key.includes('nnamdi') || key.includes('vespera')) {
+    if (isVoidBossKey(key)) {
       PATCH_FX.lastBossSigAt = performance.now();
+      triggerSurgeOverlay('void', 1.55);
       addVfx({ type: 'reverse_trinity_beam', x: w - 44, y: groundY - 34, w, life: 1.65 });
       addPopup(w * 0.72, groundY - 76, 'VOID SIGNATURE!', '#c084fc');
       maybeStartBeamClash(canvas, getHeroShieldColor(detectActiveHeroId()), '#c084fc');
@@ -922,6 +963,58 @@
     } else if (key.includes('prism')) {
       addVfx({ type: 'prism_blink', x: heroX + 68, y: groundY - 34, life: 0.7 });
       addPopup(heroX + 68, groundY - 72, 'PHASE BLINK!', '#a855f7');
+    }
+  }
+
+  function drawTrinitySurgeOverlays(ctx, w, h, groundY, activeHero, enemy) {
+    const eKey = String((enemy && (enemy.id || enemy.name)) || '').toLowerCase();
+    const inClash = Boolean(PATCH_FX.clash && PATCH_FX.clash.active);
+    const maxW = Math.min(w * 0.44, 240);
+    const maxH = Math.min(h * 0.62, groundY + 12);
+
+    if (
+      trinityPrimeOverlay.ready &&
+      (PATCH_FX.primeSurgeTimer > 0 || (inClash && PRIME_SURGE_HEROES.has(activeHero)))
+    ) {
+      const alpha = inClash
+        ? 0.78
+        : Math.min(0.9, (PATCH_FX.primeSurgeTimer / Math.max(0.2, PATCH_FX.primeSurgeMax)) * 1.45);
+      const ratio = trinityPrimeOverlay.img.naturalWidth / Math.max(1, trinityPrimeOverlay.img.naturalHeight);
+      let drawH = maxH;
+      let drawW = drawH * ratio;
+      if (drawW > maxW) {
+        drawW = maxW;
+        drawH = drawW / ratio;
+      }
+      ctx.save();
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = Math.max(0, Math.min(0.9, alpha));
+      ctx.drawImage(trinityPrimeOverlay.img, 8, Math.max(4, groundY - drawH + 8), drawW, drawH);
+      ctx.restore();
+    }
+
+    if (
+      trinityVoidOverlay.ready &&
+      enemy &&
+      enemy.hp > 0 &&
+      isVoidBossKey(eKey) &&
+      (PATCH_FX.voidSurgeTimer > 0 || inClash)
+    ) {
+      const alpha = inClash
+        ? 0.82
+        : Math.min(0.9, (PATCH_FX.voidSurgeTimer / Math.max(0.2, PATCH_FX.voidSurgeMax)) * 1.45);
+      const ratio = trinityVoidOverlay.img.naturalWidth / Math.max(1, trinityVoidOverlay.img.naturalHeight);
+      let drawH = maxH;
+      let drawW = drawH * ratio;
+      if (drawW > maxW) {
+        drawW = maxW;
+        drawH = drawW / ratio;
+      }
+      ctx.save();
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = Math.max(0, Math.min(0.9, alpha));
+      ctx.drawImage(trinityVoidOverlay.img, w - drawW - 8, Math.max(4, groundY - drawH + 8), drawW, drawH);
+      ctx.restore();
     }
   }
 
@@ -1056,6 +1149,8 @@
         lastTime = now;
         PATCH_FX.breathPhase += dt * 2.6;
         if (PATCH_FX.chapterAdvanceCooldown > 0) PATCH_FX.chapterAdvanceCooldown = Math.max(0, PATCH_FX.chapterAdvanceCooldown - dt);
+        if (PATCH_FX.primeSurgeTimer > 0) PATCH_FX.primeSurgeTimer = Math.max(0, PATCH_FX.primeSurgeTimer - dt);
+        if (PATCH_FX.voidSurgeTimer > 0) PATCH_FX.voidSurgeTimer = Math.max(0, PATCH_FX.voidSurgeTimer - dt);
         if (PATCH_FX.voidWeakenedTimer > 0) PATCH_FX.voidWeakenedTimer = Math.max(0, PATCH_FX.voidWeakenedTimer - dt);
         if (PATCH_FX.voidSurgeSuppressTimer > 0) {
           PATCH_FX.voidSurgeSuppressTimer = Math.max(0, PATCH_FX.voidSurgeSuppressTimer - dt);
@@ -1101,6 +1196,7 @@
         const activeHero = detectActiveHeroId();
 
         drawStageBackdrop(ctx, w, h, groundY);
+        drawTrinitySurgeOverlays(ctx, w, h, groundY, activeHero, gs && gs.enemy);
 
         if (PATCH_FX.luettaAscentTimer > 0) {
           PATCH_FX.luettaAscentTimer = Math.max(0, PATCH_FX.luettaAscentTimer - dt);
@@ -1336,8 +1432,8 @@
               ctx.fillStyle = cCore; ctx.globalAlpha = (suppressed ? 0.45 : 0.85) * (1 - bt * 0.3);
               ctx.fillRect(isVoid ? 0 : fx.x, fx.y - beamH / 2, isVoid ? fx.x : w - fx.x, beamH);
               const lx = isVoid ? fx.x - bt * (w - 40) : fx.x + bt * (w - 40);
-              if (!isVoid && solarLionReady && solarLionImg.complete && solarLionImg.naturalWidth > 0) {
-                ctx.drawImage(solarLionImg, lx - 34, fx.y - 30, 68, 56);
+              if (!isVoid && solarLionAsset.ready && solarLionAsset.img.complete && solarLionAsset.img.naturalWidth > 0) {
+                ctx.drawImage(solarLionAsset.img, lx - 34, fx.y - 30, 68, 56);
               }
             }
             ctx.restore();
