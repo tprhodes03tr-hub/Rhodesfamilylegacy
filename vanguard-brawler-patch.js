@@ -1,12 +1,12 @@
 /**
  * vanguard-brawler-patch.js
  * Complete Side-Brawler Patch for Rhodes Family Legacy (Unified Combat Portal)
- * Version: 2026-12-21.unified-combat-v4.7-alliance-tug-mobile-safe
+ * Version: 2026-12-22.unified-combat-v4.8-ogwu-nwanne-mobile-safe
  */
 (function () {
   'use strict';
 
-  const PATCH_VERSION = '2026-12-21.unified-combat-v4.7-alliance-tug-mobile-safe';
+  const PATCH_VERSION = '2026-12-22.unified-combat-v4.8-ogwu-nwanne-mobile-safe';
   const MAX_VFX = 32;
   const MAX_ORBS = 12;
   const MAX_POPUPS = 16;
@@ -29,6 +29,13 @@
     { id: 'apex_volt', name: 'Apex Volt', color: '#38bdf8' },
     { id: 'prism_ghost', name: 'Prism-Ghost', color: '#a855f7' },
     { id: 'vespera', name: 'Vespera (The Void-Weaver)', color: '#c084fc' }
+  ];
+
+  const OGWU_NWANNE_DRIFT_LINES = [
+    'SIGNAL DRIFT',
+    'NOT YOURS...',
+    'WAIT—',
+    'STAND BACK, BROTHER'
   ];
 
   const STAGE_BACKGROUNDS = {
@@ -208,6 +215,9 @@
     voidWeakenedTimer: 0,
     voidSurgeSuppressTimer: 0,
     voidSurgeMult: 1,
+    cloneDrift: 0,
+    driftStage: 0,
+    driftPopupCooldown: 0,
     clashOutcomeFx: null,
     allianceClash: null,
     vfx: [],
@@ -247,6 +257,14 @@
   };
 
   window.RFL_PATCH_FX = PATCH_FX;
+  window.RFLGetOgwuNwanneState = function () {
+    return {
+      faction: 'Ogwu-Nwanne',
+      cloneDrift: PATCH_FX.cloneDrift,
+      driftStage: PATCH_FX.driftStage,
+      suppressed: PATCH_FX.voidSurgeSuppressTimer > 0
+    };
+  };
 
   function triggerSurgeOverlay(kind, durationSec) {
     const dur = typeof durationSec === 'number' ? durationSec : 1.5;
@@ -549,6 +567,31 @@
     PATCH_FX.popups.push({ x, y, vy: -26, text, color: color || '#fde047', age: 0, life: 1.1 });
   }
 
+  function updateOgwuNwanneDrift(gs, canvas, groundY) {
+    const enemy = gs && gs.enemy;
+    const key = String((enemy && (enemy.id || enemy.name)) || '').toLowerCase();
+    if (!enemy || !isVoidBossKey(key)) return;
+
+    const maxHp = Number(enemy.maxHp) || 1;
+    const hpRatio = typeof enemy.hp === 'number' ? enemy.hp / maxHp : 1;
+    const targetDrift =
+      PATCH_FX.voidSurgeSuppressTimer > 0 ? 1.0 :
+      hpRatio < 0.35 ? 0.85 :
+      hpRatio < 0.65 ? 0.45 : 0;
+
+    PATCH_FX.cloneDrift = Math.max(PATCH_FX.cloneDrift, targetDrift);
+    const w = canvas ? canvas.width : 400;
+    const ex = typeof enemy.x === 'number' ? enemy.x : w * 0.76;
+
+    if (PATCH_FX.cloneDrift >= 0.45 && PATCH_FX.driftStage < 1) {
+      PATCH_FX.driftStage = 1;
+      addPopup(ex, groundY - 94, 'SIGNAL DRIFT', '#e879f9');
+    } else if (PATCH_FX.cloneDrift >= 0.85 && PATCH_FX.driftStage < 2) {
+      PATCH_FX.driftStage = 2;
+      addPopup(ex, groundY - 102, 'NOT YOURS...', '#c084fc');
+    }
+  }
+
   function creditSharedWallet(pts, heal) {
     const gs = window.gameState;
     if (gs && typeof gs.score === 'number') gs.score += pts;
@@ -636,6 +679,8 @@
 
     PATCH_FX.chapterAdvanceCooldown = 1.4;
     PATCH_FX.bossPhaseTriggered = {};
+    PATCH_FX.cloneDrift = 0;
+    PATCH_FX.driftStage = 0;
     PATCH_FX.droids = [];
 
     if (gs.enemy && (gs.enemy.id || gs.enemy.name)) {
@@ -811,7 +856,7 @@
       tugDur: 2.05,
       tugPos: 0.5,
       heroPower: 1 + Math.min(0.85, PATCH_FX.marcusCharge * 0.9),
-      bossPower: PATCH_FX.voidSurgeSuppressTimer > 0 ? 0.55 : 1.05,
+      bossPower: (PATCH_FX.voidSurgeSuppressTimer > 0 ? 0.55 : 1.05) * (1 - PATCH_FX.cloneDrift * 0.3),
       heroColor: heroColor || '#38bdf8',
       bossColor: bossColor || '#a855f7',
       y: groundY - 34,
@@ -844,6 +889,8 @@
     PATCH_FX.voidWeakenedTimer = Math.max(PATCH_FX.voidWeakenedTimer, dur);
     PATCH_FX.voidSurgeSuppressTimer = Math.max(PATCH_FX.voidSurgeSuppressTimer, dur);
     PATCH_FX.voidSurgeMult = 0.35;
+    PATCH_FX.cloneDrift = 1.0;
+    PATCH_FX.driftStage = Math.max(PATCH_FX.driftStage, 2);
 
     if (enemy && typeof enemy === 'object') {
       if (typeof enemy.trinityCharge === 'number') enemy.trinityCharge = Math.max(0, enemy.trinityCharge - 35);
@@ -955,7 +1002,7 @@
       PATCH_FX.lastBossSigAt = performance.now();
       triggerSurgeOverlay('void', 1.55);
       addVfx({ type: 'reverse_trinity_beam', x: w - 44, y: groundY - 34, w, life: 1.65 });
-      addPopup(w * 0.72, groundY - 76, 'VOID SIGNATURE!', '#c084fc');
+      addPopup(w * 0.72, groundY - 76, 'OGWU-NWANNE SURGE!', '#c084fc');
       maybeStartBeamClash(canvas, getHeroShieldColor(detectActiveHeroId()), '#c084fc');
     } else if (key.includes('chrono')) {
       const targetX = phaseTag === 'behind' ? Math.max(48, heroX - 66) : Math.min(w - 56, heroX + 92);
@@ -1025,9 +1072,12 @@
       isVoidBossKey(eKey) &&
       (PATCH_FX.voidSurgeTimer > 0 || inClash)
     ) {
-      const baseAlpha = inClash
+      const drift = PATCH_FX.cloneDrift || 0;
+      const flicker = drift >= 0.45 ? (Math.sin(performance.now() * 0.045) > 0.25 ? 0.92 : 0.45) : 1;
+      const driftJitter = drift >= 0.45 ? Math.sin(performance.now() * 0.06) * (4 + drift * 8) : 0;
+      const baseAlpha = (inClash
         ? 0.86
-        : Math.min(0.9, (PATCH_FX.voidSurgeTimer / Math.max(0.2, PATCH_FX.voidSurgeMax)) * 1.45);
+        : Math.min(0.9, (PATCH_FX.voidSurgeTimer / Math.max(0.2, PATCH_FX.voidSurgeMax)) * 1.45)) * flicker;
       const ratio = trinityVoidOverlay.img.naturalWidth / Math.max(1, trinityVoidOverlay.img.naturalHeight);
       let drawH = maxH;
       let drawW = drawH * ratio;
@@ -1041,7 +1091,7 @@
       ctx.save();
       ctx.globalCompositeOperation = 'source-over';
       ctx.globalAlpha = Math.max(0, Math.min(0.9, baseAlpha * tugFade));
-      ctx.drawImage(trinityVoidOverlay.img, lungeX, Math.max(4, groundY - drawH + 8), drawW, drawH);
+      ctx.drawImage(trinityVoidOverlay.img, lungeX + driftJitter, Math.max(4, groundY - drawH + 8), drawW, drawH);
       ctx.restore();
     }
   }
@@ -1052,7 +1102,8 @@
 
     ac.timer += dt;
     const bossSuppressed = PATCH_FX.voidSurgeSuppressTimer > 0;
-    const bossDrain = bossSuppressed ? 0.08 : 0.21;
+    const driftFactor = 1 - (PATCH_FX.cloneDrift || 0) * 0.45;
+    const bossDrain = (bossSuppressed ? 0.08 : 0.21) * driftFactor;
     const heroPush = 0.16 * ac.heroPower + (PATCH_FX.luettaAscentTimer > 0 ? 0.24 : 0);
 
     if (ac.phase === 'allies') {
@@ -1082,6 +1133,13 @@
     ac.tugPos = Math.max(0, Math.min(1, ac.tugPos + (heroPush - bossDrain) * dt));
     const lockX = heroX + 24 + (w - heroX - 68) * ac.tugPos;
     const pulse = 1 + Math.sin(now * 0.05) * 0.18;
+
+    PATCH_FX.driftPopupCooldown -= dt;
+    if (PATCH_FX.cloneDrift >= 0.45 && PATCH_FX.driftPopupCooldown <= 0) {
+      PATCH_FX.driftPopupCooldown = 1.15;
+      const line = OGWU_NWANNE_DRIFT_LINES[Math.floor(Math.random() * OGWU_NWANNE_DRIFT_LINES.length)];
+      addPopup(Math.min(w - 64, lockX + 36), ac.y - 36, line, '#e879f9');
+    }
 
     ctx.save();
     ctx.fillStyle = ac.heroColor;
@@ -1184,6 +1242,7 @@
         const eId = String(gs.enemy.id || gs.enemy.name || 'boss');
         const ratio = gs.enemy.hp / gs.enemy.maxHp;
         const trig = PATCH_FX.bossPhaseTriggered[eId] || (PATCH_FX.bossPhaseTriggered[eId] = {});
+        updateOgwuNwanneDrift(gs, canvas, groundY);
 
         if (beforeHp !== null && ratio <= 0.7 && !trig.p70 && gs.enemy.hp > 0) {
           trig.p70 = true; gs.enemy.hp = Math.max(gs.enemy.hp, gs.enemy.maxHp * 0.68);
@@ -1302,6 +1361,7 @@
 
         const { heroX, heroY, groundY } = getHeroAnchor(canvas);
         const activeHero = detectActiveHeroId();
+        updateOgwuNwanneDrift(gs, canvas, groundY);
 
         drawStageBackdrop(ctx, w, h, groundY);
         drawTrinitySurgeOverlays(ctx, w, h, groundY, activeHero, gs && gs.enemy);
