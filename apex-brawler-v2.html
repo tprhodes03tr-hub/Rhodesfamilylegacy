@@ -332,6 +332,33 @@
         <div id="tree-intro-label">APEX BRAWLER V2 &mdash; OGWU-NWANNE</div>
         <div id="tree-intro-sub">PRIME TRINITY &bull; COMBO ARENA</div>
       </div>
+      <script>
+        (function () {
+          var el = document.getElementById('tree-intro');
+          var num = document.getElementById('tree-intro-num');
+          if (!el) return;
+          var done = false;
+          function closeIntro() {
+            if (done) return;
+            done = true;
+            if (el.parentNode) el.parentNode.removeChild(el);
+          }
+          el.addEventListener('pointerdown', closeIntro);
+          el.addEventListener('click', closeIntro);
+          var left = 3;
+          var t = setInterval(function () {
+            left -= 1;
+            if (left <= 0) { clearInterval(t); closeIntro(); }
+            else if (num) num.textContent = String(left);
+          }, 700);
+          setTimeout(function () { clearInterval(t); closeIntro(); }, 2400);
+          window.addEventListener('error', function (e) {
+            if (!el.parentNode) return;
+            clearInterval(t);
+            el.innerHTML = '<div style="color:#fde047;font:700 12px monospace;padding:16px;text-align:center;">ERROR: ' + (e.message || 'Script error') + '<br>(line ' + (e.lineno || '?') + ')</div>';
+          });
+        })();
+      </script>
 
       <div id="battle-bars">
         <div class="fighter-bar">
@@ -1262,7 +1289,7 @@
         }
       }
 
-      function drawLuettaAscent(now) {
+      function drawLuettaAscent() {
         if (luettaAscentTimer <= 0) return;
         const alpha = Math.min(1, luettaAscentTimer * 1.4); ctx.save(); ctx.globalAlpha = alpha * 0.72;
         const grad = ctx.createLinearGradient(hero.x - 42, 0, hero.x + 42, 0);
@@ -1270,7 +1297,7 @@
         ctx.fillStyle = grad; ctx.fillRect(hero.x - 46, 0, 92, groundY + 12); ctx.restore();
       }
 
-      function drawSurgeBackdrops(now) {
+      function drawSurgeBackdrops() {
         if (mode === 'clash' && clash) return;
         const scale = Math.max(0.82, Math.min(1.25, height / 520));
         const h = HEROES[heroIndex], b = getActiveBoss();
@@ -1707,8 +1734,8 @@
           drawBackdrop(h);
           drawVehicle(h);
           drawArrivalEffects();
-          if (mode !== 'arrival' && mode !== 'crash') drawLuettaAscent(now);
-          if (mode !== 'arrival' && mode !== 'crash') drawSurgeBackdrops(now);
+          if (mode !== 'arrival' && mode !== 'crash') drawLuettaAscent();
+          if (mode !== 'arrival' && mode !== 'crash') drawSurgeBackdrops();
           drawBossSignatureEffects();
           if (mode !== 'arrival' && mode !== 'crash' && mode !== 'clash') drawFighter(hero.x, hero.y, h, true, mode === 'walkup' || keys.left || keys.right);
           if (!boss.shattered && mode !== 'crash' && mode !== 'clash') drawFighter(boss.x, boss.y, b, false, false);
@@ -1753,44 +1780,9 @@
         requestAnimationFrame(loop);
       }
 
-      let brawlerIntroDone = false;
-      let introTimer = null;
-      let introFallbackTimer = null;
-      let loopStarted = false;
-
-      function startBrawlerLoop() {
-        if (brawlerIntroDone) return;
-        brawlerIntroDone = true;
-        if (introTimer) { clearInterval(introTimer); introTimer = null; }
-        if (introFallbackTimer) { clearTimeout(introFallbackTimer); introFallbackTimer = null; }
-        const introEl = document.getElementById('tree-intro');
-        if (introEl && introEl.parentElement) introEl.parentElement.removeChild(introEl);
-        if (!loopStarted) {
-          loopStarted = true;
-          lastTime = performance.now();
-          requestAnimationFrame(loop);
-        }
-      }
-
       startStage(true);
-      loopStarted = true;
       lastTime = performance.now();
       requestAnimationFrame(loop);
-
-      (() => {
-        const introEl = document.getElementById('tree-intro');
-        const numEl = document.getElementById('tree-intro-num');
-        if (!introEl || !numEl) { startBrawlerLoop(); return; }
-        let left = 3;
-        introEl.addEventListener('pointerdown', startBrawlerLoop, { once: true });
-        introEl.addEventListener('click', startBrawlerLoop, { once: true });
-        introTimer = setInterval(() => {
-          left -= 1;
-          if (left <= 0) startBrawlerLoop();
-          else numEl.textContent = String(left);
-        }, 850);
-        introFallbackTimer = setTimeout(startBrawlerLoop, 3600);
-      })();
     })();
   </script>
 </body>
