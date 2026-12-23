@@ -497,7 +497,6 @@
       const trinityPrimeOverlay = loadSpriteFallback(['Screenshot_20261221_232756_Gallery.png', '1797716603693.jpg']);
       const trinityVoidAura = loadSpriteFallback(['1797913307945.png', 'Screenshot_20261221_233240_Photos.png', '1797716778538.png']);
       const solarLionImg = loadSpriteFallback(['solar-lion-roar.png']);
-      const voidLionImg = loadSpriteFallback(['Screenshot_20261221_233240_Photos.png', 'solar-lion-roar.png']);
 
       const HEROES = [
         {
@@ -918,10 +917,10 @@
 
         if (h.isPrime && b.isVoidAnchor) {
           mode = 'clash';
-          clash = { phase: 'allies', phaseTime: 0, alliesDur: 1.5, dissolveDur: 0.65, tugDur: 3.4, lionAlpha: 1, beamAlpha: 0, progress: 0.5, timer: 5.55 };
+          clash = { phase: 'allies', phaseTime: 0, alliesDur: 1.5, dissolveDur: 0.65, tugDur: 3.4, lionAlpha: 1, beamAlpha: 0.55, progress: 0.5, timer: 5.55 };
           primeOverlayTimer = 5.55; primeOverlayStart = performance.now(); projectiles.length = 0;
           addComicPop(width * 0.5, groundY - 120, 'OGWU-NWANNE!', '#fde047');
-          banner.textContent = 'LIONS CLASH FIRST — THEN DISSOLVE INTO THE BEAM!';
+          banner.textContent = 'BEAMS PUSH THE LIONS — THEN DISSOLVE INTO THE TUG-OF-WAR!';
           beep(720, 0.3, 'sawtooth', 0.12); syncHUD(); return;
         }
 
@@ -1061,38 +1060,25 @@
       }
 
       function drawSurgeBackdrops(now) {
+        // During clash, drawTrinityClash handles the complete Beams -> Lions -> Trios choreography
+        if (mode === 'clash' && clash) return;
         const scale = Math.max(0.82, Math.min(1.25, height / 520));
         const h = HEROES[heroIndex], b = BOSSES[bossIndex];
-        const inAllies = mode === 'clash' && clash && clash.phase === 'allies';
-        const inDissolve = mode === 'clash' && clash && clash.phase === 'dissolve';
-        const inBeamTug = mode === 'clash' && clash && clash.phase === 'beam_tug';
-        const pushOffset = inBeamTug ? (clash.progress - 0.5) * 48 : (inAllies ? Math.min(1, clash.phaseTime / clash.alliesDur) * 32 : (inDissolve ? 32 : 0));
-        const trioH = Math.min(height * 0.34, 145 * scale);
-        const trioAlpha = (mode === 'clash' && clash) ? (inAllies ? 0.65 : (inBeamTug ? 0.85 : 0.94)) : Math.min(0.92, primeOverlayTimer * 1.4);
+        const trioH = Math.min(height * 0.32, 136 * scale);
+        const trioAlpha = Math.min(0.85, primeOverlayTimer * 1.4);
 
-        if (h.isPrime && (primeOverlayTimer > 0 || mode === 'clash')) {
+        if (h.isPrime && primeOverlayTimer > 0 && trinityPrimeOverlay && trinityPrimeOverlay._ready) {
           ctx.save(); ctx.globalAlpha = trioAlpha;
-          if (trinityPrimeOverlay && trinityPrimeOverlay._ready) {
-            const cropW = trinityPrimeOverlay.naturalWidth * 0.90;
-            const cropH = trinityPrimeOverlay.naturalHeight;
-            const drawW = Math.min(width * 0.48, trioH * (cropW / Math.max(1, cropH)));
-            const dx = Math.max(4, Math.min(width * 0.36, hero.x - drawW * 0.44 + pushOffset));
-            ctx.drawImage(trinityPrimeOverlay, 0, 0, cropW, cropH, dx, groundY - trioH + 6, drawW, trioH);
-          }
+          const cropW = trinityPrimeOverlay.naturalWidth * 0.90;
+          const cropH = trinityPrimeOverlay.naturalHeight;
+          const drawW = Math.min(width * 0.44, trioH * (cropW / Math.max(1, cropH)));
+          ctx.drawImage(trinityPrimeOverlay, 0, 0, cropW, cropH, Math.max(4, hero.x - drawW * 0.45), groundY - trioH + 6, drawW, trioH);
           ctx.restore();
         }
-
-        if (b.isVoidAnchor && !boss.shattered && (mode === 'clash' || boss.telegraph > 0)) {
-          ctx.save();
-          const drift = boss.cloneDrift || 0;
-          const flicker = drift >= 0.45 ? (Math.sin(now * 0.045) > 0.25 ? 0.88 : 0.45) : 1;
-          const driftJitter = drift >= 0.45 ? Math.sin(now * 0.06) * (4 + drift * 6) : 0;
-          ctx.globalAlpha = (mode === 'clash' ? trioAlpha * 0.72 : 0.65) * flicker;
-          if (trinityVoidAura && trinityVoidAura._ready) {
-            const drawW = Math.min(width * 0.42, trioH * (trinityVoidAura.naturalWidth / Math.max(1, trinityVoidAura.naturalHeight)));
-            const dx = Math.min(width - drawW - 4, boss.x - drawW * 0.52 - pushOffset * 0.4 + driftJitter);
-            ctx.drawImage(trinityVoidAura, dx, groundY - trioH + 6, drawW, trioH);
-          }
+        if (b.isVoidAnchor && !boss.shattered && boss.telegraph > 0 && trinityVoidAura && trinityVoidAura._ready) {
+          ctx.save(); ctx.globalAlpha = 0.58;
+          const drawW = Math.min(width * 0.42, trioH * (trinityVoidAura.naturalWidth / Math.max(1, trinityVoidAura.naturalHeight)));
+          ctx.drawImage(trinityVoidAura, Math.min(width - drawW - 4, boss.x - drawW * 0.55), groundY - trioH + 6, drawW, trioH);
           ctx.restore();
         }
       }
@@ -1105,52 +1091,86 @@
 
       function drawTrinityClash(now) {
         const scale = Math.max(0.82, Math.min(1.25, height / 520));
-        const h = HEROES[heroIndex];
-        const hasPrimeTrioArt = h.isPrime && trinityPrimeOverlay && trinityPrimeOverlay._ready;
-        const midY = groundY - 58 * scale;
-
-        if (clash.lionAlpha > 0.02) {
-          const lunge = clash.phase === 'allies' ? Math.min(1, clash.phaseTime / 0.55) : 1;
-          const offset = (width * 0.24) * (1 - lunge) + 28;
-          const cx = width * 0.5, lw = 112 * scale, lh = 92 * scale;
-          ctx.save(); ctx.globalAlpha = clash.lionAlpha;
-          if (!hasPrimeTrioArt || clash.phase !== 'allies') {
-            if (solarLionImg && solarLionImg._ready) ctx.drawImage(solarLionImg, cx - offset - lw * 0.85, midY - lh * 0.78, lw, lh);
-          }
-          ctx.save(); ctx.translate(cx + offset + lw * 0.35, midY - lh * 0.25); ctx.scale(-1, 1);
-          if (voidLionImg && voidLionImg._ready) {
-            ctx.filter = voidLionImg === solarLionImg ? 'hue-rotate(220deg) saturate(1.8) brightness(0.82)' : 'none';
-            ctx.drawImage(voidLionImg, -lw * 0.5, -lh * 0.52, lw, lh);
-          }
-          ctx.restore(); ctx.restore();
-        }
-
-        const beamAlpha = clash.phase === 'dissolve' ? Math.max(0.25, clash.beamAlpha) : clash.beamAlpha;
-        if (beamAlpha <= 0.02) return;
-
-        const startX = hero.x + 36;
-        const endX = boss.x - 24;
-        const midX = Math.max(startX + 12, Math.min(endX - 12, hero.x + (boss.x - hero.x) * clash.progress));
         const beamY = groundY - 58;
-        const pulse = 1 + Math.sin(now * 0.045) * 0.16;
+        const isAllies = clash.phase === 'allies';
+        const isDissolve = clash.phase === 'dissolve';
+        const tDiss = isDissolve ? Math.min(1, clash.phaseTime / Math.max(0.01, clash.dissolveDur)) : 0;
 
-        ctx.save(); ctx.globalAlpha = Math.max(0, Math.min(1, beamAlpha));
-        const primeGrad = ctx.createLinearGradient(startX, beamY, midX, beamY);
-        primeGrad.addColorStop(0, '#38bdf8'); primeGrad.addColorStop(0.58, '#f5c542'); primeGrad.addColorStop(1, '#ffffff');
-        ctx.fillStyle = primeGrad; ctx.fillRect(startX, beamY - 17 * pulse, Math.max(0, midX - startX), 34 * pulse);
-        drawJaggedArc(startX, midX, beamY, '#fef08a', 24, 7);
+        // Exact vision handoff:
+        // allies: beams push lions forward; crews tucked softly behind (0.25)
+        // dissolve: lions fade away (1 -> 0); beams & crews rise to full focus
+        // beam_tug: lions gone (0); only beams + heroes/villains crews behind them
+        const lionAlpha = isAllies ? 1 : isDissolve ? 1 - tDiss : 0;
+        const beamAlpha = isAllies ? 0.62 : isDissolve ? 0.62 + 0.38 * tDiss : 1;
+        const crewAlpha = isAllies ? 0.25 : isDissolve ? 0.25 + 0.69 * tDiss : 0.94;
 
-        const voidHalf = (boss.voidWeakenedTimer > 0 || boss.cloneDrift >= 0.85) ? 9 : (boss.cloneDrift >= 0.45 ? 12 : 17);
-        const voidGrad = ctx.createLinearGradient(midX, beamY, endX, beamY);
-        voidGrad.addColorStop(0, '#f0abfc'); voidGrad.addColorStop(1, '#581c87');
-        ctx.fillStyle = voidGrad; ctx.fillRect(midX, beamY - voidHalf * pulse, Math.max(0, endX - midX), voidHalf * 2 * pulse);
+        const startX = hero.x + 24;
+        const endX = boss.x - 24;
+        const midX = Math.max(startX + 16, Math.min(endX - 16, hero.x + (boss.x - hero.x) * clash.progress));
+        const pulse = 1 + Math.sin(now * 0.045) * 0.14;
+
+        // 1. Beams (always pushing out from each crew)
+        ctx.save();
+        ctx.globalAlpha = beamAlpha;
+        const pGrad = ctx.createLinearGradient(startX, beamY, midX, beamY);
+        pGrad.addColorStop(0, '#38bdf8'); pGrad.addColorStop(0.58, '#f5c542'); pGrad.addColorStop(1, '#ffffff');
+        ctx.fillStyle = pGrad;
+        ctx.fillRect(startX, beamY - 16 * pulse, Math.max(0, midX - startX), 32 * pulse);
+        drawJaggedArc(startX, midX, beamY, '#fef08a', 22, 7);
+
+        const voidHalf = (boss.voidWeakenedTimer > 0 || boss.cloneDrift >= 0.85) ? 10 : (boss.cloneDrift >= 0.45 ? 13 : 16);
+        const vGrad = ctx.createLinearGradient(midX, beamY, endX, beamY);
+        vGrad.addColorStop(0, '#f0abfc'); vGrad.addColorStop(1, '#581c87');
+        ctx.fillStyle = vGrad;
+        ctx.fillRect(midX, beamY - voidHalf * pulse, Math.max(0, endX - midX), voidHalf * 2 * pulse);
         drawJaggedArc(midX, endX, beamY, '#e879f9', 22, 7);
 
-        const r = 24 * pulse;
-        const coreGrad = ctx.createRadialGradient(midX, beamY, 2, midX, beamY, r * 1.6);
-        coreGrad.addColorStop(0, '#ffffff'); coreGrad.addColorStop(0.48, '#fde047'); coreGrad.addColorStop(0.8, 'rgba(168, 85, 247, 0.55)'); coreGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
-        ctx.fillStyle = coreGrad; ctx.beginPath(); ctx.arc(midX, beamY, r * 1.6, 0, Math.PI * 2); ctx.fill();
+        const core = ctx.createRadialGradient(midX, beamY, 2, midX, beamY, 32 * pulse);
+        core.addColorStop(0, '#ffffff'); core.addColorStop(0.48, '#fde047'); core.addColorStop(1, 'rgba(168,85,247,0)');
+        ctx.fillStyle = core;
+        ctx.beginPath(); ctx.arc(midX, beamY, 32 * pulse, 0, Math.PI * 2); ctx.fill();
         ctx.restore();
+
+        // 2. Two opposing lions pushed forward to fight, then fade out
+        if (lionAlpha > 0.02 && solarLionImg && solarLionImg._ready) {
+          const push = isAllies ? Math.min(1, clash.phaseTime / Math.max(0.01, clash.alliesDur * 0.72)) : 1;
+          const lw = 108 * scale, lh = 86 * scale;
+          const leftLionX = startX + (midX - startX - lw * 0.42) * push;
+          const rightLionX = endX - (endX - midX - lw * 0.42) * push;
+
+          ctx.save();
+          ctx.globalAlpha = lionAlpha;
+          // Golden Solar Lion (facing right)
+          ctx.drawImage(solarLionImg, leftLionX - lw * 0.5, beamY - lh * 0.56, lw, lh);
+
+          // Anti-Trinity Void Lion (mirrored to face left toward Golden Lion)
+          ctx.save();
+          ctx.translate(rightLionX, beamY - lh * 0.06);
+          ctx.scale(-1, 1);
+          ctx.filter = 'hue-rotate(235deg) saturate(1.75) brightness(0.82)';
+          ctx.drawImage(solarLionImg, -lw * 0.5, -lh * 0.5, lw, lh);
+          ctx.restore();
+          ctx.restore();
+        }
+
+        // 3. Heroes behind Trinity Beam, Villains behind Anti-Trinity Beam
+        const crewH = Math.min(height * 0.34, 138 * scale);
+        const pushX = clash.phase === 'beam_tug' ? (clash.progress - 0.5) * 32 : 0;
+        if (trinityPrimeOverlay && trinityPrimeOverlay._ready && crewAlpha > 0.02) {
+          const cropW = trinityPrimeOverlay.naturalWidth * 0.90;
+          const cw = Math.min(width * 0.44, crewH * (cropW / Math.max(1, trinityPrimeOverlay.naturalHeight)));
+          ctx.save(); ctx.globalAlpha = crewAlpha;
+          ctx.drawImage(trinityPrimeOverlay, 0, 0, cropW, trinityPrimeOverlay.naturalHeight, Math.max(4, hero.x - cw * 0.45 + pushX), groundY - crewH + 6, cw, crewH);
+          ctx.restore();
+        }
+        if (trinityVoidAura && trinityVoidAura._ready && crewAlpha > 0.02) {
+          const drift = boss.cloneDrift || 0;
+          const flicker = drift >= 0.45 ? (Math.sin(now * 0.045) > 0.25 ? 0.92 : 0.48) : 1;
+          const vw = Math.min(width * 0.44, crewH * (trinityVoidAura.naturalWidth / Math.max(1, trinityVoidAura.naturalHeight)));
+          ctx.save(); ctx.globalAlpha = crewAlpha * flicker;
+          ctx.drawImage(trinityVoidAura, Math.min(width - vw - 4, boss.x - vw * 0.55 - pushX * 0.35), groundY - crewH + 6, vw, crewH);
+          ctx.restore();
+        }
       }
 
       function drawFighter(x, y, entity, isHero, walking) {
@@ -1260,12 +1280,10 @@
           } else if (mode === 'clash' && clash) {
             clash.phaseTime += dt; clash.timer -= dt; shake = Math.max(shake, 4.5);
             if (clash.phase === 'allies') {
-              clash.lionAlpha = 1; clash.beamAlpha = 0;
               if (clash.phaseTime >= clash.alliesDur) { clash.phase = 'dissolve'; clash.phaseTime = 0; banner.textContent = 'LIONS DISSOLVING — BEAM TAKING CONTROL!'; }
             } else if (clash.phase === 'dissolve') {
               const t = Math.min(1, clash.phaseTime / clash.dissolveDur);
-              clash.lionAlpha = 1 - t; clash.beamAlpha = t;
-              if (t >= 1) { clash.phase = 'beam_tug'; clash.phaseTime = 0; clash.lionAlpha = 0; clash.beamAlpha = 1; flash = 0.28; addComicPop(width * 0.5, groundY - 120, 'BEAM LOCK!', '#38bdf8'); banner.textContent = 'BEAM TUG-OF-WAR! TAP PUSH! / LIGHT OR CALL LUETTA!'; }
+              if (t >= 1) { clash.phase = 'beam_tug'; clash.phaseTime = 0; flash = 0.28; addComicPop(width * 0.5, groundY - 120, 'BEAM LOCK!', '#38bdf8'); banner.textContent = 'BEAM TUG-OF-WAR! TAP PUSH! / LIGHT OR CALL LUETTA!'; }
             } else {
               const baseVoidDrain = boss.voidWeakenedTimer > 0 ? 0.05 : 0.14;
               const voidDrain = baseVoidDrain * (1 - (boss.cloneDrift || 0) * 0.45);
