@@ -588,6 +588,14 @@
           sigLabel: 'BELL', comicPop: 'BING!', volleyType: 'sonic_ring', isPrime: true
         },
         {
+          id: 'kofi', name: 'KOFI OSEI', arena: 'KUMASI FORGE',
+          color: '#f59e0b', accent: '#fde047', vehicle: 'suv', weather: 'embers',
+          portrait: ['kofi-osei.png', 'kofi.png', 'marcus.png'],
+          sheet: [], frames: 1,
+          vehicleSprite: ['1797819338413.png'],
+          sigLabel: 'HAMMER', comicPop: 'CLANG!', volleyType: 'gold_anvil', isPrime: false
+        },
+        {
           id: 'amina', name: 'AMINA ZAZZAU', arena: 'LANDING ZONE',
           color: '#c084fc', accent: '#f97316', vehicle: 'ship', weather: 'embers',
           portrait: ['amina-zazzau.png', 'amina-zazou.png'],
@@ -601,7 +609,7 @@
           portrait: ['guacan-sheet.png', 'wakan-sub-side-helix.png'],
           sheet: [], frames: 1,
           vehicleSprite: ['wakan-sub-side-helix.png'],
-          sigLabel: 'NET', comicPop: 'SNAP!', volleyType: 'tide_wave', isPrime: false
+          sigLabel: 'TIDE', comicPop: 'SURGE!', volleyType: 'tide_wave', isPrime: false
         },
         {
           id: 'xochitl', name: 'XOCHITL', arena: 'SOLAR RIDGE',
@@ -609,7 +617,7 @@
           portrait: ['xochitl.png', 'xochitl-solar-striker-helix.png'],
           sheet: ['xochitl_sprite_sheet.png'], frames: 4,
           vehicleSprite: ['xochitl-solar-striker-helix.png', '1797824190375.png'],
-          sigLabel: 'FAN', comicPop: 'BOW!', volleyType: 'solar_slash', isPrime: false
+          sigLabel: 'BARRAGE', comicPop: 'BRRRT!', volleyType: 'solar_slash', isPrime: false
         }
       ];
 
@@ -691,6 +699,11 @@
       let voidTakeoverUnlocked = false;
       let elecZone = null, tsunamiWave = null, lionRush = null, clash = null, crashShip = null;
       let bossLavaWave = null, bossAfterimage = null;
+      let goldShards = [];
+      let gatlingTimer = 0, gatlingTick = 0;
+      let elephantStampede = null;
+      let stormTideRing = null;
+      let aminaHoverTimer = 0;
       let knockbackTimer = 0, knockbackDir = 0, knockbackTarget = null;
       let floatTexts = [], comicPops = [], bossRings = [];
 
@@ -806,6 +819,11 @@
         voidTakeoverUnlocked = false;
         elecZone = null; tsunamiWave = null; lionRush = null; clash = null; crashShip = null;
         bossLavaWave = null; bossAfterimage = null;
+        goldShards.length = 0;
+        gatlingTimer = 0; gatlingTick = 0;
+        elephantStampede = null;
+        stormTideRing = null;
+        aminaHoverTimer = 0;
         knockbackTimer = 0; knockbackDir = 0; knockbackTarget = null;
         boss.shattered = false; boss.telegraph = 0; boss.sigTelegraph = 0; boss.pendingSig = null; boss.phaseAlpha = 1;
         boss.guarding = false; boss.guardTimer = 0; boss.guardCd = 2.3; boss.sigCooldown = 2.5;
@@ -816,13 +834,13 @@
         hero.hp = hero.maxHp; hero.x = width * 0.2; hero.y = groundY; hero.vy = 0; hero.onGround = true; hero.facing = 1;
         const hpMult = mirrorMode ? 1.45 : (1.35 + (isGauntlet ? bossIndex * 0.08 : 0));
         boss.maxHp = Math.round(b.hp * hpMult);
-        boss.hp = fromCrash ? Math.round(boss.maxHp * 0.9) : boss.maxHp;
+        boss.hp = allowCrash ? Math.round(boss.maxHp * 0.9) : boss.maxHp;
         boss.x = width * 0.8; boss.y = groundY; boss.cooldown = 1.15;
 
         vehicle.x = activeHero.vehicle === 'suv' ? -180 : width * 0.18;
         vehicle.y = activeHero.vehicle === 'ship' ? -120 : (activeHero.vehicle === 'sub' ? groundY + 75 : groundY);
 
-        if (fromCrash) {
+        if (allowCrash) {
           mode = 'crash';
           crashShip = { x: width * 0.98, y: -60, vx: -(width * 0.16), vy: groundY + 60 };
           banner.textContent = `INCOMING: ${b.name} CRASHING FROM ORBIT!`;
@@ -1040,18 +1058,39 @@
           stunTimer = 1.65;
           vfxQueue.push({ type: 'sonic_ring', x1: hero.x + 18, y1: hero.y - 40, x2: boss.x, y2: boss.y - 40, color: '#a855f7', accent: '#38bdf8', life: 0.6, maxLife: 0.6 });
           applyBossHit(Math.round(26 * cancelBoost), true, 'BELL '); addComicPop(boss.x, boss.y - 106, 'BING!', '#c084fc');
+        } else if (h.id === 'kofi') {
+          applyBossHit(Math.round(32 * cancelBoost), true, 'FORGE ');
+          bossLavaWave = { x: hero.x + 28, vx: 300, timer: 0.9, hit: true, color: '#facc15' };
+          for (let i = 0; i < 5; i++) {
+            goldShards.push({
+              x: hero.x + 36, y: groundY - 12,
+              vx: 140 + Math.random() * 240, vy: -180 - Math.random() * 140,
+              r: 6 + Math.random() * 4, life: 1.4, hit: false
+            });
+          }
+          addComicPop(boss.x, boss.y - 108, 'CLANG!', '#fde047');
+          banner.textContent = 'KOFI OSEI: AKAN HAMMER & GOLDEN SHARDS!';
         } else if (h.id === 'amina') {
-          [-32, 0, 32].forEach(off => vfxQueue.push({ type: 'orbital_lance', x1: boss.x + off, y1: 0, x2: boss.x + off * 0.4, y2: boss.y - 10, color: '#fde047', accent: '#f97316', life: 0.48, maxLife: 0.48 }));
-          applyBossHit(Math.round(42 * cancelBoost), true, 'SKY '); addComicPop(boss.x, boss.y - 110, 'CRACK!', '#fde047');
+          aminaHoverTimer = 1.15;
+          hero.vy = -120;
+          hero.onGround = false;
+          [-34, 0, 34].forEach(off => vfxQueue.push({ type: 'orbital_lance', x1: boss.x + off, y1: 0, x2: boss.x + off * 0.4, y2: boss.y - 10, color: '#fde047', accent: '#c084fc', life: 0.52, maxLife: 0.52 }));
+          applyBossHit(Math.round(40 * cancelBoost), true, 'STORM ');
+          addComicPop(boss.x, boss.y - 110, 'CRACK!', '#fde047');
+          banner.textContent = 'AMINA ZAZZAU: STORM-MANTLE HOVER & LANCES!';
         } else if (h.id === 'wakan') {
-          netTrapTimer = 2.4; stunTimer = Math.max(stunTimer, 2.4);
-          applyBossHit(Math.round(22 * cancelBoost), true, 'NET '); addComicPop(boss.x, boss.y - 108, 'SNAP!', '#22d3ee'); banner.textContent = 'WAKAN: WATER NET SNARED!';
+          netTrapTimer = 2.6;
+          stunTimer = Math.max(stunTimer, 2.2);
+          bossLavaWave = null;
+          stormTideRing = { x: hero.x + 28, y: hero.y - 38, r: 14, maxR: 260, life: 0.75 };
+          applyBossHit(Math.round(24 * cancelBoost), true, 'TIDE ');
+          addComicPop(boss.x, boss.y - 108, 'SURGE!', '#22d3ee');
+          banner.textContent = 'WAKAN: STORM TIDE SIGNAL!';
         } else {
-          [-26, -13, 0, 13, 26].forEach(deg => {
-            const rad = deg * Math.PI / 180;
-            projectiles.push({ from: 'hero', x: hero.x + 28, y: hero.y - 40, vx: Math.cos(rad) * 510, vy: Math.sin(rad) * 230, r: 8, dmg: Math.round(11 * cancelBoost), color: '#fde047' });
-          });
-          addComicPop(hero.x + 38, hero.y - 96, 'BOW!', '#fb923c');
+          gatlingTimer = 0.48;
+          gatlingTick = 0;
+          addComicPop(hero.x + 38, hero.y - 96, 'BRRRT!', '#fb923c');
+          banner.textContent = 'XOCHITL: GATLING DAGGER BARRAGE!';
         }
         playDing(); syncHUD();
       }
@@ -1145,15 +1184,35 @@
           applyBossHit(96, true, 'TRINITY ');
           addComicPop(boss.x, boss.y - 115, 'VAPORIZE!', '#fde047');
           banner.textContent = `${h.name}: TRINITY BEAM & SOLAR LION RUSH!`;
+        } else if (h.id === 'kofi') {
+          vfxQueue.push({ type: 'orbital_lance', x1: boss.x, y1: 0, x2: boss.x, y2: groundY, color: '#facc15', accent: '#f59e0b', life: 0.85, maxLife: 0.85 });
+          for (let i = 0; i < 8; i++) {
+            goldShards.push({ x: boss.x + (Math.random() - 0.5) * 40, y: groundY - 24, vx: (Math.random() - 0.5) * 320, vy: -240 - Math.random() * 140, r: 8, life: 1.8, hit: false });
+          }
+          applyBossHit(92, true, 'ANVIL ');
+          addComicPop(boss.x, boss.y - 118, 'FORGED!', '#fde047');
+          banner.textContent = 'KOFI OSEI: GOLDEN ANVIL OVERDRIVE!';
         } else if (h.id === 'wakan') {
-          tsunamiWave = { x: hero.x + 20, timer: 1.5 }; applyBossHit(72, true, 'WAVE '); boss.x = Math.min(width - 42, boss.x + 120); addComicPop(boss.x, boss.y - 115, 'SPLASH!', '#22d3ee'); banner.textContent = 'WAKAN: TSUNAMI WAVE SWEEP!';
+          tsunamiWave = { x: hero.x + 20, timer: 1.65 };
+          stormTideRing = { x: hero.x + 30, y: groundY - 38, r: 18, maxR: width * 0.72, life: 0.9 };
+          bossLavaWave = null;
+          applyBossHit(86, true, 'TSUNAMI ');
+          boss.x = Math.min(width - 42, boss.x + 135);
+          addComicPop(boss.x, boss.y - 115, 'ABYSS!', '#22d3ee');
+          banner.textContent = 'WAKAN: ABYSSAL TSUNAMI & STORM TIDE!';
         } else if (h.id === 'amina') {
-          [-60, -30, 0, 30, 60].forEach(off => vfxQueue.push({ type: 'orbital_lance', x1: boss.x + off, y1: 0, x2: boss.x + off * 0.25, y2: boss.y - 10, color: '#fde047', accent: '#c084fc', life: 0.6, maxLife: 0.6 }));
-          applyBossHit(82, true, 'STORM '); addComicPop(boss.x, boss.y - 115, 'BOOM!', '#fde047'); banner.textContent = 'AMINA ZAZZAU: SKY LIGHTNING STORM!';
+          elephantStampede = { x: -120, y: groundY - 6, speed: 560, hit: false };
+          [-90, -60, -30, 0, 30, 60, 90].forEach(off => vfxQueue.push({ type: 'orbital_lance', x1: boss.x + off, y1: 0, x2: boss.x + off * 0.25, y2: boss.y - 10, color: '#fde047', accent: '#c084fc', life: 0.7, maxLife: 0.7 }));
+          applyBossHit(94, true, 'QUEEN ');
+          addComicPop(boss.x, boss.y - 118, 'STAMPEDE!', '#fde047');
+          banner.textContent = 'AMINA ZAZZAU: WAR-ELEPHANT STAMPEDE & STORM!';
         } else {
           solarShieldTimer = 2.8;
-          [-24, -12, 0, 12, 24].forEach(deg => { const rad = deg * Math.PI / 180; projectiles.push({ from: 'hero', x: hero.x + 30, y: hero.y - 40, vx: Math.cos(rad) * 520, vy: Math.sin(rad) * 240, r: 8, dmg: 16, color: '#fde047' }); });
-          applyBossHit(58, true, 'SOLAR '); addComicPop(boss.x, boss.y - 115, 'BOW!', '#fde047'); banner.textContent = 'XOCHITL: SOLAR DAGGER STORM!';
+          gatlingTimer = 0.82;
+          gatlingTick = 0;
+          applyBossHit(74, true, 'SOLAR ');
+          addComicPop(boss.x, boss.y - 115, 'BARRAGE!', '#fde047');
+          banner.textContent = 'XOCHITL: RADIANT DAGGER STORM!';
         }
         score += 900; syncHUD();
       }
@@ -1379,6 +1438,115 @@
           ctx.fill(); ctx.stroke();
         }
         ctx.restore();
+      }
+
+      function drawHeroBackRig(x, y, h, isGuard) {
+        if (h.id === 'xochitl') {
+          ctx.save();
+          ctx.translate(x - 6, y - 46);
+          const flare = isGuard ? 0.9 : (gatlingTimer > 0 ? 0.45 : Math.sin(performance.now() * 0.008) * 0.14);
+          [-1, 1].forEach(side => {
+            ctx.save();
+            ctx.scale(side, 1);
+            ctx.rotate(-0.35 + flare);
+            for (let i = 0; i < 5; i++) {
+              ctx.save();
+              ctx.rotate(-0.28 + i * 0.15);
+              ctx.fillStyle = i % 2 === 0 ? '#fb923c' : '#fde047';
+              ctx.beginPath();
+              ctx.moveTo(0, 0);
+              ctx.quadraticCurveTo(-22, -14, -48 + i * 4, -4);
+              ctx.quadraticCurveTo(-22, 6, 0, 4);
+              ctx.closePath();
+              ctx.fill();
+              ctx.restore();
+            }
+            ctx.restore();
+          });
+          ctx.restore();
+        } else if (h.id === 'amina' && aminaHoverTimer > 0) {
+          ctx.save();
+          ctx.globalAlpha = 0.72;
+          ctx.strokeStyle = '#fde047';
+          ctx.fillStyle = 'rgba(168, 85, 247, 0.38)';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(x, y - 62);
+          ctx.lineTo(x - 42, y - 24);
+          ctx.lineTo(x + 42, y - 24);
+          ctx.closePath();
+          ctx.fill(); ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      function stepAndDrawNewFX(dt) {
+        if (aminaHoverTimer > 0) {
+          aminaHoverTimer = Math.max(0, aminaHoverTimer - dt);
+          hero.vy = Math.min(hero.vy, 18);
+        }
+
+        if (gatlingTimer > 0) {
+          gatlingTimer -= dt;
+          gatlingTick -= dt;
+          if (gatlingTick <= 0) {
+            gatlingTick = 0.036;
+            const spread = (Math.random() - 0.5) * 18;
+            projectiles.push({
+              from: 'hero', x: hero.x + 24, y: hero.y - 40 + spread,
+              vx: 640, vy: spread * 2.2, r: 5.5, dmg: 6, color: '#fde047'
+            });
+          }
+        }
+
+        for (let i = goldShards.length - 1; i >= 0; i--) {
+          const g = goldShards[i];
+          g.life -= dt; g.vy += 680 * dt; g.x += g.vx * dt; g.y += g.vy * dt;
+          if (g.y > groundY - g.r) { g.y = groundY - g.r; g.vy *= -0.52; g.vx *= 0.85; }
+          if (!g.hit && Math.abs(g.x - boss.x) < 28 && Math.abs(g.y - (boss.y - 34)) < 46) {
+            g.hit = true;
+            applyBossHit(10, false, 'SHARD ');
+          }
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, Math.min(1, g.life));
+          ctx.fillStyle = '#facc15'; ctx.strokeStyle = '#fb923c'; ctx.lineWidth = 1.5;
+          ctx.beginPath(); ctx.arc(g.x, g.y, g.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.restore();
+          if (g.life <= 0) goldShards.splice(i, 1);
+        }
+
+        if (stormTideRing) {
+          stormTideRing.life -= dt;
+          stormTideRing.r += (stormTideRing.maxR - stormTideRing.r) * Math.min(1, dt * 6);
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, stormTideRing.life);
+          ctx.strokeStyle = '#22d3ee'; ctx.lineWidth = 4;
+          ctx.beginPath(); ctx.arc(stormTideRing.x, stormTideRing.y, stormTideRing.r, 0, Math.PI * 2); ctx.stroke();
+          ctx.strokeStyle = '#fde047'; ctx.lineWidth = 1.8;
+          ctx.beginPath(); ctx.arc(stormTideRing.x, stormTideRing.y, stormTideRing.r * 0.72, 0, Math.PI * 2); ctx.stroke();
+          ctx.restore();
+          if (stormTideRing.life <= 0) stormTideRing = null;
+        }
+
+        if (elephantStampede) {
+          elephantStampede.x += elephantStampede.speed * dt;
+          const ex = elephantStampede.x, ey = elephantStampede.y;
+          ctx.save();
+          ctx.fillStyle = 'rgba(30, 27, 75, 0.88)';
+          ctx.strokeStyle = '#fde047';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath(); ctx.roundRect(ex - 58, ey - 72, 92, 54, 18); ctx.fill(); ctx.stroke();
+          ctx.beginPath(); ctx.arc(ex + 38, ey - 52, 26, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 4;
+          ctx.beginPath(); ctx.moveTo(ex + 54, ey - 42); ctx.quadraticCurveTo(ex + 82, ey - 38, ex + 88, ey - 60); ctx.stroke();
+          ctx.restore();
+          if (!elephantStampede.hit && Math.abs(ex + 40 - boss.x) < 62) {
+            elephantStampede.hit = true;
+            boss.x = Math.min(width - 42, boss.x + 88);
+            shake = 12;
+          }
+          if (ex > width + 120) elephantStampede = null;
+        }
       }
 
       function drawBossSignatureEffects() {
@@ -1737,11 +1905,13 @@
           if (mode !== 'arrival' && mode !== 'crash') drawLuettaAscent();
           if (mode !== 'arrival' && mode !== 'crash') drawSurgeBackdrops();
           drawBossSignatureEffects();
+          if (mode !== 'arrival' && mode !== 'crash' && mode !== 'clash') drawHeroBackRig(hero.x, hero.y, h, keys.shield);
           if (mode !== 'arrival' && mode !== 'crash' && mode !== 'clash') drawFighter(hero.x, hero.y, h, true, mode === 'walkup' || keys.left || keys.right);
           if (!boss.shattered && mode !== 'crash' && mode !== 'clash') drawFighter(boss.x, boss.y, b, false, false);
           if (mode === 'clash' && clash) drawTrinityClash(now);
           drawWakanEffects();
           drawLionRush();
+          stepAndDrawNewFX(dt);
           drawVfxQueue();
           shards.forEach(s => { ctx.save(); ctx.globalAlpha = Math.max(0, s.alpha); ctx.translate(s.x, s.y); ctx.rotate(s.rot); ctx.fillStyle = s.color; ctx.fillRect(-s.size * 0.5, -s.size * 0.5, s.size, s.size); ctx.restore(); });
           if (beamTimer > 0) {
