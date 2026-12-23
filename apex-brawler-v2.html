@@ -100,6 +100,7 @@
       display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
       background: radial-gradient(circle at 50% 48%, rgba(15, 23, 42, 0.55), rgba(3, 7, 18, 0.94));
       cursor: pointer;
+      touch-action: manipulation;
     }
     #tree-intro-ring {
       position: relative; width: 164px; height: 164px; border-radius: 999px;
@@ -1500,9 +1501,10 @@
       }
 
       let lastTime = performance.now();
+      let loopErrLogged = false;
       function loop(now) {
         try {
-          const rawDt = Math.min(0.05, (now - lastTime) / 1000);
+          const rawDt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
           lastTime = now;
           const dt = hitstop > 0 ? 0 : rawDt;
           if (hitstop > 0) hitstop -= rawDt;
@@ -1742,26 +1744,52 @@
           if (luettaGlow > 0) { ctx.fillStyle = `rgba(245,197,66,${Math.min(0.45, luettaGlow * 0.35)})`; ctx.fillRect(0, 0, width, height); }
           if (flash > 0) { ctx.fillStyle = `rgba(255,255,255,${flash})`; ctx.fillRect(0, 0, width, height); }
           ctx.restore();
-        } catch (_) {}
+        } catch (err) {
+          if (!loopErrLogged) {
+            loopErrLogged = true;
+            console.warn('[Apex Brawler v2] loop error:', err);
+          }
+        }
         requestAnimationFrame(loop);
       }
 
-      startStage(true);
-      let brawlerIntroDone = false, introTimer = null;
+      let brawlerIntroDone = false;
+      let introTimer = null;
+      let introFallbackTimer = null;
+      let loopStarted = false;
+
       function startBrawlerLoop() {
         if (brawlerIntroDone) return;
         brawlerIntroDone = true;
         if (introTimer) { clearInterval(introTimer); introTimer = null; }
+        if (introFallbackTimer) { clearTimeout(introFallbackTimer); introFallbackTimer = null; }
         const introEl = document.getElementById('tree-intro');
         if (introEl && introEl.parentElement) introEl.parentElement.removeChild(introEl);
-        lastTime = performance.now(); requestAnimationFrame(loop);
+        if (!loopStarted) {
+          loopStarted = true;
+          lastTime = performance.now();
+          requestAnimationFrame(loop);
+        }
       }
+
+      startStage(true);
+      loopStarted = true;
+      lastTime = performance.now();
+      requestAnimationFrame(loop);
+
       (() => {
-        const introEl = document.getElementById('tree-intro'), numEl = document.getElementById('tree-intro-num');
+        const introEl = document.getElementById('tree-intro');
+        const numEl = document.getElementById('tree-intro-num');
         if (!introEl || !numEl) { startBrawlerLoop(); return; }
         let left = 3;
+        introEl.addEventListener('pointerdown', startBrawlerLoop, { once: true });
         introEl.addEventListener('click', startBrawlerLoop, { once: true });
-        introTimer = setInterval(() => { left -= 1; if (left <= 0) startBrawlerLoop(); else numEl.textContent = String(left); }, 850);
+        introTimer = setInterval(() => {
+          left -= 1;
+          if (left <= 0) startBrawlerLoop();
+          else numEl.textContent = String(left);
+        }, 850);
+        introFallbackTimer = setTimeout(startBrawlerLoop, 3600);
       })();
     })();
   </script>
