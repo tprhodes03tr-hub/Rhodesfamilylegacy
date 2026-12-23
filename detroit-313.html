@@ -215,6 +215,15 @@
       }
       window.addEventListener('resize', resize); resize();
 
+      // Deterministic skyline blocks for both sides of Woodward Avenue
+      const BUILDING_BLOCKS = Array.from({ length: 18 }, (_, i) => ({
+        h: 64 + ((i * 37) % 86),
+        inset: (i * 19) % 18,
+        cols: 2 + (i % 3),
+        rows: 4 + (i % 5),
+        warm: i % 3 === 0
+      }));
+
       function ensureAudio() {
         if (!sfxOn) return null;
         if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -617,7 +626,6 @@
         state.roadScroll += state.speed * dt * (turboActive ? 1.55 : 1.25);
         state.miles += (state.speed / 3600) * dt * 18;
 
-        // 300 MPH Pressure Lock challenge (ground phase -> Hover Sub-Game)
         if (!hover && state.speed >= 295 && state.speed <= 365) {
           state.pressure300 = Math.min(100, state.pressure300 + dt * 24);
           if (state.pressure300 >= 100) {
@@ -911,47 +919,145 @@
         }
       }
 
+      function drawCitySkyline(leftShoulderW, rightStartX, hover) {
+        const span = BUILDING_BLOCKS.length * 96;
+        const scroll = (state.roadScroll * (hover ? 0.28 : 0.45)) % span;
+
+        for (let pass = -1; pass <= 1; pass++) {
+          BUILDING_BLOCKS.forEach((b, i) => {
+            const y = pass * span + i * 96 - scroll;
+            if (y > H + 40 || y + b.h < -40) return;
+
+            const lw = Math.max(10, leftShoulderW - 10 - b.inset * 0.4);
+            const rw = Math.max(10, W - rightStartX - 10 - b.inset * 0.4);
+
+            // Left building silhouette
+            ctx.fillStyle = hover ? 'rgba(6, 20, 48, 0.85)' : 'rgba(6, 13, 28, 0.92)';
+            ctx.fillRect(0, y, lw, b.h);
+            ctx.strokeStyle = hover ? 'rgba(56, 189, 248, 0.28)' : 'rgba(245, 197, 66, 0.14)';
+            ctx.lineWidth = 1;
+            ctx.strokeRect(0, y, lw, b.h);
+
+            // Right building silhouette
+            ctx.fillRect(W - rw, y, rw, b.h);
+            ctx.strokeRect(W - rw, y, rw, b.h);
+
+            // Lit window clusters
+            const winColor = hover
+              ? 'rgba(56, 189, 248, 0.55)'
+              : (b.warm ? 'rgba(253, 224, 71, 0.42)' : 'rgba(125, 211, 252, 0.34)');
+            ctx.fillStyle = winColor;
+
+            for (let r = 0; r < b.rows; r++) {
+              const wy = y + 8 + r * 12;
+              if (wy > y + b.h - 8) break;
+              for (let c = 0; c < b.cols; c++) {
+                if ((i + r + c) % 2 === 0) {
+                  if (lw > 18) ctx.fillRect(6 + c * 9, wy, 4, 6);
+                  if (rw > 18) ctx.fillRect(W - rw + 6 + c * 9, wy, 4, 6);
+                }
+              }
+            }
+          });
+        }
+      }
+
+      function drawStreetlightGlows(roadW, hover) {
+        const spacing = 165;
+        const offset = (state.roadScroll * 1.15) % spacing;
+        const speedBoost = state.turboTimer > 0 || hover ? 1.35 : 1;
+
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        for (let y = -spacing + offset; y < H + spacing; y += spacing) {
+          const leftX = (W - roadW) * 0.5 + roadCurveOffset(y);
+          const rightX = (W + roadW) * 0.5 + roadCurveOffset(y);
+
+          const poolColor = hover ? '34, 211, 238' : '251, 191, 36';
+          const radius = 56 * speedBoost;
+
+          const gL = ctx.createRadialGradient(leftX, y, 2, leftX, y, radius);
+          gL.addColorStop(0, `rgba(${poolColor}, 0.24)`);
+          gL.addColorStop(1, `rgba(${poolColor}, 0)`);
+          ctx.fillStyle = gL;
+          ctx.beginPath(); ctx.arc(leftX, y, radius, 0, Math.PI * 2); ctx.fill();
+
+          const gR = ctx.createRadialGradient(rightX, y, 2, rightX, y, radius);
+          gR.addColorStop(0, `rgba(${poolColor}, 0.24)`);
+          gR.addColorStop(1, `rgba(${poolColor}, 0)`);
+          ctx.fillStyle = gR;
+          ctx.beginPath(); ctx.arc(rightX, y, radius, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      function drawOuterChevrons(roadW, hover) {
+        const spacing = 54;
+        const offset = (state.roadScroll * (hover ? 1.9 : 1.45)) % spacing;
+        const pulse = 0.42 + Math.sin(performance.now() * 0.01) * 0.2;
+
+        ctx.save();
+        ctx.strokeStyle = hover ? `rgba(56, 189, 248, ${pulse + 0.2})` : `rgba(56, 189, 248, ${pulse})`;
+        ctx.lineWidth = hover ? 2.6 : 2;
+
+        for (let y = -spacing + offset; y < H + spacing; y += spacing) {
+          const leftOuter = (W - roadW) * 0.5 + roadCurveOffset(y) - 14;
+          const rightOuter = (W + roadW) * 0.5 + roadCurveOffset(y) + 14;
+
+          if (leftOuter > 14) {
+            ctx.beginPath();
+            ctx.moveTo(leftOuter - 7, y + 7);
+            ctx.lineTo(leftOuter, y - 5);
+            ctx.lineTo(leftOuter + 7, y + 7);
+            ctx.stroke();
+          }
+          if (rightOuter < W - 14) {
+            ctx.beginPath();
+            ctx.moveTo(rightOuter - 7, y + 7);
+            ctx.lineTo(rightOuter, y - 5);
+            ctx.lineTo(rightOuter + 7, y + 7);
+            ctx.stroke();
+          }
+        }
+        ctx.restore();
+      }
+
       function render() {
         const hover = isHoverMode();
         ctx.save();
         if (state.shake > 0) ctx.translate((Math.random() - 0.5) * state.shake, (Math.random() - 0.5) * state.shake);
-        ctx.fillStyle = hover ? '#04122b' : '#071b2e';
+        ctx.fillStyle = hover ? '#04122b' : '#061326';
         ctx.fillRect(0, 0, W, H);
 
         const roadW = Math.min(W * 0.78, 420);
         const leftShoulderW = (W - roadW) * 0.5;
         const rightStartX = (W + roadW) * 0.5;
 
-        // Rooftop / sky-lane beacons during Hover Sub-Game
-        if (hover) {
-          ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
-          for (let y = (state.roadScroll * 0.35) % 140 - 140; y < H; y += 140) {
-            ctx.fillRect(0, y, Math.max(8, leftShoulderW - 8), 52);
-            ctx.fillRect(rightStartX + 8, y, Math.max(8, W - rightStartX - 8), 52);
-          }
-        }
+        // 1. Parallax city buildings with lit windows on both sides
+        drawCitySkyline(leftShoulderW, rightStartX, hover);
 
         ctx.strokeStyle = hover ? 'rgba(56, 189, 248, 0.32)' : 'rgba(245, 197, 66, 0.16)';
         ctx.lineWidth = 1;
         for (let y = (state.roadScroll * 0.65) % 48; y < H; y += 48) {
-          ctx.beginPath();
-          ctx.moveTo(0, y); ctx.lineTo(Math.max(0, leftShoulderW - 4), y);
-          ctx.moveTo(Math.min(W, rightStartX + 4), y); ctx.lineTo(W, y);
-          ctx.stroke();
           ctx.fillStyle = hover ? '#38bdf8' : '#f59e0b';
           ctx.fillRect(4, y - 4, 5, 8);
           ctx.fillRect(W - 9, y - 4, 5, 8);
         }
 
+        // 2. Road surface
         ctx.beginPath();
         for (let y = 0; y <= H; y += 20) { const l = (W - roadW) * 0.5 + roadCurveOffset(y); y === 0 ? ctx.moveTo(l, y) : ctx.lineTo(l, y); }
         for (let y = H; y >= 0; y -= 20) { const r = (W + roadW) * 0.5 + roadCurveOffset(y); ctx.lineTo(r, y); }
         ctx.closePath();
-        ctx.fillStyle = hover ? 'rgba(6, 22, 48, 0.72)' : '#0d1629';
+        ctx.fillStyle = hover ? 'rgba(6, 22, 48, 0.76)' : 'rgba(10, 18, 34, 0.9)';
         ctx.fill();
         ctx.strokeStyle = hover ? '#38bdf8' : '#fde047';
         ctx.lineWidth = hover ? 3.5 : 2.5;
         ctx.stroke();
+
+        // 3. Streetlight glow pools & animated outer blue chevrons
+        drawStreetlightGlows(roadW, hover);
+        drawOuterChevrons(roadW, hover);
 
         if (hover) {
           ctx.strokeStyle = 'rgba(56, 189, 248, 0.38)';
