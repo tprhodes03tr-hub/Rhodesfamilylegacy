@@ -78,6 +78,11 @@
       border-color: var(--gold);
       background: rgba(245, 197, 66, 0.16);
     }
+    .pill-btn.mirror-on {
+      border-color: #e879f9;
+      color: #f5d0fe;
+      background: rgba(147, 51, 234, 0.35);
+    }
     .pill-btn:active { transform: scale(0.96); }
     #back-link { text-decoration: none; color: #fbbf24; border-color: rgba(251, 191, 36, 0.6); }
 
@@ -305,6 +310,7 @@
         <a id="back-link" class="pill" href="Games.html">&larr; DECK</a>
         <button id="hero-toggle" class="pill pill-btn" type="button">HERO: MARCUS</button>
         <button id="boss-toggle" class="pill pill-btn" type="button">BOSS: CHRONO</button>
+        <button id="mirror-toggle" class="pill pill-btn" type="button">MODE: CANON</button>
         <button id="btn-replay" class="pill pill-btn" type="button">REPLAY</button>
         <button id="sfx-toggle" class="pill pill-btn" type="button">SFX: ON</button>
       </div>
@@ -396,6 +402,7 @@
 
       const heroToggle = document.getElementById('hero-toggle');
       const bossToggle = document.getElementById('boss-toggle');
+      const mirrorToggle = document.getElementById('mirror-toggle');
       const sfxToggle = document.getElementById('sfx-toggle');
       const heroNameLabel = document.getElementById('hero-name-label');
       const bossNameLabel = document.getElementById('boss-name-label');
@@ -494,9 +501,18 @@
       }
 
       const bgDetroit = loadSpriteFallback(['bg-detroit.jpg']);
-      const trinityPrimeOverlay = loadSpriteFallback(['Screenshot_20261221_232756_Gallery.png', '1797716603693.jpg']);
-      const trinityVoidAura = loadSpriteFallback(['1797913307945.png', 'Screenshot_20261221_233240_Photos.png', '1797716778538.png']);
+      // Lion-free Prime Trinity trio (with legacy fallback)
+      const trinityPrimeOverlay = loadSpriteFallback(['Screenshot_20261221_232756_Gallery(1).png', 'Screenshot_20261221_232756_Gallery.png', '1797716603693.jpg']);
+      // Ogwu-Nwanne trio sheet (supports slicing Marcus Void / Symbio Void / Nnamdi Void)
+      const trinityVoidAura = loadSpriteFallback(['1797913307945.png', 'Screenshot_20261221_233240_Photos.png']);
       const solarLionImg = loadSpriteFallback(['solar-lion-roar.png']);
+
+      // Slice ratios inside 1797913307945.png (Left: Marcus Void, Center: Symbio Void, Right: Nnamdi Void)
+      const VOID_SLICES = {
+        marcus: { sx: 0.00, sw: 0.36 },
+        symbiote: { sx: 0.32, sw: 0.36 },
+        nnamdi: { sx: 0.64, sw: 0.36 }
+      };
 
       const HEROES = [
         {
@@ -510,7 +526,7 @@
         {
           id: 'symbiote', name: 'SYMBIOTE PRIME', arena: 'SOLAR SAVANNA',
           color: '#f59e0b', accent: '#fde047', vehicle: 'ship', weather: 'embers',
-          portrait: ['symbiote-prime.png', 'solar-lion-roar.png', 'marcus.png'],
+          portrait: ['sundiata-prime.png', 'symbiote-prime.png', 'marcus.png'],
           sheet: [], frames: 1,
           vehicleSprite: ['1797824190375.png'],
           sigLabel: 'LION', comicPop: 'ROAR!', volleyType: 'solar_lion', isPrime: true
@@ -563,6 +579,12 @@
         { id: 'nexus-zero', name: 'NEXUS ZERO', hp: 550, color: '#facc15', sprite: ['nexus-zero.png'], shatter: true, brief: 'Apex anomaly at maximum threat. Save Mother Luetta for emergencies.' }
       ];
 
+      const MIRROR_CLONES = {
+        marcus: { name: 'MARCUS VOID', title: 'THE FAULTLINE', sliceKey: 'marcus', hp: 460, color: '#a855f7' },
+        symbiote: { name: 'SYMBIO VOID', title: 'THE UNCLAIMED', sliceKey: 'symbiote', hp: 480, color: '#9333ea' },
+        nnamdi: { name: 'NNAMDI VOID', title: 'THE ANCHOR', sliceKey: 'nnamdi', hp: 520, color: '#c084fc' }
+      };
+
       const CLONE_DRIFT_LINES = [
         'NOT YOURS...',
         'WAIT—',
@@ -580,8 +602,29 @@
       const params = new URLSearchParams(window.location.search);
       let heroIndex = Math.max(0, HEROES.findIndex(h => h.id === (params.get('hero') || '').toLowerCase()));
       let bossIndex = Math.max(0, BOSSES.findIndex(b => b.id === (params.get('boss') || '').toLowerCase()));
+      let mirrorMode = params.get('mode') === 'mirror';
       const isGauntlet = params.get('gauntlet') === '1';
       const totalStages = Math.max(BOSSES.length, Number(params.get('total') || BOSSES.length));
+
+      function getActiveBoss() {
+        const h = HEROES[heroIndex];
+        if (mirrorMode && h.isPrime && MIRROR_CLONES[h.id]) {
+          const mc = MIRROR_CLONES[h.id];
+          return {
+            id: `${h.id}-void`,
+            name: mc.name,
+            hp: mc.hp,
+            color: mc.color,
+            sprite: ['nnamdi-void.png'],
+            shatter: true,
+            isVoidAnchor: true,
+            isMirrorClone: true,
+            sliceKey: mc.sliceKey,
+            brief: `${mc.name} (${mc.title}) mirrors ${h.name}. Break his guard and seal the rift.`
+          };
+        }
+        return BOSSES[bossIndex];
+      }
 
       let width = 800, height = 500, groundY = 400;
       function resizeCanvas() {
@@ -649,7 +692,7 @@
       }
 
       function updateVoidCloneLore() {
-        const b = BOSSES[bossIndex];
+        const b = getActiveBoss();
         if (!b.isVoidAnchor) return;
         const hpRatio = boss.hp / Math.max(1, boss.maxHp);
         const targetDrift =
@@ -662,7 +705,7 @@
         if (boss.cloneDrift >= 0.45 && boss.driftBannerStep < 1) {
           boss.driftBannerStep = 1;
           addFloatText(boss.x, boss.y - 108, 'SIGNAL DRIFT', '#e879f9', 12);
-          banner.textContent = 'OGWU-NWANNE: MARCUS VOID & SYMBIO VOID HESITATE';
+          banner.textContent = 'OGWU-NWANNE: MIRROR CLONES HESITATE';
         } else if (boss.cloneDrift >= 0.85 && boss.driftBannerStep < 2) {
           boss.driftBannerStep = 2;
           addFloatText(boss.x, boss.y - 112, 'NOT YOURS...', '#c084fc', 12);
@@ -679,18 +722,20 @@
 
       function syncHUD() {
         const h = HEROES[heroIndex];
-        const b = BOSSES[bossIndex];
+        const b = getActiveBoss();
         heroToggle.textContent = `HERO: ${h.name}`;
-        bossToggle.textContent = `BOSS: ${b.name}`;
+        bossToggle.textContent = mirrorMode ? `CLONE: ${b.name}` : `BOSS: ${b.name}`;
+        mirrorToggle.textContent = mirrorMode ? 'MODE: MIRROR' : 'MODE: CANON';
+        mirrorToggle.classList.toggle('mirror-on', mirrorMode);
         heroNameLabel.textContent = h.name;
         if (b.isVoidAnchor && boss.cloneDrift >= 0.85) bossNameLabel.textContent = `${b.name} (DRIFTING)`;
         else if (boss.voidWeakenedTimer > 0) bossNameLabel.textContent = `${b.name} (WEAK)`;
-        else if (b.isVoidAnchor) bossNameLabel.textContent = `${b.name} • OGWU-NWANNE`;
+        else if (b.isVoidAnchor) bossNameLabel.textContent = mirrorMode ? `${b.name} • MIRROR` : `${b.name} • OGWU-NWANNE`;
         else bossNameLabel.textContent = b.name;
 
         sigBtn.textContent = sigCooldown > 0 ? `${h.sigLabel} ${Math.ceil(sigCooldown)}` : h.sigLabel;
         sigBtn.disabled = sigCooldown > 0;
-        stageBadge.innerHTML = `STAGE ${bossIndex + 1}/${totalStages}<br>${h.arena}`;
+        stageBadge.innerHTML = mirrorMode ? `MIRROR<br>${h.arena}` : `STAGE ${bossIndex + 1}/${totalStages}<br>${h.arena}`;
         heroHpFill.style.width = `${Math.max(0, (hero.hp / hero.maxHp) * 100)}%`;
         heroSurgeFill.style.width = `${Math.min(100, surge)}%`;
         bossHpFill.style.width = `${Math.max(0, (boss.hp / boss.maxHp) * 100)}%`;
@@ -714,7 +759,11 @@
 
       function startStage(allowCrash = false) {
         const h = HEROES[heroIndex];
-        const b = BOSSES[bossIndex];
+        if (mirrorMode && !h.isPrime) {
+          heroIndex = HEROES.findIndex(x => x.isPrime);
+        }
+        const activeHero = HEROES[heroIndex];
+        const b = getActiveBoss();
         phaseTimer = 0; hitstop = 0; flash = 0; shake = 0;
         luettaUsed = false; luettaGlow = 0; luettaAscentTimer = 0; luettaBanner.style.display = 'none';
         beamTimer = 0; primeOverlayTimer = 0; notifySent = false; revFired = false;
@@ -728,12 +777,12 @@
 
         hero.hp = hero.maxHp; hero.x = width * 0.2; hero.y = groundY; hero.vy = 0; hero.onGround = true;
         boss.maxHp = b.hp;
-        const fromCrash = allowCrash && params.get('intro') === 'crash';
+        const fromCrash = allowCrash && !mirrorMode && params.get('intro') === 'crash';
         boss.hp = fromCrash ? Math.round(b.hp * 0.85) : b.hp;
         boss.x = width * 0.8; boss.y = groundY; boss.cooldown = 1.4;
 
-        vehicle.x = h.vehicle === 'suv' ? -180 : width * 0.18;
-        vehicle.y = h.vehicle === 'ship' ? -120 : (h.vehicle === 'sub' ? groundY + 75 : groundY);
+        vehicle.x = activeHero.vehicle === 'suv' ? -180 : width * 0.18;
+        vehicle.y = activeHero.vehicle === 'ship' ? -120 : (activeHero.vehicle === 'sub' ? groundY + 75 : groundY);
 
         if (fromCrash) {
           mode = 'crash';
@@ -741,9 +790,11 @@
           banner.textContent = `INCOMING: ${b.name} CRASHING FROM ORBIT!`;
         } else {
           mode = 'arrival';
-          banner.textContent = b.isVoidAnchor
-            ? `OGWU-NWANNE: ${h.name} FACES THE VOID TRIAD`
-            : `ARRIVAL: ${h.name} AT ${h.arena}`;
+          banner.textContent = mirrorMode
+            ? `MIRROR SPIN-OFF: ${activeHero.name} VS ${b.name}`
+            : b.isVoidAnchor
+              ? `OGWU-NWANNE: ${activeHero.name} FACES THE VOID TRIAD`
+              : `ARRIVAL: ${activeHero.name} AT ${activeHero.arena}`;
         }
         dossier.classList.remove('open');
         syncHUD();
@@ -912,14 +963,14 @@
         if (mode === 'clash') { pushClash(0.14); return; }
         if (mode !== 'fight' || surge < 100) return;
         const h = HEROES[heroIndex];
-        const b = BOSSES[bossIndex];
+        const b = getActiveBoss();
         surge = 0;
 
         if (h.isPrime && b.isVoidAnchor) {
           mode = 'clash';
-          clash = { phase: 'allies', phaseTime: 0, alliesDur: 1.5, dissolveDur: 0.65, tugDur: 3.4, lionAlpha: 1, beamAlpha: 0.55, progress: 0.5, timer: 5.55 };
-          primeOverlayTimer = 5.55; primeOverlayStart = performance.now(); projectiles.length = 0;
-          addComicPop(width * 0.5, groundY - 120, 'OGWU-NWANNE!', '#fde047');
+          clash = { phase: 'allies', phaseTime: 0, alliesDur: 1.5, dissolveDur: 1.0, tugDur: 3.4, lionAlpha: 1, beamAlpha: 0.55, progress: 0.5, timer: 5.9 };
+          primeOverlayTimer = 5.9; primeOverlayStart = performance.now(); projectiles.length = 0;
+          addComicPop(width * 0.5, groundY - 120, mirrorMode ? 'MIRROR CLASH!' : 'OGWU-NWANNE!', '#fde047');
           banner.textContent = 'BEAMS PUSH THE LIONS — THEN DISSOLVE INTO THE TUG-OF-WAR!';
           beep(720, 0.3, 'sawtooth', 0.12); syncHUD(); return;
         }
@@ -950,21 +1001,22 @@
         if (luettaUsed || !['fight', 'clash', 'defeat'].includes(mode)) return;
         luettaUsed = true; dossier.classList.remove('open'); luettaGlow = 1.45; luettaAscentTimer = 2.6; luettaBanner.style.display = 'block';
         hero.hp = Math.min(hero.maxHp, hero.hp + 45); addSurge(35); projectiles.length = 0; flash = 0.5; shake = 7;
-        if (BOSSES[bossIndex]?.isVoidAnchor) { boss.voidWeakenedTimer = 4.5; boss.cloneDrift = 1.0; }
+        const b = getActiveBoss();
+        if (b?.isVoidAnchor) { boss.voidWeakenedTimer = 4.5; boss.cloneDrift = 1.0; }
         if (mode === 'clash' && clash) {
           clash.progress = Math.min(1, clash.progress + 0.36); clash.timer = Math.max(clash.timer, 2.2);
-          if (BOSSES[bossIndex]?.isVoidAnchor) { addComicPop(boss.x, boss.y - 118, 'DRIFTING!', '#c084fc'); banner.textContent = 'LUETTA SEALED THE RIFT — OGWU-NWANNE PULLS BACK!'; }
+          if (b?.isVoidAnchor) { addComicPop(boss.x, boss.y - 118, 'DRIFTING!', '#c084fc'); banner.textContent = 'LUETTA SEALED THE RIFT — OGWU-NWANNE PULLS BACK!'; }
           else banner.textContent = 'MOTHER LUETTA: CLASH OVERPOWERED!';
         } else { mode = 'fight'; banner.textContent = 'MOTHER LUETTA: GOLDEN COMEBACK (+45 HP)'; }
         beep(660, 0.25, 'triangle', 0.11); syncHUD();
       }
 
       function checkKO() {
-        const b = BOSSES[bossIndex], nextBoss = BOSSES[(bossIndex + 1) % BOSSES.length];
+        const b = getActiveBoss(), nextBoss = BOSSES[(bossIndex + 1) % BOSSES.length];
         if (boss.hp <= 0 && mode === 'fight') {
           mode = 'ko'; ore += 120; score += 1500; flash = 0.65; shake = 10; syncWallet(1500, 120); spawnBossShatter(b);
           banner.textContent = `K.O. — ${b.name} SHATTERED`;
-          dossierTitle.textContent = b.isVoidAnchor ? 'COMIC DOSSIER • OGWU-NWANNE' : 'COMIC DOSSIER • REPORT';
+          dossierTitle.textContent = mirrorMode ? 'MIRROR DOSSIER • REPORT' : (b.isVoidAnchor ? 'COMIC DOSSIER • OGWU-NWANNE' : 'COMIC DOSSIER • REPORT');
           dossierStamp.textContent = b.isVoidAnchor ? 'RECLAIMED' : 'NEUTRALIZED';
           dossierStats.innerHTML = `Target: <strong>${b.name}</strong><br>Hero HP Left: <strong>${Math.round(hero.hp)}/${hero.maxHp}</strong><br>Larimar Ore Earned: <strong>+120</strong><br>Total Score: <strong>${score}</strong>`;
           dossierLuetta.innerHTML = b.isVoidAnchor ? `"The Ouroboros Syndicate tried to override Marcus Void and Symbio Void—and the brothers stood between them and Nnamdi Void. <em>'We owe you our existence, not our obedience.'</em> Ogwu-Nwanne walks alone now."` : `"Hold the line. <strong>${nextBoss.name}</strong> is moving in. ${nextBoss.brief}"`;
@@ -998,7 +1050,22 @@
       luettaBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); triggerLuetta(); });
       document.getElementById('btn-replay').addEventListener('click', () => startStage(false));
       heroToggle.addEventListener('click', () => { heroIndex = (heroIndex + 1) % HEROES.length; startStage(false); });
-      bossToggle.addEventListener('click', () => { bossIndex = (bossIndex + 1) % BOSSES.length; startStage(false); });
+      bossToggle.addEventListener('click', () => {
+        if (mirrorMode) {
+          const primes = HEROES.filter(x => x.isPrime);
+          const curIdx = primes.findIndex(x => x.id === HEROES[heroIndex].id);
+          const nextPrime = primes[(curIdx + 1) % primes.length];
+          heroIndex = HEROES.findIndex(x => x.id === nextPrime.id);
+        } else {
+          bossIndex = (bossIndex + 1) % BOSSES.length;
+        }
+        startStage(false);
+      });
+      mirrorToggle.addEventListener('click', () => {
+        mirrorMode = !mirrorMode;
+        if (mirrorMode && !HEROES[heroIndex].isPrime) heroIndex = HEROES.findIndex(x => x.isPrime);
+        startStage(false);
+      });
       sfxToggle.addEventListener('click', () => { sfxEnabled = !sfxEnabled; sfxToggle.textContent = `SFX: ${sfxEnabled ? 'ON' : 'OFF'}`; });
       retryStageBtn.addEventListener('click', () => startStage(false));
       nextStageBtn.addEventListener('click', () => { bossIndex = (bossIndex + 1) % BOSSES.length; heroIndex = (heroIndex + 1) % HEROES.length; startStage(false); });
@@ -1060,10 +1127,9 @@
       }
 
       function drawSurgeBackdrops(now) {
-        // During clash, drawTrinityClash handles the complete Beams -> Lions -> Trios choreography
         if (mode === 'clash' && clash) return;
         const scale = Math.max(0.82, Math.min(1.25, height / 520));
-        const h = HEROES[heroIndex], b = BOSSES[bossIndex];
+        const h = HEROES[heroIndex], b = getActiveBoss();
         const trioH = Math.min(height * 0.32, 136 * scale);
         const trioAlpha = Math.min(0.85, primeOverlayTimer * 1.4);
 
@@ -1096,10 +1162,6 @@
         const isDissolve = clash.phase === 'dissolve';
         const tDiss = isDissolve ? Math.min(1, clash.phaseTime / Math.max(0.01, clash.dissolveDur)) : 0;
 
-        // Exact vision handoff:
-        // allies: beams push lions forward; crews tucked softly behind (0.25)
-        // dissolve: lions fade away (1 -> 0); beams & crews rise to full focus
-        // beam_tug: lions gone (0); only beams + heroes/villains crews behind them
         const lionAlpha = isAllies ? 1 : isDissolve ? 1 - tDiss : 0;
         const beamAlpha = isAllies ? 0.62 : isDissolve ? 0.62 + 0.38 * tDiss : 1;
         const crewAlpha = isAllies ? 0.25 : isDissolve ? 0.25 + 0.69 * tDiss : 0.94;
@@ -1109,7 +1171,6 @@
         const midX = Math.max(startX + 16, Math.min(endX - 16, hero.x + (boss.x - hero.x) * clash.progress));
         const pulse = 1 + Math.sin(now * 0.045) * 0.14;
 
-        // 1. Beams (always pushing out from each crew)
         ctx.save();
         ctx.globalAlpha = beamAlpha;
         const pGrad = ctx.createLinearGradient(startX, beamY, midX, beamY);
@@ -1131,7 +1192,6 @@
         ctx.beginPath(); ctx.arc(midX, beamY, 32 * pulse, 0, Math.PI * 2); ctx.fill();
         ctx.restore();
 
-        // 2. Two opposing lions pushed forward to fight, then fade out
         if (lionAlpha > 0.02 && solarLionImg && solarLionImg._ready) {
           const push = isAllies ? Math.min(1, clash.phaseTime / Math.max(0.01, clash.alliesDur * 0.72)) : 1;
           const lw = 108 * scale, lh = 86 * scale;
@@ -1140,10 +1200,8 @@
 
           ctx.save();
           ctx.globalAlpha = lionAlpha;
-          // Golden Solar Lion (facing right)
           ctx.drawImage(solarLionImg, leftLionX - lw * 0.5, beamY - lh * 0.56, lw, lh);
 
-          // Anti-Trinity Void Lion (mirrored to face left toward Golden Lion)
           ctx.save();
           ctx.translate(rightLionX, beamY - lh * 0.06);
           ctx.scale(-1, 1);
@@ -1153,7 +1211,6 @@
           ctx.restore();
         }
 
-        // 3. Heroes behind Trinity Beam, Villains behind Anti-Trinity Beam
         const crewH = Math.min(height * 0.34, 138 * scale);
         const pushX = clash.phase === 'beam_tug' ? (clash.progress - 0.5) * 32 : 0;
         if (trinityPrimeOverlay && trinityPrimeOverlay._ready && crewAlpha > 0.02) {
@@ -1184,7 +1241,18 @@
           ctx.beginPath(); ctx.arc(x, y - 42 * scale, 48 * scale, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1;
         }
         if (entity.id === 'amina') { ctx.filter = 'brightness(1.45) contrast(1.12)'; ctx.shadowColor = '#38bdf8'; ctx.shadowBlur = 14; }
-        if (sheet && sheet._ready && entity.frames > 1) {
+
+        if (!isHero && mirrorMode && entity.sliceKey && trinityVoidAura && trinityVoidAura._ready) {
+          const sl = VOID_SLICES[entity.sliceKey] || VOID_SLICES.nnamdi;
+          const sx = trinityVoidAura.naturalWidth * sl.sx;
+          const sw = trinityVoidAura.naturalWidth * sl.sw;
+          const sh = trinityVoidAura.naturalHeight;
+          const drawH = 98 * scale;
+          const drawW = Math.min(112 * scale, drawH * (sw / Math.max(1, sh)));
+          ctx.translate(x, y + bob);
+          ctx.scale(-1, 1);
+          ctx.drawImage(trinityVoidAura, sx, 0, sw, sh, -drawW * 0.5, -drawH, drawW, drawH);
+        } else if (sheet && sheet._ready && entity.frames > 1) {
           const isVertical = sheet.naturalHeight > sheet.naturalWidth * 1.5;
           const fw = isVertical ? sheet.naturalWidth : sheet.naturalWidth / entity.frames;
           const fh = isVertical ? sheet.naturalHeight / entity.frames : sheet.naturalHeight;
@@ -1247,7 +1315,7 @@
           for (let i = floatTexts.length - 1; i >= 0; i--) { floatTexts[i].y -= 36 * rawDt; floatTexts[i].life -= rawDt; if (floatTexts[i].life <= 0) floatTexts.splice(i, 1); }
           for (let i = comicPops.length - 1; i >= 0; i--) { comicPops[i].y -= 18 * rawDt; comicPops[i].life -= rawDt; if (comicPops[i].life <= 0) comicPops.splice(i, 1); }
 
-          const h = HEROES[heroIndex], b = BOSSES[bossIndex];
+          const h = HEROES[heroIndex], b = getActiveBoss();
           particles.forEach(p => {
             p.y += p.speed * rawDt * (h.weather === 'embers' ? -0.45 : 1);
             p.x += (h.weather === 'rain' ? -45 : 22) * rawDt;
