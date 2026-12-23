@@ -101,27 +101,28 @@
       background: radial-gradient(circle at 50% 48%, rgba(15, 23, 42, 0.55), rgba(3, 7, 18, 0.94));
       cursor: pointer;
       touch-action: manipulation;
+      transition: opacity 0.28s ease;
     }
+    #tree-intro.fade-out { opacity: 0; pointer-events: none; }
     #tree-intro-ring {
-      position: relative; width: 164px; height: 164px; border-radius: 999px;
-      border: 2.5px solid var(--gold);
-      box-shadow: 0 0 28px rgba(245, 197, 66, 0.45), inset 0 0 24px rgba(56, 189, 248, 0.22);
+      position: relative; width: 168px; height: 168px; border-radius: 999px;
+      border: 3px solid var(--gold);
+      box-shadow: 0 0 32px rgba(245, 197, 66, 0.55), inset 0 0 24px rgba(56, 189, 248, 0.25);
       display: flex; align-items: center; justify-content: center; overflow: hidden;
-      background: rgba(6, 14, 32, 0.92);
+      background: radial-gradient(circle, rgba(245, 197, 66, 0.14), rgba(6, 14, 32, 0.95));
     }
     #tree-intro-img {
       position: absolute;
-      width: 86%; height: 86%; object-fit: contain; opacity: 0.78;
-      filter: drop-shadow(0 0 8px rgba(250, 204, 21, 0.55));
+      width: 90%; height: 90%; object-fit: contain; opacity: 0.85;
+      filter: drop-shadow(0 0 10px rgba(250, 204, 21, 0.65));
       pointer-events: none;
     }
     #tree-intro-num {
-      position: absolute;
-      inset: 0; z-index: 2;
-      display: flex; align-items: center; justify-content: center;
-      font: 900 62px/1 system-ui, -apple-system, sans-serif;
+      position: relative;
+      z-index: 2;
+      font: 900 64px/1 system-ui, -apple-system, sans-serif;
       color: #fde047;
-      text-shadow: 0 0 18px rgba(0, 0, 0, 0.95), 0 0 12px rgba(247, 207, 114, 0.75);
+      text-shadow: 0 0 20px rgba(0, 0, 0, 0.95), 0 0 14px rgba(245, 197, 66, 0.85);
       pointer-events: none;
     }
     #tree-intro-label {
@@ -330,7 +331,7 @@
           <div id="tree-intro-num">3</div>
         </div>
         <div id="tree-intro-label">APEX BRAWLER V2 &mdash; OGWU-NWANNE</div>
-        <div id="tree-intro-sub">PRIME TRINITY &bull; COMBO ARENA</div>
+        <div id="tree-intro-sub">TAP OR WAIT &bull; GOLDEN HELIX ENTRY</div>
       </div>
       <script>
         (function () {
@@ -341,7 +342,10 @@
           function closeIntro() {
             if (done) return;
             done = true;
-            if (el.parentNode) el.parentNode.removeChild(el);
+            el.classList.add('fade-out');
+            setTimeout(function () {
+              if (el.parentNode) el.parentNode.removeChild(el);
+            }, 300);
           }
           el.addEventListener('pointerdown', closeIntro);
           el.addEventListener('click', closeIntro);
@@ -350,11 +354,12 @@
             left -= 1;
             if (left <= 0) { clearInterval(t); closeIntro(); }
             else if (num) num.textContent = String(left);
-          }, 700);
-          setTimeout(function () { clearInterval(t); closeIntro(); }, 2400);
+          }, 720);
+          setTimeout(function () { clearInterval(t); closeIntro(); }, 2550);
           window.addEventListener('error', function (e) {
-            if (!el.parentNode) return;
             clearInterval(t);
+            if (!el.parentNode) el.ownerDocument.body.appendChild(el);
+            el.classList.remove('fade-out');
             el.innerHTML = '<div style="color:#fde047;font:700 12px monospace;padding:16px;text-align:center;">ERROR: ' + (e.message || 'Script error') + '<br>(line ' + (e.lineno || '?') + ')</div>';
           });
         })();
@@ -555,6 +560,7 @@
       const trinityPrimeOverlay = loadSpriteFallback(['Screenshot_20261221_232756_Gallery(1).png', 'Screenshot_20261221_232756_Gallery.png', '1797716603693.jpg']);
       const trinityVoidAura = loadSpriteFallback(['1797913307945.png', 'Screenshot_20261221_233240_Photos.png']);
       const solarLionImg = loadSpriteFallback(['solar-lion-roar.png']);
+      const warElephantImg = loadSpriteFallback(['war-elephant.png', 'amina-elephant.png', 'elephant-charge.png']);
 
       const VOID_SLICES = {
         marcus: { sx: 0.00, sw: 0.36 },
@@ -704,6 +710,9 @@
       let elephantStampede = null;
       let stormTideRing = null;
       let aminaHoverTimer = 0;
+      let kofiHammerSwing = 0;
+      let thrownHammer = null;
+      let anvilSlam = null;
       let knockbackTimer = 0, knockbackDir = 0, knockbackTarget = null;
       let floatTexts = [], comicPops = [], bossRings = [];
 
@@ -824,6 +833,9 @@
         elephantStampede = null;
         stormTideRing = null;
         aminaHoverTimer = 0;
+        kofiHammerSwing = 0;
+        thrownHammer = null;
+        anvilSlam = null;
         knockbackTimer = 0; knockbackDir = 0; knockbackTarget = null;
         boss.shattered = false; boss.telegraph = 0; boss.sigTelegraph = 0; boss.pendingSig = null; boss.phaseAlpha = 1;
         boss.guarding = false; boss.guardTimer = 0; boss.guardCd = 2.3; boss.sigCooldown = 2.5;
@@ -952,6 +964,7 @@
         if (mode === 'clash') { pushClash(0.08); return; }
         if (mode !== 'fight') return;
         const h = HEROES[heroIndex];
+        if (h.id === 'kofi') kofiHammerSwing = 0.26;
         const aimDir = boss.x >= hero.x ? 1 : -1;
         hero.facing = aimDir;
         comboStep = comboTimer > 0 && comboStep < 3 ? comboStep + 1 : 1;
@@ -979,6 +992,7 @@
         if (mode === 'clash') { pushClash(0.11); return; }
         if (mode !== 'fight') return;
         const h = HEROES[heroIndex];
+        if (h.id === 'kofi') kofiHammerSwing = 0.38;
         const aimDir = boss.x >= hero.x ? 1 : -1;
         hero.facing = aimDir;
         const cancelBonus = (comboTimer > 0 && lastHitType === 'light') ? 1.22 : 1.0;
@@ -1017,7 +1031,14 @@
         const throwDir = boss.x >= hero.x ? 1 : -1;
         hero.facing = throwDir;
 
-        if (h.id === 'amina') {
+        if (h.id === 'kofi' && !thrownHammer) {
+          thrownHammer = {
+            x: hero.x + 28 * throwDir, y: hero.y - 44,
+            dir: throwDir, returning: false, rot: 0, hitOut: false, hitBack: false,
+            dist: 0, maxDist: Math.min(width * 0.68, Math.max(210, Math.abs(boss.x - hero.x) + 60))
+          };
+          addFloatText(hero.x, hero.y - 84, 'HAMMER THROW!', '#fde047');
+        } else if (h.id === 'amina') {
           projectiles.push({
             from: 'hero', kind: 'boomerang', returning: false, hitOut: false, hitBack: false,
             dir: throwDir, startX: hero.x,
@@ -1059,17 +1080,23 @@
           vfxQueue.push({ type: 'sonic_ring', x1: hero.x + 18, y1: hero.y - 40, x2: boss.x, y2: boss.y - 40, color: '#a855f7', accent: '#38bdf8', life: 0.6, maxLife: 0.6 });
           applyBossHit(Math.round(26 * cancelBoost), true, 'BELL '); addComicPop(boss.x, boss.y - 106, 'BING!', '#c084fc');
         } else if (h.id === 'kofi') {
-          applyBossHit(Math.round(32 * cancelBoost), true, 'FORGE ');
+          kofiHammerSwing = 0.45;
+          applyBossHit(Math.round(34 * cancelBoost), true, 'FORGE ');
           bossLavaWave = { x: hero.x + 28, vx: 300, timer: 0.9, hit: true, color: '#facc15' };
-          for (let i = 0; i < 5; i++) {
+          thrownHammer = {
+            x: hero.x + 34, y: hero.y - 44,
+            dir: boss.x >= hero.x ? 1 : -1, returning: false, rot: 0, hitOut: false, hitBack: false,
+            dist: 0, maxDist: Math.min(width * 0.72, Math.max(230, Math.abs(boss.x - hero.x) + 70))
+          };
+          for (let i = 0; i < 6; i++) {
             goldShards.push({
               x: hero.x + 36, y: groundY - 12,
               vx: 140 + Math.random() * 240, vy: -180 - Math.random() * 140,
-              r: 6 + Math.random() * 4, life: 1.4, hit: false
+              r: 6 + Math.random() * 4, life: 1.5, hit: false
             });
           }
           addComicPop(boss.x, boss.y - 108, 'CLANG!', '#fde047');
-          banner.textContent = 'KOFI OSEI: AKAN HAMMER & GOLDEN SHARDS!';
+          banner.textContent = 'KOFI OSEI: AKAN HAMMER RECALL & SHARDS!';
         } else if (h.id === 'amina') {
           aminaHoverTimer = 1.15;
           hero.vy = -120;
@@ -1185,6 +1212,8 @@
           addComicPop(boss.x, boss.y - 115, 'VAPORIZE!', '#fde047');
           banner.textContent = `${h.name}: TRINITY BEAM & SOLAR LION RUSH!`;
         } else if (h.id === 'kofi') {
+          kofiHammerSwing = 0.65;
+          anvilSlam = { x: boss.x, y: -140, targetY: groundY - 12, life: 1.2, hit: false };
           vfxQueue.push({ type: 'orbital_lance', x1: boss.x, y1: 0, x2: boss.x, y2: groundY, color: '#facc15', accent: '#f59e0b', life: 0.85, maxLife: 0.85 });
           for (let i = 0; i < 8; i++) {
             goldShards.push({ x: boss.x + (Math.random() - 0.5) * 40, y: groundY - 24, vx: (Math.random() - 0.5) * 320, vy: -240 - Math.random() * 140, r: 8, life: 1.8, hit: false });
@@ -1201,7 +1230,7 @@
           addComicPop(boss.x, boss.y - 115, 'ABYSS!', '#22d3ee');
           banner.textContent = 'WAKAN: ABYSSAL TSUNAMI & STORM TIDE!';
         } else if (h.id === 'amina') {
-          elephantStampede = { x: -120, y: groundY - 6, speed: 560, hit: false };
+          elephantStampede = { x: -160, y: groundY - 2, speed: 520, hit: false, stride: 0 };
           [-90, -60, -30, 0, 30, 60, 90].forEach(off => vfxQueue.push({ type: 'orbital_lance', x1: boss.x + off, y1: 0, x2: boss.x + off * 0.25, y2: boss.y - 10, color: '#fde047', accent: '#c084fc', life: 0.7, maxLife: 0.7 }));
           applyBossHit(94, true, 'QUEEN ');
           addComicPop(boss.x, boss.y - 118, 'STAMPEDE!', '#fde047');
@@ -1440,8 +1469,127 @@
         ctx.restore();
       }
 
+      function drawAkanHammer(x, y, angle, scale = 1) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(angle);
+        ctx.scale(scale, scale);
+        // Shaft
+        ctx.fillStyle = '#78350f';
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 1.5;
+        ctx.fillRect(-4, -22, 8, 46);
+        ctx.strokeRect(-4, -22, 8, 46);
+        // Double-headed Akan forge head
+        const hg = ctx.createLinearGradient(-22, -32, 22, -12);
+        hg.addColorStop(0, '#b45309');
+        hg.addColorStop(0.5, '#fde047');
+        hg.addColorStop(1, '#d97706');
+        ctx.fillStyle = hg;
+        ctx.strokeStyle = '#fef9c3';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(-24, -30);
+        ctx.lineTo(24, -30);
+        ctx.lineTo(28, -22);
+        ctx.lineTo(24, -14);
+        ctx.lineTo(-24, -14);
+        ctx.lineTo(-28, -22);
+        ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        // Glowing core seam
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(-5, -26, 10, 8);
+        ctx.restore();
+      }
+
+      function drawSculptedElephant(ex, ey, stride) {
+        ctx.save();
+        if (warElephantImg && warElephantImg._ready) {
+          const ew = 152, eh = 104;
+          ctx.shadowColor = '#fde047';
+          ctx.shadowBlur = 16;
+          ctx.drawImage(warElephantImg, ex - ew * 0.5, ey - eh + 4, ew, eh);
+          ctx.restore();
+          return;
+        }
+        // Dust cloud behind hooves
+        ctx.fillStyle = 'rgba(253, 224, 71, 0.25)';
+        for (let i = 0; i < 4; i++) {
+          ctx.beginPath();
+          ctx.arc(ex - 68 - i * 16, ey - 10 - (i % 2) * 8, 12 + i * 4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        const legSwing = Math.sin(stride) * 14;
+        // Back & front legs with stride
+        ctx.fillStyle = '#1e1b4b';
+        ctx.strokeStyle = '#c084fc';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(ex - 42 + legSwing, ey - 34, 18, 34, 6);
+        ctx.roundRect(ex - 16 - legSwing, ey - 34, 18, 34, 6);
+        ctx.roundRect(ex + 18 + legSwing, ey - 34, 18, 34, 6);
+        ctx.roundRect(ex + 38 - legSwing, ey - 34, 18, 34, 6);
+        ctx.fill(); ctx.stroke();
+
+        // Sculpted torso & arched back
+        const bodyGrad = ctx.createLinearGradient(ex - 55, ey - 96, ex + 50, ey - 26);
+        bodyGrad.addColorStop(0, '#312e81');
+        bodyGrad.addColorStop(0.6, '#1e1b4b');
+        bodyGrad.addColorStop(1, '#0f172a');
+        ctx.fillStyle = bodyGrad;
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.moveTo(ex - 58, ey - 58);
+        ctx.bezierCurveTo(ex - 62, ey - 96, ex - 10, ey - 104, ex + 34, ey - 84);
+        ctx.quadraticCurveTo(ex + 56, ey - 76, ex + 58, ey - 42);
+        ctx.quadraticCurveTo(ex + 34, ey - 28, ex - 44, ey - 30);
+        ctx.closePath();
+        ctx.fill(); ctx.stroke();
+
+        // Royal gold war-saddle / armor blanket
+        ctx.fillStyle = 'rgba(245, 197, 66, 0.85)';
+        ctx.beginPath();
+        ctx.moveTo(ex - 28, ey - 86);
+        ctx.lineTo(ex + 22, ey - 82);
+        ctx.lineTo(ex + 18, ey - 44);
+        ctx.lineTo(ex - 24, ey - 44);
+        ctx.closePath();
+        ctx.fill();
+
+        // Sculpted ear plate
+        ctx.fillStyle = '#4c1d95';
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(ex + 28, ey - 60, 16, 23, -0.25, 0, Math.PI * 2);
+        ctx.fill(); ctx.stroke();
+
+        // Sweeping trunk
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 11;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(ex + 56, ey - 64);
+        ctx.bezierCurveTo(ex + 86, ey - 62, ex + 92, ey - 26, ex + 74, ey - 16);
+        ctx.stroke();
+
+        // Glowing ivory/gold tusks
+        ctx.strokeStyle = '#fef9c3';
+        ctx.lineWidth = 4.5;
+        ctx.beginPath();
+        ctx.moveTo(ex + 54, ey - 46);
+        ctx.quadraticCurveTo(ex + 84, ey - 42, ex + 96, ey - 68);
+        ctx.stroke();
+        ctx.restore();
+      }
+
       function drawHeroBackRig(x, y, h, isGuard) {
-        if (h.id === 'xochitl') {
+        if (h.id === 'kofi' && !thrownHammer) {
+          const swingAngle = kofiHammerSwing > 0 ? (-1.2 + (1 - kofiHammerSwing / 0.45) * 2.3) : 0.45;
+          drawAkanHammer(x + 24, y - 42, swingAngle, 0.92);
+        } else if (h.id === 'xochitl') {
           ctx.save();
           ctx.translate(x - 6, y - 46);
           const flare = isGuard ? 0.9 : (gatlingTimer > 0 ? 0.45 : Math.sin(performance.now() * 0.008) * 0.14);
@@ -1481,11 +1629,60 @@
       }
 
       function stepAndDrawNewFX(dt) {
+        if (kofiHammerSwing > 0) kofiHammerSwing = Math.max(0, kofiHammerSwing - dt);
         if (aminaHoverTimer > 0) {
           aminaHoverTimer = Math.max(0, aminaHoverTimer - dt);
           hero.vy = Math.min(hero.vy, 18);
         }
 
+        // Kofi thrown & recalled Akan hammer
+        if (thrownHammer) {
+          thrownHammer.rot += 19 * dt;
+          if (!thrownHammer.returning) {
+            const step = 540 * dt;
+            thrownHammer.x += step * thrownHammer.dir;
+            thrownHammer.dist += step;
+            if (!thrownHammer.hitOut && Math.abs(thrownHammer.x - boss.x) < 38 && Math.abs(thrownHammer.y - (boss.y - 38)) < 48) {
+              thrownHammer.hitOut = true;
+              applyBossHit(24, true, 'HAMMER ');
+            }
+            if (thrownHammer.dist >= thrownHammer.maxDist || thrownHammer.x <= 18 || thrownHammer.x >= width - 18) {
+              thrownHammer.returning = true;
+            }
+          } else {
+            const dx = hero.x - thrownHammer.x;
+            const dy = (hero.y - 42) - thrownHammer.y;
+            const dist = Math.hypot(dx, dy) || 1;
+            thrownHammer.x += (dx / dist) * 600 * dt;
+            thrownHammer.y += (dy / dist) * 600 * dt;
+            if (!thrownHammer.hitBack && Math.abs(thrownHammer.x - boss.x) < 38 && Math.abs(thrownHammer.y - (boss.y - 38)) < 48) {
+              thrownHammer.hitBack = true;
+              applyBossHit(18, true, 'RECALL ');
+            }
+            if (dist < 28) thrownHammer = null;
+          }
+          if (thrownHammer) drawAkanHammer(thrownHammer.x, thrownHammer.y, thrownHammer.rot, 1.05);
+        }
+
+        // Kofi Golden Anvil Overdrive drop
+        if (anvilSlam) {
+          anvilSlam.life -= dt;
+          if (anvilSlam.y < anvilSlam.targetY) {
+            anvilSlam.y = Math.min(anvilSlam.targetY, anvilSlam.y + 780 * dt);
+            if (anvilSlam.y >= anvilSlam.targetY && !anvilSlam.hit) {
+              anvilSlam.hit = true;
+              shake = 13;
+              bossRings.push({ x: anvilSlam.x, y: groundY - 4, r: 16, maxR: 185, color: '#fde047', hit: true });
+            }
+          }
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, Math.min(1, anvilSlam.life));
+          drawAkanHammer(anvilSlam.x, anvilSlam.y, 0, 1.75);
+          ctx.restore();
+          if (anvilSlam.life <= 0) anvilSlam = null;
+        }
+
+        // Xochitl gatling dagger stream
         if (gatlingTimer > 0) {
           gatlingTimer -= dt;
           gatlingTick -= dt;
@@ -1499,6 +1696,7 @@
           }
         }
 
+        // Kofi bouncing golden lava shards
         for (let i = goldShards.length - 1; i >= 0; i--) {
           const g = goldShards[i];
           g.life -= dt; g.vy += 680 * dt; g.x += g.vx * dt; g.y += g.vy * dt;
@@ -1515,6 +1713,7 @@
           if (g.life <= 0) goldShards.splice(i, 1);
         }
 
+        // Wakan Storm Tide Signal ring
         if (stormTideRing) {
           stormTideRing.life -= dt;
           stormTideRing.r += (stormTideRing.maxR - stormTideRing.r) * Math.min(1, dt * 6);
@@ -1528,24 +1727,17 @@
           if (stormTideRing.life <= 0) stormTideRing = null;
         }
 
+        // Amina War-Elephant rear-lane stampede
         if (elephantStampede) {
           elephantStampede.x += elephantStampede.speed * dt;
-          const ex = elephantStampede.x, ey = elephantStampede.y;
-          ctx.save();
-          ctx.fillStyle = 'rgba(30, 27, 75, 0.88)';
-          ctx.strokeStyle = '#fde047';
-          ctx.lineWidth = 2.5;
-          ctx.beginPath(); ctx.roundRect(ex - 58, ey - 72, 92, 54, 18); ctx.fill(); ctx.stroke();
-          ctx.beginPath(); ctx.arc(ex + 38, ey - 52, 26, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-          ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 4;
-          ctx.beginPath(); ctx.moveTo(ex + 54, ey - 42); ctx.quadraticCurveTo(ex + 82, ey - 38, ex + 88, ey - 60); ctx.stroke();
-          ctx.restore();
-          if (!elephantStampede.hit && Math.abs(ex + 40 - boss.x) < 62) {
+          elephantStampede.stride += dt * 15;
+          drawSculptedElephant(elephantStampede.x, elephantStampede.y, elephantStampede.stride);
+          if (!elephantStampede.hit && Math.abs(elephantStampede.x + 48 - boss.x) < 68) {
             elephantStampede.hit = true;
-            boss.x = Math.min(width - 42, boss.x + 88);
+            boss.x = Math.min(width - 42, boss.x + 92);
             shake = 12;
           }
-          if (ex > width + 120) elephantStampede = null;
+          if (elephantStampede.x > width + 180) elephantStampede = null;
         }
       }
 
