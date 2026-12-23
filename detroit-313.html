@@ -69,8 +69,17 @@
     #radio-dot { width: 6px; height: 6px; border-radius: 999px; background: var(--gold); flex: 0 0 auto; }
     #radio-speaker { font-size: 8.5px; font-weight: 900; color: var(--gold); text-transform: uppercase; flex: 0 0 auto; }
     #radio-text { font-size: 9.5px; color: #e2e8f0; overflow: hidden; text-overflow: ellipsis; }
+    #pressure-hud {
+      position: absolute; top: 32px; left: 50%; transform: translateX(-50%); z-index: 9;
+      width: min(74%, 290px); background: rgba(6, 14, 30, 0.84);
+      border: 1px solid rgba(250, 204, 21, 0.65); border-radius: 8px; padding: 2px 7px;
+      pointer-events: none;
+    }
+    #pressure-label { font-size: 8px; font-weight: 900; color: #fde047; text-align: center; letter-spacing: 0.5px; }
+    #pressure-track { height: 4px; margin-top: 2px; border-radius: 999px; background: rgba(255,255,255,0.14); overflow: hidden; }
+    #pressure-fill { width: 0%; height: 100%; background: linear-gradient(90deg, #f97316, #fde047, #38bdf8); transition: width 0.08s linear; }
     #boss-hud {
-      position: absolute; top: 34px; left: 50%; transform: translateX(-50%); z-index: 9;
+      position: absolute; top: 58px; left: 50%; transform: translateX(-50%); z-index: 9;
       width: min(86%, 390px); display: none; background: rgba(16, 26, 18, 0.86);
       border: 1px solid rgba(132, 204, 22, 0.72); border-radius: 8px; padding: 3px 8px;
       pointer-events: none;
@@ -80,22 +89,15 @@
     #boss-fill { width: 100%; height: 100%; background: linear-gradient(90deg, #65a30d, #f59e0b); }
     #controls-wrap {
       position: fixed;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      z-index: 30;
+      left: 0; right: 0; bottom: 0; z-index: 30;
       background: linear-gradient(180deg, rgba(6, 12, 26, 0.96), rgba(3, 6, 16, 1));
       border-top: 1.5px solid var(--border);
       padding: 6px 6px calc(10px + env(safe-area-inset-bottom, 12px));
       box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.55);
     }
-    #extra-drawer {
-      display: none; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-bottom: 6px;
-    }
+    #extra-drawer { display: none; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-bottom: 6px; }
     #extra-drawer.open { display: grid; }
-    #controls {
-      display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px;
-    }
+    #controls { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
     .btn {
       appearance: none; border: 1px solid rgba(56, 189, 248, 0.55); border-radius: 8px;
       min-height: 40px; padding: 3px 2px;
@@ -149,6 +151,10 @@
         <span id="radio-speaker">WAKAN</span>
         <span id="radio-text">313 grid live, cousin.</span>
       </div>
+      <div id="pressure-hud">
+        <div id="pressure-label">300 MPH PRESSURE LOCK: 0%</div>
+        <div id="pressure-track"><div id="pressure-fill"></div></div>
+      </div>
       <div id="boss-hud">
         <div id="boss-label">OUROBOROS SIEGE TANK &bull; END-OF-ROAD BOSS</div>
         <div id="boss-track"><div id="boss-fill"></div></div>
@@ -186,8 +192,8 @@
           { speaker: 'MARCUS', text: 'Locked in on Woodward.' }
         ],
         [
-          { speaker: 'WAKAN', text: 'Sonar clear. Watch the flankers.' },
-          { speaker: 'MARCUS', text: 'Copy. Holding the line.' }
+          { speaker: 'WAKAN', text: 'Hold 300 MPH to lift into Hover Mode.' },
+          { speaker: 'MARCUS', text: 'Copy. Keeping the pressure on.' }
         ],
         [
           { speaker: 'WAKAN', text: 'Dock beacon ahead if you need the trench.' },
@@ -291,7 +297,8 @@
       const state = {
         rigIdx: 0, lap: 1, maxLaps: 15, miles: 0, speed: 155, hull: 100, aura: 35,
         domeActive: false, domeCharge: 0, domePulseTimer: 0,
-        turboTimer: 0, zokitoTimer: 0, zokitoBeamTimer: 0,
+        turboTimer: 0, pressure300: 0, pressure300Locks: 0, hoverAutoTimer: 0, hoverShotCd: 0,
+        zokitoTimer: 0, zokitoBeamTimer: 0,
         decoyTimer: 0, shiftRingTimer: 0,
         scoutY: -60, scoutActive: false, scoutReported: false, scoutTrail: [],
         boltArcs: [], missiles: [],
@@ -315,7 +322,7 @@
         return sprites.helixCar;
       }
 
-      function curveBlend() { return Math.min(1, Math.max(0, (state.miles - 0.5) / 0.8)); }
+      function curveBlend() { return isHoverMode() ? 0.25 : Math.min(1, Math.max(0, (state.miles - 0.5) / 0.8)); }
       function roadCurveOffset(y) { return Math.sin((y / H) * Math.PI * 1.35 + state.roadScroll * 0.0016) * (W * 0.042) * curveBlend(); }
       function laneCenterX(lane, y) {
         const roadW = Math.min(W * 0.78, 420);
@@ -355,12 +362,24 @@
         }
       }
 
+      function enterHoverSubGame(reason = 'Mag-lev hover grid active.') {
+        state.rigIdx = RIGS.indexOf('HOVERCRAFT');
+        state.hoverAutoTimer = 9.0;
+        state.shiftRingTimer = 0.85;
+        state.domeActive = true;
+        document.getElementById('hud-rig').textContent = currentRig();
+        playTurboRev();
+        showRadio('MARCUS', reason, 2.6, true);
+      }
+
       function shiftRig() {
         state.rigIdx = (state.rigIdx + 1) % RIGS.length;
         state.shiftRingTimer = 0.65;
+        if (isHoverMode()) state.hoverAutoTimer = Math.max(state.hoverAutoTimer, 9.0);
+        else state.hoverAutoTimer = 0;
         document.getElementById('hud-rig').textContent = currentRig();
         playMotoRoar();
-        showRadio('MARCUS', isHoverMode() ? 'Mag-lev hover grid active.' : `${currentRig()} chassis`, 1.6);
+        showRadio('MARCUS', isHoverMode() ? 'Sky-lane hover sub-game active.' : `${currentRig()} chassis`, 1.6);
       }
 
       function deployScoutAndHolograms() {
@@ -391,20 +410,15 @@
         }
         state.boltArcs.push({ pts, dmg, life: 0.18, color: state.domeCharge >= 50 ? '#fde047' : '#38bdf8' });
 
-        const spread = state.rigIdx >= 2 ? [-120, 0, 120] : [-65, 65];
+        const spread = (isHoverMode() || state.rigIdx >= 2) ? [-135, 0, 135] : [-65, 65];
         spread.forEach(vx => state.missiles.push({
-          x: player.x, y: player.y - 30, vx, vy: -420, dmg: Math.round(dmg * 0.65), seekRear: false, age: 0
+          x: player.x, y: player.y - 30, vx, vy: -430, dmg: Math.round(dmg * 0.7), seekRear: false, age: 0
         }));
 
         [-1, 1].forEach(side => {
           state.missiles.push({
-            x: player.x + side * 26,
-            y: player.y + 28,
-            vx: side * 240,
-            vy: 230,
-            dmg: Math.round(dmg * 0.9),
-            seekRear: true,
-            age: 0
+            x: player.x + side * 26, y: player.y + 28,
+            vx: side * 240, vy: 230, dmg: Math.round(dmg * 0.9), seekRear: true, age: 0
           });
         });
 
@@ -432,9 +446,7 @@
               state.chasers.splice(i, 1);
               cleared += 1;
             } else {
-              c.vx = nx * 440;
-              c.vy = 290;
-              c.stun = 0.75;
+              c.vx = nx * 440; c.vy = 290; c.stun = 0.75;
               sparks(c.x, c.y, '#38bdf8', 10);
             }
           }
@@ -452,7 +464,7 @@
       }
 
       function activateTurbo() {
-        state.turboTimer = 4.2;
+        state.turboTimer = 4.4;
         state.shake = Math.max(state.shake, 8);
         playTurboRev();
         const roadW = Math.min(W * 0.78, 420);
@@ -484,9 +496,7 @@
           x1: player.x, y1: player.y - 28, x2: tx, y2: ty, globeRadius: 26
         };
 
-        state.chasers = [];
-        state.oncomingTrucks = [];
-        state.shots = [];
+        state.chasers = []; state.oncomingTrucks = []; state.shots = [];
         state.apaches.forEach(a => { a.hp -= 140; });
         if (state.siegeTank) state.siegeTank.hp -= 170;
         state.scoreBank += 350;
@@ -495,7 +505,10 @@
 
       function portalToWakan() {
         syncWallet(state.scoreBank + 350, 25); state.scoreBank = 0;
-        localStorage.setItem(HANDOFF_KEY, JSON.stringify({ from: 'detroit-313', next: 'wakan-trench', lap: state.lap }));
+        localStorage.setItem(HANDOFF_KEY, JSON.stringify({
+          from: 'detroit-313', next: 'wakan-trench', lap: state.lap,
+          pressure300Locks: state.pressure300Locks, hoverUnlocked: true
+        }));
         window.location.href = 'wakan-trench.html?mode=campaign&autolaunch=1&from=detroit-313';
       }
 
@@ -504,9 +517,7 @@
         for (let i = 0; i < count; i++) {
           state.apaches.push({
             x: count === 1 ? W * 0.5 : (i === 0 ? W * 0.25 : W * 0.75),
-            y: 108 + i * 44,
-            vx: 0,
-            phase: i === 0 ? 0 : Math.PI,
+            y: 108 + i * 44, vx: 0, phase: i === 0 ? 0 : Math.PI,
             hp: 160, maxHp: 160, shotCd: 1.35 + i * 0.45, telegraph: 0, rotor: 0
           });
         }
@@ -599,11 +610,44 @@
         state.hitCooldown = Math.max(0, state.hitCooldown - dt);
         state.shake = Math.max(0, state.shake - dt * 24);
 
+        const hover = isHoverMode();
         const turboActive = state.turboTimer > 0;
-        const targetSpd = turboActive ? 355 : (input.gas ? 225 : (input.brake ? 95 : 175));
+        const targetSpd = turboActive ? 318 : (hover ? 265 : (input.gas ? 225 : (input.brake ? 95 : 175)));
         state.speed += (targetSpd - state.speed) * Math.min(1, dt * (turboActive ? 7.5 : 5));
         state.roadScroll += state.speed * dt * (turboActive ? 1.55 : 1.25);
         state.miles += (state.speed / 3600) * dt * 18;
+
+        // 300 MPH Pressure Lock challenge (ground phase -> Hover Sub-Game)
+        if (!hover && state.speed >= 295 && state.speed <= 365) {
+          state.pressure300 = Math.min(100, state.pressure300 + dt * 24);
+          if (state.pressure300 >= 100) {
+            state.pressure300 = 0;
+            state.pressure300Locks += 1;
+            state.scoreBank += 300;
+            state.domeCharge = Math.min(100, state.domeCharge + 40);
+            syncWallet(state.scoreBank, 10); state.scoreBank = 0;
+            enterHoverSubGame('300 MPH LOCKED! HOVER SUB-GAME ENGAGED.');
+          }
+        } else if (!hover) {
+          state.pressure300 = Math.max(0, state.pressure300 - dt * 12);
+        }
+
+        if (hover) {
+          state.hoverShotCd -= dt;
+          if (state.hoverShotCd <= 0) {
+            state.hoverShotCd = 0.42;
+            state.missiles.push({ x: player.x - 16, y: player.y - 28, vx: -40, vy: -460, dmg: 16, seekRear: false, age: 0 });
+            state.missiles.push({ x: player.x + 16, y: player.y - 28, vx: 40, vy: -460, dmg: 16, seekRear: false, age: 0 });
+          }
+          if (state.hoverAutoTimer > 0) {
+            state.hoverAutoTimer -= dt;
+            if (state.hoverAutoTimer <= 0) {
+              state.rigIdx = 0;
+              document.getElementById('hud-rig').textContent = currentRig();
+              showRadio('MARCUS', 'Touchdown on Woodward. Back to HELIX.', 2.0);
+            }
+          }
+        }
 
         const roadW = Math.min(W * 0.78, 420);
         const leftEdge = (W - roadW) * 0.5;
@@ -612,8 +656,7 @@
           const sideLeft = Math.random() < 0.5;
           state.slipstream.push({
             x: sideLeft ? Math.random() * Math.max(12, leftEdge - 10) : Math.min(W - 6, rightEdge + 10 + Math.random() * Math.max(12, W - rightEdge - 14)),
-            y: -40,
-            len: 46 + Math.random() * 30
+            y: -40, len: 46 + Math.random() * 30
           });
         }
 
@@ -642,11 +685,11 @@
 
         laneDebounce -= dt;
         if (laneDebounce <= 0) {
-          if (input.left) { player.lane = Math.max(0, player.lane - 1); laneDebounce = 0.15; }
-          else if (input.right) { player.lane = Math.min(LANES - 1, player.lane + 1); laneDebounce = 0.15; }
+          if (input.left) { player.lane = Math.max(0, player.lane - 1); laneDebounce = hover ? 0.11 : 0.15; }
+          else if (input.right) { player.lane = Math.min(LANES - 1, player.lane + 1); laneDebounce = hover ? 0.11 : 0.15; }
         }
-        player.y = input.gas ? Math.max(H * 0.56, player.y - 140 * dt) : player.y + (H - 125 - player.y) * Math.min(1, dt * 4);
-        player.x += (laneCenterX(player.lane, player.y) - player.x) * Math.min(1, dt * 14);
+        player.y = (input.gas || hover) ? Math.max(H * (hover ? 0.52 : 0.56), player.y - 140 * dt) : player.y + (H - 125 - player.y) * Math.min(1, dt * 4);
+        player.x += (laneCenterX(player.lane, player.y) - player.x) * Math.min(1, dt * (hover ? 18 : 14));
 
         if (surgeBeam) {
           surgeBeam.timer -= dt;
@@ -663,11 +706,7 @@
           if (!state.scoutReported && state.scoutY < H * 0.22) {
             state.scoutReported = true;
             const aheadTruck = state.oncomingTrucks.find(t => t.y < player.y);
-            const report = aheadTruck
-              ? `Scout: heavy truck in lane ${aheadTruck.lane + 1}.`
-              : state.apaches.length
-                ? 'Scout: choppers sweeping overhead.'
-                : 'Scout: lanes scanned, flankers marked.';
+            const report = aheadTruck ? `Scout: heavy truck in lane ${aheadTruck.lane + 1}.` : state.apaches.length ? 'Scout: choppers sweeping overhead.' : 'Scout: lanes scanned, flankers marked.';
             showRadio('SCOUT', report, 2.5, false);
           }
           if (state.scoutY < -80) state.scoutActive = false;
@@ -696,9 +735,7 @@
             c.vx *= 0.9; c.vy *= 0.9;
           } else {
             const desiredY = i === 0 ? player.y + 18 : player.y + 115;
-            const targetLane = i === 0
-              ? (c.lane < player.lane ? Math.max(0, player.lane - 1) : Math.min(LANES - 1, player.lane + 1))
-              : player.lane;
+            const targetLane = i === 0 ? (c.lane < player.lane ? Math.max(0, player.lane - 1) : Math.min(LANES - 1, player.lane + 1)) : player.lane;
             c.x += (laneCenterX(targetLane, c.y) - c.x) * Math.min(1, dt * 4);
             c.y += (desiredY - c.y) * Math.min(1, dt * 2.1);
             c.shotCd -= dt;
@@ -709,13 +746,14 @@
           const hitRadius = state.domeActive ? 78 : 58;
           if (dist < hitRadius && dist > 0.01) {
             const nx = dx / dist, ny = dy / dist;
-            if (state.domeActive || turboActive) {
+            if (state.domeActive || turboActive || hover) {
               c.vx = nx * 400; c.vy = Math.max(200, ny * 260); c.stun = 0.65;
               c.hp = (c.hp ?? 60) - 35;
               state.domeCharge = Math.min(100, state.domeCharge + 18);
               playBump(220); sparks((player.x + c.x) * 0.5, (player.y + c.y) * 0.5, '#38bdf8', 10);
               if (c.hp <= 0) { sparks(c.x, c.y, '#fde047', 14); state.scoreBank += 120; state.chasers.splice(i, 1); continue; }
             } else {
+              state.pressure300 = Math.max(0, state.pressure300 - 30);
               const push = (hitRadius - dist) * 0.65;
               c.x += nx * push * (state.rigIdx >= 2 ? 1.8 : 1);
               player.x -= nx * push * (state.rigIdx >= 3 ? 0.25 : 0.6);
@@ -735,10 +773,13 @@
             t.shotCd = 1.45; state.shots.push({ x: t.x, y: t.y + 34, vy: 320, color: '#f97316' });
           }
           const dist = Math.hypot(t.x - player.x, t.y - player.y);
-          if (dist < (state.domeActive || turboActive ? 84 : 66)) {
-            t.y -= state.domeActive || turboActive ? 95 : 36;
-            if (state.domeActive || turboActive) { state.domeCharge = Math.min(100, state.domeCharge + 25); t.hp -= turboActive ? 45 : 25; }
-            else if (state.hitCooldown <= 0) { state.hitCooldown = 0.65; state.hull = Math.max(10, state.hull - (state.rigIdx >= 3 ? 2 : 9)); }
+          if (dist < (state.domeActive || turboActive || hover ? 84 : 66)) {
+            t.y -= state.domeActive || turboActive || hover ? 95 : 36;
+            if (state.domeActive || turboActive || hover) { state.domeCharge = Math.min(100, state.domeCharge + 25); t.hp -= turboActive ? 45 : 25; }
+            else {
+              state.pressure300 = Math.max(0, state.pressure300 - 35);
+              if (state.hitCooldown <= 0) { state.hitCooldown = 0.65; state.hull = Math.max(10, state.hull - (state.rigIdx >= 3 ? 2 : 9)); }
+            }
             playBump(95); sparks(t.x, t.y, '#f97316', 8);
           }
           if (t.y > H + 90) state.oncomingTrucks.splice(i, 1);
@@ -757,20 +798,14 @@
         });
 
         for (let i = state.missiles.length - 1; i >= 0; i--) {
-          const m = state.missiles[i];
-          m.age += dt;
+          const m = state.missiles[i]; m.age += dt;
           let target = null;
-          if (m.seekRear && m.age > 0.14 && state.chasers.length) {
-            target = state.chasers[0];
-          } else {
-            target = state.siegeTank || state.apaches[0] || state.oncomingTrucks[0] || state.chasers[0];
-          }
+          if (m.seekRear && m.age > 0.14 && state.chasers.length) target = state.chasers[0];
+          else target = state.siegeTank || state.apaches[0] || state.oncomingTrucks[0] || state.chasers[0];
           if (target) {
-            const dx = target.x - m.x, dy = target.y - m.y;
-            const len = Math.hypot(dx, dy) || 1;
-            const desiredVx = (dx / len) * 460, desiredVy = (dy / len) * 460;
-            m.vx += (desiredVx - m.vx) * Math.min(1, dt * 8.5);
-            m.vy += (desiredVy - m.vy) * Math.min(1, dt * 8.5);
+            const dx = target.x - m.x, dy = target.y - m.y, len = Math.hypot(dx, dy) || 1;
+            m.vx += ((dx / len) * 460 - m.vx) * Math.min(1, dt * 8.5);
+            m.vy += ((dy / len) * 460 - m.vy) * Math.min(1, dt * 8.5);
           }
           m.x += m.vx * dt; m.y += m.vy * dt;
 
@@ -802,9 +837,7 @@
         state.apaches.forEach((a, idx) => {
           a.rotor += dt * 28;
           const sweepSpan = Math.min(W * 0.34, 155);
-          const baseCenter = state.apaches.length === 2
-            ? (idx === 0 ? W * 0.30 : W * 0.70)
-            : W * 0.5;
+          const baseCenter = state.apaches.length === 2 ? (idx === 0 ? W * 0.30 : W * 0.70) : W * 0.5;
           const decoyBias = state.decoyTimer > 0 ? (idx === 0 ? -24 : 24) : 0;
           const targetX = baseCenter + decoyBias + Math.sin(tNow * 1.15 + (a.phase || 0)) * (state.apaches.length === 2 ? sweepSpan * 0.42 : sweepSpan);
           const baseY = state.apaches.length === 2 ? (idx === 0 ? 104 : 158) : 118;
@@ -816,8 +849,7 @@
         });
 
         if (state.siegeTank) {
-          const st = state.siegeTank;
-          st.x += st.vx * dt;
+          const st = state.siegeTank; st.x += st.vx * dt;
           if (st.x < W * 0.25 || st.x > W * 0.75) st.vx *= -1;
           st.shotCd -= dt; st.telegraph = st.shotCd <= 0.45 && st.shotCd > 0 ? 0.45 : 0;
           if (st.shotCd <= 0) {
@@ -837,9 +869,8 @@
           const s = state.shots[i]; s.y += s.vy * dt;
           if (Math.hypot(s.x - player.x, s.y - player.y) < (state.domeActive ? 54 : 36)) {
             if (state.domeActive) { state.domeCharge = Math.min(100, state.domeCharge + 28); sparks(s.x, s.y, '#fde047', 7); }
-            else if (currentRig() !== 'HOVERCRAFT' && state.hitCooldown <= 0) {
-              state.hitCooldown = 0.45;
-              state.hull = Math.max(10, state.hull - 7);
+            else if (!hover && state.hitCooldown <= 0) {
+              state.hitCooldown = 0.45; state.hull = Math.max(10, state.hull - 7);
               if (state.hull <= 24) triggerZokitoRescue(true);
             }
             state.shots.splice(i, 1); continue;
@@ -869,20 +900,38 @@
         document.getElementById('hud-mph').textContent = `${Math.round(state.speed)}`;
         document.getElementById('hud-hull').textContent = `${Math.round(state.hull)}%`;
         document.getElementById('hud-dome').textContent = `${Math.round(state.domeCharge)}%`;
+        const pFill = document.getElementById('pressure-fill');
+        const pLbl = document.getElementById('pressure-label');
+        if (hover) {
+          pFill.style.width = `${Math.max(0, (state.hoverAutoTimer / 9.0) * 100)}%`;
+          pLbl.textContent = `HOVER SUB-GAME • ${Math.max(0, state.hoverAutoTimer).toFixed(1)}s`;
+        } else {
+          pFill.style.width = `${Math.round(state.pressure300)}%`;
+          pLbl.textContent = `300 MPH PRESSURE LOCK: ${Math.round(state.pressure300)}% (LOCKS: ${state.pressure300Locks})`;
+        }
       }
 
       function render() {
         const hover = isHoverMode();
         ctx.save();
         if (state.shake > 0) ctx.translate((Math.random() - 0.5) * state.shake, (Math.random() - 0.5) * state.shake);
-        ctx.fillStyle = hover ? '#051329' : '#071b2e';
+        ctx.fillStyle = hover ? '#04122b' : '#071b2e';
         ctx.fillRect(0, 0, W, H);
 
         const roadW = Math.min(W * 0.78, 420);
         const leftShoulderW = (W - roadW) * 0.5;
         const rightStartX = (W + roadW) * 0.5;
 
-        ctx.strokeStyle = hover ? 'rgba(56, 189, 248, 0.24)' : 'rgba(245, 197, 66, 0.16)';
+        // Rooftop / sky-lane beacons during Hover Sub-Game
+        if (hover) {
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+          for (let y = (state.roadScroll * 0.35) % 140 - 140; y < H; y += 140) {
+            ctx.fillRect(0, y, Math.max(8, leftShoulderW - 8), 52);
+            ctx.fillRect(rightStartX + 8, y, Math.max(8, W - rightStartX - 8), 52);
+          }
+        }
+
+        ctx.strokeStyle = hover ? 'rgba(56, 189, 248, 0.32)' : 'rgba(245, 197, 66, 0.16)';
         ctx.lineWidth = 1;
         for (let y = (state.roadScroll * 0.65) % 48; y < H; y += 48) {
           ctx.beginPath();
@@ -898,20 +947,20 @@
         for (let y = 0; y <= H; y += 20) { const l = (W - roadW) * 0.5 + roadCurveOffset(y); y === 0 ? ctx.moveTo(l, y) : ctx.lineTo(l, y); }
         for (let y = H; y >= 0; y -= 20) { const r = (W + roadW) * 0.5 + roadCurveOffset(y); ctx.lineTo(r, y); }
         ctx.closePath();
-        ctx.fillStyle = hover ? '#061630' : '#0d1629';
+        ctx.fillStyle = hover ? 'rgba(6, 22, 48, 0.72)' : '#0d1629';
         ctx.fill();
         ctx.strokeStyle = hover ? '#38bdf8' : '#fde047';
-        ctx.lineWidth = hover ? 3 : 2.5;
+        ctx.lineWidth = hover ? 3.5 : 2.5;
         ctx.stroke();
 
         if (hover) {
-          ctx.strokeStyle = 'rgba(56, 189, 248, 0.34)';
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.38)';
           ctx.lineWidth = 2;
           for (let l = 0; l < LANES; l++) {
-            for (let y = (state.roadScroll * 1.3) % 76; y < H; y += 76) {
+            for (let y = (state.roadScroll * 1.45) % 68; y < H; y += 68) {
               const cx = laneCenterX(l, y);
               ctx.beginPath();
-              ctx.moveTo(cx - 12, y + 8); ctx.lineTo(cx, y - 6); ctx.lineTo(cx + 12, y + 8);
+              ctx.moveTo(cx - 14, y + 8); ctx.lineTo(cx, y - 8); ctx.lineTo(cx + 14, y + 8);
               ctx.stroke();
             }
           }
@@ -992,9 +1041,7 @@
         if (surgeBeam) {
           const p = Math.max(0, surgeBeam.timer / surgeBeam.duration);
           const pulse = 1 + Math.sin(performance.now() * 0.045) * 0.16;
-          ctx.save();
-          ctx.globalAlpha = Math.min(1, p * 1.25);
-          ctx.lineCap = 'round';
+          ctx.save(); ctx.globalAlpha = Math.min(1, p * 1.25); ctx.lineCap = 'round';
           ctx.strokeStyle = 'rgba(56, 189, 248, 0.36)'; ctx.lineWidth = 34 * pulse;
           ctx.beginPath(); ctx.moveTo(surgeBeam.x1, surgeBeam.y1); ctx.lineTo(surgeBeam.x2, surgeBeam.y2); ctx.stroke();
           ctx.strokeStyle = 'rgba(250, 204, 21, 0.88)'; ctx.lineWidth = 16 * pulse;
@@ -1006,30 +1053,27 @@
           ctx.restore();
         }
 
-        if (state.turboTimer > 0) {
+        if (state.turboTimer > 0 || hover) {
           const flicker = 0.8 + Math.random() * 0.45;
           [-14, 14].forEach(offsetX => {
             const grad = ctx.createLinearGradient(player.x + offsetX, player.y + 34, player.x + offsetX, player.y + 34 + 54 * flicker);
             grad.addColorStop(0, '#ffffff');
-            grad.addColorStop(0.35, '#38bdf8');
+            grad.addColorStop(0.35, hover ? '#22d3ee' : '#38bdf8');
             grad.addColorStop(1, 'rgba(245, 197, 66, 0)');
             ctx.fillStyle = grad;
             ctx.beginPath();
             ctx.moveTo(player.x + offsetX - 7, player.y + 34);
             ctx.lineTo(player.x + offsetX + 7, player.y + 34);
             ctx.lineTo(player.x + offsetX, player.y + 34 + 54 * flicker);
-            ctx.closePath();
-            ctx.fill();
+            ctx.closePath(); ctx.fill();
           });
         }
 
-        const lift = hover ? -8 : 0;
+        const lift = hover ? -16 : 0;
         if (hover) {
           ctx.save();
-          ctx.fillStyle = 'rgba(56, 189, 248, 0.24)';
-          ctx.beginPath();
-          ctx.ellipse(player.x, player.y + 26, 38, 12, 0, 0, Math.PI * 2);
-          ctx.fill();
+          ctx.fillStyle = 'rgba(34, 211, 238, 0.28)';
+          ctx.beginPath(); ctx.ellipse(player.x, player.y + 30, 44, 14, 0, 0, Math.PI * 2); ctx.fill();
           ctx.restore();
         }
         drawSpriteFit(activeSprite(), player.x, player.y + lift, 82, 96, currentRig() === 'BATTLE TANK' ? '#f5c542' : '#38bdf8');
@@ -1037,7 +1081,7 @@
         if (state.shiftRingTimer > 0) {
           const p = 1 - state.shiftRingTimer / 0.65;
           ctx.save(); ctx.globalAlpha = Math.max(0, 1 - p);
-          ctx.strokeStyle = hover ? '#38bdf8' : '#fde047'; ctx.lineWidth = 4;
+          ctx.strokeStyle = hover ? '#22d3ee' : '#fde047'; ctx.lineWidth = 4;
           ctx.beginPath(); ctx.arc(player.x, player.y + lift, 32 + p * 54, 0, Math.PI * 2); ctx.stroke();
           ctx.restore();
         }
