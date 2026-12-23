@@ -352,8 +352,9 @@
     rigsShutDown: 0, depthM: 200, maxReachedDepthM: 200, nanobotCharges: 2, nanobotSwarmTimer: 0,
     flares: 3, sonarEnergy: 100, sonarBeamTimer: 0, trinityUnifiedActive: false, barrageCooldown: 0,
     autoFire: true, assistActive: false, assistTimer: 0, assistCooldown: 0, rescueCooldown: 0,
-    extraction: null, lockedTarget: null, lockAlertCd: 0, shakeTimer: 0, shakeMag: 0,
-    bossSpawned: false, sonarPingTimer: 0, sonarPulseRadius: 0, empTimer: 0, evolveFlash: 0,
+    extraction: null, lockedTarget: null, lockAlertCd: 0, hasIncomingLock: false,
+    shakeTimer: 0, shakeMag: 0, bossSpawned: false, bossShieldBrokenNotified: false,
+    sonarPingTimer: 0, sonarPulseRadius: 0, empTimer: 0, evolveFlash: 0,
     bubbles: [], fishSchools: [], jellyfish: [], seaLife: [], thermalVents: [], mountainShelf: [],
     pickups: [], enemies: [], torpedoes: [], enemyTorpedoes: [], rigLasers: [], bossLance: null,
     decoys: [], particles: [], popups: [], cities: [], rigs: [], boss: null
@@ -715,8 +716,9 @@
       sonarEnergy: 100, sonarBeamTimer: 0, trinityUnifiedActive: false, barrageCooldown: 0,
       autoFire: true, assistActive: false, assistTimer: 0, assistCooldown: 0, rescueCooldown: 0,
       silentRunning: false, signature: 100, stealthScore: 0, aggressiveScore: 0, waterNetTimer: 0,
-      extraction: null, lockedTarget: null, lockAlertCd: 0, shakeTimer: 0, shakeMag: 0,
-      bossSpawned: false, sonarPingTimer: 0, sonarPulseRadius: 0, empTimer: 0, evolveFlash: 0,
+      extraction: null, lockedTarget: null, lockAlertCd: 0, hasIncomingLock: false,
+      shakeTimer: 0, shakeMag: 0, bossSpawned: false, bossShieldBrokenNotified: false,
+      sonarPingTimer: 0, sonarPulseRadius: 0, empTimer: 0, evolveFlash: 0,
       pickups: [], enemies: [], torpedoes: [], enemyTorpedoes: [], rigLasers: [], bossLance: null,
       decoys: [], particles: [], popups: [], boss: null
     });
@@ -767,16 +769,16 @@
     showBanner('RIGS DOWN — CITY GRID OPENING RIGHT!');
     showRadio('MARCUS PRIME', 'Detroit Grid detects tremors beneath the cities—hold them off!', 3.2);
     audio.sonarPing(state.depthM);
-    for (let i = 0; i < 4; i++) spawnDefenderDroid(W * (0.45 + i * 0.14), H * 0.34, null, true);
+    for (let i = 0; i < 5; i++) spawnDefenderDroid(W * (0.42 + i * 0.13), H * 0.34, null, true);
   }
 
   function spawnBigSubmarineBoss() {
     if (state.bossSpawned) return;
-    state.phase = 'BOSS'; state.bossSpawned = true; state.enemies = [];
+    state.phase = 'BOSS'; state.bossSpawned = true; state.bossShieldBrokenNotified = false; state.enemies = [];
     bossHud.style.display = 'flex';
     bossTitle.textContent = 'SYNDICATE APEX SUBMARINE — PHASE 1: AEGIS SHIELD';
     audio.sonarPing(state.depthM); triggerShake(6.5, 0.42);
-    state.boss = { sprite: sprites.dreadSub, x: W + 120, targetX: W - Math.min(115, W * 0.24), y: H * 0.34, vy: 74, w: 158, h: 86, hp: 1350, maxHp: 1350, shieldHp: 260, maxShieldHp: 260, fireCd: 1.15, lanceCd: 4.5, droneCd: 4.2, phaseNum: 1 };
+    state.boss = { sprite: sprites.dreadSub, x: W + 120, targetX: W - Math.min(115, W * 0.24), y: H * 0.34, vy: 82, w: 158, h: 86, hp: 1850, maxHp: 1850, shieldHp: 420, maxShieldHp: 420, fireCd: 1.05, lanceCd: 4.2, droneCd: 3.9, phaseNum: 1 };
     showBanner('SYNDICATE APEX SUBMARINE ON RADAR!');
   }
 
@@ -967,6 +969,7 @@
     if (state.barrageCooldown > 0) state.barrageCooldown = Math.max(0, state.barrageCooldown - dt);
     if (state.nanobotSwarmTimer > 0) state.nanobotSwarmTimer = Math.max(0, state.nanobotSwarmTimer - dt);
     if (state.lockAlertCd > 0) state.lockAlertCd = Math.max(0, state.lockAlertCd - dt);
+    if (state.assistActive) { state.assistTimer -= dt; if (state.assistTimer <= 0) state.assistActive = false; }
     if (state.assistCooldown > 0) state.assistCooldown = Math.max(0, state.assistCooldown - dt);
     if (state.rescueCooldown > 0) state.rescueCooldown = Math.max(0, state.rescueCooldown - dt);
     if (state.shakeTimer > 0) state.shakeTimer = Math.max(0, state.shakeTimer - dt);
@@ -998,8 +1001,8 @@
       sub.y += (sub.targetY - sub.y) * Math.min(1, dt * 8.5);
     }
 
-    if (state.phase === 'CITIES' && state.worldPanX < state.maxWorldPanX * 0.78 && !dpadState.left && !keys['arrowleft'] && !keys['a']) {
-      state.worldPanX = Math.min(state.maxWorldPanX * 0.78, state.worldPanX + 125 * dt);
+    if (state.phase === 'CITIES' && state.worldPanX < state.maxWorldPanX * 0.85 && !dpadState.left && !keys['arrowleft'] && !keys['a']) {
+      state.worldPanX = Math.min(state.maxWorldPanX * 0.85, state.worldPanX + 105 * dt);
     }
     syncWorldPositions();
 
@@ -1071,7 +1074,7 @@
         }
         if (state.boss && ((state.boss.x > sub.x && state.boss.y >= beamTop && state.boss.y <= beamBot) || state.trinityUnifiedActive)) {
           if (state.boss.shieldHp > 0) state.boss.shieldHp = Math.max(0, state.boss.shieldHp - 185 * trinityBoost * dt);
-          else state.boss.hp -= 145 * trinityBoost * dt;
+          else state.boss.hp -= 130 * trinityBoost * dt;
         }
       }
     }
@@ -1110,7 +1113,7 @@
           state.enemyTorpedoes.push({ x: W - 18, y: Math.max(96, c.y - 85 - Math.random() * 55), vx: (c.x - (W - 18)) * 0.55, vy: 145, dmg: 8, lockedPlayer: false });
         }
       }
-      if (!state.bossSpawned && state.worldPanX >= state.maxWorldPanX * 0.7 && state.enemies.length <= 1) spawnBigSubmarineBoss();
+      if (!state.bossSpawned && state.worldPanX >= state.maxWorldPanX * 0.82 && state.enemies.length === 0) spawnBigSubmarineBoss();
     }
 
     sub.fireCd -= dt;
@@ -1140,7 +1143,7 @@
 
     for (let i = state.torpedoes.length - 1; i >= 0; i--) {
       const t = state.torpedoes[i];
-      t.trail.push({ x: t.x, y: t.y }); if (t.trail.length > 6) t.trail.shift();
+      t.trail.push({ x: t.x, y: t.y }); if (t.trail.length > 7) t.trail.shift();
       if (t.homing) {
         const tgt = resolveLockedOrBestTarget(t.x, t.y);
         if (tgt) {
@@ -1173,8 +1176,16 @@
       if (hit) { state.torpedoes.splice(i, 1); continue; }
       if (state.boss && Math.abs(t.x - state.boss.x) < state.boss.w * 0.45 && Math.abs(t.y - state.boss.y) < state.boss.h * 0.45) {
         hit = true;
-        if (state.boss.shieldHp > 0) state.boss.shieldHp = Math.max(0, state.boss.shieldHp - t.dmg * (t.domeMult || 1));
-        else state.boss.hp -= t.dmg;
+        if (state.boss.shieldHp > 0) {
+          state.boss.shieldHp = Math.max(0, state.boss.shieldHp - t.dmg * (t.domeMult || 1));
+          if (state.boss.shieldHp === 0 && !state.bossShieldBrokenNotified) {
+            state.bossShieldBrokenNotified = true;
+            state.sonarEnergy = Math.min(100, state.sonarEnergy + 20);
+            addPopup(state.boss.x, state.boss.y - 46, 'SHIELD DOWN +20% LASER!', '#38bdf8');
+          }
+        } else {
+          state.boss.hp -= t.dmg * 0.85;
+        }
         const hpRatio = state.boss.hp / state.boss.maxHp;
         if (state.boss.phaseNum === 1 && hpRatio <= 0.65) { state.boss.phaseNum = 2; state.boss.sprite = sprites.gnawbiteSub; bossTitle.textContent = 'SYNDICATE APEX SUBMARINE — PHASE 2: DRONE SWARM'; spawnDefenderDroid(state.boss.x - 60, state.boss.y - 45, null, true); }
         else if (state.boss.phaseNum === 2 && hpRatio <= 0.30) { state.boss.phaseNum = 3; bossTitle.textContent = 'SYNDICATE APEX SUBMARINE — PHASE 3: GNAWBITE LANCE'; }
@@ -1257,6 +1268,7 @@
       if (et.x < -30 || et.x > W + 30 || et.y < -30 || et.y > H + 30) state.enemyTorpedoes.splice(i, 1);
     }
 
+    state.hasIncomingLock = hasIncomingLock;
     lockWarning.style.display = hasIncomingLock ? 'block' : 'none';
     if (hasIncomingLock && state.lockAlertCd <= 0) { state.lockAlertCd = 1.4; audio.lockAlert(); }
 
@@ -1305,6 +1317,54 @@
     ctx.font = 'bold 8px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#fde047'; ctx.fillText('LOCKED', 0, -radius - 5); ctx.restore();
   }
 
+  function drawAbyssalShafts(shelfY) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const shift = (performance.now() * 0.015) % 180;
+    for (let x = -120 + shift; x < W + 160; x += 180) {
+      const g = ctx.createLinearGradient(x, 0, x + 70, shelfY);
+      g.addColorStop(0, 'rgba(56, 189, 248, 0.11)');
+      g.addColorStop(0.65, 'rgba(34, 211, 238, 0.03)');
+      g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(x, 0); ctx.lineTo(x + 48, 0);
+      ctx.lineTo(x + 135, shelfY); ctx.lineTo(x + 55, shelfY);
+      ctx.closePath(); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawTorpedoTrails() {
+    ctx.save();
+    for (const t of state.torpedoes) {
+      if (!t.trail || t.trail.length < 2) continue;
+      ctx.strokeStyle = t.color || '#fde047';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      t.trail.forEach((pt, i) => (i === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y)));
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawSubPitchAndWake() {
+    const pitch = Math.max(-0.18, Math.min(0.18, (sub.targetY - sub.y) * 0.0045));
+    const wakeColor = state.silentRunning ? 'rgba(192, 132, 252, 0.55)' : 'rgba(56, 189, 248, 0.55)';
+    const flicker = 0.8 + Math.random() * 0.4;
+    ctx.save();
+    ctx.translate(sub.x, sub.y);
+    ctx.rotate(pitch);
+    ctx.fillStyle = wakeColor;
+    ctx.beginPath();
+    ctx.moveTo(-sub.w * 0.46, -5);
+    ctx.lineTo(-sub.w * 0.46 - 24 * flicker, 0);
+    ctx.lineTo(-sub.w * 0.46, 5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
   function drawBridgeScopeOverlay() {
     if (!state.bridgeView) return;
     ctx.save();
@@ -1328,6 +1388,16 @@
     if (state.shakeTimer > 0) ctx.translate((Math.random() * 2 - 1) * state.shakeMag, (Math.random() * 2 - 1) * state.shakeMag);
     const bg = ctx.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, z.topColor); bg.addColorStop(1, z.botColor);
     ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+    drawAbyssalShafts(shelfY);
+
+    if (state.sonarPulseRadius > 0) {
+      ctx.save();
+      ctx.strokeStyle = `rgba(56, 189, 248, ${Math.max(0, 1 - state.sonarPulseRadius / (W * 0.85)) * 0.45})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(sub.x, sub.y, state.sonarPulseRadius, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
+
     if (state.empTimer > 0) { ctx.fillStyle = 'rgba(251, 113, 133, 0.09)'; ctx.fillRect(0, 0, W, H); }
     if (state.silentRunning) { ctx.fillStyle = 'rgba(15, 23, 42, 0.34)'; ctx.fillRect(0, 0, W, H); }
 
@@ -1408,6 +1478,7 @@
       drawSprite(sprites.assistSub, zp.x, zp.y, 82, 38, '#c084fc');
     }
 
+    drawSubPitchAndWake();
     if (sub.invuln <= 0 || Math.floor(sub.invuln * 16) % 2 === 0) {
       drawSprite(sprites.playerSub, sub.x, sub.y, sub.w, sub.h, state.silentRunning ? '#c084fc' : '#38bdf8');
       if (sub.tier >= 2) {
@@ -1417,8 +1488,16 @@
     }
 
     if (state.evolveFlash > 0) { ctx.fillStyle = `rgba(253,224,71,${state.evolveFlash * 0.28})`; ctx.fillRect(0, 0, W, H); }
-    if (state.boss) { drawSprite(state.boss.sprite, state.boss.x, state.boss.y, state.boss.w, state.boss.h, '#fb7185'); if (state.lockedTarget && state.lockedTarget.type === 'boss') drawLockReticle(state.boss.x, state.boss.y, 76); }
+    if (state.boss) {
+      drawSprite(state.boss.sprite, state.boss.x, state.boss.y, state.boss.w, state.boss.h, '#fb7185');
+      if (state.boss.shieldHp > 0) {
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.72)'; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.ellipse(state.boss.x, state.boss.y, state.boss.w * 0.56, state.boss.h * 0.62, 0, 0, Math.PI * 2); ctx.stroke();
+      }
+      if (state.lockedTarget && state.lockedTarget.type === 'boss') drawLockReticle(state.boss.x, state.boss.y, 76);
+    }
     if (state.bossLance) { ctx.fillStyle = state.bossLance.telegraph > 0 ? 'rgba(251,113,133,0.16)' : 'rgba(251,113,133,0.72)'; ctx.fillRect(0, state.bossLance.y - 11, W, 22); }
+    drawTorpedoTrails();
     for (const t of state.torpedoes) { ctx.fillStyle = t.color; ctx.beginPath(); ctx.arc(t.x, t.y, 4.5, 0, Math.PI * 2); ctx.fill(); }
     for (const et of state.enemyTorpedoes) { ctx.fillStyle = '#fb7185'; ctx.beginPath(); ctx.arc(et.x, et.y, 5, 0, Math.PI * 2); ctx.fill(); }
     for (const p of state.particles) { ctx.globalAlpha = Math.max(0, p.life / p.maxLife); ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill(); }
@@ -1426,6 +1505,10 @@
     ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center';
     for (const pop of state.popups) { ctx.globalAlpha = Math.max(0, pop.life / pop.maxLife); ctx.fillStyle = pop.color; ctx.fillText(pop.text, pop.x, pop.y); }
     ctx.globalAlpha = 1;
+    if (state.hasIncomingLock) {
+      ctx.strokeStyle = 'rgba(244, 63, 94, 0.55)'; ctx.lineWidth = 6;
+      ctx.strokeRect(3, 3, W - 6, H - 6);
+    }
     drawBridgeScopeOverlay();
     ctx.restore();
   }
