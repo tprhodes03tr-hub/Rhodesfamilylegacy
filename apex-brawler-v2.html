@@ -868,7 +868,7 @@
         luettaBtn.disabled = luettaCooldown > 0;
         luettaBtn.textContent = luettaCooldown > 0 ? `LUETTA ${Math.ceil(luettaCooldown)}` : 'LUETTA';
         luettaBtn.classList.toggle('pulse', luettaCooldown <= 0 && (mode === 'clash' || hero.hp <= 40));
-        shieldPill.textContent = shieldCharge >= 100 ? 'CHG: 2X!' : `CHG: ${Math.round(shieldCharge)}%`;
+        shieldPill.textContent = shieldCharge >= 90 ? 'CHG: BURST!' : `CHG: ${Math.round(shieldCharge)}%`;
         orePill.textContent = `ORE: ${ore}`;
         scorePill.textContent = `PTS: ${score}`;
         if (comboStep > 0 && comboTimer > 0) { comboBadge.style.display = 'block'; comboBadge.textContent = `${comboStep} HIT`; }
@@ -952,10 +952,10 @@
         const guarded = !isUnblockable && (keys.shield || solarShieldTimer > 0);
         if (guarded) {
           if (shieldTapWindow > 0) {
-            addComicPop(hero.x, hero.y - 96, 'PARRY!', '#fde047'); addSurge(24); shieldCharge = Math.min(100, shieldCharge + 55); playDing(); hitstop = 0.03; syncHUD(); return true;
+            addComicPop(hero.x, hero.y - 96, 'PARRY!', '#fde047'); addSurge(24); shieldCharge = Math.min(100, shieldCharge + 55); stunTimer = Math.max(stunTimer, 0.35); playDing(); hitstop = 0.03; syncHUD(); return true;
           }
-          shieldCharge = Math.min(100, shieldCharge + 40); addSurge(12);
-          const chip = Math.max(2, Math.floor(loopDmg * 0.16));
+          shieldCharge = Math.min(100, shieldCharge + 45); addSurge(14);
+          const chip = Math.max(1, Math.floor(loopDmg * 0.08));
           hero.hp = Math.max(0, hero.hp - chip); addFloatText(hero.x, hero.y - 72, `ABSORB -${chip}`, '#38bdf8', 11);
           checkKO(); syncHUD(); return false;
         }
@@ -967,10 +967,23 @@
       }
 
       function consumeKineticBoost(baseMult) {
-        if (shieldCharge <= 0) return baseMult;
-        const boost = 1 + (shieldCharge / 100) * 1.5;
-        addComicPop(hero.x + 12, hero.y - 104, boost >= 2 ? 'KINETIC 2X!' : 'CHARGED!', '#fde047');
-        shieldCharge = 0; return baseMult * boost;
+        if (shieldCharge < 25) return baseMult;
+        const chargeRatio = Math.min(1, shieldCharge / 100);
+        const boost = 1 + chargeRatio * 1.75;
+        addComicPop(hero.x + 12, hero.y - 104, chargeRatio >= 0.9 ? 'ABSORB BURST!' : 'COUNTER!', '#fde047');
+        vfxQueue.push({
+          type: 'volt_arc',
+          x1: hero.x + 18 * hero.facing,
+          y1: hero.y - 44,
+          x2: boss.x,
+          y2: boss.y - 44,
+          color: '#38bdf8',
+          accent: '#fde047',
+          life: 0.3,
+          maxLife: 0.3
+        });
+        shieldCharge = 0;
+        return baseMult * boost;
       }
 
       function spawnBossShatter(b) {
@@ -1005,7 +1018,7 @@
         const hitBoss = Math.abs(boss.x - hero.x) < reach;
         vfxQueue.push({ type: h.volleyType, x1: hero.x + 20 * aimDir, y1: hero.y - 42, x2: hitBoss ? boss.x : hero.x + reach * aimDir, y2: boss.y - 42, color: chargeMult > 1 ? '#fde047' : h.color, accent: h.accent, life: isFinisher ? 0.34 : 0.22, maxLife: isFinisher ? 0.34 : 0.22 });
         beep(isFinisher ? 360 : 250, 0.09, 'sawtooth', 0.08);
-        if (hitBoss) { applyBossHit(Math.round((isFinisher ? 22 : 12) * chargeMult), chargeMult >= 2, isFinisher ? '3-HIT! ' : ''); if (isFinisher) { boss.x = Math.min(width - 42, boss.x + 36); addComicPop(boss.x, boss.y - 108, h.comicPop, h.accent); playDing(); } hitstop = isFinisher ? 0.03 : 0.015; shake = isFinisher ? 6 : 3; }
+        if (hitBoss) { applyBossHit(Math.round((isFinisher ? 22 : 12) * chargeMult), chargeMult >= 1.5, isFinisher ? '3-HIT! ' : ''); if (isFinisher) { boss.x = Math.min(width - 42, boss.x + 36); addComicPop(boss.x, boss.y - 108, h.comicPop, h.accent); playDing(); } hitstop = isFinisher ? 0.03 : 0.015; shake = isFinisher ? 6 : 3; }
         syncHUD();
       }
 
@@ -1020,7 +1033,7 @@
         const reach = Math.max(190, width * 0.34), hitBoss = Math.abs(boss.x - hero.x) < reach;
         vfxQueue.push({ type: h.id === 'marcus' ? 'volt_arc' : h.volleyType, x1: hero.x + 18 * aimDir, y1: hero.y - 46, x2: hitBoss ? boss.x : hero.x + reach * aimDir, y2: boss.y - 34, color: '#fde047', accent: h.color, life: 0.38, maxLife: 0.38 });
         flash = 0.24; shake = 8; playHeavyImpact(140);
-        if (hitBoss) { applyBossHit(Math.round((isAirDive ? 34 : 28) * chargeMult), true, cancelBonus > 1 ? 'CANCEL! ' : ''); boss.x = Math.min(width - 42, boss.x + 48); addComicPop(boss.x, boss.y - 110, 'POW!', '#fde047'); playDing(); hitstop = 0.035; comboStep = Math.min(3, comboStep + 1); comboTimer = 0.72; lastHitType = 'heavy'; }
+        if (hitBoss) { applyBossHit(Math.round((isAirDive ? 34 : 28) * chargeMult), true, chargeMult > cancelBonus ? 'COUNTER! ' : (cancelBonus > 1 ? 'CANCEL! ' : '')); boss.x = Math.min(width - 42, boss.x + 48); addComicPop(boss.x, boss.y - 110, 'POW!', '#fde047'); playDing(); hitstop = 0.035; comboStep = Math.min(3, comboStep + 1); comboTimer = 0.72; lastHitType = 'heavy'; }
         syncHUD();
       }
 
@@ -1039,7 +1052,7 @@
       function triggerSignature() {
         if (mode === 'clash') { pushClash(0.1); return; }
         if (mode !== 'fight' || sigCooldown > 0) return;
-        const h = HEROES[heroIndex], cancelBoost = comboTimer > 0 ? 1.2 : 1.0;
+        const h = HEROES[heroIndex], cancelBoost = consumeKineticBoost(comboTimer > 0 ? 1.2 : 1.0);
         sigCooldown = h.id === 'symbiote' ? 0.25 : 4.2; flash = 0.25; shake = 7;
 
         if (h.id === 'marcus') { elecZone = { x: boss.x, timer: 2.8 }; applyBossHit(Math.round(34 * cancelBoost), true, 'HELIX '); }
@@ -1113,11 +1126,19 @@
 
       function triggerLuetta() {
         if (luettaCooldown > 0 || !['fight', 'clash'].includes(mode)) return;
-        luettaCooldown = 5.0; dossier.classList.remove('open');
-        luettaGlow = 1.45; luettaAscentTimer = LUETTA_DURATION; luettaBanner.style.display = 'block';
-        hero.hp = Math.min(hero.maxHp, hero.hp + 45); addSurge(30); projectiles.length = 0;
+        luettaCooldown = 6.5;
+        dossier.classList.remove('open');
+        luettaGlow = 1.45;
+        luettaAscentTimer = LUETTA_DURATION;
+        luettaBanner.style.display = 'block';
+        hero.hp = Math.min(hero.maxHp, hero.hp + 45);
+        stunTimer = Math.max(stunTimer, 1.2);
+        boss.cooldown = Math.max(boss.cooldown, 1.2);
+        addSurge(30);
+        projectiles.length = 0;
         if (mode === 'clash' && clash) clash.progress = Math.min(1, clash.progress + 0.36);
-        beep(660, 0.25, 'triangle', 0.11); syncHUD();
+        beep(660, 0.25, 'triangle', 0.11);
+        syncHUD();
       }
 
       function checkKO() {
@@ -1281,7 +1302,14 @@
           ctx.drawImage(portrait, x - drawW * 0.5, y - drawH + bob, drawW, drawH);
         }
         ctx.filter = 'none';
-        if (isHero && keys.shield) { ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(x, y - 40 * scale, 44 * scale, 0, Math.PI * 2); ctx.stroke(); }
+        if (isHero && keys.shield) {
+          const charged = shieldCharge >= 50;
+          ctx.strokeStyle = charged ? '#fde047' : '#38bdf8';
+          ctx.lineWidth = charged ? 6 : 4;
+          ctx.shadowColor = charged ? '#fde047' : '#38bdf8';
+          ctx.shadowBlur = charged ? 18 : 10;
+          ctx.beginPath(); ctx.arc(x, y - 40 * scale, 44 * scale, 0, Math.PI * 2); ctx.stroke();
+        }
         ctx.restore();
       }
 
