@@ -561,6 +561,7 @@
       const solarLionImg = loadSpriteFallback(['solar-lion-roar.png']);
       const warElephantImg = loadSpriteFallback(['1798010560616.png', 'war-elephant.png', 'amina-elephant.png', 'elephant-charge.png']);
       const flybyShipImg = loadSpriteFallback(['1797824190375.png', 'xochitl-solar-striker-helix.png']);
+      const luettaImg = loadSpriteFallback(['mother-luetta.png', 'luetta.png', 'mother_luetta.png']);
 
       const VOID_SLICES = {
         marcus: { sx: 0.00, sw: 0.36 },
@@ -697,6 +698,8 @@
       let mode = 'arrival';
       let phaseTimer = 0, score = 0, ore = 0, surge = 0, hitstop = 0, flash = 0, shake = 0;
       let luettaUsed = false, luettaGlow = 0, luettaAscentTimer = 0, beamTimer = 0, notifySent = false, revFired = false;
+      let stageCleared = false;
+      let xochitlGlide = null;
       let primeOverlayTimer = 0, primeOverlayStart = 0;
       let shieldCharge = 0, shieldTapWindow = 0;
       let comboStep = 0, comboTimer = 0, lastHitType = '';
@@ -726,6 +729,14 @@
       };
       const vehicle = { x: -180, y: 0 };
       const projectiles = [], particles = [], shards = [], vfxQueue = [], arrivalDust = [];
+
+      function setNextBossLock(unlocked) {
+        if (!nextStageBtn) return;
+        nextStageBtn.disabled = !unlocked;
+        nextStageBtn.style.opacity = unlocked ? '1' : '0.4';
+        nextStageBtn.style.pointerEvents = unlocked ? 'auto' : 'none';
+        nextStageBtn.textContent = unlocked ? 'DEPLOY NEXT BOSS' : 'LOCKED — BEAT BOSS';
+      }
 
       function addFloatText(x, y, text, color = '#fde047', size = 12) {
         floatTexts.push({ x, y, text, color, size, life: 0.85, maxLife: 0.85 });
@@ -825,6 +836,9 @@
         const activeHero = HEROES[heroIndex];
         const b = getActiveBoss();
         phaseTimer = 0; hitstop = 0; flash = 0; shake = 0;
+        stageCleared = false;
+        xochitlGlide = null;
+        setNextBossLock(false);
         luettaUsed = false; luettaGlow = 0; luettaAscentTimer = 0; luettaBanner.style.display = 'none';
         beamTimer = 0; primeOverlayTimer = 0; notifySent = false; revFired = false;
         shieldCharge = 0; shieldTapWindow = 0; comboStep = 0; comboTimer = 0; lastHitType = '';
@@ -899,7 +913,6 @@
         boss.hp = Math.max(0, boss.hp - dmg);
         score += dmg * 12;
 
-        // 3-Phase Enrage Transitions
         const newRatio = boss.hp / Math.max(1, boss.maxHp);
         if (boss.phase === 1 && newRatio <= 0.65 && boss.hp > 0) {
           boss.phase = 2;
@@ -1091,7 +1104,7 @@
         } else if (h.id === 'symbiote') {
           lionRush = { x: hero.x + 22, timer: 0.95, hit: false, beamMode: false };
           bossRings.push({ x: hero.x + 24, y: hero.y - 42, r: 16, maxR: 150, color: '#fde047', hit: true });
-          addComicPop(hero.x + 40, hero.y - 98, 'ROAR!', '#fde047');
+          addComicPop(hero.x + 40, boss.y - 98, 'ROAR!', '#fde047');
           banner.textContent = 'SYMBIOTE PRIME: SOLAR LION ROAR!';
           playDing();
         } else if (h.id === 'nnamdi') {
@@ -1133,10 +1146,17 @@
           addComicPop(boss.x, boss.y - 108, 'SURGE!', '#22d3ee');
           banner.textContent = 'WAKAN: STORM TIDE SIGNAL!';
         } else {
-          gatlingTimer = 0.48;
-          gatlingTick = 0;
-          addComicPop(hero.x + 38, hero.y - 96, 'BRRRT!', '#fb923c');
-          banner.textContent = 'XOCHITL: GATLING DAGGER BARRAGE!';
+          xochitlGlide = {
+            x: width - 48,
+            y: Math.max(76, groundY - 128),
+            vx: -Math.max(240, width * 0.42),
+            fireCd: 0.06,
+            timer: 1.55
+          };
+          hero.vy = -260;
+          hero.onGround = false;
+          addComicPop(width - 96, groundY - 140, 'GLIDE!', '#fb923c');
+          banner.textContent = 'XOCHITL: WING-GLIDE FEATHER DAGGER BARRAGE!';
         }
         playDing(); syncHUD();
       }
@@ -1210,7 +1230,7 @@
         const h = HEROES[heroIndex];
         const b = getActiveBoss();
         surge = 0;
-        triggerFlyby();
+        if (h.vehicle === 'ship' || h.id === 'amina') triggerFlyby();
 
         if (h.isPrime && b.isVoidAnchor) {
           mode = 'clash';
@@ -1269,7 +1289,6 @@
       function triggerLuetta() {
         if (luettaUsed || !['fight', 'clash', 'defeat'].includes(mode)) return;
         luettaUsed = true; dossier.classList.remove('open'); luettaGlow = 1.45; luettaAscentTimer = 2.6; luettaBanner.style.display = 'block';
-        triggerFlyby();
         hero.hp = Math.min(hero.maxHp, hero.hp + 45); addSurge(35); projectiles.length = 0; flash = 0.5; shake = 7;
         const b = getActiveBoss();
         if (b?.isVoidAnchor) { boss.voidWeakenedTimer = 4.5; boss.cloneDrift = 1.0; }
@@ -1284,7 +1303,8 @@
       function checkKO() {
         const b = getActiveBoss(), nextBoss = BOSSES[(bossIndex + 1) % BOSSES.length];
         if (boss.hp <= 0 && mode === 'fight') {
-          mode = 'ko'; ore += 120; score += 1500; flash = 0.65; shake = 10; syncWallet(1500, 120); spawnBossShatter(b);
+          mode = 'ko'; stageCleared = true; setNextBossLock(true);
+          ore += 120; score += 1500; flash = 0.65; shake = 10; syncWallet(1500, 120); spawnBossShatter(b);
           banner.textContent = `K.O. — ${b.name} SHATTERED`;
           dossierTitle.textContent = mirrorMode ? 'MIRROR DOSSIER • REPORT' : (b.isVoidAnchor ? 'COMIC DOSSIER • OGWU-NWANNE' : 'COMIC DOSSIER • REPORT');
           dossierStamp.textContent = b.isVoidAnchor ? 'RECLAIMED' : 'NEUTRALIZED';
@@ -1297,7 +1317,8 @@
         } else if (hero.hp <= 0 && mode === 'fight') {
           if (!luettaUsed) triggerLuetta();
           else {
-            mode = 'defeat'; banner.textContent = 'BREACH OVERWHELMED';
+            mode = 'defeat'; stageCleared = false; setNextBossLock(false);
+            banner.textContent = 'BREACH OVERWHELMED';
             dossierTitle.textContent = voidTakeoverUnlocked ? 'SOVEREIGN REMNANT • VOID TAKEOVER' : 'COMIC DOSSIER • ALERT';
             dossierStamp.textContent = voidTakeoverUnlocked ? 'SOVEREIGN' : 'DOWNED';
             dossierStats.innerHTML = `Rival: <strong>${b.name}</strong><br>Boss HP Left: <strong>${Math.round(boss.hp)}/${boss.maxHp}</strong><br>Score: <strong>${score}</strong>`;
@@ -1348,7 +1369,12 @@
       });
       sfxToggle.addEventListener('click', () => { sfxEnabled = !sfxEnabled; sfxToggle.textContent = `SFX: ${sfxEnabled ? 'ON' : 'OFF'}`; });
       retryStageBtn.addEventListener('click', () => startStage(false));
-      nextStageBtn.addEventListener('click', () => { bossIndex = (bossIndex + 1) % BOSSES.length; heroIndex = (heroIndex + 1) % HEROES.length; startStage(false); });
+      nextStageBtn.addEventListener('click', () => {
+        if (!stageCleared) return;
+        bossIndex = (bossIndex + 1) % BOSSES.length;
+        heroIndex = (heroIndex + 1) % HEROES.length;
+        startStage(false);
+      });
 
       window.addEventListener('keydown', (e) => {
         if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = true;
@@ -1381,7 +1407,6 @@
         ctx.fillStyle = 'rgba(248, 250, 252, 0.28)';
         for (let x = 20; x < width; x += 68) ctx.fillRect(x, groundY + 26, 36, 4);
 
-        // Additive rim glow pools under fighters
         ctx.save();
         ctx.globalCompositeOperation = 'lighter';
         const gH = ctx.createRadialGradient(hero.x, groundY, 4, hero.x, groundY, 72);
@@ -1427,10 +1452,46 @@
 
       function drawLuettaAscent() {
         if (luettaAscentTimer <= 0) return;
-        const alpha = Math.min(1, luettaAscentTimer * 1.4); ctx.save(); ctx.globalAlpha = alpha * 0.72;
-        const grad = ctx.createLinearGradient(hero.x - 42, 0, hero.x + 42, 0);
-        grad.addColorStop(0, 'rgba(245, 197, 66, 0)'); grad.addColorStop(0.5, 'rgba(253, 224, 71, 0.75)'); grad.addColorStop(1, 'rgba(245, 197, 66, 0)');
-        ctx.fillStyle = grad; ctx.fillRect(hero.x - 46, 0, 92, groundY + 12); ctx.restore();
+        const t = Math.min(1, luettaAscentTimer / 2.6);
+        const alpha = Math.min(1, luettaAscentTimer * 1.4);
+        const riseY = groundY - 90 - (1 - t) * 78;
+        const cx = Math.max(54, Math.min(width - 54, hero.x));
+
+        ctx.save();
+        ctx.globalAlpha = alpha * 0.85;
+
+        const grad = ctx.createLinearGradient(cx - 46, 0, cx + 46, 0);
+        grad.addColorStop(0, 'rgba(245, 197, 66, 0)');
+        grad.addColorStop(0.5, 'rgba(253, 224, 71, 0.52)');
+        grad.addColorStop(1, 'rgba(245, 197, 66, 0)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(cx - 48, riseY - 40, 96, groundY - (riseY - 40) + 14);
+
+        ctx.lineWidth = 3;
+        for (let strand = 0; strand < 2; strand++) {
+          ctx.strokeStyle = strand === 0 ? '#fde047' : '#38bdf8';
+          ctx.beginPath();
+          for (let y = groundY; y >= riseY - 20; y -= 8) {
+            const wave = Math.sin((y * 0.06) + performance.now() * 0.008 + strand * Math.PI) * 26;
+            if (y === groundY) ctx.moveTo(cx + wave, y);
+            else ctx.lineTo(cx + wave, y);
+          }
+          ctx.stroke();
+        }
+
+        ctx.globalAlpha = Math.min(1, alpha * 1.1);
+        ctx.strokeStyle = '#fef08a';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(cx, riseY, 44, 0, Math.PI * 2);
+        ctx.stroke();
+
+        if (luettaImg && luettaImg._ready) {
+          const lh = 94;
+          const lw = Math.min(92, lh * (luettaImg.naturalWidth / Math.max(1, luettaImg.naturalHeight)));
+          ctx.drawImage(luettaImg, cx - lw * 0.5, riseY - lh * 0.52, lw, lh);
+        }
+        ctx.restore();
       }
 
       function drawSurgeBackdrops() {
@@ -1600,7 +1661,7 @@
         } else if (h.id === 'xochitl') {
           ctx.save();
           ctx.translate(x - 6, y - 46);
-          const flare = isGuard ? 0.9 : (gatlingTimer > 0 ? 0.45 : Math.sin(performance.now() * 0.008) * 0.14);
+          const flare = isGuard ? 0.9 : (gatlingTimer > 0 || xochitlGlide ? 0.45 : Math.sin(performance.now() * 0.008) * 0.14);
           [-1, 1].forEach(side => {
             ctx.save(); ctx.scale(side, 1); ctx.rotate(-0.35 + flare);
             for (let i = 0; i < 5; i++) {
@@ -1624,6 +1685,36 @@
         if (aminaHoverTimer > 0) {
           aminaHoverTimer = Math.max(0, aminaHoverTimer - dt);
           hero.vy = Math.min(hero.vy, 18);
+        }
+
+        if (xochitlGlide) {
+          xochitlGlide.timer -= dt;
+          xochitlGlide.x += xochitlGlide.vx * dt;
+          xochitlGlide.fireCd -= dt;
+          hero.x = Math.max(36, Math.min(width - 36, xochitlGlide.x));
+          hero.y = xochitlGlide.y;
+          hero.facing = -1;
+          hero.onGround = false;
+
+          if (xochitlGlide.fireCd <= 0) {
+            xochitlGlide.fireCd = 0.14;
+            const dx = boss.x - xochitlGlide.x;
+            const dy = (boss.y - 38) - xochitlGlide.y;
+            const dist = Math.hypot(dx, dy) || 1;
+            projectiles.push({
+              from: 'hero',
+              x: xochitlGlide.x,
+              y: xochitlGlide.y + 8,
+              vx: (dx / dist) * 560,
+              vy: (dy / dist) * 560,
+              r: 6,
+              dmg: 9,
+              color: '#fde047'
+            });
+          }
+          if (xochitlGlide.timer <= 0 || xochitlGlide.x <= 36) {
+            xochitlGlide = null;
+          }
         }
 
         if (thrownHammer) {
@@ -1938,12 +2029,14 @@
           } else if (mode === 'fight') {
             const speed = distortTimer > 0 ? 155 : 225;
             let moving = false;
-            if (keys.left) { hero.x -= speed * dt; hero.facing = -1; moving = true; }
-            if (keys.right) { hero.x += speed * dt; hero.facing = 1; moving = true; }
-            if (moving) hero.walkCycle += dt;
-            hero.x = Math.max(32, Math.min(width - 32, hero.x));
-            hero.vy += 1100 * dt; hero.y += hero.vy * dt;
-            if (hero.y >= groundY) { hero.y = groundY; hero.vy = 0; hero.onGround = true; }
+            if (!xochitlGlide) {
+              if (keys.left) { hero.x -= speed * dt; hero.facing = -1; moving = true; }
+              if (keys.right) { hero.x += speed * dt; hero.facing = 1; moving = true; }
+              if (moving) hero.walkCycle += dt;
+              hero.x = Math.max(32, Math.min(width - 32, hero.x));
+              hero.vy += 1100 * dt; hero.y += hero.vy * dt;
+              if (hero.y >= groundY) { hero.y = groundY; hero.vy = 0; hero.onGround = true; }
+            }
 
             if (elecZone) { elecZone.timer -= dt; if (Math.abs(boss.x - elecZone.x) < 64) boss.hp = Math.max(0, boss.hp - 12 * dt); if (elecZone.timer <= 0) elecZone = null; }
             if (tsunamiWave) { tsunamiWave.x += 430 * dt; tsunamiWave.timer -= dt; if (tsunamiWave.timer <= 0) tsunamiWave = null; }
