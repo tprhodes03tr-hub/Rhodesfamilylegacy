@@ -256,6 +256,15 @@
     .btn-heavy { border-color: #fb923c; background: linear-gradient(180deg, #c2410c, #1c1917); color: #ffedd5; }
     .btn-orb { border-color: #c084fc; background: linear-gradient(180deg, #6b21a8, #0f172a); }
     .btn-sig { border-color: #2dd4bf; background: linear-gradient(180deg, #0f766e, #042f2e); color: #ccfbf1; }
+    .btn-sig.ready {
+      box-shadow: 0 0 12px rgba(45, 212, 191, 0.72);
+      border-color: #5eead4;
+    }
+    .btn-sig.combo-boost {
+      box-shadow: 0 0 14px rgba(250, 204, 21, 0.92);
+      border-color: #fde047;
+      color: #fef08a;
+    }
     .btn-surge { border-color: #fde047; background: linear-gradient(180deg, #ca8a04, #1e1b18); color: #fef9c3; min-height: 18px; padding: 2px; font-size: 7.5px; }
     .btn-surge.ready { box-shadow: 0 0 12px rgba(250, 204, 21, 0.82); }
     .btn-shield { border-color: #94a3b8; background: linear-gradient(180deg, #334155, #0f172a); }
@@ -398,7 +407,7 @@
           <div class="bar-track"><div class="bar-fill" id="hero-hp-fill"></div></div>
           <div class="surge-track"><div class="bar-fill" id="hero-surge-fill"></div></div>
         </div>
-        <div id="stage-badge">STAGE 1/13<br>DETROIT</div>
+        <div id="stage-badge">STAGE 1/12<br>DETROIT</div>
         <div class="fighter-bar boss">
           <div class="bar-label" id="boss-name-label">CHRONO LOCK</div>
           <div class="bar-track"><div class="bar-fill" id="boss-hp-fill"></div></div>
@@ -677,7 +686,6 @@
       const trinityPrimeOverlay = loadSpriteFallback(['Screenshot_20261221_232756_Gallery(1).png', 'Screenshot_20261221_232756_Gallery.png', '1797716603693.jpg']);
       const trinityVoidAura = loadSpriteFallback(['1797913307945.png', 'Screenshot_20261221_233240_Photos.png']);
       const solarLionImg = loadSpriteFallback(['solar-lion-roar.png']);
-      const warElephantImg = loadSpriteFallback(['1798010560616.png', 'war-elephant.png', 'amina-elephant.png', 'elephant-charge.png']);
       const flybyShipImg = loadSpriteFallback(['1797824190375.png', 'xochitl-solar-striker-helix.png']);
       const luettaImg = loadSpriteFallback(['mother-luta.png', 'mother-luetta.png', 'luetta.png', 'mother_luetta.png']);
 
@@ -762,13 +770,13 @@
       const keys = { left: false, right: false, shield: false };
 
       let mode = 'arrival';
-      let phaseTimer = 0, score = 0, ore = 0, surge = 0, hitstop = 0, flash = 0, hitFlash = 0, shake = 0, stageSplashTimer = 0;
+      let score = 0, ore = 0, surge = 0, hitstop = 0, flash = 0, hitFlash = 0, shake = 0, stageSplashTimer = 0;
       let luettaCooldown = 0, luettaGlow = 0, luettaAscentTimer = 0, beamTimer = 0, notifySent = false, revFired = false;
       const LUETTA_DURATION = 2.8;
       let stageCleared = false;
       let xochitlGlide = null;
       let spiritEagle = null, spiritWolf = null;
-      let primeOverlayTimer = 0, primeOverlayStart = 0;
+      let primeOverlayTimer = 0;
       let shieldCharge = 0, shieldTapWindow = 0;
       let comboStep = 0, comboTimer = 0, lastHitType = '';
       let orbCooldown = 0, sigCooldown = 0;
@@ -776,14 +784,11 @@
       let elecZone = null, tsunamiWave = null, lionRush = null, clash = null, crashShip = null;
       let bossLavaWave = null, bossAfterimage = null, bossHitFlash = 0;
       let aerialFlyby = null;
-      let goldShards = [];
       let hammerVolley = [];
-      let gatlingTimer = 0, gatlingTick = 0;
       let elephantStampede = null;
       let stormTideRing = null;
       let aminaHoverTimer = 0;
       let kofiHammerSwing = 0;
-      let anvilSlam = null;
 
       const hero = { x: 120, y: 0, vx: 0, vy: 0, hp: 100, maxHp: 100, onGround: true, facing: 1, walkCycle: 0 };
       const boss = {
@@ -793,7 +798,7 @@
         voidWeakenedTimer: 0, cloneDrift: 0, driftBannerStep: 0
       };
       const vehicle = { x: -180, y: 0 };
-      const projectiles = [], particles = [], shards = [], vfxQueue = [], arrivalDust = [], explosions = [];
+      const projectiles = [], particles = [], shards = [], vfxQueue = [], explosions = [];
       let floatTexts = [], comicPops = [], bossRings = [];
 
       function showStageSplash(stageNum, bossName) {
@@ -846,8 +851,16 @@
         weekendPill.style.display = wk ? 'inline-block' : 'none';
         heroNameLabel.textContent = h.name;
         bossNameLabel.textContent = `${b.name}${boss.phase > 1 ? ` • PH.${boss.phase}` : ''}`;
-        sigBtn.textContent = sigCooldown > 0 ? `${h.sigLabel} ${Math.ceil(sigCooldown)}` : h.sigLabel;
-        sigBtn.disabled = sigCooldown > 0;
+
+        const sigReady = sigCooldown <= 0;
+        const comboReady = sigReady && comboTimer > 0 && comboStep > 0;
+        sigBtn.textContent = sigReady
+          ? (comboReady ? `${h.sigLabel}+` : h.sigLabel)
+          : `${h.sigLabel} ${Math.ceil(sigCooldown)}`;
+        sigBtn.disabled = !sigReady;
+        sigBtn.classList.toggle('ready', sigReady && !comboReady);
+        sigBtn.classList.toggle('combo-boost', comboReady);
+
         stageBadge.innerHTML = isGauntlet
           ? `LOOP ${gauntletLoop} • ${bossIndex + 1}/${totalStages}<br>${h.arena}`
           : (mirrorMode ? `MIRROR<br>${h.arena}` : `STAGE ${bossIndex + 1}/${totalStages}<br>${h.arena}`);
@@ -872,7 +885,7 @@
       function startStage(allowCrash = false) {
         if (mirrorMode && !HEROES[heroIndex].isPrime) heroIndex = HEROES.findIndex(x => x.isPrime);
         const activeHero = HEROES[heroIndex], b = getActiveBoss();
-        phaseTimer = 0; hitstop = 0; flash = 0; hitFlash = 0; bossHitFlash = 0; shake = 0;
+        hitstop = 0; flash = 0; hitFlash = 0; bossHitFlash = 0; shake = 0;
         stageCleared = false; xochitlGlide = null; spiritEagle = null; spiritWolf = null;
         hammerVolley.length = 0; setNextBossLock(false);
         luettaCooldown = 0; luettaGlow = 0; luettaAscentTimer = 0; luettaBanner.style.display = 'none';
@@ -881,12 +894,11 @@
         orbCooldown = 0; sigCooldown = 0; stunTimer = 0; netTrapTimer = 0; solarShieldTimer = 0; distortTimer = 0;
         elecZone = null; tsunamiWave = null; lionRush = null; clash = null; crashShip = null;
         bossLavaWave = null; bossAfterimage = null; aerialFlyby = null;
-        goldShards.length = 0; gatlingTimer = 0; gatlingTick = 0; elephantStampede = null; stormTideRing = null;
-        aminaHoverTimer = 0; kofiHammerSwing = 0; anvilSlam = null;
+        elephantStampede = null; stormTideRing = null; aminaHoverTimer = 0; kofiHammerSwing = 0;
         boss.shattered = false; boss.phase = 1; boss.telegraph = 0; boss.sigTelegraph = 0; boss.pendingSig = null; boss.phaseAlpha = 1;
         boss.guarding = false; boss.guardTimer = 0; boss.guardCd = 2.2; boss.sigCooldown = 2.4;
         boss.voidWeakenedTimer = 0; boss.cloneDrift = 0; boss.driftBannerStep = 0;
-        shards.length = 0; projectiles.length = 0; vfxQueue.length = 0; arrivalDust.length = 0; explosions.length = 0;
+        shards.length = 0; projectiles.length = 0; vfxQueue.length = 0; explosions.length = 0;
         floatTexts.length = 0; comicPops.length = 0; bossRings.length = 0;
 
         hero.hp = hero.maxHp; hero.x = width * 0.2; hero.y = groundY; hero.vy = 0; hero.onGround = true; hero.facing = 1;
@@ -1097,7 +1109,7 @@
         if (h.vehicle === 'ship' || h.id === 'amina') triggerFlyby();
         if (h.isPrime && b.isVoidAnchor) {
           mode = 'clash'; clash = { phase: 'beam_tug', progress: 0.5, timer: 4.8 };
-          primeOverlayTimer = 4.8; primeOverlayStart = performance.now(); projectiles.length = 0; syncHUD(); return;
+          primeOverlayTimer = 4.8; projectiles.length = 0; syncHUD(); return;
         }
         projectiles.length = 0; flash = 0.55; shake = 11; hitstop = 0.05;
         beamTimer = 1.1; applyBossHit(Math.round(boss.maxHp * 0.38), true, 'TRINITY ');
@@ -1299,7 +1311,10 @@
         if (luettaCooldown > 0) { luettaCooldown = Math.max(0, luettaCooldown - rawDt); syncHUD(); }
         if (luettaAscentTimer > 0) { luettaAscentTimer = Math.max(0, luettaAscentTimer - rawDt); if (luettaAscentTimer <= 0) luettaBanner.style.display = 'none'; }
         if (beamTimer > 0) beamTimer = Math.max(0, beamTimer - rawDt);
-        if (comboTimer > 0) { comboTimer -= rawDt; if (comboTimer <= 0) { comboStep = 0; lastHitType = ''; } }
+        if (comboTimer > 0) {
+          comboTimer -= rawDt;
+          if (comboTimer <= 0) { comboStep = 0; lastHitType = ''; syncHUD(); }
+        }
         if (orbCooldown > 0) orbCooldown = Math.max(0, orbCooldown - rawDt);
         if (sigCooldown > 0) { sigCooldown = Math.max(0, sigCooldown - rawDt); syncHUD(); }
         if (stunTimer > 0) stunTimer = Math.max(0, stunTimer - rawDt);
