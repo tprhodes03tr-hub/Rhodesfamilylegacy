@@ -200,6 +200,18 @@
       pointer-events: none; max-width: 78%;
     }
 
+    #stage-splash {
+      position: absolute; top: 42%; left: 50%; transform: translate(-50%, -50%);
+      z-index: 14; display: none; flex-direction: column; align-items: center; gap: 3px;
+      padding: 10px 22px; border-radius: 10px;
+      background: rgba(4, 10, 24, 0.92); border: 2px solid var(--gold);
+      box-shadow: 0 0 24px rgba(245, 197, 66, 0.45);
+      pointer-events: none; text-align: center;
+    }
+    #stage-splash.show { display: flex; }
+    #stage-splash-sub { font-size: 10px; font-weight: 900; color: #38bdf8; letter-spacing: 1.4px; }
+    #stage-splash-title { font-size: 18px; font-weight: 900; color: #fde047; letter-spacing: 0.8px; }
+
     #luetta-banner {
       position: absolute; top: 82px; left: 50%; transform: translateX(-50%);
       z-index: 12; padding: 5px 14px; border-radius: 999px;
@@ -386,7 +398,7 @@
           <div class="bar-track"><div class="bar-fill" id="hero-hp-fill"></div></div>
           <div class="surge-track"><div class="bar-fill" id="hero-surge-fill"></div></div>
         </div>
-        <div id="stage-badge">STAGE 1/11<br>DETROIT</div>
+        <div id="stage-badge">STAGE 1/13<br>DETROIT</div>
         <div class="fighter-bar boss">
           <div class="bar-label" id="boss-name-label">CHRONO LOCK</div>
           <div class="bar-track"><div class="bar-fill" id="boss-hp-fill"></div></div>
@@ -395,6 +407,10 @@
 
       <div id="combo-badge">2 HIT</div>
       <div id="banner">ARRIVAL: DETROIT '313 GRID</div>
+      <div id="stage-splash">
+        <div id="stage-splash-sub">STAGE 1</div>
+        <div id="stage-splash-title">CHRONO LOCK</div>
+      </div>
       <div id="luetta-banner">&#9733; MOTHER LUETTA DESCENT &bull; +45 HP &bull; RIFT SEALED</div>
 
       <div id="locker-modal">
@@ -492,6 +508,9 @@
       const comboBadge = document.getElementById('combo-badge');
       const stageBadge = document.getElementById('stage-badge');
       const banner = document.getElementById('banner');
+      const stageSplash = document.getElementById('stage-splash');
+      const stageSplashSub = document.getElementById('stage-splash-sub');
+      const stageSplashTitle = document.getElementById('stage-splash-title');
       const shieldPill = document.getElementById('shield-pill');
       const orePill = document.getElementById('ore-pill');
       const scorePill = document.getElementById('score-pill');
@@ -507,8 +526,7 @@
         heroAnchorX: 0.22,
         voidAnchorX: 0.78,
         crewHeightRatio: 0.25,
-        crewMaxPx: 112,
-        beamHandOffsetRatio: 0.06
+        crewMaxPx: 112
       };
 
       const SKIN_CATALOG = [
@@ -518,13 +536,8 @@
         { id: 'void-remnant', name: 'VOID REMNANT', cost: 500, filter: 'hue-rotate(245deg) contrast(1.25) saturate(1.5)', req: '500 ORE or Weekend Clear' }
       ];
 
-      function todayKey() {
-        return new Date().toISOString().slice(0, 10);
-      }
-      function isWeekendChallenge() {
-        const day = new Date().getDay();
-        return day === 5 || day === 6 || day === 0;
-      }
+      function todayKey() { return new Date().toISOString().slice(0, 10); }
+      function isWeekendChallenge() { const day = new Date().getDay(); return day === 5 || day === 6 || day === 0; }
 
       let playerTag = (localStorage.getItem('rfl_apex_callsign_v1') || 'VANGUARD').slice(0, 14);
       let equippedSkin = localStorage.getItem('rfl_apex_skin_v1') || 'canon';
@@ -553,13 +566,7 @@
           const raw = JSON.parse(localStorage.getItem('rfl_apex_daily_v1') || '{}');
           const key = todayKey();
           const list = Array.isArray(raw[key]) ? raw[key] : [];
-          list.push({
-            tag: playerTag,
-            score: finalScore,
-            outcome,
-            loop: gauntletLoop,
-            hero: HEROES[heroIndex].name
-          });
+          list.push({ tag: playerTag, score: finalScore, outcome, loop: gauntletLoop, hero: HEROES[heroIndex].name });
           list.sort((a, b) => b.score - a.score);
           raw[key] = list.slice(0, 5);
           localStorage.setItem('rfl_apex_daily_v1', JSON.stringify(raw));
@@ -596,16 +603,9 @@
             const sk = SKIN_CATALOG.find(x => x.id === id);
             if (!sk) return;
             if (unlockedSkins.includes(id)) {
-              equippedSkin = id;
-              saveMeta();
-              renderSkinLocker();
+              equippedSkin = id; saveMeta(); renderSkinLocker();
             } else if (ore >= sk.cost) {
-              ore -= sk.cost;
-              unlockedSkins.push(id);
-              equippedSkin = id;
-              saveMeta();
-              syncHUD();
-              renderSkinLocker();
+              ore -= sk.cost; unlockedSkins.push(id); equippedSkin = id; saveMeta(); syncHUD(); renderSkinLocker();
             } else {
               banner.textContent = `NEED ${sk.cost} ORE TO UNLOCK ${sk.name}`;
             }
@@ -615,16 +615,12 @@
 
       function syncWallet(pts, oreAmt) {
         try {
-          if (window.RFLBridge && typeof window.RFLBridge.syncWallet === 'function') {
-            window.RFLBridge.syncWallet(pts, oreAmt, pts);
-          } else if (window.RFLBridge && typeof window.RFLBridge.addPoints === 'function') {
-            window.RFLBridge.addPoints(pts);
-          }
+          if (window.RFLBridge && typeof window.RFLBridge.syncWallet === 'function') window.RFLBridge.syncWallet(pts, oreAmt, pts);
+          else if (window.RFLBridge && typeof window.RFLBridge.addPoints === 'function') window.RFLBridge.addPoints(pts);
         } catch (_) {}
       }
 
-      let sfxEnabled = true;
-      let audioCtx = null;
+      let sfxEnabled = true, audioCtx = null;
       function ensureAudio() {
         if (!sfxEnabled) return null;
         try {
@@ -634,8 +630,7 @@
         } catch (_) { return null; }
       }
       function beep(freq, dur = 0.08, type = 'triangle', vol = 0.07) {
-        const ac = ensureAudio();
-        if (!ac) return;
+        const ac = ensureAudio(); if (!ac) return;
         try {
           const osc = ac.createOscillator(), gain = ac.createGain();
           osc.type = type; osc.frequency.value = freq; gain.gain.value = vol;
@@ -643,41 +638,26 @@
           osc.start(); osc.stop(ac.currentTime + dur);
         } catch (_) {}
       }
-      function playDing() {
-        beep(880, 0.06, 'sine', 0.06);
-        setTimeout(() => beep(1174, 0.09, 'triangle', 0.05), 45);
-      }
+      function playDing() { beep(880, 0.06, 'sine', 0.06); setTimeout(() => beep(1174, 0.09, 'triangle', 0.05), 45); }
       function playHeavyImpact(pitch = 120) {
-        const ac = ensureAudio();
-        if (!ac) return;
+        const ac = ensureAudio(); if (!ac) return;
         try {
-          const now = ac.currentTime;
-          const osc = ac.createOscillator(), gain = ac.createGain();
-          osc.type = 'sine';
-          osc.frequency.setValueAtTime(pitch, now);
-          osc.frequency.exponentialRampToValueAtTime(36, now + 0.19);
-          gain.gain.setValueAtTime(0.14, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
-          osc.connect(gain); gain.connect(ac.destination);
-          osc.start(now); osc.stop(now + 0.21);
+          const now = ac.currentTime, osc = ac.createOscillator(), gain = ac.createGain();
+          osc.type = 'sine'; osc.frequency.setValueAtTime(pitch, now); osc.frequency.exponentialRampToValueAtTime(36, now + 0.19);
+          gain.gain.setValueAtTime(0.14, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+          osc.connect(gain); gain.connect(ac.destination); osc.start(now); osc.stop(now + 0.21);
         } catch (_) {}
       }
       function playEngineRev() {
-        const ac = ensureAudio();
-        if (!ac) return;
+        const ac = ensureAudio(); if (!ac) return;
         try {
           const now = ac.currentTime, osc = ac.createOscillator(), gain = ac.createGain();
           osc.type = 'sawtooth';
-          osc.frequency.setValueAtTime(62, now);
-          osc.frequency.exponentialRampToValueAtTime(148, now + 0.28);
-          osc.frequency.exponentialRampToValueAtTime(86, now + 0.48);
-          osc.frequency.exponentialRampToValueAtTime(165, now + 0.78);
+          osc.frequency.setValueAtTime(62, now); osc.frequency.exponentialRampToValueAtTime(148, now + 0.28);
+          osc.frequency.exponentialRampToValueAtTime(86, now + 0.48); osc.frequency.exponentialRampToValueAtTime(165, now + 0.78);
           osc.frequency.exponentialRampToValueAtTime(58, now + 1.12);
-          gain.gain.setValueAtTime(0.001, now);
-          gain.gain.linearRampToValueAtTime(0.08, now + 0.14);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 1.15);
-          osc.connect(gain); gain.connect(ac.destination);
-          osc.start(now); osc.stop(now + 1.18);
+          gain.gain.setValueAtTime(0.001, now); gain.gain.linearRampToValueAtTime(0.08, now + 0.14); gain.gain.exponentialRampToValueAtTime(0.001, now + 1.15);
+          osc.connect(gain); gain.connect(ac.destination); osc.start(now); osc.stop(now + 1.18);
         } catch (_) {}
       }
 
@@ -686,18 +666,11 @@
         const list = (Array.isArray(candidates) ? candidates : [candidates]).filter(Boolean);
         const key = list.join('|');
         if (imageCache.has(key)) return imageCache.get(key);
-        const img = new Image();
-        img.decoding = 'async';
+        const img = new Image(); img.decoding = 'async';
         let idx = 0;
-        const tryNext = () => {
-          if (idx >= list.length) { img._failed = true; return; }
-          img.src = list[idx++];
-        };
-        img.onload = () => { img._ready = true; };
-        img.onerror = tryNext;
-        tryNext();
-        imageCache.set(key, img);
-        return img;
+        const tryNext = () => { if (idx >= list.length) { img._failed = true; return; } img.src = list[idx++]; };
+        img.onload = () => { img._ready = true; }; img.onerror = tryNext; tryNext();
+        imageCache.set(key, img); return img;
       }
 
       const bgDetroit = loadSpriteFallback(['bg-detroit.jpg']);
@@ -708,11 +681,9 @@
       const flybyShipImg = loadSpriteFallback(['1797824190375.png', 'xochitl-solar-striker-helix.png']);
       const luettaImg = loadSpriteFallback(['mother-luta.png', 'mother-luetta.png', 'luetta.png', 'mother_luetta.png']);
 
-      const VOID_SLICES = {
-        marcus: { sx: 0.00, sw: 0.36 },
-        symbiote: { sx: 0.32, sw: 0.36 },
-        nnamdi: { sx: 0.64, sw: 0.36 }
-      };
+      // NEW SPIRIT ANIMALS
+      const spiritEagleSheet = loadSpriteFallback(['1798137515087.png', 'xochitl-eagle-sheet.png']);
+      const spiritWolfSheet = loadSpriteFallback(['1798137534063.png', 'akecheta-wolf-sheet.png']);
 
       const HEROES = [
         { id: 'marcus', name: 'MARCUS PRIME', arena: "DETROIT '313", color: '#38bdf8', accent: '#f5c542', vehicle: 'suv', weather: 'rain', portrait: ['marcus.png', 'marcus-prime-313-helix.png'], sheet: ['marcus_prime_spritesheet.png'], frames: 4, vehicleSprite: ['1797819338413.png', 'marcus-prime-313-helix.png'], sigLabel: 'HELIX', comicPop: 'ZAP!', volleyType: 'volt_arc', isPrime: true },
@@ -721,20 +692,23 @@
         { id: 'kofi', name: 'KOFI OSEI', arena: 'KUMASI FORGE', color: '#f59e0b', accent: '#fde047', vehicle: 'suv', weather: 'embers', portrait: ['kofi-osei.png', 'kofi.png', 'marcus.png'], sheet: [], frames: 1, vehicleSprite: ['1797819338413.png'], sigLabel: 'HAMMER', comicPop: 'CLANG!', volleyType: 'gold_anvil', isPrime: false },
         { id: 'amina', name: 'AMINA ZAZZAU', arena: 'LANDING ZONE', color: '#c084fc', accent: '#f97316', vehicle: 'ship', weather: 'embers', portrait: ['amina-zazzau.png', 'amina-zazou.png'], sheet: [], frames: 1, vehicleSprite: ['1797824190375.png'], sigLabel: 'SPEAR', comicPop: 'CRACK!', volleyType: 'orbital_lance', isPrime: false },
         { id: 'wakan', name: 'WAKAN', arena: 'HARBOR PIER', color: '#22d3ee', accent: '#14b8a6', vehicle: 'sub', weather: 'mist', portrait: ['guacan-sheet.png', 'wakan-sub-side-helix.png'], sheet: [], frames: 1, vehicleSprite: ['wakan-sub-side-helix.png'], sigLabel: 'TIDE', comicPop: 'SURGE!', volleyType: 'tide_wave', isPrime: false },
-        { id: 'xochitl', name: 'XOCHITL', arena: 'SOLAR RIDGE', color: '#fb923c', accent: '#fde047', vehicle: 'ship', weather: 'embers', portrait: ['xochitl.png', 'xochitl-solar-striker-helix.png'], sheet: ['xochitl_sprite_sheet.png'], frames: 4, vehicleSprite: ['xochitl-solar-striker-helix.png', '1797824190375.png'], sigLabel: 'BARRAGE', comicPop: 'BRRRT!', volleyType: 'solar_slash', isPrime: false }
+        { id: 'xochitl', name: 'XOCHITL', arena: 'SOLAR RIDGE', color: '#fb923c', accent: '#fde047', vehicle: 'ship', weather: 'embers', portrait: ['xochitl.png', 'xochitl-solar-striker-helix.png'], sheet: ['xochitl_sprite_sheet.png'], frames: 4, vehicleSprite: ['xochitl-solar-striker-helix.png', '1797824190375.png'], sigLabel: 'EAGLE', comicPop: 'SCREECH!', volleyType: 'solar_slash', isPrime: false, spiritAnimal: 'eagle' },
+        { id: 'akecheta', name: 'AKECHETA', arena: 'WOLF RIDGE', color: '#34d399', accent: '#fde047', vehicle: 'suv', weather: 'mist', portrait: ['akecheta.png', 'marcus.png'], sheet: [], frames: 1, vehicleSprite: ['1797819338413.png'], sigLabel: 'WOLF', comicPop: 'HOWL!', volleyType: 'sonic_ring', isPrime: false, spiritAnimal: 'wolf' }
       ];
 
       const BOSSES = [
         { id: 'chrono-lock', name: 'CHRONO LOCK', hp: 520, color: '#ef4444', sprite: ['chrono-lock.png'], shatter: true, sigType: 'chrono_phase', sigCd: 4.3, brief: 'Phases behind you with clock rifts! Guard or dash out of his blink.' },
         { id: 'nnamdi-void', name: 'NNAMDI VOID', hp: 820, color: '#9333ea', sprite: ['nnamdi-void.png'], shatter: true, isVoidAnchor: true, sigType: 'void_rift', sigCd: 4.5, brief: 'Ogwu-Nwanne anchor! Twin void tethers & drifting orbs.' },
+        { id: 'null-byte', name: 'NULLBITE', hp: 690, color: '#a855f7', sprite: ['null-byte.png', 'nullbyte.png'], shatter: true, sigType: 'void_rift', sigCd: 4.1, brief: 'Corrupts HUD telemetry with twin packet volleys and phase slams.' },
         { id: 'magno-weaver', name: 'MAGNO WEAVER', hp: 610, color: '#a855f7', sprite: ['magma-weaver.png'], shatter: false, sigType: 'magma_surge', sigCd: 4.2, brief: 'Molten lava wave sweeps the street—JUMP over the crest!' },
         { id: 'apex-volt', name: 'APEX VOLT', hp: 680, color: '#f59e0b', sprite: ['apex-volt.png'], shatter: true, sigType: 'volt_volley', sigCd: 4.0, brief: 'Gliding storm arcs & triple-bolt volleys. Time SHIELD for a parry!' },
         { id: 'dread-harmonic', name: 'DREAD HARMONIC', hp: 640, color: '#ec4899', sprite: ['dread-harmonic.png'], shatter: false, sigType: 'harmonic_wave', sigCd: 4.1, brief: 'Expanding distortion rings scramble guard—jump or parry on beat.' },
         { id: 'villain-malakor', name: 'VILLAIN MALAKOR', hp: 720, color: '#dc2626', sprite: ['villain_malakor.png'], shatter: true, sigType: 'guard_breaker', sigCd: 4.3, brief: 'Heavy vanguard charge that cracks shields.' },
         { id: 'vipera', name: 'VIPERA', hp: 580, color: '#22c55e', sprite: ['vipera.png'], shatter: false, sigType: 'venom_lunge', sigCd: 3.9, brief: 'Fast cross-lane lunge with toxic arcs.' },
-        { id: 'prism-ghost', name: 'PRISM GHOST', hp: 660, color: '#60a5fa', sprite: ['prism-ghost.png'], shatter: true, sigType: 'prism_blink', sigCd: 4.2, brief: 'Refracted phase-shift & fan bolts.' },
+        { id: 'prism-ghost', name: 'PRISM GHOST', hp: 660, color: '#60a5fa', sprite: ['prism-ghost-v2.png', 'prism-ghost.png'], shatter: true, sigType: 'prism_blink', sigCd: 4.2, brief: 'Refracted phase-shift & fan bolts.' },
         { id: 'ironclad', name: 'IRONCLAD', hp: 750, color: '#94a3b8', sprite: ['ironclad.png'], shatter: false, sigType: 'iron_slam', sigCd: 4.7, brief: 'Anvil slam with ground tremor.' },
         { id: 'vortex-q', name: 'VORTEX-Q', hp: 770, color: '#c084fc', sprite: ['vortex-q.png'], shatter: true, sigType: 'grav_pull', sigCd: 4.5, brief: 'Gravity well pulls you in before a burst.' },
+        { id: 'akecheta-boss', name: 'AKECHETA', hp: 710, color: '#34d399', sprite: ['akecheta.png'], shatter: false, sigType: 'venom_lunge', sigCd: 4.0, brief: 'Pack-hunter lunges and wolf-howl shockwaves.' },
         { id: 'nexus-zero', name: 'NEXUS ZERO', hp: 880, color: '#facc15', sprite: ['nexus-zero.png'], shatter: true, sigType: 'nexus_nova', sigCd: 4.4, brief: 'Apex anomaly mixes rifts, rings, and lava surges.' }
       ];
 
@@ -743,8 +717,6 @@
         symbiote: { name: 'SYMBIO VOID', title: 'THE UNCLAIMED', sliceKey: 'symbiote', hp: 780, color: '#9333ea' },
         nnamdi: { name: 'NNAMDI VOID', title: 'THE ANCHOR', sliceKey: 'nnamdi', hp: 840, color: '#c084fc' }
       };
-
-      const CLONE_DRIFT_LINES = ['NOT YOURS...', 'WAIT—', 'SIGNAL DRIFT', 'STAND BACK, BROTHER', 'NO OBEDIENCE'];
 
       HEROES.forEach(h => {
         h._portraitImg = loadSpriteFallback(h.portrait);
@@ -792,19 +764,19 @@
       const keys = { left: false, right: false, shield: false };
 
       let mode = 'arrival';
-      let phaseTimer = 0, score = 0, ore = 0, surge = 0, hitstop = 0, flash = 0, shake = 0;
+      let phaseTimer = 0, score = 0, ore = 0, surge = 0, hitstop = 0, flash = 0, hitFlash = 0, shake = 0, stageSplashTimer = 0;
       let luettaCooldown = 0, luettaGlow = 0, luettaAscentTimer = 0, beamTimer = 0, notifySent = false, revFired = false;
       const LUETTA_DURATION = 2.8;
       let stageCleared = false;
       let xochitlGlide = null;
+      let spiritEagle = null, spiritWolf = null;
       let primeOverlayTimer = 0, primeOverlayStart = 0;
       let shieldCharge = 0, shieldTapWindow = 0;
       let comboStep = 0, comboTimer = 0, lastHitType = '';
       let orbCooldown = 0, sigCooldown = 0;
       let stunTimer = 0, netTrapTimer = 0, solarShieldTimer = 0, distortTimer = 0;
-      let voidTakeoverUnlocked = false;
       let elecZone = null, tsunamiWave = null, lionRush = null, clash = null, crashShip = null;
-      let bossLavaWave = null, bossAfterimage = null;
+      let bossLavaWave = null, bossAfterimage = null, bossHitFlash = 0;
       let aerialFlyby = null;
       let goldShards = [];
       let hammerVolley = [];
@@ -813,10 +785,7 @@
       let stormTideRing = null;
       let aminaHoverTimer = 0;
       let kofiHammerSwing = 0;
-      let thrownHammer = null;
       let anvilSlam = null;
-      let knockbackTimer = 0, knockbackDir = 0, knockbackTarget = null;
-      let floatTexts = [], comicPops = [], bossRings = [];
 
       const hero = { x: 120, y: 0, vx: 0, vy: 0, hp: 100, maxHp: 100, onGround: true, facing: 1, walkCycle: 0 };
       const boss = {
@@ -826,7 +795,15 @@
         voidWeakenedTimer: 0, cloneDrift: 0, driftBannerStep: 0
       };
       const vehicle = { x: -180, y: 0 };
-      const projectiles = [], particles = [], shards = [], vfxQueue = [], arrivalDust = [];
+      const projectiles = [], particles = [], shards = [], vfxQueue = [], arrivalDust = [], explosions = [];
+      let floatTexts = [], comicPops = [], bossRings = [];
+
+      function showStageSplash(stageNum, bossName) {
+        stageSplashSub.textContent = `STAGE ${stageNum} OF ${totalStages}`;
+        stageSplashTitle.textContent = bossName.toUpperCase();
+        stageSplash.classList.add('show');
+        stageSplashTimer = 1.65;
+      }
 
       function setNextBossLock(unlocked) {
         if (!nextStageBtn) return;
@@ -836,65 +813,31 @@
         nextStageBtn.textContent = unlocked ? 'DEPLOY NEXT BOSS' : 'LOCKED — BEAT BOSS';
       }
 
-      function addFloatText(x, y, text, color = '#fde047', size = 12) {
-        floatTexts.push({ x, y, text, color, size, life: 0.85, maxLife: 0.85 });
+      function addFloatText(x, y, text, color = '#fde047', size = 12) { floatTexts.push({ x, y, text, color, size, life: 0.85, maxLife: 0.85 }); }
+      function addComicPop(x, y, word, color = '#fde047') { comicPops.push({ x, y, word, color, angle: (Math.random() - 0.5) * 0.28, life: 0.55, maxLife: 0.55 }); }
+      function spawnExplosion(x, y, scale = 1, color = '#f97316') {
+        explosions.push({ x, y, r: 8 * scale, maxR: 54 * scale, life: 0.3, maxLife: 0.3, color });
       }
-      function addComicPop(x, y, word, color = '#fde047') {
-        comicPops.push({ x, y, word, color, angle: (Math.random() - 0.5) * 0.28, life: 0.55, maxLife: 0.55 });
-      }
-      function triggerFlyby() {
-        aerialFlyby = { x: -140, y: Math.max(58, height * 0.22), speed: width * 1.15 };
-      }
+      function triggerFlyby() { aerialFlyby = { x: -140, y: Math.max(58, height * 0.22), speed: width * 1.15 }; }
 
       function spawnWeather() {
         particles.length = 0;
-        for (let i = 0; i < 65; i++) {
-          particles.push({ x: Math.random() * width, y: Math.random() * height, speed: 180 + Math.random() * 240, len: 8 + Math.random() * 14 });
-        }
+        for (let i = 0; i < 65; i++) particles.push({ x: Math.random() * width, y: Math.random() * height, speed: 180 + Math.random() * 240, len: 8 + Math.random() * 14 });
       }
       spawnWeather();
-
-      function spawnArrivalBurst(kind, x, y, color) {
-        const count = kind === 'ship' ? 28 : 20;
-        for (let i = 0; i < count; i++) {
-          const dir = i % 2 === 0 ? 1 : -1;
-          arrivalDust.push({
-            x: x + (Math.random() - 0.5) * 38, y: y - Math.random() * 12,
-            vx: dir * (70 + Math.random() * 210), vy: -(35 + Math.random() * 140),
-            r: 4 + Math.random() * 10, life: 0.55 + Math.random() * 0.35, maxLife: 0.9, color
-          });
-        }
-      }
 
       function updateVoidCloneLore() {
         const b = getActiveBoss();
         if (!b.isVoidAnchor) return;
         const hpRatio = boss.hp / Math.max(1, boss.maxHp);
-        const targetDrift =
-          boss.voidWeakenedTimer > 0 ? 1.0 :
-          hpRatio < 0.35 ? 0.85 :
-          hpRatio < 0.65 ? 0.45 : 0;
-
+        const targetDrift = boss.voidWeakenedTimer > 0 ? 1.0 : (hpRatio < 0.35 ? 0.85 : (hpRatio < 0.65 ? 0.45 : 0));
         boss.cloneDrift = Math.max(boss.cloneDrift || 0, targetDrift);
-        if (boss.cloneDrift >= 0.45 && boss.driftBannerStep < 1) {
-          boss.driftBannerStep = 1;
-          addFloatText(boss.x, boss.y - 108, 'SIGNAL DRIFT', '#e879f9', 12);
-          banner.textContent = 'OGWU-NWANNE: MIRROR CLONES HESITATE';
-        } else if (boss.cloneDrift >= 0.85 && boss.driftBannerStep < 2) {
-          boss.driftBannerStep = 2;
-          addFloatText(boss.x, boss.y - 112, 'NOT YOURS...', '#c084fc', 12);
-          banner.textContent = 'BROTHERS EASE THEIR GRIP — VOID LION FLICKERS';
-        }
-        if (mode === 'clash' && clash && clash.phase === 'beam_tug' && boss.cloneDrift >= 0.45 && Math.random() < 0.022) {
-          const line = CLONE_DRIFT_LINES[Math.floor(Math.random() * CLONE_DRIFT_LINES.length)];
-          addFloatText(boss.x + (Math.random() - 0.5) * 44, boss.y - 108, line, '#e879f9', 11);
-        }
+        if (boss.cloneDrift >= 0.45 && boss.driftBannerStep < 1) { boss.driftBannerStep = 1; banner.textContent = 'OGWU-NWANNE: MIRROR CLONES HESITATE'; }
+        else if (boss.cloneDrift >= 0.85 && boss.driftBannerStep < 2) { boss.driftBannerStep = 2; banner.textContent = 'BROTHERS EASE THEIR GRIP — VOID LION FLICKERS'; }
       }
 
       function syncHUD() {
-        const h = HEROES[heroIndex];
-        const b = getActiveBoss();
-        const wk = isWeekendChallenge();
+        const h = HEROES[heroIndex], b = getActiveBoss(), wk = isWeekendChallenge();
         heroToggle.textContent = `HERO: ${h.name}`;
         bossToggle.textContent = mirrorMode ? `CLONE: ${b.name}` : `BOSS: ${b.name}`;
         mirrorToggle.textContent = mirrorMode ? 'MODE: MIRROR' : 'MODE: CANON';
@@ -904,11 +847,7 @@
         tagBtn.textContent = `TAG: ${playerTag}`;
         weekendPill.style.display = wk ? 'inline-block' : 'none';
         heroNameLabel.textContent = h.name;
-        if (b.isVoidAnchor && boss.cloneDrift >= 0.85) bossNameLabel.textContent = `${b.name} (DRIFTING)`;
-        else if (boss.voidWeakenedTimer > 0) bossNameLabel.textContent = `${b.name} (WEAK)`;
-        else if (b.isVoidAnchor) bossNameLabel.textContent = mirrorMode ? `${b.name} • MIRROR` : `${b.name} • OGWU-NWANNE`;
-        else bossNameLabel.textContent = `${b.name}${boss.phase > 1 ? ` • PH.${boss.phase}` : ''}`;
-
+        bossNameLabel.textContent = `${b.name}${boss.phase > 1 ? ` • PH.${boss.phase}` : ''}`;
         sigBtn.textContent = sigCooldown > 0 ? `${h.sigLabel} ${Math.ceil(sigCooldown)}` : h.sigLabel;
         sigBtn.disabled = sigCooldown > 0;
         stageBadge.innerHTML = isGauntlet
@@ -924,51 +863,32 @@
         luettaBtn.textContent = luettaCooldown > 0 ? `LUETTA ${Math.ceil(luettaCooldown)}` : 'LUETTA';
         luettaBtn.classList.toggle('pulse', luettaCooldown <= 0 && (mode === 'clash' || hero.hp <= 40));
         shieldPill.textContent = shieldCharge >= 100 ? 'CHG: 2X!' : `CHG: ${Math.round(shieldCharge)}%`;
-        shieldPill.style.display = 'inline-block';
-        shieldPill.style.color = shieldCharge >= 100 ? '#fde047' : '#38bdf8';
-        shieldPill.style.borderColor = shieldCharge >= 100 ? '#fde047' : '#38bdf8';
         orePill.textContent = `ORE: ${ore}`;
         scorePill.textContent = `PTS: ${score}`;
-        if (comboStep > 0 && comboTimer > 0) {
-          comboBadge.style.display = 'block';
-          comboBadge.textContent = `${comboStep} HIT`;
-        } else {
-          comboBadge.style.display = 'none';
-        }
+        if (comboStep > 0 && comboTimer > 0) { comboBadge.style.display = 'block'; comboBadge.textContent = `${comboStep} HIT`; }
+        else comboBadge.style.display = 'none';
       }
 
       function addSurge(amount) { surge = Math.min(100, surge + amount); syncHUD(); }
 
       function startStage(allowCrash = false) {
-        const h = HEROES[heroIndex];
-        if (mirrorMode && !h.isPrime) heroIndex = HEROES.findIndex(x => x.isPrime);
-        const activeHero = HEROES[heroIndex];
-        const b = getActiveBoss();
-        phaseTimer = 0; hitstop = 0; flash = 0; shake = 0;
-        stageCleared = false;
-        xochitlGlide = null;
-        hammerVolley.length = 0;
-        setNextBossLock(false);
+        if (mirrorMode && !HEROES[heroIndex].isPrime) heroIndex = HEROES.findIndex(x => x.isPrime);
+        const activeHero = HEROES[heroIndex], b = getActiveBoss();
+        phaseTimer = 0; hitstop = 0; flash = 0; hitFlash = 0; bossHitFlash = 0; shake = 0;
+        stageCleared = false; xochitlGlide = null; spiritEagle = null; spiritWolf = null;
+        hammerVolley.length = 0; setNextBossLock(false);
         luettaCooldown = 0; luettaGlow = 0; luettaAscentTimer = 0; luettaBanner.style.display = 'none';
         beamTimer = 0; primeOverlayTimer = 0; notifySent = false; revFired = false;
         shieldCharge = 0; shieldTapWindow = 0; comboStep = 0; comboTimer = 0; lastHitType = '';
         orbCooldown = 0; sigCooldown = 0; stunTimer = 0; netTrapTimer = 0; solarShieldTimer = 0; distortTimer = 0;
-        voidTakeoverUnlocked = false;
         elecZone = null; tsunamiWave = null; lionRush = null; clash = null; crashShip = null;
         bossLavaWave = null; bossAfterimage = null; aerialFlyby = null;
-        goldShards.length = 0;
-        gatlingTimer = 0; gatlingTick = 0;
-        elephantStampede = null;
-        stormTideRing = null;
-        aminaHoverTimer = 0;
-        kofiHammerSwing = 0;
-        thrownHammer = null;
-        anvilSlam = null;
-        knockbackTimer = 0; knockbackDir = 0; knockbackTarget = null;
+        goldShards.length = 0; gatlingTimer = 0; gatlingTick = 0; elephantStampede = null; stormTideRing = null;
+        aminaHoverTimer = 0; kofiHammerSwing = 0; anvilSlam = null;
         boss.shattered = false; boss.phase = 1; boss.telegraph = 0; boss.sigTelegraph = 0; boss.pendingSig = null; boss.phaseAlpha = 1;
         boss.guarding = false; boss.guardTimer = 0; boss.guardCd = 2.2; boss.sigCooldown = 2.4;
         boss.voidWeakenedTimer = 0; boss.cloneDrift = 0; boss.driftBannerStep = 0;
-        shards.length = 0; projectiles.length = 0; vfxQueue.length = 0; arrivalDust.length = 0;
+        shards.length = 0; projectiles.length = 0; vfxQueue.length = 0; arrivalDust.length = 0; explosions.length = 0;
         floatTexts.length = 0; comicPops.length = 0; bossRings.length = 0;
 
         hero.hp = hero.maxHp; hero.x = width * 0.2; hero.y = groundY; hero.vy = 0; hero.onGround = true; hero.facing = 1;
@@ -981,23 +901,12 @@
         vehicle.x = activeHero.vehicle === 'suv' ? -180 : width * 0.18;
         vehicle.y = activeHero.vehicle === 'ship' ? -120 : (activeHero.vehicle === 'sub' ? groundY + 75 : groundY);
 
-        if (allowCrash) {
-          mode = 'crash';
-          crashShip = { x: width * 0.98, y: -60, vx: -(width * 0.16), vy: groundY + 60 };
-          banner.textContent = `INCOMING: ${b.name} CRASHING FROM ORBIT!`;
-        } else {
-          mode = 'arrival';
-          banner.textContent = isGauntlet
-            ? `GAUNTLET LOOP ${gauntletLoop}: ${activeHero.name} VS ${b.name}`
-            : mirrorMode
-              ? `MIRROR SPIN-OFF: ${activeHero.name} VS ${b.name}`
-              : b.isVoidAnchor
-                ? `OGWU-NWANNE: ${activeHero.name} FACES THE VOID TRIAD`
-                : `ARRIVAL: ${activeHero.name} AT ${activeHero.arena}`;
-        }
+        mode = allowCrash ? 'crash' : 'arrival';
+        if (allowCrash) crashShip = { x: width * 0.98, y: -60, vx: -(width * 0.16), vy: groundY + 60 };
+        banner.textContent = `${activeHero.name} VS ${b.name}`;
+        showStageSplash(bossIndex + 1, b.name);
         dossier.classList.remove('open');
-        renderDailyBoards();
-        syncHUD();
+        renderDailyBoards(); syncHUD();
       }
 
       function applyBossHit(rawDmg, isGuardBreaker = false, label = '') {
@@ -1006,41 +915,28 @@
         const isTrinity = label.includes('TRINITY');
         const hpRatio = boss.hp / Math.max(1, boss.maxHp);
         const poiseMult = isTrinity ? 1.0 : (hpRatio < 0.3 ? 0.68 : hpRatio < 0.65 ? 0.82 : 1.0);
-
         let dmg = rawDmg * poiseMult;
         if (boss.voidWeakenedTimer > 0) dmg *= 1.22;
-
         if (boss.guarding && !isGuardBreaker) {
           dmg = Math.max(3, Math.round(dmg * 0.2));
           addFloatText(boss.x, boss.y - 84, `ARMOR -${dmg}`, '#94a3b8', 11);
         } else {
           if (boss.guarding && isGuardBreaker) {
             boss.guarding = false; boss.guardTimer = 0; boss.guardCd = 3.4;
-            stunTimer = Math.max(stunTimer, 0.65);
-            addComicPop(boss.x, boss.y - 102, 'CRACK!', '#fde047');
-            playDing();
+            stunTimer = Math.max(stunTimer, 0.65); addComicPop(boss.x, boss.y - 102, 'CRACK!', '#fde047'); playDing();
           }
-          const isBig = isTrinity || label.includes('CLASH');
+          const isBig = isTrinity || label.includes('CLASH') || label.includes('EAGLE') || label.includes('WOLF');
           const cap = Math.round(effectiveMax * (isTrinity ? 0.52 : (isBig ? 0.24 : 0.18)));
           dmg = Math.max(4, Math.min(cap, Math.round(dmg)));
-          addFloatText(boss.x, boss.y - 78, `${label}-${dmg}`, isGuardBreaker ? '#fde047' : '#38bdf8', isBig ? 15 : (isGuardBreaker ? 14 : 12));
+          bossHitFlash = 0.14;
+          spawnExplosion(boss.x, boss.y - 42, isBig ? 1.35 : 0.85, isGuardBreaker ? '#fde047' : '#38bdf8');
+          addFloatText(boss.x, boss.y - 78, `${label}-${dmg}`, isGuardBreaker ? '#fde047' : '#38bdf8', isBig ? 15 : 12);
         }
         boss.hp = Math.max(0, boss.hp - dmg);
         score += dmg * 12;
-
         const newRatio = boss.hp / Math.max(1, boss.maxHp);
-        if (boss.phase === 1 && newRatio <= 0.65 && boss.hp > 0) {
-          boss.phase = 2;
-          shake = Math.max(shake, 9);
-          addComicPop(boss.x, boss.y - 118, 'PHASE II!', '#f97316');
-          banner.textContent = `${getActiveBoss().name} ENRAGED — PHASE II!`;
-        } else if (boss.phase === 2 && newRatio <= 0.30 && boss.hp > 0) {
-          boss.phase = 3;
-          shake = Math.max(shake, 11);
-          addComicPop(boss.x, boss.y - 118, 'PHASE III!', '#ef4444');
-          banner.textContent = `${getActiveBoss().name} OVERDRIVE — PHASE III!`;
-        }
-
+        if (boss.phase === 1 && newRatio <= 0.65 && boss.hp > 0) { boss.phase = 2; shake = Math.max(shake, 9); addComicPop(boss.x, boss.y - 118, 'PHASE II!', '#f97316'); }
+        else if (boss.phase === 2 && newRatio <= 0.30 && boss.hp > 0) { boss.phase = 3; shake = Math.max(shake, 11); addComicPop(boss.x, boss.y - 118, 'PHASE III!', '#ef4444'); }
         addSurge(isGuardBreaker ? 14 : 9);
         updateVoidCloneLore();
         checkKO();
@@ -1050,70 +946,46 @@
         const loopDmg = rawDmg + (isGauntlet ? (gauntletLoop - 1) * 4 : 0);
         const guarded = !isUnblockable && (keys.shield || solarShieldTimer > 0);
         if (guarded) {
-          const isPerfect = shieldTapWindow > 0;
-          if (isPerfect) {
-            addComicPop(hero.x, hero.y - 96, 'PARRY!', '#fde047');
-            addFloatText(hero.x, hero.y - 74, 'ABSORB +55%', '#fde047', 12);
-            addSurge(24);
-            shieldCharge = Math.min(100, shieldCharge + 55);
-            playDing();
-            hitstop = 0.03;
-            syncHUD();
-            return true;
+          if (shieldTapWindow > 0) {
+            addComicPop(hero.x, hero.y - 96, 'PARRY!', '#fde047'); addSurge(24); shieldCharge = Math.min(100, shieldCharge + 55); playDing(); hitstop = 0.03; syncHUD(); return true;
           }
-          shieldCharge = Math.min(100, shieldCharge + 40);
-          addSurge(12);
+          shieldCharge = Math.min(100, shieldCharge + 40); addSurge(12);
           const chip = Math.max(2, Math.floor(loopDmg * 0.16));
-          hero.hp = Math.max(0, hero.hp - chip);
-          addFloatText(hero.x, hero.y - 72, `ABSORB -${chip}`, '#38bdf8', 11);
-          checkKO(); syncHUD();
-          return false;
+          hero.hp = Math.max(0, hero.hp - chip); addFloatText(hero.x, hero.y - 72, `ABSORB -${chip}`, '#38bdf8', 11);
+          checkKO(); syncHUD(); return false;
         }
         hero.hp = Math.max(0, hero.hp - loopDmg);
-        shake = Math.max(shake, 6);
-        playHeavyImpact(105);
+        hitFlash = 0.28; shake = Math.max(shake, 7); playHeavyImpact(105);
+        spawnExplosion(hero.x, hero.y - 38, 0.85, '#ef4444');
         addFloatText(hero.x, hero.y - 74, `${label}-${loopDmg}`, '#ef4444', 13);
-        checkKO(); syncHUD();
-        return false;
+        checkKO(); syncHUD(); return false;
       }
 
       function consumeKineticBoost(baseMult) {
         if (shieldCharge <= 0) return baseMult;
         const boost = 1 + (shieldCharge / 100) * 1.5;
         addComicPop(hero.x + 12, hero.y - 104, boost >= 2 ? 'KINETIC 2X!' : 'CHARGED!', '#fde047');
-        addFloatText(hero.x + 12, hero.y - 84, `ABSORBED ${Math.round(boost * 100)}%`, '#fde047', 12);
-        shieldCharge = 0;
-        return baseMult * boost;
+        shieldCharge = 0; return baseMult * boost;
       }
 
       function spawnBossShatter(b) {
         if (boss.shattered) return;
         boss.shattered = true;
-        const count = b.shatter ? 28 : 16;
-        for (let i = 0; i < count; i++) {
-          shards.push({
-            x: boss.x + (Math.random() - 0.5) * 44, y: boss.y - 20 - Math.random() * 68,
-            vx: (Math.random() - 0.5) * 420, vy: -160 - Math.random() * 280,
-            size: 6 + Math.random() * 11, rot: Math.random() * Math.PI * 2,
-            vRot: (Math.random() - 0.5) * 14, color: i % 3 === 0 ? '#fde047' : b.color, alpha: 1
-          });
+        spawnExplosion(boss.x, boss.y - 44, 1.9, '#fde047');
+        for (let i = 0; i < (b.shatter ? 28 : 16); i++) {
+          shards.push({ x: boss.x + (Math.random() - 0.5) * 44, y: boss.y - 20 - Math.random() * 68, vx: (Math.random() - 0.5) * 420, vy: -160 - Math.random() * 280, size: 6 + Math.random() * 11, color: i % 3 === 0 ? '#fde047' : b.color, alpha: 1 });
         }
       }
 
       function notifyParentStageComplete(stageNum) {
         if (notifySent || !isGauntlet) return;
         notifySent = true;
-        const payload = { type: stageNum >= totalStages ? 'RFL_BRAWLER_FINALE_COMPLETE' : 'RFL_BRAWLER_STAGE_COMPLETE', stage: stageNum, loop: gauntletLoop };
-        try {
-          if (window.parent && window.parent !== window) window.parent.postMessage(payload, '*');
-          if (window.opener && !window.opener.closed) window.opener.postMessage(payload, '*');
-        } catch (_) {}
+        try { window.parent?.postMessage({ type: stageNum >= totalStages ? 'RFL_BRAWLER_FINALE_COMPLETE' : 'RFL_BRAWLER_STAGE_COMPLETE', stage: stageNum, loop: gauntletLoop }, '*'); } catch (_) {}
       }
 
       function pushClash(amount) {
         if (!clash) return;
-        clash.progress = Math.min(1, clash.progress + (clash.phase === 'beam_tug' ? amount : amount * 0.45));
-        shake = Math.max(shake, 6);
+        clash.progress = Math.min(1, clash.progress + amount); shake = Math.max(shake, 6);
         beep(580 + clash.progress * 320, 0.06, 'sawtooth', 0.09);
       }
 
@@ -1122,27 +994,13 @@
         if (mode !== 'fight') return;
         const h = HEROES[heroIndex];
         if (h.id === 'kofi') kofiHammerSwing = 0.26;
-        const aimDir = boss.x >= hero.x ? 1 : -1;
-        hero.facing = aimDir;
-        comboStep = comboTimer > 0 && comboStep < 3 ? comboStep + 1 : 1;
-        comboTimer = 0.72;
-        lastHitType = 'light';
-        const isFinisher = comboStep === 3;
-        const chargeMult = consumeKineticBoost(1.0);
-        const reach = Math.max(160, width * 0.28);
+        const aimDir = boss.x >= hero.x ? 1 : -1; hero.facing = aimDir;
+        comboStep = comboTimer > 0 && comboStep < 3 ? comboStep + 1 : 1; comboTimer = 0.72; lastHitType = 'light';
+        const isFinisher = comboStep === 3, chargeMult = consumeKineticBoost(1.0), reach = Math.max(160, width * 0.28);
         const hitBoss = Math.abs(boss.x - hero.x) < reach;
-        vfxQueue.push({
-          type: h.volleyType || 'volt_arc',
-          x1: hero.x + 20 * aimDir, y1: hero.y - 42,
-          x2: hitBoss ? boss.x : hero.x + reach * aimDir, y2: boss.y - 42,
-          color: chargeMult > 1 ? '#fde047' : h.color, accent: h.accent, life: isFinisher ? 0.34 : 0.22, maxLife: isFinisher ? 0.34 : 0.22
-        });
+        vfxQueue.push({ type: h.volleyType, x1: hero.x + 20 * aimDir, y1: hero.y - 42, x2: hitBoss ? boss.x : hero.x + reach * aimDir, y2: boss.y - 42, color: chargeMult > 1 ? '#fde047' : h.color, accent: h.accent, life: isFinisher ? 0.34 : 0.22, maxLife: isFinisher ? 0.34 : 0.22 });
         beep(isFinisher ? 360 : 250, 0.09, 'sawtooth', 0.08);
-        if (hitBoss) {
-          applyBossHit(Math.round((isFinisher ? 22 : 12) * chargeMult), chargeMult >= 2, isFinisher ? '3-HIT! ' : '');
-          if (isFinisher) { boss.x = Math.min(width - 42, boss.x + 36); addComicPop(boss.x, boss.y - 108, h.comicPop, h.accent); playDing(); }
-          hitstop = isFinisher ? 0.03 : 0.015; shake = isFinisher ? 6 : 3;
-        }
+        if (hitBoss) { applyBossHit(Math.round((isFinisher ? 22 : 12) * chargeMult), chargeMult >= 2, isFinisher ? '3-HIT! ' : ''); if (isFinisher) { boss.x = Math.min(width - 42, boss.x + 36); addComicPop(boss.x, boss.y - 108, h.comicPop, h.accent); playDing(); } hitstop = isFinisher ? 0.03 : 0.015; shake = isFinisher ? 6 : 3; }
         syncHUD();
       }
 
@@ -1151,248 +1009,109 @@
         if (mode !== 'fight') return;
         const h = HEROES[heroIndex];
         if (h.id === 'kofi') kofiHammerSwing = 0.38;
-        const aimDir = boss.x >= hero.x ? 1 : -1;
-        hero.facing = aimDir;
-        const cancelBonus = (comboTimer > 0 && lastHitType === 'light') ? 1.22 : 1.0;
-        const chargeMult = consumeKineticBoost(cancelBonus);
-        const isAirDive = !hero.onGround;
-        if (isAirDive) hero.vy = 540;
-        const reach = Math.max(190, width * 0.34);
-        const hitBoss = Math.abs(boss.x - hero.x) < reach;
-        vfxQueue.push({
-          type: h.id === 'marcus' ? 'volt_arc' : h.volleyType,
-          x1: hero.x + 18 * aimDir, y1: hero.y - 46,
-          x2: hitBoss ? boss.x : hero.x + reach * aimDir, y2: boss.y - 34,
-          color: '#fde047', accent: h.color, life: 0.38, maxLife: 0.38
-        });
+        const aimDir = boss.x >= hero.x ? 1 : -1; hero.facing = aimDir;
+        const cancelBonus = (comboTimer > 0 && lastHitType === 'light') ? 1.22 : 1.0, chargeMult = consumeKineticBoost(cancelBonus);
+        const isAirDive = !hero.onGround; if (isAirDive) hero.vy = 540;
+        const reach = Math.max(190, width * 0.34), hitBoss = Math.abs(boss.x - hero.x) < reach;
+        vfxQueue.push({ type: h.id === 'marcus' ? 'volt_arc' : h.volleyType, x1: hero.x + 18 * aimDir, y1: hero.y - 46, x2: hitBoss ? boss.x : hero.x + reach * aimDir, y2: boss.y - 34, color: '#fde047', accent: h.color, life: 0.38, maxLife: 0.38 });
         flash = 0.24; shake = 8; playHeavyImpact(140);
-        if (hitBoss) {
-          applyBossHit(Math.round((isAirDive ? 34 : 28) * chargeMult), true, cancelBonus > 1 ? 'CANCEL! ' : (isAirDive ? 'AIR! ' : 'BRK '));
-          boss.x = Math.min(width - 42, boss.x + 48);
-          addComicPop(boss.x, boss.y - 110, 'POW!', '#fde047'); playDing();
-          hitstop = 0.035; comboStep = Math.min(3, comboStep + 1); comboTimer = 0.72; lastHitType = 'heavy';
-        }
+        if (hitBoss) { applyBossHit(Math.round((isAirDive ? 34 : 28) * chargeMult), true, cancelBonus > 1 ? 'CANCEL! ' : ''); boss.x = Math.min(width - 42, boss.x + 48); addComicPop(boss.x, boss.y - 110, 'POW!', '#fde047'); playDing(); hitstop = 0.035; comboStep = Math.min(3, comboStep + 1); comboTimer = 0.72; lastHitType = 'heavy'; }
         syncHUD();
       }
 
       function fireHeroOrb() {
         if (mode === 'clash') { pushClash(0.06); return; }
         if (mode !== 'fight' || orbCooldown > 0) return;
-        const h = HEROES[heroIndex];
-        orbCooldown = 0.35;
-        const isCancel = comboStep > 0 && comboTimer > 0;
-        const throwDir = boss.x >= hero.x ? 1 : -1;
-        hero.facing = throwDir;
-
-        if (h.id === 'kofi') {
-          hammerVolley.push({
-            x: hero.x + 28 * throwDir, y: hero.y - 44,
-            dir: throwDir, returning: false, rot: 0, hitOut: false, hitBack: false,
-            dist: 0, maxDist: Math.min(width * 0.72, Math.max(220, Math.abs(boss.x - hero.x) + 70))
-          });
-          addFloatText(hero.x, hero.y - 84, 'MULTI-HAMMER!', '#fde047');
-        } else if (h.id === 'amina') {
-          projectiles.push({
-            from: 'hero', kind: 'boomerang', returning: false, hitOut: false, hitBack: false,
-            dir: throwDir, startX: hero.x,
-            maxDist: Math.min(width * 0.72, Math.max(220, Math.abs(boss.x - hero.x) + 70)),
-            x: hero.x + 26 * throwDir, y: hero.y - 42, vx: 500 * throwDir, vy: 0,
-            r: 10, dmg: isCancel ? 22 : 16, color: '#f97316', rot: 0
-          });
-          if (isCancel) addFloatText(hero.x, hero.y - 82, 'SPEAR CANCEL!', '#fde047');
-        } else if (h.id === 'xochitl' && isCancel) {
-          [-18, -9, 0, 9, 18].forEach(deg => {
-            const rad = deg * Math.PI / 180;
-            projectiles.push({ from: 'hero', x: hero.x + 26 * throwDir, y: hero.y - 38, vx: Math.cos(rad) * 470 * throwDir, vy: Math.sin(rad) * 240, r: 6, dmg: 8, color: '#fb923c' });
-          });
-          addFloatText(hero.x, hero.y - 80, 'SOLAR CANCEL!', '#fde047');
-        } else {
-          projectiles.push({ from: 'hero', x: hero.x + 26 * throwDir, y: hero.y - 38, vx: 430 * throwDir, vy: 0, r: isCancel ? 10 : 8, dmg: isCancel ? 18 : 13, color: h.color });
-        }
+        const h = HEROES[heroIndex]; orbCooldown = 0.35;
+        const isCancel = comboStep > 0 && comboTimer > 0, throwDir = boss.x >= hero.x ? 1 : -1; hero.facing = throwDir;
+        if (h.id === 'kofi') hammerVolley.push({ x: hero.x + 28 * throwDir, y: hero.y - 44, dir: throwDir, returning: false, rot: 0, hitOut: false, hitBack: false, dist: 0, maxDist: Math.min(width * 0.72, Math.max(220, Math.abs(boss.x - hero.x) + 70)) });
+        else if (h.id === 'amina') projectiles.push({ from: 'hero', kind: 'boomerang', returning: false, hitOut: false, hitBack: false, dir: throwDir, startX: hero.x, maxDist: Math.min(width * 0.72, Math.max(220, Math.abs(boss.x - hero.x) + 70)), x: hero.x + 26 * throwDir, y: hero.y - 42, vx: 500 * throwDir, vy: 0, r: 10, dmg: isCancel ? 22 : 16, color: '#f97316' });
+        else projectiles.push({ from: 'hero', x: hero.x + 26 * throwDir, y: hero.y - 38, vx: 430 * throwDir, vy: 0, r: isCancel ? 10 : 8, dmg: isCancel ? 18 : 13, color: h.color });
         beep(isCancel ? 660 : 520, 0.08, 'sine', 0.07);
       }
 
       function triggerSignature() {
         if (mode === 'clash') { pushClash(0.1); return; }
         if (mode !== 'fight' || sigCooldown > 0) return;
-        const h = HEROES[heroIndex];
-        const cancelBoost = comboTimer > 0 ? 1.2 : 1.0;
-        sigCooldown = h.id === 'symbiote' ? 0.25 : 4.2;
-        flash = 0.25; shake = 7;
+        const h = HEROES[heroIndex], cancelBoost = comboTimer > 0 ? 1.2 : 1.0;
+        sigCooldown = h.id === 'symbiote' ? 0.25 : 4.2; flash = 0.25; shake = 7;
 
-        if (h.id === 'marcus') {
-          elecZone = { x: boss.x, timer: 2.8 };
-          vfxQueue.push({ type: 'volt_arc', x1: hero.x, y1: hero.y - 44, x2: boss.x, y2: boss.y - 30, color: '#38bdf8', accent: '#fde047', life: 0.45, maxLife: 0.45 });
-          applyBossHit(Math.round(34 * cancelBoost), true, 'HELIX '); addComicPop(boss.x, boss.y - 108, 'ZAP!', '#38bdf8');
-        } else if (h.id === 'symbiote') {
+        if (h.id === 'marcus') { elecZone = { x: boss.x, timer: 2.8 }; applyBossHit(Math.round(34 * cancelBoost), true, 'HELIX '); }
+        else if (h.id === 'symbiote') {
           const dir = boss.x >= hero.x ? 1 : -1;
-          const spawnX = hero.x + 28 * dir;
-          if (!lionRush) {
-            lionRush = { x: spawnX, timer: 0.55, hit: false, beamMode: false, dir, speed: 780, hits: 0 };
-          } else {
-            lionRush.x = spawnX; lionRush.dir = dir; lionRush.timer = 0.55; lionRush.hit = false;
-            lionRush.speed = Math.min(1300, (lionRush.speed || 780) + 120);
-          }
-          bossRings.push({ x: hero.x + 24, y: hero.y - 42, r: 16, maxR: 150, color: '#fde047', hit: true });
-          addComicPop(hero.x + 40, boss.y - 98, 'ROAR!', '#fde047');
-          banner.textContent = 'SYMBIOTE PRIME: RAPID SOLAR LION!';
-          playDing();
-        } else if (h.id === 'nnamdi') {
-          stunTimer = 1.65;
-          vfxQueue.push({ type: 'sonic_ring', x1: hero.x + 18, y1: hero.y - 40, x2: boss.x, y2: boss.y - 40, color: '#a855f7', accent: '#38bdf8', life: 0.6, maxLife: 0.6 });
-          applyBossHit(Math.round(26 * cancelBoost), true, 'BELL '); addComicPop(boss.x, boss.y - 106, 'BING!', '#c084fc');
-        } else if (h.id === 'kofi') {
-          kofiHammerSwing = 0.45;
+          lionRush = { x: hero.x + 28 * dir, timer: 0.55, hit: false, beamMode: false, dir, speed: 780 };
+          addComicPop(boss.x, boss.y - 98, 'ROAR!', '#fde047');
+        } else if (h.id === 'nnamdi') { stunTimer = 1.65; applyBossHit(Math.round(26 * cancelBoost), true, 'BELL '); }
+        else if (h.id === 'kofi') {
+          kofiHammerSwing = 0.45; applyBossHit(Math.round(34 * cancelBoost), true, 'FORGE ');
           const dir = boss.x >= hero.x ? 1 : -1;
-          applyBossHit(Math.round(34 * cancelBoost), true, 'FORGE ');
-          bossLavaWave = { x: hero.x + 28, vx: 300 * dir, timer: 0.9, hit: true, color: '#facc15' };
-          for (let k = 0; k < 2; k++) {
-            hammerVolley.push({
-              x: hero.x + (34 + k * 24) * dir, y: hero.y - 44 - k * 14,
-              dir, returning: false, rot: k * 1.4, hitOut: false, hitBack: false,
-              dist: 0, maxDist: Math.min(width * 0.72, Math.max(230, Math.abs(boss.x - hero.x) + 70))
-            });
-          }
-          for (let i = 0; i < 6; i++) {
-            goldShards.push({ x: hero.x + 36, y: groundY - 12, vx: (140 + Math.random() * 240) * dir, vy: -180 - Math.random() * 140, r: 6 + Math.random() * 4, life: 1.5, hit: false });
-          }
-          addComicPop(boss.x, boss.y - 108, 'CLANG!', '#fde047');
-          banner.textContent = 'KOFI OSEI: MULTI-HAMMER BARRAGE & SHARDS!';
+          hammerVolley.push({ x: hero.x + 34 * dir, y: hero.y - 44, dir, returning: false, rot: 0, hitOut: false, hitBack: false, dist: 0, maxDist: Math.min(width * 0.72, Math.max(230, Math.abs(boss.x - hero.x) + 70)) });
         } else if (h.id === 'amina') {
-          aminaHoverTimer = 1.15;
-          hero.vy = -120;
-          hero.onGround = false;
+          aminaHoverTimer = 1.15; hero.vy = -120; hero.onGround = false;
           const dir = boss.x >= hero.x ? 1 : -1;
-          if (!elephantStampede) {
-            elephantStampede = { x: dir > 0 ? -120 : width + 120, y: groundY - 2, dir, speed: 560, stride: 0, hitCd: 0, bounces: 1 };
-          } else {
-            elephantStampede.dir *= -1;
-            elephantStampede.speed = Math.min(960, elephantStampede.speed + 110);
-            elephantStampede.bounces = (elephantStampede.bounces || 1) + 1;
-            elephantStampede.hitCd = 0;
-          }
-          [-34, 0, 34].forEach(off => vfxQueue.push({ type: 'orbital_lance', x1: boss.x + off, y1: 0, x2: boss.x + off * 0.4, y2: boss.y - 10, color: '#fde047', accent: '#c084fc', life: 0.52, maxLife: 0.52 }));
+          elephantStampede = { x: dir > 0 ? -120 : width + 120, y: groundY - 2, dir, speed: 560, stride: 0, hitCd: 0, bounces: 1 };
           applyBossHit(Math.round(32 * cancelBoost), true, 'STORM ');
-          addComicPop(boss.x, boss.y - 110, 'STAMPEDE!', '#fde047');
-          banner.textContent = 'AMINA ZAZZAU: BOUNCING WAR ELEPHANT!';
         } else if (h.id === 'wakan') {
-          netTrapTimer = 2.6;
-          stunTimer = Math.max(stunTimer, 2.2);
-          boss.guarding = false; boss.guardTimer = 0;
-          bossLavaWave = null;
+          netTrapTimer = 2.6; stunTimer = Math.max(stunTimer, 2.2); boss.guarding = false; bossLavaWave = null;
           stormTideRing = { x: hero.x + 28, y: hero.y - 38, r: 14, maxR: 260, life: 0.75, hit: false };
           applyBossHit(Math.round(28 * cancelBoost), true, 'TIDE ');
-          addComicPop(boss.x, boss.y - 108, 'SURGE!', '#22d3ee');
-          banner.textContent = 'WAKAN: STORM TIDE SIGNAL!';
-        } else {
+        } else if (h.id === 'xochitl') {
+          // Xochitl's Golden Eagle War Bird: Solar Fire Plume + Dive Strike
           xochitlGlide = { x: width - 48, y: Math.max(76, groundY - 128), vx: -Math.max(240, width * 0.42), fireCd: 0.06, timer: 1.55 };
+          spiritEagle = { x: hero.x, y: groundY - 165, vx: 480, frame: 0, frameTimer: 0, life: 1.4, stage: 0, hitCount: 0 };
           hero.vy = -260; hero.onGround = false;
-          addComicPop(width - 96, groundY - 140, 'GLIDE!', '#fb923c');
-          banner.textContent = 'XOCHITL: WING-GLIDE FEATHER DAGGER BARRAGE!';
+          addComicPop(boss.x, boss.y - 120, 'SOLAR TALON!', '#fb923c');
+        } else if (h.id === 'akecheta') {
+          // Akecheta's Timber Wolf: Spirit Lunge + Pack Shockwave Howl
+          const dir = boss.x >= hero.x ? 1 : -1;
+          spiritWolf = { x: hero.x + 24 * dir, y: groundY - 16, dir, vx: 640 * dir, frame: 0, frameTimer: 0, life: 1.4, stage: 0, hitCount: 0 };
+          addComicPop(boss.x, boss.y - 110, 'WOLF HOWL!', '#34d399');
         }
         playDing(); syncHUD();
       }
 
       function executeBossSignature(b) {
-        const type = b.sigType || 'void_rift';
-        const dirToHero = hero.x >= boss.x ? 1 : -1;
+        const type = b.sigType || 'void_rift', dirToHero = hero.x >= boss.x ? 1 : -1;
         shake = Math.max(shake, 8);
         if (type === 'chrono_phase') {
           bossAfterimage = { x: boss.x, y: boss.y, alpha: 0.85 };
-          const behindX = hero.x > width * 0.5 ? Math.max(64, hero.x - 125) : Math.min(width - 64, hero.x + 125);
-          boss.x = behindX; boss.phaseAlpha = 0.25;
-          setTimeout(() => { boss.phaseAlpha = 1; }, 220);
-          const aim = hero.x >= boss.x ? 1 : -1;
-          [-12, 12].forEach(dy => projectiles.push({ from: 'boss', x: boss.x + 22 * aim, y: boss.y - 42 + dy, vx: 380 * aim, vy: 0, r: 8, dmg: 15, color: '#ef4444' }));
-          addComicPop(boss.x, boss.y - 110, 'SHIFT!', '#ef4444');
-          banner.textContent = 'CHRONO LOCK BLINKED BEHIND YOU!';
+          boss.x = hero.x > width * 0.5 ? Math.max(64, hero.x - 125) : Math.min(width - 64, hero.x + 125);
+          [-12, 12].forEach(dy => projectiles.push({ from: 'boss', x: boss.x + 22 * dirToHero, y: boss.y - 42 + dy, vx: 380 * dirToHero, vy: 0, r: 8, dmg: 15, color: '#ef4444' }));
         } else if (type === 'magma_surge' || type === 'nexus_nova') {
-          bossLavaWave = { x: boss.x - 20, vx: -340, timer: 2.2, hit: false, color: b.color };
-          [-16, 0, 16].forEach(deg => { const rad = deg * Math.PI / 180; projectiles.push({ from: 'boss', x: boss.x - 24, y: boss.y - 54, vx: -Math.cos(rad) * 310, vy: Math.sin(rad) * 180, r: 7, dmg: 12, color: '#fb923c' }); });
-          addComicPop(boss.x, boss.y - 112, 'MAGMA!', '#fb923c');
+          bossLavaWave = { x: boss.x - 20, vx: -320, timer: 2.8, hit: false, color: b.color };
         } else if (type === 'harmonic_wave') {
           distortTimer = 1.6;
-          bossRings.push({ x: boss.x, y: boss.y - 40, r: 16, maxR: Math.max(width * 0.55, 280), color: '#ec4899', hit: false });
-          playHeavyImpact(90); addComicPop(boss.x, boss.y - 110, 'PULSE!', '#f472b6');
+          bossRings.push({ x: boss.x, y: boss.y - 40, r: 18, maxR: Math.max(width * 0.58, 300), color: '#ec4899', hit: false });
         } else if (type === 'volt_volley') {
           [-14, 0, 14].forEach(deg => { const rad = deg * Math.PI / 180; projectiles.push({ from: 'boss', x: boss.x - 26, y: boss.y - 44, vx: -Math.cos(rad) * 420, vy: Math.sin(rad) * 200, r: 8, dmg: 13, color: '#facc15' }); });
-          vfxQueue.push({ type: 'orbital_lance', x1: hero.x, y1: 0, x2: hero.x, y2: groundY - 8, color: '#facc15', accent: '#38bdf8', life: 0.35, maxLife: 0.35 });
         } else if (type === 'void_rift') {
-          [-1, 1].forEach(side => projectiles.push({ from: 'boss', x: boss.x + side * 24, y: boss.y - 44, vx: (hero.x >= boss.x ? 1 : -1) * 350, vy: side * 65, r: 9, dmg: 16, color: '#c084fc' }));
-        } else if (type === 'guard_breaker' || type === 'iron_slam') {
-          bossAfterimage = { x: boss.x, y: boss.y, alpha: 0.7 };
-          boss.x = Math.max(hero.x + 76, boss.x - 110);
-          bossRings.push({ x: boss.x, y: groundY - 6, r: 14, maxR: 165, color: b.color, hit: false, breaker: true });
-          playHeavyImpact(75);
-        } else if (type === 'venom_lunge' || type === 'prism_blink') {
-          boss.x = Math.max(64, Math.min(width - 64, hero.x + (hero.x < boss.x ? 92 : -92)));
-          [-22, 0, 22].forEach(deg => { const rad = deg * Math.PI / 180; projectiles.push({ from: 'boss', x: boss.x + (hero.x >= boss.x ? 20 : -20), y: boss.y - 40, vx: (hero.x >= boss.x ? 1 : -1) * Math.cos(rad) * 390, vy: Math.sin(rad) * 190, r: 7, dmg: 12, color: b.color }); });
+          [-1, 1].forEach(side => projectiles.push({ from: 'boss', x: boss.x + side * 24, y: boss.y - 44, vx: dirToHero * 350, vy: side * 65, r: 9, dmg: 16, color: '#c084fc' }));
         } else {
-          hero.x += (boss.x - hero.x) * 0.28;
-          bossRings.push({ x: boss.x, y: boss.y - 42, r: 18, maxR: 220, color: '#c084fc', hit: false });
-          projectiles.push({ from: 'boss', x: boss.x - 24, y: boss.y - 38, vx: dirToHero * 370, vy: 0, r: 11, dmg: 17, color: '#e879f9' });
+          bossRings.push({ x: boss.x, y: groundY - 6, r: 16, maxR: 185, color: b.color, hit: false, breaker: type === 'guard_breaker' || type === 'iron_slam' });
         }
       }
 
       function triggerTrinitySurge() {
         if (mode === 'clash') { pushClash(0.14); return; }
         if (mode !== 'fight' || surge < 100) return;
-        const h = HEROES[heroIndex];
-        const b = getActiveBoss();
-        surge = 0; boss.guarding = false; boss.guardTimer = 0;
+        const h = HEROES[heroIndex], b = getActiveBoss();
+        surge = 0; boss.guarding = false;
         if (h.vehicle === 'ship' || h.id === 'amina') triggerFlyby();
-
         if (h.isPrime && b.isVoidAnchor) {
-          mode = 'clash';
-          clash = { phase: 'allies', phaseTime: 0, alliesDur: 1.5, dissolveDur: 1.0, tugDur: 3.4, lionAlpha: 1, beamAlpha: 0.55, progress: 0.5, timer: 5.9 };
-          primeOverlayTimer = 5.9; primeOverlayStart = performance.now(); projectiles.length = 0;
-          addComicPop(width * 0.5, groundY - 120, mirrorMode ? 'MIRROR CLASH!' : 'OGWU-NWANNE!', '#fde047');
-          banner.textContent = 'BEAMS PUSH THE LIONS — THEN DISSOLVE INTO THE TUG-OF-WAR!';
-          beep(720, 0.3, 'sawtooth', 0.12); syncHUD(); return;
+          mode = 'clash'; clash = { phase: 'beam_tug', progress: 0.5, timer: 4.8 };
+          primeOverlayTimer = 4.8; primeOverlayStart = performance.now(); projectiles.length = 0; syncHUD(); return;
         }
-
-        projectiles.length = 0; flash = 0.55; shake = 11; hitstop = 0.05; beep(780, 0.28, 'sawtooth', 0.12);
-        primeOverlayTimer = 1.65; primeOverlayStart = performance.now();
-        if (h.isPrime) {
-          beamTimer = 1.1; lionRush = { x: hero.x + 28, timer: 1.05, hit: false, beamMode: true, dir: 1, speed: 680 };
-          elecZone = { x: boss.x, timer: 3.2 }; stunTimer = Math.max(stunTimer, 2.0);
-          applyBossHit(Math.round(boss.maxHp * 0.48), true, 'TRINITY ');
-          addComicPop(boss.x, boss.y - 115, 'MAX IMPACT!', '#fde047');
-          banner.textContent = 'THREE PRIMES CONVERGE — MAXIMUM TRINITY SURGE!';
-        } else if (h.id === 'kofi') {
-          kofiHammerSwing = 0.65; anvilSlam = { x: boss.x, y: -140, targetY: groundY - 12, life: 1.2, hit: false };
-          vfxQueue.push({ type: 'orbital_lance', x1: boss.x, y1: 0, x2: boss.x, y2: groundY, color: '#facc15', accent: '#f59e0b', life: 0.85, maxLife: 0.85 });
-          applyBossHit(Math.round(boss.maxHp * 0.35), true, 'ANVIL ');
-        } else if (h.id === 'wakan') {
-          tsunamiWave = { x: hero.x + 20, timer: 1.65 };
-          stormTideRing = { x: hero.x + 30, y: groundY - 38, r: 18, maxR: width * 0.72, life: 0.9, hit: false };
-          bossLavaWave = null;
-          applyBossHit(Math.round(boss.maxHp * 0.34), true, 'TSUNAMI ');
-        } else if (h.id === 'amina') {
-          elephantStampede = { x: -160, y: groundY - 2, dir: 1, speed: 620, stride: 0, hitCd: 0, bounces: 2 };
-          [-90, -60, -30, 0, 30, 60, 90].forEach(off => vfxQueue.push({ type: 'orbital_lance', x1: boss.x + off, y1: 0, x2: boss.x + off * 0.25, y2: boss.y - 10, color: '#fde047', accent: '#c084fc', life: 0.7, maxLife: 0.7 }));
-          applyBossHit(Math.round(boss.maxHp * 0.36), true, 'QUEEN ');
-        } else {
-          solarShieldTimer = 2.8; gatlingTimer = 0.82; gatlingTick = 0;
-          applyBossHit(Math.round(boss.maxHp * 0.30), true, 'SOLAR ');
-        }
+        projectiles.length = 0; flash = 0.55; shake = 11; hitstop = 0.05;
+        beamTimer = 1.1; applyBossHit(Math.round(boss.maxHp * 0.38), true, 'TRINITY ');
         score += 900; syncHUD();
       }
 
       function triggerLuetta() {
         if (luettaCooldown > 0 || !['fight', 'clash'].includes(mode)) return;
-        luettaCooldown = 5.0;
-        dossier.classList.remove('open');
+        luettaCooldown = 5.0; dossier.classList.remove('open');
         luettaGlow = 1.45; luettaAscentTimer = LUETTA_DURATION; luettaBanner.style.display = 'block';
-        hero.hp = Math.min(hero.maxHp, hero.hp + 45); addSurge(30); projectiles.length = 0; flash = 0.5; shake = 7;
-        const b = getActiveBoss();
-        if (b?.isVoidAnchor) { boss.voidWeakenedTimer = 4.5; boss.cloneDrift = 1.0; }
-        if (mode === 'clash' && clash) {
-          clash.progress = Math.min(1, clash.progress + 0.36); clash.timer = Math.max(clash.timer, 2.2);
-          banner.textContent = 'MOTHER LUETTA: CLASH OVERPOWERED!';
-        } else {
-          banner.textContent = 'MOTHER LUETTA DESCENDS: +45 HP & RIFT SEALED';
-        }
+        hero.hp = Math.min(hero.maxHp, hero.hp + 45); addSurge(30); projectiles.length = 0;
+        if (mode === 'clash' && clash) clash.progress = Math.min(1, clash.progress + 0.36);
         beep(660, 0.25, 'triangle', 0.11); syncHUD();
       }
 
@@ -1400,30 +1119,19 @@
         const b = getActiveBoss(), nextBoss = BOSSES[(bossIndex + 1) % BOSSES.length];
         if (boss.hp <= 0 && mode === 'fight') {
           mode = 'ko'; stageCleared = true; setNextBossLock(true);
-          const wk = isWeekendChallenge();
-          const oreGain = Math.round(120 * (wk ? 2 : 1) * (isGauntlet ? (1 + (gauntletLoop - 1) * 0.25) : 1));
-          ore += oreGain; score += 1500 * gauntletLoop; flash = 0.65; shake = 10;
-          if (gauntletLoop >= 2 && !unlockedSkins.includes('solar-sovereign')) unlockedSkins.push('solar-sovereign');
-          if (wk && !unlockedSkins.includes('void-remnant')) unlockedSkins.push('void-remnant');
-          saveMeta();
-          syncWallet(1500 * gauntletLoop, oreGain); spawnBossShatter(b);
-          recordDailyScore(score, 'K.O.');
-          banner.textContent = `K.O. — ${b.name} SHATTERED`;
-          dossierTitle.textContent = mirrorMode ? 'MIRROR DOSSIER • REPORT' : (b.isVoidAnchor ? 'COMIC DOSSIER • OGWU-NWANNE' : 'COMIC DOSSIER • REPORT');
-          dossierStamp.textContent = b.isVoidAnchor ? 'RECLAIMED' : 'NEUTRALIZED';
-          dossierStats.innerHTML = `Player: <strong>${playerTag}</strong><br>Target: <strong>${b.name}</strong><br>Hero HP Left: <strong>${Math.round(hero.hp)}/${hero.maxHp}</strong><br>Larimar Ore Earned: <strong>+${oreGain}</strong><br>Total Score: <strong>${score}</strong>`;
+          const oreGain = Math.round(120 * (isWeekendChallenge() ? 2 : 1) * (isGauntlet ? (1 + (gauntletLoop - 1) * 0.25) : 1));
+          ore += oreGain; score += 1500 * gauntletLoop;
+          syncWallet(1500 * gauntletLoop, oreGain); spawnBossShatter(b); recordDailyScore(score, 'K.O.');
+          dossierTitle.textContent = 'COMIC DOSSIER • REPORT'; dossierStamp.textContent = 'NEUTRALIZED';
+          dossierStats.innerHTML = `Player: <strong>${playerTag}</strong><br>Target: <strong>${b.name}</strong><br>Ore: <strong>+${oreGain}</strong><br>Score: <strong>${score}</strong>`;
           dossierLuetta.innerHTML = `"Hold the line. <strong>${nextBoss.name}</strong> is moving in. ${nextBoss.brief}"`;
           notifyParentStageComplete(bossIndex + 1);
           setTimeout(() => { if (mode === 'ko') dossier.classList.add('open'); }, 850); syncHUD();
         } else if (hero.hp <= 0 && mode === 'fight') {
-          mode = 'defeat'; stageCleared = false; setNextBossLock(false);
-          recordDailyScore(score, 'DOWNED');
-          banner.textContent = 'BREACH OVERWHELMED';
-          dossierTitle.textContent = 'COMIC DOSSIER • ALERT';
-          dossierStamp.textContent = 'DOWNED';
-          dossierStats.innerHTML = `Player: <strong>${playerTag}</strong><br>Rival: <strong>${b.name}</strong><br>Boss HP Left: <strong>${Math.round(boss.hp)}/${boss.maxHp}</strong><br>Score: <strong>${score}</strong>`;
-          dossierLuetta.innerHTML = `"Call on me faster next time! ${b.brief}"`;
-          dossier.classList.add('open');
+          mode = 'defeat'; stageCleared = false; setNextBossLock(false); recordDailyScore(score, 'DOWNED');
+          dossierTitle.textContent = 'COMIC DOSSIER • ALERT'; dossierStamp.textContent = 'DOWNED';
+          dossierStats.innerHTML = `Player: <strong>${playerTag}</strong><br>Rival: <strong>${b.name}</strong><br>Score: <strong>${score}</strong>`;
+          dossierLuetta.innerHTML = `"Call on me faster next time! ${b.brief}"`; dossier.classList.add('open');
         }
       }
 
@@ -1444,42 +1152,15 @@
       luettaBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); triggerLuetta(); });
       document.getElementById('btn-replay').addEventListener('click', () => startStage(false));
       heroToggle.addEventListener('click', () => { heroIndex = (heroIndex + 1) % HEROES.length; startStage(false); });
-      bossToggle.addEventListener('click', () => {
-        if (mirrorMode) {
-          const primes = HEROES.filter(x => x.isPrime);
-          const nextPrime = primes[(primes.findIndex(x => x.id === HEROES[heroIndex].id) + 1) % primes.length];
-          heroIndex = HEROES.findIndex(x => x.id === nextPrime.id);
-        } else {
-          bossIndex = (bossIndex + 1) % BOSSES.length;
-        }
-        startStage(false);
-      });
+      bossToggle.addEventListener('click', () => { bossIndex = (bossIndex + 1) % BOSSES.length; startStage(false); });
       mirrorToggle.addEventListener('click', () => { mirrorMode = !mirrorMode; if (mirrorMode && !HEROES[heroIndex].isPrime) heroIndex = HEROES.findIndex(x => x.isPrime); startStage(false); });
       gauntletToggle.addEventListener('click', () => { isGauntlet = !isGauntlet; startStage(false); });
       skinsBtn.addEventListener('click', () => { renderSkinLocker(); renderDailyBoards(); lockerModal.classList.add('open'); });
       closeLockerBtn.addEventListener('click', () => lockerModal.classList.remove('open'));
-      tagBtn.addEventListener('click', () => {
-        const next = prompt('Enter your Vanguard callsign / name:', playerTag);
-        if (next && next.trim()) {
-          playerTag = next.trim().slice(0, 14).toUpperCase();
-          saveMeta();
-          syncHUD();
-        }
-      });
+      tagBtn.addEventListener('click', () => { const next = prompt('Enter callsign:', playerTag); if (next && next.trim()) { playerTag = next.trim().slice(0, 14).toUpperCase(); saveMeta(); syncHUD(); } });
       sfxToggle.addEventListener('click', () => { sfxEnabled = !sfxEnabled; sfxToggle.textContent = `SFX: ${sfxEnabled ? 'ON' : 'OFF'}`; });
       retryStageBtn.addEventListener('click', () => startStage(false));
-      nextStageBtn.addEventListener('click', () => {
-        if (!stageCleared) return;
-        if (isGauntlet && bossIndex === BOSSES.length - 1) {
-          gauntletLoop += 1;
-          saveMeta();
-          bossIndex = 0;
-        } else {
-          bossIndex = (bossIndex + 1) % BOSSES.length;
-        }
-        heroIndex = (heroIndex + 1) % HEROES.length;
-        startStage(false);
-      });
+      nextStageBtn.addEventListener('click', () => { if (!stageCleared) return; bossIndex = (bossIndex + 1) % BOSSES.length; heroIndex = (heroIndex + 1) % HEROES.length; startStage(false); });
 
       window.addEventListener('keydown', (e) => {
         if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = true;
@@ -1497,213 +1178,140 @@
 
       function drawBackdrop(h) {
         const sky = ctx.createLinearGradient(0, 0, 0, height);
-        if (h.id === 'marcus' || h.id === 'nnamdi') { sky.addColorStop(0, '#04091a'); sky.addColorStop(0.7, '#10203d'); sky.addColorStop(1, '#1e293b'); }
-        else if (h.id === 'wakan') { sky.addColorStop(0, '#02131d'); sky.addColorStop(0.7, '#063245'); sky.addColorStop(1, '#082f49'); }
-        else { sky.addColorStop(0, '#130720'); sky.addColorStop(0.65, '#3b154d'); sky.addColorStop(1, '#1e1b2e'); }
+        sky.addColorStop(0, '#04091a'); sky.addColorStop(0.7, '#10203d'); sky.addColorStop(1, '#1e293b');
         ctx.fillStyle = sky; ctx.fillRect(0, 0, width, height);
         if ((h.id === 'marcus' || h.id === 'nnamdi') && bgDetroit && bgDetroit._ready) { ctx.save(); ctx.globalAlpha = 0.36; ctx.drawImage(bgDetroit, 0, 0, width, groundY); ctx.restore(); }
-        ctx.fillStyle = h.id === 'wakan' ? '#0c2736' : '#0f172a'; ctx.fillRect(0, groundY, width, height - groundY);
+        ctx.fillStyle = '#0f172a'; ctx.fillRect(0, groundY, width, height - groundY);
         ctx.fillStyle = h.accent; ctx.globalAlpha = 0.35; ctx.fillRect(0, groundY, width, 3); ctx.globalAlpha = 1;
       }
 
-      function drawAerialFlyby(dt) {
-        if (!aerialFlyby) return;
-        aerialFlyby.x += aerialFlyby.speed * dt;
-        ctx.save();
-        if (flybyShipImg && flybyShipImg._ready) { ctx.globalAlpha = 0.9; ctx.drawImage(flybyShipImg, aerialFlyby.x - 66, aerialFlyby.y - 32, 132, 64); }
-        ctx.restore();
-        if (aerialFlyby.x > width + 180) aerialFlyby = null;
-      }
-
-      function drawVehicle(h) {
-        if (mode !== 'arrival' && mode !== 'walkup' && mode !== 'crash') return;
-        const img = h._vehicleImg; ctx.save();
-        if (img && img._ready) { const vw = Math.min(185, Math.max(115, width * 0.27)), vh = vw * 0.54; ctx.drawImage(img, vehicle.x - vw * 0.5, vehicle.y - vh + 6, vw, vh); }
-        ctx.restore();
-      }
-
-      function drawArrivalEffects() {
-        for (let i = arrivalDust.length - 1; i >= 0; i--) {
-          const d = arrivalDust[i]; d.x += d.vx * 0.016; d.y += d.vy * 0.016; d.vy += 260 * 0.016; d.life -= 0.016;
-          if (d.life <= 0) { arrivalDust.splice(i, 1); continue; }
-          ctx.save(); ctx.globalAlpha = Math.max(0, d.life / d.maxLife) * 0.72; ctx.fillStyle = d.color;
-          ctx.beginPath(); ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2); ctx.fill(); ctx.restore();
-        }
-      }
-
-      function drawLuettaAscent() {
-        if (luettaAscentTimer <= 0) return;
-        const elapsed = LUETTA_DURATION - luettaAscentTimer;
-        const hoverY = Math.max(92, groundY - 142);
-        let drawY = hoverY, alpha = 1;
-        if (elapsed < 0.85) { const p = elapsed / 0.85; drawY = -60 + (hoverY + 60) * (1 - Math.pow(1 - p, 3)); alpha = Math.min(1, p * 1.4); }
-        else if (elapsed > 1.95) { const p = (elapsed - 1.95) / (LUETTA_DURATION - 1.95); drawY = hoverY - (hoverY + 90) * (p * p); alpha = Math.max(0, 1 - p * 1.15); }
-        const cx = Math.max(58, Math.min(width - 58, hero.x));
-        ctx.save(); ctx.globalAlpha = alpha * 0.88;
-        const grad = ctx.createLinearGradient(cx - 48, 0, cx + 48, 0);
-        grad.addColorStop(0, 'rgba(245,197,66,0)'); grad.addColorStop(0.5, 'rgba(253,224,71,0.48)'); grad.addColorStop(1, 'rgba(245,197,66,0)');
-        ctx.fillStyle = grad; ctx.fillRect(cx - 50, 0, 100, groundY + 12);
-        ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(cx, drawY, 46, 0, Math.PI * 2); ctx.stroke();
-        if (luettaImg && luettaImg._ready) {
-          const lh = 98, lw = Math.min(96, lh * (luettaImg.naturalWidth / Math.max(1, luettaImg.naturalHeight)));
-          ctx.drawImage(luettaImg, cx - lw * 0.5, drawY - lh * 0.52, lw, lh);
-        } else {
-          ctx.fillStyle = '#f5c542'; ctx.beginPath(); ctx.arc(cx, drawY, 24, 0, Math.PI * 2); ctx.fill();
-        }
-        ctx.restore();
-      }
-
-      function drawSurgeBackdrops() {
-        if (mode === 'clash' && clash) return;
-        const scale = Math.max(0.82, Math.min(1.25, height / 520));
-        const h = HEROES[heroIndex], b = getActiveBoss();
-        const trioH = Math.min(height * CLASH_LAYOUT.crewHeightRatio, CLASH_LAYOUT.crewMaxPx * scale);
-        if (h.isPrime && primeOverlayTimer > 0 && trinityPrimeOverlay && trinityPrimeOverlay._ready) {
-          ctx.save(); ctx.globalAlpha = Math.min(0.85, primeOverlayTimer * 1.4);
-          const cw = Math.min(width * 0.36, trioH * (trinityPrimeOverlay.naturalWidth * 0.9 / Math.max(1, trinityPrimeOverlay.naturalHeight)));
-          ctx.drawImage(trinityPrimeOverlay, 0, 0, trinityPrimeOverlay.naturalWidth * 0.9, trinityPrimeOverlay.naturalHeight, Math.max(4, hero.x - cw * 0.45), groundY - trioH + 6, cw, trioH);
-          ctx.restore();
-        }
-        if (b.isVoidAnchor && !boss.shattered && boss.telegraph > 0 && trinityVoidAura && trinityVoidAura._ready) {
-          ctx.save(); ctx.globalAlpha = 0.58;
-          const vw = Math.min(width * 0.36, trioH * (trinityVoidAura.naturalWidth / Math.max(1, trinityVoidAura.naturalHeight)));
-          ctx.drawImage(trinityVoidAura, Math.min(width - vw - 4, boss.x - vw * 0.55), groundY - trioH + 6, vw, trioH);
-          ctx.restore();
-        }
-      }
-
-      function drawJaggedArc(x1, x2, y, color, amp, segs) {
-        ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = 2.6; ctx.beginPath(); ctx.moveTo(x1, y);
-        for (let i = 1; i < segs; i++) ctx.lineTo(x1 + (x2 - x1) * (i / segs), y + (Math.random() - 0.5) * amp);
-        ctx.lineTo(x2, y); ctx.stroke(); ctx.restore();
-      }
-      function drawVerticalLightning(x, yTop, yBottom, color, accent) {
-        ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = 6; ctx.shadowColor = accent; ctx.shadowBlur = 14;
-        ctx.beginPath(); ctx.moveTo(x, yTop);
-        for (let i = 1; i < 9; i++) ctx.lineTo(x + (Math.random() - 0.5) * 28, yTop + (yBottom - yTop) * (i / 9));
-        ctx.lineTo(x, yBottom); ctx.stroke(); ctx.restore();
-      }
-      function drawWakanEffects() {
-        if (tsunamiWave) {
-          ctx.save(); ctx.fillStyle = 'rgba(34,211,238,0.65)'; ctx.fillRect(tsunamiWave.x - 45, groundY - 70, 80, 70); ctx.restore();
-        }
-      }
-      function drawLionRush() {
-        if (!lionRush) return;
-        const lw = lionRush.beamMode ? 126 : 100, lh = lionRush.beamMode ? 98 : 78;
-        ctx.save();
-        if (solarLionImg && solarLionImg._ready) ctx.drawImage(solarLionImg, lionRush.x - lw * 0.5, groundY - 52 - lh * 0.52, lw, lh);
-        ctx.restore();
-      }
-      function drawAkanHammer(x, y, angle, scale = 1) {
-        ctx.save(); ctx.translate(x, y); ctx.rotate(angle); ctx.scale(scale, scale);
-        ctx.fillStyle = '#fde047'; ctx.fillRect(-18, -14, 36, 16); ctx.fillStyle = '#78350f'; ctx.fillRect(-3, -6, 6, 30);
-        ctx.restore();
-      }
-      function drawSculptedElephant(ex, ey, dir) {
-        ctx.save(); ctx.translate(ex, ey); ctx.scale(dir, 1);
-        if (warElephantImg && warElephantImg._ready) ctx.drawImage(warElephantImg, -78, -104, 156, 108);
-        else { ctx.fillStyle = '#fde047'; ctx.fillRect(-52, -72, 104, 68); }
-        ctx.restore();
-      }
-      function drawHeroBackRig(x, y, h) {
-        if (h.id === 'kofi' && kofiHammerSwing > 0) drawAkanHammer(x + 24, y - 42, 0.45, 0.92);
-      }
-
-      function stepAndDrawNewFX(dt) {
-        if (kofiHammerSwing > 0) kofiHammerSwing = Math.max(0, kofiHammerSwing - dt);
-        if (aminaHoverTimer > 0) { aminaHoverTimer = Math.max(0, aminaHoverTimer - dt); hero.vy = Math.min(hero.vy, 18); }
-
-        if (xochitlGlide) {
-          xochitlGlide.timer -= dt; xochitlGlide.x += xochitlGlide.vx * dt; xochitlGlide.fireCd -= dt;
-          hero.x = Math.max(36, Math.min(width - 36, xochitlGlide.x)); hero.y = xochitlGlide.y; hero.facing = -1; hero.onGround = false;
-          if (xochitlGlide.fireCd <= 0) {
-            xochitlGlide.fireCd = 0.14;
-            const dx = boss.x - xochitlGlide.x, dy = (boss.y - 38) - xochitlGlide.y, dist = Math.hypot(dx, dy) || 1;
-            projectiles.push({ from: 'hero', x: xochitlGlide.x, y: xochitlGlide.y + 8, vx: (dx / dist) * 560, vy: (dy / dist) * 560, r: 6, dmg: 9, color: '#fde047' });
+      function updateAndDrawSpiritAnimals(dt) {
+        // 1. XOCHITL'S GOLDEN EAGLE (War Bird: Fire breath, talon dive, explosive impact)
+        if (spiritEagle) {
+          spiritEagle.life -= dt;
+          spiritEagle.frameTimer += dt;
+          if (spiritEagle.frameTimer >= 0.12) {
+            spiritEagle.frameTimer = 0;
+            spiritEagle.frame = (spiritEagle.frame + 1) % 4;
           }
-          if (xochitlGlide.timer <= 0 || xochitlGlide.x <= 36) xochitlGlide = null;
-        }
 
-        for (let i = hammerVolley.length - 1; i >= 0; i--) {
-          const hm = hammerVolley[i];
-          hm.rot += 19 * dt;
-          if (!hm.returning) {
-            const step = 540 * dt; hm.x += step * hm.dir; hm.dist += step;
-            if (!hm.hitOut && Math.abs(hm.x - boss.x) < 42 && Math.abs(hm.y - (boss.y - 38)) < 50) { hm.hitOut = true; applyBossHit(22, true, 'HAMMER '); }
-            if (hm.dist >= hm.maxDist || hm.x <= 18 || hm.x >= width - 18) hm.returning = true;
+          if (spiritEagle.life > 0.8) {
+            // Stage 1: Gliding in, spitting fire
+            spiritEagle.stage = 0;
+            spiritEagle.x += spiritEagle.vx * dt;
+            spiritEagle.y = groundY - 150 + Math.sin(spiritEagle.life * 10) * 15;
+            // Spitting fire plume
+            if (Math.random() < 0.28) {
+              projectiles.push({
+                from: 'hero',
+                x: spiritEagle.x + 32, y: spiritEagle.y + 10,
+                vx: 550, vy: 40, r: 8, dmg: 7, color: '#f59e0b'
+              });
+            }
+          } else if (spiritEagle.life > 0.3) {
+            // Stage 2: Talon Dive
+            spiritEagle.stage = 2;
+            const dx = boss.x - spiritEagle.x;
+            const dy = (boss.y - 45) - spiritEagle.y;
+            spiritEagle.x += dx * dt * 5;
+            spiritEagle.y += dy * dt * 5;
+            if (spiritEagle.hitCount === 0 && Math.abs(spiritEagle.x - boss.x) < 45) {
+              spiritEagle.hitCount++;
+              applyBossHit(18, true, 'TALON ');
+              playHeavyImpact(160);
+            }
           } else {
-            const dx = hero.x - hm.x, dy = (hero.y - 42) - hm.y, dist = Math.hypot(dx, dy) || 1;
-            hm.x += (dx / dist) * 600 * dt; hm.y += (dy / dist) * 600 * dt;
-            if (!hm.hitBack && Math.abs(hm.x - boss.x) < 42 && Math.abs(hm.y - (boss.y - 38)) < 50) { hm.hitBack = true; applyBossHit(16, true, 'RECALL '); }
-            if (dist < 28) { hammerVolley.splice(i, 1); continue; }
-          }
-          drawAkanHammer(hm.x, hm.y, hm.rot, 1.02);
-        }
-
-        if (anvilSlam) {
-          anvilSlam.life -= dt; anvilSlam.y = Math.min(anvilSlam.targetY, anvilSlam.y + 780 * dt);
-          drawAkanHammer(anvilSlam.x, anvilSlam.y, 0, 1.75);
-          if (anvilSlam.life <= 0) anvilSlam = null;
-        }
-
-        if (gatlingTimer > 0) {
-          gatlingTimer -= dt; gatlingTick -= dt;
-          if (gatlingTick <= 0) { gatlingTick = 0.036; projectiles.push({ from: 'hero', x: hero.x + 24, y: hero.y - 40, vx: 640, vy: (Math.random() - 0.5) * 40, r: 5.5, dmg: 6, color: '#fde047' }); }
-        }
-
-        for (let i = goldShards.length - 1; i >= 0; i--) {
-          const g = goldShards[i]; g.life -= dt; g.vy += 680 * dt; g.x += g.vx * dt; g.y += g.vy * dt;
-          if (g.y > groundY - g.r) { g.y = groundY - g.r; g.vy *= -0.52; }
-          if (!g.hit && Math.abs(g.x - boss.x) < 32 && Math.abs(g.y - (boss.y - 34)) < 48) { g.hit = true; applyBossHit(10, false, 'SHARD '); }
-          ctx.save(); ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.arc(g.x, g.y, g.r, 0, Math.PI * 2); ctx.fill(); ctx.restore();
-          if (g.life <= 0) goldShards.splice(i, 1);
-        }
-
-        if (stormTideRing) {
-          stormTideRing.life -= dt;
-          stormTideRing.r += (stormTideRing.maxR - stormTideRing.r) * Math.min(1, dt * 6);
-          if (!stormTideRing.hit && Math.hypot(boss.x - stormTideRing.x, (boss.y - 38) - stormTideRing.y) <= stormTideRing.r + 36) {
-            stormTideRing.hit = true;
-            applyBossHit(26, true, 'TIDE-RING ');
-          }
-          ctx.save(); ctx.strokeStyle = '#22d3ee'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(stormTideRing.x, stormTideRing.y, stormTideRing.r, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
-          if (stormTideRing.life <= 0) stormTideRing = null;
-        }
-
-        if (elephantStampede) {
-          elephantStampede.x += elephantStampede.dir * elephantStampede.speed * dt;
-          elephantStampede.stride += dt * 15;
-          if (elephantStampede.hitCd > 0) elephantStampede.hitCd -= dt;
-          drawSculptedElephant(elephantStampede.x, elephantStampede.y, elephantStampede.dir);
-          if (elephantStampede.hitCd <= 0 && Math.abs(elephantStampede.x - boss.x) < 78) {
-            elephantStampede.hitCd = 0.28;
-            applyBossHit(30, true, 'ELEPHANT ');
-            shake = Math.max(shake, 10);
-          }
-          if (elephantStampede.x > width + 140 || elephantStampede.x < -140) {
-            if ((elephantStampede.bounces || 0) > 0) {
-              elephantStampede.bounces -= 1;
-              elephantStampede.dir *= -1;
-              elephantStampede.hitCd = 0;
-              elephantStampede.x = elephantStampede.dir > 0 ? -90 : width + 90;
-            } else {
-              elephantStampede = null;
+            // Stage 3: Solar Strike Explosion
+            spiritEagle.stage = 3;
+            if (spiritEagle.hitCount === 1) {
+              spiritEagle.hitCount++;
+              applyBossHit(24, true, 'SOLAR IMPACT ');
+              spawnExplosion(boss.x, boss.y - 45, 1.4, '#fb923c');
+              boss.x = Math.min(width - 42, boss.x + 55);
+              playHeavyImpact(110);
             }
           }
+
+          if (spiritEagleSheet && spiritEagleSheet._ready) {
+            ctx.save();
+            const fw = spiritEagleSheet.naturalWidth / 4;
+            const fh = spiritEagleSheet.naturalHeight;
+            const dw = 110, dh = 85;
+            ctx.drawImage(spiritEagleSheet, spiritEagle.frame * fw, 0, fw, fh, spiritEagle.x - dw / 2, spiritEagle.y - dh / 2, dw, dh);
+            ctx.restore();
+          } else {
+            // Fallback vector
+            ctx.fillStyle = '#fb923c';
+            ctx.beginPath(); ctx.arc(spiritEagle.x, spiritEagle.y, 22, 0, Math.PI * 2); ctx.fill();
+          }
+          if (spiritEagle.life <= 0) spiritEagle = null;
+        }
+
+        // 2. AKECHETA'S TIMBER WOLF (Spirit Lunge, Claw shred, Stun Shockwave Howl)
+        if (spiritWolf) {
+          spiritWolf.life -= dt;
+          spiritWolf.frameTimer += dt;
+          if (spiritWolf.frameTimer >= 0.12) {
+            spiritWolf.frameTimer = 0;
+            spiritWolf.frame = (spiritWolf.frame + 1) % 4;
+          }
+
+          const targetDir = spiritWolf.dir;
+          if (spiritWolf.life > 0.9) {
+            // Stage 0: Stalk & Charge forward
+            spiritWolf.stage = 0;
+            spiritWolf.x += spiritWolf.vx * dt;
+            spiritWolf.y = groundY - 14;
+          } else if (spiritWolf.life > 0.4) {
+            // Stage 1 & 2: Lunging claw leap
+            spiritWolf.stage = 2;
+            spiritWolf.x += spiritWolf.vx * dt * 1.25;
+            spiritWolf.y = groundY - 38 + Math.sin((spiritWolf.life - 0.4) * Math.PI / 0.5) * -42;
+            if (spiritWolf.hitCount === 0 && Math.abs(spiritWolf.x - boss.x) < 45) {
+              spiritWolf.hitCount++;
+              applyBossHit(20, true, 'WOLF SHRED ');
+              playHeavyImpact(130);
+            }
+          } else {
+            // Stage 3: Howl Burst & Sonic Stun
+            spiritWolf.stage = 3;
+            spiritWolf.vx = 0;
+            spiritWolf.y = groundY - 15;
+            if (spiritWolf.hitCount === 1) {
+              spiritWolf.hitCount++;
+              stunTimer = Math.max(stunTimer, 2.2);
+              applyBossHit(22, true, 'SONIC HOWL ');
+              bossRings.push({ x: spiritWolf.x + 30 * targetDir, y: groundY - 24, r: 12, maxR: 160, color: '#34d399', hit: true });
+              playDing();
+            }
+          }
+
+          if (spiritWolfSheet && spiritWolfSheet._ready) {
+            ctx.save();
+            ctx.scale(targetDir, 1);
+            const fw = spiritWolfSheet.naturalWidth / 4;
+            const fh = spiritWolfSheet.naturalHeight;
+            const dw = 115, dh = 72;
+            const drawX = targetDir > 0 ? (spiritWolf.x - dw / 2) : -(spiritWolf.x + dw / 2);
+            ctx.drawImage(spiritWolfSheet, spiritWolf.frame * fw, 0, fw, fh, drawX, spiritWolf.y - dh / 2, dw, dh);
+            ctx.restore();
+          } else {
+            // Fallback vector
+            ctx.fillStyle = '#34d399';
+            ctx.beginPath(); ctx.arc(spiritWolf.x, spiritWolf.y, 22, 0, Math.PI * 2); ctx.fill();
+          }
+          if (spiritWolf.life <= 0) spiritWolf = null;
         }
       }
 
-      function drawBossSignatureEffects() {
-        if (bossLavaWave) { ctx.save(); ctx.fillStyle = 'rgba(249,115,22,0.85)'; ctx.fillRect(bossLavaWave.x - 36, groundY - 48, 72, 48); ctx.restore(); }
-        bossRings.forEach(rg => { ctx.save(); ctx.strokeStyle = rg.color; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(rg.x, rg.y, rg.r, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); });
-      }
-
-      function drawTrinityClash(now) {
-        const beamY = groundY - 52, leftEdgeX = width * CLASH_LAYOUT.heroAnchorX, rightEdgeX = width * CLASH_LAYOUT.voidAnchorX;
-        const midX = leftEdgeX + (rightEdgeX - leftEdgeX) * clash.progress;
-        ctx.save(); ctx.fillStyle = '#fde047'; ctx.fillRect(leftEdgeX, beamY - 12, Math.max(0, midX - leftEdgeX), 24);
-        ctx.fillStyle = '#a855f7'; ctx.fillRect(midX, beamY - 12, Math.max(0, rightEdgeX - midX), 24); ctx.restore();
+      function drawProjectile(pr) {
+        const ang = Math.atan2(pr.vy || 0, pr.vx || 1);
+        ctx.save(); ctx.translate(pr.x, pr.y); ctx.rotate(ang);
+        ctx.fillStyle = pr.color;
+        ctx.beginPath(); ctx.ellipse(0, 0, pr.r * 1.65, pr.r * 0.65, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(pr.r * 0.4, 0, pr.r * 0.35, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
       }
 
       function drawFighter(x, y, entity, isHero, walking) {
@@ -1713,6 +1321,7 @@
         const skinDef = SKIN_CATALOG.find(s => s.id === equippedSkin) || SKIN_CATALOG[0];
         ctx.save();
         if (isHero && skinDef.filter !== 'none') ctx.filter = skinDef.filter;
+        if (!isHero && bossHitFlash > 0) ctx.filter = 'brightness(2.2) saturate(0.2)';
         if (!isHero && boss.phaseAlpha < 1) ctx.globalAlpha = boss.phaseAlpha;
         if (portrait && portrait._ready) {
           const drawH = 96 * scale, drawW = Math.min(104 * scale, drawH * (portrait.naturalWidth / Math.max(1, portrait.naturalHeight)));
@@ -1723,35 +1332,21 @@
         ctx.restore();
       }
 
-      function drawVfxQueue() {
-        for (let i = vfxQueue.length - 1; i >= 0; i--) {
-          const fx = vfxQueue[i];
-          ctx.save(); ctx.globalAlpha = Math.max(0, fx.life / fx.maxLife);
-          if (fx.type === 'orbital_lance') drawVerticalLightning(fx.x1, fx.y1, fx.y2, fx.color, fx.accent || '#f97316');
-          else { ctx.strokeStyle = fx.color; ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(fx.x1, fx.y1); ctx.lineTo(fx.x2, fx.y2); ctx.stroke(); }
-          ctx.restore();
-        }
-      }
-
-      function drawWeather(h) {
-        ctx.save(); ctx.fillStyle = h.weather === 'rain' ? 'rgba(148,197,255,0.32)' : 'rgba(249,115,22,0.5)';
-        particles.forEach(p => ctx.fillRect(p.x, p.y, 2, 10)); ctx.restore();
-      }
-
       let lastTime = performance.now();
       function loop(now) {
-        const rawDt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
-        lastTime = now;
+        const rawDt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000)); lastTime = now;
         const dt = hitstop > 0 ? 0 : rawDt;
         if (hitstop > 0) hitstop -= rawDt;
         if (flash > 0) flash = Math.max(0, flash - rawDt * 1.4);
+        if (hitFlash > 0) hitFlash = Math.max(0, hitFlash - rawDt * 1.6);
+        if (bossHitFlash > 0) bossHitFlash = Math.max(0, bossHitFlash - rawDt);
         if (shake > 0) shake = Math.max(0, shake - rawDt * 18);
+        if (stageSplashTimer > 0) { stageSplashTimer -= rawDt; if (stageSplashTimer <= 0) stageSplash.classList.remove('show'); }
         if (shieldTapWindow > 0) shieldTapWindow = Math.max(0, shieldTapWindow - rawDt);
         if (luettaGlow > 0) luettaGlow = Math.max(0, luettaGlow - rawDt * 0.9);
         if (luettaCooldown > 0) { luettaCooldown = Math.max(0, luettaCooldown - rawDt); syncHUD(); }
         if (luettaAscentTimer > 0) { luettaAscentTimer = Math.max(0, luettaAscentTimer - rawDt); if (luettaAscentTimer <= 0) luettaBanner.style.display = 'none'; }
         if (beamTimer > 0) beamTimer = Math.max(0, beamTimer - rawDt);
-        if (primeOverlayTimer > 0) primeOverlayTimer = Math.max(0, primeOverlayTimer - rawDt);
         if (comboTimer > 0) { comboTimer -= rawDt; if (comboTimer <= 0) { comboStep = 0; lastHitType = ''; } }
         if (orbCooldown > 0) orbCooldown = Math.max(0, orbCooldown - rawDt);
         if (sigCooldown > 0) { sigCooldown = Math.max(0, sigCooldown - rawDt); syncHUD(); }
@@ -1759,33 +1354,23 @@
         for (let i = vfxQueue.length - 1; i >= 0; i--) { vfxQueue[i].life -= rawDt; if (vfxQueue[i].life <= 0) vfxQueue.splice(i, 1); }
         for (let i = floatTexts.length - 1; i >= 0; i--) { floatTexts[i].y -= 36 * rawDt; floatTexts[i].life -= rawDt; if (floatTexts[i].life <= 0) floatTexts.splice(i, 1); }
         for (let i = comicPops.length - 1; i >= 0; i--) { comicPops[i].y -= 18 * rawDt; comicPops[i].life -= rawDt; if (comicPops[i].life <= 0) comicPops.splice(i, 1); }
+        for (let i = explosions.length - 1; i >= 0; i--) { const ex = explosions[i]; ex.life -= rawDt; ex.r += (ex.maxR - ex.r) * Math.min(1, rawDt * 12); if (ex.life <= 0) explosions.splice(i, 1); }
 
         const h = HEROES[heroIndex], b = getActiveBoss();
         particles.forEach(p => { p.y += p.speed * rawDt; if (p.y > height) p.y = -12; });
 
         if (mode === 'crash' && crashShip) {
           crashShip.x += crashShip.vx * dt; crashShip.y += crashShip.vy * dt;
-          if (crashShip.y >= groundY) { crashShip = null; mode = 'arrival'; phaseTimer = 0; }
+          if (crashShip.y >= groundY) { crashShip = null; mode = 'arrival'; }
         } else if (mode === 'arrival') {
-          if (h.vehicle === 'suv') {
-            if (!revFired) { revFired = true; playEngineRev(); }
-            vehicle.x = Math.min(width * 0.22, vehicle.x + 280 * dt);
-            if (vehicle.x >= width * 0.22) { mode = 'walkup'; hero.x = vehicle.x + 36; }
-          } else {
-            vehicle.y = Math.min(groundY, vehicle.y + 215 * dt);
-            if (vehicle.y >= groundY) { mode = 'walkup'; hero.x = vehicle.x + 34; }
-          }
+          if (h.vehicle === 'suv') { if (!revFired) { revFired = true; playEngineRev(); } vehicle.x = Math.min(width * 0.22, vehicle.x + 280 * dt); if (vehicle.x >= width * 0.22) { mode = 'walkup'; hero.x = vehicle.x + 36; } }
+          else { vehicle.y = Math.min(groundY, vehicle.y + 215 * dt); if (vehicle.y >= groundY) { mode = 'walkup'; hero.x = vehicle.x + 34; } }
         } else if (mode === 'walkup') {
           hero.walkCycle += dt; hero.x += 90 * dt;
           if (hero.x >= width * 0.34) { mode = 'fight'; banner.textContent = `FIGHT: ${h.name} VS ${b.name}`; }
         } else if (mode === 'clash' && clash) {
-          clash.phaseTime += dt; clash.timer -= dt;
-          clash.progress = Math.max(0, clash.progress - 0.12 * dt);
-          if (clash.progress >= 1 || clash.timer <= 0) {
-            const won = clash.progress >= 0.5; clash = null; mode = 'fight';
-            if (won) applyBossHit(125, true, 'CLASH! ');
-            else damageHero(24, 'VOID ', true);
-          }
+          clash.timer -= dt; clash.progress = Math.max(0, clash.progress - 0.12 * dt);
+          if (clash.progress >= 1 || clash.timer <= 0) { const won = clash.progress >= 0.5; clash = null; mode = 'fight'; if (won) applyBossHit(125, true, 'CLASH! '); else damageHero(24, 'VOID ', true); }
         } else if (mode === 'fight') {
           if (!xochitlGlide) {
             if (keys.left) { hero.x -= 225 * dt; hero.facing = -1; hero.walkCycle += dt; }
@@ -1795,10 +1380,21 @@
             if (hero.y >= groundY) { hero.y = groundY; hero.vy = 0; hero.onGround = true; }
           }
           if (lionRush) {
-            const dir = lionRush.dir || 1, spd = lionRush.beamMode ? 680 : (lionRush.speed || 780);
-            lionRush.x += dir * spd * dt; lionRush.timer -= dt;
-            if (!lionRush.hit && Math.abs(lionRush.x - boss.x) < 110) { lionRush.hit = true; applyBossHit(lionRush.beamMode ? 48 : 26, true, 'LION '); }
-            if (lionRush.timer <= 0 || lionRush.x < -80 || lionRush.x > width + 80) lionRush = null;
+            lionRush.x += (lionRush.dir || 1) * (lionRush.speed || 780) * dt; lionRush.timer -= dt;
+            if (!lionRush.hit && Math.abs(lionRush.x - boss.x) < 110) { lionRush.hit = true; applyBossHit(28, true, 'LION '); }
+            if (lionRush.timer <= 0) lionRush = null;
+          }
+          if (bossLavaWave) {
+            bossLavaWave.x += bossLavaWave.vx * dt; bossLavaWave.timer -= dt;
+            if (!bossLavaWave.hit && Math.abs(bossLavaWave.x - hero.x) < 38 && hero.y > groundY - 42) { bossLavaWave.hit = true; damageHero(16, 'MAGMA ', false); }
+            if (bossLavaWave.timer <= 0 || bossLavaWave.x < -60 || bossLavaWave.x > width + 60) bossLavaWave = null;
+          }
+          for (let i = bossRings.length - 1; i >= 0; i--) {
+            const rg = bossRings[i]; rg.r += 240 * dt;
+            if (!rg.hit && Math.abs(hero.x - rg.x) < rg.r && Math.abs((hero.y - 34) - rg.y) < 36 && rg.r > 24) {
+              rg.hit = true; damageHero(rg.breaker ? 20 : 12, 'RING ', Boolean(rg.breaker));
+            }
+            if (rg.r >= rg.maxR) bossRings.splice(i, 1);
           }
           if (stunTimer <= 0) {
             const pScale = isGauntlet ? Math.max(0.58, 1 - (gauntletLoop - 1) * 0.12) : 1;
@@ -1812,46 +1408,64 @@
             }
           }
           for (let i = projectiles.length - 1; i >= 0; i--) {
-            const pr = projectiles[i]; pr.x += pr.vx * dt; pr.y += (pr.vy || 0) * dt;
-            if (pr.x < -20 || pr.x > width + 20) { projectiles.splice(i, 1); continue; }
-            if (pr.from === 'hero' && Math.abs(pr.x - boss.x) < 28 && Math.abs(pr.y - (boss.y - 38)) < 40) { applyBossHit(pr.dmg, false, ''); projectiles.splice(i, 1); }
-            else if (pr.from === 'boss' && Math.abs(pr.x - hero.x) < 26 && Math.abs(pr.y - (hero.y - 36)) < 40) { damageHero(pr.dmg, '', false); projectiles.splice(i, 1); }
+            const pr = projectiles[i];
+            if (pr.kind === 'boomerang') {
+              if (!pr.returning) {
+                pr.x += pr.vx * dt;
+                if (!pr.hitOut && Math.abs(pr.x - boss.x) < 34) { pr.hitOut = true; applyBossHit(pr.dmg, true, 'SPEAR '); }
+                if (Math.abs(pr.x - pr.startX) >= pr.maxDist || pr.x < 16 || pr.x > width - 16) { pr.returning = true; pr.vx = -pr.vx; }
+              } else {
+                const dx = hero.x - pr.x, dy = (hero.y - 40) - pr.y, dist = Math.hypot(dx, dy) || 1;
+                pr.x += (dx / dist) * 560 * dt; pr.y += (dy / dist) * 560 * dt;
+                if (!pr.hitBack && Math.abs(pr.x - boss.x) < 34) { pr.hitBack = true; applyBossHit(Math.round(pr.dmg * 0.75), true, 'RETURN '); }
+                if (dist < 26) { projectiles.splice(i, 1); continue; }
+              }
+            } else {
+              pr.x += pr.vx * dt; pr.y += (pr.vy || 0) * dt;
+              if (pr.x < -20 || pr.x > width + 20) { projectiles.splice(i, 1); continue; }
+              if (pr.from === 'hero' && Math.abs(pr.x - boss.x) < 28 && Math.abs(pr.y - (boss.y - 38)) < 40) { applyBossHit(pr.dmg, false, ''); projectiles.splice(i, 1); }
+              else if (pr.from === 'boss' && Math.abs(pr.x - hero.x) < 26 && Math.abs(pr.y - (hero.y - 36)) < 40) { damageHero(pr.dmg, '', false); projectiles.splice(i, 1); }
+            }
           }
         }
 
-        for (let i = shards.length - 1; i >= 0; i--) {
-          const s = shards[i]; s.vy += 900 * rawDt; s.x += s.vx * rawDt; s.y += s.vy * rawDt; s.alpha -= rawDt * 0.42;
-          if (s.alpha <= 0) shards.splice(i, 1);
-        }
+        for (let i = shards.length - 1; i >= 0; i--) { const s = shards[i]; s.vy += 900 * rawDt; s.x += s.vx * rawDt; s.y += s.vy * rawDt; s.alpha -= rawDt * 0.42; if (s.alpha <= 0) shards.splice(i, 1); }
 
         ctx.save();
         if (shake > 0) ctx.translate((Math.random() - 0.5) * shake * 2, (Math.random() - 0.5) * shake * 2);
-        drawBackdrop(h); drawAerialFlyby(rawDt); drawVehicle(h); drawArrivalEffects();
-        if (mode !== 'arrival' && mode !== 'crash') drawLuettaAscent();
-        if (mode !== 'arrival' && mode !== 'crash') drawSurgeBackdrops();
-        drawBossSignatureEffects();
-        if (mode !== 'arrival' && mode !== 'crash' && mode !== 'clash') drawHeroBackRig(hero.x, hero.y, h);
-        if (mode !== 'arrival' && mode !== 'crash' && mode !== 'clash') drawFighter(hero.x, hero.y, h, true, mode === 'walkup' || keys.left || keys.right);
-        if (!boss.shattered && mode !== 'crash' && mode !== 'clash') drawFighter(boss.x, boss.y, b, false, false);
-        if (mode === 'clash' && clash) drawTrinityClash(now);
-        drawWakanEffects(); drawLionRush(); stepAndDrawNewFX(dt); drawVfxQueue();
-        shards.forEach(s => { ctx.save(); ctx.globalAlpha = Math.max(0, s.alpha); ctx.fillStyle = s.color; ctx.fillRect(s.x, s.y, s.size, s.size); ctx.restore(); });
-        if (beamTimer > 0) { ctx.fillStyle = 'rgba(253,224,71,0.78)'; ctx.fillRect(hero.x, hero.y - 54, Math.max(40, boss.x - hero.x), 28); drawJaggedArc(hero.x, boss.x, hero.y - 40, '#fef08a', 20, 7); }
-        projectiles.forEach(pr => { ctx.fillStyle = pr.color; ctx.beginPath(); ctx.arc(pr.x, pr.y, pr.r, 0, Math.PI * 2); ctx.fill(); });
-        drawWeather(h);
+        drawBackdrop(h);
+        if (aerialFlyby) { aerialFlyby.x += aerialFlyby.speed * rawDt; if (flybyShipImg && flybyShipImg._ready) ctx.drawImage(flybyShipImg, aerialFlyby.x - 66, aerialFlyby.y - 32, 132, 64); if (aerialFlyby.x > width + 180) aerialFlyby = null; }
+        if (mode === 'arrival' || mode === 'walkup' || mode === 'crash') { const img = h._vehicleImg; if (img && img._ready) ctx.drawImage(img, vehicle.x - 70, vehicle.y - 54, 140, 76); }
+        if (bossLavaWave) { ctx.fillStyle = 'rgba(249,115,22,0.86)'; ctx.fillRect(bossLavaWave.x - 36, groundY - 48, 72, 48); }
+        bossRings.forEach(rg => { ctx.strokeStyle = rg.color; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(rg.x, rg.y, rg.r, 0, Math.PI * 2); ctx.stroke(); });
+        if (mode !== 'arrival' && mode !== 'crash' && mode !== 'clash') {
+          drawFighter(hero.x, hero.y, h, true, mode === 'walkup' || keys.left || keys.right);
+          if (!boss.shattered) drawFighter(boss.x, boss.y, b, false, false);
+        }
+        updateAndDrawSpiritAnimals(dt);
+        if (lionRush && solarLionImg && solarLionImg._ready) ctx.drawImage(solarLionImg, lionRush.x - 50, groundY - 92, 100, 78);
+        if (mode === 'clash' && clash) {
+          const leftX = width * CLASH_LAYOUT.heroAnchorX, rightX = width * CLASH_LAYOUT.voidAnchorX, midX = leftX + (rightX - leftX) * clash.progress;
+          ctx.fillStyle = '#fde047'; ctx.fillRect(leftX, groundY - 64, Math.max(0, midX - leftX), 24);
+          ctx.fillStyle = '#a855f7'; ctx.fillRect(midX, groundY - 64, Math.max(0, rightX - midX), 24);
+        }
+        shards.forEach(s => { ctx.globalAlpha = Math.max(0, s.alpha); ctx.fillStyle = s.color; ctx.fillRect(s.x, s.y, s.size, s.size); }); ctx.globalAlpha = 1;
+        if (beamTimer > 0) { ctx.fillStyle = 'rgba(253,224,71,0.78)'; ctx.fillRect(hero.x, hero.y - 54, Math.max(40, boss.x - hero.x), 28); }
+        projectiles.forEach(drawProjectile);
+        explosions.forEach(ex => { ctx.save(); ctx.globalAlpha = Math.max(0, ex.life / ex.maxLife); ctx.strokeStyle = ex.color; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(ex.x, ex.y, ex.r, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); });
+        particles.forEach(p => { ctx.fillStyle = 'rgba(148,197,255,0.3)'; ctx.fillRect(p.x, p.y, 2, 10); });
         ctx.textAlign = 'center';
         floatTexts.forEach(ft => { ctx.globalAlpha = Math.max(0, ft.life / ft.maxLife); ctx.font = `900 ${ft.size}px sans-serif`; ctx.fillStyle = ft.color; ctx.fillText(ft.text, ft.x, ft.y); });
-        comicPops.forEach(cp => { ctx.save(); ctx.globalAlpha = Math.max(0, cp.life / cp.maxLife); ctx.font = 'italic 900 22px system-ui, sans-serif'; ctx.fillStyle = cp.color; ctx.fillText(cp.word, cp.x, cp.y); ctx.restore(); });
+        comicPops.forEach(cp => { ctx.globalAlpha = Math.max(0, cp.life / cp.maxLife); ctx.font = 'italic 900 22px system-ui, sans-serif'; ctx.fillStyle = cp.color; ctx.fillText(cp.word, cp.x, cp.y); });
+        ctx.globalAlpha = 1;
+        if (hitFlash > 0) { ctx.strokeStyle = `rgba(239,68,68,${Math.min(0.75, hitFlash * 2.5)})`; ctx.lineWidth = 18; ctx.strokeRect(0, 0, width, height); }
         if (luettaGlow > 0) { ctx.fillStyle = `rgba(245,197,66,${Math.min(0.45, luettaGlow * 0.35)})`; ctx.fillRect(0, 0, width, height); }
         if (flash > 0) { ctx.fillStyle = `rgba(255,255,255,${flash})`; ctx.fillRect(0, 0, width, height); }
         ctx.restore();
         requestAnimationFrame(loop);
       }
 
-      renderDailyBoards();
-      renderSkinLocker();
-      startStage(true);
-      requestAnimationFrame(loop);
+      renderDailyBoards(); renderSkinLocker(); startStage(true); requestAnimationFrame(loop);
     })();
   </script>
 </body>
