@@ -918,7 +918,8 @@
       function applyBossHit(rawDmg, isGuardBreaker = false, label = '') {
         const stageScale = mirrorMode ? 1.35 : (1 + bossIndex * 0.08 + (isGauntlet ? (gauntletLoop - 1) * 0.15 : 0));
         const effectiveMax = Math.max(1, boss.maxHp / stageScale);
-        const isTrinity = label.includes('TRINITY');
+        const isTrinity = label.includes('TRINITY') || label.includes('CLASH');
+        const isComboUlt = /STAMPEDE|HAMMER|RETURN|FORGE|EAGLE|WOLF|TALON|SONIC HOWL|SOLAR IMPACT/.test(label);
         const hpRatio = boss.hp / Math.max(1, boss.maxHp);
         const poiseMult = isTrinity ? 1.0 : (hpRatio < 0.3 ? 0.68 : hpRatio < 0.65 ? 0.82 : 1.0);
         let dmg = rawDmg * poiseMult;
@@ -931,12 +932,16 @@
             boss.guarding = false; boss.guardTimer = 0; boss.guardCd = 3.4;
             stunTimer = Math.max(stunTimer, 0.65); addComicPop(boss.x, boss.y - 102, 'CRACK!', '#fde047'); playDing();
           }
-          const isBig = isTrinity || label.includes('CLASH') || label.includes('EAGLE') || label.includes('WOLF');
-          const cap = Math.round(effectiveMax * (isTrinity ? 0.52 : (isBig ? 0.24 : 0.18)));
+          const isBig = isTrinity || isComboUlt;
+          const cap = isTrinity
+            ? Math.round(boss.maxHp * 0.68)
+            : isComboUlt
+              ? Math.round(Math.max(effectiveMax * 0.38, boss.maxHp * 0.18))
+              : Math.round(effectiveMax * 0.18);
           dmg = Math.max(4, Math.min(cap, Math.round(dmg)));
-          bossHitFlash = 0.14;
-          spawnExplosion(boss.x, boss.y - 42, isBig ? 1.35 : 0.85, isGuardBreaker ? '#fde047' : '#38bdf8');
-          addFloatText(boss.x, boss.y - 78, `${label}-${dmg}`, isGuardBreaker ? '#fde047' : '#38bdf8', isBig ? 15 : 12);
+          bossHitFlash = isTrinity ? 0.26 : 0.14;
+          spawnExplosion(boss.x, boss.y - 42, isTrinity ? 2.1 : (isBig ? 1.35 : 0.85), isGuardBreaker ? '#fde047' : '#38bdf8');
+          addFloatText(boss.x, boss.y - 78, `${label}-${dmg}`, isGuardBreaker ? '#fde047' : '#38bdf8', isTrinity ? 18 : (isBig ? 15 : 12));
         }
         boss.hp = Math.max(0, boss.hp - dmg);
         score += dmg * 12;
@@ -1065,14 +1070,14 @@
           addComicPop(boss.x, boss.y - 98, 'ROAR!', '#fde047');
         } else if (h.id === 'nnamdi') { stunTimer = 1.65; applyBossHit(Math.round(26 * cancelBoost), true, 'BELL '); }
         else if (h.id === 'kofi') {
-          kofiHammerSwing = 0.45; applyBossHit(Math.round(34 * cancelBoost), true, 'FORGE ');
+          kofiHammerSwing = 0.45; applyBossHit(Math.round(52 * cancelBoost), true, 'FORGE ');
           const dir = boss.x >= hero.x ? 1 : -1;
           hammerVolley.push({ x: hero.x + 34 * dir, y: hero.y - 44, dir, returning: false, rot: 0, hitOut: false, hitBack: false, dist: 0, maxDist: Math.min(width * 0.72, Math.max(230, Math.abs(boss.x - hero.x) + 70)) });
         } else if (h.id === 'amina') {
           aminaHoverTimer = 1.15; hero.vy = -120; hero.onGround = false;
           const dir = boss.x >= hero.x ? 1 : -1;
           elephantStampede = { x: dir > 0 ? -120 : width + 120, y: groundY - 2, dir, speed: 560, hit: false };
-          applyBossHit(Math.round(32 * cancelBoost), true, 'STORM ');
+          applyBossHit(Math.round(48 * cancelBoost), true, 'STORM ');
         } else if (h.id === 'wakan') {
           netTrapTimer = 2.6; stunTimer = Math.max(stunTimer, 2.2); boss.guarding = false; bossLavaWave = null;
           stormTideRing = { x: hero.x + 28, y: hero.y - 38, r: 14, maxR: 260, life: 0.75 };
@@ -1134,31 +1139,42 @@
           return;
         }
 
+        const chargeBonus = shieldCharge > 0 ? (1 + (shieldCharge / 100) * 0.25) : 1;
+        shieldCharge = 0;
         projectiles.length = 0;
-        flash = 0.45; shake = 11; hitstop = 0.05;
-        beamTimer = 1.25;
+        flash = 0.65; shake = 15; hitstop = 0.06;
+        beamTimer = 1.45;
+        stunTimer = Math.max(stunTimer, 1.4);
+        const dir = boss.x >= hero.x ? 1 : -1;
         trinitySurgeFX = {
-          timer: 1.25,
-          maxTimer: 1.25,
-          dir: boss.x >= hero.x ? 1 : -1,
+          timer: 1.45,
+          maxTimer: 1.45,
+          dir,
           heroX: hero.x,
           heroY: hero.y - 44,
-          lionX: boss.x >= hero.x ? Math.min(width - 76, boss.x + 48) : Math.max(76, boss.x - 48)
+          bossX: boss.x,
+          endX: dir > 0 ? width + 90 : -90
         };
-        banner.textContent = `TRINITY SURGE: ${h.name} SOARING LION & BEAM!`;
-        applyBossHit(Math.round(boss.maxHp * 0.38), true, 'TRINITY ');
-        score += 900;
+        banner.textContent = `TRINITY SURGE: ${h.name} SOARING LION & APEX BEAM!`;
+        applyBossHit(Math.round(boss.maxHp * 0.55 * chargeBonus), true, 'TRINITY ');
+        boss.x = Math.max(48, Math.min(width - 48, boss.x + dir * 72));
+        addComicPop(boss.x, boss.y - 115, 'APEX SURGE!', '#fde047');
+        playHeavyImpact(85);
+        score += 1500;
         syncHUD();
       }
 
       function triggerLuetta() {
         if (luettaCooldown > 0 || !['fight', 'clash'].includes(mode)) return;
-        luettaCooldown = 6.5;
+        luettaCooldown = 5.5;
         dossier.classList.remove('open');
         luettaGlow = 1.45;
         luettaAscentTimer = LUETTA_DURATION;
         luettaBanner.style.display = 'block';
-        hero.hp = Math.min(hero.maxHp, hero.hp + 45);
+        const isClutch = hero.hp <= hero.maxHp * 0.35;
+        const healAmt = isClutch ? 60 : 45;
+        hero.hp = Math.min(hero.maxHp, hero.hp + healAmt);
+        addFloatText(hero.x, hero.y - 92, `+${healAmt} HP`, '#fde047', 14);
         stunTimer = Math.max(stunTimer, 1.2);
         boss.cooldown = Math.max(boss.cooldown, 1.2);
         addSurge(30);
@@ -1253,9 +1269,9 @@
             if (Math.random() < 0.28) projectiles.push({ from: 'hero', x: spiritEagle.x + 32, y: spiritEagle.y + 10, vx: 550, vy: 40, r: 8, dmg: 7, color: '#f59e0b' });
           } else if (spiritEagle.life > 0.3) {
             spiritEagle.x += (boss.x - spiritEagle.x) * dt * 5; spiritEagle.y += ((boss.y - 45) - spiritEagle.y) * dt * 5;
-            if (spiritEagle.hitCount === 0 && Math.abs(spiritEagle.x - boss.x) < 45) { spiritEagle.hitCount++; applyBossHit(18, true, 'TALON '); playHeavyImpact(160); }
+            if (spiritEagle.hitCount === 0 && Math.abs(spiritEagle.x - boss.x) < 45) { spiritEagle.hitCount++; applyBossHit(44, true, 'TALON '); playHeavyImpact(160); }
           } else if (spiritEagle.hitCount === 1) {
-            spiritEagle.hitCount++; applyBossHit(24, true, 'SOLAR IMPACT '); spawnExplosion(boss.x, boss.y - 45, 1.4, '#fb923c'); boss.x = Math.min(width - 42, boss.x + 55); playHeavyImpact(110);
+            spiritEagle.hitCount++; applyBossHit(58, true, 'SOLAR IMPACT '); spawnExplosion(boss.x, boss.y - 45, 1.4, '#fb923c'); boss.x = Math.min(width - 42, boss.x + 55); playHeavyImpact(110);
           }
           if (spiritEagleSheet && spiritEagleSheet._ready) {
             const fw = spiritEagleSheet.naturalWidth / 4, fh = spiritEagleSheet.naturalHeight;
@@ -1271,10 +1287,10 @@
           if (spiritWolf.life > 0.9) { spiritWolf.x += spiritWolf.vx * dt; spiritWolf.y = groundY - 14; }
           else if (spiritWolf.life > 0.4) {
             spiritWolf.x += spiritWolf.vx * dt * 1.25; spiritWolf.y = groundY - 38 + Math.sin((spiritWolf.life - 0.4) * Math.PI / 0.5) * -42;
-            if (spiritWolf.hitCount === 0 && Math.abs(spiritWolf.x - boss.x) < 45) { spiritWolf.hitCount++; applyBossHit(20, true, 'WOLF SHRED '); playHeavyImpact(130); }
+            if (spiritWolf.hitCount === 0 && Math.abs(spiritWolf.x - boss.x) < 45) { spiritWolf.hitCount++; applyBossHit(46, true, 'WOLF SHRED '); playHeavyImpact(130); }
           } else {
             spiritWolf.vx = 0; spiritWolf.y = groundY - 15;
-            if (spiritWolf.hitCount === 1) { spiritWolf.hitCount++; stunTimer = Math.max(stunTimer, 2.2); applyBossHit(22, true, 'SONIC HOWL '); bossRings.push({ x: spiritWolf.x + 30 * targetDir, y: groundY - 24, r: 12, maxR: 160, color: '#34d399', hit: true }); playDing(); }
+            if (spiritWolf.hitCount === 1) { spiritWolf.hitCount++; stunTimer = Math.max(stunTimer, 2.2); applyBossHit(54, true, 'SONIC HOWL '); bossRings.push({ x: spiritWolf.x + 30 * targetDir, y: groundY - 24, r: 12, maxR: 160, color: '#34d399', hit: true }); playDing(); }
           }
           if (spiritWolfSheet && spiritWolfSheet._ready) {
             ctx.save(); ctx.scale(targetDir, 1);
@@ -1290,7 +1306,7 @@
           elephantStampede.x += elephantStampede.dir * elephantStampede.speed * dt;
           if (!elephantStampede.hit && Math.abs(elephantStampede.x - boss.x) < 62) {
             elephantStampede.hit = true;
-            applyBossHit(26, true, 'STAMPEDE ');
+            applyBossHit(62, true, 'STAMPEDE ');
             spawnExplosion(boss.x, groundY - 36, 1.4, '#f59e0b');
           }
           ctx.save();
@@ -1404,9 +1420,12 @@
               clash = null;
               mode = 'fight';
               if (won) {
-                beamTimer = 0.75;
-                applyBossHit(125, true, 'CLASH! ');
-                banner.textContent = 'TRINITY BEAM VICTORY!';
+                beamTimer = 0.9;
+                flash = 0.6;
+                shake = 15;
+                stunTimer = Math.max(stunTimer, 1.5);
+                applyBossHit(Math.round(boss.maxHp * 0.58), true, 'TRINITY CLASH! ');
+                banner.textContent = 'TRINITY BEAM OVERWHELMED THE VOID!';
               } else {
                 damageHero(24, 'VOID ', true);
                 banner.textContent = 'VOID OVERPOWERED THE BEAM!';
@@ -1432,12 +1451,12 @@
             if (!hv.returning) {
               const step = hv.dir * 540 * dt;
               hv.x += step; hv.dist += Math.abs(step);
-              if (!hv.hitOut && Math.abs(hv.x - boss.x) < 36) { hv.hitOut = true; applyBossHit(22, true, 'HAMMER '); }
+              if (!hv.hitOut && Math.abs(hv.x - boss.x) < 36) { hv.hitOut = true; applyBossHit(46, true, 'HAMMER '); }
               if (hv.dist >= hv.maxDist || hv.x < 18 || hv.x > width - 18) hv.returning = true;
             } else {
               const dx = hero.x - hv.x, dy = (hero.y - 42) - hv.y, dist = Math.hypot(dx, dy) || 1;
               hv.x += (dx / dist) * 580 * dt; hv.y += (dy / dist) * 580 * dt;
-              if (!hv.hitBack && Math.abs(hv.x - boss.x) < 36) { hv.hitBack = true; applyBossHit(18, true, 'RETURN '); }
+              if (!hv.hitBack && Math.abs(hv.x - boss.x) < 36) { hv.hitBack = true; applyBossHit(42, true, 'RETURN '); }
               if (dist < 28) { hammerVolley.splice(i, 1); continue; }
             }
           }
@@ -1650,36 +1669,49 @@
 
         if (trinitySurgeFX) {
           const p = 1 - Math.max(0, trinitySurgeFX.timer / trinitySurgeFX.maxTimer);
-          const alpha = trinitySurgeFX.timer < 0.3 ? trinitySurgeFX.timer / 0.3 : 1;
+          const alpha = trinitySurgeFX.timer < 0.25 ? trinitySurgeFX.timer / 0.25 : 1;
           const dir = trinitySurgeFX.dir;
           const startX = trinitySurgeFX.heroX;
-          const endX = dir > 0 ? Math.max(startX + 80, trinitySurgeFX.lionX) : Math.min(startX - 80, trinitySurgeFX.lionX);
-          const beamX = Math.min(startX, endX);
-          const beamW = Math.abs(endX - startX);
+          const reachX = startX + (trinitySurgeFX.endX - startX) * Math.min(1, p * 1.45);
+          const beamX = Math.min(startX, reachX);
+          const beamW = Math.abs(reachX - startX);
           const by = trinitySurgeFX.heroY;
 
           ctx.save();
           ctx.globalAlpha = alpha;
-          [36, 58].forEach((r, idx) => {
-            ctx.strokeStyle = idx === 0 ? '#fde047' : 'rgba(250, 204, 21, 0.55)';
-            ctx.lineWidth = idx === 0 ? 4 : 2.5;
+          [36, 58, 80].forEach((r, idx) => {
+            ctx.strokeStyle = idx === 0 ? '#fde047' : 'rgba(56, 189, 248, 0.65)';
+            ctx.lineWidth = idx === 0 ? 4.5 : 2.5;
             ctx.beginPath();
-            ctx.arc(startX, by, r + Math.sin(performance.now() * 0.02 + idx) * 3, 0, Math.PI * 2);
+            ctx.arc(startX, by, r + Math.sin(performance.now() * 0.025 + idx) * 4, 0, Math.PI * 2);
             ctx.stroke();
           });
 
-          const grad = ctx.createLinearGradient(beamX, by - 26, beamX, by + 26);
-          grad.addColorStop(0, 'rgba(56, 189, 248, 0.35)'); grad.addColorStop(0.5, '#ffffff'); grad.addColorStop(1, 'rgba(74, 222, 128, 0.45)');
-          ctx.fillStyle = grad; ctx.fillRect(beamX, by - 16, beamW, 32);
-          ctx.fillStyle = '#fef08a'; ctx.fillRect(beamX, by - 5, beamW, 10);
+          const grad = ctx.createLinearGradient(beamX, by - 38, beamX, by + 38);
+          grad.addColorStop(0, 'rgba(56, 189, 248, 0.12)');
+          grad.addColorStop(0.28, 'rgba(56, 189, 248, 0.72)');
+          grad.addColorStop(0.5, '#fde047');
+          grad.addColorStop(0.72, 'rgba(168, 85, 247, 0.72)');
+          grad.addColorStop(1, 'rgba(56, 189, 248, 0.12)');
+          ctx.shadowColor = '#fde047'; ctx.shadowBlur = 28;
+          ctx.fillStyle = grad; ctx.fillRect(beamX, by - 38, beamW, 76);
+          ctx.fillStyle = 'rgba(254, 240, 138, 0.92)'; ctx.fillRect(beamX, by - 16, beamW, 32);
+          ctx.fillStyle = '#ffffff'; ctx.fillRect(beamX, by - 7, beamW, 14);
 
-          const lionW = Math.min(148, width * 0.28);
-          const lionH = lionW * 0.72;
-          const lionDrawX = beamX + (endX - beamX) * Math.min(1, 0.35 + p * 0.65);
-          ctx.shadowColor = '#fde047'; ctx.shadowBlur = 22;
+          [0.35, 0.65, 0.9].forEach((t, i) => {
+            const rx = startX + (reachX - startX) * t;
+            ctx.strokeStyle = i % 2 === 0 ? '#fde047' : '#38bdf8';
+            ctx.lineWidth = 3;
+            ctx.beginPath(); ctx.ellipse(rx, by, 10, 44 + i * 6, 0, 0, Math.PI * 2); ctx.stroke();
+          });
+
+          const lionW = Math.min(185, width * 0.36);
+          const lionH = lionW * 0.74;
+          const lionDrawX = startX + (trinitySurgeFX.endX - startX) * Math.min(1, p * 1.15);
+          ctx.shadowColor = '#fde047'; ctx.shadowBlur = 30;
           if (solarLionImg && solarLionImg._ready) {
             ctx.save();
-            ctx.translate(lionDrawX, groundY - lionH + 8);
+            ctx.translate(lionDrawX, groundY - lionH + 6);
             if (dir < 0) ctx.scale(-1, 1);
             ctx.drawImage(solarLionImg, -lionW * 0.5, 0, lionW, lionH);
             ctx.restore();
