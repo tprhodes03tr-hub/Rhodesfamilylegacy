@@ -664,7 +664,8 @@
           const now = ac.currentTime, osc = ac.createOscillator(), gain = ac.createGain();
           osc.type = 'sine'; osc.frequency.setValueAtTime(pitch, now); osc.frequency.exponentialRampToValueAtTime(36, now + 0.19);
           gain.gain.setValueAtTime(0.14, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
-          osc.connect(gain); gain.connect(ac.destination); osc.start(now); osc.stop(now + 0.21);
+          osc.connect(gain); gain.connect(ac.destination);
+          osc.start(now); osc.stop(now + 0.21);
         } catch (_) {}
       }
       function playEngineRev() {
@@ -779,7 +780,7 @@
 
       let mode = 'arrival';
       let score = 0, ore = 0, surge = 0, hitstop = 0, flash = 0, hitFlash = 0, bossHitFlash = 0, shake = 0, stageSplashTimer = 0;
-      let luettaCooldown = 0, luettaGlow = 0, luettaAscentTimer = 0, beamTimer = 0, notifySent = false, revFired = false;
+      let luettaCooldown = 0, luettaGlow = 0, luettaAscentTimer = 0, beamTimer = 0, trinitySurgeFX = null, notifySent = false, revFired = false;
       const LUETTA_DURATION = 2.8;
       let stageCleared = false;
       let xochitlGlide = null, spiritEagle = null, spiritWolf = null;
@@ -884,7 +885,7 @@
         stageCleared = false; xochitlGlide = null; spiritEagle = null; spiritWolf = null;
         hammerVolley.length = 0; setNextBossLock(false);
         luettaCooldown = 0; luettaGlow = 0; luettaAscentTimer = 0; luettaBanner.style.display = 'none';
-        beamTimer = 0; primeOverlayTimer = 0; notifySent = false; revFired = false;
+        beamTimer = 0; trinitySurgeFX = null; primeOverlayTimer = 0; notifySent = false; revFired = false;
         shieldCharge = 0; shieldTapWindow = 0; comboStep = 0; comboTimer = 0; lastHitType = '';
         orbCooldown = 0; sigCooldown = 0; stunTimer = 0; netTrapTimer = 0; solarShieldTimer = 0; distortTimer = 0;
         elecZone = null; lionRush = null; clash = null; crashShip = null;
@@ -1002,8 +1003,10 @@
       }
 
       function pushClash(amount) {
-        if (!clash) return;
-        clash.progress = Math.min(1, clash.progress + amount); shake = Math.max(shake, 6);
+        if (!clash || clash.phase !== 'beam_tug') return;
+        clash.progress = Math.min(1, clash.progress + amount);
+        shake = Math.max(shake, 7);
+        addComicPop(width * CLASH_LAYOUT.heroAnchorX + (width * (CLASH_LAYOUT.voidAnchorX - CLASH_LAYOUT.heroAnchorX)) * clash.progress, groundY - 96, 'PUSH!', '#fde047');
         beep(580 + clash.progress * 320, 0.06, 'sawtooth', 0.09);
       }
 
@@ -1115,13 +1118,37 @@
         const h = HEROES[heroIndex], b = getActiveBoss();
         surge = 0; boss.guarding = false;
         if (h.vehicle === 'ship' || h.id === 'amina') triggerFlyby();
-        if (h.isPrime && b.isVoidAnchor) {
-          mode = 'clash'; clash = { phase: 'beam_tug', progress: 0.5, timer: 4.8 };
-          primeOverlayTimer = 4.8; projectiles.length = 0; syncHUD(); return;
+
+        const isVoidMatchup = Boolean(b.isVoidAnchor || b.isMirrorClone);
+        if (h.isPrime && isVoidMatchup) {
+          mode = 'clash';
+          clash = { phase: 'lion_charge', lionTimer: 1.55, progress: 0.5, timer: 5.2, dissolving: false };
+          primeOverlayTimer = 5.2;
+          projectiles.length = 0;
+          hero.x = width * CLASH_LAYOUT.heroAnchorX;
+          boss.x = width * CLASH_LAYOUT.voidAnchorX;
+          hero.y = groundY;
+          boss.y = groundY;
+          banner.textContent = 'TRINITY CLASH: SOLAR LION VS VOID LION!';
+          syncHUD();
+          return;
         }
-        projectiles.length = 0; flash = 0.55; shake = 11; hitstop = 0.05;
-        beamTimer = 1.1; applyBossHit(Math.round(boss.maxHp * 0.38), true, 'TRINITY ');
-        score += 900; syncHUD();
+
+        projectiles.length = 0;
+        flash = 0.45; shake = 11; hitstop = 0.05;
+        beamTimer = 1.25;
+        trinitySurgeFX = {
+          timer: 1.25,
+          maxTimer: 1.25,
+          dir: boss.x >= hero.x ? 1 : -1,
+          heroX: hero.x,
+          heroY: hero.y - 44,
+          lionX: boss.x >= hero.x ? Math.min(width - 76, boss.x + 48) : Math.max(76, boss.x - 48)
+        };
+        banner.textContent = `TRINITY SURGE: ${h.name} SOARING LION & BEAM!`;
+        applyBossHit(Math.round(boss.maxHp * 0.38), true, 'TRINITY ');
+        score += 900;
+        syncHUD();
       }
 
       function triggerLuetta() {
@@ -1195,8 +1222,12 @@
         if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = true;
         if (e.code === 'ShiftLeft' || e.code === 'KeyS') { if (!keys.shield) shieldTapWindow = 0.24; keys.shield = true; }
         if ((e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'Space') && hero.onGround && mode === 'fight') { hero.vy = -440; hero.onGround = false; }
-        if (e.code === 'KeyJ') lightStrike(); if (e.code === 'KeyU') heavyStrike(); if (e.code === 'KeyK') fireHeroOrb();
-        if (e.code === 'KeyI') triggerSignature(); if (e.code === 'KeyT') triggerTrinitySurge(); if (e.code === 'KeyL') triggerLuetta();
+        if (e.code === 'KeyJ') { if (mode === 'clash') pushClash(0.11); else lightStrike(); }
+        if (e.code === 'KeyU') { if (mode === 'clash') pushClash(0.12); else heavyStrike(); }
+        if (e.code === 'KeyK') fireHeroOrb();
+        if (e.code === 'KeyI') triggerSignature();
+        if (e.code === 'KeyT') { if (mode === 'clash') pushClash(0.14); else triggerTrinitySurge(); }
+        if (e.code === 'KeyL') triggerLuetta();
       });
       window.addEventListener('keyup', (e) => {
         if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = false;
@@ -1328,6 +1359,7 @@
         if (luettaCooldown > 0) { luettaCooldown = Math.max(0, luettaCooldown - rawDt); syncHUD(); }
         if (luettaAscentTimer > 0) { luettaAscentTimer = Math.max(0, luettaAscentTimer - rawDt); if (luettaAscentTimer <= 0) luettaBanner.style.display = 'none'; }
         if (beamTimer > 0) beamTimer = Math.max(0, beamTimer - rawDt);
+        if (trinitySurgeFX) { trinitySurgeFX.timer -= rawDt; if (trinitySurgeFX.timer <= 0) trinitySurgeFX = null; }
         if (comboTimer > 0) { comboTimer -= rawDt; if (comboTimer <= 0) { comboStep = 0; lastHitType = ''; syncHUD(); } }
         if (orbCooldown > 0) orbCooldown = Math.max(0, orbCooldown - rawDt);
         if (sigCooldown > 0) { sigCooldown = Math.max(0, sigCooldown - rawDt); syncHUD(); }
@@ -1350,8 +1382,37 @@
           hero.walkCycle += dt; hero.x += 90 * dt;
           if (hero.x >= width * 0.34) { mode = 'fight'; banner.textContent = `FIGHT: ${h.name} VS ${b.name}`; }
         } else if (mode === 'clash' && clash) {
-          clash.timer -= dt; clash.progress = Math.max(0, clash.progress - 0.12 * dt);
-          if (clash.progress >= 1 || clash.timer <= 0) { const won = clash.progress >= 0.5; clash = null; mode = 'fight'; if (won) applyBossHit(125, true, 'CLASH! '); else damageHero(24, 'VOID ', true); }
+          if (clash.phase === 'lion_charge') {
+            clash.lionTimer -= dt;
+            if (clash.lionTimer <= 0.85 && !clash.dissolving) {
+              clash.dissolving = true;
+              flash = 0.42;
+              shake = 11;
+              spawnExplosion(width * 0.5, groundY - 56, 2.1, '#fde047');
+              banner.textContent = 'LIONS DISSOLVING — BEAM TAKING CONTROL!';
+              playHeavyImpact(95);
+            }
+            if (clash.lionTimer <= 0) {
+              clash.phase = 'beam_tug';
+              banner.textContent = 'BEAM LOCKED — MASH PUSH! / TRINITY!';
+            }
+          } else {
+            clash.timer -= dt;
+            clash.progress = Math.max(0, clash.progress - 0.12 * dt);
+            if (clash.progress >= 1 || clash.timer <= 0) {
+              const won = clash.progress >= 0.5;
+              clash = null;
+              mode = 'fight';
+              if (won) {
+                beamTimer = 0.75;
+                applyBossHit(125, true, 'CLASH! ');
+                banner.textContent = 'TRINITY BEAM VICTORY!';
+              } else {
+                damageHero(24, 'VOID ', true);
+                banner.textContent = 'VOID OVERPOWERED THE BEAM!';
+              }
+            }
+          }
         } else if (mode === 'fight') {
           if (!xochitlGlide) {
             if (keys.left) { hero.x -= 225 * dt; hero.facing = -1; hero.walkCycle += dt; }
@@ -1447,8 +1508,8 @@
         }
         if (bossLavaWave) { ctx.fillStyle = 'rgba(249,115,22,0.86)'; ctx.fillRect(bossLavaWave.x - 36, groundY - 48, 72, 48); }
         bossRings.forEach(rg => { ctx.strokeStyle = rg.color; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(rg.x, rg.y, rg.r, 0, Math.PI * 2); ctx.stroke(); });
-        if (mode !== 'arrival' && mode !== 'crash' && mode !== 'clash') {
-          drawFighter(hero.x, hero.y, h, true, mode === 'walkup' || keys.left || keys.right);
+        if (mode !== 'arrival' && mode !== 'crash') {
+          drawFighter(hero.x, hero.y, h, true, mode === 'walkup' || (mode === 'fight' && (keys.left || keys.right)));
           if (!boss.shattered) drawFighter(boss.x, boss.y, b, false, false);
         }
         updateAndDrawSpiritAnimals(dt);
@@ -1485,13 +1546,146 @@
         }
 
         if (mode === 'clash' && clash) {
-          const leftX = width * CLASH_LAYOUT.heroAnchorX, rightX = width * CLASH_LAYOUT.voidAnchorX, midX = leftX + (rightX - leftX) * clash.progress;
-          ctx.fillStyle = '#fde047'; ctx.fillRect(leftX, groundY - 64, Math.max(0, midX - leftX), 24);
-          ctx.fillStyle = '#a855f7'; ctx.fillRect(midX, groundY - 64, Math.max(0, rightX - midX), 24);
+          const leftX = width * CLASH_LAYOUT.heroAnchorX;
+          const rightX = width * CLASH_LAYOUT.voidAnchorX;
+          const midX = leftX + (rightX - leftX) * clash.progress;
+          const beamY = groundY - 52;
+          const squad = [HEROES[0], HEROES[1], HEROES[2]];
+          const rowH = Math.min(118, height * 0.24);
+
+          ctx.save();
+          const bgGrad = ctx.createLinearGradient(0, groundY - rowH * 2.2, 0, groundY);
+          bgGrad.addColorStop(0, 'rgba(24, 8, 48, 0.15)');
+          bgGrad.addColorStop(1, 'rgba(58, 16, 92, 0.65)');
+          ctx.fillStyle = bgGrad;
+          ctx.fillRect(0, groundY - rowH * 2.2, width, rowH * 2.2);
+
+          ctx.fillStyle = 'rgba(22, 10, 42, 0.72)';
+          const bCount = 12, bw = width / bCount;
+          for (let i = 0; i < bCount; i++) {
+            const bh = 38 + ((i * 29) % 72);
+            ctx.fillRect(i * bw + 2, groundY - bh, bw - 4, bh);
+          }
+
+          squad.forEach((member, idx) => {
+            const img = member._portraitImg;
+            if (!img || !img._ready) return;
+            const aspect = img.naturalWidth / Math.max(1, img.naturalHeight);
+            const dw = Math.min(76, rowH * aspect);
+            const lx = width * (0.04 + idx * 0.085);
+            const rx = width * (0.96 - idx * 0.085) - dw;
+
+            ctx.save();
+            ctx.filter = 'drop-shadow(0 0 8px rgba(250, 204, 21, 0.35))';
+            ctx.drawImage(img, lx, groundY - rowH, dw, rowH);
+            ctx.restore();
+
+            ctx.save();
+            ctx.translate(rx + dw, groundY - rowH);
+            ctx.scale(-1, 1);
+            ctx.filter = 'hue-rotate(245deg) saturate(1.8) brightness(0.95) drop-shadow(0 0 10px rgba(168, 85, 247, 0.6))';
+            ctx.drawImage(img, 0, 0, dw, rowH);
+            ctx.restore();
+          });
+
+          if (clash.phase === 'lion_charge') {
+            const chargeProg = Math.max(0, Math.min(1, (1.55 - clash.lionTimer) / 0.7));
+            const dissolveAlpha = clash.dissolving ? Math.max(0, clash.lionTimer / 0.85) : 1;
+            const lionW = Math.min(165, width * 0.34);
+            const lionH = lionW * 0.72;
+            const solarX = (width * 0.24) + (width * 0.5 - lionW * 0.78 - width * 0.24) * chargeProg;
+            const voidX = (width * 0.76) - (width * 0.76 - (width * 0.5 + lionW * 0.78)) * chargeProg;
+
+            ctx.save();
+            ctx.globalAlpha = dissolveAlpha;
+            ctx.shadowColor = '#fde047';
+            ctx.shadowBlur = 26;
+            if (solarLionImg && solarLionImg._ready) ctx.drawImage(solarLionImg, solarX - lionW * 0.5, groundY - lionH + 6, lionW, lionH);
+            ctx.restore();
+
+            ctx.save();
+            ctx.globalAlpha = dissolveAlpha;
+            ctx.translate(voidX + lionW * 0.5, groundY - lionH + 6);
+            ctx.scale(-1, 1);
+            ctx.shadowColor = '#c084fc';
+            ctx.shadowBlur = 28;
+            ctx.filter = 'hue-rotate(240deg) saturate(1.9) brightness(1.12)';
+            if (solarLionImg && solarLionImg._ready) ctx.drawImage(solarLionImg, -lionW * 0.5, 0, lionW, lionH);
+            ctx.restore();
+
+            if (clash.dissolving) {
+              ctx.save();
+              ctx.globalAlpha = dissolveAlpha;
+              ctx.fillStyle = '#fef08a';
+              ctx.shadowColor = '#ffffff';
+              ctx.shadowBlur = 28;
+              ctx.beginPath();
+              ctx.arc(width * 0.5, beamY, 16 + (1 - dissolveAlpha) * 26, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.restore();
+            }
+          } else {
+            const leftBeamW = Math.max(0, midX - leftX);
+            const rightBeamW = Math.max(0, rightX - midX);
+
+            const gLeft = ctx.createLinearGradient(leftX, beamY - 26, leftX, beamY + 26);
+            gLeft.addColorStop(0, 'rgba(56, 189, 248, 0.2)'); gLeft.addColorStop(0.5, '#fde047'); gLeft.addColorStop(1, 'rgba(245, 158, 11, 0.2)');
+            ctx.shadowColor = '#fde047'; ctx.shadowBlur = 24;
+            ctx.fillStyle = gLeft; ctx.fillRect(leftX, beamY - 22, leftBeamW, 44);
+            ctx.fillStyle = '#ffffff'; ctx.fillRect(leftX, beamY - 6, leftBeamW, 12);
+
+            const gRight = ctx.createLinearGradient(midX, beamY - 26, midX, beamY + 26);
+            gRight.addColorStop(0, 'rgba(147, 51, 234, 0.2)'); gRight.addColorStop(0.5, '#c084fc'); gRight.addColorStop(1, 'rgba(88, 28, 135, 0.2)');
+            ctx.shadowColor = '#a855f7'; ctx.shadowBlur = 24;
+            ctx.fillStyle = gRight; ctx.fillRect(midX, beamY - 22, rightBeamW, 44);
+            ctx.fillStyle = '#f5d0fe'; ctx.fillRect(midX, beamY - 6, rightBeamW, 12);
+
+            const pulse = 20 + Math.sin(performance.now() * 0.03) * 7;
+            ctx.fillStyle = '#ffffff'; ctx.shadowColor = '#fde047'; ctx.shadowBlur = 32;
+            ctx.beginPath(); ctx.arc(midX, beamY, pulse, 0, Math.PI * 2); ctx.fill();
+          }
+          ctx.restore();
         }
         shards.forEach(s => { ctx.globalAlpha = Math.max(0, s.alpha); ctx.fillStyle = s.color; ctx.fillRect(s.x, s.y, s.size, s.size); }); ctx.globalAlpha = 1;
 
-        if (beamTimer > 0) {
+        if (trinitySurgeFX) {
+          const p = 1 - Math.max(0, trinitySurgeFX.timer / trinitySurgeFX.maxTimer);
+          const alpha = trinitySurgeFX.timer < 0.3 ? trinitySurgeFX.timer / 0.3 : 1;
+          const dir = trinitySurgeFX.dir;
+          const startX = trinitySurgeFX.heroX;
+          const endX = dir > 0 ? Math.max(startX + 80, trinitySurgeFX.lionX) : Math.min(startX - 80, trinitySurgeFX.lionX);
+          const beamX = Math.min(startX, endX);
+          const beamW = Math.abs(endX - startX);
+          const by = trinitySurgeFX.heroY;
+
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          [36, 58].forEach((r, idx) => {
+            ctx.strokeStyle = idx === 0 ? '#fde047' : 'rgba(250, 204, 21, 0.55)';
+            ctx.lineWidth = idx === 0 ? 4 : 2.5;
+            ctx.beginPath();
+            ctx.arc(startX, by, r + Math.sin(performance.now() * 0.02 + idx) * 3, 0, Math.PI * 2);
+            ctx.stroke();
+          });
+
+          const grad = ctx.createLinearGradient(beamX, by - 26, beamX, by + 26);
+          grad.addColorStop(0, 'rgba(56, 189, 248, 0.35)'); grad.addColorStop(0.5, '#ffffff'); grad.addColorStop(1, 'rgba(74, 222, 128, 0.45)');
+          ctx.fillStyle = grad; ctx.fillRect(beamX, by - 16, beamW, 32);
+          ctx.fillStyle = '#fef08a'; ctx.fillRect(beamX, by - 5, beamW, 10);
+
+          const lionW = Math.min(148, width * 0.28);
+          const lionH = lionW * 0.72;
+          const lionDrawX = beamX + (endX - beamX) * Math.min(1, 0.35 + p * 0.65);
+          ctx.shadowColor = '#fde047'; ctx.shadowBlur = 22;
+          if (solarLionImg && solarLionImg._ready) {
+            ctx.save();
+            ctx.translate(lionDrawX, groundY - lionH + 8);
+            if (dir < 0) ctx.scale(-1, 1);
+            ctx.drawImage(solarLionImg, -lionW * 0.5, 0, lionW, lionH);
+            ctx.restore();
+          }
+          ctx.restore();
+        } else if (beamTimer > 0) {
           const bx = hero.x, by = hero.y - 44, bw = Math.max(48, boss.x - hero.x);
           ctx.save();
           const grad = ctx.createLinearGradient(bx, by - 36, bx, by + 36);
