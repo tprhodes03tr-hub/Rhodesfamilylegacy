@@ -379,7 +379,7 @@
 
       <div id="combo-badge">2 HIT</div>
       <div id="banner">ARRIVAL: DETROIT '313 GRID</div>
-      <div id="luetta-banner">&#9733; MOTHER LUETTA ASCENT &bull; +45 HP &bull; DNA RESTORED</div>
+      <div id="luetta-banner">&#9733; MOTHER LUETTA DESCENT &bull; +45 HP &bull; RIFT SEALED</div>
 
       <div id="dossier">
         <div class="comic-card">
@@ -561,7 +561,7 @@
       const solarLionImg = loadSpriteFallback(['solar-lion-roar.png']);
       const warElephantImg = loadSpriteFallback(['1798010560616.png', 'war-elephant.png', 'amina-elephant.png', 'elephant-charge.png']);
       const flybyShipImg = loadSpriteFallback(['1797824190375.png', 'xochitl-solar-striker-helix.png']);
-      const luettaImg = loadSpriteFallback(['mother-luetta.png', 'luetta.png', 'mother_luetta.png']);
+      const luettaImg = loadSpriteFallback(['mother-luta.png', 'mother-luetta.png', 'luetta.png', 'mother_luetta.png']);
 
       const VOID_SLICES = {
         marcus: { sx: 0.00, sw: 0.36 },
@@ -697,7 +697,8 @@
 
       let mode = 'arrival';
       let phaseTimer = 0, score = 0, ore = 0, surge = 0, hitstop = 0, flash = 0, shake = 0;
-      let luettaUsed = false, luettaGlow = 0, luettaAscentTimer = 0, beamTimer = 0, notifySent = false, revFired = false;
+      let luettaCooldown = 0, luettaGlow = 0, luettaAscentTimer = 0, beamTimer = 0, notifySent = false, revFired = false;
+      const LUETTA_DURATION = 2.8;
       let stageCleared = false;
       let xochitlGlide = null;
       let primeOverlayTimer = 0, primeOverlayStart = 0;
@@ -815,9 +816,13 @@
         surgeBtn.classList.toggle('ready', surge >= 100);
         trinityBtn.classList.toggle('clash-live', mode === 'clash');
         trinityBtn.textContent = mode === 'clash' ? 'PUSH!' : 'TRINITY';
-        luettaBtn.classList.toggle('pulse', mode === 'clash' && !luettaUsed);
-        shieldPill.textContent = `CHG: ${Math.round(shieldCharge)}%`;
-        shieldPill.style.display = h.id === 'marcus' ? 'inline-block' : 'none';
+        luettaBtn.disabled = luettaCooldown > 0;
+        luettaBtn.textContent = luettaCooldown > 0 ? `LUETTA ${Math.ceil(luettaCooldown)}` : 'LUETTA';
+        luettaBtn.classList.toggle('pulse', luettaCooldown <= 0 && (mode === 'clash' || hero.hp <= 40));
+        shieldPill.textContent = shieldCharge >= 100 ? 'CHG: 2X!' : `CHG: ${Math.round(shieldCharge)}%`;
+        shieldPill.style.display = 'inline-block';
+        shieldPill.style.color = shieldCharge >= 100 ? '#fde047' : '#38bdf8';
+        shieldPill.style.borderColor = shieldCharge >= 100 ? '#fde047' : '#38bdf8';
         orePill.textContent = `ORE: ${ore}`;
         scorePill.textContent = `PTS: ${score}`;
         if (comboStep > 0 && comboTimer > 0) {
@@ -839,7 +844,7 @@
         stageCleared = false;
         xochitlGlide = null;
         setNextBossLock(false);
-        luettaUsed = false; luettaGlow = 0; luettaAscentTimer = 0; luettaBanner.style.display = 'none';
+        luettaCooldown = 0; luettaGlow = 0; luettaAscentTimer = 0; luettaBanner.style.display = 'none';
         beamTimer = 0; primeOverlayTimer = 0; notifySent = false; revFired = false;
         shieldCharge = 0; shieldTapWindow = 0; comboStep = 0; comboTimer = 0; lastHitType = '';
         orbCooldown = 0; sigCooldown = 0; stunTimer = 0; netTrapTimer = 0; solarShieldTimer = 0; distortTimer = 0;
@@ -889,8 +894,9 @@
       function applyBossHit(rawDmg, isGuardBreaker = false, label = '') {
         const stageScale = mirrorMode ? 1.35 : (1 + bossIndex * 0.08);
         const effectiveMax = Math.max(1, boss.maxHp / stageScale);
+        const isTrinity = label.includes('TRINITY');
         const hpRatio = boss.hp / Math.max(1, boss.maxHp);
-        const poiseMult = hpRatio < 0.3 ? 0.68 : hpRatio < 0.65 ? 0.82 : 1.0;
+        const poiseMult = isTrinity ? 1.0 : (hpRatio < 0.3 ? 0.68 : hpRatio < 0.65 ? 0.82 : 1.0);
 
         let dmg = rawDmg * poiseMult;
         if (boss.voidWeakenedTimer > 0) dmg *= 1.22;
@@ -905,10 +911,10 @@
             addComicPop(boss.x, boss.y - 102, 'CRACK!', '#fde047');
             playDing();
           }
-          const isBig = label.includes('TRINITY') || label.includes('CLASH');
-          const cap = Math.round(effectiveMax * (isBig ? 0.2 : 0.14));
+          const isBig = isTrinity || label.includes('CLASH');
+          const cap = Math.round(effectiveMax * (isTrinity ? 0.52 : (isBig ? 0.24 : 0.18)));
           dmg = Math.max(4, Math.min(cap, Math.round(dmg)));
-          addFloatText(boss.x, boss.y - 78, `${label}-${dmg}`, isGuardBreaker ? '#fde047' : '#38bdf8', isGuardBreaker ? 14 : 12);
+          addFloatText(boss.x, boss.y - 78, `${label}-${dmg}`, isGuardBreaker ? '#fde047' : '#38bdf8', isBig ? 15 : (isGuardBreaker ? 14 : 12));
         }
         boss.hp = Math.max(0, boss.hp - dmg);
         score += dmg * 12;
@@ -932,24 +938,24 @@
       }
 
       function damageHero(rawDmg, label = '', isUnblockable = false) {
-        const h = HEROES[heroIndex];
         const guarded = !isUnblockable && (keys.shield || solarShieldTimer > 0);
         if (guarded) {
           const isPerfect = shieldTapWindow > 0;
           if (isPerfect) {
             addComicPop(hero.x, hero.y - 96, 'PARRY!', '#fde047');
-            addFloatText(hero.x, hero.y - 74, 'PERFECT DEFLECT!', '#fde047', 12);
+            addFloatText(hero.x, hero.y - 74, 'ABSORB +55%', '#fde047', 12);
             addSurge(24);
-            shieldCharge = Math.min(100, shieldCharge + 45);
+            shieldCharge = Math.min(100, shieldCharge + 55);
             playDing();
             hitstop = 0.03;
+            syncHUD();
             return true;
           }
-          if (h.id === 'marcus') shieldCharge = Math.min(100, shieldCharge + 35);
+          shieldCharge = Math.min(100, shieldCharge + 40);
           addSurge(12);
-          const chip = Math.max(2, Math.floor(rawDmg * 0.2));
+          const chip = Math.max(2, Math.floor(rawDmg * 0.16));
           hero.hp = Math.max(0, hero.hp - chip);
-          addFloatText(hero.x, hero.y - 72, `GUARD -${chip}`, '#94a3b8', 11);
+          addFloatText(hero.x, hero.y - 72, `ABSORB -${chip}`, '#38bdf8', 11);
           checkKO(); syncHUD();
           return false;
         }
@@ -959,6 +965,15 @@
         addFloatText(hero.x, hero.y - 74, `${label}-${rawDmg}`, '#ef4444', 13);
         checkKO(); syncHUD();
         return false;
+      }
+
+      function consumeKineticBoost(baseMult) {
+        if (shieldCharge <= 0) return baseMult;
+        const boost = 1 + (shieldCharge / 100) * 1.5; // up to 2.5x when full!
+        addComicPop(hero.x + 12, hero.y - 104, boost >= 2 ? 'KINETIC 2X!' : 'CHARGED!', '#fde047');
+        addFloatText(hero.x + 12, hero.y - 84, `ABSORBED ${Math.round(boost * 100)}%`, '#fde047', 12);
+        shieldCharge = 0;
+        return baseMult * boost;
       }
 
       function spawnBossShatter(b) {
@@ -1003,17 +1018,18 @@
         comboTimer = 0.72;
         lastHitType = 'light';
         const isFinisher = comboStep === 3;
+        const chargeMult = consumeKineticBoost(1.0);
         const reach = Math.max(160, width * 0.28);
         const hitBoss = Math.abs(boss.x - hero.x) < reach;
         vfxQueue.push({
           type: h.volleyType || 'volt_arc',
           x1: hero.x + 20 * aimDir, y1: hero.y - 42,
           x2: hitBoss ? boss.x : hero.x + reach * aimDir, y2: boss.y - 42,
-          color: h.color, accent: h.accent, life: isFinisher ? 0.34 : 0.22, maxLife: isFinisher ? 0.34 : 0.22
+          color: chargeMult > 1 ? '#fde047' : h.color, accent: h.accent, life: isFinisher ? 0.34 : 0.22, maxLife: isFinisher ? 0.34 : 0.22
         });
         beep(isFinisher ? 360 : 250, 0.09, 'sawtooth', 0.08);
         if (hitBoss) {
-          applyBossHit(isFinisher ? 22 : 12, false, isFinisher ? '3-HIT! ' : '');
+          applyBossHit(Math.round((isFinisher ? 22 : 12) * chargeMult), chargeMult >= 2, isFinisher ? '3-HIT! ' : '');
           if (isFinisher) { boss.x = Math.min(width - 42, boss.x + 36); addComicPop(boss.x, boss.y - 108, h.comicPop, h.accent); playDing(); }
           hitstop = isFinisher ? 0.03 : 0.015; shake = isFinisher ? 6 : 3;
         }
@@ -1028,12 +1044,7 @@
         const aimDir = boss.x >= hero.x ? 1 : -1;
         hero.facing = aimDir;
         const cancelBonus = (comboTimer > 0 && lastHitType === 'light') ? 1.22 : 1.0;
-        let chargeMult = cancelBonus;
-        if (h.id === 'marcus' && shieldCharge > 0) {
-          chargeMult *= 1 + (shieldCharge / 100) * 1.4;
-          addFloatText(hero.x + 12, hero.y - 98, `CHARGED ${Math.round(chargeMult * 100)}%!`, '#fde047', 13);
-          shieldCharge = 0;
-        }
+        const chargeMult = consumeKineticBoost(cancelBonus);
         const isAirDive = !hero.onGround;
         if (isAirDive) hero.vy = 540;
         const reach = Math.max(190, width * 0.34);
@@ -1230,6 +1241,8 @@
         const h = HEROES[heroIndex];
         const b = getActiveBoss();
         surge = 0;
+        boss.guarding = false;
+        boss.guardTimer = 0;
         if (h.vehicle === 'ship' || h.id === 'amina') triggerFlyby();
 
         if (h.isPrime && b.isVoidAnchor) {
@@ -1244,13 +1257,14 @@
         projectiles.length = 0; flash = 0.55; shake = 11; hitstop = 0.05; beep(780, 0.28, 'sawtooth', 0.12);
         primeOverlayTimer = 1.65; primeOverlayStart = performance.now();
         if (h.isPrime) {
-          beamTimer = 1.05;
+          beamTimer = 1.1;
           lionRush = { x: hero.x + 28, timer: 1.05, hit: false, beamMode: true };
-          if (h.id === 'marcus') elecZone = { x: boss.x, timer: 3.2 };
-          if (h.id === 'nnamdi') stunTimer = 2.0;
-          applyBossHit(96, true, 'TRINITY ');
-          addComicPop(boss.x, boss.y - 115, 'VAPORIZE!', '#fde047');
-          banner.textContent = `${h.name}: TRINITY BEAM & SOLAR LION RUSH!`;
+          elecZone = { x: boss.x, timer: 3.2 };
+          stunTimer = Math.max(stunTimer, 2.0);
+          const maxImpact = Math.round(boss.maxHp * 0.48);
+          applyBossHit(maxImpact, true, 'TRINITY ');
+          addComicPop(boss.x, boss.y - 115, 'MAX IMPACT!', '#fde047');
+          banner.textContent = 'THREE PRIMES CONVERGE — MAXIMUM TRINITY SURGE!';
         } else if (h.id === 'kofi') {
           kofiHammerSwing = 0.65;
           anvilSlam = { x: boss.x, y: -140, targetY: groundY - 12, life: 1.2, hit: false };
@@ -1258,28 +1272,28 @@
           for (let i = 0; i < 8; i++) {
             goldShards.push({ x: boss.x + (Math.random() - 0.5) * 40, y: groundY - 24, vx: (Math.random() - 0.5) * 320, vy: -240 - Math.random() * 140, r: 8, life: 1.8, hit: false });
           }
-          applyBossHit(92, true, 'ANVIL ');
+          applyBossHit(Math.round(boss.maxHp * 0.35), true, 'ANVIL ');
           addComicPop(boss.x, boss.y - 118, 'FORGED!', '#fde047');
           banner.textContent = 'KOFI OSEI: GOLDEN ANVIL OVERDRIVE!';
         } else if (h.id === 'wakan') {
           tsunamiWave = { x: hero.x + 20, timer: 1.65 };
           stormTideRing = { x: hero.x + 30, y: groundY - 38, r: 18, maxR: width * 0.72, life: 0.9 };
           bossLavaWave = null;
-          applyBossHit(86, true, 'TSUNAMI ');
+          applyBossHit(Math.round(boss.maxHp * 0.34), true, 'TSUNAMI ');
           boss.x = Math.min(width - 42, boss.x + 135);
           addComicPop(boss.x, boss.y - 115, 'ABYSS!', '#22d3ee');
           banner.textContent = 'WAKAN: ABYSSAL TSUNAMI & STORM TIDE!';
         } else if (h.id === 'amina') {
           elephantStampede = { x: -160, y: groundY - 2, speed: 520, hit: false, stride: 0 };
           [-90, -60, -30, 0, 30, 60, 90].forEach(off => vfxQueue.push({ type: 'orbital_lance', x1: boss.x + off, y1: 0, x2: boss.x + off * 0.25, y2: boss.y - 10, color: '#fde047', accent: '#c084fc', life: 0.7, maxLife: 0.7 }));
-          applyBossHit(94, true, 'QUEEN ');
+          applyBossHit(Math.round(boss.maxHp * 0.36), true, 'QUEEN ');
           addComicPop(boss.x, boss.y - 118, 'STAMPEDE!', '#fde047');
           banner.textContent = 'AMINA ZAZZAU: WAR-ELEPHANT STAMPEDE & STORM!';
         } else {
           solarShieldTimer = 2.8;
           gatlingTimer = 0.82;
           gatlingTick = 0;
-          applyBossHit(74, true, 'SOLAR ');
+          applyBossHit(Math.round(boss.maxHp * 0.30), true, 'SOLAR ');
           addComicPop(boss.x, boss.y - 115, 'BARRAGE!', '#fde047');
           banner.textContent = 'XOCHITL: RADIANT DAGGER STORM!';
         }
@@ -1287,17 +1301,33 @@
       }
 
       function triggerLuetta() {
-        if (luettaUsed || !['fight', 'clash', 'defeat'].includes(mode)) return;
-        luettaUsed = true; dossier.classList.remove('open'); luettaGlow = 1.45; luettaAscentTimer = 2.6; luettaBanner.style.display = 'block';
-        hero.hp = Math.min(hero.maxHp, hero.hp + 45); addSurge(35); projectiles.length = 0; flash = 0.5; shake = 7;
+        if (luettaCooldown > 0 || !['fight', 'clash'].includes(mode)) return;
+        luettaCooldown = 5.0;
+        dossier.classList.remove('open');
+        luettaGlow = 1.45;
+        luettaAscentTimer = LUETTA_DURATION;
+        luettaBanner.style.display = 'block';
+        hero.hp = Math.min(hero.maxHp, hero.hp + 45);
+        addSurge(30);
+        projectiles.length = 0;
+        flash = 0.5;
+        shake = 7;
         const b = getActiveBoss();
         if (b?.isVoidAnchor) { boss.voidWeakenedTimer = 4.5; boss.cloneDrift = 1.0; }
         if (mode === 'clash' && clash) {
-          clash.progress = Math.min(1, clash.progress + 0.36); clash.timer = Math.max(clash.timer, 2.2);
-          if (b?.isVoidAnchor) { addComicPop(boss.x, boss.y - 118, 'DRIFTING!', '#c084fc'); banner.textContent = 'LUETTA SEALED THE RIFT — OGWU-NWANNE PULLS BACK!'; }
-          else banner.textContent = 'MOTHER LUETTA: CLASH OVERPOWERED!';
-        } else { mode = 'fight'; banner.textContent = 'MOTHER LUETTA: GOLDEN COMEBACK (+45 HP)'; }
-        beep(660, 0.25, 'triangle', 0.11); syncHUD();
+          clash.progress = Math.min(1, clash.progress + 0.36);
+          clash.timer = Math.max(clash.timer, 2.2);
+          if (b?.isVoidAnchor) {
+            addComicPop(boss.x, boss.y - 118, 'DRIFTING!', '#c084fc');
+            banner.textContent = 'LUETTA SEALED THE RIFT — OGWU-NWANNE PULLS BACK!';
+          } else {
+            banner.textContent = 'MOTHER LUETTA: CLASH OVERPOWERED!';
+          }
+        } else {
+          banner.textContent = 'MOTHER LUETTA DESCENDS: +45 HP & RIFT SEALED';
+        }
+        beep(660, 0.25, 'triangle', 0.11);
+        syncHUD();
       }
 
       function checkKO() {
@@ -1315,18 +1345,15 @@
           notifyParentStageComplete(bossIndex + 1);
           setTimeout(() => { if (mode === 'ko') dossier.classList.add('open'); }, 850); syncHUD();
         } else if (hero.hp <= 0 && mode === 'fight') {
-          if (!luettaUsed) triggerLuetta();
-          else {
-            mode = 'defeat'; stageCleared = false; setNextBossLock(false);
-            banner.textContent = 'BREACH OVERWHELMED';
-            dossierTitle.textContent = voidTakeoverUnlocked ? 'SOVEREIGN REMNANT • VOID TAKEOVER' : 'COMIC DOSSIER • ALERT';
-            dossierStamp.textContent = voidTakeoverUnlocked ? 'SOVEREIGN' : 'DOWNED';
-            dossierStats.innerHTML = `Rival: <strong>${b.name}</strong><br>Boss HP Left: <strong>${Math.round(boss.hp)}/${boss.maxHp}</strong><br>Score: <strong>${score}</strong>`;
-            dossierLuetta.innerHTML = voidTakeoverUnlocked
-              ? `"Ogwu-Nwanne won the Trinity beam clash. Marcus Void and Symbio Void claim their own path—fighting both the Ouroboros Syndicate and the Vanguard."`
-              : `"Regroup and try again. ${b.brief}"`;
-            dossier.classList.add('open');
-          }
+          mode = 'defeat'; stageCleared = false; setNextBossLock(false);
+          banner.textContent = 'BREACH OVERWHELMED';
+          dossierTitle.textContent = voidTakeoverUnlocked ? 'SOVEREIGN REMNANT • VOID TAKEOVER' : 'COMIC DOSSIER • ALERT';
+          dossierStamp.textContent = voidTakeoverUnlocked ? 'SOVEREIGN' : 'DOWNED';
+          dossierStats.innerHTML = `Rival: <strong>${b.name}</strong><br>Boss HP Left: <strong>${Math.round(boss.hp)}/${boss.maxHp}</strong><br>Score: <strong>${score}</strong>`;
+          dossierLuetta.innerHTML = voidTakeoverUnlocked
+            ? `"Ogwu-Nwanne won the Trinity beam clash. Marcus Void and Symbio Void claim their own path—fighting both the Ouroboros Syndicate and the Vanguard."`
+            : `"Call on me faster next time! ${b.brief}"`;
+          dossier.classList.add('open');
         }
       }
 
@@ -1450,28 +1477,42 @@
         }
       }
 
+      // 3-beat animation: descend from heaven -> hover & heal -> ascend back up
       function drawLuettaAscent() {
         if (luettaAscentTimer <= 0) return;
-        const t = Math.min(1, luettaAscentTimer / 2.6);
-        const alpha = Math.min(1, luettaAscentTimer * 1.4);
-        const riseY = groundY - 90 - (1 - t) * 78;
-        const cx = Math.max(54, Math.min(width - 54, hero.x));
+        const elapsed = LUETTA_DURATION - luettaAscentTimer;
+        const hoverY = Math.max(92, groundY - 142);
+        let drawY = hoverY;
+        let alpha = 1;
 
+        if (elapsed < 0.85) {
+          const p = elapsed / 0.85;
+          const ease = 1 - Math.pow(1 - p, 3);
+          drawY = -60 + (hoverY + 60) * ease;
+          alpha = Math.min(1, p * 1.4);
+        } else if (elapsed > 1.95) {
+          const p = (elapsed - 1.95) / (LUETTA_DURATION - 1.95);
+          const ease = p * p;
+          drawY = hoverY - (hoverY + 90) * ease;
+          alpha = Math.max(0, 1 - p * 1.15);
+        }
+
+        const cx = Math.max(58, Math.min(width - 58, hero.x));
         ctx.save();
         ctx.globalAlpha = alpha * 0.85;
 
-        const grad = ctx.createLinearGradient(cx - 46, 0, cx + 46, 0);
+        const grad = ctx.createLinearGradient(cx - 48, 0, cx + 48, 0);
         grad.addColorStop(0, 'rgba(245, 197, 66, 0)');
-        grad.addColorStop(0.5, 'rgba(253, 224, 71, 0.52)');
+        grad.addColorStop(0.5, 'rgba(253, 224, 71, 0.48)');
         grad.addColorStop(1, 'rgba(245, 197, 66, 0)');
         ctx.fillStyle = grad;
-        ctx.fillRect(cx - 48, riseY - 40, 96, groundY - (riseY - 40) + 14);
+        ctx.fillRect(cx - 50, 0, 100, groundY + 12);
 
         ctx.lineWidth = 3;
         for (let strand = 0; strand < 2; strand++) {
           ctx.strokeStyle = strand === 0 ? '#fde047' : '#38bdf8';
           ctx.beginPath();
-          for (let y = groundY; y >= riseY - 20; y -= 8) {
+          for (let y = groundY; y >= Math.max(0, drawY - 10); y -= 8) {
             const wave = Math.sin((y * 0.06) + performance.now() * 0.008 + strand * Math.PI) * 26;
             if (y === groundY) ctx.moveTo(cx + wave, y);
             else ctx.lineTo(cx + wave, y);
@@ -1479,17 +1520,27 @@
           ctx.stroke();
         }
 
-        ctx.globalAlpha = Math.min(1, alpha * 1.1);
+        ctx.globalAlpha = Math.min(1, alpha * 1.05);
         ctx.strokeStyle = '#fef08a';
         ctx.lineWidth = 3;
         ctx.beginPath();
-        ctx.arc(cx, riseY, 44, 0, Math.PI * 2);
+        ctx.arc(cx, drawY, 46, 0, Math.PI * 2);
         ctx.stroke();
 
         if (luettaImg && luettaImg._ready) {
-          const lh = 94;
-          const lw = Math.min(92, lh * (luettaImg.naturalWidth / Math.max(1, luettaImg.naturalHeight)));
-          ctx.drawImage(luettaImg, cx - lw * 0.5, riseY - lh * 0.52, lw, lh);
+          const lh = 98;
+          const lw = Math.min(96, lh * (luettaImg.naturalWidth / Math.max(1, luettaImg.naturalHeight)));
+          ctx.drawImage(luettaImg, cx - lw * 0.5, drawY - lh * 0.52, lw, lh);
+        } else {
+          ctx.fillStyle = 'rgba(245, 197, 66, 0.92)';
+          ctx.beginPath();
+          ctx.arc(cx, drawY, 24, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#0f172a';
+          ctx.font = '900 18px system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('ML', cx, drawY + 1);
         }
         ctx.restore();
       }
@@ -1948,6 +1999,7 @@
           if (shieldTapWindow > 0) shieldTapWindow = Math.max(0, shieldTapWindow - rawDt);
           if (distortTimer > 0) distortTimer = Math.max(0, distortTimer - rawDt);
           if (luettaGlow > 0) luettaGlow = Math.max(0, luettaGlow - rawDt * 0.9);
+          if (luettaCooldown > 0) { luettaCooldown = Math.max(0, luettaCooldown - rawDt); syncHUD(); }
           if (luettaAscentTimer > 0) { luettaAscentTimer = Math.max(0, luettaAscentTimer - rawDt); if (luettaAscentTimer <= 0) luettaBanner.style.display = 'none'; }
           if (beamTimer > 0) beamTimer = Math.max(0, beamTimer - rawDt);
           if (primeOverlayTimer > 0) primeOverlayTimer = Math.max(0, primeOverlayTimer - rawDt);
@@ -2042,7 +2094,7 @@
             if (tsunamiWave) { tsunamiWave.x += 430 * dt; tsunamiWave.timer -= dt; if (tsunamiWave.timer <= 0) tsunamiWave = null; }
             if (lionRush) {
               lionRush.x += (lionRush.beamMode ? 640 : 540) * dt; lionRush.timer -= dt;
-              if (!lionRush.hit && Math.abs(lionRush.x - boss.x) < 68) {
+              if (!lionRush.hit && Math.abs(lionRush.x - boss.x) < 110) {
                 lionRush.hit = true;
                 applyBossHit(lionRush.beamMode ? 48 : 34, true, 'LION ');
                 boss.x = Math.min(width - 42, boss.x + 54);
