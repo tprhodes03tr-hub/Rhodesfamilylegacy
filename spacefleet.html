@@ -252,7 +252,7 @@
     <div class="hud-pill">CH.<span id="hud-chapter">1/4</span> • <span id="hud-mode">ORBITAL PATROL</span></div>
     <div class="hud-pill">PTS: <span id="hud-score">0</span> | KILLS: <span id="hud-kills">0</span> | SAVED: <span id="hud-saved" class="green">0</span></div>
     <div class="hud-pill">HULL: <span id="hud-lives">3</span> (<span id="hud-hp">100%</span>) | <span id="hud-tier" class="cyan">MK-1</span></div>
-    <div class="hud-pill">M:<span id="hud-metal">0</span> | T:<span id="hud-trinity">50%</span> | W:<span id="hud-warp-best">0.0s</span> <span id="hud-weekend" style="display:none;color:#fde047;">• 2X</span></div>
+    <div class="hud-pill">STN:<span id="hud-station" class="cyan">100%</span> | M:<span id="hud-metal">0</span> | T:<span id="hud-trinity">50%</span> <span id="hud-weekend" style="display:none;color:#fde047;">• 2X</span></div>
   </div>
 
   <div id="util-strip">
@@ -327,7 +327,7 @@
     <div class="brief-card">
       <h1 id="ov-title">Vanguard Space Fleet</h1>
       <p id="ov-desc">
-        4-chapter orbital campaign: <strong>2 Top-Down</strong> chapters followed by <strong>2 Side-Scroller</strong> chapters. Cleared chapters save automatically.
+        4-chapter orbital campaign: defend the <strong>Golden Mandala Relay Station</strong>, dock to repair &amp; charge Trinity, and clear all 4 chapters.
       </p>
       <div id="chapter-grid" class="chapter-grid"></div>
       <div class="ov-actions">
@@ -351,7 +351,7 @@
   const BRAWLER_PAGE = 'apex-brawler-v2.html';
 
   const CAMPAIGN_CHAPTERS = [
-    { id: 1, title: 'Orbital Patrol', view: 'topdown', label: 'TOP-DOWN', desc: 'Droid squads & asteroid belt. Grab MK-UP cores.', rewardPts: 400, rewardMetal: 25 },
+    { id: 1, title: 'Orbital Patrol', view: 'topdown', label: 'TOP-DOWN', desc: 'Defend the Mandala Relay & dock to resupply.', rewardPts: 400, rewardMetal: 25 },
     { id: 2, title: 'Cinderis Rescue', view: 'topdown', label: 'TOP-DOWN', desc: 'Save SOS pods & shatter Chrono Lock\'s barrier.', rewardPts: 700, rewardMetal: 40 },
     { id: 3, title: 'Slipstream Escort', view: 'sidescroll', label: 'SIDE-SCROLL', desc: 'Side waves & Dread Harmonic Cruiser.', rewardPts: 950, rewardMetal: 55 },
     { id: 4, title: 'Ouroboros Final', view: 'sidescroll', label: 'SIDE-SCROLL', desc: 'Magma Weaver flagship → Apex Brawler Rift.', rewardPts: 1400, rewardMetal: 80 }
@@ -369,7 +369,7 @@
   const hudScore = document.getElementById('hud-score');
   const hudKills = document.getElementById('hud-kills');
   const hudSaved = document.getElementById('hud-saved');
-  const hudWarpBest = document.getElementById('hud-warp-best');
+  const hudStation = document.getElementById('hud-station');
   const hudWeekend = document.getElementById('hud-weekend');
   const hudMetal = document.getElementById('hud-metal');
   const hudLives = document.getElementById('hud-lives');
@@ -411,7 +411,7 @@
   const ovSecondaryBtn = document.getElementById('ov-secondary-btn');
 
   let W = 420, H = 740, overlayPrimaryAction = 'launch', nextSquadId = 1, brawlerWarpTimer = null, brawlerTransitionLock = false;
-  let radioTimer = 0;
+  let radioTimer = 0, hitstopTimer = 0;
 
   function todayKey() { return new Date().toISOString().slice(0, 10); }
   function isWeekendChallenge() { const d = new Date().getDay(); return d === 5 || d === 6 || d === 0; }
@@ -516,7 +516,7 @@
     state.running = false;
     overlayPrimaryAction = primaryAction || 'launch';
     ovTitle.textContent = titleText || 'Vanguard Space Fleet';
-    ovDesc.innerHTML = descText || '4-chapter orbital campaign: <strong>2 Top-Down</strong> chapters followed by <strong>2 Side-Scroller</strong> chapters.';
+    ovDesc.innerHTML = descText || '4-chapter orbital campaign: defend the <strong>Golden Mandala Relay Station</strong> and clear all 4 chapters.';
     ovBtn.textContent = primaryLabel || `LAUNCH CHAPTER ${selectedChapter}`;
     ovSecondaryBtn.style.display = 'block';
     renderChapterGrid();
@@ -542,50 +542,25 @@
   window.addEventListener('resize', resizeArena);
 
   const temporalLore = {
-    exileTimer: 0,
-    stasisTimer: 0,
-    echoSnapshot: null,
-    chronoScars: 0,
+    exileTimer: 0, stasisTimer: 0, echoSnapshot: null, chronoScars: 0,
     reset() { this.exileTimer = 0; this.stasisTimer = 0; this.echoSnapshot = null; this.chronoScars = 0; },
-    triggerDreadExile(player, state, showBanner, audio) {
-      if (this.exileTimer > 0) return;
-      this.exileTimer = 6.5;
-      this.echoSnapshot = { x: player.x, y: player.y };
-      player.turboCd = Math.min(player.turboCd, 0.4);
-      state.warpFlash = 0.7;
-      audio.telegraph();
-      showBanner('EXILE DRIFT! HIT TRANSWARP TO BREAK OUT');
-    },
-    triggerChronoStasis(player, state, showBanner, audio) {
-      if (this.stasisTimer > 0) return;
-      this.stasisTimer = 1.4;
-      this.echoSnapshot = { x: player.x, y: player.y };
-      state.empTimer = Math.max(state.empTimer, 1.4);
-      audio.telegraph();
-      showBanner('CHRONO STASIS — SURGE TO SHATTER!');
-    },
     update(dt, player, state, showBanner, addFloatingText, damagePlayer, onBossDamage) {
       if (this.exileTimer > 0) {
         this.exileTimer = Math.max(0, this.exileTimer - dt);
         if (state.transwarpTimer > 0) {
           this.exileTimer = 0;
           if (this.echoSnapshot) { player.x = this.echoSnapshot.x; player.y = this.echoSnapshot.y; player.targetX = player.x; player.targetY = player.y; }
-          this.chronoScars += 1;
-          state.score += 600;
+          this.chronoScars += 1; state.score += 600;
           addFloatingText(player.x, player.y - 24, 'SLIPSTREAM ESCAPE +600!', '#00f5d4');
           showBanner('TRANSWARP RECOVERY — BELT AHEAD!');
         } else if (this.exileTimer === 0 && this.echoSnapshot) {
-          this.chronoScars += 1;
-          addFloatingText(player.x, player.y - 24, 'ECHO REWIND!', '#c77dff');
-          damagePlayer(18);
+          this.chronoScars += 1; addFloatingText(player.x, player.y - 24, 'ECHO REWIND!', '#c77dff'); damagePlayer(18);
         }
       }
       if (this.stasisTimer > 0) {
         this.stasisTimer = Math.max(0, this.stasisTimer - dt);
         if (state.trinityTimer > 0) {
-          this.stasisTimer = 0;
-          this.chronoScars += 1;
-          state.score += 500;
+          this.stasisTimer = 0; this.chronoScars += 1; state.score += 500;
           addFloatingText(player.x, player.y - 24, 'DIAL SHATTERED +500!', '#ffd166');
           if (typeof onBossDamage === 'function') state.bosses.forEach(b => onBossDamage(b, 260, true));
         }
@@ -593,19 +568,15 @@
     },
     draw(ctx, W, H, player) {
       if (this.exileTimer > 0) {
-        ctx.save();
-        ctx.strokeStyle = 'rgba(199, 125, 255, 0.65)'; ctx.lineWidth = 4; ctx.strokeRect(8, 8, W - 16, H - 16);
+        ctx.save(); ctx.strokeStyle = 'rgba(199, 125, 255, 0.65)'; ctx.lineWidth = 4; ctx.strokeRect(8, 8, W - 16, H - 16);
         ctx.fillStyle = '#e9d5ff'; ctx.font = '900 12px sans-serif'; ctx.textAlign = 'center';
-        ctx.fillText(`DEEP SPACE EXILE: ${this.exileTimer.toFixed(1)}s — HIT TRANSWARP`, W * 0.5, H * 0.16);
-        ctx.restore();
+        ctx.fillText(`DEEP SPACE EXILE: ${this.exileTimer.toFixed(1)}s — HIT TRANSWARP`, W * 0.5, H * 0.16); ctx.restore();
       }
       if (this.stasisTimer > 0) {
-        ctx.save();
-        ctx.strokeStyle = 'rgba(0, 245, 212, 0.82)'; ctx.lineWidth = 3.5;
+        ctx.save(); ctx.strokeStyle = 'rgba(0, 245, 212, 0.82)'; ctx.lineWidth = 3.5;
         ctx.beginPath(); ctx.arc(player.x, player.y, 68, 0, Math.PI * 2); ctx.stroke();
         ctx.fillStyle = '#00f5d4'; ctx.font = '900 10px sans-serif'; ctx.textAlign = 'center';
-        ctx.fillText(`STASIS ${this.stasisTimer.toFixed(1)}s`, player.x, player.y - 76);
-        ctx.restore();
+        ctx.fillText(`STASIS ${this.stasisTimer.toFixed(1)}s`, player.x, player.y - 76); ctx.restore();
       }
     }
   };
@@ -623,7 +594,8 @@
     stars: [], celestials: [], planetCrisis: null, asteroids: [], pickups: [],
     enemies: [], bosses: [], playerBullets: [], enemyBullets: [], particles: [],
     floatingTexts: [], wingmen: [], empTimer: 0, evolveFlash: 0, warpFlash: 0,
-    recoilOffset: 0, gForcePush: 0, crashingBoss: null, crashTimer: 0, lastDefeatedBossId: 'chrono-lock'
+    recoilOffset: 0, gForcePush: 0, crashingBoss: null, crashTimer: 0, lastDefeatedBossId: 'chrono-lock',
+    station: { hp: 100, maxHp: 100, turretCd: 3.2, docked: false, dockProgress: 0, pulseTimer: 0, rot: 0, dockWelcomed: false, warn60: false, warn30: false, breached: false }
   };
 
   const player = {
@@ -674,15 +646,37 @@
     powerup() { this.tone(520, 1040, 0.16, 'triangle', 0.055); },
     reflect() { this.tone(1320, 2150, 0.075, 'sine', 0.05); },
     trinity() { this.tone(190, 680, 0.42, 'sawtooth', 0.065); },
-    telegraph() { this.tone(310, 640, 0.24, 'sine', 0.045); }
+    telegraph() { this.tone(310, 640, 0.24, 'sine', 0.045); },
+    dockPing() {
+      if (!this.enabled || !this.ctx || this.ctx.state !== 'running') return;
+      this.tone(1320, 880, 0.28, 'sine', 0.05);
+      setTimeout(() => this.tone(660, 990, 0.22, 'triangle', 0.035), 110);
+    },
+    dockWelcome() {
+      if (!this.enabled) return;
+      this.dockPing();
+      try {
+        if ('speechSynthesis' in window) {
+          window.speechSynthesis.cancel();
+          const utter = new SpeechSynthesisUtterance('Welcome to the Ancestral Vanguard Space Station.');
+          utter.rate = 1.02; utter.pitch = 0.92; utter.volume = 0.85;
+          window.speechSynthesis.speak(utter);
+        }
+      } catch (_) {}
+    },
+    alarmPing() {
+      if (!this.enabled || !this.ctx || this.ctx.state !== 'running') return;
+      this.tone(520, 390, 0.18, 'square', 0.04);
+    }
   };
 
-  btnSound.addEventListener('click', () => { audio.enabled = !audio.enabled; btnSound.textContent = audio.enabled ? 'SFX: ON' : 'SFX: OFF'; });
+  btnSound.addEventListener('click', () => { audio.enabled = !audio.enabled; btnSound.textContent = audio.enabled ? 'SFX: ON' : 'SFX: OFF'; if (!audio.enabled && 'speechSynthesis' in window) window.speechSynthesis.cancel(); });
   btnBossMode.addEventListener('click', () => { state.bossLadderMode = !state.bossLadderMode; btnBossMode.textContent = state.bossLadderMode ? 'LADDER' : 'FLEET 3X'; showBanner(state.bossLadderMode ? 'BOSS LADDER ENABLED' : 'ALL-3X FLEET MODE'); });
-  btnSurv.addEventListener('click', () => { state.storyShieldMode = !state.storyShieldMode; btnSurv.classList.toggle('story', state.storyShieldMode); btnSurv.textContent = state.storyShieldMode ? 'STORY' : 'ARCADE'; showBanner(state.storyShieldMode ? 'STORY SHIELD: NO GAME OVER' : 'ARCADE: 3 HULL LIVES'); });
+  btnSurv.addEventListener('click', () => { state.storyShieldMode = !state.storyShieldMode; btnSurv.classList.toggle('story', state.storyShieldMode); btnSurv.textContent = state.storyShieldMode ? 'STORY' : 'ARCADE'; showBanner(state.storyShieldMode ? 'STORY SHIELD: CORE REBOOT ON 0%' : 'ARCADE: STATION BREACH = RETRY'); });
 
   function loadSprite(src) { const img = new Image(), obj = { img, ready: false }; img.onload = () => { obj.ready = true; }; img.src = src; return obj; }
   const sprites = {
+    stationMandala: loadSprite('1798170782511.png'),
     playerTop: loadSprite('zokito-star-interceptor-helix.png'),
     playerTier2: loadSprite('1797389763012.png'),
     playerTier3: loadSprite('xochitl-solar-striker-helix.png'),
@@ -741,8 +735,8 @@
 
     if (state.chapter === 1) {
       state.stage = 'topdown_patrol';
-      showBanner('CH.1: ORBITAL PATROL — TOP-DOWN');
-      showRadio('MOTHER LUETTA', 'Sweep the droid patrol and collect Gold MK-UP Cores.', 3.2);
+      showBanner('CH.1: ORBITAL PATROL — DEFEND MANDALA');
+      showRadio('MOTHER LUETTA', 'Dip into the gold docking ring beneath the station to repair & charge.', 3.4);
     } else if (state.chapter === 2) {
       startPlanetEruptionAndRescue();
       showRadio('ZOKITO', 'Rescue the Cinderis SOS pods, then break Chrono Lock!', 3.2);
@@ -768,16 +762,16 @@
       playerBullets: [], enemyBullets: [], particles: [], floatingTexts: [], wingmen: [],
       empTimer: 0, evolveFlash: 0, warpFlash: 0, recoilOffset: 0, gForcePush: 0, crashingBoss: null, crashTimer: 0
     });
-    const startCh = targetChapter || selectedChapter || 1;
+    state.station = { hp: 100, maxHp: 100, turretCd: 3.2, docked: false, dockProgress: 0, pulseTimer: 0, rot: 0, dockWelcomed: false, warn60: false, warn30: false, breached: false };
     Object.assign(player, {
       lives: 3, hp: 100, maxHp: 100,
-      weaponTier: Math.min(4, Math.max(1, startCh >= 3 ? 2 : 1)),
+      weaponTier: Math.min(4, Math.max(1, (targetChapter || selectedChapter || 1) >= 3 ? 2 : 1)),
       apexTimer: 0, turboTimer: 0, turboCd: 0, slowTimer: 0, mirrorShield: 0, invuln: 1.0, fireCooldown: 0
     });
     hudWeekend.style.display = isWeekendChallenge() ? 'inline' : 'none';
     btnTag.textContent = `TAG: ${playerTag}`;
     initStarsAndCelestials();
-    setupChapter(startCh);
+    setupChapter(targetChapter || selectedChapter || 1);
   }
 
   function beginCountdown(targetChapter) {
@@ -977,7 +971,7 @@
       boss.barrierRegenDelay = 2.6;
       boss.barrier = Math.max(0, boss.barrier - dmg * (fromTrinity ? 0.85 : 0.6));
       boss.hp -= dmg * (fromTrinity ? 0.24 : 0.14);
-      if (boss.barrier <= 0) { boss.barrierBrokenStun = 1.45; addShockwave(boss.x, boss.y, '#00f5d4', 150, 0.45); if (player.weaponTier < 4) spawnPickup('upgrade', boss.x, boss.y); }
+      if (boss.barrier <= 0) { boss.barrierBrokenStun = 1.45; hitstopTimer = 0.045; addShockwave(boss.x, boss.y, '#00f5d4', 150, 0.45); if (player.weaponTier < 4) spawnPickup('upgrade', boss.x, boss.y); }
     } else {
       boss.hp -= dmg * ((boss.barrierBrokenStun || 0) > 0 ? 1.15 : 0.82);
     }
@@ -999,6 +993,39 @@
     }
   }
 
+  function handleStationBreach() {
+    const stn = state.station;
+    if (stn.breached) return;
+    stn.breached = true;
+    const sx = W * 0.5, sy = H - 122;
+    audio.explosion(true);
+    triggerScreenShake(13, 0.75);
+    addShockwave(sx, sy, '#ef4444', 210, 0.65);
+    spawnExplosion(sx, sy, '#ff4d6d', 28);
+    state.enemyBullets = [];
+
+    if (state.storyShieldMode) {
+      stn.hp = Math.round(stn.maxHp * 0.5);
+      stn.warn60 = true;
+      stn.warn30 = false;
+      stn.breached = false;
+      state.score = Math.max(0, state.score - 250);
+      state.trinityCharge = Math.max(0, state.trinityCharge - 20);
+      showBanner('EMERGENCY CORE REBOOT — 50% HULL RESTORED');
+      showRadio('MOTHER LUETTA', 'Story Shield engaged! Relay rebooted to 50%. Hold the line!', 3.2);
+      return;
+    }
+
+    state.running = false;
+    logDailyRun('STATION_BREACH', state.killsThisRun, state.bestWarpThisRun, state.score);
+    openChapterMenu(
+      'Station Breached!',
+      `The <strong>Golden Mandala Relay</strong> fell.<br>Score: <strong>${state.score.toLocaleString()}</strong> | Ships Downed: <strong>${state.killsThisRun}</strong>.`,
+      `RETRY CHAPTER ${state.chapter}`,
+      'launch'
+    );
+  }
+
   function damagePlayer(amt) {
     if (player.invuln > 0 || player.turboTimer > 0) return;
     player.hp -= amt; player.invuln = 0.65; audio.explosion(false); triggerScreenShake(5.5, 0.24); spawnExplosion(player.x, player.y, '#ff2a5f', 10);
@@ -1015,6 +1042,7 @@
   let lastTime = performance.now(), spawnAcc = 0;
   function update(dt) {
     if (radioTimer > 0) { radioTimer -= dt; if (radioTimer <= 0) radioBanner.style.display = 'none'; }
+    if (hitstopTimer > 0) { hitstopTimer -= dt; return; }
     if (state.countingDown) {
       state.countdownAcc += dt;
       if (state.countdownAcc >= 0.85) { state.countdownAcc = 0; state.countdownVal -= 1; if (state.countdownVal > 0) countdownNum.textContent = String(state.countdownVal); else { countdownLayer.style.display = 'none'; state.countingDown = false; state.running = true; } }
@@ -1022,6 +1050,59 @@
     }
     if (!state.running) return;
     state.stageTimer += dt; spawnAcc += dt;
+
+    // Mandala Station spin, docking bay repair, welcome ping/voice, and breach checks
+    const stn = state.station;
+    stn.rot += dt * (stn.docked ? 0.45 : 0.14);
+    if (stn.pulseTimer > 0) stn.pulseTimer = Math.max(0, stn.pulseTimer - dt * 2.2);
+    if (state.perspective === 'topdown') {
+      const dockX = W * 0.5, dockY = H - 122;
+      const wasDocked = stn.docked;
+      stn.docked = Math.hypot(player.x - dockX, player.y - dockY) < 62;
+      if (stn.docked && !wasDocked) {
+        stn.pulseTimer = 1.0;
+        if (!stn.dockWelcomed) {
+          stn.dockWelcomed = true;
+          audio.dockWelcome();
+          showRadio('VANGUARD RELAY', 'Welcome to the Ancestral Vanguard Space Station.', 3.2);
+        } else {
+          audio.dockPing();
+        }
+      }
+      if (stn.docked) {
+        stn.dockProgress = Math.min(1, stn.dockProgress + dt * 0.8);
+        player.hp = Math.min(player.maxHp, player.hp + dt * 22);
+        stn.hp = Math.min(stn.maxHp, stn.hp + dt * 10);
+        addTrinity(dt * 18);
+        if (Math.random() < dt * 2.2) addFloatingText(player.x, player.y - 26, 'DOCKED: +HP +TRINITY', '#4ade80');
+      } else {
+        stn.dockProgress = Math.max(0, stn.dockProgress - dt * 0.5);
+      }
+      stn.turretCd -= dt * (stn.docked ? 1.7 : 1.0);
+      if (stn.turretCd <= 0) {
+        stn.turretCd = 3.2;
+        stn.pulseTimer = 1.0;
+        const target = state.bosses[0] || state.enemies[0];
+        if (target) {
+          state.playerBullets.push({ x: dockX, y: dockY - 38, vx: (target.x - dockX) * 1.6, vy: (target.y - dockY) * 1.6, dmg: 38, color: '#ffd166', pierce: true });
+          audio.laser(true);
+        }
+      }
+      if (stn.hp <= 60 && !stn.warn60) {
+        stn.warn60 = true;
+        audio.alarmPing();
+        showRadio('VANGUARD RELAY', 'Outer rim taking heavy fire — dock or clear the flank!', 3.0);
+      }
+      if (stn.hp <= 30 && !stn.warn30) {
+        stn.warn30 = true;
+        audio.alarmPing();
+        showBanner('CRITICAL: STATION HULL BELOW 30%!');
+      }
+      if (stn.hp <= 0) {
+        handleStationBreach();
+        return;
+      }
+    }
 
     if (state.transwarpTimer > 0) {
       state.transwarpTimer = Math.max(0, state.transwarpTimer - dt);
@@ -1063,7 +1144,7 @@
     if (keys['arrowright'] || keys['d']) player.targetX += moveSpd * dt;
     if (keys['arrowup'] || keys['w']) player.targetY -= moveSpd * dt;
     if (keys['arrowdown'] || keys['s']) player.targetY += moveSpd * dt;
-    player.targetX = Math.max(34, Math.min(W - 34, player.targetX)); player.targetY = Math.max(82, Math.min(H - 126, player.targetY));
+    player.targetX = Math.max(34, Math.min(W - 34, player.targetX)); player.targetY = Math.max(82, Math.min(H - 106, player.targetY));
     player.x += (player.targetX - player.x) * Math.min(1, dt * 13); player.y += (player.targetY - player.y) * Math.min(1, dt * 13);
     if (player.invuln > 0) player.invuln -= dt;
 
@@ -1121,7 +1202,7 @@
       if (Math.hypot(p.x - player.x, p.y - player.y) < 38) {
         audio.powerup();
         if (p.kind === 'upgrade') { player.weaponTier = Math.min(4, player.weaponTier + 1); state.evolveFlash = 1.0; addFloatingText(p.x, p.y, `MK-${player.weaponTier} ONLINE!`, '#ffd166'); }
-        else if (p.kind === 'repair') { player.hp = Math.min(player.maxHp, player.hp + 35); addFloatingText(p.x, p.y, '+35% HP!', '#00f5d4'); }
+        else if (p.kind === 'repair') { player.hp = Math.min(player.maxHp, player.hp + 35); stn.hp = Math.min(stn.maxHp, stn.hp + 15); addFloatingText(p.x, p.y, '+35% HP!', '#00f5d4'); }
         else if (p.kind === 'emp') { state.empTimer = 4.0; player.mirrorShield = Math.max(player.mirrorShield, 4.0); addFloatingText(p.x, p.y, 'EMP + MIRROR SHIELD!', '#90e0ef'); }
         else if (p.kind === 'rescue_pod') { state.rescuedDroids += 1; if (state.planetCrisis) state.planetCrisis.podsRemaining = Math.max(0, state.planetCrisis.podsRemaining - 1); addFloatingText(p.x, p.y, 'SOS SAVED!', '#4ade80'); }
         else { state.metal += 15; state.score += 65; }
@@ -1144,7 +1225,7 @@
       else { if (b.x > b.targetX) b.x -= 130 * dt; b.y += b.vy * dt * timeScale; if (b.y < 96 || b.y > H - 186) b.vy *= -1; }
       b.fireCd -= dt * timeScale; if (b.fireCd <= 0) { b.fireCd = 0.78; state.enemyBullets.push(state.perspective === 'sidescroll' ? { x: b.x - 24, y: b.y, vx: -360, vy: 0, color: '#ff4d6d' } : { x: b.x, y: b.y + 34, vx: 0, vy: 340, color: '#ff4d6d' }); }
       if (b.hp <= 0) {
-        audio.explosion(true); state.killsThisRun += 1; state.score += 1400 * state.chapter; const defeated = state.bosses[i]; state.bosses.splice(i, 1);
+        audio.explosion(true); hitstopTimer = 0.06; state.killsThisRun += 1; state.score += 1400 * state.chapter; const defeated = state.bosses[i]; state.bosses.splice(i, 1);
         if (state.chapter === 2) completeCurrentChapter();
         else if (state.chapter === 3) completeCurrentChapter();
         else if (state.bossQueue.length > 0) state.bosses = [buildBossSpec(state.bossQueue.shift(), getDifficultyMult(), W - 118)];
@@ -1156,6 +1237,12 @@
       const eb = state.enemyBullets[i]; eb.x += eb.vx * dt * timeScale; eb.y += eb.vy * dt * timeScale; const dist = Math.hypot(eb.x - player.x, eb.y - player.y);
       if ((player.mirrorShield > 0 || player.turboTimer > 0) && dist < 48) { audio.reflect(); state.playerBullets.push({ x: eb.x, y: eb.y, vx: -eb.vx * 2, vy: -eb.vy * 2, dmg: 55, color: '#90e0ef' }); state.enemyBullets.splice(i, 1); continue; }
       if (dist < 22) { damagePlayer(11); state.enemyBullets.splice(i, 1); continue; }
+      if (state.perspective === 'topdown' && Math.hypot(eb.x - W * 0.5, eb.y - (H - 122)) < 54) {
+        stn.hp = Math.max(0, stn.hp - 2.5);
+        spawnExplosion(eb.x, eb.y, stn.hp <= 30 ? '#ef4444' : '#ffd166', 4);
+        state.enemyBullets.splice(i, 1);
+        continue;
+      }
       if (eb.x < -30 || eb.x > W + 30 || eb.y < -30 || eb.y > H + 30) state.enemyBullets.splice(i, 1);
     }
 
@@ -1166,7 +1253,8 @@
     hudScore.textContent = state.score.toLocaleString();
     hudKills.textContent = String(state.killsThisRun);
     hudSaved.textContent = String(state.planetsSaved);
-    hudWarpBest.textContent = `${Math.max(records.bestWarpSec || 0, state.bestWarpThisRun).toFixed(1)}s`;
+    hudStation.textContent = `${Math.round(stn.hp)}%`;
+    hudStation.style.color = stn.hp <= 30 ? '#ef4444' : (stn.hp <= 60 ? '#fbbf24' : '#00f5d4');
     hudMetal.textContent = state.metal;
     hudLives.textContent = String(Math.max(0, player.lives)); hudHp.textContent = `${Math.max(0, Math.round(player.hp))}%`;
     hudTier.textContent = `MK-${player.weaponTier}`; hudTrinity.textContent = `${Math.floor(state.trinityCharge)}%`;
@@ -1193,6 +1281,40 @@
 
     for (const s of state.stars) { ctx.fillStyle = state.transwarpTimer > 0 ? '#00f5d4' : `rgba(220,235,255,${s.alpha})`; ctx.fillRect(s.x, s.y, 2, state.transwarpTimer > 0 ? 36 : s.size); }
     for (const cel of state.celestials) { ctx.save(); ctx.translate(cel.x, cel.y); ctx.globalAlpha = 0.65; const g = ctx.createRadialGradient(-cel.r * 0.3, -cel.r * 0.3, cel.r * 0.15, 0, 0, cel.r); g.addColorStop(0, cel.bandColor); g.addColorStop(1, cel.mainColor); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, cel.r, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
+
+    // Golden Mandala Orbital Relay Station (top-down chapters)
+    if (state.perspective === 'topdown') {
+      const stn = state.station, sx = W * 0.5, sy = H - 122, sr = 66;
+      const hullColor = stn.hp <= 30 ? '#ef4444' : (stn.hp <= 60 ? '#f59e0b' : '#00f5d4');
+      ctx.save();
+      ctx.translate(sx, sy);
+      ctx.globalAlpha = 0.42;
+      ctx.rotate(stn.rot);
+      if (sprites.stationMandala.ready) {
+        ctx.drawImage(sprites.stationMandala.img, -sr, -sr, sr * 2, sr * 2);
+      } else {
+        ctx.strokeStyle = hullColor; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(0, 0, sr * 0.85, 0, Math.PI * 2); ctx.stroke();
+      }
+      ctx.restore();
+
+      // Core hull status halo & Docking Ring
+      ctx.save();
+      ctx.strokeStyle = stn.docked ? '#4ade80' : (stn.hp <= 60 ? hullColor : 'rgba(255, 209, 102, 0.72)');
+      ctx.lineWidth = stn.docked ? 3.5 : 2;
+      ctx.setLineDash([7, 5]);
+      ctx.beginPath(); ctx.arc(sx, sy, 56, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
+      if (stn.pulseTimer > 0) {
+        ctx.strokeStyle = `rgba(0, 245, 212, ${stn.pulseTimer * 0.7})`;
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(sx, sy, 56 + (1 - stn.pulseTimer) * 44, 0, Math.PI * 2); ctx.stroke();
+      }
+      ctx.fillStyle = stn.docked ? '#4ade80' : hullColor;
+      ctx.font = '800 9px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(stn.docked ? 'DOCKED • REPAIRING' : (stn.hp <= 30 ? 'HULL CRITICAL!' : 'DOCK RING'), sx, sy + 68);
+      ctx.restore();
+    }
 
     if (state.planetCrisis) {
       const pc = state.planetCrisis;
@@ -1233,7 +1355,6 @@
   function loop(now) { const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000)); lastTime = now; update(dt); render(); requestAnimationFrame(loop); }
   window.RFLSpaceFleet = { launch: (ch) => { overlay.style.display = 'none'; beginCountdown(ch || selectedChapter); }, enterBrawler: transitionToApexBrawler, returnToDeck: returnToCommandDeck };
   resizeArena(); initStarsAndCelestials(); renderChapterGrid();
-  hudWarpBest.textContent = `${Number(records.bestWarpSec || 0).toFixed(1)}s`;
   hudSaved.textContent = String(state.planetsSaved);
   btnTag.textContent = `TAG: ${playerTag}`;
   hudWeekend.style.display = isWeekendChallenge() ? 'inline' : 'none';
