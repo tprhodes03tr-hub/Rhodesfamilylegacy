@@ -698,6 +698,49 @@
     { name: 'Heavy Interceptor', pts: 120, hp: 148, speed: 78, color: '#00f5d4', col: 2, row: 2 }
   ];
 
+  function drawDroidFallbackShip(en, isSide) {
+    ctx.save();
+    ctx.translate(en.x, en.y);
+    if (isSide) ctx.rotate(-Math.PI / 2);
+    const hw = en.w * 0.44, hh = en.h * 0.46;
+    ctx.fillStyle = en.tier.color;
+    ctx.strokeStyle = '#ffd166';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(0, -hh);
+    ctx.lineTo(hw, hh * 0.55);
+    ctx.lineTo(hw * 0.35, hh * 0.35);
+    ctx.lineTo(0, hh * 0.85);
+    ctx.lineTo(-hw * 0.35, hh * 0.35);
+    ctx.lineTo(-hw, hh * 0.55);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#090d1a';
+    ctx.beginPath();
+    ctx.arc(0, -hh * 0.08, hw * 0.22, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawDroidSprite(en) {
+    const isSide = en.type === 'droid_side';
+    const spr = isSide ? sprites.droidsSide : sprites.droidsTop;
+    const nw = spr.img.naturalWidth || 0, nh = spr.img.naturalHeight || 0;
+    if (!spr.ready || nw <= 0 || nh <= 0) {
+      drawDroidFallbackShip(en, isSide);
+      return;
+    }
+    const cols = isSide ? 2 : 6;
+    const rows = isSide ? 3 : 2;
+    const cw = nw / cols, ch = nh / rows;
+    const col = Math.max(0, Math.min(cols - 1, Number(en.col || 0)));
+    const row = Math.max(0, Math.min(rows - 1, Number(en.row || 0)));
+    ctx.save();
+    ctx.drawImage(spr.img, col * cw, row * ch, cw, ch, en.x - en.w * 0.5, en.y - en.h * 0.5, en.w, en.h);
+    ctx.restore();
+  }
+
   function triggerScreenShake(mag = 5, duration = 0.22) { state.shakeMag = Math.max(state.shakeMag, mag); state.shakeTime = Math.max(state.shakeTime, duration); }
   function addShockwave(x, y, color = '#ffd166', maxR = 120, life = 0.42) { state.shockwaves.push({ x, y, r: 10, maxR, color, life, maxLife: life }); }
   function showBanner(text) { stageBanner.textContent = text; stageBanner.style.opacity = '1'; clearTimeout(showBanner._t); showBanner._t = setTimeout(() => { stageBanner.style.opacity = '0'; }, 2400); }
@@ -781,6 +824,7 @@
   }
 
   function completeCurrentChapter() {
+    if (!state.running) return;
     const spec = getChapterSpec(state.chapter);
     markChapterCompleted(state.chapter);
     syncRFLRewards(spec.rewardPts + state.score * 0.25, spec.rewardMetal);
@@ -897,7 +941,7 @@
 
   function spawnTopDownDroidSquad() {
     const tier = DROID_TIERS[Math.floor(Math.random() * DROID_TIERS.length)], squadId = registerSquadronSpawn(3), diff = getDifficultyMult(), entrySide = Math.random() < 0.5 ? -1 : 1;
-    for (let i = 0; i < 3; i++) state.enemies.push({ type: 'droid_top', squadId, tier, col: tier.col + (i % 2), x: entrySide < 0 ? -42 - i * 46 : W + 42 + i * 46, y: -36 - i * 28, formX: W * (0.24 + i * 0.26), formY: Math.min(250, H * (0.18 + (i % 2) * 0.06)), diveActive: false, diveTimer: 1.45 + i * 0.52, w: tier.pts === 120 ? 84 : 74, h: tier.pts === 120 ? 84 : 74, vx: entrySide < 0 ? 155 : -155, vy: tier.speed * 1.05, weavePhase: i * 1.15, hp: Math.round(tier.hp * diff), maxHp: Math.round(tier.hp * diff), pts: tier.pts * state.chapter, fireCd: 0.95 + i * 0.3 });
+    for (let i = 0; i < 3; i++) state.enemies.push({ type: 'droid_top', squadId, tier, col: (tier.col + i) % 3, row: i % 2, x: entrySide < 0 ? -42 - i * 46 : W + 42 + i * 46, y: -36 - i * 28, formX: W * (0.24 + i * 0.26), formY: Math.min(250, H * (0.18 + (i % 2) * 0.06)), diveActive: false, diveTimer: 1.45 + i * 0.52, w: tier.pts === 120 ? 84 : 74, h: tier.pts === 120 ? 84 : 74, vx: entrySide < 0 ? 155 : -155, vy: tier.speed * 1.05, weavePhase: i * 1.15, hp: Math.round(tier.hp * diff), maxHp: Math.round(tier.hp * diff), pts: tier.pts * state.chapter, fireCd: 0.95 + i * 0.3 });
   }
 
   function spawnSideDroidWave() {
@@ -994,6 +1038,7 @@
   }
 
   function handleStationBreach() {
+    if (!state.running) return;
     const stn = state.station;
     if (stn.breached) return;
     stn.breached = true;
@@ -1051,7 +1096,6 @@
     if (!state.running) return;
     state.stageTimer += dt; spawnAcc += dt;
 
-    // Mandala Station spin, docking bay repair, welcome ping/voice, and breach checks
     const stn = state.station;
     stn.rot += dt * (stn.docked ? 0.45 : 0.14);
     if (stn.pulseTimer > 0) stn.pulseTimer = Math.max(0, stn.pulseTimer - dt * 2.2);
@@ -1282,7 +1326,6 @@
     for (const s of state.stars) { ctx.fillStyle = state.transwarpTimer > 0 ? '#00f5d4' : `rgba(220,235,255,${s.alpha})`; ctx.fillRect(s.x, s.y, 2, state.transwarpTimer > 0 ? 36 : s.size); }
     for (const cel of state.celestials) { ctx.save(); ctx.translate(cel.x, cel.y); ctx.globalAlpha = 0.65; const g = ctx.createRadialGradient(-cel.r * 0.3, -cel.r * 0.3, cel.r * 0.15, 0, 0, cel.r); g.addColorStop(0, cel.bandColor); g.addColorStop(1, cel.mainColor); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, cel.r, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
 
-    // Golden Mandala Orbital Relay Station (top-down chapters)
     if (state.perspective === 'topdown') {
       const stn = state.station, sx = W * 0.5, sy = H - 122, sr = 66;
       const hullColor = stn.hp <= 30 ? '#ef4444' : (stn.hp <= 60 ? '#f59e0b' : '#00f5d4');
@@ -1298,7 +1341,6 @@
       }
       ctx.restore();
 
-      // Core hull status halo & Docking Ring
       ctx.save();
       ctx.strokeStyle = stn.docked ? '#4ade80' : (stn.hp <= 60 ? hullColor : 'rgba(255, 209, 102, 0.72)');
       ctx.lineWidth = stn.docked ? 3.5 : 2;
@@ -1329,19 +1371,36 @@
     for (const sw of state.shockwaves) { ctx.save(); ctx.globalAlpha = Math.max(0, sw.life / sw.maxLife); ctx.strokeStyle = sw.color; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); }
     for (const ast of state.asteroids) { ctx.save(); ctx.translate(ast.x, ast.y); ctx.rotate(ast.rot); ctx.fillStyle = '#475569'; ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(0, 0, ast.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.restore(); }
     for (const p of state.pickups) { ctx.save(); ctx.translate(p.x, p.y); ctx.fillStyle = p.kind === 'upgrade' ? '#ffd166' : (p.kind === 'rescue_pod' ? '#4ade80' : '#00f5d4'); ctx.beginPath(); ctx.arc(0, 0, p.r, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
-    for (const en of state.enemies) { ctx.save(); if (en.type === 'droid_top' && sprites.droidsTop.ready) { const cw = sprites.droidsTop.img.naturalWidth / 6, ch = sprites.droidsTop.img.naturalHeight / 6; ctx.drawImage(sprites.droidsTop.img, (en.col % 6) * cw, 0, cw, ch, en.x - en.w * 0.5, en.y - en.h * 0.5, en.w, en.h); } else if (en.type === 'droid_side' && sprites.droidsSide.ready) { const cw = sprites.droidsSide.img.naturalWidth / 2, ch = sprites.droidsSide.img.naturalHeight / 3; ctx.drawImage(sprites.droidsSide.img, (en.col % 2) * cw, (en.row % 3) * ch, cw, ch, en.x - en.w * 0.5, en.y - en.h * 0.5, en.w, en.h); } else { ctx.fillStyle = en.tier.color; ctx.beginPath(); ctx.arc(en.x, en.y, en.w * 0.34, 0, Math.PI * 2); ctx.fill(); } ctx.restore(); }
+    for (const en of state.enemies) { drawDroidSprite(en); }
     for (const b of state.bosses) { ctx.save(); ctx.translate(b.x, b.y); if ((b.barrier || 0) > 0) { ctx.strokeStyle = 'rgba(0, 245, 212, 0.72)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, Math.max(b.w, b.h) * 0.54, 0, Math.PI * 2); ctx.stroke(); } if (state.perspective === 'sidescroll' && b.sprite !== sprites.chronoSide) ctx.rotate(Math.PI / 2); else if (b.rotate180) ctx.rotate(Math.PI); if (b.sprite && b.sprite.ready) ctx.drawImage(b.sprite.img, -b.w * 0.5, -b.h * 0.5, b.w, b.h); ctx.restore(); }
     if (state.crashingBoss) { ctx.save(); ctx.translate(state.crashingBoss.x, state.crashingBoss.y); ctx.rotate(state.crashingBoss.rot); if (state.crashingBoss.sprite?.ready) ctx.drawImage(state.crashingBoss.sprite.img, -70, -56, 140, 112); ctx.restore(); }
     for (const w of state.wingmen) { ctx.save(); ctx.translate(w.x, w.y); if (w.sprite?.ready) ctx.drawImage(w.sprite.img, -21, -21, 42, 42); ctx.restore(); }
 
     const shipSpr = player.weaponTier >= 4 ? sprites.playerTier4 : (player.weaponTier === 3 ? sprites.playerTier3 : (player.weaponTier === 2 ? sprites.playerTier2 : sprites.playerTop));
+    const originX = state.assistActive && state.wingmen.length === 2 ? (player.x + state.wingmen[0].x + state.wingmen[1].x) / 3 : player.x;
+    const originY = state.assistActive && state.wingmen.length === 2 ? (player.y + state.wingmen[0].y + state.wingmen[1].y) / 3 : player.y;
+
     ctx.save(); ctx.translate(player.x - (state.perspective === 'sidescroll' ? state.recoilOffset : 0), player.y + (state.perspective === 'topdown' ? state.recoilOffset + state.gForcePush : 0));
     if (player.mirrorShield > 0) { ctx.strokeStyle = 'rgba(144, 224, 239, 0.78)'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(0, 0, 44, 0, Math.PI * 2); ctx.stroke(); }
     if (state.perspective === 'sidescroll') ctx.rotate(Math.PI / 2);
     if (shipSpr.ready) ctx.drawImage(shipSpr.img, -38, -38, 76, 76);
     ctx.restore();
 
-    if (state.trinityTimer > 0) { const target = state.bosses[0] || state.enemies[0]; ctx.save(); ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 10; ctx.beginPath(); ctx.moveTo(player.x, player.y); ctx.lineTo(target ? target.x : player.x, target ? target.y : 0); ctx.stroke(); ctx.restore(); }
+    if (state.trinityTimer > 0) {
+      const target = state.bosses[0] || state.enemies[0];
+      const tx = target ? target.x : (state.perspective === 'sidescroll' ? W : originX);
+      const ty = target ? target.y : (state.perspective === 'sidescroll' ? originY : 0);
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = 'rgba(0, 245, 212, 0.35)'; ctx.lineWidth = 24;
+      ctx.beginPath(); ctx.moveTo(originX, originY); ctx.lineTo(tx, ty); ctx.stroke();
+      ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 11;
+      ctx.beginPath(); ctx.moveTo(originX, originY); ctx.lineTo(tx, ty); ctx.stroke();
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(originX, originY); ctx.lineTo(tx, ty); ctx.stroke();
+      ctx.beginPath(); ctx.arc(originX, originY, 18 + Math.sin(performance.now() * 0.025) * 4, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
     for (const b of state.playerBullets) { ctx.fillStyle = b.color; ctx.beginPath(); ctx.arc(b.x, b.y, 4.2, 0, Math.PI * 2); ctx.fill(); }
     for (const eb of state.enemyBullets) { ctx.fillStyle = eb.color; ctx.beginPath(); ctx.arc(eb.x, eb.y, 4.2, 0, Math.PI * 2); ctx.fill(); }
     for (const pt of state.particles) { ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife); ctx.fillStyle = pt.color; ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2); ctx.fill(); }
