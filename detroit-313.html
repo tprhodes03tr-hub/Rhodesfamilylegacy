@@ -308,7 +308,7 @@
         osc.frequency.setValueAtTime(92, now); osc.frequency.exponentialRampToValueAtTime(245, now + 0.24); osc.frequency.exponentialRampToValueAtTime(135, now + 0.65);
         sub.frequency.setValueAtTime(54, now); sub.frequency.linearRampToValueAtTime(98, now + 0.35);
         g.gain.setValueAtTime(0.001, now); g.gain.linearRampToValueAtTime(0.08, now + 0.08); g.gain.exponentialRampToValueAtTime(0.001, now + 0.7);
-        osc.connect(g); sub.connect(g); g.connect(ac.destination); osc.start(now); sub.start(now); osc.stop(now + 0.72); sub.stop(now + 0.72);
+        osc.connect(g); sub.connect(g); g.connect(ac.destination); osc.start(now); sub.start(now); osc.stop(now + 0.72); osc.stop(now + 0.72);
       }
       function playTurboRev() {
         const ac = ensureAudio(); if (!ac) return;
@@ -386,7 +386,7 @@
       };
 
       const state = {
-        chapterNum: 1, chapterBannerTimer: 0,
+        chapterNum: 1, chapterBannerTimer: 0, lastChapterBannerLap: 1,
         rigIdx: 0, lap: 1, maxLaps: 15, miles: 0, speed: 155, hull: 100,
         domeActive: false, domeCharge: 0, domePulseTimer: 0, domeAbsorbFlash: 0, hitStopTimer: 0, hitFlash: 0,
         turboTimer: 0, pressure300: 0, pressure300Locks: 0, hoverAutoTimer: 0, hoverShotCd: 0, draftActive: false,
@@ -394,7 +394,7 @@
         scoutY: -60, scoutActive: false, scoutReported: false, scoutTrail: [],
         boltArcs: [], missiles: [], energyPulses: [], explosions: [], hitCooldown: 0, roadScroll: 0, shake: 0, scoreBank: 0,
         radioTimer: 0, radioCooldown: 0, radioQueue: [], lastMileCheckin: -1, exchangeCursor: 0,
-        dockMiles: 3.4, dockScreenY: -120, dockScreenX: 0, dockActive: false,
+        dockMiles: 36.0, dockScreenY: -120, dockScreenX: 0, dockActive: false, dockUnlocked: false,
         apaches: [], siegeTank: null, convoyHauler: null, barricades: [], mines: [], chasers: [], oncomingTrucks: [], orbs: [], shots: [], sparks: [], slipstream: [], floatTicks: []
       };
       let surgeBeam = null;
@@ -411,16 +411,20 @@
       }
 
       function resetRunToStart() {
-        state.chapterNum = 1; state.rigIdx = 0; state.lap = 1; state.miles = 0; state.speed = 155; state.hull = 100;
+        state.chapterNum = 1; state.chapterBannerTimer = 0; state.lastChapterBannerLap = 1;
+        state.rigIdx = 0; state.lap = 1; state.miles = 0; state.speed = 155; state.hull = 100;
         state.domeActive = false; state.domeCharge = 0; state.pressure300 = 0; state.pressure300Locks = 0; state.hoverAutoTimer = 0;
-        state.turboTimer = 0; state.zokitoTimer = 0; state.decoyTimer = 0; state.scoreBank = 0; state.hitFlash = 0; state.dockMiles = 3.4;
-        state.draftActive = false;
+        state.turboTimer = 0; state.zokitoTimer = 0; state.decoyTimer = 0; state.scoreBank = 0; state.hitFlash = 0;
+        state.dockMiles = 36.0; state.dockActive = false; state.dockUnlocked = false;
+        state.draftActive = false; surgeBeam = null;
         state.apaches = []; state.siegeTank = null; state.convoyHauler = null; state.barricades = []; state.mines = [];
         state.chasers = []; state.oncomingTrucks = []; state.orbs = []; state.shots = []; state.missiles = [];
         state.boltArcs = []; state.energyPulses = []; state.explosions = []; state.sparks = []; state.floatTicks = [];
-        player.lane = 1; player.bank = 0; runPoints = 0;
+        player.lane = 1; player.x = W * 0.5; player.y = H - 125; player.bank = 0; runPoints = 0;
+        document.getElementById('chapter-banner').classList.remove('show');
         document.getElementById('boss-hud').style.display = 'none';
         document.getElementById('hud-rig').textContent = currentRig();
+        document.getElementById('hud-wallet').textContent = `${readWalletPts().toLocaleString()}`;
         showChapterBanner(CHAPTERS[0]);
       }
 
@@ -609,6 +613,10 @@
       }
 
       function portalToWakan() {
+        if (!state.dockUnlocked && state.lap < 10) {
+          showRadio('WAKAN', 'Clear the Lap 10 Convoy Hauler to unlock the Wakan Dock.', 2.6, false);
+          return;
+        }
         recordDailyRun(state.scoreBank + runPoints + 350, state.pressure300Locks);
         syncWallet(state.scoreBank + 350, 25); state.scoreBank = 0;
         localStorage.setItem(HANDOFF_KEY, JSON.stringify({ from: 'detroit-313', next: 'wakan-trench', lap: state.lap, pressure300Locks: state.pressure300Locks, hoverUnlocked: true }));
@@ -754,7 +762,6 @@
           }
         }
 
-        // Slipstream Drafting behind oncoming trucks
         state.draftActive = false;
         if (!hover) {
           for (const t of state.oncomingTrucks) {
@@ -776,18 +783,23 @@
         const milesToDock = state.dockMiles - state.miles;
         state.dockScreenY = player.y - milesToDock * 520;
         state.dockScreenX = rightEdge + roadCurveOffset(state.dockScreenY) - 18;
-        state.dockActive = state.dockScreenY > -70 && state.dockScreenY < H + 70;
+        state.dockActive = state.dockUnlocked && state.dockScreenY > -70 && state.dockScreenY < H + 70;
         if (state.dockActive && Math.hypot(player.x - state.dockScreenX, player.y - state.dockScreenY) < 62) { portalToWakan(); return; }
-        if (milesToDock < -1.1) state.dockMiles = state.miles + 4.4;
 
-        if (state.miles >= state.lap * 3.6 && state.lap < state.maxLaps) {
-          state.lap += 1; state.scoreBank += 150;
-          const ch = getChapterForLap(state.lap);
-          if (ch.num !== state.chapterNum) { state.chapterNum = ch.num; showChapterBanner(ch); }
-          if (state.lap === 4) spawnApacheWave(1);
-          else if (state.lap === 8) spawnApacheWave(2);
-          else if (state.lap === 10) spawnConvoyHauler();
-          else if (state.lap === 13 || state.lap === state.maxLaps) spawnEndOfRoadTank();
+        const nextLap = Math.min(state.maxLaps, Math.floor(state.miles / 3.6) + 1);
+        if (nextLap > state.lap) {
+          for (let l = state.lap + 1; l <= nextLap; l++) {
+            state.lap = l; state.scoreBank += 150;
+            const ch = getChapterForLap(l);
+            if (ch.num !== state.chapterNum && l > state.lastChapterBannerLap) {
+              state.chapterNum = ch.num; state.lastChapterBannerLap = l;
+              showChapterBanner(ch);
+            }
+            if (l === 4) spawnApacheWave(1);
+            else if (l === 8) spawnApacheWave(2);
+            else if (l === 10) spawnConvoyHauler();
+            else if (l === 13 || l === state.maxLaps) spawnEndOfRoadTank();
+          }
         }
 
         laneDebounce -= dt;
@@ -798,6 +810,7 @@
         player.y = (input.gas || hover) ? Math.max(H * 0.54, player.y - 140 * dt) : player.y + (H - 125 - player.y) * Math.min(1, dt * 4);
         const dxLane = laneCenterX(player.lane, player.y) - player.x;
         player.x += dxLane * Math.min(1, dt * (hover ? 18 : 14));
+        player.x = Math.max(leftEdge + 26, Math.min(rightEdge - 26, player.x));
         player.bank = hover ? Math.max(-0.28, Math.min(0.28, dxLane * 0.008)) : 0;
 
         if (surgeBeam) {
@@ -946,9 +959,9 @@
             spawnExplosion(ch.x, ch.y, 1.9, '#fde047');
             state.hitStopTimer = 0.06;
             state.hull = Math.min(100, state.hull + 30);
-            state.domeCharge = 100;
+            state.domeCharge = 100; state.dockUnlocked = true; state.dockMiles = state.miles + 1.8;
             syncWallet(state.scoreBank + 750, 60); state.scoreBank = 0;
-            addFloatTick(ch.x, ch.y, '+60 ORE • +30% HULL!', '#4ade80');
+            addFloatTick(ch.x, ch.y, '+60 ORE • WAKAN DOCK OPEN!', '#4ade80');
             state.convoyHauler = null;
             document.getElementById('boss-hud').style.display = 'none';
           } else {
@@ -964,6 +977,7 @@
           if (st.shotCd <= 0) { st.shotCd = st.phase2 ? 0.95 : 1.35; fireTankEnergyPulse(st); }
           if (st.hp <= 0) {
             spawnExplosion(st.x, st.y, 2.0, '#fde047'); state.hitStopTimer = 0.08;
+            state.dockUnlocked = true; state.dockMiles = state.miles + 1.2;
             syncWallet(state.scoreBank + 1200, 90); state.scoreBank = 0; state.siegeTank = null; document.getElementById('boss-hud').style.display = 'none';
           } else {
             document.getElementById('boss-fill').style.width = `${Math.max(0, (st.hp / st.maxHp) * 100)}%`;
@@ -1119,7 +1133,6 @@
           ctx.fillStyle = '#dcfce7'; ctx.font = '900 8.5px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('WAKAN', state.dockScreenX, state.dockScreenY - 2); ctx.fillText('DOCK', state.dockScreenX, state.dockScreenY + 9); ctx.restore();
         }
 
-        // Tollgate barricade lanes
         state.barricades.forEach(br => {
           const bx = laneCenterX(br.lane, br.y);
           ctx.save();
@@ -1130,7 +1143,6 @@
           ctx.restore();
         });
 
-        // Hauler mines
         state.mines.forEach(mn => {
           ctx.save();
           ctx.fillStyle = '#f97316';
@@ -1170,7 +1182,6 @@
 
         state.apaches.forEach(a => { const ay = a.y - (a.recoilY || 0); if (a.telegraph > 0) { ctx.strokeStyle = '#facc15'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(a.x, ay + 34, 24, 0, Math.PI * 2); ctx.stroke(); } drawSpriteFit(sprites.apacheHeli, a.x, ay, 120, 132, '#84cc16'); });
 
-        // Armored Convoy Hauler (Lap 10 mini-boss)
         if (state.convoyHauler) {
           const ch = state.convoyHauler, cy = ch.y - (ch.recoilY || 0);
           if (!drawSpriteFit(sprites.convoyHauler, ch.x, cy, 118, 176, '#f97316')) {
@@ -1190,7 +1201,6 @@
           if (st.domeHp > 0) { ctx.save(); ctx.strokeStyle = st.absorbFlash > 0 ? '#fde047' : 'rgba(56, 189, 248, 0.85)'; ctx.lineWidth = st.absorbFlash > 0 ? 5 : 3; ctx.beginPath(); ctx.arc(st.x + vibX, ty, 70, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); }
         }
 
-        // Hover lock-on reticle on priority target
         if (hover) {
           const lt = state.siegeTank || state.convoyHauler || state.apaches[0] || state.oncomingTrucks[0];
           if (lt) {
