@@ -342,7 +342,6 @@
 
 <script>
 (() => {
-  const REPO_PAGES_BASE = 'https://tprhodes03tr-hub.github.io/Rhodesfamilylegacy/';
   const SPACE_FLEET_URL = 'spacefleet.html';
   const HANDOFF_KEY = 'rfl_campaign_handoff';
   const CHAPTER_SAVE_KEY = 'rfl_wakan_chapters_v1';
@@ -507,7 +506,8 @@
   const state = {
     running: false, countingDown: false, countdownVal: 3, countdownAcc: 0,
     chapter: 1, bridgeView: false, silentRunning: false, signature: 100, stealthScore: 0, aggressiveScore: 0,
-    waterNetTimer: 0, bearingDeg: 90, phase: 'RIGS', worldPanX: 0, maxWorldPanX: 380,
+    waterNetTimer: 0, sharkStrikeTimer: 0, sharkX: -80, sharkY: 220,
+    bearingDeg: 90, phase: 'RIGS', worldPanX: 0, maxWorldPanX: 380,
     score: 0, marrowBalls: 0, metalPoints: 0, rigsShutDown: 0, rigsTarget: 2,
     depthM: 200, maxReachedDepthM: 200, nanobotCharges: 2, flares: 3, sonarEnergy: 100, sonarBeamTimer: 0,
     trinityUnifiedActive: false, barrageCooldown: 0, autoFire: true, assistActive: false, assistTimer: 0,
@@ -565,7 +565,7 @@
     const citySpanStart = W * 0.72, citySpanWidth = Math.max(240, state.maxWorldPanX * 0.85);
     state.cities = cityDefs.map((def, idx) => {
       const wx = cityDefs.length === 1 ? citySpanStart : citySpanStart + (citySpanWidth / (cityDefs.length - 1)) * idx;
-      return { id: idx + 1, name: def.name, cellCol: def.cellCol, cellRow: def.cellRow, worldX: wx, x: wx, y: shelfY - 34, w: 90, h: 58, hp: 100, maxHp: 100, intact: true };
+      return { id: idx + 1, name: def.name, cellCol: def.cellCol, cellRow: def.cellRow, worldX: wx, x: wx, y: shelfY - 34, w: 90, h: 58, hp: 100, maxHp: 100, intact: true, resupplyCd: 0 };
     });
     syncWorldPositions();
   }
@@ -617,7 +617,6 @@
     ctx: null, enabled: true,
     unlock() { if (!this.enabled) return; try { if (!this.ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) this.ctx = new AC(); } if (this.ctx?.state === 'suspended') this.ctx.resume(); } catch (_) {} },
     sonarPing(depthM = 200) { if (!this.enabled || !this.ctx) return; try { const now = this.ctx.currentTime, o = this.ctx.createOscillator(), g = this.ctx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(Math.max(760, 1180 - (depthM - 200) * 0.42), now); g.gain.setValueAtTime(0.06, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.45); o.connect(g); g.connect(this.ctx.destination); o.start(now); o.stop(now + 0.46); } catch (_) {} },
-    lockAlert() { if (!this.enabled || !this.ctx) return; try { const now = this.ctx.currentTime, o = this.ctx.createOscillator(), g = this.ctx.createGain(); o.type = 'square'; o.frequency.setValueAtTime(880, now); g.gain.setValueAtTime(0.04, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.14); o.connect(g); g.connect(this.ctx.destination); o.start(now); o.stop(now + 0.15); } catch (_) {} },
     sonarBeam() { if (!this.enabled || !this.ctx) return; try { const now = this.ctx.currentTime, o = this.ctx.createOscillator(), g = this.ctx.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(520, now); o.frequency.exponentialRampToValueAtTime(1480, now + 0.32); g.gain.setValueAtTime(0.06, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.34); o.connect(g); g.connect(this.ctx.destination); o.start(now); o.stop(now + 0.35); } catch (_) {} },
     torpedo(isBarrage = false) { if (!this.enabled || !this.ctx) return; try { const now = this.ctx.currentTime, o = this.ctx.createOscillator(), g = this.ctx.createGain(); o.type = isBarrage ? 'sawtooth' : 'triangle'; o.frequency.setValueAtTime(isBarrage ? 340 : 440, now); o.frequency.exponentialRampToValueAtTime(125, now + 0.15); g.gain.setValueAtTime(0.045, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.16); o.connect(g); g.connect(this.ctx.destination); o.start(now); o.stop(now + 0.17); } catch (_) {} },
     explosion() { if (!this.enabled || !this.ctx) return; try { const now = this.ctx.currentTime, o = this.ctx.createOscillator(), g = this.ctx.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(135, now); o.frequency.exponentialRampToValueAtTime(36, now + 0.28); g.gain.setValueAtTime(0.09, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.3); o.connect(g); g.connect(this.ctx.destination); o.start(now); o.stop(now + 0.31); } catch (_) {} },
@@ -631,7 +630,9 @@
     assistSub: loadSprite('nenambi-resonance-cruiser-helix.png'),
     dreadSub: loadSprite('dread-harmonic-sub.png'),
     trenchRigHelix: loadSprite('symbiote-trench-rig-helix.png'),
-    citySheet: loadSprite('1797215669351.png')
+    citySheet: loadSprite('1797215669351.png'),
+    shark: loadSprite('1798168047063.png'),
+    octopus: loadSprite('1798168064323.png')
   };
 
   function showBanner(text) { stageBanner.textContent = text; stageBanner.style.opacity = '1'; clearTimeout(showBanner._t); showBanner._t = setTimeout(() => { stageBanner.style.opacity = '0'; }, 2400); }
@@ -672,7 +673,7 @@
       rigsShutDown: 0, rigsTarget: spec.rigs, depthM: spec.depthM, maxReachedDepthM: spec.depthM,
       nanobotCharges: 2, flares: 3, sonarEnergy: 100, sonarBeamTimer: 0, trinityUnifiedActive: false,
       barrageCooldown: 0, autoFire: true, assistActive: false, assistTimer: 0, rescueCooldown: 0,
-      silentRunning: false, signature: 100, stealthScore: 0, aggressiveScore: 0, waterNetTimer: 0,
+      silentRunning: false, signature: 100, stealthScore: 0, aggressiveScore: 0, waterNetTimer: 0, sharkStrikeTimer: 0,
       extraction: null, lockedTarget: null, lockAlertCd: 0, hasIncomingLock: false, shakeTimer: 0,
       shakeMag: 0, bossSpawned: false, sonarPingTimer: 0, sonarPulseRadius: 0, empTimer: 0, evolveFlash: 0,
       pickups: [], enemies: [], torpedoes: [], enemyTorpedoes: [], decoys: [], particles: [], popups: [], boss: null
@@ -697,11 +698,15 @@
     if (!state.running || state.extraction) return;
     if (!isCriticalEmergency && state.rescueCooldown > 0) return;
     if (!isCriticalEmergency) state.rescueCooldown = 14.0;
-    state.aggressiveScore += 1; audio.sonarBeam();
+    state.aggressiveScore += 1; state.signature = Math.min(100, state.signature + 22);
+    audio.sonarBeam();
     const oldX = sub.x, oldY = sub.y, safeX = oldX < W * 0.5 ? Math.min(W - 88, oldX + 115) : Math.max(88, oldX - 115), safeY = Math.max(98, Math.min(H - 275, oldY - 38));
     state.assistActive = true; state.assistTimer = Math.max(state.assistTimer, 12.0);
+    state.sharkStrikeTimer = 1.15; state.sharkX = -70; state.sharkY = Math.max(120, Math.min(H - 260, sub.y));
+    state.rigs.forEach(r => { if (!r.destroyed) r.domeHp = Math.max(0, r.domeHp - 65); });
+    if (state.boss) { state.boss.shieldHp = Math.max(0, state.boss.shieldHp - 95); state.boss.hp -= 120; }
     state.extraction = { phase: 'SWARM_AND_PULL', timer: 0.75, decoyX: oldX, decoyY: oldY, safeX, safeY, criticalEmergency: isCriticalEmergency };
-    sub.invuln = 2.6; showBanner('SWARM CONVERGING — ZOKITO SURGE!');
+    sub.invuln = 2.6; showBanner('SHARK BREACH & ZOKITO SURGE!');
   }
 
   function advanceToCityDefense() {
@@ -760,7 +765,7 @@
   function launchDecoyFlare() { if (!state.running || state.flares <= 0) return; state.flares -= 1; state.stealthScore += 2; audio.flare(); state.decoys.push({ x: sub.x + 32, y: sub.y + 8, vx: 95, vy: 42, life: 4.5, r: 125 }); addPopup(sub.x + 18, sub.y - 22, 'DECOY FLARE!', '#fde047'); }
   function fireTorpedoSalvo() {
     if (!state.running || state.extraction || state.torpedoes.length >= 24) return;
-    audio.torpedo(false);
+    audio.torpedo(false); state.signature = Math.min(100, state.signature + 6);
     const target = state.boss || state.rigs.find(r => !r.destroyed) || state.enemies[0] || null;
     const baseAng = target ? Math.atan2(target.y - sub.y, target.x - sub.x) : 0;
     const dmg = 30 + (sub.tier - 1) * 10;
@@ -768,12 +773,15 @@
   }
   function fireBarrageSalvo() {
     if (!state.running || state.extraction || state.barrageCooldown > 0) return;
-    state.barrageCooldown = 2.6; state.waterNetTimer = 3.2; state.enemies.forEach(en => { en.snareTimer = 3.2; }); audio.torpedo(true);
+    state.barrageCooldown = 2.6; state.waterNetTimer = 3.6; state.signature = Math.min(100, state.signature + 12);
+    state.enemies.forEach(en => { en.snareTimer = 3.6; }); audio.torpedo(true);
+    addPopup(sub.x + 40, sub.y - 24, 'OCTOPUS SNARE!', '#22d3ee');
     [-0.22, -0.11, 0, 0.11, 0.22].forEach(off => state.torpedoes.push({ x: sub.x + 42, y: sub.y + 2, vx: Math.cos(off) * 530, vy: Math.sin(off) * 530, dmg: 30, domeMult: 2.65, color: '#22d3ee', trail: [] }));
   }
   function fireLaserPulse() {
     if (!state.running || state.sonarEnergy < 35 || state.sonarBeamTimer > 0) return;
-    state.sonarEnergy -= 35; state.sonarBeamTimer = 1.1; state.trinityUnifiedActive = state.assistActive; audio.sonarBeam();
+    state.sonarEnergy -= 35; state.sonarBeamTimer = 1.1; state.signature = Math.min(100, state.signature + 18);
+    state.trinityUnifiedActive = state.assistActive; audio.sonarBeam();
   }
 
   function updateExtractionSequence(dt) {
@@ -819,12 +827,17 @@
     if (!state.running) return;
     spawnAcc += dt; state.sonarPingTimer += dt; state.sonarEnergy = Math.min(100, state.sonarEnergy + 14 * dt);
     if (state.waterNetTimer > 0) state.waterNetTimer = Math.max(0, state.waterNetTimer - dt);
+    if (state.sharkStrikeTimer > 0) { state.sharkStrikeTimer = Math.max(0, state.sharkStrikeTimer - dt); state.sharkX += 560 * dt; }
     if (state.empTimer > 0) state.empTimer = Math.max(0, state.empTimer - dt);
     if (state.barrageCooldown > 0) state.barrageCooldown = Math.max(0, state.barrageCooldown - dt);
     if (state.assistActive) { state.assistTimer -= dt; if (state.assistTimer <= 0) state.assistActive = false; }
     if (state.rescueCooldown > 0) state.rescueCooldown = Math.max(0, state.rescueCooldown - dt);
     if (state.shakeTimer > 0) state.shakeTimer = Math.max(0, state.shakeTimer - dt);
     if (sub.invuln > 0) sub.invuln -= dt;
+
+    // Signature drain/recovery
+    if (state.silentRunning) state.signature = Math.max(12, state.signature - dt * 16);
+    else state.signature = Math.min(100, state.signature + dt * 5);
 
     const prof = HULL_PROFILES[sub.tier - 1], timeScale = state.empTimer > 0 ? 0.35 : 1;
     state.bearingDeg = (state.bearingDeg + dt * 18) % 360;
@@ -838,6 +851,30 @@
       sub.x += (sub.targetX - sub.x) * Math.min(1, dt * 8.5); sub.y += (sub.targetY - sub.y) * Math.min(1, dt * 8.5);
     }
     syncWorldPositions();
+
+    // City-dome resupply & damage
+    for (const c of state.cities) {
+      if (c.resupplyCd > 0) c.resupplyCd = Math.max(0, c.resupplyCd - dt);
+      if (c.intact && Math.hypot(sub.x - c.x, sub.y - c.y) < 76) {
+        sub.hp = Math.min(sub.maxHp, sub.hp + dt * 18);
+        state.signature = Math.max(15, state.signature - dt * 22);
+        if (c.resupplyCd <= 0) { c.resupplyCd = 8; state.flares = Math.min(5, state.flares + 1); addPopup(c.x, c.y - 34, 'DOME RESUPPLY +FLARE', '#4ade80'); }
+      }
+    }
+
+    // Thermal vent plumes
+    for (const v of state.thermalVents) {
+      v.plumeTimer -= dt;
+      if (v.plumeTimer <= 0) { v.plumeTimer = 4.2; v.activePlume = 1.4; v.counted = false; }
+      if (v.activePlume > 0) {
+        v.activePlume = Math.max(0, v.activePlume - dt);
+        if (Math.abs(sub.x - v.x) < 34 && sub.y > v.y - 120) {
+          if (sub.invuln <= 0) { sub.hp = Math.max(0, sub.hp - 12 * dt); }
+        } else if (!v.counted && Math.abs(sub.x - v.x) < 75) {
+          v.counted = true; weeklyStats.ventsDodged += 1; saveChallenges();
+        }
+      }
+    }
 
     if (state.sonarBeamTimer > 0) {
       state.sonarBeamTimer = Math.max(0, state.sonarBeamTimer - dt);
@@ -887,18 +924,38 @@
       if (hit) state.torpedoes.splice(i, 1);
     }
 
-    for (const en of state.enemies) { en.orbitPhase += dt * 2.3 * timeScale; en.x += (Math.max(40, Math.min(W - 40, en.orbitCenterX + Math.cos(en.orbitPhase) * 48)) - en.x) * 0.08; en.y += (Math.max(88, Math.min(H - 265, en.orbitCenterY + Math.sin(en.orbitPhase * 1.4) * 30)) - en.y) * 0.08; }
+    for (const en of state.enemies) {
+      const snareMult = (en.snareTimer > 0 || state.waterNetTimer > 0) ? 0.3 : 1;
+      en.orbitPhase += dt * 2.3 * timeScale * snareMult;
+      en.x += (Math.max(40, Math.min(W - 40, en.orbitCenterX + Math.cos(en.orbitPhase) * 48)) - en.x) * 0.08;
+      en.y += (Math.max(88, Math.min(H - 265, en.orbitCenterY + Math.sin(en.orbitPhase * 1.4) * 30)) - en.y) * 0.08;
+      if (state.phase === 'CITIES' && Math.random() < dt * 0.35) {
+        const city = state.cities.find(c => c.intact);
+        if (city) { city.hp = Math.max(0, city.hp - 1.5); if (city.hp <= 0) city.intact = false; }
+      }
+    }
     if (state.boss) { state.boss.x += (state.boss.targetX - state.boss.x) * 0.06; state.boss.y += state.boss.vy * dt * timeScale; if (state.boss.y < 100 || state.boss.y > H - 270) state.boss.vy *= -1; state.boss.fireCd -= dt * timeScale; if (state.boss.fireCd <= 0 && !state.extraction) { state.boss.fireCd = 0.85; const ang = Math.atan2(sub.y - state.boss.y, sub.x - state.boss.x); state.enemyTorpedoes.push({ x: state.boss.x - 54, y: state.boss.y, vx: Math.cos(ang) * 240, vy: Math.sin(ang) * 240, dmg: 9 + (state.chapter - 1) * 2, lockedPlayer: true }); } }
 
     let hasIncomingLock = false;
     for (let i = state.enemyTorpedoes.length - 1; i >= 0; i--) {
       const et = state.enemyTorpedoes[i]; et.x += et.vx * dt * timeScale; et.y += et.vy * dt * timeScale;
       if (et.lockedPlayer && !state.silentRunning && Math.hypot(et.x - sub.x, et.y - sub.y) < 185) hasIncomingLock = true;
+      if (state.waterNetTimer > 0 && Math.hypot(et.x - (sub.x + 48), et.y - sub.y) < 76) { spawnParticles(et.x, et.y, '#22d3ee', 5); state.enemyTorpedoes.splice(i, 1); continue; }
       if (state.decoys.some(dec => Math.hypot(et.x - dec.x, et.y - dec.y) < 18)) { dailyStats.flareLures += 1; saveChallenges(); spawnParticles(et.x, et.y, '#fde047', 6); state.enemyTorpedoes.splice(i, 1); continue; }
       if (!state.extraction && Math.hypot(et.x - sub.x, et.y - sub.y) < 26) { if (sub.invuln <= 0) { sub.hp = Math.max(0, sub.hp - et.dmg); sub.invuln = 0.65; audio.explosion(); triggerShake(4.2, 0.2); spawnParticles(et.x, et.y, '#fb7185', 10); addPopup(sub.x, sub.y - 24, `-${et.dmg} HULL`, '#fb7185'); } state.enemyTorpedoes.splice(i, 1); continue; }
       if (et.x < -30 || et.x > W + 30 || et.y < -30 || et.y > H + 30) state.enemyTorpedoes.splice(i, 1);
     }
     state.hasIncomingLock = hasIncomingLock; lockWarning.style.display = hasIncomingLock ? 'block' : 'none';
+
+    if (sub.hp <= 0) {
+      sub.hp = 0; state.running = false; lockWarning.style.display = 'none';
+      ovTitle.textContent = 'Submarine Hull Breached';
+      ovDesc.innerHTML = `Lost in <strong>Wakan Trench</strong> (Ch.${state.chapter}). Score: <strong>${state.score.toLocaleString()}</strong>.`;
+      ovBtn.textContent = `RETRY CHAPTER ${state.chapter}`;
+      ovDeeperBtn.style.display = 'none';
+      renderChapterGrid(); overlay.style.display = 'flex';
+      return;
+    }
 
     for (let i = state.particles.length - 1; i >= 0; i--) { const p = state.particles[i]; p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; if (p.life <= 0) state.particles.splice(i, 1); }
     for (let i = state.popups.length - 1; i >= 0; i--) { const pop = state.popups[i]; pop.y -= 26 * dt; pop.life -= dt; if (pop.life <= 0) state.popups.splice(i, 1); }
@@ -908,6 +965,7 @@
     hudHp.textContent = `${Math.round(sub.hp)}%`; hudTier.textContent = `MK-${sub.tier}`;
     hudCities.textContent = `${state.cities.filter(c => c.intact).length}/${state.cities.length}`;
     hudRigs.textContent = `${state.rigsShutDown}/${state.rigsTarget}`;
+    hudNano.textContent = String(state.nanobotCharges);
     hudMetal.textContent = String(state.metalPoints); hudScore.textContent = state.score.toLocaleString();
     hudSig.textContent = `${Math.round(state.signature)}%`; hudPath.textContent = getLorePath();
     if (state.boss) bossBarFill.style.width = `${Math.max(0, (state.boss.hp / state.boss.maxHp) * 100)}%`;
@@ -921,12 +979,38 @@
     if (state.shakeTimer > 0) ctx.translate((Math.random() * 2 - 1) * state.shakeMag, (Math.random() * 2 - 1) * state.shakeMag);
     const bg = ctx.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#082b47'); bg.addColorStop(1, '#020b1c'); ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
     ctx.fillStyle = '#040c1a'; ctx.fillRect(0, shelfY, W, H - shelfY);
-    for (const sc of state.fishSchools) { sc.x += 0; ctx.fillStyle = sc.color; for (const m of sc.members) { ctx.beginPath(); ctx.ellipse(sc.x + m.ox, sc.y + m.oy, 5, 2.3, 0, 0, Math.PI * 2); ctx.fill(); } }
+
+    // Thermal vent plumes
+    for (const v of state.thermalVents) {
+      if (v.x < -50 || v.x > W + 50) continue;
+      ctx.fillStyle = '#334155'; ctx.fillRect(v.x - 10, v.y, 20, 14);
+      if (v.activePlume > 0) {
+        ctx.fillStyle = 'rgba(251, 146, 60, 0.32)';
+        ctx.fillRect(v.x - 14, v.y - 110, 28, 110);
+      }
+    }
+
+    for (const sc of state.fishSchools) { ctx.fillStyle = sc.color; for (const m of sc.members) { ctx.beginPath(); ctx.ellipse(sc.x + m.ox, sc.y + m.oy, 5, 2.3, 0, 0, Math.PI * 2); ctx.fill(); } }
     for (const b of state.bubbles) { ctx.fillStyle = `rgba(125,211,252,${b.alpha})`; ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill(); }
     for (const p of state.pickups) { ctx.fillStyle = p.kind === 'marrow' ? '#fde047' : '#4ade80'; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill(); }
-    for (const c of state.cities) { if (c.x < -80 || c.x > W + 90) continue; drawSprite(sprites.citySheet, c.x, c.y, c.w, c.h, '#38bdf8'); }
+    for (const c of state.cities) { if (c.x < -80 || c.x > W + 90) continue; drawSprite(sprites.citySheet, c.x, c.y, c.w, c.h, c.intact ? '#38bdf8' : '#64748b'); }
     for (const rig of state.rigs) { if (!rig.destroyed && rig.x > -70 && rig.x < W + 70) { drawSprite(sprites.trenchRigHelix, rig.x, rig.y, rig.w, rig.h, '#475569'); if (rig.domeHp > 0) { ctx.strokeStyle = 'rgba(56,189,248,0.9)'; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.arc(rig.x, rig.y, 33, 0, Math.PI * 2); ctx.stroke(); } } }
     for (const en of state.enemies) drawSprite(sprites.dreadSub, en.x, en.y, en.w, en.h, '#c084fc');
+
+    // Octopus Snare ring
+    if (state.waterNetTimer > 0) {
+      ctx.save(); ctx.translate(sub.x + 52, sub.y);
+      ctx.strokeStyle = 'rgba(34, 211, 238, 0.82)'; ctx.lineWidth = 3;
+      ctx.setLineDash([8, 5]); ctx.beginPath(); ctx.arc(0, 0, 74, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+      if (sprites.octopus.ready) ctx.drawImage(sprites.octopus.img, -28, -28, 56, 56);
+      ctx.restore();
+    }
+
+    // Shark Breach strike
+    if (state.sharkStrikeTimer > 0) {
+      drawSprite(sprites.shark, state.sharkX, state.sharkY, 96, 44, '#38bdf8');
+    }
+
     if (state.sonarBeamTimer > 0) { ctx.strokeStyle = '#22d3ee'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(sub.x + 38, sub.y); ctx.lineTo(W, sub.y); ctx.stroke(); }
     drawSprite(sprites.playerSub, sub.x, sub.y, sub.w, sub.h, '#38bdf8');
     if (state.boss) drawSprite(state.boss.sprite, state.boss.x, state.boss.y, state.boss.w, state.boss.h, '#fb7185');
