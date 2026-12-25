@@ -680,6 +680,52 @@
           osc.connect(gain); gain.connect(ac.destination); osc.start(now); osc.stop(now + 1.18);
         } catch (_) {}
       }
+      function playLionRoar() {
+        const ac = ensureAudio(); if (!ac) return;
+        try {
+          const now = ac.currentTime;
+          const len = Math.floor(ac.sampleRate * 0.55);
+          const buf = ac.createBuffer(1, len, ac.sampleRate);
+          const data = buf.getChannelData(0);
+          for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.55));
+          const src = ac.createBufferSource();
+          src.buffer = buf;
+          const filter = ac.createBiquadFilter();
+          filter.type = 'bandpass';
+          filter.frequency.setValueAtTime(340, now);
+          filter.frequency.exponentialRampToValueAtTime(115, now + 0.5);
+          filter.Q.value = 1.6;
+          const gain = ac.createGain();
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(0.22, now + 0.06);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.54);
+          src.connect(filter); filter.connect(gain); gain.connect(ac.destination);
+          src.start(now); src.stop(now + 0.55);
+        } catch (_) {}
+      }
+      function playBeamClash() {
+        const ac = ensureAudio(); if (!ac) return;
+        try {
+          const now = ac.currentTime;
+          const o1 = ac.createOscillator(), o2 = ac.createOscillator(), gain = ac.createGain();
+          o1.type = 'sawtooth'; o2.type = 'triangle';
+          o1.frequency.setValueAtTime(150, now); o1.frequency.linearRampToValueAtTime(290, now + 0.35);
+          o2.frequency.setValueAtTime(225, now); o2.frequency.linearRampToValueAtTime(410, now + 0.35);
+          gain.gain.setValueAtTime(0.09, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+          o1.connect(gain); o2.connect(gain); gain.connect(ac.destination);
+          o1.start(now); o2.start(now); o1.stop(now + 0.43); o2.stop(now + 0.43);
+        } catch (_) {}
+      }
+      function playClashWinner(won) {
+        if (won) {
+          beep(523, 0.12, 'triangle', 0.1);
+          setTimeout(() => beep(659, 0.12, 'triangle', 0.1), 100);
+          setTimeout(() => beep(784, 0.24, 'sawtooth', 0.11), 200);
+        } else {
+          beep(220, 0.16, 'sawtooth', 0.1);
+          setTimeout(() => beep(146, 0.28, 'sawtooth', 0.1), 140);
+        }
+      }
 
       const imageCache = new Map();
       function loadSpriteFallback(candidates) {
@@ -702,6 +748,9 @@
       const spiritEagleSheet = loadSpriteFallback(['1798137515087.png', 'xochitl-eagle-sheet.png']);
       const spiritWolfSheet = loadSpriteFallback(['1798137534063.png', 'akecheta-wolf-sheet.png']);
       const warElephantImg = loadSpriteFallback(['1798010560616.png', 'war-elephant.png']);
+      const wakanSharkImg = loadSpriteFallback(['1798168047063.png', 'wakan-shark.png', 'shark.png']);
+      const wakanOctopusImg = loadSpriteFallback(['1798168064323.png', 'wakan-octopus.png', 'octopus.png']);
+      const kofiHammerImg = loadSpriteFallback(['1798168081501.png', 'kofi-forge-hammer.png']);
 
       const HEROES = [
         { id: 'marcus', name: 'MARCUS PRIME', arena: "DETROIT '313", color: '#38bdf8', accent: '#f5c542', vehicle: 'suv', portrait: ['marcus.png', 'marcus-prime-313-helix.png'], vehicleSprite: ['1797819338413.png', 'marcus-prime-313-helix.png'], sigLabel: 'HELIX', comicPop: 'ZAP!', volleyType: 'volt_arc', isPrime: true },
@@ -802,7 +851,7 @@
       let orbCooldown = 0, sigCooldown = 0, stunTimer = 0, netTrapTimer = 0, solarShieldTimer = 0, distortTimer = 0;
       let elecZone = null, lionRush = null, clash = null, crashShip = null;
       let bossLavaWave = null, bossAfterimage = null, aerialFlyby = null;
-      let elephantStampede = null, stormTideRing = null, aminaHoverTimer = 0, kofiHammerSwing = 0;
+      let elephantStampede = null, stormTideRing = null, wakanFinisher = null, wakanFlood = null, aminaHoverTimer = 0, kofiHammerSwing = 0;
       const slagCracks = [];
       let hammerOrbitTimer = 0;
 
@@ -814,6 +863,12 @@
       };
       const vehicle = { x: -180, y: 0 };
       const projectiles = [], particles = [], shards = [], vfxQueue = [], explosions = [], hammerVolley = [];
+      const floodBubbles = Array.from({ length: 22 }, () => ({
+        x: Math.random(),
+        y: Math.random(),
+        r: 2 + Math.random() * 4.5,
+        speed: 0.25 + Math.random() * 0.45
+      }));
       let floatTexts = [], comicPops = [], bossRings = [];
 
       function showStageSplash(stageNum, bossName) {
@@ -912,7 +967,7 @@
         orbCooldown = 0; sigCooldown = 0; stunTimer = 0; netTrapTimer = 0; solarShieldTimer = 0; distortTimer = 0;
         elecZone = null; lionRush = null; clash = null; crashShip = null;
         bossLavaWave = null; bossAfterimage = null; aerialFlyby = null;
-        elephantStampede = null; stormTideRing = null; aminaHoverTimer = 0; kofiHammerSwing = 0;
+        elephantStampede = null; stormTideRing = null; wakanFinisher = null; wakanFlood = null; aminaHoverTimer = 0; kofiHammerSwing = 0;
         boss.shattered = false; boss.phase = 1; boss.phaseAlpha = 1; boss.vx = 0;
         boss.guarding = false; boss.guardTimer = 0; boss.guardCd = 2.6; boss.sigCooldown = 3.0;
         boss.voidWeakenedTimer = 0; boss.cloneDrift = 0; boss.driftBannerStep = 0;
@@ -941,7 +996,7 @@
         const stageScale = mirrorMode ? 1.2 : (1 + bossIndex * 0.05 + (isGauntlet ? (gauntletLoop - 1) * 0.1 : 0));
         const effectiveMax = Math.max(1, boss.maxHp / stageScale);
         const isTrinity = label.includes('TRINITY') || label.includes('CLASH');
-        const isComboUlt = /STAMPEDE|TRAMPLE|HAMMER|RETURN|FORGE|SLAG|EAGLE|WOLF|TALON|SONIC HOWL|SOLAR IMPACT|ASCENT|PIN/.test(label);
+        const isComboUlt = /STAMPEDE|TRAMPLE|HAMMER|RETURN|FORGE|SLAG|EAGLE|WOLF|TALON|SONIC HOWL|SOLAR IMPACT|ASCENT|PIN|SHARK/.test(label);
         const hpRatio = boss.hp / Math.max(1, boss.maxHp);
         const poiseMult = isTrinity ? 1.0 : (hpRatio < 0.3 ? 0.72 : hpRatio < 0.65 ? 0.85 : 1.0);
         let dmg = rawDmg * poiseMult;
@@ -1109,7 +1164,9 @@
         const isCancel = comboStep > 0 && comboTimer > 0, throwDir = boss.x >= hero.x ? 1 : -1; hero.facing = throwDir;
         if (h.id === 'kofi') hammerVolley.push({ x: hero.x + 28 * throwDir, y: hero.y - 44, dir: throwDir, returning: false, rot: 0, hitOut: false, hitBack: false, dist: 0, maxDist: Math.min(width * 0.72, Math.max(220, Math.abs(boss.x - hero.x) + 70)) });
         else if (h.id === 'amina') projectiles.push({ from: 'hero', kind: 'boomerang', returning: false, hitOut: false, hitBack: false, dir: throwDir, startX: hero.x, maxDist: Math.min(width * 0.72, Math.max(220, Math.abs(boss.x - hero.x) + 70)), x: hero.x + 26 * throwDir, y: hero.y - 42, vx: 500 * throwDir, vy: 0, r: 10, dmg: isCancel ? 26 : 20, color: '#f97316' });
-        else if (h.id === 'akecheta') projectiles.push({ from: 'hero', kind: 'fire_arrow', x: hero.x + 28 * throwDir, y: hero.y - 42, vx: 560 * throwDir, vy: 0, r: 9, dmg: isCancel ? 28 : 22, color: '#fb923c' });
+        else if (h.id === 'akecheta') {
+          [-70, 0, 70].forEach(vy => projectiles.push({ from: 'hero', kind: 'fire_arrow', x: hero.x + 28 * throwDir, y: hero.y - 42, vx: 560 * throwDir, vy, r: 9, dmg: isCancel ? 20 : 14, color: '#34d399' }));
+        }
         else projectiles.push({ from: 'hero', x: hero.x + 26 * throwDir, y: hero.y - 38, vx: 430 * throwDir, vy: 0, r: isCancel ? 10 : 8, dmg: isCancel ? 22 : 16, color: h.color });
         beep(isCancel ? 660 : 520, 0.08, 'sine', 0.07);
       }
@@ -1127,6 +1184,7 @@
         } else if (h.id === 'symbiote') {
           const dir = boss.x >= hero.x ? 1 : -1;
           lionRush = { x: hero.x + 28 * dir, timer: 0.55, hit: false, dir, speed: 780 };
+          playLionRoar();
           addComicPop(boss.x, boss.y - 98, 'ROAR!', '#fde047');
         } else if (h.id === 'nnamdi') {
           stunTimer = 1.85;
@@ -1156,11 +1214,17 @@
           addComicPop(hero.x, hero.y - 102, 'SPEAR STORM!', '#f59e0b');
           applyBossHit(Math.round(36 * cancelBoost), true, 'STORM ');
         } else if (h.id === 'wakan') {
-          netTrapTimer = 2.6; stunTimer = Math.max(stunTimer, 2.3); boss.guarding = false; bossLavaWave = null;
-          stormTideRing = { x: hero.x + 28, y: hero.y - 38, r: 14, maxR: 260, life: 0.75 };
           const dir = boss.x >= hero.x ? 1 : -1;
-          vfxQueue.push({ type: 'tide_wave', x1: hero.x + 20 * dir, y1: groundY, x2: boss.x, y2: groundY, color: '#22d3ee', accent: '#a5f3fc', life: 0.85, maxLife: 0.85, dir });
-          applyBossHit(Math.round(34 * cancelBoost), true, 'TIDE ');
+          netTrapTimer = 2.6;
+          stunTimer = Math.max(stunTimer, 2.4);
+          boss.guarding = false;
+          boss.vx = 0;
+          bossLavaWave = null;
+          stormTideRing = { x: hero.x + 28, y: hero.y - 38, r: 14, maxR: 260, life: 0.75 };
+          wakanFlood = { timer: 2.1, maxTimer: 2.1, level: 0 };
+          wakanFinisher = { phase: 'net', timer: 1.85, x: dir > 0 ? -120 : width + 120, y: groundY - 38, dir, hit: false };
+          addComicPop(boss.x, boss.y - 108, 'TRENCH FLOOD!', '#22d3ee');
+          applyBossHit(Math.round(24 * cancelBoost), true, 'TIDE ');
         } else if (h.id === 'xochitl') {
           xochitlGlide = { x: width - 48, y: Math.max(76, groundY - 128), vx: -Math.max(240, width * 0.42), fireCd: 0.06, timer: 1.55 };
           spiritEagle = {
@@ -1179,20 +1243,21 @@
           addComicPop(boss.x, boss.y - 120, 'FEATHER MARK!', '#fb923c');
         } else if (h.id === 'akecheta') {
           const dir = boss.x >= hero.x ? 1 : -1;
+          [-90, 0, 90].forEach(vy => projectiles.push({ from: 'hero', kind: 'fire_arrow', x: hero.x + 28 * dir, y: hero.y - 42, vx: 580 * dir, vy, r: 9, dmg: 16, color: '#34d399' }));
           spiritWolf = {
             phase: 'cut',
             x: hero.x + 24 * dir,
-            y: groundY - 16,
+            y: groundY - 26,
             dir,
-            vx: 640 * dir,
+            vx: 660 * dir,
             frame: 0,
             frameTimer: 0,
-            life: 1.6,
+            life: 1.65,
             pinned: false,
             howled: false,
             trail: []
           };
-          vfxQueue.push({ type: 'orbital_lance', x1: boss.x, y1: 0, x2: boss.x, y2: groundY - 10, color: '#38bdf8', accent: '#fde047', life: 0.42, maxLife: 0.42 });
+          vfxQueue.push({ type: 'orbital_lance', x1: boss.x, y1: 0, x2: boss.x, y2: groundY - 10, color: '#34d399', accent: '#fde047', life: 0.42, maxLife: 0.42 });
           addComicPop(boss.x, boss.y - 110, 'PACK HUNT!', '#34d399');
         }
         playDing(); syncHUD();
@@ -1249,6 +1314,7 @@
           boss.x = width * CLASH_LAYOUT.voidAnchorX;
           hero.y = groundY;
           boss.y = groundY;
+          playLionRoar();
           banner.textContent = 'TRINITY CLASH: SOLAR LION VS VOID LION!';
           syncHUD();
           return;
@@ -1272,6 +1338,8 @@
           hitDone: false
         };
         banner.textContent = `TRINITY SURGE: ${h.name} SOARING LION & APEX BEAM!`;
+        playLionRoar();
+        playBeamClash();
         applyBossHit(Math.round(boss.maxHp * 0.55 * chargeBonus), true, 'TRINITY ');
         addComicPop(boss.x, boss.y - 115, 'APEX SURGE!', '#fde047');
         playHeavyImpact(85);
@@ -1425,40 +1493,46 @@
         if (spiritWolf) {
           spiritWolf.life -= dt;
           spiritWolf.frameTimer += dt;
-          if (spiritWolf.frameTimer >= 0.11) {
+          if (spiritWolf.frameTimer >= 0.09) {
             spiritWolf.frameTimer = 0;
             spiritWolf.frame = (spiritWolf.frame + 1) % 4;
           }
-          spiritWolf.trail.push({ x: spiritWolf.x, y: spiritWolf.y, alpha: 0.55 });
-          if (spiritWolf.trail.length > 6) spiritWolf.trail.shift();
+          spiritWolf.trail.push({ x: spiritWolf.x, y: spiritWolf.y, alpha: 0.65 });
+          if (spiritWolf.trail.length > 7) spiritWolf.trail.shift();
           spiritWolf.trail.forEach(t => { t.alpha *= 0.84; });
 
-          const targetDir = spiritWolf.dir;
+          const targetDir = boss.x >= spiritWolf.x ? 1 : spiritWolf.dir;
+          spiritWolf.dir = targetDir;
+
           if (spiritWolf.life > 1.05) {
             spiritWolf.phase = 'cut';
-            spiritWolf.x += spiritWolf.vx * dt;
-            spiritWolf.y = groundY - 14;
-          } else if (spiritWolf.life > 0.52) {
+            spiritWolf.x += targetDir * 660 * dt;
+            spiritWolf.y = groundY - 26;
+          } else if (spiritWolf.life > 0.48) {
             spiritWolf.phase = 'pin';
-            spiritWolf.x += spiritWolf.vx * dt * 1.15;
-            spiritWolf.y = groundY - 38 + Math.sin((spiritWolf.life - 0.52) * Math.PI / 0.53) * -44;
-            if (!spiritWolf.pinned && Math.abs(spiritWolf.x - boss.x) < 48) {
+            const dx = boss.x - spiritWolf.x;
+            spiritWolf.x += Math.sign(dx || targetDir) * Math.min(Math.abs(dx) + 90, 560) * dt;
+            spiritWolf.y = groundY - 46 + Math.sin((spiritWolf.life - 0.48) * Math.PI / 0.57) * -58;
+            if (!spiritWolf.pinned && Math.abs(spiritWolf.x - boss.x) < 76) {
               spiritWolf.pinned = true;
               boss.guarding = false;
-              stunTimer = Math.max(stunTimer, 1.5);
-              applyBossHit(46, true, 'JAW PIN ');
-              addComicPop(boss.x, boss.y - 102, 'PINNED!', '#34d399');
-              playHeavyImpact(130);
+              boss.vx = targetDir * 360;
+              stunTimer = Math.max(stunTimer, 1.6);
+              hitstop = 0.04;
+              shake = Math.max(shake, 11);
+              vfxQueue.push({ type: 'solar_slash', x1: boss.x - 42, y1: boss.y - 72, x2: boss.x + 42, y2: boss.y - 18, color: '#34d399', accent: '#fde047', life: 0.28, maxLife: 0.28 });
+              applyBossHit(52, true, 'WOLF REND ');
+              addComicPop(boss.x, boss.y - 112, 'REND!', '#34d399');
+              playLionRoar();
             }
           } else {
             spiritWolf.phase = 'howl';
-            spiritWolf.vx = 0;
-            spiritWolf.y = groundY - 15;
+            spiritWolf.y = groundY - 28;
             if (!spiritWolf.howled) {
               spiritWolf.howled = true;
               stunTimer = Math.max(stunTimer, 2.4);
-              applyBossHit(54, true, 'PACK HOWL ');
-              bossRings.push({ x: spiritWolf.x + 30 * targetDir, y: groundY - 24, r: 12, maxR: 185, color: '#34d399', hit: true });
+              applyBossHit(56, true, 'PACK HOWL ');
+              bossRings.push({ x: spiritWolf.x + 36 * targetDir, y: groundY - 34, r: 14, maxR: 210, color: '#34d399', hit: true });
               playDing();
             }
           }
@@ -1467,17 +1541,18 @@
             ctx.save();
             ctx.globalAlpha = t.alpha * 0.45;
             ctx.fillStyle = '#34d399';
-            ctx.beginPath(); ctx.ellipse(t.x, t.y, 26, 12, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.ellipse(t.x, t.y, 38, 18, 0, 0, Math.PI * 2); ctx.fill();
             ctx.restore();
           });
 
           if (spiritWolfSheet && spiritWolfSheet._ready) {
             ctx.save(); ctx.scale(targetDir, 1);
-            const fw = spiritWolfSheet.naturalWidth / 4, fh = spiritWolfSheet.naturalHeight, dw = 115, dh = 72;
+            const fw = spiritWolfSheet.naturalWidth / 4, fh = spiritWolfSheet.naturalHeight, dw = 156, dh = 98;
             const drawX = targetDir > 0 ? (spiritWolf.x - dw / 2) : -(spiritWolf.x + dw / 2);
+            ctx.shadowColor = '#34d399'; ctx.shadowBlur = 18;
             ctx.drawImage(spiritWolfSheet, spiritWolf.frame * fw, 0, fw, fh, drawX, spiritWolf.y - dh / 2, dw, dh);
             ctx.restore();
-          } else { ctx.fillStyle = '#34d399'; ctx.beginPath(); ctx.arc(spiritWolf.x, spiritWolf.y, 22, 0, Math.PI * 2); ctx.fill(); }
+          } else { ctx.fillStyle = '#34d399'; ctx.beginPath(); ctx.arc(spiritWolf.x, spiritWolf.y, 28, 0, Math.PI * 2); ctx.fill(); }
           if (spiritWolf.life <= 0) spiritWolf = null;
         }
 
@@ -1528,7 +1603,10 @@
             ctx.translate(elephantStampede.x, elephantStampede.y);
             if (elephantStampede.dir < 0) ctx.scale(-1, 1);
             if (warElephantImg && warElephantImg._ready) {
-              const ew = 138, eh = 96;
+              const ew = 148, eh = 104;
+              ctx.globalAlpha = 0.35;
+              ctx.drawImage(warElephantImg, -ew * 0.5 - 48, -eh + 6, ew * 0.9, eh * 0.9);
+              ctx.globalAlpha = 1;
               ctx.shadowColor = '#fde047';
               ctx.shadowBlur = 16;
               ctx.drawImage(warElephantImg, -ew * 0.5, -eh, ew, eh);
@@ -1546,7 +1624,7 @@
         const ang = Math.atan2(pr.vy || 0, pr.vx || 1);
         ctx.save(); ctx.translate(pr.x, pr.y); ctx.rotate(ang);
         if (pr.kind === 'fire_arrow') {
-          ctx.strokeStyle = '#fde047'; ctx.lineWidth = 3;
+          ctx.strokeStyle = pr.color || '#fde047'; ctx.lineWidth = 3;
           ctx.beginPath(); ctx.moveTo(-18, 0); ctx.lineTo(14, 0); ctx.stroke();
           ctx.fillStyle = '#f97316';
           ctx.beginPath(); ctx.moveTo(18, 0); ctx.lineTo(8, -6); ctx.lineTo(10, 0); ctx.lineTo(8, 6); ctx.closePath(); ctx.fill();
@@ -1618,6 +1696,18 @@
         const h = HEROES[heroIndex], b = getActiveBoss();
         particles.forEach(p => { p.y += p.speed * rawDt; if (p.y > height) p.y = -12; });
 
+        if (wakanFlood) {
+          wakanFlood.timer = Math.max(0, wakanFlood.timer - rawDt);
+          const p = 1 - (wakanFlood.timer / wakanFlood.maxTimer);
+          const targetLevel = p < 0.2 ? (p / 0.2) : (p > 0.78 ? Math.max(0, (1 - p) / 0.22) : 1);
+          wakanFlood.level += (targetLevel - wakanFlood.level) * Math.min(1, rawDt * 10);
+          floodBubbles.forEach(bub => {
+            bub.y -= bub.speed * rawDt;
+            if (bub.y < 0.08) bub.y = 0.96;
+          });
+          if (wakanFlood.timer <= 0 && wakanFlood.level < 0.03) wakanFlood = null;
+        }
+
         if (mode === 'crash' && crashShip) {
           crashShip.x += crashShip.vx * dt; crashShip.y += crashShip.vy * dt;
           if (crashShip.y >= groundY) { crashShip = null; mode = 'arrival'; }
@@ -1638,6 +1728,7 @@
               spawnExplosion(width * 0.5, groundY - 56, 2.2, '#fde047');
               addComicPop(width * 0.5, groundY - 118, 'CLASH!', '#fde047');
               banner.textContent = 'SOLAR LION VS VOID LION — MID-ARENA FIGHT!';
+              playLionRoar();
               playHeavyImpact(92);
             }
 
@@ -1655,6 +1746,7 @@
 
             if (clash.lionTimer <= 0) {
               clash.phase = 'beam_tug';
+              playBeamClash();
               banner.textContent = 'BEAM LOCKED — MASH PUSH! / TRINITY!';
             }
           } else {
@@ -1664,6 +1756,7 @@
               const won = clash.progress >= 0.5;
               clash = null;
               mode = 'fight';
+              playClashWinner(won);
               if (won) {
                 beamTimer = 0.9;
                 flash = 0.6;
@@ -1728,6 +1821,30 @@
             stormTideRing.life -= dt;
             stormTideRing.r += 340 * dt;
             if (stormTideRing.life <= 0) stormTideRing = null;
+          }
+          if (wakanFinisher) {
+            wakanFinisher.timer -= dt;
+            const elapsed = 1.85 - wakanFinisher.timer;
+            if (elapsed < 0.55) {
+              wakanFinisher.phase = 'net';
+              boss.vx = 0;
+            } else if (elapsed < 1.25) {
+              wakanFinisher.phase = 'bind';
+              boss.vx = 0;
+            } else {
+              wakanFinisher.phase = 'shark';
+              wakanFinisher.x += wakanFinisher.dir * 720 * dt;
+              if (!wakanFinisher.hit && Math.abs(wakanFinisher.x - boss.x) < 64) {
+                wakanFinisher.hit = true;
+                boss.vx = wakanFinisher.dir * 420;
+                hitstop = 0.04;
+                shake = Math.max(shake, 12);
+                spawnExplosion(boss.x, groundY - 40, 1.6, '#22d3ee');
+                applyBossHit(48, true, 'SHARK BITE ');
+                playHeavyImpact(88);
+              }
+            }
+            if (wakanFinisher.timer <= 0) wakanFinisher = null;
           }
           if (bossLavaWave) {
             bossLavaWave.x += bossLavaWave.vx * dt; bossLavaWave.timer -= dt;
@@ -1886,14 +2003,86 @@
 
         hammerVolley.forEach(hv => {
           ctx.save(); ctx.translate(hv.x, hv.y); ctx.rotate(hv.rot);
-          ctx.fillStyle = '#fde047'; ctx.fillRect(-14, -7, 28, 14);
-          ctx.fillStyle = '#94a3b8'; ctx.fillRect(-3, 7, 6, 16);
+          if (kofiHammerImg && kofiHammerImg._ready) {
+            ctx.drawImage(kofiHammerImg, -26, -22, 52, 44);
+          } else {
+            ctx.fillStyle = '#fde047'; ctx.fillRect(-14, -7, 28, 14);
+            ctx.fillStyle = '#94a3b8'; ctx.fillRect(-3, 7, 6, 16);
+          }
           ctx.restore();
         });
 
         if (stormTideRing) {
           ctx.save(); ctx.strokeStyle = '#22d3ee'; ctx.lineWidth = 5;
           ctx.beginPath(); ctx.arc(stormTideRing.x, stormTideRing.y, stormTideRing.r, 0, Math.PI * 2); ctx.stroke();
+          ctx.restore();
+        }
+
+        if (wakanFlood && wakanFlood.level > 0.01) {
+          const topY = groundY - (groundY * 0.78) * wakanFlood.level;
+          ctx.save();
+          const grad = ctx.createLinearGradient(0, topY, 0, height);
+          grad.addColorStop(0, 'rgba(34, 211, 238, 0.42)');
+          grad.addColorStop(0.55, 'rgba(8, 145, 178, 0.56)');
+          grad.addColorStop(1, 'rgba(4, 24, 48, 0.76)');
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, topY, width, height - topY);
+
+          ctx.fillStyle = 'rgba(165, 243, 252, 0.55)';
+          floodBubbles.forEach(bub => {
+            const by = topY + (height - topY) * bub.y;
+            ctx.beginPath();
+            ctx.arc(bub.x * width, by, bub.r, 0, Math.PI * 2);
+            ctx.fill();
+          });
+
+          ctx.strokeStyle = 'rgba(165, 243, 252, 0.85)';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          for (let x = 0; x <= width; x += 24) {
+            const wy = topY + Math.sin(x * 0.03 + performance.now() * 0.008) * 6;
+            if (x === 0) ctx.moveTo(x, wy); else ctx.lineTo(x, wy);
+          }
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        if (wakanFinisher) {
+          ctx.save();
+          if (wakanFinisher.phase === 'net' || wakanFinisher.phase === 'bind') {
+            ctx.strokeStyle = '#67e8f9'; ctx.lineWidth = 3;
+            ctx.strokeRect(boss.x - 42, boss.y - 84, 84, 78);
+            for (let g = -30; g <= 30; g += 20) {
+              ctx.beginPath(); ctx.moveTo(boss.x + g, boss.y - 84); ctx.lineTo(boss.x + g, boss.y - 6); ctx.stroke();
+              ctx.beginPath(); ctx.moveTo(boss.x - 42, boss.y - 45 + g * 0.5); ctx.lineTo(boss.x + 42, boss.y - 45 + g * 0.5); ctx.stroke();
+            }
+          }
+          if (wakanFinisher.phase === 'bind' || wakanFinisher.phase === 'shark') {
+            if (wakanOctopusImg && wakanOctopusImg._ready) {
+              ctx.globalAlpha = 0.92;
+              ctx.drawImage(wakanOctopusImg, boss.x - 62, boss.y - 98, 124, 96);
+              ctx.globalAlpha = 1;
+            } else {
+              ctx.strokeStyle = '#0891b2'; ctx.lineWidth = 7; ctx.lineCap = 'round';
+              for (let t = -1; t <= 1; t++) {
+                ctx.beginPath();
+                ctx.moveTo(boss.x + t * 28, groundY);
+                ctx.quadraticCurveTo(boss.x + t * 52, boss.y - 48, boss.x, boss.y - 34 + t * 14);
+                ctx.stroke();
+              }
+            }
+          }
+          if (wakanFinisher.phase === 'shark') {
+            ctx.translate(wakanFinisher.x, groundY - 34);
+            if (wakanFinisher.dir < 0) ctx.scale(-1, 1);
+            if (wakanSharkImg && wakanSharkImg._ready) {
+              ctx.drawImage(wakanSharkImg, -68, -32, 136, 64);
+            } else {
+              ctx.fillStyle = '#0284c7';
+              ctx.beginPath(); ctx.ellipse(0, 0, 48, 18, 0, 0, Math.PI * 2); ctx.fill();
+              ctx.beginPath(); ctx.moveTo(-8, -14); ctx.lineTo(6, -34); ctx.lineTo(18, -12); ctx.closePath(); ctx.fill();
+            }
+          }
           ctx.restore();
         }
 
@@ -2008,8 +2197,12 @@
           const ang = performance.now() * 0.012;
           const hx = hero.x + Math.cos(ang) * 54, hy = hero.y - 40 + Math.sin(ang) * 28;
           ctx.save(); ctx.translate(hx, hy); ctx.rotate(ang * 2);
-          ctx.fillStyle = '#fde047'; ctx.fillRect(-12, -6, 24, 12);
-          ctx.fillStyle = '#94a3b8'; ctx.fillRect(-3, 6, 6, 12);
+          if (kofiHammerImg && kofiHammerImg._ready) {
+            ctx.drawImage(kofiHammerImg, -22, -18, 44, 36);
+          } else {
+            ctx.fillStyle = '#fde047'; ctx.fillRect(-12, -6, 24, 12);
+            ctx.fillStyle = '#94a3b8'; ctx.fillRect(-3, 6, 6, 12);
+          }
           ctx.restore();
         }
         shards.forEach(s => {
