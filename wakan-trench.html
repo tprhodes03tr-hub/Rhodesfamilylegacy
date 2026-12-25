@@ -247,8 +247,8 @@
   <div id="hud-top">
     <div class="hud-pill">CH.<span id="hud-chapter">1/4</span> • <span id="hud-zone" class="cyan">RIG ASSAULT (200m)</span></div>
     <div class="hud-pill">HULL: <span id="hud-hp">100%</span> | SUB: <span id="hud-tier" class="cyan">MK-1</span> | CITIES: <span id="hud-cities">1/1</span></div>
-    <div class="hud-pill">RIGS: <span id="hud-rigs">0/2</span> | NANO: <span id="hud-nano" class="nano">2</span> | METAL: <span id="hud-metal">0</span></div>
-    <div class="hud-pill">SCORE: <span id="hud-score">0</span> | SIG: <span id="hud-sig" class="stealth">100%</span> | PATH: <span id="hud-path" class="cyan">BALANCED</span></div>
+    <div class="hud-pill">RIGS: <span id="hud-rigs">0/5</span> | NANO: <span id="hud-nano" class="nano">2</span> | METAL: <span id="hud-metal">0</span></div>
+    <div class="hud-pill">SCORE: <span id="hud-score">0</span> | SIG: <span id="hud-sig" class="stealth">100%</span> | <span id="hud-sector" class="cyan">SEC 1/3</span></div>
   </div>
 
   <div id="challenge-strip">
@@ -264,7 +264,7 @@
     <div id="boss-bar-bg"><div id="boss-bar-fill"></div></div>
   </div>
 
-  <div id="stage-banner">CHAPTER 1: 2 DRILL RIGS → 1 CITY DOME</div>
+  <div id="stage-banner">CHAPTER 1: RIG BREACH → CITY DEFENSE</div>
 
   <div id="radio-banner">
     <div id="radio-speaker">MOTHER LUETTA</div>
@@ -330,7 +330,7 @@
   <div id="overlay">
     <div class="brief-card">
       <h1 id="ov-title">Wakan Trench Chapters</h1>
-      <p id="ov-desc">Each chapter escalates the <strong>Drill Rigs</strong> and <strong>City Domes</strong> you must shut down and protect.</p>
+      <p id="ov-desc">Full multi-sector chapters: <strong>Drill Rigs</strong>, <strong>Trench Patrol</strong>, <strong>City Domes</strong>, and <strong>Sub Bosses</strong>.</p>
       <div id="chapter-grid" class="chapter-grid"></div>
       <div class="ov-actions">
         <button id="ov-btn" class="start-btn" type="button">DIVE CHAPTER 1</button>
@@ -350,11 +350,12 @@
   const params = new URLSearchParams(window.location.search);
   const isCampaignMode = params.get('mode') === 'campaign';
 
+  // Paced multi-sector chapters: real rig/wave counts, patrol hold, and boss escalation
   const WAKAN_CHAPTERS = [
-    { id: 1, title: 'Outpost Breach', rigs: 2, cities: 1, cityWaves: 2, depthM: 200, bossAtEnd: false, rewardPts: 450, rewardMetal: 30 },
-    { id: 2, title: 'Twin Relay Grid', rigs: 3, cities: 2, cityWaves: 3, depthM: 420, bossAtEnd: false, rewardPts: 750, rewardMetal: 50 },
-    { id: 3, title: 'Abyssal Siege', rigs: 5, cities: 3, cityWaves: 4, depthM: 680, bossAtEnd: false, rewardPts: 1150, rewardMetal: 80 },
-    { id: 4, title: 'Syndicate Core', rigs: 6, cities: 3, cityWaves: 4, depthM: 950, bossAtEnd: true, rewardPts: 1700, rewardMetal: 120 }
+    { id: 1, title: 'Outpost Breach', rigs: 5, cities: 1, cityWaves: 4, patrolSec: 22, depthM: 200, bossType: null, rewardPts: 450, rewardMetal: 30 },
+    { id: 2, title: 'Twin Relay Grid', rigs: 7, cities: 2, cityWaves: 5, patrolSec: 26, depthM: 420, bossType: 'MINI', rewardPts: 750, rewardMetal: 50 },
+    { id: 3, title: 'Abyssal Siege', rigs: 9, cities: 3, cityWaves: 6, patrolSec: 30, depthM: 680, bossType: 'MINI', rewardPts: 1150, rewardMetal: 80 },
+    { id: 4, title: 'Syndicate Core', rigs: 11, cities: 3, cityWaves: 7, patrolSec: 34, depthM: 950, bossType: 'APEX', rewardPts: 1700, rewardMetal: 120 }
   ];
 
   const wrap = document.getElementById('game-wrap');
@@ -371,7 +372,7 @@
   const hudMetal = document.getElementById('hud-metal');
   const hudScore = document.getElementById('hud-score');
   const hudSig = document.getElementById('hud-sig');
-  const hudPath = document.getElementById('hud-path');
+  const hudSector = document.getElementById('hud-sector');
   const stripDaily = document.getElementById('strip-daily');
   const stripWeekly = document.getElementById('strip-weekly');
   const stripWeekend = document.getElementById('strip-weekend');
@@ -407,9 +408,9 @@
   const ovDeeperBtn = document.getElementById('ov-deeper-btn');
 
   const HULL_PROFILES = [
-    { tier: 1, name: 'MK-1 BATHYSPHERE', w: 88, h: 44, spd: 260, beamMult: 1.0, snareDur: 2.2 },
-    { tier: 2, name: 'MK-2 HYDRO-CRUISER', w: 100, h: 48, spd: 245, beamMult: 1.25, snareDur: 3.2 },
-    { tier: 3, name: 'MK-3 TRENCH LEVIATHAN', w: 112, h: 52, spd: 230, beamMult: 1.5, snareDur: 4.4 }
+    { tier: 1, name: 'MK-1 BATHYSPHERE', w: 88, h: 44, spd: 260, beamMult: 0.72, snareDur: 2.2 },
+    { tier: 2, name: 'MK-2 HYDRO-CRUISER', w: 100, h: 48, spd: 245, beamMult: 0.92, snareDur: 3.2 },
+    { tier: 3, name: 'MK-3 TRENCH LEVIATHAN', w: 112, h: 52, spd: 230, beamMult: 1.15, snareDur: 4.4 }
   ];
 
   function loadChapterSave() {
@@ -442,7 +443,7 @@
       card.innerHTML =
         `<div class="ch-top"><span class="ch-num">CH.${spec.id}</span><span class="ch-badge ${badgeClass}">${badgeText}</span></div>` +
         `<div class="ch-title">${spec.title}</div>` +
-        `<div class="ch-meta">${spec.rigs} Rigs → ${spec.cities} ${spec.cities === 1 ? 'City' : 'Cities'}</div>`;
+        `<div class="ch-meta">${spec.rigs} Rigs • ${spec.cityWaves} Waves • ${spec.cities} ${spec.cities === 1 ? 'City' : 'Cities'}</div>`;
       if (!isLocked) {
         card.addEventListener('click', () => {
           selectedChapter = spec.id;
@@ -505,11 +506,11 @@
 
   const state = {
     running: false, countingDown: false, countdownVal: 3, countdownAcc: 0,
-    chapterCompletedGuard: false, cityWavesRemaining: 2,
+    chapterCompletedGuard: false, cityWavesRemaining: 4, patrolRemainingSec: 22,
     chapter: 1, bridgeView: false, silentRunning: false, signature: 100, stealthScore: 0, aggressiveScore: 0,
     waterNetTimer: 0, sharkStrikeTimer: 0, sharkX: -80, sharkY: 220,
-    bearingDeg: 90, phase: 'RIGS', worldPanX: 0, maxWorldPanX: 540,
-    score: 0, marrowBalls: 0, metalPoints: 0, rigsShutDown: 0, rigsTarget: 2,
+    bearingDeg: 90, phase: 'RIGS', lastBannerText: '', worldPanX: 0, maxWorldPanX: 900,
+    score: 0, marrowBalls: 0, metalPoints: 0, rigsShutDown: 0, rigsTarget: 5,
     depthM: 200, maxReachedDepthM: 200, nanobotCharges: 2, flares: 3, sonarEnergy: 100, sonarBeamTimer: 0,
     trinityUnifiedActive: false, barrageCooldown: 0, autoFire: true, assistActive: false, assistTimer: 0,
     rescueCooldown: 0, extraction: null, lockedTarget: null, lockAlertCd: 0, hasIncomingLock: false,
@@ -529,16 +530,27 @@
 
   function layoutMountainShelf() {
     const baseY = getShelfBaseY();
-    state.maxWorldPanX = Math.max(520, W * 1.35);
+    const spec = getChapterSpec(state.chapter);
+    const sectorSpacing = Math.max(520, W * 1.35);
+    const firstCityX = Math.max(680, W * 1.65);
+
+    // Wide trench map so each city sits in its own stretch of ocean
+    state.maxWorldPanX = Math.max(
+      900,
+      firstCityX + sectorSpacing * Math.max(0, spec.cities - 1) - W * 0.45
+    );
+
     state.mountainShelf = [];
-    for (let i = 0; i <= 11; i++) {
-      const x = (i / 11) * (W + state.maxWorldPanX + 180);
-      const ridgeHeight = i % 2 === 0 ? 30 + (i % 3) * 9 : 13 + (i % 2) * 7;
+    for (let i = 0; i <= 18; i++) {
+      const x = (i / 18) * (W + state.maxWorldPanX + 260);
+      const ridgeHeight = i % 2 === 0 ? 34 + (i % 3) * 10 : 14 + (i % 2) * 8;
       state.mountainShelf.push({ x, y: baseY - ridgeHeight });
     }
+
     state.thermalVents = [
-      { worldX: W * 0.34, x: W * 0.34, y: baseY - 12, plumeTimer: 1.4, activePlume: 0, counted: false },
-      { worldX: W * 0.96, x: W * 0.96, y: baseY - 14, plumeTimer: 2.3, activePlume: 0, counted: false }
+      { worldX: W * 0.42, x: W * 0.42, y: baseY - 12, plumeTimer: 1.4, activePlume: 0, counted: false },
+      { worldX: firstCityX - sectorSpacing * 0.45, x: 0, y: baseY - 14, plumeTimer: 2.3, activePlume: 0, counted: false },
+      { worldX: firstCityX + sectorSpacing * 0.5, x: 0, y: baseY - 14, plumeTimer: 3.1, activePlume: 0, counted: false }
     ];
   }
 
@@ -546,32 +558,37 @@
     const spec = getChapterSpec(state.chapter);
     const shelfY = getShelfBaseY();
     layoutMountainShelf();
-    const loopMult = 1 + (state.chapter - 1) * 0.25;
+    const loopMult = 1 + (state.chapter - 1) * 0.32;
     const rigCount = spec.rigs;
-    const rStart = W * 0.08, rSpan = Math.max(160, W * 0.56);
+    const rStart = W * 0.12, rSpan = Math.max(240, W * 0.85);
+
     state.rigs = [];
     for (let i = 0; i < rigCount; i++) {
       const wx = rigCount === 1 ? rStart : rStart + (rSpan / (rigCount - 1)) * i;
       state.rigs.push({
         id: i + 1, worldX: wx, x: wx, y: shelfY - (i % 2 === 0 ? 48 : 86),
-        w: 48, h: 40, domeHp: Math.round(125 * loopMult), maxDomeHp: Math.round(125 * loopMult),
-        hp: Math.round(82 * loopMult), maxHp: Math.round(82 * loopMult), destroyed: false
+        w: 52, h: 44, domeHp: Math.round(210 * loopMult), maxDomeHp: Math.round(210 * loopMult),
+        hp: Math.round(145 * loopMult), maxHp: Math.round(145 * loopMult), destroyed: false
       });
     }
+
     const cityDefs = [
       { name: 'NEXUS DOME', cellCol: 0, cellRow: 0 },
       { name: 'HELIX SPIRE', cellCol: 1, cellRow: 0 },
       { name: 'ALPHA GRID', cellCol: 0, cellRow: 1 }
     ].slice(0, spec.cities);
-    const spacing = Math.max(165, W * 0.44);
-    const citySpanStart = W * 0.58;
-    state.maxWorldPanX = Math.max(state.maxWorldPanX, citySpanStart + spacing * Math.max(1, cityDefs.length) - W * 0.35);
+
+    // Full-screen-distance spacing so you travel sector to sector
+    const sectorSpacing = Math.max(520, W * 1.35);
+    const firstCityX = Math.max(680, W * 1.65);
+
     state.cities = cityDefs.map((def, idx) => {
-      const wx = citySpanStart + spacing * idx;
+      const wx = firstCityX + sectorSpacing * idx;
       return {
         id: idx + 1, name: def.name, cellCol: def.cellCol, cellRow: def.cellRow,
-        worldX: wx, x: wx, y: shelfY - 46 - (idx % 2) * 14,
-        w: 118, h: 78, hp: 100, maxHp: 100, intact: true, resupplyCd: 0
+        worldX: wx, x: wx, y: shelfY - 92,
+        w: 228, h: 152,
+        hp: 100, maxHp: 100, intact: true, resupplyCd: 0
       };
     });
     syncWorldPositions();
@@ -642,7 +659,14 @@
     octopus: loadSprite('1798168064323.png')
   };
 
-  function showBanner(text) { stageBanner.textContent = text; stageBanner.style.opacity = '1'; clearTimeout(showBanner._t); showBanner._t = setTimeout(() => { stageBanner.style.opacity = '0'; }, 2400); }
+  function showBanner(text) {
+    if (text === state.lastBannerText && stageBanner.style.opacity === '1') return;
+    state.lastBannerText = text;
+    stageBanner.textContent = text;
+    stageBanner.style.opacity = '1';
+    clearTimeout(showBanner._t);
+    showBanner._t = setTimeout(() => { stageBanner.style.opacity = '0'; state.lastBannerText = ''; }, 2400);
+  }
   function addPopup(x, y, text, color = '#fde047') { if (state.popups.length > 18) state.popups.shift(); state.popups.push({ x, y, text, color, life: 1.0, maxLife: 1.0 }); }
   function spawnParticles(x, y, color, count = 10) { for (let i = 0; i < Math.min(count, Math.max(0, 80 - state.particles.length)); i++) { const a = Math.random() * Math.PI * 2, spd = 35 + Math.random() * 135; state.particles.push({ x, y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, life: 0.38 + Math.random() * 0.28, maxLife: 0.66, color, r: 2.2 + Math.random() * 2.6 }); } }
 
@@ -667,8 +691,8 @@
 
   function spawnDefenderDroid(anchorX, anchorY, rigId, isCitySwarm = false) {
     if (state.enemies.length >= 7) return;
-    const loopMult = 1 + (state.chapter - 1) * 0.24;
-    state.enemies.push({ id: Date.now() + Math.random(), guardRigId: rigId || null, isCitySwarm, x: isCitySwarm ? (W - 24 - Math.random() * 75) : Math.max(44, Math.min(W - 44, (anchorX || W * 0.55) + (Math.random() - 0.5) * 90)), y: isCitySwarm ? (108 + Math.random() * (H * 0.34)) : Math.max(96, (anchorY || H * 0.35) - 52 - Math.random() * 60), orbitCenterX: anchorX || W * 0.62, orbitCenterY: anchorY || H * 0.34, orbitPhase: Math.random() * Math.PI * 2, w: 68, h: 46, hp: Math.round(54 * loopMult), pts: 85, snareTimer: 0 });
+    const loopMult = 1 + (state.chapter - 1) * 0.28;
+    state.enemies.push({ id: Date.now() + Math.random(), guardRigId: rigId || null, isCitySwarm, x: isCitySwarm ? (W - 24 - Math.random() * 75) : Math.max(44, Math.min(W - 44, (anchorX || W * 0.55) + (Math.random() - 0.5) * 90)), y: isCitySwarm ? (108 + Math.random() * (H * 0.34)) : Math.max(96, (anchorY || H * 0.35) - 52 - Math.random() * 60), orbitCenterX: anchorX || W * 0.62, orbitCenterY: anchorY || H * 0.34, orbitPhase: Math.random() * Math.PI * 2, w: 68, h: 46, hp: Math.round(92 * loopMult), pts: 85, snareTimer: 0, fireCd: 1.4 + Math.random() * 1.4 });
   }
 
   function prepareMissionState(targetChapter) {
@@ -676,8 +700,8 @@
     const ch = Math.max(1, Math.min(4, targetChapter || selectedChapter || 1));
     const spec = getChapterSpec(ch);
     Object.assign(state, {
-      chapter: ch, chapterCompletedGuard: false, cityWavesRemaining: spec.cityWaves,
-      phase: 'RIGS', worldPanX: 0, score: 0, marrowBalls: 0, metalPoints: 0,
+      chapter: ch, chapterCompletedGuard: false, cityWavesRemaining: spec.cityWaves, patrolRemainingSec: spec.patrolSec,
+      phase: 'RIGS', lastBannerText: '', worldPanX: 0, score: 0, marrowBalls: 0, metalPoints: 0,
       rigsShutDown: 0, rigsTarget: spec.rigs, depthM: spec.depthM, maxReachedDepthM: spec.depthM,
       nanobotCharges: 2, flares: 3, sonarEnergy: 100, sonarBeamTimer: 0, trinityUnifiedActive: false,
       barrageCooldown: 0, autoFire: true, assistActive: false, assistTimer: 0, rescueCooldown: 0,
@@ -693,7 +717,7 @@
     hudChapter.textContent = `${ch}/4`; initEcosystem(); layoutCitiesAndRigs(); updateChallengeStrip();
     state.rigs.slice(0, 3).forEach(r => spawnDefenderDroid(r.x, r.y, r.id, false));
     spawnOceanPickup('marrow', W * 0.45, 98); spawnOceanPickup('metal', W * 0.68, 122);
-    showRadio('MOTHER LUETTA', `Ch.${ch} (${spec.title}): Shut down ${spec.rigs} rigs, defend ${spec.cities} ${spec.cities === 1 ? 'city' : 'cities'}.`, 3.6);
+    showRadio('MOTHER LUETTA', `Ch.${ch} (${spec.title}): Breach ${spec.rigs} rigs, hold trench patrol, then sweep right to defend ${spec.cities} ${spec.cities === 1 ? 'city' : 'cities'}.`, 4.0);
   }
 
   function beginCountdown(targetChapter) {
@@ -711,30 +735,49 @@
     const oldX = sub.x, oldY = sub.y, safeX = oldX < W * 0.5 ? Math.min(W - 88, oldX + 115) : Math.max(88, oldX - 115), safeY = Math.max(98, Math.min(H - 275, oldY - 38));
     state.assistActive = true; state.assistTimer = Math.max(state.assistTimer, 12.0);
     state.sharkStrikeTimer = 2.1; state.sharkX = -95; state.sharkY = Math.max(120, Math.min(H - 275, sub.y));
-    state.rigs.forEach(r => { if (!r.destroyed) r.domeHp = Math.max(0, r.domeHp - 65); });
-    if (state.boss) { state.boss.shieldHp = Math.max(0, state.boss.shieldHp - 95); state.boss.hp -= 120; }
+    state.rigs.forEach(r => { if (!r.destroyed) r.domeHp = Math.max(0, r.domeHp - 42); });
+    if (state.boss) { state.boss.shieldHp = Math.max(0, state.boss.shieldHp - 65); state.boss.hp -= 85; }
     state.extraction = { phase: 'SWARM_AND_PULL', timer: 0.75, decoyX: oldX, decoyY: oldY, safeX, safeY, criticalEmergency: isCriticalEmergency };
     sub.invuln = 2.6; showBanner('SHARK BREACH & ZOKITO SURGE!');
   }
 
-  function advanceToCityDefense() {
+  function advanceToPatrolPhase() {
     if (state.phase !== 'RIGS') return;
+    const spec = getChapterSpec(state.chapter);
+    state.phase = 'PATROL';
+    state.patrolRemainingSec = spec.patrolSec;
+    showBanner(`SECTOR 2: TRENCH PATROL (${spec.patrolSec}s)`);
+    audio.sonarPing(state.depthM);
+    for (let i = 0; i < 4; i++) spawnDefenderDroid(W * (0.35 + i * 0.16), H * 0.32, null, false);
+  }
+
+  function advanceToCityDefense() {
+    if (state.phase !== 'PATROL') return;
     const spec = getChapterSpec(state.chapter);
     state.phase = 'CITIES';
     state.cityWavesRemaining = spec.cityWaves;
-    showBanner(`RIGS DOWN — DEFEND ${spec.cities} ${spec.cities === 1 ? 'CITY' : 'CITIES'}!`);
+    showBanner(`SECTOR 3: DEFEND ${spec.cities} ${spec.cities === 1 ? 'CITY' : 'CITIES'}`);
     audio.sonarPing(state.depthM);
     for (let i = 0; i < Math.min(6, spec.cities * 2); i++) spawnDefenderDroid(W * (0.42 + (i % 4) * 0.14), H * 0.34, null, true);
   }
 
-  function spawnBigSubmarineBoss() {
+  function spawnBoss(kind) {
     if (state.bossSpawned) return;
     state.phase = 'BOSS'; state.bossSpawned = true; state.enemies = [];
     const loopMult = 1 + (state.chapter - 1) * 0.35;
-    bossHud.style.display = 'flex'; bossTitle.textContent = `CH.${state.chapter} • SYNDICATE APEX SUB`;
+    const isApex = kind === 'APEX';
+    bossHud.style.display = 'flex';
+    bossTitle.textContent = isApex ? `CH.${state.chapter} • SYNDICATE APEX SUB` : `CH.${state.chapter} • DREAD ESCORT SUB`;
     audio.sonarPing(state.depthM); triggerShake(6.5, 0.42);
-    state.boss = { sprite: sprites.dreadSub, x: W + 120, targetX: W - Math.min(115, W * 0.24), y: H * 0.34, vy: 86, w: 158, h: 86, hp: Math.round(1850 * loopMult), maxHp: Math.round(1850 * loopMult), shieldHp: Math.round(420 * loopMult), fireCd: 0.85 };
-    showBanner('SYNDICATE APEX SUBMARINE INBOUND!');
+    state.boss = {
+      kind, sprite: sprites.dreadSub, x: W + 120, targetX: W - Math.min(115, W * 0.24),
+      y: H * 0.34, vy: isApex ? 96 : 74, w: isApex ? 158 : 132, h: isApex ? 86 : 70,
+      hp: Math.round((isApex ? 2600 : 1250) * loopMult),
+      maxHp: Math.round((isApex ? 2600 : 1250) * loopMult),
+      shieldHp: Math.round((isApex ? 580 : 280) * loopMult),
+      fireCd: 0.95
+    };
+    showBanner(isApex ? 'SYNDICATE APEX SUBMARINE INBOUND!' : 'SYNDICATE ESCORT SUB INBOUND!');
   }
 
   const keys = {}, dpadState = { left: false, right: false, up: false, down: false };
@@ -777,15 +820,15 @@
     audio.torpedo(false); state.signature = Math.min(100, state.signature + 6);
     const target = state.boss || state.rigs.find(r => !r.destroyed) || state.enemies[0] || null;
     const baseAng = target ? Math.atan2(target.y - sub.y, target.x - sub.x) : 0;
-    const dmg = 30 + (sub.tier - 1) * 10;
-    (sub.tier === 1 ? [0] : (sub.tier === 2 ? [-0.09, 0.09] : [-0.14, 0, 0.14])).forEach(off => state.torpedoes.push({ x: sub.x + 40, y: sub.y + off * 36, vx: Math.cos(baseAng + off) * 560, vy: Math.sin(baseAng + off) * 560, dmg, domeMult: 1.75, color: sub.tier >= 3 ? '#38bdf8' : '#fde047', trail: [] }));
+    const dmg = 20 + (sub.tier - 1) * 7;
+    (sub.tier === 1 ? [0] : (sub.tier === 2 ? [-0.09, 0.09] : [-0.14, 0, 0.14])).forEach(off => state.torpedoes.push({ x: sub.x + 40, y: sub.y + off * 36, vx: Math.cos(baseAng + off) * 560, vy: Math.sin(baseAng + off) * 560, dmg, domeMult: 1.25, color: sub.tier >= 3 ? '#38bdf8' : '#fde047', trail: [] }));
   }
   function fireBarrageSalvo() {
     if (!state.running || state.extraction || state.barrageCooldown > 0) return;
-    state.barrageCooldown = 2.6; state.waterNetTimer = 4.5; state.signature = Math.min(100, state.signature + 12);
+    state.barrageCooldown = 3.2; state.waterNetTimer = 4.5; state.signature = Math.min(100, state.signature + 12);
     state.enemies.forEach(en => { en.snareTimer = 4.5; }); audio.torpedo(true);
     addPopup(sub.x + 40, sub.y - 24, 'OCTOPUS SNARE!', '#22d3ee');
-    [-0.22, -0.11, 0, 0.11, 0.22].forEach(off => state.torpedoes.push({ x: sub.x + 42, y: sub.y + 2, vx: Math.cos(off) * 530, vy: Math.sin(off) * 530, dmg: 30, domeMult: 2.65, color: '#22d3ee', trail: [] }));
+    [-0.22, -0.11, 0, 0.11, 0.22].forEach(off => state.torpedoes.push({ x: sub.x + 42, y: sub.y + 2, vx: Math.cos(off) * 530, vy: Math.sin(off) * 530, dmg: 20, domeMult: 1.85, color: '#22d3ee', trail: [] }));
   }
   function fireLaserPulse() {
     if (!state.running || state.sonarEnergy < 35 || state.sonarBeamTimer > 0) return;
@@ -803,7 +846,7 @@
   function completeChapter() {
     if (state.chapterCompletedGuard) return;
     state.chapterCompletedGuard = true;
-    state.running = false; lockWarning.style.display = 'none';
+    state.running = false; lockWarning.style.display = 'none'; bossHud.style.display = 'none';
     const spec = getChapterSpec(state.chapter);
     if (!chapterSave.completed.includes(state.chapter)) chapterSave.completed.push(state.chapter);
     if (state.chapter < 4 && chapterSave.unlocked < state.chapter + 1) chapterSave.unlocked = state.chapter + 1;
@@ -834,9 +877,9 @@
 
   function update(dt) {
     if (radioTimer > 0) { radioTimer -= dt; if (radioTimer <= 0) radioBanner.style.display = 'none'; }
-    if (state.countingDown) { state.countdownAcc += dt; if (state.countdownAcc >= 0.85) { state.countdownAcc = 0; state.countdownVal -= 1; if (state.countdownVal > 0) countdownNum.textContent = String(state.countdownVal); else { countdownLayer.style.display = 'none'; state.countingDown = false; state.running = true; showBanner(`CH.${state.chapter}: ${state.rigsTarget} RIGS → ${state.cities.length} CITIES`); } } return; }
+    if (state.countingDown) { state.countdownAcc += dt; if (state.countdownAcc >= 0.85) { state.countdownAcc = 0; state.countdownVal -= 1; if (state.countdownVal > 0) countdownNum.textContent = String(state.countdownVal); else { countdownLayer.style.display = 'none'; state.countingDown = false; state.running = true; showBanner(`CH.${state.chapter}: SEC 1 RIG BREACH (${state.rigsTarget} RIGS)`); } } return; }
     if (!state.running) return;
-    spawnAcc += dt; state.sonarPingTimer += dt; state.sonarEnergy = Math.min(100, state.sonarEnergy + 14 * dt);
+    spawnAcc += dt; state.sonarPingTimer += dt; state.sonarEnergy = Math.min(100, state.sonarEnergy + 12 * dt);
     if (state.waterNetTimer > 0) state.waterNetTimer = Math.max(0, state.waterNetTimer - dt);
     if (state.sharkStrikeTimer > 0) { state.sharkStrikeTimer = Math.max(0, state.sharkStrikeTimer - dt); state.sharkX += 340 * dt; }
     if (state.empTimer > 0) state.empTimer = Math.max(0, state.empTimer - dt);
@@ -846,14 +889,12 @@
     if (state.shakeTimer > 0) state.shakeTimer = Math.max(0, state.shakeTimer - dt);
     if (sub.invuln > 0) sub.invuln -= dt;
 
-    // Prune expired decoy flares
     for (let i = state.decoys.length - 1; i >= 0; i--) {
       const dec = state.decoys[i];
       dec.x += dec.vx * dt; dec.y += dec.vy * dt; dec.life -= dt;
       if (dec.life <= 0) state.decoys.splice(i, 1);
     }
 
-    // Signature drain/recovery
     if (state.silentRunning) state.signature = Math.max(12, state.signature - dt * 16);
     else state.signature = Math.min(100, state.signature + dt * 5);
 
@@ -861,8 +902,8 @@
     state.bearingDeg = (state.bearingDeg + dt * 18) % 360;
     if (state.extraction) updateExtractionSequence(dt);
     else {
-      if (keys['arrowright'] || keys['d'] || dpadState.right) { if (sub.targetX < W * 0.56) sub.targetX += prof.spd * dt; else state.worldPanX = Math.min(state.maxWorldPanX, state.worldPanX + 165 * dt); }
-      if (keys['arrowleft'] || keys['a'] || dpadState.left) { if (state.worldPanX > 4) state.worldPanX = Math.max(0, state.worldPanX - 165 * dt); else sub.targetX -= prof.spd * dt; }
+      if (keys['arrowright'] || keys['d'] || dpadState.right) { if (sub.targetX < W * 0.56) sub.targetX += prof.spd * dt; else state.worldPanX = Math.min(state.maxWorldPanX, state.worldPanX + 220 * dt); }
+      if (keys['arrowleft'] || keys['a'] || dpadState.left) { if (state.worldPanX > 4) state.worldPanX = Math.max(0, state.worldPanX - 220 * dt); else sub.targetX -= prof.spd * dt; }
       if (keys['arrowup'] || keys['w'] || dpadState.up) sub.targetY -= prof.spd * dt;
       if (keys['arrowdown'] || keys['s'] || dpadState.down) sub.targetY += prof.spd * dt;
       sub.targetX = Math.max(48, Math.min(W - 48, sub.targetX)); sub.targetY = Math.max(84, Math.min(H - 275, sub.targetY));
@@ -870,24 +911,22 @@
     }
     syncWorldPositions();
 
-    // City-dome resupply & damage
     for (const c of state.cities) {
       if (c.resupplyCd > 0) c.resupplyCd = Math.max(0, c.resupplyCd - dt);
-      if (c.intact && Math.hypot(sub.x - c.x, sub.y - c.y) < 88) {
-        sub.hp = Math.min(sub.maxHp, sub.hp + dt * 18);
-        state.signature = Math.max(15, state.signature - dt * 22);
-        if (c.resupplyCd <= 0) { c.resupplyCd = 8; state.flares = Math.min(5, state.flares + 1); addPopup(c.x, c.y - 34, 'DOME RESUPPLY +FLARE', '#4ade80'); }
+      if (c.intact && Math.hypot(sub.x - c.x, sub.y - c.y) < 130) {
+        sub.hp = Math.min(sub.maxHp, sub.hp + dt * 14);
+        state.signature = Math.max(15, state.signature - dt * 20);
+        if (c.resupplyCd <= 0) { c.resupplyCd = 10; state.flares = Math.min(5, state.flares + 1); addPopup(c.x, c.y - 68, 'DOME RESUPPLY +FLARE', '#4ade80'); }
       }
     }
 
-    // Thermal vent plumes
     for (const v of state.thermalVents) {
       v.plumeTimer -= dt;
       if (v.plumeTimer <= 0) { v.plumeTimer = 4.2; v.activePlume = 1.4; v.counted = false; }
       if (v.activePlume > 0) {
         v.activePlume = Math.max(0, v.activePlume - dt);
         if (Math.abs(sub.x - v.x) < 34 && sub.y > v.y - 120) {
-          if (sub.invuln <= 0) { sub.hp = Math.max(0, sub.hp - 12 * dt); }
+          if (sub.invuln <= 0) sub.hp = Math.max(0, sub.hp - 12 * dt);
         } else if (!v.counted && Math.abs(sub.x - v.x) < 75) {
           v.counted = true; weeklyStats.ventsDodged += 1; saveChallenges();
         }
@@ -896,9 +935,9 @@
 
     if (state.sonarBeamTimer > 0) {
       state.sonarBeamTimer = Math.max(0, state.sonarBeamTimer - dt);
-      const boost = (state.trinityUnifiedActive ? 1.85 : 1.0) * prof.beamMult;
-      for (const rig of state.rigs) { if (!rig.destroyed && rig.x > sub.x && Math.abs(rig.y - sub.y) < 52) { if (rig.domeHp > 0) rig.domeHp = Math.max(0, rig.domeHp - 175 * boost * dt); else { rig.hp -= 145 * boost * dt; if (rig.hp <= 0) { rig.destroyed = true; state.rigsShutDown += 1; state.score += 350; spawnParticles(rig.x, rig.y, '#fde047', 14); evolveSubTier(); } } } }
-      if (state.boss && state.boss.x > sub.x) { if (state.boss.shieldHp > 0) state.boss.shieldHp = Math.max(0, state.boss.shieldHp - 185 * boost * dt); else state.boss.hp -= 130 * boost * dt; }
+      const boost = (state.trinityUnifiedActive ? 1.45 : 1.0) * prof.beamMult;
+      for (const rig of state.rigs) { if (!rig.destroyed && rig.x > sub.x && Math.abs(rig.y - sub.y) < 52) { if (rig.domeHp > 0) rig.domeHp = Math.max(0, rig.domeHp - 110 * boost * dt); else { rig.hp -= 95 * boost * dt; if (rig.hp <= 0) { rig.destroyed = true; state.rigsShutDown += 1; state.score += 350; spawnParticles(rig.x, rig.y, '#fde047', 14); evolveSubTier(); } } } }
+      if (state.boss && state.boss.x > sub.x) { if (state.boss.shieldHp > 0) state.boss.shieldHp = Math.max(0, state.boss.shieldHp - 120 * boost * dt); else state.boss.hp -= 90 * boost * dt; }
     }
     if (state.sonarPingTimer >= 3.6) { state.sonarPingTimer = 0; state.sonarPulseRadius = 14; audio.sonarPing(state.depthM); }
     if (state.sonarPulseRadius > 0) { state.sonarPulseRadius += 180 * dt; if (state.sonarPulseRadius > W * 0.85) state.sonarPulseRadius = 0; }
@@ -908,16 +947,20 @@
 
     const spec = getChapterSpec(state.chapter);
     if (state.phase === 'RIGS') {
-      if (state.rigsShutDown >= state.rigsTarget) advanceToCityDefense();
-      else if (spawnAcc >= 1.45) { spawnAcc = 0; const alive = state.rigs.filter(r => !r.destroyed); if (alive.length > 0 && state.enemies.length < 5) spawnDefenderDroid(alive[0].x, alive[0].y, alive[0].id, false); }
+      if (state.rigsShutDown >= state.rigsTarget) advanceToPatrolPhase();
+      else if (spawnAcc >= 1.85) { spawnAcc = 0; const alive = state.rigs.filter(r => !r.destroyed); if (alive.length > 0 && state.enemies.length < 5) spawnDefenderDroid(alive[0].x, alive[0].y, alive[0].id, false); }
+    } else if (state.phase === 'PATROL') {
+      state.patrolRemainingSec = Math.max(0, state.patrolRemainingSec - dt);
+      if (spawnAcc >= 2.2 && state.enemies.length < 5) { spawnAcc = 0; spawnDefenderDroid(W * (0.3 + Math.random() * 0.55), H * 0.34, null, false); }
+      if (state.patrolRemainingSec <= 0) advanceToCityDefense();
     } else if (state.phase === 'CITIES') {
       if (state.enemies.length === 0) {
         if (state.cityWavesRemaining > 1) {
           state.cityWavesRemaining -= 1;
           for (let i = 0; i < Math.min(5, spec.cities + 1); i++) spawnDefenderDroid(W * (0.42 + (i % 4) * 0.14), H * 0.34, null, true);
-          showBanner(`DEFENSE WAVE ${spec.cityWaves - state.cityWavesRemaining + 1}/${spec.cityWaves}`);
-        } else if (spec.bossAtEnd) {
-          spawnBigSubmarineBoss();
+          showBanner(`DOME WAVE ${spec.cityWaves - state.cityWavesRemaining + 1}/${spec.cityWaves}`);
+        } else if (spec.bossType) {
+          spawnBoss(spec.bossType);
         } else {
           completeChapter(); return;
         }
@@ -925,12 +968,12 @@
     }
 
     sub.fireCd -= dt;
-    if (state.autoFire && sub.fireCd <= 0 && !state.extraction && !state.silentRunning) { sub.fireCd = 0.27; fireTorpedoSalvo(); }
+    if (state.autoFire && sub.fireCd <= 0 && !state.extraction && !state.silentRunning) { sub.fireCd = 0.34; fireTorpedoSalvo(); }
 
     for (let i = state.pickups.length - 1; i >= 0; i--) {
       const p = state.pickups[i]; p.x += p.vx * dt; p.y += p.vy * dt;
       if (Math.hypot(p.x - sub.x, p.y - sub.y) < p.r + 34) {
-        if (p.kind === 'marrow') { state.marrowBalls += 1; state.score += 75; if (state.marrowBalls % 2 === 0) evolveSubTier(); }
+        if (p.kind === 'marrow') { state.marrowBalls += 1; state.score += 75; if (state.marrowBalls % 3 === 0) evolveSubTier(); }
         else state.metalPoints += 15;
         state.pickups.splice(i, 1); continue;
       }
@@ -944,7 +987,7 @@
       let hit = false;
       for (let j = state.enemies.length - 1; j >= 0; j--) { const en = state.enemies[j]; if (Math.abs(t.x - en.x) < en.w * 0.55 && Math.abs(t.y - en.y) < en.h * 0.55) { en.hp -= t.dmg; hit = true; if (en.hp <= 0) { state.score += en.pts; state.metalPoints += 10; spawnParticles(en.x, en.y, '#c084fc', 10); state.enemies.splice(j, 1); } break; } }
       for (const rig of state.rigs) { if (!hit && !rig.destroyed && Math.hypot(t.x - rig.x, t.y - rig.y) < 42) { hit = true; if (rig.domeHp > 0) rig.domeHp = Math.max(0, rig.domeHp - t.dmg * (t.domeMult || 1)); else { rig.hp -= t.dmg; if (rig.hp <= 0) { rig.destroyed = true; state.rigsShutDown += 1; state.score += 350; spawnParticles(rig.x, rig.y, '#fde047', 16); addPopup(rig.x, rig.y - 24, `RIG ${state.rigsShutDown}/${state.rigsTarget} DOWN!`, '#fde047'); evolveSubTier(); } } break; } }
-      if (!hit && state.boss && Math.abs(t.x - state.boss.x) < state.boss.w * 0.45 && Math.abs(t.y - state.boss.y) < state.boss.h * 0.45) { hit = true; if (state.boss.shieldHp > 0) state.boss.shieldHp = Math.max(0, state.boss.shieldHp - t.dmg * (t.domeMult || 1)); else state.boss.hp -= t.dmg * 0.85; if (state.boss.hp <= 0) { completeChapter(); return; } }
+      if (!hit && state.boss && Math.abs(t.x - state.boss.x) < state.boss.w * 0.45 && Math.abs(t.y - state.boss.y) < state.boss.h * 0.45) { hit = true; if (state.boss.shieldHp > 0) state.boss.shieldHp = Math.max(0, state.boss.shieldHp - t.dmg * (t.domeMult || 1)); else state.boss.hp -= t.dmg * 0.72; if (state.boss.hp <= 0) { completeChapter(); return; } }
       if (hit) state.torpedoes.splice(i, 1);
     }
 
@@ -954,12 +997,18 @@
       en.orbitPhase += dt * 2.3 * timeScale * snareMult;
       en.x += (Math.max(40, Math.min(W - 40, en.orbitCenterX + Math.cos(en.orbitPhase) * 48)) - en.x) * 0.08;
       en.y += (Math.max(88, Math.min(H - 265, en.orbitCenterY + Math.sin(en.orbitPhase * 1.4) * 30)) - en.y) * 0.08;
+      en.fireCd = (en.fireCd ?? 1.8) - dt * timeScale * snareMult;
+      if (en.fireCd <= 0 && !state.extraction && !state.silentRunning) {
+        en.fireCd = 2.4 + Math.random() * 1.4;
+        const ang = Math.atan2(sub.y - en.y, sub.x - en.x);
+        state.enemyTorpedoes.push({ x: en.x - 18, y: en.y, vx: Math.cos(ang) * 195, vy: Math.sin(ang) * 195, dmg: 6, lockedPlayer: true });
+      }
       if (state.phase === 'CITIES' && Math.random() < dt * 0.35) {
         const city = state.cities.find(c => c.intact);
         if (city) { city.hp = Math.max(0, city.hp - 1.5); if (city.hp <= 0) city.intact = false; }
       }
     }
-    if (state.boss) { state.boss.x += (state.boss.targetX - state.boss.x) * 0.06; state.boss.y += state.boss.vy * dt * timeScale; if (state.boss.y < 100 || state.boss.y > H - 270) state.boss.vy *= -1; state.boss.fireCd -= dt * timeScale; if (state.boss.fireCd <= 0 && !state.extraction) { state.boss.fireCd = 0.85; const ang = Math.atan2(sub.y - state.boss.y, sub.x - state.boss.x); state.enemyTorpedoes.push({ x: state.boss.x - 54, y: state.boss.y, vx: Math.cos(ang) * 240, vy: Math.sin(ang) * 240, dmg: 9 + (state.chapter - 1) * 2, lockedPlayer: true }); } }
+    if (state.boss) { state.boss.x += (state.boss.targetX - state.boss.x) * 0.06; state.boss.y += state.boss.vy * dt * timeScale; if (state.boss.y < 100 || state.boss.y > H - 270) state.boss.vy *= -1; state.boss.fireCd -= dt * timeScale; if (state.boss.fireCd <= 0 && !state.extraction) { state.boss.fireCd = 0.95; const ang = Math.atan2(sub.y - state.boss.y, sub.x - state.boss.x); state.enemyTorpedoes.push({ x: state.boss.x - 54, y: state.boss.y, vx: Math.cos(ang) * 240, vy: Math.sin(ang) * 240, dmg: 9 + (state.chapter - 1) * 2, lockedPlayer: true }); } }
 
     let hasIncomingLock = false;
     for (let i = state.enemyTorpedoes.length - 1; i >= 0; i--) {
@@ -985,6 +1034,7 @@
     for (let i = state.particles.length - 1; i >= 0; i--) { const p = state.particles[i]; p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; if (p.life <= 0) state.particles.splice(i, 1); }
     for (let i = state.popups.length - 1; i >= 0; i--) { const pop = state.popups[i]; pop.y -= 26 * dt; pop.life -= dt; if (pop.life <= 0) state.popups.splice(i, 1); }
 
+    const secLabel = state.phase === 'RIGS' ? 'SEC 1/3' : (state.phase === 'PATROL' ? `PATROL ${Math.ceil(state.patrolRemainingSec)}s` : (state.phase === 'CITIES' ? `WAVES ${state.cityWavesRemaining}` : 'BOSS'));
     hudChapter.textContent = `${state.chapter}/4`;
     hudZone.textContent = `${spec.title.toUpperCase()} (${state.depthM}m)`;
     hudHp.textContent = `${Math.round(sub.hp)}%`; hudTier.textContent = `MK-${sub.tier}`;
@@ -992,7 +1042,7 @@
     hudRigs.textContent = `${state.rigsShutDown}/${state.rigsTarget}`;
     hudNano.textContent = String(state.nanobotCharges);
     hudMetal.textContent = String(state.metalPoints); hudScore.textContent = state.score.toLocaleString();
-    hudSig.textContent = `${Math.round(state.signature)}%`; hudPath.textContent = getLorePath();
+    hudSig.textContent = `${Math.round(state.signature)}%`; hudSector.textContent = secLabel;
     if (state.boss) bossBarFill.style.width = `${Math.max(0, (state.boss.hp / state.boss.maxHp) * 100)}%`;
   }
 
@@ -1005,7 +1055,6 @@
     const bg = ctx.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#082b47'); bg.addColorStop(1, '#020b1c'); ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
     ctx.fillStyle = '#040c1a'; ctx.fillRect(0, shelfY, W, H - shelfY);
 
-    // Thermal vent plumes
     for (const v of state.thermalVents) {
       if (v.x < -50 || v.x > W + 50) continue;
       ctx.fillStyle = '#334155'; ctx.fillRect(v.x - 10, v.y, 20, 14);
@@ -1019,21 +1068,54 @@
     for (const b of state.bubbles) { ctx.fillStyle = `rgba(125,211,252,${b.alpha})`; ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill(); }
     for (const p of state.pickups) { ctx.fillStyle = p.kind === 'marrow' ? '#fde047' : '#4ade80'; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill(); }
 
-    // Cities: bigger domes + glowing base rings
+    // Scaled-up, landmark-style City Domes
     for (const c of state.cities) {
-      if (c.x < -110 || c.x > W + 110) continue;
+      if (c.x < -200 || c.x > W + 200) continue;
       ctx.save();
-      ctx.strokeStyle = c.intact ? 'rgba(56, 189, 248, 0.55)' : 'rgba(100, 116, 139, 0.35)';
-      ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.ellipse(c.x, c.y + c.h * 0.42, c.w * 0.52, 10, 0, 0, Math.PI * 2); ctx.stroke();
+
+      ctx.strokeStyle = c.intact ? 'rgba(56, 189, 248, 0.72)' : 'rgba(100, 116, 139, 0.35)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.ellipse(c.x, c.y + c.h * 0.44, c.w * 0.56, 15, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
       drawSprite(sprites.citySheet, c.x, c.y, c.w, c.h, c.intact ? '#38bdf8' : '#64748b');
+
+      ctx.fillStyle = c.intact ? '#e0f2fe' : '#94a3b8';
+      ctx.font = 'bold 10px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(c.name, c.x, c.y - c.h * 0.54);
+
+      const barW = 96, barH = 5;
+      const barX = c.x - barW / 2, barY = c.y - c.h * 0.50 + 3;
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+      ctx.fillRect(barX, barY, barW, barH);
+      ctx.fillStyle = c.hp > 40 ? '#38bdf8' : '#fb7185';
+      ctx.fillRect(barX, barY, barW * (Math.max(0, c.hp) / c.maxHp), barH);
+
+      ctx.restore();
+    }
+
+    // Off-screen right-edge compass cue for the next intact city
+    const nextCityRight = state.cities.find(c => c.intact && c.x > W + 40);
+    if (nextCityRight) {
+      const distM = Math.round((nextCityRight.x - W * 0.5) * 0.5);
+      ctx.save();
+      ctx.fillStyle = 'rgba(5, 16, 34, 0.85)';
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.75)';
+      ctx.lineWidth = 1.5;
+      ctx.fillRect(W - 134, 148, 124, 24);
+      ctx.strokeRect(W - 134, 148, 124, 24);
+      ctx.fillStyle = '#38bdf8';
+      ctx.font = 'bold 9.5px sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillText(`${nextCityRight.name} ▸ ${distM}m`, W - 16, 163);
       ctx.restore();
     }
 
     for (const rig of state.rigs) { if (!rig.destroyed && rig.x > -70 && rig.x < W + 70) { drawSprite(sprites.trenchRigHelix, rig.x, rig.y, rig.w, rig.h, '#475569'); if (rig.domeHp > 0) { ctx.strokeStyle = 'rgba(56,189,248,0.9)'; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.arc(rig.x, rig.y, 33, 0, Math.PI * 2); ctx.stroke(); } } }
     for (const en of state.enemies) drawSprite(sprites.dreadSub, en.x, en.y, en.w, en.h, '#c084fc');
 
-    // Decoy flares
     for (const dec of state.decoys) {
       ctx.save();
       ctx.strokeStyle = 'rgba(253, 224, 71, 0.75)'; ctx.lineWidth = 2;
@@ -1042,7 +1124,6 @@
       ctx.restore();
     }
 
-    // Octopus Snare ring + tentacle accents
     if (state.waterNetTimer > 0) {
       ctx.save(); ctx.translate(sub.x + 58, sub.y);
       ctx.strokeStyle = 'rgba(34, 211, 238, 0.88)'; ctx.lineWidth = 3.5;
@@ -1055,7 +1136,6 @@
       ctx.restore();
     }
 
-    // Shark Breach strike + wake
     if (state.sharkStrikeTimer > 0) {
       ctx.save();
       ctx.strokeStyle = 'rgba(125, 211, 252, 0.65)'; ctx.lineWidth = 4;
