@@ -357,7 +357,7 @@
         img.src = list[0]; return img;
       }
       const ready = img => Boolean(img && img.complete && img.naturalWidth > 0);
-      function drawSpriteFit(img, cx, cy, maxW, maxH, glow = null, angle = 0) {
+      function drawSpriteFit(img, cx, cy, maxW, maxH, glow = null, angle = 0, flipY = false) {
         if (!ready(img)) return false;
         const r = img.naturalWidth / img.naturalHeight;
         let w = maxW, h = maxW / r;
@@ -365,6 +365,7 @@
         ctx.save();
         ctx.translate(cx, cy);
         if (angle) ctx.rotate(angle);
+        if (flipY) ctx.scale(1, -1);
         if (glow) { ctx.shadowColor = glow; ctx.shadowBlur = 14; }
         ctx.drawImage(img, -w * 0.5, -h * 0.5, w, h);
         ctx.restore();
@@ -390,7 +391,8 @@
         rigIdx: 0, lap: 1, maxLaps: 15, miles: 0, speed: 155, hull: 100,
         domeActive: false, domeCharge: 0, domePulseTimer: 0, domeAbsorbFlash: 0, hitStopTimer: 0, hitFlash: 0,
         turboTimer: 0, pressure300: 0, pressure300Locks: 0, hoverAutoTimer: 0, hoverShotCd: 0, draftActive: false,
-        zokitoTimer: 0, zokitoBeamTimer: 0, corridorTimer: 0, decoyTimer: 0, shiftRingTimer: 0,
+        zokitoTimer: 0, zokitoBeamTimer: 0, zokitoShotCd: 0, zokitoLaserTarget: null,
+        corridorTimer: 0, decoyTimer: 0, holoDashTimer: 0, shiftRingTimer: 0,
         scoutY: -60, scoutActive: false, scoutReported: false, scoutTrail: [],
         boltArcs: [], missiles: [], energyPulses: [], explosions: [], hitCooldown: 0, roadScroll: 0, shake: 0, scoreBank: 0,
         radioTimer: 0, radioCooldown: 0, radioQueue: [], lastMileCheckin: -1, exchangeCursor: 0,
@@ -414,7 +416,8 @@
         state.chapterNum = 1; state.chapterBannerTimer = 0; state.lastChapterBannerLap = 1;
         state.rigIdx = 0; state.lap = 1; state.miles = 0; state.speed = 155; state.hull = 100;
         state.domeActive = false; state.domeCharge = 0; state.pressure300 = 0; state.pressure300Locks = 0; state.hoverAutoTimer = 0;
-        state.turboTimer = 0; state.zokitoTimer = 0; state.decoyTimer = 0; state.scoreBank = 0; state.hitFlash = 0;
+        state.turboTimer = 0; state.zokitoTimer = 0; state.zokitoShotCd = 0; state.zokitoLaserTarget = null;
+        state.decoyTimer = 0; state.holoDashTimer = 0; state.scoreBank = 0; state.hitFlash = 0;
         state.dockMiles = 36.0; state.dockActive = false; state.dockUnlocked = false;
         state.draftActive = false; surgeBeam = null;
         state.apaches = []; state.siegeTank = null; state.convoyHauler = null; state.barricades = []; state.mines = [];
@@ -472,7 +475,16 @@
 
       function curveBlend() { return isHoverMode() ? 0.25 : Math.min(1, Math.max(0, (state.miles - 0.8) / 1.1)); }
       function roadCurveOffset(y) { return Math.sin((y / H) * Math.PI * 1.35 + state.roadScroll * 0.0016) * (W * 0.042) * curveBlend(); }
-      function laneCenterX(lane, y) { const roadW = Math.min(W * 0.78, 420); return (W - roadW) * 0.5 + roadCurveOffset(y) + ((lane + 0.5) / LANES) * roadW; }
+      function getRoadBounds(y) {
+        const roadW = Math.min(W * 0.78, 420);
+        const left = (W - roadW) * 0.5 + roadCurveOffset(y);
+        const right = left + roadW;
+        return { roadW, left, right };
+      }
+      function laneCenterX(lane, y) {
+        const b = getRoadBounds(y);
+        return b.left + ((lane + 0.5) / LANES) * b.roadW;
+      }
 
       function showRadio(speaker, text, dur = 2.6, speak = false) {
         document.getElementById('radio-speaker').textContent = speaker;
@@ -522,8 +534,32 @@
         state.hoverAutoTimer = isHoverMode() ? Math.max(state.hoverAutoTimer, 9.0) : 0;
         document.getElementById('hud-rig').textContent = currentRig(); playMotoRoar();
       }
-      function deployScoutAndHolograms() { state.scoutActive = true; state.scoutReported = false; state.scoutY = player.y - 24; state.scoutTrail = []; state.corridorTimer = 1.25; state.decoyTimer = 7.5; state.zokitoTimer = Math.max(state.zokitoTimer, 6.5); playMotoRoar(); }
-      function triggerZokitoRescue(autoRescue = false) { state.zokitoTimer = Math.max(state.zokitoTimer, 7.5); state.zokitoBeamTimer = 1.6; state.hull = Math.min(100, state.hull + (autoRescue ? 34 : 18)); state.hitCooldown = Math.max(state.hitCooldown, 1.1); playTurboRev(); sparks(player.x, player.y, '#f5c542', 14); }
+      function deployScoutAndHolograms() {
+        state.scoutActive = true; state.scoutReported = false; state.scoutY = player.y - 24; state.scoutTrail = [];
+        state.corridorTimer = 1.25; state.decoyTimer = 7.5; state.holoDashTimer = 1.25;
+        state.zokitoTimer = Math.max(state.zokitoTimer, 7.5);
+        playMotoRoar();
+      }
+      function triggerZokitoRescue(autoRescue = false) {
+        state.zokitoTimer = Math.max(state.zokitoTimer, 8.5); state.zokitoBeamTimer = 1.8;
+        state.hull = Math.min(100, state.hull + (autoRescue ? 34 : 18));
+        state.hitCooldown = Math.max(state.hitCooldown, 1.1); playTurboRev(); sparks(player.x, player.y, '#f5c542', 14);
+      }
+
+      function applyTankDamage(tank, dmg, fromMissile = false) {
+        if (!tank) return;
+        const coreBonus = (tank.phase2 && tank.coreOpen > 0) ? 1.65 : 1.0;
+        if (tank.domeHp > 0) {
+          const absorbed = Math.min(tank.domeHp, dmg * (fromMissile ? 1.1 : 0.85));
+          tank.domeHp = Math.max(0, tank.domeHp - absorbed); tank.hp -= dmg * 0.14; tank.absorbFlash = 0.28; state.domeAbsorbFlash = 0.25; tank.recoilY = Math.max(tank.recoilY || 0, 9);
+          addFloatTick(tank.x, tank.y - 46, 'DOME ABSORBED', '#38bdf8');
+        } else { tank.hp -= dmg * 0.72 * coreBonus; tank.recoilY = Math.max(tank.recoilY || 0, 14); }
+        if (tank.hp <= tank.maxHp * 0.5 && !tank.phase2) {
+          tank.phase2 = true; tank.domeLockTimer = 4.5; tank.coreOpen = 2.4;
+          spawnExplosion(tank.x, tank.y, 1.35, '#f97316');
+          addFloatTick(tank.x, tank.y - 54, 'TANK PHASE II — CORE OPEN!', '#38bdf8');
+        }
+      }
 
       function fireVolt() {
         const amp = 1 + (state.domeCharge / 100) * 1.8 + state.rigIdx * 0.15;
@@ -534,6 +570,13 @@
         const spread = (isHoverMode() || state.rigIdx >= 2) ? [-135, 0, 135] : [-65, 65];
         spread.forEach(vx => state.missiles.push({ x: player.x, y: player.y - 30, vx, vy: -430, dmg: Math.round(dmg * 0.7), seekRear: false, age: 0 }));
         [-1, 1].forEach(side => state.missiles.push({ x: player.x + side * 26, y: player.y + 28, vx: side * 240, vy: 230, dmg: Math.round(dmg * 0.9), seekRear: true, age: 0 }));
+
+        // Sync lead hologram cycle to sweep ahead with the rocket volley, then return to escort lanes
+        state.holoDashTimer = 1.25;
+        state.decoyTimer = Math.max(state.decoyTimer, 5.5);
+        state.zokitoTimer = Math.max(state.zokitoTimer, 4.5);
+        state.zokitoBeamTimer = Math.max(state.zokitoBeamTimer, 0.75);
+
         for (let i = state.barricades.length - 1; i >= 0; i--) {
           if (Math.abs(state.barricades[i].y - player.y) < 260) {
             spawnExplosion(laneCenterX(state.barricades[i].lane, state.barricades[i].y), state.barricades[i].y, 0.85, '#38bdf8');
@@ -575,21 +618,6 @@
         for (let i = 0; i < 16; i++) { const sideLeft = i % 2 === 0; state.slipstream.push({ x: sideLeft ? Math.random() * Math.max(12, leftEdge - 10) : Math.min(W - 6, rightEdge + 10 + Math.random() * Math.max(12, W - rightEdge - 14)), y: Math.random() * H, len: 44 + Math.random() * 34 }); }
       }
 
-      function applyTankDamage(tank, dmg, fromMissile = false) {
-        if (!tank) return;
-        const coreBonus = (tank.phase2 && tank.coreOpen > 0) ? 1.65 : 1.0;
-        if (tank.domeHp > 0) {
-          const absorbed = Math.min(tank.domeHp, dmg * (fromMissile ? 1.1 : 0.85));
-          tank.domeHp = Math.max(0, tank.domeHp - absorbed); tank.hp -= dmg * 0.14; tank.absorbFlash = 0.28; state.domeAbsorbFlash = 0.25; tank.recoilY = Math.max(tank.recoilY || 0, 9);
-          addFloatTick(tank.x, tank.y - 46, 'DOME ABSORBED', '#38bdf8');
-        } else { tank.hp -= dmg * 0.72 * coreBonus; tank.recoilY = Math.max(tank.recoilY || 0, 14); }
-        if (tank.hp <= tank.maxHp * 0.5 && !tank.phase2) {
-          tank.phase2 = true; tank.domeLockTimer = 4.5; tank.coreOpen = 2.4;
-          spawnExplosion(tank.x, tank.y, 1.35, '#f97316');
-          addFloatTick(tank.x, tank.y - 54, 'TANK PHASE II — CORE OPEN!', '#38bdf8');
-        }
-      }
-
       function fireTankEnergyPulse(tank) {
         tank.recoilY = 14; tank.pulseFlash = 0.45; state.shake = Math.max(state.shake, 10); playBump(90);
         if (tank.phase2 && Math.random() < 0.5) tank.coreOpen = 1.9;
@@ -625,32 +653,57 @@
 
       function spawnApacheWave(count = 1) {
         state.apaches = [];
-        for (let i = 0; i < count; i++) state.apaches.push({ x: count === 1 ? W * 0.5 : (i === 0 ? W * 0.25 : W * 0.75), y: 108 + i * 44, vx: 0, phase: i === 0 ? 0 : Math.PI, hp: 480, maxHp: 480, shotCd: 1.05 + i * 0.35, telegraph: 0, rotor: 0, recoilY: 0 });
+        for (let i = 0; i < count; i++) state.apaches.push({ x: count === 1 ? W * 0.5 : (i === 0 ? W * 0.25 : W * 0.75), y: 108 + i * 44, vx: 0, phase: i === 0 ? 0 : Math.PI, hp: 780, maxHp: 780, shotCd: 0.85 + i * 0.25, telegraph: 0, rotor: 0, recoilY: 0, evadeCd: 0, armored: true });
         document.getElementById('boss-hud').style.display = 'block';
         document.getElementById('boss-dome-track').style.display = 'none';
-        document.getElementById('boss-label').textContent = count === 2 ? 'DUAL OUROBOROS APACHES • SPLIT SWEEP' : 'OUROBOROS APACHE • GUNSHIP';
+        document.getElementById('boss-label').textContent = count === 2 ? 'DUAL OUROBOROS APACHES • EVADE SWEEP' : 'OUROBOROS APACHE • GUNSHIP';
       }
 
       function spawnConvoyHauler() {
-        state.convoyHauler = { x: W * 0.5, y: 150, vx: 52, hp: 920, maxHp: 920, mineCd: 2.0, recoilY: 0 };
+        state.convoyHauler = { x: W * 0.5, y: 150, vx: 58, hp: 1320, maxHp: 1320, mineCd: 1.75, volleyCd: 1.5, coreCracked: false, recoilY: 0 };
         document.getElementById('boss-hud').style.display = 'block';
         document.getElementById('boss-dome-track').style.display = 'none';
-        document.getElementById('boss-label').textContent = 'ARMORED CONVOY HAULER • ORE CRATE';
-        showRadio('WAKAN', 'Convoy Hauler ahead! Crack that Larimar crate for hull + ore.', 2.8, false);
+        document.getElementById('boss-label').textContent = 'ARMORED CONVOY HAULER • TACTICAL ESCORT';
+        showRadio('WAKAN', 'Convoy Hauler deployed raiders & mines! Crack its ore crate.', 2.8, false);
       }
 
       function spawnEndOfRoadTank() {
         state.apaches = []; state.convoyHauler = null;
-        state.siegeTank = { x: W * 0.5, y: 132, vx: 48, hp: 1850, maxHp: 1850, domeHp: 680, maxDomeHp: 680, domeLockTimer: 0, coreOpen: 0, phase2: false, shotCd: 1.25, telegraph: 0, recoilY: 0, pulseFlash: 0, absorbFlash: 0 };
+        state.siegeTank = { x: W * 0.5, y: 132, vx: 56, hp: 2350, maxHp: 2350, domeHp: 880, maxDomeHp: 880, domeLockTimer: 0, coreOpen: 0, phase2: false, shotCd: 1.15, telegraph: 0, recoilY: 0, pulseFlash: 0, absorbFlash: 0 };
         document.getElementById('boss-hud').style.display = 'block';
         document.getElementById('boss-dome-track').style.display = 'block';
-        document.getElementById('boss-label').textContent = 'OUROBOROS SIEGE TANK • PRESSURE DOME';
+        document.getElementById('boss-label').textContent = 'OUROBOROS SIEGE TANK • PHASED DOME';
       }
 
       function spawnOrb() {
         if (state.orbs.some(o => o.y < 135)) return;
         const kinds = ['aura', 'shock', 'nano', 'dome'], lane = Math.floor(Math.random() * LANES);
         state.orbs.push({ kind: kinds[Math.floor(Math.random() * kinds.length)], lane, y: -28, x: laneCenterX(lane, -28) });
+      }
+
+      function getZokitoAnchor() {
+        const b = getRoadBounds(player.y - 54);
+        const side = player.lane >= 2 ? -1 : 1;
+        const rawX = player.x + side * 66;
+        return {
+          x: Math.max(b.left + 28, Math.min(b.right - 28, rawX)),
+          y: Math.max(84, player.y - 56)
+        };
+      }
+
+      function findZokitoTarget() {
+        let best = null, bestDist = Infinity;
+        const candidates = [];
+        state.apaches.forEach(a => candidates.push({ x: a.x, y: a.y, type: 'apache', ref: a }));
+        if (state.convoyHauler) candidates.push({ x: state.convoyHauler.x, y: state.convoyHauler.y, type: 'hauler', ref: state.convoyHauler });
+        if (state.siegeTank) candidates.push({ x: state.siegeTank.x, y: state.siegeTank.y, type: 'tank', ref: state.siegeTank });
+        state.oncomingTrucks.forEach(t => candidates.push({ x: t.x, y: t.y, type: 'truck', ref: t }));
+        state.chasers.forEach(c => candidates.push({ x: c.x, y: c.y, type: 'chaser', ref: c }));
+        for (const cand of candidates) {
+          const d = Math.hypot(cand.x - player.x, cand.y - player.y);
+          if (d < bestDist) { bestDist = d; best = cand; }
+        }
+        return best;
       }
 
       let dragActive = false, dragLastX = 0, dragAccum = 0;
@@ -720,9 +773,16 @@
           }
         }
 
-        state.turboTimer = Math.max(0, state.turboTimer - dt); state.zokitoTimer = Math.max(0, state.zokitoTimer - dt); state.zokitoBeamTimer = Math.max(0, state.zokitoBeamTimer - dt);
-        state.corridorTimer = Math.max(0, state.corridorTimer - dt); state.domePulseTimer = Math.max(0, state.domePulseTimer - dt); state.domeAbsorbFlash = Math.max(0, state.domeAbsorbFlash - dt);
-        state.shiftRingTimer = Math.max(0, state.shiftRingTimer - dt); state.decoyTimer = Math.max(0, state.decoyTimer - dt); state.hitCooldown = Math.max(0, state.hitCooldown - dt);
+        state.turboTimer = Math.max(0, state.turboTimer - dt);
+        state.zokitoTimer = Math.max(0, state.zokitoTimer - dt);
+        state.zokitoBeamTimer = Math.max(0, state.zokitoBeamTimer - dt);
+        state.corridorTimer = Math.max(0, state.corridorTimer - dt);
+        state.domePulseTimer = Math.max(0, state.domePulseTimer - dt);
+        state.domeAbsorbFlash = Math.max(0, state.domeAbsorbFlash - dt);
+        state.shiftRingTimer = Math.max(0, state.shiftRingTimer - dt);
+        state.decoyTimer = Math.max(0, state.decoyTimer - dt);
+        state.holoDashTimer = Math.max(0, state.holoDashTimer - dt);
+        state.hitCooldown = Math.max(0, state.hitCooldown - dt);
         state.shake = Math.max(0, state.shake - dt * 24);
 
         const rig = currentRig(), hover = rig === 'HOVERCRAFT', turboActive = state.turboTimer > 0;
@@ -762,6 +822,45 @@
           }
         }
 
+        // Zokito assist ship auto-targeting wingman fire & cover mode
+        state.zokitoLaserTarget = null;
+        if (state.zokitoTimer > 0) {
+          const zAnchor = getZokitoAnchor();
+          const zTarget = findZokitoTarget();
+          state.zokitoShotCd -= dt;
+          const lowHullCover = state.hull <= 42 || state.domeActive;
+          const fireInterval = lowHullCover ? 0.34 : 0.56;
+          if (zTarget && state.zokitoShotCd <= 0) {
+            state.zokitoShotCd = fireInterval;
+            state.zokitoLaserTarget = { x1: zAnchor.x, y1: zAnchor.y - 12, x2: zTarget.x, y2: zTarget.y, life: 0.14 };
+            const wingDmg = lowHullCover ? 26 : 18;
+            if (zTarget.type === 'apache') { zTarget.ref.hp -= wingDmg; sparks(zTarget.x, zTarget.y, '#67e8f9', 4); }
+            else if (zTarget.type === 'hauler') { zTarget.ref.hp -= wingDmg * 1.1; sparks(zTarget.x, zTarget.y, '#fde047', 5); }
+            else if (zTarget.type === 'tank') { applyTankDamage(zTarget.ref, wingDmg * 0.75, false); }
+            else if (zTarget.type === 'truck') {
+              zTarget.ref.hp -= wingDmg * 1.25;
+              if (zTarget.ref.hp <= 0) {
+                const idx = state.oncomingTrucks.indexOf(zTarget.ref);
+                if (idx >= 0) {
+                  spawnExplosion(zTarget.ref.x, zTarget.ref.y, 1.0, '#67e8f9');
+                  state.oncomingTrucks.splice(idx, 1);
+                  state.scoreBank += 110;
+                }
+              }
+            } else if (zTarget.type === 'chaser') {
+              zTarget.ref.hp -= wingDmg * 1.2;
+              if (zTarget.ref.hp <= 0) {
+                const idx = state.chasers.indexOf(zTarget.ref);
+                if (idx >= 0) {
+                  spawnExplosion(zTarget.ref.x, zTarget.ref.y, 0.9, '#c084fc');
+                  state.chasers.splice(idx, 1);
+                  state.scoreBank += 90;
+                }
+              }
+            }
+          }
+        }
+
         state.draftActive = false;
         if (!hover) {
           for (const t of state.oncomingTrucks) {
@@ -774,7 +873,8 @@
           }
         }
 
-        const roadW = Math.min(W * 0.78, 420), leftEdge = (W - roadW) * 0.5, rightEdge = (W + roadW) * 0.5;
+        const bounds = getRoadBounds(player.y);
+        const roadW = bounds.roadW, leftEdge = bounds.left, rightEdge = bounds.right;
         if (turboActive && Math.random() < dt * 18) { const sideLeft = Math.random() < 0.5; state.slipstream.push({ x: sideLeft ? Math.random() * Math.max(12, leftEdge - 10) : Math.min(W - 6, rightEdge + 10 + Math.random() * Math.max(12, W - rightEdge - 14)), y: -40, len: 46 + Math.random() * 30 }); }
 
         const mileMark = Math.floor(state.miles);
@@ -782,7 +882,7 @@
 
         const milesToDock = state.dockMiles - state.miles;
         state.dockScreenY = player.y - milesToDock * 520;
-        state.dockScreenX = rightEdge + roadCurveOffset(state.dockScreenY) - 18;
+        state.dockScreenX = getRoadBounds(state.dockScreenY).right - 18;
         state.dockActive = state.dockUnlocked && state.dockScreenY > -70 && state.dockScreenY < H + 70;
         if (state.dockActive && Math.hypot(player.x - state.dockScreenX, player.y - state.dockScreenY) < 62) { portalToWakan(); return; }
 
@@ -834,10 +934,34 @@
         }
         state.scoutTrail = state.scoutTrail.filter(pt => { pt.life -= dt; return pt.life > 0; });
 
+        // Trailing Syndicate pursuers: lane-pinching box-in AI + telegraphed rear shots
         chaserTimer -= dt;
-        if (chaserTimer <= 0 && state.chasers.length < 2) { chaserTimer = 2.6; const lane = Math.max(0, Math.min(LANES - 1, player.lane + (Math.random() < 0.5 ? -1 : 1))); state.chasers.push({ lane, x: laneCenterX(lane, H + 50), y: H + 50, vx: 0, vy: 0, hp: 90, stun: 0, shotCd: 2.1 }); }
+        const maxChasers = state.convoyHauler ? 3 : 2;
+        if (chaserTimer <= 0 && state.chasers.length < maxChasers) {
+          chaserTimer = state.convoyHauler ? 1.85 : 2.35;
+          const pinchSide = state.chasers.length === 0 ? -1 : 1;
+          const lane = Math.max(0, Math.min(LANES - 1, player.lane + pinchSide));
+          state.chasers.push({
+            lane,
+            pinchSide,
+            x: laneCenterX(lane, H + 50),
+            y: H + 50,
+            vx: 0, vy: 0, hp: 105, stun: 0,
+            pinchTimer: 2.6,
+            lungeCd: 2.2,
+            shotCd: 1.75
+          });
+        }
+
         truckTimer -= dt;
-        if (truckTimer <= 0) { truckTimer = 2.3; const lane = Math.floor(Math.random() * LANES); state.oncomingTrucks.push({ lane, x: laneCenterX(lane, -70), y: -70, hp: 120, shotCd: 1.9, scouted: state.scoutActive }); }
+        if (truckTimer <= 0) {
+          truckTimer = 2.2;
+          const lane = (state.chasers.length > 0 && Math.random() < 0.55)
+            ? player.lane
+            : Math.floor(Math.random() * LANES);
+          state.oncomingTrucks.push({ lane, x: laneCenterX(lane, -70), y: -70, hp: 130, shotCd: 1.7, scouted: state.scoutActive });
+        }
+
         barricadeTimer -= dt;
         if (barricadeTimer <= 0 && state.lap >= 2 && state.barricades.length < 2) {
           barricadeTimer = 7.5;
@@ -873,24 +997,58 @@
 
         for (let i = state.chasers.length - 1; i >= 0; i--) {
           const c = state.chasers[i];
-          if (c.stun > 0) { c.stun -= dt; c.x += (c.vx || 0) * dt; c.y += (c.vy || 0) * dt; c.vx *= 0.9; c.vy *= 0.9; }
-          else { c.x += (laneCenterX(player.lane, c.y) - c.x) * Math.min(1, dt * 4); c.y += (player.y + 42 - c.y) * Math.min(1, dt * 2.1); }
-          c.shotCd = (c.shotCd ?? 2.2) - dt;
-          if (c.shotCd <= 0 && c.y > player.y - 20 && c.y < H - 30) { c.shotCd = 2.4; state.shots.push({ x: c.x, y: c.y - 26, vx: 0, vy: -290, color: '#ef4444' }); }
+          if (c.stun > 0) {
+            c.stun -= dt; c.x += (c.vx || 0) * dt; c.y += (c.vy || 0) * dt; c.vx *= 0.9; c.vy *= 0.9;
+            const cb = getRoadBounds(c.y);
+            if (c.x < cb.left + 26 || c.x > cb.right - 26) {
+              c.vx = -(c.vx || 0) * 0.65;
+              c.hp -= 28;
+              sparks(c.x, c.y, '#fde047', 8);
+              if (c.hp <= 0) {
+                spawnExplosion(c.x, c.y, 1.0, '#fde047');
+                addFloatTick(c.x, c.y - 20, '+150 RAIL SLAM', '#fde047');
+                state.scoreBank += 150;
+                state.chasers.splice(i, 1);
+                continue;
+              }
+            }
+          } else {
+            c.pinchTimer = (c.pinchTimer ?? 2.5) - dt;
+            const targetLane = c.pinchTimer > 0
+              ? Math.max(0, Math.min(LANES - 1, player.lane + (c.pinchSide || (i % 2 === 0 ? -1 : 1))))
+              : player.lane;
+            c.x += (laneCenterX(targetLane, c.y) - c.x) * Math.min(1, dt * 4.8);
+            c.lungeCd = (c.lungeCd ?? 2.0) - dt;
+            const desiredY = c.lungeCd < 0.45 ? player.y - 6 : (c.pinchTimer > 0 ? player.y + 12 : player.y + 44);
+            if (c.lungeCd <= 0) c.lungeCd = 2.6;
+            c.y += (desiredY - c.y) * Math.min(1, dt * 2.8);
+          }
+          c.shotCd = (c.shotCd ?? 2.0) - dt;
+          if (c.shotCd <= 0 && c.y > player.y - 45 && c.y < H - 20) {
+            c.shotCd = 1.95;
+            const aimX = (player.x - c.x) * 0.45;
+            state.shots.push({ x: c.x, y: c.y - 26, vx: aimX, vy: -315, color: '#ef4444' });
+          }
           const dist = Math.hypot(c.x - player.x, c.y - player.y);
           if (!hover && dist < (state.domeActive ? 78 : 58)) {
             if (state.domeActive || turboActive) {
-              c.hp -= 42;
-              if (c.hp <= 0) { spawnExplosion(c.x, c.y, 1.0, '#fde047'); state.chasers.splice(i, 1); state.scoreBank += 120; continue; }
-            } else if (state.hitCooldown <= 0) { state.hitCooldown = 0.65; hurtPlayer(rig === 'BATTLE TANK' ? 3 : 6, c.x, c.y); }
+              c.hp -= 46;
+              c.vx = (c.x >= player.x ? 1 : -1) * 340;
+              c.vy = 180; c.stun = 0.45;
+              if (c.hp <= 0) { spawnExplosion(c.x, c.y, 1.05, '#fde047'); addFloatTick(c.x, c.y - 20, '+140 DOME BOUNCE', '#fde047'); state.chasers.splice(i, 1); state.scoreBank += 140; continue; }
+            } else if (state.hitCooldown <= 0) { state.hitCooldown = 0.65; hurtPlayer(rig === 'BATTLE TANK' ? 4 : 7, c.x, c.y); }
           }
           if (c.y > H + 190) state.chasers.splice(i, 1);
         }
 
+        // Red Jeep trucks: oriented head-on (flipped vertically) with forward surge
         for (let i = state.oncomingTrucks.length - 1; i >= 0; i--) {
-          const t = state.oncomingTrucks[i]; t.y += (275 + state.speed * 0.45) * dt; t.x = laneCenterX(t.lane, t.y);
-          t.shotCd = (t.shotCd ?? 2.0) - dt;
-          if (t.shotCd <= 0 && t.y > 40 && t.y < player.y - 120) { t.shotCd = 2.5; state.shots.push({ x: t.x, y: t.y + 32, vx: 0, vy: 340, color: '#f97316' }); }
+          const t = state.oncomingTrucks[i];
+          const surge = t.lane === player.lane && t.y < player.y ? 1.16 : 1.0;
+          t.y += (285 + state.speed * 0.48) * surge * dt;
+          t.x = laneCenterX(t.lane, t.y);
+          t.shotCd = (t.shotCd ?? 1.9) - dt;
+          if (t.shotCd <= 0 && t.y > 40 && t.y < player.y - 110) { t.shotCd = 2.2; state.shots.push({ x: t.x, y: t.y + 32, vx: 0, vy: 350, color: '#f97316' }); }
           if (!hover && Math.hypot(t.x - player.x, t.y - player.y) < 66 && state.hitCooldown <= 0) { state.hitCooldown = 0.65; hurtPlayer(rig === 'BATTLE TANK' ? 4 : 9, t.x, t.y); }
           if (t.y > H + 90) state.oncomingTrucks.splice(i, 1);
         }
@@ -934,26 +1092,60 @@
           if (hit || m.y < -40 || m.age > 3.2) state.missiles.splice(i, 1);
         }
 
+        // Helicopters: strafe, evade bank below 60% HP, and burst fire
         const tNow = performance.now() * 0.0014;
         for (let i = state.apaches.length - 1; i >= 0; i--) {
           const a = state.apaches[i];
           if (a.hp <= 0) { spawnExplosion(a.x, a.y, 1.6, '#fde047'); state.hitStopTimer = 0.05; state.scoreBank += 500; state.apaches.splice(i, 1); continue; }
           a.rotor += dt * 28; a.recoilY = Math.max(0, (a.recoilY || 0) - dt * 26);
-          const sweepSpan = Math.min(W * 0.34, 155);
-          const baseCenter = state.apaches.length === 2 ? (i === 0 ? W * 0.30 : W * 0.70) : W * 0.5;
-          a.x += (baseCenter + Math.sin(tNow * 1.15 + (a.phase || 0)) * (state.apaches.length === 2 ? sweepSpan * 0.42 : sweepSpan) - a.x) * Math.min(1, dt * 4.5);
+          a.evadeCd = Math.max(0, (a.evadeCd || 0) - dt);
+          if (a.hp < a.maxHp * 0.6 && a.evadeCd <= 0) {
+            a.evadeCd = 2.4;
+            a.phase += Math.PI * 0.72;
+            sparks(a.x, a.y, '#84cc16', 8);
+          }
+          const sweepSpan = Math.min(W * 0.36, 165);
+          const baseCenter = state.apaches.length === 2 ? (i === 0 ? W * 0.28 : W * 0.72) : W * 0.5;
+          const speedMult = a.hp < a.maxHp * 0.6 ? 1.55 : 1.15;
+          a.x += (baseCenter + Math.sin(tNow * speedMult + (a.phase || 0)) * (state.apaches.length === 2 ? sweepSpan * 0.45 : sweepSpan) - a.x) * Math.min(1, dt * 5.2);
           a.shotCd -= dt; a.telegraph = a.shotCd <= 0.45 && a.shotCd > 0 ? 0.45 : 0;
-          if (a.shotCd <= 0) { a.shotCd = 1.15; a.recoilY = 8; state.shots.push({ x: a.x, y: a.y + 34, vx: -28, vy: 325, color: '#84cc16' }, { x: a.x, y: a.y + 34, vx: 28, vy: 325, color: '#fde047' }); }
+          if (a.shotCd <= 0) {
+            a.shotCd = a.hp < a.maxHp * 0.6 ? 0.85 : 1.12;
+            a.recoilY = 8;
+            const aim = Math.atan2(player.y - (a.y + 34), player.x - a.x);
+            [-0.14, 0, 0.14].forEach((off, k) => {
+              state.shots.push({ x: a.x, y: a.y + 34, vx: Math.sin(aim + off) * 335, vy: Math.cos(aim + off) * 335, color: k === 1 ? '#fde047' : '#84cc16' });
+            });
+          }
         }
 
+        // Big Rig / Armored Convoy Hauler: tactical mines, flank feints & core-crack ore payout
         if (state.convoyHauler) {
           const ch = state.convoyHauler;
-          ch.x += ch.vx * dt; ch.recoilY = Math.max(0, (ch.recoilY || 0) - dt * 24);
-          if (ch.x < W * 0.24 || ch.x > W * 0.76) ch.vx *= -1;
+          const chaseDir = player.x > ch.x ? 1 : -1;
+          ch.x += (ch.vx * 0.65 + chaseDir * 38) * dt;
+          ch.x = Math.max(leftEdge + 54, Math.min(rightEdge - 54, ch.x));
+          ch.recoilY = Math.max(0, (ch.recoilY || 0) - dt * 24);
+          if (ch.x <= leftEdge + 56 || ch.x >= rightEdge - 56) ch.vx *= -1;
           ch.mineCd -= dt;
           if (ch.mineCd <= 0) {
-            ch.mineCd = 2.1;
-            state.mines.push({ x: ch.x - 18, y: ch.y + 72 }, { x: ch.x + 18, y: ch.y + 72 });
+            ch.mineCd = 1.75;
+            state.mines.push({ x: ch.x - 22, y: ch.y + 72 }, { x: ch.x + 22, y: ch.y + 72 });
+            if (state.chasers.length < 2) {
+              const flankLane = player.lane > 1 ? 0 : LANES - 1;
+              state.chasers.push({ lane: flankLane, pinchSide: flankLane < player.lane ? -1 : 1, x: laneCenterX(flankLane, H + 40), y: H + 40, vx: 0, vy: 0, hp: 95, stun: 0, pinchTimer: 2.2, lungeCd: 1.8, shotCd: 1.6 });
+            }
+          }
+          ch.volleyCd -= dt;
+          if (ch.volleyCd <= 0) {
+            ch.volleyCd = 2.1;
+            [-28, 28].forEach(ox => state.shots.push({ x: ch.x + ox, y: ch.y + 58, vx: ox * 1.4, vy: 325, color: '#f97316' }));
+          }
+          if (!ch.coreCracked && ch.hp <= ch.maxHp * 0.5) {
+            ch.coreCracked = true;
+            syncWallet(250, 25);
+            addFloatTick(ch.x, ch.y - 42, 'CORE CRACKED +25 ORE!', '#fde047');
+            spawnExplosion(ch.x, ch.y, 1.35, '#fde047');
           }
           if (ch.hp <= 0) {
             spawnExplosion(ch.x, ch.y, 1.9, '#fde047');
@@ -972,7 +1164,7 @@
           if (st.coreOpen > 0) st.coreOpen = Math.max(0, st.coreOpen - dt);
           if (st.domeLockTimer > 0) st.domeLockTimer = Math.max(0, st.domeLockTimer - dt);
           else if (st.domeHp > 0 && st.domeHp < st.maxDomeHp) st.domeHp = Math.min(st.maxDomeHp, st.domeHp + 18 * dt);
-          if (st.x < W * 0.25 || st.x > W * 0.75) st.vx *= -1;
+          if (st.x < leftEdge + 56 || st.x > rightEdge - 56) st.vx *= -1;
           st.shotCd -= dt; st.telegraph = st.shotCd <= 0.55 && st.shotCd > 0 ? 0.55 : 0;
           if (st.shotCd <= 0) { st.shotCd = st.phase2 ? 0.95 : 1.35; fireTankEnergyPulse(st); }
           if (st.hp <= 0) {
@@ -985,7 +1177,7 @@
           }
         } else if (state.apaches.length > 0) {
           const cur = state.apaches.reduce((s, a) => s + Math.max(0, a.hp), 0);
-          document.getElementById('boss-fill').style.width = `${Math.max(0, (cur / (state.apaches.length * 480)) * 100)}%`;
+          document.getElementById('boss-fill').style.width = `${Math.max(0, (cur / (state.apaches.length * 780)) * 100)}%`;
         } else document.getElementById('boss-hud').style.display = 'none';
 
         for (let i = state.energyPulses.length - 1; i >= 0; i--) {
@@ -1154,15 +1346,25 @@
         const orbColors = { aura: '#facc15', shock: '#38bdf8', nano: '#22c55e', dome: '#fb923c' };
         state.orbs.forEach(o => { ctx.fillStyle = orbColors[o.kind] || '#facc15'; ctx.beginPath(); ctx.arc(o.x, o.y, 10, 0, Math.PI * 2); ctx.fill(); });
         state.chasers.forEach(c => { drawSpriteFit(sprites.enemyCar, c.x, c.y, 60, 74, c.stun > 0 ? '#38bdf8' : '#ef4444'); if (Math.hypot(c.x - player.x, c.y - player.y) < 115) { ctx.strokeStyle = '#fde047'; ctx.lineWidth = 2; ctx.strokeRect(c.x - 32, c.y - 38, 64, 76); } });
-        state.oncomingTrucks.forEach(t => { drawSpriteFit(sprites.enemyTruck, t.x, t.y, 68, 86, '#f97316'); if (t.scouted) { ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2; ctx.strokeRect(t.x - 34, t.y - 42, 68, 84); } });
+        // Flip Jeep trucks vertically so they face head-on toward Marcus Prime
+        state.oncomingTrucks.forEach(t => { drawSpriteFit(sprites.enemyTruck, t.x, t.y, 68, 86, '#f97316', 0, true); if (t.scouted) { ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2; ctx.strokeRect(t.x - 34, t.y - 42, 68, 84); } });
 
         state.scoutTrail.forEach(pt => { ctx.fillStyle = `rgba(56, 189, 248, ${pt.life * 2.4})`; ctx.beginPath(); ctx.arc(pt.x, pt.y, 5, 0, Math.PI * 2); ctx.fill(); });
         if (state.scoutActive) drawSpriteFit(sprites.cycleHolo, player.x, state.scoutY, 46, 66, '#38bdf8');
+
+        // Hologram motorcycles clamped inside outer asphalt lanes; lead bike dashes forward on VOLT/HOLO
         if (state.decoyTimer > 0) {
-          const holoPulse = 0.55 + Math.sin(performance.now() * 0.012) * 0.25;
+          const holoPulse = 0.62 + Math.sin(performance.now() * 0.012) * 0.22;
+          const dashProgress = state.holoDashTimer > 0 ? Math.sin((1 - state.holoDashTimer / 1.25) * Math.PI) : 0;
+          const leftBikeY = player.y - 24 - dashProgress * 145;
+          const rightBikeY = player.y - 24 - dashProgress * 45;
+          const leftBounds = getRoadBounds(leftBikeY);
+          const rightBounds = getRoadBounds(rightBikeY);
+          const leftLaneX = leftBounds.left + leftBounds.roadW * 0.14;
+          const rightLaneX = rightBounds.right - rightBounds.roadW * 0.14;
           ctx.save(); ctx.globalAlpha = holoPulse;
-          drawSpriteFit(sprites.cycleHolo, Math.max(24, leftShoulderW * 0.52), player.y - 24, 48, 68, '#c084fc');
-          drawSpriteFit(sprites.cycleHolo, Math.min(W - 24, rightStartX + (W - rightStartX) * 0.48), player.y - 24, 48, 68, '#c084fc');
+          drawSpriteFit(sprites.cycleHolo, leftLaneX, leftBikeY, 46, 64, dashProgress > 0.1 ? '#38bdf8' : '#c084fc');
+          drawSpriteFit(sprites.cycleHolo, rightLaneX, rightBikeY, 46, 64, '#c084fc');
           ctx.restore();
         }
 
@@ -1184,7 +1386,7 @@
 
         if (state.convoyHauler) {
           const ch = state.convoyHauler, cy = ch.y - (ch.recoilY || 0);
-          if (!drawSpriteFit(sprites.convoyHauler, ch.x, cy, 118, 176, '#f97316')) {
+          if (!drawSpriteFit(sprites.convoyHauler, ch.x, cy, 118, 176, ch.coreCracked ? '#fde047' : '#f97316')) {
             ctx.fillStyle = '#334155'; ctx.fillRect(ch.x - 42, cy - 72, 84, 144);
             ctx.fillStyle = '#fde047'; ctx.fillRect(ch.x - 22, cy - 10, 44, 52);
           }
@@ -1211,8 +1413,20 @@
         }
 
         if (state.zokitoTimer > 0) {
-          const zx = player.x + 68, zy = player.y - 58;
+          const zAnchor = getZokitoAnchor();
+          const zx = zAnchor.x, zy = zAnchor.y;
           ctx.save(); ctx.strokeStyle = state.zokitoBeamTimer > 0 ? 'rgba(56, 189, 248, 0.85)' : 'rgba(250, 204, 21, 0.55)'; ctx.lineWidth = state.zokitoBeamTimer > 0 ? 5 : 3; ctx.beginPath(); ctx.moveTo(player.x, player.y); ctx.lineTo(zx, zy); ctx.stroke(); ctx.restore();
+          if (state.zokitoLaserTarget && state.zokitoLaserTarget.life > 0) {
+            ctx.save();
+            ctx.strokeStyle = 'rgba(103, 232, 249, 0.92)';
+            ctx.lineWidth = 3.2;
+            ctx.beginPath();
+            ctx.moveTo(state.zokitoLaserTarget.x1, state.zokitoLaserTarget.y1);
+            ctx.lineTo(state.zokitoLaserTarget.x2, state.zokitoLaserTarget.y2);
+            ctx.stroke();
+            ctx.restore();
+            state.zokitoLaserTarget.life -= 0.016;
+          }
           drawSpriteFit(sprites.zokitoShip, zx, zy, 92, 92, '#f5c542');
         }
 
