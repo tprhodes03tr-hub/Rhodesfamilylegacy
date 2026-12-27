@@ -29,6 +29,7 @@
       background: rgba(12, 22, 46, 0.9); border: 1px solid rgba(148, 163, 184, 0.35); color: #e2e8f0; text-decoration: none;
     }
     .pill-btn { cursor: pointer; border-color: var(--gold); background: rgba(245, 197, 66, 0.16); color: #fef08a; }
+    .pill-btn.active-mode { border-color: #38bdf8; background: rgba(14, 116, 144, 0.45); color: #bae6fd; }
     #back-link { border-color: rgba(251, 191, 36, 0.7); color: #fbbf24; }
     #forge-link { border-color: rgba(56, 189, 248, 0.7); color: #7dd3fc; background: rgba(14, 116, 144, 0.25); }
     #reset-btn { border-color: rgba(248, 113, 113, 0.7); color: #fecaca; background: rgba(153, 27, 27, 0.28); }
@@ -181,6 +182,8 @@
       <div class="hud-group">
         <a id="back-link" class="pill" href="Games.html">&larr; DECK</a>
         <button id="forge-link" class="pill pill-btn" type="button">NEXUS</button>
+        <button id="cruise-btn" class="pill pill-btn" type="button">CRUISE: OFF</button>
+        <button id="codex-btn" class="pill pill-btn" type="button">CODEX: 0</button>
         <button id="potd-btn" class="pill pill-btn" type="button">POTD: --</button>
         <button id="tag-btn" class="pill pill-btn" type="button">TAG: MARCUS</button>
         <button id="reset-btn" class="pill pill-btn" type="button">RESET</button>
@@ -248,7 +251,7 @@
 
   <div id="potd-modal">
     <div class="potd-card">
-      <h2>Detroit '313 • Player of the Day</h2>
+      <h2 id="modal-title">Detroit '313 • Player of the Day</h2>
       <div id="potd-body"></div>
       <div style="margin-top:10px;display:flex;gap:8px;justify-content:flex-end;">
         <button class="btn btn-dock" id="potd-save-btn" type="button">LOG RUN</button>
@@ -282,6 +285,7 @@
       const HANDOFF_KEY = 'rfl_campaign_handoff';
       const DAILY_KEY = 'rfl_313_daily_v1';
       const TAG_KEY = 'rfl_313_callsign_v1';
+      const CODEX_KEY = 'rfl_313_codex_v1';
       const LANES = 4;
       const RIGS = ['HELIX', 'HOVERCRAFT', 'JEEP', 'BATTLE TANK'];
 
@@ -291,6 +295,163 @@
         { num: 3, title: 'Armored Convoy', startLap: 8, bg: '#0f172a', road: 'rgba(18, 16, 40, 0.92)', edge: '#38bdf8', sky: 'rgba(15, 23, 42, 0.92)' },
         { num: 4, title: 'Ouroboros Siege', startLap: 13, bg: '#1c0f08', road: 'rgba(26, 15, 10, 0.92)', edge: '#f97316', sky: 'rgba(28, 14, 9, 0.92)' }
       ];
+
+      const SANDBOX_MISSIONS = {
+        blue: {
+          id: 'woodward-med-relay',
+          mode: 'SIDE_VIEW_RESCUE',
+          title: 'Woodward Med Relay',
+          buildingName: 'Detroit Civic Clinic',
+          loreSpeaker: 'MARCUS',
+          loreText: 'Civilian bloodline carriers inside. Tap RESCUE to breach the clinic.',
+          rewardPts: 450,
+          rewardOre: 15,
+          codexEntry: 'Log #01: Civic Relay — Living Nexus anchors protect Detroit clinics during Ouroboros blackouts.'
+        },
+        amber: {
+          id: 'ouroboros-siphon-vault',
+          mode: 'REVERSE_TOP_DOWN',
+          title: 'Siphon Vault Descent',
+          buildingName: 'Sub-Level Relay',
+          loreSpeaker: 'WAKAN',
+          loreText: 'Descending from the top hatch—recover the Codex core and climb back.',
+          rewardPts: 650,
+          rewardOre: 25,
+          codexEntry: 'Log #02: Siphon Vault — Ouroboros drills try to map the Marrow bloodlines beneath 313.'
+        }
+      };
+
+      const RADIO_CHANNELS = [
+        { id: '313-SYNTH', label: '313 SYNTH', baseFreq: 110, wave: 'sawtooth', line: 'WAKAN: Woodward pulse locked. Cruise all night.' },
+        { id: 'MARROW-LOFI', label: 'MARROW FM', baseFreq: 82.4, wave: 'triangle', line: 'CODEX: Ancestral frequencies hum beneath 313.' },
+        { id: 'VANGUARD-COMM', label: 'COMM SCAN', baseFreq: 146.8, wave: 'sine', line: 'NEXUS: Keep bloodline relays online.' }
+      ];
+
+      const sandboxExt = {
+        radioIdx: 0,
+        radioOsc: null,
+        radioGain: null,
+        stability: 60,
+        missionTimer: 0,
+        hazardX: 0.55,
+        hazardDir: 1,
+        extraMissions: [
+          {
+            id: 'belle-isle-substation',
+            mode: 'SIDE_VIEW_RESCUE',
+            title: 'Belle Isle Substation',
+            buildingName: 'Riverfront Power Hub',
+            loreSpeaker: 'WAKAN',
+            loreText: 'Grid surge dropping! Clear the turbine hall and restore power.',
+            rewardPts: 550,
+            rewardOre: 20,
+            codexEntry: 'Log #03: Riverfront Hub — Stabilizing Detroit relays strengthens the Wakan Trench bridge.'
+          },
+          {
+            id: 'ouroboros-foundry-shaft',
+            mode: 'REVERSE_TOP_DOWN',
+            title: 'Foundry Shaft Descent',
+            buildingName: 'Deep Conduit',
+            loreSpeaker: 'MARCUS',
+            loreText: 'Dropping past the lasers—grab the Prime shard and climb out.',
+            rewardPts: 750,
+            rewardOre: 30,
+            codexEntry: 'Log #04: Deep Conduit — Vanguard bloodlines resist Ouroboros resonance locks.'
+          }
+        ],
+
+        initRadioButton() {
+          const hud = document.querySelector('#top-hud .hud-group');
+          if (!hud || document.getElementById('radio-ch-btn')) return;
+          const btn = document.createElement('button');
+          btn.id = 'radio-ch-btn';
+          btn.type = 'button';
+          btn.className = 'pill pill-btn';
+          btn.textContent = `FM: ${RADIO_CHANNELS[0].label}`;
+          btn.addEventListener('click', () => this.cycleRadio(btn));
+          const codexEl = document.getElementById('codex-btn');
+          hud.insertBefore(btn, codexEl ? codexEl.nextSibling : null);
+        },
+
+        cycleRadio(btn) {
+          this.radioIdx = (this.radioIdx + 1) % RADIO_CHANNELS.length;
+          const ch = RADIO_CHANNELS[this.radioIdx];
+          if (btn) btn.textContent = `FM: ${ch.label}`;
+          showRadio('RADIO', ch.line, 2.8, false);
+
+          const ac = ensureAudio();
+          if (!ac) return;
+          try {
+            if (this.radioOsc) { this.radioOsc.stop(); this.radioOsc.disconnect(); }
+            const osc = ac.createOscillator();
+            const gain = ac.createGain();
+            osc.type = ch.wave;
+            osc.frequency.setValueAtTime(ch.baseFreq, ac.currentTime);
+            gain.gain.setValueAtTime(0.018, ac.currentTime);
+            osc.connect(gain);
+            gain.connect(ac.destination);
+            osc.start();
+            this.radioOsc = osc;
+            this.radioGain = gain;
+          } catch (_) {}
+        },
+
+        pickMission(kind) {
+          const pool = Object.values(SANDBOX_MISSIONS).concat(this.extraMissions);
+          const matching = pool.filter(m => kind === 'blue' ? m.mode === 'SIDE_VIEW_RESCUE' : m.mode === 'REVERSE_TOP_DOWN');
+          return matching[Math.floor(Math.random() * matching.length)] || SANDBOX_MISSIONS[kind];
+        },
+
+        onMissionStart(mission) {
+          this.missionTimer = 45;
+          this.hazardX = 0.55;
+          this.hazardDir = 1;
+          showRadio(mission.loreSpeaker, `${mission.title}: ${mission.loreText}`, 3.2, false);
+        },
+
+        updateOnFoot(dt) {
+          if (state.scene === 'HIGHWAY') return;
+          this.missionTimer = Math.max(0, this.missionTimer - dt);
+          this.hazardX += this.hazardDir * 0.28 * dt;
+          if (this.hazardX > 0.82 || this.hazardX < 0.22) this.hazardDir *= -1;
+
+          const hx = this.hazardX * W;
+          if (Math.abs(state.heroPos.x - hx) < 34 && state.heroPos.shieldTimer <= 0 && state.hitCooldown <= 0) {
+            state.hitCooldown = 0.85;
+            hurtPlayer(5, state.heroPos.x, state.heroPos.y);
+          }
+          if (this.missionTimer <= 0) {
+            showRadio('EXTRACTION', 'Time low—tap RESCUE to pull back to the Helix car.', 2.6, false);
+            this.missionTimer = 15;
+          }
+        },
+
+        onMissionComplete() {
+          this.stability = Math.min(100, this.stability + 10);
+          showRadio('313 GRID', `District stability now ${this.stability}%.`, 2.6, false);
+        },
+
+        drawOverlay(ctx) {
+          if (state.scene === 'HIGHWAY') {
+            ctx.save();
+            ctx.fillStyle = 'rgba(125, 211, 252, 0.85)';
+            ctx.font = '800 9px sans-serif';
+            ctx.textAlign = 'left';
+            ctx.fillText(`313 STABILITY: ${this.stability}%`, 10, H - 12);
+            ctx.restore();
+            return;
+          }
+          const hx = this.hazardX * W;
+          ctx.save();
+          ctx.fillStyle = '#fde047';
+          ctx.font = '900 10px sans-serif';
+          ctx.textAlign = 'right';
+          ctx.fillText(`TIMER ${Math.ceil(this.missionTimer)}s`, W - 12, 24);
+          ctx.fillStyle = 'rgba(239, 68, 68, 0.85)';
+          ctx.fillRect(hx - 14, H * 0.56, 28, 18);
+          ctx.restore();
+        }
+      };
 
       function getChapterForLap(lap) {
         let current = CHAPTERS[0];
@@ -395,6 +556,17 @@
         document.getElementById('hud-wallet').textContent = `${readWalletPts().toLocaleString()}`;
       }
 
+      function getCodexLogs() {
+        try {
+          const logs = JSON.parse(localStorage.getItem(CODEX_KEY) || '[]');
+          return Array.isArray(logs) ? logs : [];
+        } catch (_) { return []; }
+      }
+      function updateCodexBadge() {
+        const el = document.getElementById('codex-btn');
+        if (el) el.textContent = `CODEX: ${getCodexLogs().length}`;
+      }
+
       function loadImg(list) {
         let i = 0; const img = new Image();
         img.onerror = () => { i += 1; if (i < list.length) img.src = list[i]; };
@@ -442,11 +614,40 @@
         boltArcs: [], missiles: [], energyPulses: [], explosions: [], hitCooldown: 0, roadScroll: 0, shake: 0, scoreBank: 0,
         radioTimer: 0, radioCooldown: 0, radioQueue: [], lastMileCheckin: -1, exchangeCursor: 0,
         dockMiles: 36.0, dockScreenY: -120, dockScreenX: 0, dockActive: false, dockUnlocked: false,
+        cruiseMode: false,
+        scene: 'HIGHWAY',
+        activeMission: null,
+        beacon: null,
+        beaconSpawnCd: 4.5,
+        heroPos: { x: 200, y: 500, rescued: false, pulseCd: 0, shieldTimer: 0 },
+        savedDome: false,
         apaches: [], siegeTank: null, convoyHauler: null, barricades: [], mines: [], chasers: [], oncomingTrucks: [], orbs: [], shots: [], sparks: [], slipstream: [], floatTicks: []
       };
       let surgeBeam = null;
       const player = { lane: 1, x: W * 0.5, y: H - 125, bank: 0 };
       const input = { left: false, right: false, gas: false, brake: false };
+
+      let savedBtnLabels = null;
+      function setOnFootControls(active) {
+        const map = {
+          'btn-volt': 'PULSE',
+          'btn-shock': 'AEGIS',
+          'btn-turbo': 'RESCUE'
+        };
+        if (active && !savedBtnLabels) {
+          savedBtnLabels = {};
+          Object.keys(map).forEach(id => {
+            const el = document.getElementById(id);
+            if (el) { savedBtnLabels[id] = el.textContent; el.textContent = map[id]; }
+          });
+        } else if (!active && savedBtnLabels) {
+          Object.entries(savedBtnLabels).forEach(([id, txt]) => {
+            const el = document.getElementById(id);
+            if (el) el.textContent = txt;
+          });
+          savedBtnLabels = null;
+        }
+      }
 
       function bossScale() {
         return 1 + Math.max(0, state.lap - 4) * 0.08;
@@ -488,7 +689,7 @@
         const totalPts = runPoints + state.scoreBank;
         if (totalPts >= 1500 && state.upgradeTier < 1) {
           state.upgradeTier = 1;
-          state.rigIdx = 2; // JEEP
+          state.rigIdx = 2;
           state.shiftRingTimer = 0.85;
           state.hull = Math.min(100, state.hull + 20);
           document.getElementById('hud-rig').textContent = currentRig();
@@ -497,7 +698,7 @@
           playTurboRev();
         } else if (totalPts >= 3200 && state.upgradeTier < 2) {
           state.upgradeTier = 2;
-          state.rigIdx = 3; // BATTLE TANK
+          state.rigIdx = 3;
           state.shiftRingTimer = 0.85;
           state.hull = Math.min(100, state.hull + 25);
           document.getElementById('hud-rig').textContent = currentRig();
@@ -518,6 +719,8 @@
 
       function resetRunToStart() {
         document.getElementById('end-modal').classList.remove('open');
+        setOnFootControls(false);
+        state.scene = 'HIGHWAY'; state.activeMission = null; state.beacon = null; state.beaconSpawnCd = 4.5;
         state.chapterNum = 1; state.chapterBannerTimer = 0; state.lastChapterBannerLap = 1;
         state.rigIdx = 0; state.upgradeTier = 0; state.lap = 1; state.miles = 0; state.speed = 155; state.hull = 100;
         state.rescuesLeft = 1; state.gameOver = false; state.victoryShown = false;
@@ -536,6 +739,7 @@
         document.getElementById('hud-rig').textContent = currentRig();
         document.getElementById('hud-wallet').textContent = `${readWalletPts().toLocaleString()}`;
         updateHullHUD();
+        updateCodexBadge();
         showChapterBanner(CHAPTERS[0]);
       }
 
@@ -574,6 +778,8 @@
       }
       function renderPOTD() {
         const list = getDailyBoard(), leader = list[0];
+        document.getElementById('modal-title').textContent = 'Detroit \'313 • Player of the Day';
+        document.getElementById('potd-save-btn').style.display = 'inline-block';
         document.getElementById('potd-btn').textContent = leader ? `POTD: ${leader.tag}` : 'POTD: --';
         document.getElementById('tag-btn').textContent = `TAG: ${playerTag}`;
         document.getElementById('hud-weekend').style.display = isWeekendChallenge() ? 'inline-block' : 'none';
@@ -583,6 +789,15 @@
           (list.length
             ? list.map((e, i) => `${i === 0 ? '👑' : `#${i + 1}`} <strong>${e.tag}</strong> — ${e.pts.toLocaleString()} pts (${e.locks} locks • ${e.rig})`).join('<br>')
             : 'No runs logged today yet.');
+      }
+      function openCodexModal() {
+        const logs = getCodexLogs();
+        document.getElementById('modal-title').textContent = 'Vanguard Codex • Detroit Logs';
+        document.getElementById('potd-save-btn').style.display = 'none';
+        document.getElementById('potd-body').innerHTML = logs.length
+          ? logs.map((entry, idx) => `<div style="margin-bottom:8px;padding:6px;border:1px solid rgba(56,189,248,0.35);border-radius:6px;"><strong>#${idx + 1}</strong> ${entry}</div>`).join('')
+          : 'No lore entries unlocked yet. Toggle <strong>CRUISE: ON</strong> and steer into a <strong>RESCUE</strong> or <strong>RAID</strong> beacon.';
+        document.getElementById('potd-modal').classList.add('open');
       }
 
       function currentRig() { return RIGS[state.rigIdx]; }
@@ -639,6 +854,75 @@
         playExplosionSfx(scale >= 1.2);
       }
       function addFloatTick(x, y, text, color = '#fde047') { state.floatTicks.push({ x, y, text, color, life: 0.9 }); }
+
+      // Sandbox Mission Helpers
+      function spawnSandboxBeacon() {
+        if (state.beacon || state.scene !== 'HIGHWAY') return;
+        const kind = Math.random() < 0.58 ? 'blue' : 'amber';
+        const lane = kind === 'blue' ? 0 : LANES - 1;
+        state.beacon = { kind, lane, y: -56, mission: sandboxExt.pickMission(kind) };
+      }
+      function enterSandboxMission(mission) {
+        state.savedDome = state.domeActive;
+        state.domeActive = true;
+        state.activeMission = mission;
+        state.scene = mission.mode;
+        state.beacon = null;
+        state.heroPos = {
+          x: W * 0.5,
+          y: mission.mode === 'REVERSE_TOP_DOWN' ? 76 : H - 125,
+          rescued: false,
+          pulseCd: 0,
+          shieldTimer: 0
+        };
+        setOnFootControls(true);
+        playMotoRoar();
+        sandboxExt.onMissionStart(mission);
+      }
+      function handleOnFootRescueAction() {
+        const m = state.activeMission;
+        if (!m) return;
+        if (state.scene === 'SIDE_VIEW_RESCUE') {
+          state.scene = 'BUILDING_INTERIOR';
+          state.heroPos.x = 74;
+          playBump(520);
+          showRadio('CLINIC', `Inside ${m.buildingName}. Reach the far wing to rescue.`, 2.6, false);
+          return;
+        }
+        if (state.scene === 'BUILDING_INTERIOR' && !state.heroPos.rescued) {
+          state.heroPos.rescued = true;
+          playBump(740);
+          addFloatTick(state.heroPos.x, state.heroPos.y - 34, 'CARRIER SECURED!', '#4ade80');
+          showRadio('MARCUS', 'Carrier secured! Tap RESCUE to exit.', 2.6, false);
+          return;
+        }
+        if (state.scene === 'REVERSE_TOP_DOWN' && !state.heroPos.rescued) {
+          state.heroPos.rescued = true;
+          playBump(740);
+          addFloatTick(state.heroPos.x, state.heroPos.y - 34, 'CODEX RECOVERED!', '#fde047');
+          showRadio('CODEX', 'Data recovered! Tap RESCUE at top hatch.', 2.6, false);
+          return;
+        }
+        if (state.heroPos.rescued) {
+          const logs = getCodexLogs();
+          if (!logs.includes(m.codexEntry)) {
+            logs.push(m.codexEntry);
+            localStorage.setItem(CODEX_KEY, JSON.stringify(logs));
+          }
+          updateCodexBadge();
+          syncWallet(m.rewardPts, m.rewardOre);
+          state.hull = Math.min(100, state.hull + 12);
+          state.domeCharge = Math.min(100, state.domeCharge + 30);
+          addFloatTick(player.x, player.y - 46, `+${m.rewardOre} ORE • CODEX LOGGED`, '#fde047');
+          state.scene = 'HIGHWAY';
+          state.activeMission = null;
+          state.beaconSpawnCd = state.cruiseMode ? 5.0 : 14.0;
+          state.domeActive = state.savedDome;
+          setOnFootControls(false);
+          playTurboRev();
+          sandboxExt.onMissionComplete();
+        }
+      }
 
       function hurtPlayer(amount, fxX = player.x, fxY = player.y) {
         if (state.gameOver) return;
@@ -701,6 +985,12 @@
 
       function fireVolt() {
         if (state.gameOver) return;
+        if (state.scene !== 'HIGHWAY') {
+          state.heroPos.pulseCd = 0.28;
+          sparks(state.heroPos.x, state.heroPos.y, '#38bdf8', 12);
+          playBump(680);
+          return;
+        }
         const amp = 1 + (state.domeCharge / 100) * 1.8 + state.rigIdx * 0.15;
         const dmg = Math.round(44 * amp);
         const pts = [{ x: player.x, y: player.y - 26 }];
@@ -749,9 +1039,22 @@
         return cleared;
       }
 
-      function toggleDome() { if (state.gameOver) return; state.domeActive = !state.domeActive; if (state.domeActive) blastWithDomePulse(); }
+      function toggleDome() {
+        if (state.gameOver) return;
+        if (state.scene !== 'HIGHWAY') {
+          state.heroPos.shieldTimer = 2.5;
+          playBump(340);
+          return;
+        }
+        state.domeActive = !state.domeActive;
+        if (state.domeActive) blastWithDomePulse();
+      }
       function activateTurbo() {
         if (state.gameOver) return;
+        if (state.scene !== 'HIGHWAY') {
+          handleOnFootRescueAction();
+          return;
+        }
         state.turboTimer = 4.4; state.shake = Math.max(state.shake, 8); playTurboRev();
         const roadW = Math.min(W * 0.78, 420), leftEdge = (W - roadW) * 0.5, rightEdge = (W + roadW) * 0.5;
         for (let i = 0; i < 16; i++) { const sideLeft = i % 2 === 0; state.slipstream.push({ x: sideLeft ? Math.random() * Math.max(12, leftEdge - 10) : Math.min(W - 6, rightEdge + 10 + Math.random() * Math.max(12, W - rightEdge - 14)), y: Math.random() * H, len: 44 + Math.random() * 34 }); }
@@ -900,6 +1203,10 @@
       canvas.addEventListener('pointermove', (e) => {
         if (!dragActive || state.gameOver) return;
         const rect = canvas.getBoundingClientRect(), px = e.clientX - rect.left;
+        if (state.scene !== 'HIGHWAY') {
+          state.heroPos.x = Math.max(36, Math.min(W - 36, px));
+          return;
+        }
         dragAccum += px - dragLastX; dragLastX = px;
         if (dragAccum > 42) { player.lane = Math.min(LANES - 1, player.lane + 1); dragAccum = 0; }
         else if (dragAccum < -42) { player.lane = Math.max(0, player.lane - 1); dragAccum = 0; }
@@ -924,6 +1231,14 @@
       document.getElementById('btn-turbo').addEventListener('pointerdown', e => { e.preventDefault(); activateTurbo(); });
       document.getElementById('btn-surge').addEventListener('pointerdown', e => { e.preventDefault(); triggerTrinitySurge(); });
       document.getElementById('btn-dock').addEventListener('pointerdown', e => { e.preventDefault(); portalToWakan(); });
+      document.getElementById('cruise-btn').addEventListener('click', function () {
+        state.cruiseMode = !state.cruiseMode;
+        this.textContent = state.cruiseMode ? 'CRUISE: ON' : 'CRUISE: OFF';
+        this.classList.toggle('active-mode', state.cruiseMode);
+        if (state.cruiseMode && !state.beacon && state.scene === 'HIGHWAY') spawnSandboxBeacon();
+        showRadio('NEXUS', state.cruiseMode ? 'Free-roam active. Steer into Blue (Rescue) or Amber (Raid).' : 'Campaign pacing restored.', 2.6, false);
+      });
+      document.getElementById('codex-btn').addEventListener('click', () => openCodexModal());
       document.getElementById('reset-btn').addEventListener('click', () => resetRunToStart());
       document.getElementById('end-retry-btn').addEventListener('click', () => resetRunToStart());
       document.getElementById('end-wakan-btn').addEventListener('click', () => portalToWakan());
@@ -942,8 +1257,10 @@
       let laneDebounce = 0, chaserTimer = 1.4, truckTimer = 1.8, barricadeTimer = 5.5, orbTimer = 2.6, last = performance.now();
       renderPOTD();
       updateHullHUD();
+      updateCodexBadge();
       document.getElementById('hud-wallet').textContent = `${readWalletPts().toLocaleString()}`;
       setTimeout(() => queueMileExchange(true), 1200);
+      sandboxExt.initRadioButton();
 
       function update(dt) {
         if (state.gameOver) return;
@@ -963,6 +1280,21 @@
           }
         }
 
+        if (state.scene !== 'HIGHWAY') {
+          const moveSpd = 195;
+          if (input.left) state.heroPos.x -= moveSpd * dt;
+          if (input.right) state.heroPos.x += moveSpd * dt;
+          state.heroPos.x = Math.max(38, Math.min(W - 38, state.heroPos.x));
+          if (state.scene === 'REVERSE_TOP_DOWN') {
+            const dir = state.heroPos.rescued ? -1 : 1;
+            state.heroPos.y = Math.max(66, Math.min(H - 104, state.heroPos.y + dir * 105 * dt));
+          }
+          state.heroPos.pulseCd = Math.max(0, (state.heroPos.pulseCd || 0) - dt);
+          state.heroPos.shieldTimer = Math.max(0, (state.heroPos.shieldTimer || 0) - dt);
+          sandboxExt.updateOnFoot(dt);
+          return;
+        }
+
         state.turboTimer = Math.max(0, state.turboTimer - dt);
         state.zokitoTimer = Math.max(0, state.zokitoTimer - dt);
         state.zokitoBeamTimer = Math.max(0, state.zokitoBeamTimer - dt);
@@ -980,6 +1312,22 @@
         state.speed += (targetSpd - state.speed) * Math.min(1, dt * (turboActive ? 7.5 : 5));
         state.roadScroll += state.speed * dt * (turboActive ? 1.55 : 1.25);
         state.miles += (state.speed / 3600) * dt * 15;
+
+        if (!state.beacon) {
+          state.beaconSpawnCd -= dt;
+          if (state.beaconSpawnCd <= 0 && (state.cruiseMode || state.lap >= 2)) {
+            spawnSandboxBeacon();
+            state.beaconSpawnCd = state.cruiseMode ? 7.5 : 18.0;
+          }
+        } else {
+          state.beacon.y += (state.speed * 0.52) * dt;
+          const bx = laneCenterX(state.beacon.lane, state.beacon.y);
+          if (Math.hypot(bx - player.x, state.beacon.y - player.y) < 54) {
+            enterSandboxMission(state.beacon.mission);
+            return;
+          }
+          if (state.beacon.y > H + 80) state.beacon = null;
+        }
 
         const lockRate = rig === 'HELIX' ? 28 : 22;
         if (!hover && state.speed >= 295 && state.speed <= 365) {
@@ -1080,7 +1428,7 @@
         if (state.dockActive && Math.hypot(player.x - state.dockScreenX, player.y - state.dockScreenY) < 62) { portalToWakan(); return; }
 
         const nextLap = Math.min(state.maxLaps, Math.floor(state.miles / 3.6) + 1);
-        if (nextLap > state.lap) {
+        if (nextLap > state.lap && !state.cruiseMode) {
           for (let l = state.lap + 1; l <= nextLap; l++) {
             state.lap = l; state.scoreBank += 150;
             const ch = getChapterForLap(l);
@@ -1383,7 +1731,7 @@
         updateHullHUD();
 
         document.getElementById('hud-chapter').textContent = `CH ${state.chapterNum}/${CHAPTERS.length}`;
-        document.getElementById('hud-lap').textContent = `${state.lap}/${state.maxLaps}`;
+        document.getElementById('hud-lap').textContent = state.cruiseMode ? 'CRUISE' : `${state.lap}/${state.maxLaps}`;
         document.getElementById('hud-mph').textContent = `${Math.round(state.speed)}`;
         document.getElementById('hud-dome').textContent = `${Math.round(state.domeCharge)}%`;
         const pFill = document.getElementById('pressure-fill'), pLbl = document.getElementById('pressure-label');
@@ -1475,7 +1823,77 @@
         ctx.restore();
       }
 
+      function renderSandboxScene() {
+        ctx.save();
+        if (state.scene === 'REVERSE_TOP_DOWN') {
+          ctx.fillStyle = '#090d1a';
+          ctx.fillRect(0, 0, W, H);
+          ctx.strokeStyle = 'rgba(245, 158, 11, 0.45)';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(24, 24, W - 48, H - 48);
+          ctx.fillStyle = '#fde047';
+          ctx.font = '900 11px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('TOP HATCH • DESCENT RAID', W * 0.5, 46);
+          ctx.fillStyle = state.heroPos.rescued ? '#4ade80' : '#f59e0b';
+          ctx.fillRect(W * 0.5 - 56, H - 122, 112, 24);
+          ctx.fillStyle = '#040814';
+          ctx.fillText(state.heroPos.rescued ? 'EXTRACTED' : 'CODEX CORE', W * 0.5, H - 106);
+        } else {
+          const grad = ctx.createLinearGradient(0, 0, 0, H);
+          grad.addColorStop(0, '#071326');
+          grad.addColorStop(0.72, '#132238');
+          grad.addColorStop(0.72, '#1e293b');
+          grad.addColorStop(1, '#0f172a');
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, 0, W, H);
+
+          ctx.fillStyle = state.scene === 'BUILDING_INTERIOR' ? 'rgba(15, 23, 42, 0.96)' : 'rgba(30, 41, 59, 0.92)';
+          ctx.fillRect(26, H * 0.24, W - 52, H * 0.48);
+          ctx.strokeStyle = '#38bdf8';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(26, H * 0.24, W - 52, H * 0.48);
+
+          const doorX = state.scene === 'BUILDING_INTERIOR' ? W - 76 : W * 0.5;
+          ctx.fillStyle = state.heroPos.rescued ? '#4ade80' : '#fde047';
+          ctx.fillRect(doorX - 24, H * 0.52, 48, H * 0.2);
+          ctx.fillStyle = '#f8fafc';
+          ctx.font = '900 10px sans-serif';
+          ctx.textAlign = 'center';
+          const label = state.scene === 'BUILDING_INTERIOR'
+            ? (state.heroPos.rescued ? 'TAP RESCUE → EXIT' : 'TAP RESCUE → CARRIER')
+            : 'TAP RESCUE → ENTER CLINIC';
+          ctx.fillText(label, W * 0.5, H * 0.16);
+        }
+
+        if (state.heroPos.shieldTimer > 0) {
+          ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.arc(state.heroPos.x, state.heroPos.y, 28, 0, Math.PI * 2); ctx.stroke();
+        }
+        if (state.heroPos.pulseCd > 0) {
+          ctx.strokeStyle = '#fde047'; ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.arc(state.heroPos.x, state.heroPos.y, 44, 0, Math.PI * 2); ctx.stroke();
+        }
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath();
+        ctx.arc(state.heroPos.x, state.heroPos.y, 16, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+
+        ctx.font = '900 10px sans-serif'; ctx.textAlign = 'center';
+        state.floatTicks.forEach(ft => { ctx.globalAlpha = Math.max(0, ft.life / 0.9); ctx.fillStyle = ft.color; ctx.fillText(ft.text, ft.x, ft.y); });
+        ctx.globalAlpha = 1;
+        sandboxExt.drawOverlay(ctx);
+        ctx.restore();
+      }
+
       function render() {
+        if (state.scene !== 'HIGHWAY') {
+          renderSandboxScene();
+          return;
+        }
         const hover = isHoverMode(), ch = getChapterForLap(state.lap);
         const roadW = Math.min(W * 0.78, 420), leftShoulderW = (W - roadW) * 0.5, rightStartX = (W + roadW) * 0.5;
         ctx.save();
@@ -1503,6 +1921,21 @@
           ctx.strokeStyle = 'rgba(250, 204, 21, 0.42)'; ctx.setLineDash([16, 18]); ctx.lineDashOffset = -state.roadScroll;
           for (let l = 1; l < LANES; l++) { ctx.beginPath(); for (let y = 0; y <= H; y += 20) { const lx = (W - roadW) * 0.5 + roadCurveOffset(y) + (l / LANES) * roadW; y === 0 ? ctx.moveTo(lx, y) : ctx.lineTo(lx, y); } ctx.stroke(); }
           ctx.setLineDash([]);
+        }
+
+        if (state.beacon) {
+          const bx = laneCenterX(state.beacon.lane, state.beacon.y);
+          const color = state.beacon.kind === 'blue' ? '#38bdf8' : '#f59e0b';
+          ctx.save();
+          ctx.strokeStyle = color;
+          ctx.fillStyle = state.beacon.kind === 'blue' ? 'rgba(56,189,248,0.22)' : 'rgba(245,158,11,0.22)';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(bx, state.beacon.y, 28 + Math.sin(performance.now() * 0.008) * 4, 0, Math.PI * 2);
+          ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#f8fafc'; ctx.font = '900 8px sans-serif'; ctx.textAlign = 'center';
+          ctx.fillText(state.beacon.kind === 'blue' ? 'RESCUE' : 'RAID', bx, state.beacon.y + 3);
+          ctx.restore();
         }
 
         if (state.dockActive) {
@@ -1641,6 +2074,7 @@
           ctx.save(); ctx.strokeStyle = `rgba(239, 68, 68, ${Math.min(0.75, state.hitFlash * 2.5)})`;
           ctx.lineWidth = 18; ctx.strokeRect(0, 0, W, H); ctx.restore();
         }
+        sandboxExt.drawOverlay(ctx);
         ctx.restore();
       }
 
