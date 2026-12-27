@@ -268,7 +268,7 @@
 
   <div id="radio-banner">
     <div id="radio-speaker">MOTHER LUETTA</div>
-    <div id="radio-text">Wakan Trench active. Collect Gold Marrow Cores to evolve your sub MK-1 → MK-3!</div>
+    <div id="radio-text">Quisqueya grid live. Harmonize the Guamo relays and protect your domes.</div>
   </div>
 
   <div id="countdown-layer">
@@ -287,7 +287,7 @@
       <button class="dpad-btn dpad-right" data-dir="right" title="Advance Right / Cities">▶</button>
       <button class="dpad-btn dpad-down" data-dir="down" title="Dive Deeper">▼</button>
       <button id="btn-goals" class="goals-side-btn" type="button">GOALS</button>
-      <button id="btn-cam" class="cam-side-btn">BRIDGE</button>
+      <button id="btn-cam" class="cam-side-btn">DOCK</button>
       <button id="btn-zokito" class="zokito-side-btn">ZOKITO<br>SURGE</button>
     </div>
 
@@ -305,7 +305,7 @@
       <div class="weap-row-bot">
         <button id="btn-laser" class="tac-btn">
           <span class="tac-icon">✴️</span>
-          <span id="lbl-laser">LASER PULSE</span>
+          <span id="lbl-laser">CONCH PULSE</span>
         </button>
         <button id="btn-flare" class="tac-btn">
           <span class="tac-icon">🔥</span>
@@ -330,7 +330,7 @@
   <div id="overlay">
     <div class="brief-card">
       <h1 id="ov-title">Wakan Trench Chapters</h1>
-      <p id="ov-desc">Full multi-sector chapters: <strong>Drill Rigs</strong>, <strong>Trench Patrol</strong>, <strong>City Domes</strong>, and <strong>Sub Bosses</strong>.</p>
+      <p id="ov-desc">Full multi-sector chapters: <strong>Drill Rigs</strong>, <strong>Trench Patrol</strong>, <strong>City-Dome Evacuation</strong>, and <strong>Sub Bosses</strong>.</p>
       <div id="chapter-grid" class="chapter-grid"></div>
       <div class="ov-actions">
         <button id="ov-btn" class="start-btn" type="button">DIVE CHAPTER 1</button>
@@ -344,13 +344,13 @@
 (() => {
   const SPACE_FLEET_URL = 'spacefleet.html';
   const HANDOFF_KEY = 'rfl_campaign_handoff';
+  const BRAWLER_BUFF_KEY = 'rfl_wakan_brawler_buff';
   const CHAPTER_SAVE_KEY = 'rfl_wakan_chapters_v1';
   const DAILY_KEY = 'rfl_wakan_daily_v1';
   const WEEKLY_KEY = 'rfl_wakan_weekly_v1';
   const params = new URLSearchParams(window.location.search);
   const isCampaignMode = params.get('mode') === 'campaign';
 
-  // Paced multi-sector chapters: real rig/wave counts, patrol hold, and boss escalation
   const WAKAN_CHAPTERS = [
     { id: 1, title: 'Outpost Breach', rigs: 5, cities: 1, cityWaves: 4, patrolSec: 22, depthM: 200, bossType: null, rewardPts: 450, rewardMetal: 30 },
     { id: 2, title: 'Twin Relay Grid', rigs: 7, cities: 2, cityWaves: 5, patrolSec: 26, depthM: 420, bossType: 'MINI', rewardPts: 750, rewardMetal: 50 },
@@ -515,6 +515,13 @@
     trinityUnifiedActive: false, barrageCooldown: 0, autoFire: true, assistActive: false, assistTimer: 0,
     rescueCooldown: 0, extraction: null, lockedTarget: null, lockAlertCd: 0, hasIncomingLock: false,
     shakeTimer: 0, shakeMag: 0, bossSpawned: false, sonarPingTimer: 0, sonarPulseRadius: 0, empTimer: 0, evolveFlash: 0,
+    conchTier: 0, citizensSavedTotal: 0,
+    domeWalk: {
+      active: false, cityId: null, cityName: '',
+      heroX: 64, heroY: 0, facing: 1, pulseCd: 0, shieldTimer: 0,
+      citizens: [], droids: [], droidSpawnCd: 2.2,
+      relaysTuned: 0, relaysTarget: 2, cleared: false
+    },
     bubbles: [], fishSchools: [], thermalVents: [], mountainShelf: [], pickups: [], enemies: [],
     torpedoes: [], enemyTorpedoes: [], decoys: [], particles: [], popups: [], cities: [], rigs: [], boss: null
   };
@@ -522,6 +529,7 @@
 
   function getLorePath() {
     const intact = state.cities.filter(c => c.intact).length;
+    if (state.conchTier >= 2 && intact === state.cities.length) return 'GUAMO SANCTUARY';
     if (state.stealthScore >= state.aggressiveScore + 3 && state.signature <= 45) return 'SILENT CURRENT';
     if (intact === state.cities.length && state.stealthScore >= 2) return 'SANCTUARY KEEPER';
     return 'TRENCHBREAKER';
@@ -534,19 +542,13 @@
     const sectorSpacing = Math.max(520, W * 1.35);
     const firstCityX = Math.max(680, W * 1.65);
 
-    // Wide trench map so each city sits in its own stretch of ocean
-    state.maxWorldPanX = Math.max(
-      900,
-      firstCityX + sectorSpacing * Math.max(0, spec.cities - 1) - W * 0.45
-    );
-
+    state.maxWorldPanX = Math.max(900, firstCityX + sectorSpacing * Math.max(0, spec.cities - 1) - W * 0.45);
     state.mountainShelf = [];
     for (let i = 0; i <= 18; i++) {
       const x = (i / 18) * (W + state.maxWorldPanX + 260);
       const ridgeHeight = i % 2 === 0 ? 34 + (i % 3) * 10 : 14 + (i % 2) * 8;
       state.mountainShelf.push({ x, y: baseY - ridgeHeight });
     }
-
     state.thermalVents = [
       { worldX: W * 0.42, x: W * 0.42, y: baseY - 12, plumeTimer: 1.4, activePlume: 0, counted: false },
       { worldX: firstCityX - sectorSpacing * 0.45, x: 0, y: baseY - 14, plumeTimer: 2.3, activePlume: 0, counted: false },
@@ -573,12 +575,11 @@
     }
 
     const cityDefs = [
-      { name: 'NEXUS DOME', cellCol: 0, cellRow: 0 },
-      { name: 'HELIX SPIRE', cellCol: 1, cellRow: 0 },
-      { name: 'ALPHA GRID', cellCol: 0, cellRow: 1 }
+      { name: 'QUISQUEYA DOME', cellCol: 0, cellRow: 0 },
+      { name: 'LARIMAR SPIRE', cellCol: 1, cellRow: 0 },
+      { name: 'GUAMO HARBOR', cellCol: 0, cellRow: 1 }
     ].slice(0, spec.cities);
 
-    // Full-screen-distance spacing so you travel sector to sector
     const sectorSpacing = Math.max(520, W * 1.35);
     const firstCityX = Math.max(680, W * 1.65);
 
@@ -588,7 +589,7 @@
         id: idx + 1, name: def.name, cellCol: def.cellCol, cellRow: def.cellRow,
         worldX: wx, x: wx, y: shelfY - 92,
         w: 228, h: 152,
-        hp: 100, maxHp: 100, intact: true, resupplyCd: 0
+        hp: 100, maxHp: 100, intact: true, domeCleared: false, resupplyCd: 0
       };
     });
     syncWorldPositions();
@@ -617,6 +618,20 @@
     try { if (window.RFLBridge?.syncWallet) window.RFLBridge.syncWallet(p, o, p); } catch (_) {}
   }
 
+  function writeBrawlerBuff() {
+    try {
+      localStorage.setItem(BRAWLER_BUFF_KEY, JSON.stringify({
+        from: 'wakan-trench',
+        conchTier: Math.min(3, state.conchTier),
+        citizensSaved: state.citizensSavedTotal,
+        lorePath: getLorePath(),
+        tideGuard: state.conchTier >= 1,
+        conchStagger: state.conchTier >= 2,
+        timestamp: Date.now()
+      }));
+    } catch (_) {}
+  }
+
   function stopLoop() {
     clearTimeout(warpTimer); state.running = false; state.countingDown = false;
     countdownLayer.style.display = 'none'; lockWarning.style.display = 'none'; overlay.style.display = 'none';
@@ -632,8 +647,9 @@
 
   function transitionToSpaceFleet() {
     stopLoop();
+    writeBrawlerBuff();
     const nextUrl = SPACE_FLEET_URL + (isCampaignMode ? '?autolaunch=1&mode=campaign&from=wakan' : '?autolaunch=1');
-    try { localStorage.setItem(HANDOFF_KEY, JSON.stringify({ from: 'wakan-trench', subTier: sub.tier, lorePath: getLorePath(), chapter: state.chapter, score: state.score, metal: state.metalPoints, timestamp: Date.now() })); } catch (_) {}
+    try { localStorage.setItem(HANDOFF_KEY, JSON.stringify({ from: 'wakan-trench', subTier: sub.tier, conchTier: state.conchTier, lorePath: getLorePath(), chapter: state.chapter, score: state.score, metal: state.metalPoints, timestamp: Date.now() })); } catch (_) {}
     window.location.href = nextUrl;
   }
 
@@ -656,7 +672,10 @@
     trenchRigHelix: loadSprite('symbiote-trench-rig-helix.png'),
     citySheet: loadSprite('1797215669351.png'),
     shark: loadSprite('1798168047063.png'),
-    octopus: loadSprite('1798168064323.png')
+    octopus: loadSprite('1798168064323.png'),
+    wakanWalk: loadSprite('1798412720013.png'),
+    citizensSheet: loadSprite('1798412655491.png'),
+    sandboxDroids: loadSprite('1798408646142.png')
   };
 
   function showBanner(text) {
@@ -676,9 +695,88 @@
     else { state.sonarEnergy = Math.min(100, state.sonarEnergy + 40); state.score += 200; }
   }
 
-  function toggleBridgeView() { state.bridgeView = !state.bridgeView; btnCam.classList.toggle('active', state.bridgeView); btnCam.textContent = state.bridgeView ? 'SCOPE ON' : 'BRIDGE'; audio.sonarPing(state.depthM); }
+  function findNearestDockCity() {
+    let best = null, bestDist = 165;
+    for (const c of state.cities) {
+      if (!c.intact) continue;
+      const d = Math.hypot(sub.x - c.x, sub.y - c.y);
+      if (d < bestDist) { bestDist = d; best = c; }
+    }
+    return best;
+  }
+
+  function enterDomeWalk(city) {
+    const floorY = H - 228;
+    state.domeWalk = {
+      active: true, cityId: city.id, cityName: city.name,
+      heroX: 64, heroY: floorY, facing: 1, pulseCd: 0, shieldTimer: 1.5,
+      citizens: [0, 1, 2, 3].map((idx, i) => ({
+        slot: idx,
+        x: 132 + i * Math.min(82, (W - 210) / 3.2),
+        y: floorY,
+        saved: false
+      })),
+      droids: [
+        { x: W * 0.62, y: floorY, dir: -1, row: 0, hp: 60 },
+        { x: W * 0.82, y: floorY, dir: 1, row: 1, hp: 60 }
+      ],
+      droidSpawnCd: 3.6,
+      relaysTuned: 0, relaysTarget: 2, cleared: false
+    };
+    btnCam.classList.add('active'); btnCam.textContent = 'REBOARD';
+    audio.sonarPing(state.depthM);
+    showBanner(`${city.name} DOME • EVACUATE CITIZENS`);
+    showRadio('WAKAN', `Docked at ${city.name}. Walk into citizens to guide them, pulse droids, then re-board.`, 4.2);
+  }
+
+  function reboardSubFromDome() {
+    const dw = state.domeWalk;
+    if (!dw.active) return;
+    const city = state.cities.find(c => c.id === dw.cityId);
+    if (dw.cleared && city) {
+      city.domeCleared = true;
+      city.hp = Math.min(city.maxHp, city.hp + 25);
+      state.conchTier = Math.min(3, state.conchTier + 1);
+      state.score += 350;
+      state.metalPoints += 25;
+      sub.hp = Math.min(sub.maxHp, sub.hp + 25);
+      writeBrawlerBuff();
+      addPopup(sub.x, sub.y - 30, `CONCH TIER ${state.conchTier} READY!`, '#4ade80');
+      showRadio('MOTHER LUETTA', `Guamo relay harmonized! Tide-Guard ready for Apex Brawler.`, 3.8);
+    }
+    dw.active = false;
+    btnCam.classList.remove('active'); btnCam.textContent = 'DOCK';
+    sub.invuln = 1.6;
+    audio.nanobotRepair();
+    if (state.phase === 'CITIES' && state.cities.every(c => !c.intact || c.domeCleared)) {
+      const spec = getChapterSpec(state.chapter);
+      if (spec.bossType) spawnBoss(spec.bossType);
+      else completeChapter();
+    }
+  }
+
+  function handleDockOrScopeButton() {
+    if (!state.running) return;
+    if (state.domeWalk.active) { reboardSubFromDome(); return; }
+    const nearCity = findNearestDockCity();
+    if (nearCity && (state.phase === 'CITIES' || nearCity.domeCleared === false)) {
+      enterDomeWalk(nearCity);
+      return;
+    }
+    state.bridgeView = !state.bridgeView;
+    btnCam.classList.toggle('active', state.bridgeView);
+    btnCam.textContent = state.bridgeView ? 'SCOPE ON' : 'DOCK';
+    audio.sonarPing(state.depthM);
+  }
+
   function toggleSilentRunning() {
     if (!state.running) return;
+    if (state.domeWalk.active) {
+      state.domeWalk.shieldTimer = 2.8;
+      audio.flare();
+      addPopup(state.domeWalk.heroX, state.domeWalk.heroY - 38, 'LARIMAR AEGIS!', '#38bdf8');
+      return;
+    }
     state.silentRunning = !state.silentRunning; btnSilent.classList.toggle('active', state.silentRunning); lblSilent.textContent = state.silentRunning ? 'SILENT: ON' : 'SILENT RUN';
     if (state.silentRunning) { state.stealthScore += 1; const before = state.enemyTorpedoes.length; state.enemyTorpedoes = state.enemyTorpedoes.filter(et => !et.lockedPlayer || Math.hypot(et.x - sub.x, et.y - sub.y) > 130); if (state.enemyTorpedoes.length < before) { dailyStats.silentSlips += 1; saveChallenges(); } }
   }
@@ -708,16 +806,19 @@
       silentRunning: false, signature: 100, stealthScore: 0, aggressiveScore: 0, waterNetTimer: 0, sharkStrikeTimer: 0,
       extraction: null, lockedTarget: null, lockAlertCd: 0, hasIncomingLock: false, shakeTimer: 0,
       shakeMag: 0, bossSpawned: false, sonarPingTimer: 0, sonarPulseRadius: 0, empTimer: 0, evolveFlash: 0,
+      conchTier: 0, citizensSavedTotal: 0,
+      domeWalk: { active: false, cityId: null, cityName: '', heroX: 64, heroY: H - 228, facing: 1, pulseCd: 0, shieldTimer: 0, citizens: [], droids: [], droidSpawnCd: 3.6, relaysTuned: 0, relaysTarget: 2, cleared: false },
       pickups: [], enemies: [], torpedoes: [], enemyTorpedoes: [], decoys: [], particles: [], popups: [], boss: null
     });
-    btnSilent.classList.remove('active'); lblSilent.textContent = 'SILENT RUN'; lblTorpedo.textContent = 'TORPEDOES: AUTO';
+    btnSilent.classList.remove('active'); btnCam.classList.remove('active'); btnCam.textContent = 'DOCK';
+    lblSilent.textContent = 'SILENT RUN'; lblTorpedo.textContent = 'TORPEDOES: AUTO';
     sub.x = Math.min(96, W * 0.22); sub.y = 175; sub.targetX = sub.x; sub.targetY = sub.y;
     applyHullProfile(ch >= 3 ? 2 : 1); sub.hp = sub.maxHp; sub.invuln = 1.0;
     overlay.style.display = 'none'; ovDeeperBtn.style.display = 'none'; bossHud.style.display = 'none';
     hudChapter.textContent = `${ch}/4`; initEcosystem(); layoutCitiesAndRigs(); updateChallengeStrip();
     state.rigs.slice(0, 3).forEach(r => spawnDefenderDroid(r.x, r.y, r.id, false));
     spawnOceanPickup('marrow', W * 0.45, 98); spawnOceanPickup('metal', W * 0.68, 122);
-    showRadio('MOTHER LUETTA', `Ch.${ch} (${spec.title}): Breach ${spec.rigs} rigs, hold trench patrol, then sweep right to defend ${spec.cities} ${spec.cities === 1 ? 'city' : 'cities'}.`, 4.0);
+    showRadio('MOTHER LUETTA', `Ch.${ch} (${spec.title}): Clear ${spec.rigs} rigs, patrol, then dock at ${spec.cities} ${spec.cities === 1 ? 'city' : 'cities'} to evacuate citizens.`, 4.2);
   }
 
   function beginCountdown(targetChapter) {
@@ -727,7 +828,9 @@
   }
 
   function startExtractionAndDecoyBlast(isCriticalEmergency = false) {
-    if (!state.running || state.extraction) return;
+    if (!state.running) return;
+    if (state.domeWalk.active) { reboardSubFromDome(); return; }
+    if (state.extraction) return;
     if (!isCriticalEmergency && state.rescueCooldown > 0) return;
     if (!isCriticalEmergency) state.rescueCooldown = 12.0;
     state.aggressiveScore += 1; state.signature = Math.min(100, state.signature + 22);
@@ -756,7 +859,10 @@
     const spec = getChapterSpec(state.chapter);
     state.phase = 'CITIES';
     state.cityWavesRemaining = spec.cityWaves;
-    showBanner(`SECTOR 3: DEFEND ${spec.cities} ${spec.cities === 1 ? 'CITY' : 'CITIES'}`);
+    const firstCity = state.cities.find(c => c.intact);
+    if (firstCity) state.worldPanX = Math.max(0, Math.min(state.maxWorldPanX, firstCity.worldX - W * 0.5));
+    syncWorldPositions();
+    showBanner(`SECTOR 3: DOCK & DEFEND ${spec.cities} ${spec.cities === 1 ? 'CITY' : 'CITIES'}`);
     audio.sonarPing(state.depthM);
     for (let i = 0; i < Math.min(6, spec.cities * 2); i++) spawnDefenderDroid(W * (0.42 + (i % 4) * 0.14), H * 0.34, null, true);
   }
@@ -781,7 +887,7 @@
   }
 
   const keys = {}, dpadState = { left: false, right: false, up: false, down: false };
-  window.addEventListener('keydown', e => { if (!state.running) return; const k = e.key.toLowerCase(); keys[k] = true; if (k === 'v') toggleBridgeView(); if (k === 'c') toggleSilentRunning(); if (k === 'f') launchDecoyFlare(); if (k === 'e' || k === 'b') fireLaserPulse(); if (k === 'r') startExtractionAndDecoyBlast(false); if (k === 'x') fireBarrageSalvo(); if (k === ' ') fireTorpedoSalvo(); });
+  window.addEventListener('keydown', e => { if (!state.running) return; const k = e.key.toLowerCase(); keys[k] = true; if (k === 'v') handleDockOrScopeButton(); if (k === 'c') toggleSilentRunning(); if (k === 'f') launchDecoyFlare(); if (k === 'e' || k === 'b') fireLaserPulse(); if (k === 'r') startExtractionAndDecoyBlast(false); if (k === 'x') fireBarrageSalvo(); if (k === ' ') fireTorpedoSalvo(); });
   window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
 
   document.querySelectorAll('.dpad-btn').forEach(btn => {
@@ -794,17 +900,30 @@
   canvas.addEventListener('pointerdown', e => {
     if (!state.running) return; audio.unlock();
     const rect = canvas.getBoundingClientRect();
-    sub.targetX = Math.max(48, Math.min(W - 48, e.clientX - rect.left));
-    sub.targetY = Math.max(84, Math.min(H - 275, e.clientY - rect.top));
+    const px = e.clientX - rect.left, py = e.clientY - rect.top;
+    if (state.domeWalk.active) {
+      if (px < state.domeWalk.heroX - 4) state.domeWalk.facing = -1;
+      else if (px > state.domeWalk.heroX + 4) state.domeWalk.facing = 1;
+      state.domeWalk.heroX = Math.max(36, Math.min(W - 36, px));
+      return;
+    }
+    sub.targetX = Math.max(48, Math.min(W - 48, px));
+    sub.targetY = Math.max(84, Math.min(H - 275, py));
   });
   canvas.addEventListener('pointermove', e => {
     if (!state.running || !(e.buttons > 0 || e.pointerType === 'touch')) return;
-    const rect = canvas.getBoundingClientRect();
-    sub.targetX = Math.max(48, Math.min(W - 48, e.clientX - rect.left));
+    const rect = canvas.getBoundingClientRect(), px = e.clientX - rect.left;
+    if (state.domeWalk.active) {
+      if (px < state.domeWalk.heroX - 4) state.domeWalk.facing = -1;
+      else if (px > state.domeWalk.heroX + 4) state.domeWalk.facing = 1;
+      state.domeWalk.heroX = Math.max(36, Math.min(W - 36, px));
+      return;
+    }
+    sub.targetX = Math.max(48, Math.min(W - 48, px));
     sub.targetY = Math.max(84, Math.min(H - 275, e.clientY - rect.top));
   });
 
-  btnCam.addEventListener('click', () => { audio.unlock(); toggleBridgeView(); });
+  btnCam.addEventListener('click', () => { audio.unlock(); handleDockOrScopeButton(); });
   btnSilent.addEventListener('click', () => { audio.unlock(); toggleSilentRunning(); });
   btnZokito.addEventListener('click', () => { audio.unlock(); startExtractionAndDecoyBlast(false); });
   btnFlare.addEventListener('click', () => { audio.unlock(); launchDecoyFlare(); });
@@ -814,9 +933,30 @@
   ovBtn.addEventListener('click', () => { clearTimeout(warpTimer); overlay.style.display = 'none'; beginCountdown(selectedChapter); });
   ovDeeperBtn.addEventListener('click', () => { clearTimeout(warpTimer); overlay.style.display = 'none'; transitionToSpaceFleet(); });
 
-  function launchDecoyFlare() { if (!state.running || state.flares <= 0) return; state.flares -= 1; state.stealthScore += 2; audio.flare(); state.decoys.push({ x: sub.x + 32, y: sub.y + 8, vx: 95, vy: 42, life: 4.5, r: 125 }); addPopup(sub.x + 18, sub.y - 22, 'DECOY FLARE!', '#fde047'); }
+  function triggerDomePulse() {
+    const dw = state.domeWalk;
+    dw.pulseCd = 0.35;
+    audio.sonarBeam();
+    spawnParticles(dw.heroX, dw.heroY - 22, '#22d3ee', 14);
+    for (let i = dw.droids.length - 1; i >= 0; i--) {
+      if (Math.abs(dw.droids[i].x - dw.heroX) < 120) {
+        spawnParticles(dw.droids[i].x, dw.droids[i].y - 16, '#fde047', 10);
+        dw.droids.splice(i, 1);
+        state.score += 120;
+      }
+    }
+  }
+
+  function launchDecoyFlare() {
+    if (!state.running) return;
+    if (state.domeWalk.active) { triggerDomePulse(); return; }
+    if (state.flares <= 0) return;
+    state.flares -= 1; state.stealthScore += 2; audio.flare();
+    state.decoys.push({ x: sub.x + 32, y: sub.y + 8, vx: 95, vy: 42, life: 4.5, r: 125 });
+    addPopup(sub.x + 18, sub.y - 22, 'DECOY FLARE!', '#fde047');
+  }
   function fireTorpedoSalvo() {
-    if (!state.running || state.extraction || state.torpedoes.length >= 24) return;
+    if (!state.running || state.domeWalk.active || state.extraction || state.torpedoes.length >= 24) return;
     audio.torpedo(false); state.signature = Math.min(100, state.signature + 6);
     const target = state.boss || state.rigs.find(r => !r.destroyed) || state.enemies[0] || null;
     const baseAng = target ? Math.atan2(target.y - sub.y, target.x - sub.x) : 0;
@@ -824,16 +964,63 @@
     (sub.tier === 1 ? [0] : (sub.tier === 2 ? [-0.09, 0.09] : [-0.14, 0, 0.14])).forEach(off => state.torpedoes.push({ x: sub.x + 40, y: sub.y + off * 36, vx: Math.cos(baseAng + off) * 560, vy: Math.sin(baseAng + off) * 560, dmg, domeMult: 1.25, color: sub.tier >= 3 ? '#38bdf8' : '#fde047', trail: [] }));
   }
   function fireBarrageSalvo() {
-    if (!state.running || state.extraction || state.barrageCooldown > 0) return;
+    if (!state.running || state.domeWalk.active || state.extraction || state.barrageCooldown > 0) return;
     state.barrageCooldown = 3.2; state.waterNetTimer = 4.5; state.signature = Math.min(100, state.signature + 12);
     state.enemies.forEach(en => { en.snareTimer = 4.5; }); audio.torpedo(true);
     addPopup(sub.x + 40, sub.y - 24, 'OCTOPUS SNARE!', '#22d3ee');
     [-0.22, -0.11, 0, 0.11, 0.22].forEach(off => state.torpedoes.push({ x: sub.x + 42, y: sub.y + 2, vx: Math.cos(off) * 530, vy: Math.sin(off) * 530, dmg: 20, domeMult: 1.85, color: '#22d3ee', trail: [] }));
   }
   function fireLaserPulse() {
-    if (!state.running || state.sonarEnergy < 35 || state.sonarBeamTimer > 0) return;
+    if (!state.running) return;
+    if (state.domeWalk.active) { triggerDomePulse(); return; }
+    if (state.sonarEnergy < 35 || state.sonarBeamTimer > 0) return;
     state.sonarEnergy -= 35; state.sonarBeamTimer = 1.1; state.signature = Math.min(100, state.signature + 18);
     state.trinityUnifiedActive = state.assistActive; audio.sonarBeam();
+  }
+
+  function updateDomeWalk(dt) {
+    const dw = state.domeWalk;
+    const spd = 175;
+    if (keys['arrowleft'] || keys['a'] || dpadState.left) { dw.heroX -= spd * dt; dw.facing = -1; }
+    if (keys['arrowright'] || keys['d'] || dpadState.right) { dw.heroX += spd * dt; dw.facing = 1; }
+    dw.heroX = Math.max(36, Math.min(W - 36, dw.heroX));
+    dw.pulseCd = Math.max(0, dw.pulseCd - dt);
+    dw.shieldTimer = Math.max(0, dw.shieldTimer - dt);
+
+    for (const cit of dw.citizens) {
+      if (!cit.saved && Math.abs(cit.x - dw.heroX) < 34) {
+        cit.saved = true;
+        state.citizensSavedTotal += 1;
+        state.score += 150;
+        dw.relaysTuned = Math.min(dw.relaysTarget, dw.relaysTuned + 1);
+        audio.nanobotRepair();
+        addPopup(cit.x, cit.y - 54, 'CITIZEN GUIDED!', '#4ade80');
+      }
+    }
+
+    dw.droidSpawnCd -= dt;
+    if (dw.droidSpawnCd <= 0 && dw.droids.length < 3) {
+      dw.droidSpawnCd = 4.2;
+      dw.droids.push({ x: W - 40, y: dw.heroY, dir: -1, row: Math.floor(Math.random() * 4), hp: 60 });
+    }
+    for (let i = dw.droids.length - 1; i >= 0; i--) {
+      const dr = dw.droids[i];
+      dr.x += dr.dir * 82 * dt;
+      if (dr.x < 96) dr.dir = 1;
+      if (dr.x > W - 36) dr.dir = -1;
+      if (Math.abs(dr.x - dw.heroX) < 28 && dw.shieldTimer <= 0 && sub.invuln <= 0) {
+        sub.hp = Math.max(0, sub.hp - 6);
+        sub.invuln = 0.85;
+        triggerShake(3.8, 0.2);
+        addPopup(dw.heroX, dw.heroY - 46, '-6 HULL', '#fb7185');
+      }
+    }
+
+    if (!dw.cleared && dw.citizens.every(c => c.saved) && dw.droids.length === 0) {
+      dw.cleared = true;
+      showBanner('DOME SECURED • TAP REBOARD');
+      showRadio('WAKAN', 'Citizens safe and droids cleared. Tap REBOARD to return to the sub.', 3.8);
+    }
   }
 
   function updateExtractionSequence(dt) {
@@ -847,6 +1034,7 @@
     if (state.chapterCompletedGuard) return;
     state.chapterCompletedGuard = true;
     state.running = false; lockWarning.style.display = 'none'; bossHud.style.display = 'none';
+    writeBrawlerBuff();
     const spec = getChapterSpec(state.chapter);
     if (!chapterSave.completed.includes(state.chapter)) chapterSave.completed.push(state.chapter);
     if (state.chapter < 4 && chapterSave.unlocked < state.chapter + 1) chapterSave.unlocked = state.chapter + 1;
@@ -861,12 +1049,12 @@
     if (state.chapter < 4) {
       selectedChapter = state.chapter + 1;
       ovTitle.textContent = `Chapter ${state.chapter} Secured!`;
-      ovDesc.innerHTML = `<strong>${spec.title}</strong> cleared (${spec.rigs} Rigs, ${intactCount}/${spec.cities} Cities).<br>Next: <strong>Ch.${selectedChapter} — ${getChapterSpec(selectedChapter).rigs} Rigs → ${getChapterSpec(selectedChapter).cities} Cities</strong>.`;
+      ovDesc.innerHTML = `<strong>${spec.title}</strong> cleared (${intactCount}/${spec.cities} Domes, Conch Tier ${state.conchTier}).<br>Next: <strong>Ch.${selectedChapter} — ${getChapterSpec(selectedChapter).rigs} Rigs → ${getChapterSpec(selectedChapter).cities} Cities</strong>.`;
       ovBtn.textContent = `DIVE CHAPTER ${selectedChapter} →`;
       ovDeeperBtn.style.display = 'none';
     } else {
       ovTitle.textContent = 'Wakan Trench Cleared!';
-      ovDesc.innerHTML = `All 4 chapters conquered! Path: <strong>${getLorePath()}</strong> &bull; Cities Intact: <strong>${intactCount}/${spec.cities}</strong>.`;
+      ovDesc.innerHTML = `All 4 chapters conquered! Path: <strong>${getLorePath()}</strong> &bull; Citizens Saved: <strong>${state.citizensSavedTotal}</strong>.`;
       ovBtn.textContent = 'REPLAY CHAPTER 4';
       ovDeeperBtn.style.display = 'block';
       ovDeeperBtn.textContent = 'LAUNCH SPACE FLEET →';
@@ -879,6 +1067,19 @@
     if (radioTimer > 0) { radioTimer -= dt; if (radioTimer <= 0) radioBanner.style.display = 'none'; }
     if (state.countingDown) { state.countdownAcc += dt; if (state.countdownAcc >= 0.85) { state.countdownAcc = 0; state.countdownVal -= 1; if (state.countdownVal > 0) countdownNum.textContent = String(state.countdownVal); else { countdownLayer.style.display = 'none'; state.countingDown = false; state.running = true; showBanner(`CH.${state.chapter}: SEC 1 RIG BREACH (${state.rigsTarget} RIGS)`); } } return; }
     if (!state.running) return;
+    if (sub.invuln > 0) sub.invuln -= dt;
+    if (state.shakeTimer > 0) state.shakeTimer = Math.max(0, state.shakeTimer - dt);
+
+    if (state.domeWalk.active) {
+      updateDomeWalk(dt);
+      for (let i = state.particles.length - 1; i >= 0; i--) { const p = state.particles[i]; p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; if (p.life <= 0) state.particles.splice(i, 1); }
+      for (let i = state.popups.length - 1; i >= 0; i--) { const pop = state.popups[i]; pop.y -= 26 * dt; pop.life -= dt; if (pop.life <= 0) state.popups.splice(i, 1); }
+      hudHp.textContent = `${Math.round(sub.hp)}%`;
+      hudScore.textContent = state.score.toLocaleString();
+      hudSector.textContent = `DOME ${state.domeWalk.relaysTuned}/${state.domeWalk.relaysTarget}`;
+      return;
+    }
+
     spawnAcc += dt; state.sonarPingTimer += dt; state.sonarEnergy = Math.min(100, state.sonarEnergy + 12 * dt);
     if (state.waterNetTimer > 0) state.waterNetTimer = Math.max(0, state.waterNetTimer - dt);
     if (state.sharkStrikeTimer > 0) { state.sharkStrikeTimer = Math.max(0, state.sharkStrikeTimer - dt); state.sharkX += 340 * dt; }
@@ -886,8 +1087,6 @@
     if (state.barrageCooldown > 0) state.barrageCooldown = Math.max(0, state.barrageCooldown - dt);
     if (state.assistActive) { state.assistTimer -= dt; if (state.assistTimer <= 0) state.assistActive = false; }
     if (state.rescueCooldown > 0) state.rescueCooldown = Math.max(0, state.rescueCooldown - dt);
-    if (state.shakeTimer > 0) state.shakeTimer = Math.max(0, state.shakeTimer - dt);
-    if (sub.invuln > 0) sub.invuln -= dt;
 
     for (let i = state.decoys.length - 1; i >= 0; i--) {
       const dec = state.decoys[i];
@@ -910,6 +1109,11 @@
       sub.x += (sub.targetX - sub.x) * Math.min(1, dt * 8.5); sub.y += (sub.targetY - sub.y) * Math.min(1, dt * 8.5);
     }
     syncWorldPositions();
+
+    const nearDock = findNearestDockCity();
+    if (!btnCam.classList.contains('active')) {
+      btnCam.textContent = nearDock ? 'DOCK!' : (state.bridgeView ? 'SCOPE ON' : 'DOCK');
+    }
 
     for (const c of state.cities) {
       if (c.resupplyCd > 0) c.resupplyCd = Math.max(0, c.resupplyCd - dt);
@@ -1048,7 +1252,84 @@
 
   function drawSprite(sprObj, x, y, w, h, fallbackColor = '#38bdf8') { ctx.save(); ctx.translate(x, y); if (sprObj?.ready) ctx.drawImage(sprObj.img, -w * 0.5, -h * 0.5, w, h); else { ctx.fillStyle = fallbackColor; ctx.beginPath(); ctx.ellipse(0, 0, w * 0.45, h * 0.35, 0, 0, Math.PI * 2); ctx.fill(); } ctx.restore(); }
 
+  function renderDomeWalkScene() {
+    const dw = state.domeWalk;
+    const floorY = H - 228;
+    const grad = ctx.createLinearGradient(0, 68, 0, H);
+    grad.addColorStop(0, '#07243a'); grad.addColorStop(1, '#030d19');
+    ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
+
+    // Coastal dome glass arch & Larimar trim
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(W * 0.5, floorY, Math.min(W * 0.46, 230), Math.PI, 0); ctx.stroke();
+    ctx.fillStyle = '#0d2338'; ctx.fillRect(0, floorY, W, H - floorY);
+    ctx.fillStyle = '#fde047'; ctx.fillRect(0, floorY - 3, W, 3);
+
+    ctx.fillStyle = '#e0f2fe'; ctx.font = '900 11px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(`${dw.cityName} • GUAMO RELAYS ${dw.relaysTuned}/${dw.relaysTarget}`, W * 0.5, 134);
+
+    // Citizens sheet (1798412655491.png — 4 columns)
+    for (const cit of dw.citizens) {
+      ctx.save();
+      if (sprites.citizensSheet.ready) {
+        const cols = 4, fw = sprites.citizensSheet.img.naturalWidth / cols, fh = sprites.citizensSheet.img.naturalHeight;
+        const sx = (cit.slot % cols) * fw;
+        const h = 58, w = h * (fw / fh);
+        ctx.globalAlpha = cit.saved ? 0.55 : 1;
+        ctx.drawImage(sprites.citizensSheet.img, sx, 0, fw, fh, cit.x - w * 0.5, cit.y - h, w, h);
+      } else {
+        ctx.fillStyle = cit.saved ? '#4ade80' : '#fde047';
+        ctx.beginPath(); ctx.arc(cit.x, cit.y - 22, 11, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.fillStyle = cit.saved ? '#4ade80' : '#fde047';
+      ctx.font = '800 8px sans-serif';
+      ctx.fillText(cit.saved ? 'SAFE' : 'HELP', cit.x, cit.y + 11);
+      ctx.restore();
+    }
+
+    // Syndicate droids (1798408646142.png — 2x4 grid)
+    for (const dr of dw.droids) {
+      ctx.save();
+      if (sprites.sandboxDroids.ready) {
+        const cols = 4, rows = 4, fw = sprites.sandboxDroids.img.naturalWidth / cols, fh = sprites.sandboxDroids.img.naturalHeight / rows;
+        const col = Math.floor(performance.now() / 200) % 2;
+        ctx.translate(dr.x, dr.y - 20); ctx.scale(dr.dir, 1);
+        ctx.drawImage(sprites.sandboxDroids.img, col * fw, dr.row * fh, fw, fh, -24, -24, 48, 48);
+      } else {
+        ctx.fillStyle = '#ef4444'; ctx.fillRect(dr.x - 16, dr.y - 32, 32, 24);
+      }
+      ctx.restore();
+    }
+
+    // Wakan walking strip (1798412720013.png — 2 frames)
+    ctx.save();
+    if (dw.shieldTimer > 0) {
+      ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(dw.heroX, dw.heroY - 32, 36, 0, Math.PI * 2); ctx.stroke();
+    }
+    if (dw.pulseCd > 0) {
+      ctx.strokeStyle = '#fde047'; ctx.lineWidth = 3.5;
+      ctx.beginPath(); ctx.arc(dw.heroX, dw.heroY - 32, 54, 0, Math.PI * 2); ctx.stroke();
+    }
+    const moving = Boolean(keys['arrowleft'] || keys['a'] || dpadState.left || keys['arrowright'] || keys['d'] || dpadState.right);
+    if (sprites.wakanWalk.ready) {
+      const frame = moving ? (Math.floor(performance.now() / 150) % 2) : 0;
+      const fw = sprites.wakanWalk.img.naturalWidth / 2, fh = sprites.wakanWalk.img.naturalHeight;
+      const h = 68, w = h * (fw / fh);
+      ctx.translate(dw.heroX, dw.heroY); ctx.scale(dw.facing, 1);
+      ctx.drawImage(sprites.wakanWalk.img, frame * fw, 0, fw, fh, -w * 0.5, -h, w, h);
+    } else {
+      ctx.fillStyle = '#22d3ee'; ctx.fillRect(dw.heroX - 12, dw.heroY - 52, 24, 52);
+    }
+    ctx.restore();
+
+    ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center';
+    for (const pop of state.popups) { ctx.globalAlpha = Math.max(0, pop.life / pop.maxLife); ctx.fillStyle = pop.color; ctx.fillText(pop.text, pop.x, pop.y); }
+    ctx.globalAlpha = 1;
+  }
+
   function render() {
+    if (state.domeWalk.active) { renderDomeWalkScene(); return; }
     const shelfY = getShelfBaseY();
     ctx.save(); ctx.clearRect(0, 0, W, H);
     if (state.shakeTimer > 0) ctx.translate((Math.random() * 2 - 1) * state.shakeMag, (Math.random() * 2 - 1) * state.shakeMag);
@@ -1068,47 +1349,29 @@
     for (const b of state.bubbles) { ctx.fillStyle = `rgba(125,211,252,${b.alpha})`; ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill(); }
     for (const p of state.pickups) { ctx.fillStyle = p.kind === 'marrow' ? '#fde047' : '#4ade80'; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill(); }
 
-    // Scaled-up, landmark-style City Domes
     for (const c of state.cities) {
       if (c.x < -200 || c.x > W + 200) continue;
       ctx.save();
-
-      ctx.strokeStyle = c.intact ? 'rgba(56, 189, 248, 0.72)' : 'rgba(100, 116, 139, 0.35)';
+      ctx.strokeStyle = c.domeCleared ? '#4ade80' : (c.intact ? 'rgba(56, 189, 248, 0.72)' : 'rgba(100, 116, 139, 0.35)');
       ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.ellipse(c.x, c.y + c.h * 0.44, c.w * 0.56, 15, 0, 0, Math.PI * 2);
-      ctx.stroke();
-
+      ctx.beginPath(); ctx.ellipse(c.x, c.y + c.h * 0.44, c.w * 0.56, 15, 0, 0, Math.PI * 2); ctx.stroke();
       drawSprite(sprites.citySheet, c.x, c.y, c.w, c.h, c.intact ? '#38bdf8' : '#64748b');
-
-      ctx.fillStyle = c.intact ? '#e0f2fe' : '#94a3b8';
-      ctx.font = 'bold 10px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText(c.name, c.x, c.y - c.h * 0.54);
-
-      const barW = 96, barH = 5;
-      const barX = c.x - barW / 2, barY = c.y - c.h * 0.50 + 3;
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
-      ctx.fillRect(barX, barY, barW, barH);
-      ctx.fillStyle = c.hp > 40 ? '#38bdf8' : '#fb7185';
-      ctx.fillRect(barX, barY, barW * (Math.max(0, c.hp) / c.maxHp), barH);
-
+      ctx.fillStyle = c.domeCleared ? '#4ade80' : '#e0f2fe';
+      ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(c.domeCleared ? `${c.name} ✓` : c.name, c.x, c.y - c.h * 0.54);
+      const barW = 96, barH = 5, barX = c.x - barW / 2, barY = c.y - c.h * 0.50 + 3;
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.85)'; ctx.fillRect(barX, barY, barW, barH);
+      ctx.fillStyle = c.hp > 40 ? '#38bdf8' : '#fb7185'; ctx.fillRect(barX, barY, barW * (Math.max(0, c.hp) / c.maxHp), barH);
       ctx.restore();
     }
 
-    // Off-screen right-edge compass cue for the next intact city
     const nextCityRight = state.cities.find(c => c.intact && c.x > W + 40);
     if (nextCityRight) {
       const distM = Math.round((nextCityRight.x - W * 0.5) * 0.5);
       ctx.save();
-      ctx.fillStyle = 'rgba(5, 16, 34, 0.85)';
-      ctx.strokeStyle = 'rgba(56, 189, 248, 0.75)';
-      ctx.lineWidth = 1.5;
-      ctx.fillRect(W - 134, 148, 124, 24);
-      ctx.strokeRect(W - 134, 148, 124, 24);
-      ctx.fillStyle = '#38bdf8';
-      ctx.font = 'bold 9.5px sans-serif';
-      ctx.textAlign = 'right';
+      ctx.fillStyle = 'rgba(5, 16, 34, 0.85)'; ctx.strokeStyle = 'rgba(56, 189, 248, 0.75)'; ctx.lineWidth = 1.5;
+      ctx.fillRect(W - 134, 148, 124, 24); ctx.strokeRect(W - 134, 148, 124, 24);
+      ctx.fillStyle = '#38bdf8'; ctx.font = 'bold 9.5px sans-serif'; ctx.textAlign = 'right';
       ctx.fillText(`${nextCityRight.name} ▸ ${distM}m`, W - 16, 163);
       ctx.restore();
     }
@@ -1129,10 +1392,7 @@
       ctx.strokeStyle = 'rgba(34, 211, 238, 0.88)'; ctx.lineWidth = 3.5;
       ctx.setLineDash([9, 5]); ctx.beginPath(); ctx.arc(0, 0, 82, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
       if (sprites.octopus.ready) ctx.drawImage(sprites.octopus.img, -38, -38, 76, 76);
-      else {
-        ctx.fillStyle = 'rgba(34, 211, 238, 0.35)';
-        ctx.beginPath(); ctx.arc(0, 0, 32, 0, Math.PI * 2); ctx.fill();
-      }
+      else { ctx.fillStyle = 'rgba(34, 211, 238, 0.35)'; ctx.beginPath(); ctx.arc(0, 0, 32, 0, Math.PI * 2); ctx.fill(); }
       ctx.restore();
     }
 
