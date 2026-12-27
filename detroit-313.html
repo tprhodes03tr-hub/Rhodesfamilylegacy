@@ -449,7 +449,6 @@
           ctx.textAlign = 'right';
           ctx.fillText(`TIMER ${Math.ceil(this.missionTimer)}s`, W - 14, 48);
 
-          // Styled drone/laser hazard seated directly on the floor line
           ctx.fillStyle = '#ef4444';
           ctx.strokeStyle = '#fde047';
           ctx.lineWidth = 2;
@@ -608,6 +607,7 @@
       }
 
       const sprites = {
+        marcusFoot: loadImg(['marcus-prime-foot.png', 'marcus-prime-hero.png', 'marcus-prime-313-helix.png', '1796960817572.png']),
         helixCar: loadImg(['marcus-prime-313-helix.png', '1796960817572.png']),
         jeep313: loadImg(['1796960817572.png', 'marcus-prime-313-helix.png']),
         missileCar: loadImg(['1797873933817.png', 'marcus-prime-313-helix.png']),
@@ -638,7 +638,7 @@
         activeMission: null,
         beacon: null,
         beaconSpawnCd: 4.5,
-        heroPos: { x: 200, y: 500, rescued: false, pulseCd: 0, shieldTimer: 0 },
+        heroPos: { x: 200, y: 500, rescued: false, pulseCd: 0, shieldTimer: 0, facing: 1 },
         savedDome: false,
         apaches: [], siegeTank: null, convoyHauler: null, barricades: [], mines: [], chasers: [], oncomingTrucks: [], orbs: [], shots: [], sparks: [], slipstream: [], floatTicks: []
       };
@@ -895,10 +895,11 @@
         const groundY = Math.min(H - 96, H * 0.72);
         state.heroPos = {
           x: mission.mode === 'REVERSE_TOP_DOWN' ? W * 0.5 : 74,
-          y: mission.mode === 'REVERSE_TOP_DOWN' ? 92 : groundY - 16,
+          y: mission.mode === 'REVERSE_TOP_DOWN' ? 96 : groundY - 26,
           rescued: false,
           pulseCd: 0,
-          shieldTimer: 0
+          shieldTimer: 0,
+          facing: 1
         };
         setOnFootControls(true);
         playMotoRoar();
@@ -911,7 +912,8 @@
         if (state.scene === 'SIDE_VIEW_RESCUE') {
           state.scene = 'BUILDING_INTERIOR';
           state.heroPos.x = 74;
-          state.heroPos.y = groundY - 16;
+          state.heroPos.y = groundY - 26;
+          state.heroPos.facing = 1;
           playBump(520);
           showRadio('CLINIC', `Inside ${m.buildingName}. Reach the far wing to rescue.`, 2.6, false);
           return;
@@ -919,14 +921,14 @@
         if (state.scene === 'BUILDING_INTERIOR' && !state.heroPos.rescued) {
           state.heroPos.rescued = true;
           playBump(740);
-          addFloatTick(state.heroPos.x, state.heroPos.y - 34, 'CARRIER SECURED!', '#4ade80');
+          addFloatTick(state.heroPos.x, state.heroPos.y - 42, 'CARRIER SECURED!', '#4ade80');
           showRadio('MARCUS', 'Carrier secured! Tap RESCUE to exit.', 2.6, false);
           return;
         }
         if (state.scene === 'REVERSE_TOP_DOWN' && !state.heroPos.rescued) {
           state.heroPos.rescued = true;
           playBump(740);
-          addFloatTick(state.heroPos.x, state.heroPos.y - 34, 'CODEX RECOVERED!', '#fde047');
+          addFloatTick(state.heroPos.x, state.heroPos.y - 42, 'CODEX RECOVERED!', '#fde047');
           showRadio('CODEX', 'Data recovered! Tap RESCUE at top hatch.', 2.6, false);
           return;
         }
@@ -1232,6 +1234,8 @@
         if (!dragActive || state.gameOver) return;
         const rect = canvas.getBoundingClientRect(), px = e.clientX - rect.left;
         if (state.scene !== 'HIGHWAY') {
+          if (px < state.heroPos.x - 4) state.heroPos.facing = -1;
+          else if (px > state.heroPos.x + 4) state.heroPos.facing = 1;
           state.heroPos.x = Math.max(46, Math.min(W - 46, px));
           return;
         }
@@ -1312,14 +1316,14 @@
         if (state.scene !== 'HIGHWAY') {
           const moveSpd = 195;
           const groundY = Math.min(H - 96, H * 0.72);
-          if (input.left) state.heroPos.x -= moveSpd * dt;
-          if (input.right) state.heroPos.x += moveSpd * dt;
+          if (input.left) { state.heroPos.x -= moveSpd * dt; state.heroPos.facing = -1; }
+          if (input.right) { state.heroPos.x += moveSpd * dt; state.heroPos.facing = 1; }
           state.heroPos.x = Math.max(46, Math.min(W - 46, state.heroPos.x));
           if (state.scene === 'REVERSE_TOP_DOWN') {
             const dir = state.heroPos.rescued ? -1 : 1;
-            state.heroPos.y = Math.max(76, Math.min(H - 132, state.heroPos.y + dir * 105 * dt));
+            state.heroPos.y = Math.max(88, Math.min(H - 142, state.heroPos.y + dir * 105 * dt));
           } else {
-            state.heroPos.y = groundY - 16;
+            state.heroPos.y = groundY - 26;
           }
           state.heroPos.pulseCd = Math.max(0, (state.heroPos.pulseCd || 0) - dt);
           state.heroPos.shieldTimer = Math.max(0, (state.heroPos.shieldTimer || 0) - dt);
@@ -1855,11 +1859,51 @@
         ctx.restore();
       }
 
+      function drawMarcusOnFoot(heroX, heroY, facing, moving) {
+        const stride = moving ? Math.sin(performance.now() * 0.018) * 3 : 0;
+        const drawY = heroY + stride;
+        const footSprite = ready(sprites.marcusFoot) ? sprites.marcusFoot : activeSprite();
+
+        if (state.heroPos.shieldTimer > 0) {
+          ctx.save();
+          ctx.strokeStyle = '#38bdf8';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(heroX, drawY, 32, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+        if (state.heroPos.pulseCd > 0) {
+          ctx.save();
+          ctx.strokeStyle = '#fde047';
+          ctx.lineWidth = 3.5;
+          ctx.beginPath();
+          ctx.arc(heroX, drawY, 48, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        ctx.save();
+        ctx.translate(heroX, drawY);
+        ctx.scale(facing || 1, 1);
+        if (!drawSpriteFit(footSprite, 0, 0, 52, 62, '#38bdf8')) {
+          ctx.fillStyle = '#38bdf8';
+          ctx.beginPath();
+          ctx.arc(0, 0, 16, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#fde047';
+          ctx.lineWidth = 3;
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
       function renderSandboxScene() {
         const groundY = Math.min(H - 96, H * 0.72);
         const boxTop = Math.max(72, groundY - 210);
         const boxH = Math.max(150, groundY - boxTop);
         const m = state.activeMission || {};
+        const moving = Boolean(input.left || input.right);
 
         ctx.save();
         if (state.scene === 'REVERSE_TOP_DOWN') {
@@ -1872,10 +1916,12 @@
           ctx.font = '900 11px sans-serif';
           ctx.textAlign = 'center';
           ctx.fillText(`${(m.buildingName || 'DEEP CONDUIT').toUpperCase()} • TOP HATCH`, W * 0.5, 56);
+
+          const coreY = H - 122;
           ctx.fillStyle = state.heroPos.rescued ? '#4ade80' : '#f59e0b';
-          ctx.fillRect(W * 0.5 - 58, H - 122, 116, 26);
+          ctx.fillRect(W * 0.5 - 58, coreY, 116, 26);
           ctx.fillStyle = '#040814';
-          ctx.fillText(state.heroPos.rescued ? 'EXTRACTED' : 'CODEX CORE', W * 0.5, H - 105);
+          ctx.fillText(state.heroPos.rescued ? 'EXTRACTED' : 'CODEX CORE', W * 0.5, coreY + 17);
         } else {
           const skyGrad = ctx.createLinearGradient(0, 0, 0, groundY);
           skyGrad.addColorStop(0, '#051024');
@@ -1889,7 +1935,6 @@
           ctx.lineWidth = 2.5;
           ctx.beginPath(); ctx.moveTo(0, groundY); ctx.lineTo(W, groundY); ctx.stroke();
 
-          // Styled storefront / clinic interior frame anchored to groundY
           const inside = state.scene === 'BUILDING_INTERIOR';
           ctx.fillStyle = inside ? 'rgba(13, 23, 42, 0.96)' : 'rgba(20, 34, 58, 0.92)';
           ctx.fillRect(22, boxTop, W - 44, boxH);
@@ -1897,18 +1942,19 @@
           ctx.lineWidth = 2.5;
           ctx.strokeRect(22, boxTop, W - 44, boxH);
 
-          // Roof / awning trim
           ctx.fillStyle = inside ? '#15803d' : '#f59e0b';
           ctx.fillRect(18, boxTop - 12, W - 36, 14);
 
-          // Background windows
           ctx.fillStyle = 'rgba(253, 224, 71, 0.22)';
           for (let wx = 44; wx < W - 76; wx += 54) {
             ctx.fillRect(wx, boxTop + 22, 28, 36);
           }
 
-          // Doorway / extraction portal grounded on the floor
           const doorX = inside ? W - 74 : W * 0.5;
+          const pulseRing = 8 + Math.sin(performance.now() * 0.008) * 3;
+          ctx.strokeStyle = state.heroPos.rescued ? '#4ade80' : '#fde047';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(doorX - 24 - pulseRing * 0.35, groundY - 72, 48 + pulseRing * 0.7, 72);
           ctx.fillStyle = state.heroPos.rescued ? '#4ade80' : '#fde047';
           ctx.fillRect(doorX - 24, groundY - 72, 48, 72);
           ctx.fillStyle = '#040814';
@@ -1927,21 +1973,7 @@
           );
         }
 
-        if (state.heroPos.shieldTimer > 0) {
-          ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 3;
-          ctx.beginPath(); ctx.arc(state.heroPos.x, state.heroPos.y, 28, 0, Math.PI * 2); ctx.stroke();
-        }
-        if (state.heroPos.pulseCd > 0) {
-          ctx.strokeStyle = '#fde047'; ctx.lineWidth = 3;
-          ctx.beginPath(); ctx.arc(state.heroPos.x, state.heroPos.y, 44, 0, Math.PI * 2); ctx.stroke();
-        }
-        ctx.fillStyle = '#38bdf8';
-        ctx.beginPath();
-        ctx.arc(state.heroPos.x, state.heroPos.y, 16, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = '#fde047';
-        ctx.lineWidth = 3;
-        ctx.stroke();
+        drawMarcusOnFoot(state.heroPos.x, state.heroPos.y, state.heroPos.facing, moving);
 
         ctx.font = '900 10px sans-serif'; ctx.textAlign = 'center';
         state.floatTicks.forEach(ft => { ctx.globalAlpha = Math.max(0, ft.life / 0.9); ctx.fillStyle = ft.color; ctx.fillText(ft.text, ft.x, ft.y); });
