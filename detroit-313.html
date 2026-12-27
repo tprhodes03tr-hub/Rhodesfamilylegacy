@@ -357,6 +357,17 @@
             rewardPts: 750,
             rewardOre: 30,
             codexEntry: 'Log #04: Deep Conduit — Vanguard bloodlines resist Ouroboros resonance locks.'
+          },
+          {
+            id: 'woodward-subway-platform',
+            mode: 'SUBWAY_PLATFORM',
+            title: 'Woodward Subway Breach',
+            buildingName: '313 Underground Transit',
+            loreSpeaker: 'MARCUS',
+            loreText: 'Subway grid compromised! Clear the patrolling droids and hit the far turnstile.',
+            rewardPts: 600,
+            rewardOre: 22,
+            codexEntry: 'Log #05: Woodward Subway — Ouroboros relays piggyback on the third rail beneath 313.'
           }
         ],
 
@@ -397,6 +408,9 @@
         },
 
         pickMission(kind) {
+          if (kind === 'subway') {
+            return this.extraMissions.find(m => m.id === 'woodward-subway-platform');
+          }
           const pool = Object.values(SANDBOX_MISSIONS).concat(this.extraMissions);
           const matching = pool.filter(m => kind === 'blue' ? m.mode === 'SIDE_VIEW_RESCUE' : m.mode === 'REVERSE_TOP_DOWN');
           return matching[Math.floor(Math.random() * matching.length)] || SANDBOX_MISSIONS[kind];
@@ -446,7 +460,7 @@
           const hy = state.scene === 'REVERSE_TOP_DOWN'
             ? Math.max(120, Math.min(H - 170, state.heroPos.y + 42))
             : groundY - 26;
-          const row = state.scene === 'REVERSE_TOP_DOWN' ? 1 : 0;
+          const row = state.scene === 'REVERSE_TOP_DOWN' ? 1 : (state.scene === 'SUBWAY_PLATFORM' ? 2 : 0);
           const col = Math.floor(performance.now() / 220) % 2;
 
           ctx.save();
@@ -828,7 +842,7 @@
         document.getElementById('potd-save-btn').style.display = 'none';
         document.getElementById('potd-body').innerHTML = logs.length
           ? logs.map((entry, idx) => `<div style="margin-bottom:8px;padding:6px;border:1px solid rgba(56,189,248,0.35);border-radius:6px;"><strong>#${idx + 1}</strong> ${entry}</div>`).join('')
-          : 'No lore entries unlocked yet. Toggle <strong>CRUISE: ON</strong> and steer into a <strong>RESCUE</strong> or <strong>RAID</strong> beacon.';
+          : 'No lore entries unlocked yet. Toggle <strong>CRUISE: ON</strong> and steer into a <strong>RESCUE</strong>, <strong>SUBWAY</strong>, or <strong>RAID</strong> beacon.';
         document.getElementById('potd-modal').classList.add('open');
       }
 
@@ -891,14 +905,16 @@
 
       function spawnSandboxBeacon() {
         if (state.beacon || state.scene !== 'HIGHWAY') return;
-        const kind = Math.random() < 0.58 ? 'blue' : 'amber';
-        const lane = kind === 'blue' ? 0 : LANES - 1;
+        const roll = Math.random();
+        const kind = roll < 0.42 ? 'blue' : (roll < 0.76 ? 'amber' : 'subway');
+        const lane = kind === 'blue' ? 0 : (kind === 'subway' ? 1 : LANES - 1);
         state.beacon = { kind, lane, y: -56, mission: sandboxExt.pickMission(kind) };
       }
-      function enterSandboxMission(mission) {
+
+      function enterSandboxMission(mission, entryFrom = 'street') {
         state.savedDome = state.domeActive;
         state.domeActive = true;
-        state.activeMission = mission;
+        state.activeMission = { ...mission, entryFrom };
         state.scene = mission.mode;
         state.beacon = null;
         state.floatTicks = [];
@@ -914,8 +930,16 @@
         };
         setOnFootControls(true);
         playMotoRoar();
-        sandboxExt.onMissionStart(mission);
+        if (mission.mode === 'SUBWAY_PLATFORM') {
+          const line = entryFrom === 'maglev'
+            ? 'Breached from the Elevated Maglev! Bonus Ore active.'
+            : 'Entered via Woodward Subway Stairs.';
+          showRadio('TRANSIT', line, 2.8, false);
+        } else {
+          sandboxExt.onMissionStart(mission);
+        }
       }
+
       function handleOnFootRescueAction() {
         const m = state.activeMission;
         if (!m) return;
@@ -936,6 +960,13 @@
           showRadio('MARCUS', 'Carrier secured! Tap RESCUE to exit.', 2.6, false);
           return;
         }
+        if (state.scene === 'SUBWAY_PLATFORM' && !state.heroPos.rescued) {
+          state.heroPos.rescued = true;
+          playBump(740);
+          addFloatTick(state.heroPos.x, state.heroPos.y - 42, 'TURNSTILE BREACHED!', '#4ade80');
+          showRadio('MARCUS', 'Relay neutralized! Tap RESCUE to surface.', 2.6, false);
+          return;
+        }
         if (state.scene === 'REVERSE_TOP_DOWN' && !state.heroPos.rescued) {
           state.heroPos.rescued = true;
           playBump(740);
@@ -950,10 +981,12 @@
             localStorage.setItem(CODEX_KEY, JSON.stringify(logs));
           }
           updateCodexBadge();
-          syncWallet(m.rewardPts, m.rewardOre);
+          const bonusOre = m.entryFrom === 'maglev' ? 15 : 0;
+          const bonusPts = m.entryFrom === 'maglev' ? 250 : 0;
+          syncWallet(m.rewardPts + bonusPts, m.rewardOre + bonusOre);
           state.hull = Math.min(100, state.hull + 12);
           state.domeCharge = Math.min(100, state.domeCharge + 30);
-          addFloatTick(player.x, player.y - 46, `+${m.rewardOre} ORE • CODEX LOGGED`, '#fde047');
+          addFloatTick(player.x, player.y - 46, `+${m.rewardOre + bonusOre} ORE • CODEX LOGGED`, '#fde047');
           state.scene = 'HIGHWAY';
           state.activeMission = null;
           state.beaconSpawnCd = state.cruiseMode ? 5.0 : 14.0;
@@ -1096,6 +1129,10 @@
           handleOnFootRescueAction();
           return;
         }
+        if (isHoverMode() && state.hoverAutoTimer > 0) {
+          enterSandboxMission(sandboxExt.pickMission('subway'), 'maglev');
+          return;
+        }
         state.turboTimer = 4.4; state.shake = Math.max(state.shake, 8); playTurboRev();
         const roadW = Math.min(W * 0.78, 420), leftEdge = (W - roadW) * 0.5, rightEdge = (W + roadW) * 0.5;
         for (let i = 0; i < 16; i++) { const sideLeft = i % 2 === 0; state.slipstream.push({ x: sideLeft ? Math.random() * Math.max(12, leftEdge - 10) : Math.min(W - 6, rightEdge + 10 + Math.random() * Math.max(12, W - rightEdge - 14)), y: Math.random() * H, len: 44 + Math.random() * 34 }); }
@@ -1164,6 +1201,10 @@
       }
 
       function portalToWakan() {
+        if (isHoverMode() && state.scene === 'HIGHWAY' && state.hoverAutoTimer > 0) {
+          enterSandboxMission(sandboxExt.pickMission('subway'), 'maglev');
+          return;
+        }
         if (!state.dockUnlocked && state.lap < 10) {
           showRadio('WAKAN', 'Clear the Lap 10 Convoy Hauler to unlock the Wakan Dock.', 2.6, false);
           return;
@@ -1279,7 +1320,7 @@
         this.textContent = state.cruiseMode ? 'CRUISE: ON' : 'CRUISE: OFF';
         this.classList.toggle('active-mode', state.cruiseMode);
         if (state.cruiseMode && !state.beacon && state.scene === 'HIGHWAY') spawnSandboxBeacon();
-        showRadio('NEXUS', state.cruiseMode ? 'Free-roam active. Steer into Blue (Rescue) or Amber (Raid).' : 'Campaign pacing restored.', 2.6, false);
+        showRadio('NEXUS', state.cruiseMode ? 'Free-roam active. Blue=Rescue, Green=Subway, Amber=Raid.' : 'Campaign pacing restored.', 2.6, false);
       });
       document.getElementById('codex-btn').addEventListener('click', () => openCodexModal());
       document.getElementById('reset-btn').addEventListener('click', () => resetRunToStart());
@@ -1370,7 +1411,7 @@
           state.beacon.y += (state.speed * 0.52) * dt;
           const bx = laneCenterX(state.beacon.lane, state.beacon.y);
           if (Math.hypot(bx - player.x, state.beacon.y - player.y) < 54) {
-            enterSandboxMission(state.beacon.mission);
+            enterSandboxMission(state.beacon.mission, 'street');
             return;
           }
           if (state.beacon.y > H + 80) state.beacon = null;
@@ -1384,7 +1425,7 @@
             addFloatTick(player.x, player.y - 38, '+300 LOCK', '#38bdf8');
             state.domeCharge = Math.min(100, state.domeCharge + 40);
             syncWallet(state.scoreBank, 10); state.scoreBank = 0;
-            enterHoverSubGame('300 MPH LOCKED! HOVER SUB-GAME ENGAGED.');
+            enterHoverSubGame('300 MPH LOCK! Tap TURBO/DOCK to breach Maglev → Subway.');
           }
         } else if (!hover) state.pressure300 = Math.max(0, state.pressure300 - dt * 12);
 
@@ -1782,7 +1823,7 @@
         document.getElementById('hud-mph').textContent = `${Math.round(state.speed)}`;
         document.getElementById('hud-dome').textContent = `${Math.round(state.domeCharge)}%`;
         const pFill = document.getElementById('pressure-fill'), pLbl = document.getElementById('pressure-label');
-        if (hover) { pFill.style.width = `${Math.max(0, (state.hoverAutoTimer / 9.0) * 100)}%`; pLbl.textContent = `HOVER SUB-GAME • ${Math.max(0, state.hoverAutoTimer).toFixed(1)}s`; }
+        if (hover) { pFill.style.width = `${Math.max(0, (state.hoverAutoTimer / 9.0) * 100)}%`; pLbl.textContent = `HOVER MAGLEV • ${Math.max(0, state.hoverAutoTimer).toFixed(1)}s (TAP TURBO/DOCK)`; }
         else if (state.draftActive) { pFill.style.width = `${Math.round(state.domeCharge)}%`; pLbl.textContent = 'SLIPSTREAM DRAFTING • +DOME CHARGE'; }
         else { pFill.style.width = `${Math.round(state.pressure300)}%`; pLbl.textContent = `300 MPH PRESSURE LOCK: ${Math.round(state.pressure300)}% (LOCKS: ${state.pressure300Locks})`; }
       }
@@ -2048,6 +2089,58 @@
           ctx.fillRect(W * 0.5 - 58, coreY, 116, 26);
           ctx.fillStyle = '#040814';
           ctx.fillText(state.heroPos.rescued ? 'EXTRACTED • CLIMB' : 'CODEX CORE', W * 0.5, coreY + 17);
+        } else if (state.scene === 'SUBWAY_PLATFORM') {
+          const platY = groundY;
+          const wallTop = Math.max(68, platY - 210);
+
+          ctx.fillStyle = '#070b14';
+          ctx.fillRect(0, 0, W, H);
+          ctx.fillStyle = '#0f172a';
+          ctx.fillRect(0, wallTop, W, platY - wallTop);
+
+          ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
+          ctx.lineWidth = 1;
+          for (let tx = 0; tx < W; tx += 36) {
+            ctx.beginPath(); ctx.moveTo(tx, wallTop); ctx.lineTo(tx, platY); ctx.stroke();
+          }
+          for (let ty = wallTop; ty < platY; ty += 26) {
+            ctx.beginPath(); ctx.moveTo(0, ty); ctx.lineTo(W, ty); ctx.stroke();
+          }
+
+          const lightPulse = 0.65 + Math.sin(now * 0.014) * 0.18;
+          ctx.fillStyle = `rgba(226, 232, 240, ${lightPulse})`;
+          for (let lx = 36; lx < W - 40; lx += 96) {
+            ctx.fillRect(lx, wallTop + 8, 52, 6);
+          }
+
+          ctx.fillStyle = '#1e293b';
+          ctx.fillRect(0, platY, W, 24);
+          ctx.fillStyle = '#facc15';
+          ctx.fillRect(0, platY - 4, W, 5);
+
+          ctx.fillStyle = '#020617';
+          ctx.fillRect(0, platY + 24, W, H - (platY + 24));
+          ctx.strokeStyle = '#ef4444';
+          ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.moveTo(0, platY + 34); ctx.lineTo(W, platY + 34); ctx.stroke();
+
+          const gateX = W - 74;
+          ctx.fillStyle = state.heroPos.rescued ? '#4ade80' : '#22c55e';
+          ctx.fillRect(gateX - 24, platY - 68, 48, 68);
+          ctx.fillStyle = '#040814';
+          ctx.font = '900 8px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(state.heroPos.rescued ? 'SURFACE' : 'EXIT GATE', gateX, platY - 32);
+
+          ctx.fillStyle = '#86efac';
+          ctx.font = '900 11px sans-serif';
+          ctx.fillText(
+            m.entryFrom === 'maglev'
+              ? 'SUBWAY PLATFORM • MAGLEV BREACH (+BONUS ORE)'
+              : 'WOODWARD SUBWAY • TAP RESCUE AT EXIT GATE',
+            W * 0.5,
+            54
+          );
         } else {
           const skyGrad = ctx.createLinearGradient(0, 0, 0, groundY);
           skyGrad.addColorStop(0, '#051024');
@@ -2144,16 +2237,20 @@
 
         if (state.beacon) {
           const bx = laneCenterX(state.beacon.lane, state.beacon.y);
-          const color = state.beacon.kind === 'blue' ? '#38bdf8' : '#f59e0b';
+          const color = state.beacon.kind === 'blue' ? '#38bdf8' : (state.beacon.kind === 'subway' ? '#22c55e' : '#f59e0b');
+          const fill = state.beacon.kind === 'blue'
+            ? 'rgba(56,189,248,0.22)'
+            : (state.beacon.kind === 'subway' ? 'rgba(34,197,94,0.22)' : 'rgba(245,158,11,0.22)');
+          const label = state.beacon.kind === 'blue' ? 'RESCUE' : (state.beacon.kind === 'subway' ? 'SUBWAY' : 'RAID');
           ctx.save();
           ctx.strokeStyle = color;
-          ctx.fillStyle = state.beacon.kind === 'blue' ? 'rgba(56,189,248,0.22)' : 'rgba(245,158,11,0.22)';
+          ctx.fillStyle = fill;
           ctx.lineWidth = 3;
           ctx.beginPath();
           ctx.arc(bx, state.beacon.y, 28 + Math.sin(performance.now() * 0.008) * 4, 0, Math.PI * 2);
           ctx.fill(); ctx.stroke();
           ctx.fillStyle = '#f8fafc'; ctx.font = '900 8px sans-serif'; ctx.textAlign = 'center';
-          ctx.fillText(state.beacon.kind === 'blue' ? 'RESCUE' : 'RAID', bx, state.beacon.y + 3);
+          ctx.fillText(label, bx, state.beacon.y + 3);
           ctx.restore();
         }
 
