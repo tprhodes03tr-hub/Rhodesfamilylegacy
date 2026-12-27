@@ -443,19 +443,27 @@
             return;
           }
           const hx = this.hazardX * W;
+          const hy = state.scene === 'REVERSE_TOP_DOWN'
+            ? Math.max(120, Math.min(H - 170, state.heroPos.y + 42))
+            : groundY - 26;
+          const row = state.scene === 'REVERSE_TOP_DOWN' ? 1 : 0;
+          const col = Math.floor(performance.now() / 220) % 2;
+
           ctx.save();
           ctx.fillStyle = '#fde047';
           ctx.font = '900 10px sans-serif';
           ctx.textAlign = 'right';
           ctx.fillText(`TIMER ${Math.ceil(this.missionTimer)}s`, W - 14, 48);
 
-          ctx.fillStyle = '#ef4444';
-          ctx.strokeStyle = '#fde047';
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.roundRect(hx - 16, groundY - 26, 32, 22, 5);
-          ctx.fill();
-          ctx.stroke();
+          if (!drawSandboxDroid(ctx, hx, hy, row, col, this.hazardDir, 44)) {
+            ctx.fillStyle = '#ef4444';
+            ctx.strokeStyle = '#fde047';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.roundRect(hx - 16, hy - 11, 32, 22, 5);
+            ctx.fill();
+            ctx.stroke();
+          }
           ctx.restore();
         }
       };
@@ -606,8 +614,12 @@
         return true;
       }
 
+      // Locked numeric sprite IDs for Rhodesfamilylegacy:
+      // - 1798408498037.png: Marcus Prime sandbox walk strip (2 frames)
+      // - 1798408646142.png: Syndicate sandbox droid sheet (2x4 grid)
       const sprites = {
-        marcusFoot: loadImg(['marcus_prime_spritesheet.png', 'marcus-prime-foot.png', 'marcus-prime-hero.png']),
+        marcusFoot: loadImg(['1798408498037.png', 'marcus_prime_spritesheet.png', 'marcus-prime-foot.png']),
+        sandboxDroids: loadImg(['1798408646142.png']),
         helixCar: loadImg(['marcus-prime-313-helix.png', '1796960817572.png']),
         jeep313: loadImg(['1796960817572.png', 'marcus-prime-313-helix.png']),
         missileCar: loadImg(['1797873933817.png', 'marcus-prime-313-helix.png']),
@@ -1858,10 +1870,31 @@
         ctx.restore();
       }
 
+      function drawSandboxDroid(ctx, x, y, row = 0, col = 0, dir = 1, maxSize = 44) {
+        const sheet = sprites.sandboxDroids;
+        if (!ready(sheet)) return false;
+        const cols = 4, rows = 4;
+        const fw = sheet.naturalWidth / cols;
+        const fh = sheet.naturalHeight / rows;
+        const sx = Math.max(0, Math.min(cols - 1, col)) * fw;
+        const sy = Math.max(0, Math.min(rows - 1, row)) * fh;
+        const aspect = fw / fh;
+        const w = aspect >= 1 ? maxSize : maxSize * aspect;
+        const h = aspect >= 1 ? maxSize / aspect : maxSize;
+
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.scale(dir >= 0 ? 1 : -1, 1);
+        ctx.shadowColor = '#ef4444';
+        ctx.shadowBlur = 10;
+        ctx.drawImage(sheet, sx, sy, fw, fh, -w * 0.5, -h * 0.5, w, h);
+        ctx.restore();
+        return true;
+      }
+
       function drawMarcusOnFoot(heroX, heroY, facing, moving) {
         const isAttacking = (state.heroPos.pulseCd || 0) > 0;
-        const walkFrame = moving ? (Math.floor(performance.now() / 120) % 2) + 1 : 0;
-        const frameIdx = isAttacking ? 3 : walkFrame;
+        const frameIdx = moving ? (Math.floor(performance.now() / 140) % 2) : 0;
         const stride = moving ? Math.sin(performance.now() * 0.018) * 2.5 : 0;
         const drawY = heroY + stride;
         const sheet = sprites.marcusFoot;
@@ -1889,7 +1922,7 @@
         ctx.translate(heroX, drawY);
         ctx.scale(facing || 1, 1);
         if (ready(sheet)) {
-          const frames = 4;
+          const frames = 2;
           const fw = sheet.naturalWidth / frames;
           const fh = sheet.naturalHeight;
           const targetH = 68;
