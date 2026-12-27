@@ -607,7 +607,7 @@
       }
 
       const sprites = {
-        marcusFoot: loadImg(['marcus-prime-foot.png', 'marcus-prime-hero.png', 'marcus-prime-313-helix.png', '1796960817572.png']),
+        marcusFoot: loadImg(['marcus_prime_spritesheet.png', 'marcus-prime-foot.png', 'marcus-prime-hero.png']),
         helixCar: loadImg(['marcus-prime-313-helix.png', '1796960817572.png']),
         jeep313: loadImg(['1796960817572.png', 'marcus-prime-313-helix.png']),
         missileCar: loadImg(['1797873933817.png', 'marcus-prime-313-helix.png']),
@@ -842,7 +842,7 @@
         const b = getRoadBounds(y);
         const clampedLane = Math.max(0, Math.min(LANES - 1, lane));
         const rawX = b.left + ((clampedLane + 0.5) / LANES) * b.roadW;
-        return Math.max(b.left + 32, Math.min(b.right - 32, rawX));
+        return Math.max(b.left + 34, Math.min(b.right - 34, rawX));
       }
 
       function showRadio(speaker, text, dur = 2.6, speak = false) {
@@ -877,7 +877,6 @@
       }
       function addFloatTick(x, y, text, color = '#fde047') { state.floatTicks.push({ x, y, text, color, life: 0.9 }); }
 
-      // Sandbox Mission Helpers
       function spawnSandboxBeacon() {
         if (state.beacon || state.scene !== 'HIGHWAY') return;
         const kind = Math.random() < 0.58 ? 'blue' : 'amber';
@@ -1204,7 +1203,7 @@
         const side = player.lane >= 2 ? -1 : 1;
         const rawX = player.x + side * 66;
         return {
-          x: Math.max(b.left + 28, Math.min(b.right - 28, rawX)),
+          x: Math.max(b.left + 32, Math.min(b.right - 32, rawX)),
           y: Math.max(84, player.y - 56)
         };
       }
@@ -1487,7 +1486,7 @@
         player.y = (input.gas || hover) ? Math.max(H * 0.54, player.y - 140 * dt) : player.y + (H - 125 - player.y) * Math.min(1, dt * 4);
         const dxLane = laneCenterX(player.lane, player.y) - player.x;
         player.x += dxLane * Math.min(1, dt * (hover ? 18 : 14));
-        player.x = Math.max(leftEdge + 26, Math.min(rightEdge - 26, player.x));
+        player.x = Math.max(leftEdge + 34, Math.min(rightEdge - 34, player.x));
         player.bank = hover ? Math.max(-0.28, Math.min(0.28, dxLane * 0.008)) : 0;
 
         if (surgeBeam) {
@@ -1575,7 +1574,7 @@
           if (c.stun > 0) {
             c.stun -= dt; c.x += (c.vx || 0) * dt; c.y += (c.vy || 0) * dt; c.vx *= 0.9; c.vy *= 0.9;
             const cb = getRoadBounds(c.y);
-            if (c.x < cb.left + 26 || c.x > cb.right - 26) {
+            if (c.x < cb.left + 32 || c.x > cb.right - 32) {
               c.vx = -(c.vx || 0) * 0.65; c.hp -= 28; sparks(c.x, c.y, '#fde047', 8);
               if (c.hp <= 0) { spawnExplosion(c.x, c.y, 1.0, '#fde047'); addFloatTick(c.x, c.y - 20, '+150 RAIL SLAM', '#fde047'); state.scoreBank += 150; state.chasers.splice(i, 1); continue; }
             }
@@ -1860,20 +1859,23 @@
       }
 
       function drawMarcusOnFoot(heroX, heroY, facing, moving) {
-        const stride = moving ? Math.sin(performance.now() * 0.018) * 3 : 0;
+        const isAttacking = (state.heroPos.pulseCd || 0) > 0;
+        const walkFrame = moving ? (Math.floor(performance.now() / 120) % 2) + 1 : 0;
+        const frameIdx = isAttacking ? 3 : walkFrame;
+        const stride = moving ? Math.sin(performance.now() * 0.018) * 2.5 : 0;
         const drawY = heroY + stride;
-        const footSprite = ready(sprites.marcusFoot) ? sprites.marcusFoot : activeSprite();
+        const sheet = sprites.marcusFoot;
 
         if (state.heroPos.shieldTimer > 0) {
           ctx.save();
           ctx.strokeStyle = '#38bdf8';
           ctx.lineWidth = 3;
           ctx.beginPath();
-          ctx.arc(heroX, drawY, 32, 0, Math.PI * 2);
+          ctx.arc(heroX, drawY, 34, 0, Math.PI * 2);
           ctx.stroke();
           ctx.restore();
         }
-        if (state.heroPos.pulseCd > 0) {
+        if (isAttacking) {
           ctx.save();
           ctx.strokeStyle = '#fde047';
           ctx.lineWidth = 3.5;
@@ -1886,14 +1888,24 @@
         ctx.save();
         ctx.translate(heroX, drawY);
         ctx.scale(facing || 1, 1);
-        if (!drawSpriteFit(footSprite, 0, 0, 52, 62, '#38bdf8')) {
-          ctx.fillStyle = '#38bdf8';
+        if (ready(sheet)) {
+          const frames = 4;
+          const fw = sheet.naturalWidth / frames;
+          const fh = sheet.naturalHeight;
+          const targetH = 68;
+          const targetW = targetH * (fw / fh);
+          ctx.shadowColor = isAttacking ? '#fde047' : '#38bdf8';
+          ctx.shadowBlur = 12;
+          ctx.drawImage(sheet, frameIdx * fw, 0, fw, fh, -targetW * 0.5, -targetH * 0.5, targetW, targetH);
+        } else {
+          ctx.fillStyle = '#0ea5e9';
           ctx.beginPath();
-          ctx.arc(0, 0, 16, 0, Math.PI * 2);
+          ctx.arc(0, -14, 9, 0, Math.PI * 2);
           ctx.fill();
-          ctx.strokeStyle = '#fde047';
-          ctx.lineWidth = 3;
-          ctx.stroke();
+          ctx.fillStyle = '#38bdf8';
+          ctx.fillRect(-9, -4, 18, 22);
+          ctx.fillStyle = '#fde047';
+          ctx.fillRect(-7, 2, 14, 4);
         }
         ctx.restore();
       }
@@ -1904,24 +1916,105 @@
         const boxH = Math.max(150, groundY - boxTop);
         const m = state.activeMission || {};
         const moving = Boolean(input.left || input.right);
+        const now = performance.now();
 
         ctx.save();
         if (state.scene === 'REVERSE_TOP_DOWN') {
-          ctx.fillStyle = '#070d1b';
+          const shaftL = 22;
+          const shaftR = W - 22;
+          const shaftW = shaftR - shaftL;
+          const shaftTop = 68;
+          const shaftBot = H - 76;
+          const shaftH = shaftBot - shaftTop;
+
+          const bgGrad = ctx.createLinearGradient(0, shaftTop, 0, shaftBot);
+          bgGrad.addColorStop(0, '#040a18');
+          bgGrad.addColorStop(0.5, '#071226');
+          bgGrad.addColorStop(1, '#090e1c');
+          ctx.fillStyle = bgGrad;
           ctx.fillRect(0, 0, W, H);
-          ctx.strokeStyle = 'rgba(245, 158, 11, 0.55)';
+
+          ctx.fillStyle = '#0f1f38';
+          ctx.fillRect(shaftL, shaftTop, 16, shaftH);
+          ctx.fillRect(shaftR - 16, shaftTop, 16, shaftH);
+          ctx.fillStyle = 'rgba(245, 197, 66, 0.35)';
+          for (let ry = shaftTop + 18; ry < shaftBot - 12; ry += 36) {
+            ctx.fillRect(shaftL + 5, ry, 6, 14);
+            ctx.fillRect(shaftR - 11, ry, 6, 14);
+          }
+
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.14)';
+          ctx.lineWidth = 1.5;
+          for (let by = shaftTop + 44; by < shaftBot - 40; by += 58) {
+            ctx.beginPath();
+            ctx.moveTo(shaftL + 16, by);
+            ctx.lineTo(shaftR - 16, by);
+            ctx.stroke();
+          }
+
+          const laserCount = 3;
+          for (let i = 0; i < laserCount; i++) {
+            const ly = shaftTop + 95 + i * Math.floor((shaftH - 210) / laserCount);
+            const pulse = 0.55 + Math.sin(now * 0.009 + i * 2.1) * 0.35;
+            const gapX = shaftL + 60 + ((Math.sin(now * 0.0014 + i * 1.9) * 0.5 + 0.5) * (shaftW - 180));
+            const gapW = 72;
+
+            ctx.strokeStyle = `rgba(239, 68, 68, ${pulse})`;
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.moveTo(shaftL + 16, ly);
+            ctx.lineTo(gapX, ly);
+            ctx.moveTo(gapX + gapW, ly);
+            ctx.lineTo(shaftR - 16, ly);
+            ctx.stroke();
+
+            ctx.strokeStyle = `rgba(253, 224, 71, ${pulse * 0.7})`;
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(shaftL + 16, ly);
+            ctx.lineTo(gapX, ly);
+            ctx.moveTo(gapX + gapW, ly);
+            ctx.lineTo(shaftR - 16, ly);
+            ctx.stroke();
+
+            ctx.fillStyle = '#fde047';
+            ctx.fillRect(shaftL + 14, ly - 4, 6, 8);
+            ctx.fillRect(shaftR - 20, ly - 4, 6, 8);
+          }
+
+          for (let s = 0; s < 3; s++) {
+            const sx = W * (0.28 + s * 0.22);
+            const sy = shaftTop + 130 + s * 90 + Math.sin(now * 0.005 + s) * 6;
+            if (!state.heroPos.rescued) {
+              ctx.fillStyle = 'rgba(56, 189, 248, 0.22)';
+              ctx.beginPath(); ctx.arc(sx, sy, 12, 0, Math.PI * 2); ctx.fill();
+              ctx.fillStyle = '#38bdf8';
+              ctx.beginPath(); ctx.moveTo(sx, sy - 7); ctx.lineTo(sx + 5, sy); ctx.lineTo(sx, sy + 7); ctx.lineTo(sx - 5, sy); ctx.closePath(); ctx.fill();
+            }
+          }
+
+          ctx.fillStyle = state.heroPos.rescued ? 'rgba(74, 222, 128, 0.28)' : 'rgba(245, 197, 66, 0.16)';
+          ctx.fillRect(W * 0.5 - 52, shaftTop + 2, 104, 16);
+          ctx.strokeStyle = state.heroPos.rescued ? '#4ade80' : '#f59e0b';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(W * 0.5 - 52, shaftTop + 2, 104, 16);
+
+          ctx.strokeStyle = 'rgba(245, 158, 11, 0.65)';
           ctx.lineWidth = 2.5;
-          ctx.strokeRect(22, 68, W - 44, H - 144);
+          ctx.strokeRect(shaftL, shaftTop, shaftW, shaftH);
+
           ctx.fillStyle = '#fde047';
           ctx.font = '900 11px sans-serif';
           ctx.textAlign = 'center';
           ctx.fillText(`${(m.buildingName || 'DEEP CONDUIT').toUpperCase()} • TOP HATCH`, W * 0.5, 56);
 
           const coreY = H - 122;
+          ctx.fillStyle = state.heroPos.rescued ? 'rgba(74, 222, 128, 0.25)' : 'rgba(245, 158, 11, 0.22)';
+          ctx.fillRect(W * 0.5 - 66, coreY - 6, 132, 38);
           ctx.fillStyle = state.heroPos.rescued ? '#4ade80' : '#f59e0b';
           ctx.fillRect(W * 0.5 - 58, coreY, 116, 26);
           ctx.fillStyle = '#040814';
-          ctx.fillText(state.heroPos.rescued ? 'EXTRACTED' : 'CODEX CORE', W * 0.5, coreY + 17);
+          ctx.fillText(state.heroPos.rescued ? 'EXTRACTED • CLIMB' : 'CODEX CORE', W * 0.5, coreY + 17);
         } else {
           const skyGrad = ctx.createLinearGradient(0, 0, 0, groundY);
           skyGrad.addColorStop(0, '#051024');
@@ -1951,7 +2044,7 @@
           }
 
           const doorX = inside ? W - 74 : W * 0.5;
-          const pulseRing = 8 + Math.sin(performance.now() * 0.008) * 3;
+          const pulseRing = 8 + Math.sin(now * 0.008) * 3;
           ctx.strokeStyle = state.heroPos.rescued ? '#4ade80' : '#fde047';
           ctx.lineWidth = 2;
           ctx.strokeRect(doorX - 24 - pulseRing * 0.35, groundY - 72, 48 + pulseRing * 0.7, 72);
