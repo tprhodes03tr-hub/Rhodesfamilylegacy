@@ -249,10 +249,10 @@
   <canvas id="fleetCanvas"></canvas>
 
   <div id="hud-top">
-    <div class="hud-pill">CH.<span id="hud-chapter">1/4</span> • <span id="hud-mode">ORBITAL PATROL</span></div>
+    <div class="hud-pill">CH.<span id="hud-chapter">1/4</span> • <span id="hud-mode">ORBITAL APPROACH</span></div>
     <div class="hud-pill">PTS: <span id="hud-score">0</span> | KILLS: <span id="hud-kills">0</span> | SAVED: <span id="hud-saved" class="green">0</span></div>
     <div class="hud-pill">HULL: <span id="hud-lives">3</span> (<span id="hud-hp">100%</span>) | <span id="hud-tier" class="cyan">MK-1</span></div>
-    <div class="hud-pill">STN:<span id="hud-station" class="cyan">100%</span> | M:<span id="hud-metal">0</span> | T:<span id="hud-trinity">50%</span> <span id="hud-weekend" style="display:none;color:#fde047;">• 2X</span></div>
+    <div class="hud-pill">STN:<span id="hud-station" class="cyan">420m</span> | M:<span id="hud-metal">0</span> | T:<span id="hud-trinity">50%</span> <span id="hud-weekend" style="display:none;color:#fde047;">• 2X</span></div>
   </div>
 
   <div id="util-strip">
@@ -278,11 +278,11 @@
     </div>
   </div>
 
-  <div id="stage-banner">CHAPTER 1: ORBITAL PATROL</div>
+  <div id="stage-banner">CHAPTER 1: APPROACH MANDALA RELAY</div>
 
   <div id="radio-banner">
-    <span id="radio-speaker">MOTHER LUETTA</span>
-    <span id="radio-text">Grab Gold MK-UP Cores to evolve your ship.</span>
+    <span id="radio-speaker">AMINA ZAZZAU</span>
+    <span id="radio-text">Push through the blockade — Mandala Relay is 420m ahead!</span>
   </div>
 
   <div id="countdown-layer">
@@ -327,7 +327,7 @@
     <div class="brief-card">
       <h1 id="ov-title">Vanguard Space Fleet</h1>
       <p id="ov-desc">
-        4-chapter orbital campaign: defend the <strong>Golden Mandala Relay Station</strong>, dock to repair &amp; charge Trinity, and clear all 4 chapters.
+        4-chapter orbital campaign: fight through the blockade to reach the <strong>Golden Mandala Relay</strong>, board with <strong>Amina Zazzau</strong>, restore all <strong>3 Breaker Wings</strong>, and launch into the boss finale.
       </p>
       <div id="chapter-grid" class="chapter-grid"></div>
       <div class="ov-actions">
@@ -345,16 +345,23 @@
   const CAMPAIGN_SAVE_KEY = 'rfl_sf_campaign_v2';
   const BEST_CHAPTER_KEY = 'rfl_spacefleet_best_chapter_v1';
   const HANDOFF_KEY = 'rfl_campaign_handoff';
+  const FLEET_TRINITY_KEY = 'rfl_fleet_trinity_charge';
   const CALLSIGN_KEY = 'rfl_sf_callsign_v1';
   const DAILY_KEY = 'rfl_sf_daily_v1';
   const RECORDS_KEY = 'rfl_sf_records_v1';
   const BRAWLER_PAGE = 'apex-brawler-v2.html';
 
   const CAMPAIGN_CHAPTERS = [
-    { id: 1, title: 'Orbital Patrol', view: 'topdown', label: 'TOP-DOWN', desc: 'Defend the Mandala Relay & dock to resupply.', rewardPts: 400, rewardMetal: 25 },
+    { id: 1, title: 'Mandala Approach', view: 'topdown', label: 'TOP-DOWN', desc: 'Breach the blockade, dock at Mandala Relay & restore 3 Breaker Wings.', rewardPts: 400, rewardMetal: 25 },
     { id: 2, title: 'Cinderis Rescue', view: 'topdown', label: 'TOP-DOWN', desc: 'Save SOS pods & shatter Chrono Lock\'s barrier.', rewardPts: 700, rewardMetal: 40 },
-    { id: 3, title: 'Slipstream Escort', view: 'sidescroll', label: 'SIDE-SCROLL', desc: 'Side waves & Dread Harmonic Cruiser.', rewardPts: 950, rewardMetal: 55 },
-    { id: 4, title: 'Ouroboros Final', view: 'sidescroll', label: 'SIDE-SCROLL', desc: 'Magma Weaver flagship → Apex Brawler Rift.', rewardPts: 1400, rewardMetal: 80 }
+    { id: 3, title: 'Slipstream Escort', view: 'sidescroll', label: 'SIDE-SCROLL', desc: 'Side waves, board the relay concourse & defeat Dread Harmonic.', rewardPts: 950, rewardMetal: 55 },
+    { id: 4, title: 'Ouroboros Final', view: 'sidescroll', label: 'SIDE-SCROLL', desc: '3-Wing Relay Overcharge → Magma Weaver → Apex Brawler Rift.', rewardPts: 1400, rewardMetal: 80 }
+  ];
+
+  const BREAKER_WINGS = [
+    { name: 'PORT LIFE-SUPPORT WING', breakerLabel: 'LIFE BREAKER' },
+    { name: 'STARBOARD COMMS RELAY', breakerLabel: 'COMMS BREAKER' },
+    { name: 'CENTRAL PLASMA CORE', breakerLabel: 'PLASMA BREAKER' }
   ];
 
   const params = new URLSearchParams(window.location.search);
@@ -503,7 +510,7 @@
       : `No runs logged for ${todayKey()} yet.`;
     boardRecords.innerHTML =
       `<strong>CAMPAIGN PROGRESS</strong><br>` +
-      `Chapters Cleared: <strong>${campaignSave.completed.length}/4</strong> | Planets Saved: <strong>${campaignSave.totalPlanetsSaved}</strong><br>` +
+      `Chapters Cleared: <strong>${campaignSave.completed.length}/4</strong> | Crew Saved: <strong>${state.crewSavedTotal}</strong><br>` +
       `Best Score: <strong>${campaignSave.bestScore.toLocaleString()}</strong><br><br>` +
       `<strong>PERSONAL RECORDS</strong><br>` +
       `Most Ships Downed (1 Run): <strong>${records.bestKills}</strong><br>` +
@@ -516,7 +523,7 @@
     state.running = false;
     overlayPrimaryAction = primaryAction || 'launch';
     ovTitle.textContent = titleText || 'Vanguard Space Fleet';
-    ovDesc.innerHTML = descText || '4-chapter orbital campaign: defend the <strong>Golden Mandala Relay Station</strong> and clear all 4 chapters.';
+    ovDesc.innerHTML = descText || '4-chapter orbital campaign: reach the <strong>Golden Mandala Relay</strong> and restore all 3 Breaker Wings.';
     ovBtn.textContent = primaryLabel || `LAUNCH CHAPTER ${selectedChapter}`;
     ovSecondaryBtn.style.display = 'block';
     renderChapterGrid();
@@ -552,7 +559,7 @@
           if (this.echoSnapshot) { player.x = this.echoSnapshot.x; player.y = this.echoSnapshot.y; player.targetX = player.x; player.targetY = player.y; }
           this.chronoScars += 1; state.score += 600;
           addFloatingText(player.x, player.y - 24, 'SLIPSTREAM ESCAPE +600!', '#00f5d4');
-          showBanner('TRANSWARP RECOVERY — BELT AHEAD!');
+          showBanner('TRANSWARP RECOVERY — RELAY AHEAD!');
         } else if (this.exileTimer === 0 && this.echoSnapshot) {
           this.chronoScars += 1; addFloatingText(player.x, player.y - 24, 'ECHO REWIND!', '#c77dff'); damagePlayer(18);
         }
@@ -587,7 +594,7 @@
     bossLadderMode: true, storyShieldMode: false, bossQueue: [],
     chapter: 1, score: 0, metal: 0,
     killsThisRun: 0, transwarpTimer: 0, transwarpStreak: 0, bestWarpThisRun: 0, beltExitTimer: 0,
-    rescuedDroids: 0, planetsSaved: campaignSave.totalPlanetsSaved, trinityCharge: 50, trinityTimer: 0,
+    rescuedDroids: 0, crewSavedTotal: 0, planetsSaved: campaignSave.totalPlanetsSaved, trinityCharge: 50, trinityTimer: 0,
     assistActive: false, assistTimer: 0, autoFire: true, manualFireHeld: false,
     stageTimer: 0, portalY: -140, portalX: 210, apexRiftY: -140,
     shakeTime: 0, shakeMag: 0, shockwaves: [], harmonicWaves: [], squadTrackers: {},
@@ -595,7 +602,16 @@
     enemies: [], bosses: [], playerBullets: [], enemyBullets: [], particles: [],
     floatingTexts: [], wingmen: [], empTimer: 0, evolveFlash: 0, warpFlash: 0,
     recoilOffset: 0, gForcePush: 0, crashingBoss: null, crashTimer: 0, lastDefeatedBossId: 'chrono-lock',
-    station: { hp: 100, maxHp: 100, turretCd: 3.2, docked: false, dockProgress: 0, pulseTimer: 0, rot: 0, dockWelcomed: false, warn60: false, warn30: false, breached: false }
+    stationWalk: {
+      active: false, wingIdx: 0, breakersCleared: 0,
+      heroX: 64, heroY: 0, facing: 1, spearCd: 0, shieldTimer: 0, leverAnim: 0,
+      breakerFlipped: false, crew: [], droids: [], droidSpawnCd: 3.4, allWingsComplete: false
+    },
+    station: {
+      hp: 100, maxHp: 100, distM: 420, approachTimeLeft: 42,
+      x: 210, y: -120, readyToDock: false, docked: false, cleared: false,
+      pulseTimer: 0, rot: 0, dockWelcomed: false, warn60: false, warn30: false, breached: false
+    }
   };
 
   const player = {
@@ -613,6 +629,20 @@
     try { if (window.RFLBridge && typeof window.RFLBridge.syncWallet === 'function') window.RFLBridge.syncWallet(p, o, p); } catch (_) {}
   }
 
+  function writeFleetTrinityCharge() {
+    try {
+      localStorage.setItem(FLEET_TRINITY_KEY, JSON.stringify({
+        from: 'spacefleet',
+        breakersCleared: state.stationWalk.breakersCleared,
+        crewSaved: state.crewSavedTotal,
+        trinityOvercharged: state.stationWalk.breakersCleared >= 3,
+        weaponTier: player.weaponTier,
+        chapter: state.chapter,
+        ts: Date.now()
+      }));
+    } catch (_) {}
+  }
+
   function returnToCommandDeck(ev) {
     clearTimeout(brawlerWarpTimer); brawlerTransitionLock = false;
     state.running = false; state.countingDown = false; countdownLayer.style.display = 'none';
@@ -623,11 +653,12 @@
   function transitionToApexBrawler() {
     if (brawlerTransitionLock) return;
     brawlerTransitionLock = true; clearTimeout(brawlerWarpTimer);
+    writeFleetTrinityCharge();
     logDailyRun('FLEET_CLEAR', state.killsThisRun, state.bestWarpThisRun, state.score);
     state.running = false; state.countingDown = false; countdownLayer.style.display = 'none'; overlay.style.display = 'none';
     const bossSlug = state.lastDefeatedBossId || 'chrono-lock';
     const brawlerUrl = `${BRAWLER_PAGE}?autolaunch=1&mode=campaign&intro=crash&boss=${encodeURIComponent(bossSlug)}&from=spacefleet&chapter=${encodeURIComponent(String(state.chapter))}&score=${encodeURIComponent(String(state.score))}`;
-    const handoffPayload = { source: 'spacefleet', boss: bossSlug, bossStartHpPct: 0.85, chapter: state.chapter, score: state.score, metal: state.metal, weaponTier: player.weaponTier, chronoScars: temporalLore.chronoScars, ts: Date.now() };
+    const handoffPayload = { source: 'spacefleet', boss: bossSlug, bossStartHpPct: 0.85, chapter: state.chapter, score: state.score, metal: state.metal, weaponTier: player.weaponTier, breakersCleared: state.stationWalk.breakersCleared, chronoScars: temporalLore.chronoScars, ts: Date.now() };
     try { sessionStorage.setItem('rfl_pending_brawler_handoff', JSON.stringify(handoffPayload)); localStorage.setItem(HANDOFF_KEY, JSON.stringify(handoffPayload)); } catch (_) {}
     try { if (window.parent && window.parent !== window && typeof window.parent.postMessage === 'function') window.parent.postMessage({ type: 'RFL_LAUNCH_CYBER_BRAWLER', target: BRAWLER_PAGE, sector: 'brawler', chapter: state.chapter, score: state.score, boss: bossSlug, intro: 'crash' }, '*'); } catch (_) {}
     window.location.href = brawlerUrl;
@@ -658,8 +689,8 @@
       try {
         if ('speechSynthesis' in window) {
           window.speechSynthesis.cancel();
-          const utter = new SpeechSynthesisUtterance('Welcome to the Ancestral Vanguard Space Station.');
-          utter.rate = 1.02; utter.pitch = 0.92; utter.volume = 0.85;
+          const utter = new SpeechSynthesisUtterance('Amina Zazzau boarding the Golden Mandala Relay Station.');
+          utter.rate = 1.02; utter.pitch = 0.96; utter.volume = 0.85;
           window.speechSynthesis.speak(utter);
         }
       } catch (_) {}
@@ -689,7 +720,10 @@
     dreadHarmonic: loadSprite('Screenshot_20261209_145148_Google(3)(1).png'),
     magnaWeaver: loadSprite('Screenshot_20261209_145148_Google(2)(1).png'),
     droidsTop: loadSprite('1797213377392.png'),
-    droidsSide: loadSprite('1797213398280.png')
+    droidsSide: loadSprite('1797213398280.png'),
+    aminaWalk: loadSprite('1798423870553.png'),
+    stationCrew: loadSprite('1798423892337.png'),
+    sandboxDroids: loadSprite('1798408646142.png')
   };
 
   const DROID_TIERS = [
@@ -699,27 +733,12 @@
   ];
 
   function drawDroidFallbackShip(en, isSide) {
-    ctx.save();
-    ctx.translate(en.x, en.y);
+    ctx.save(); ctx.translate(en.x, en.y);
     if (isSide) ctx.rotate(-Math.PI / 2);
     const hw = en.w * 0.44, hh = en.h * 0.46;
-    ctx.fillStyle = en.tier.color;
-    ctx.strokeStyle = '#ffd166';
-    ctx.lineWidth = 1.8;
-    ctx.beginPath();
-    ctx.moveTo(0, -hh);
-    ctx.lineTo(hw, hh * 0.55);
-    ctx.lineTo(hw * 0.35, hh * 0.35);
-    ctx.lineTo(0, hh * 0.85);
-    ctx.lineTo(-hw * 0.35, hh * 0.35);
-    ctx.lineTo(-hw, hh * 0.55);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = '#090d1a';
-    ctx.beginPath();
-    ctx.arc(0, -hh * 0.08, hw * 0.22, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.fillStyle = en.tier.color; ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.moveTo(0, -hh); ctx.lineTo(hw, hh * 0.55); ctx.lineTo(hw * 0.35, hh * 0.35); ctx.lineTo(0, hh * 0.85); ctx.lineTo(-hw * 0.35, hh * 0.35); ctx.lineTo(-hw, hh * 0.55); ctx.closePath();
+    ctx.fill(); ctx.stroke();
     ctx.restore();
   }
 
@@ -727,12 +746,8 @@
     const isSide = en.type === 'droid_side';
     const spr = isSide ? sprites.droidsSide : sprites.droidsTop;
     const nw = spr.img.naturalWidth || 0, nh = spr.img.naturalHeight || 0;
-    if (!spr.ready || nw <= 0 || nh <= 0) {
-      drawDroidFallbackShip(en, isSide);
-      return;
-    }
-    const cols = isSide ? 2 : 6;
-    const rows = isSide ? 3 : 2;
+    if (!spr.ready || nw <= 0 || nh <= 0) { drawDroidFallbackShip(en, isSide); return; }
+    const cols = isSide ? 2 : 6, rows = isSide ? 3 : 2;
     const cw = nw / cols, ch = nh / rows;
     const col = Math.max(0, Math.min(cols - 1, Number(en.col || 0)));
     const row = Math.max(0, Math.min(rows - 1, Number(en.row || 0)));
@@ -756,6 +771,143 @@
     ];
   }
 
+  let savedDockLabels = null;
+  function setStationWalkControls(active) {
+    const map = {
+      'btn-turbo': 'LAUNCH BAY',
+      'btn-assist': 'BREAKER',
+      'btn-fire': 'SPEAR PULSE'
+    };
+    if (active && !savedDockLabels) {
+      savedDockLabels = {};
+      Object.keys(map).forEach(id => {
+        const el = document.getElementById(id);
+        if (el) { savedDockLabels[id] = el.textContent; el.textContent = map[id]; }
+      });
+      btnAssist.disabled = false;
+      btnTurbo.disabled = false;
+    } else if (!active && savedDockLabels) {
+      Object.entries(savedDockLabels).forEach(([id, txt]) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = txt;
+      });
+      savedDockLabels = null;
+    }
+  }
+
+  function loadStationWing(wingIdx) {
+    const floorY = H - 170;
+    const sw = state.stationWalk;
+    sw.wingIdx = wingIdx;
+    sw.heroX = 64;
+    sw.heroY = floorY;
+    sw.facing = 1;
+    sw.spearCd = 0;
+    sw.shieldTimer = 1.4;
+    sw.leverAnim = 0;
+    sw.breakerFlipped = false;
+    sw.crew = [0, 1, 2, 3].map((slot, i) => ({
+      slot,
+      x: 118 + i * Math.min(58, (W - 230) / 3.2),
+      baseX: 118 + i * Math.min(58, (W - 230) / 3.2),
+      dir: i % 2 === 0 ? 1 : -1,
+      saved: false
+    }));
+    sw.droids = [
+      { x: W * 0.56, dir: -1, row: wingIdx % 4, hp: 65 },
+      { x: W * 0.78, dir: 1, row: (wingIdx + 1) % 4, hp: 65 }
+    ];
+    sw.droidSpawnCd = 4.2;
+    const wing = BREAKER_WINGS[wingIdx] || BREAKER_WINGS[0];
+    showBanner(`WING ${wingIdx + 1}/3: ${wing.name}`);
+    showRadio('AMINA ZAZZAU', `Save the crew, clear the droids, and flip ${wing.breakerLabel}!`, 3.4);
+  }
+
+  function enterStationWalk() {
+    state.stationWalk.active = true;
+    state.stationWalk.breakersCleared = 0;
+    state.stationWalk.allWingsComplete = false;
+    state.enemyBullets = [];
+    state.enemies = [];
+    setStationWalkControls(true);
+    audio.dockWelcome();
+    loadStationWing(0);
+  }
+
+  function exitStationWalkToSpace() {
+    const sw = state.stationWalk;
+    sw.active = false;
+    setStationWalkControls(false);
+    btnAssist.disabled = state.assistActive;
+    btnAssist.textContent = state.assistActive ? 'ACTIVE' : 'ASSIST';
+    state.station.cleared = true;
+    state.station.docked = false;
+    state.station.hp = 100;
+    player.hp = player.maxHp;
+    player.invuln = 1.8;
+    addTrinity(45);
+    writeFleetTrinityCharge();
+    audio.powerup();
+    showBanner('ALL 3 BREAKERS ONLINE — ENGAGING FLEET!');
+    if (state.chapter === 1) {
+      state.stage = 'asteroid_field';
+      state.stageTimer = 0;
+      hudMode.textContent = 'ASTEROID BELT';
+    } else if (state.chapter === 2) {
+      startPlanetEruptionAndRescue();
+    } else if (state.chapter === 3) {
+      state.stage = 'side_waves';
+      state.stageTimer = 0;
+      hudMode.textContent = 'SLIPSTREAM ESCORT';
+    } else {
+      startSideFleetBosses();
+    }
+  }
+
+  function triggerAminaSpearPulse() {
+    const sw = state.stationWalk;
+    if (!sw.active) return;
+    sw.spearCd = 0.34;
+    audio.laser(true);
+    spawnExplosion(sw.heroX + sw.facing * 26, sw.heroY - 30, '#00f5d4', 12);
+    for (let i = sw.droids.length - 1; i >= 0; i--) {
+      if (Math.abs(sw.droids[i].x - sw.heroX) < 126) {
+        spawnExplosion(sw.droids[i].x, sw.heroY - 22, '#ffd166', 12);
+        sw.droids.splice(i, 1);
+        state.score += 140;
+      }
+    }
+  }
+
+  function triggerStationBreakerAction() {
+    const sw = state.stationWalk;
+    if (!sw.active) return;
+    const breakerX = W - 118;
+    if (!sw.breakerFlipped && Math.abs(sw.heroX - breakerX) < 68) {
+      sw.breakerFlipped = true;
+      sw.leverAnim = 0.9;
+      sw.breakersCleared = Math.min(3, sw.wingIdx + 1);
+      state.score += 300;
+      state.metal += 15;
+      audio.powerup();
+      addFloatingText(breakerX, sw.heroY - 66, `BREAKER ${sw.breakersCleared}/3 ONLINE!`, '#4ade80');
+      if (sw.wingIdx < 2) {
+        showRadio('AMINA ZAZZAU', 'Breaker locked! Walk through the right airlock to the next wing.', 3.2);
+      } else {
+        sw.allWingsComplete = true;
+        writeFleetTrinityCharge();
+        showBanner('ALL 3 BREAKERS RESTORED • TAP LAUNCH BAY');
+        showRadio('MOTHER LUETTA', 'Mandala Relay at 100%! Return to the Launch Bay, Amina.', 3.4);
+      }
+    } else if (!sw.breakerFlipped) {
+      addFloatingText(sw.heroX, sw.heroY - 58, 'MOVE TO RIGHT BREAKER', '#ffd166');
+    } else if (sw.allWingsComplete) {
+      exitStationWalkToSpace();
+    } else {
+      loadStationWing(sw.wingIdx + 1);
+    }
+  }
+
   function setPerspectiveMode(mode) {
     state.preferredPerspective = mode === 'sidescroll' ? 'sidescroll' : 'topdown';
     state.perspective = state.preferredPerspective;
@@ -771,26 +923,19 @@
     state.stageTimer = 0; state.enemies = []; state.bosses = []; state.bossQueue = [];
     state.enemyBullets = []; state.harmonicWaves = []; state.asteroids = []; state.pickups = [];
     state.planetCrisis = null; state.crashingBoss = null; bossHud.style.display = 'none';
+    state.stationWalk.active = false; setStationWalkControls(false);
+    Object.assign(state.station, {
+      hp: 100, maxHp: 100, distM: 420 + (ch - 1) * 80, approachTimeLeft: 44,
+      x: W * 0.5, y: -120, readyToDock: false, docked: false, cleared: false,
+      pulseTimer: 0, rot: 0, dockWelcomed: false, warn60: false, warn30: false, breached: false
+    });
     setPerspectiveMode(spec.view);
     hudChapter.textContent = `${state.chapter}/4`;
-    hudMode.textContent = spec.title.toUpperCase();
+    hudMode.textContent = `${spec.title.toUpperCase()}`;
     btnAssist.disabled = false; btnAssist.textContent = 'ASSIST';
-
-    if (state.chapter === 1) {
-      state.stage = 'topdown_patrol';
-      showBanner('CH.1: ORBITAL PATROL — DEFEND MANDALA');
-      showRadio('MOTHER LUETTA', 'Dip into the gold docking ring beneath the station to repair & charge.', 3.4);
-    } else if (state.chapter === 2) {
-      startPlanetEruptionAndRescue();
-      showRadio('ZOKITO', 'Rescue the Cinderis SOS pods, then break Chrono Lock!', 3.2);
-    } else if (state.chapter === 3) {
-      state.stage = 'side_waves';
-      showBanner('CH.3: SLIPSTREAM ESCORT — SIDE-SCROLL');
-      showRadio('VANGUARD SCOUT', 'Side-vector locked. Hold the lane for Dread Harmonic!', 3.2);
-    } else {
-      startSideFleetBosses();
-      showRadio('MOTHER LUETTA', 'Final chapter! Bring down the Ouroboros flagship.', 3.2);
-    }
+    state.stage = state.perspective === 'sidescroll' ? 'side_approach' : 'topdown_patrol';
+    showBanner(`CH.${ch}: REACH MANDALA RELAY (${Math.round(state.station.distM)}m)`);
+    showRadio('AMINA ZAZZAU', `Syndicate ships are boxing us out! Close the ${Math.round(state.station.distM)}m gap to dock.`, 3.5);
   }
 
   function prepareMissionState(targetChapter) {
@@ -798,14 +943,13 @@
     temporalLore.reset();
     Object.assign(state, {
       score: 0, metal: 0, killsThisRun: 0, transwarpTimer: 0, transwarpStreak: 0, bestWarpThisRun: 0, beltExitTimer: 0,
-      rescuedDroids: 0, trinityCharge: 50, trinityTimer: 0, assistActive: false, assistTimer: 0,
-      stageTimer: 0, portalY: -140, portalX: W * 0.5, apexRiftY: -140,
+      rescuedDroids: 0, crewSavedTotal: 0, planetsSaved: campaignSave.totalPlanetsSaved, trinityCharge: 50, trinityTimer: 0,
+      assistActive: false, assistTimer: 0, stageTimer: 0, portalY: -140, portalX: W * 0.5, apexRiftY: -140,
       shakeTime: 0, shakeMag: 0, shockwaves: [], harmonicWaves: [], squadTrackers: {},
       planetCrisis: null, asteroids: [], pickups: [], enemies: [], bosses: [], bossQueue: [],
       playerBullets: [], enemyBullets: [], particles: [], floatingTexts: [], wingmen: [],
       empTimer: 0, evolveFlash: 0, warpFlash: 0, recoilOffset: 0, gForcePush: 0, crashingBoss: null, crashTimer: 0
     });
-    state.station = { hp: 100, maxHp: 100, turretCd: 3.2, docked: false, dockProgress: 0, pulseTimer: 0, rot: 0, dockWelcomed: false, warn60: false, warn30: false, breached: false };
     Object.assign(player, {
       lives: 3, hp: 100, maxHp: 100,
       weaponTier: Math.min(4, Math.max(1, (targetChapter || selectedChapter || 1) >= 3 ? 2 : 1)),
@@ -827,6 +971,7 @@
     if (!state.running) return;
     const spec = getChapterSpec(state.chapter);
     markChapterCompleted(state.chapter);
+    writeFleetTrinityCharge();
     syncRFLRewards(spec.rewardPts + state.score * 0.25, spec.rewardMetal);
     logDailyRun(`CH${state.chapter}_CLEAR`, state.killsThisRun, state.bestWarpThisRun, state.score);
     audio.powerup();
@@ -843,7 +988,7 @@
       overlayPrimaryAction = 'brawler';
       openChapterMenu(
         'Fleet Campaign Cleared!',
-        `All 4 chapters conquered! Score: <strong>${state.score.toLocaleString()}</strong> | Planets Saved: <strong>${state.planetsSaved}</strong> | Best Warp: <strong>${state.bestWarpThisRun.toFixed(1)}s</strong>.`,
+        `All 4 chapters conquered! Score: <strong>${state.score.toLocaleString()}</strong> | Crew Saved: <strong>${state.crewSavedTotal}</strong> | Breakers: <strong>${state.stationWalk.breakersCleared}/3</strong>.`,
         'ENTER 2D CYBER BRAWLER →',
         'brawler'
       );
@@ -855,7 +1000,17 @@
   }
 
   const keys = {};
-  window.addEventListener('keydown', e => { const k = e.key.toLowerCase(); keys[k] = true; if (e.key === ' ' && state.trinityCharge >= 100) triggerTrinityBeam(); if (k === 'shift' || k === 'e') triggerTurboJump(); if (k === 'q' && !state.assistActive) summonAssistSquad(); });
+  window.addEventListener('keydown', e => {
+    const k = e.key.toLowerCase(); keys[k] = true;
+    if (state.stationWalk.active) {
+      if (e.key === ' ') triggerAminaSpearPulse();
+      if (k === 'e' || k === 'enter') triggerStationBreakerAction();
+      return;
+    }
+    if (e.key === ' ' && state.trinityCharge >= 100) triggerTrinityBeam();
+    if (k === 'shift' || k === 'e') triggerTurboJump();
+    if (k === 'q' && !state.assistActive) summonAssistSquad();
+  });
   window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
 
   function bindHoldSteer(btn, keyName) {
@@ -865,19 +1020,52 @@
   }
   bindHoldSteer(btnLeft, 'arrowleft'); bindHoldSteer(btnRight, 'arrowright');
 
-  btnFire.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); audio.unlock(); state.manualFireHeld = true; btnFire.classList.add('held'); if (state.running && !['warp_portal', 'apex_rift'].includes(state.stage)) { firePlayerSalvo(); player.fireCooldown = 0.14; } });
+  btnFire.addEventListener('pointerdown', (e) => {
+    e.preventDefault(); e.stopPropagation(); audio.unlock();
+    if (state.stationWalk.active) { triggerAminaSpearPulse(); return; }
+    state.manualFireHeld = true; btnFire.classList.add('held');
+    if (state.running && !['warp_portal', 'apex_rift'].includes(state.stage)) { firePlayerSalvo(); player.fireCooldown = 0.14; }
+  });
   const releaseFire = (e) => { if (e) e.preventDefault(); state.manualFireHeld = false; btnFire.classList.remove('held'); };
   btnFire.addEventListener('pointerup', releaseFire); btnFire.addEventListener('pointerleave', releaseFire); btnFire.addEventListener('pointercancel', releaseFire);
-  btnFire.addEventListener('click', (e) => { e.stopPropagation(); state.autoFire = !state.autoFire; btnFire.textContent = state.autoFire ? 'FIRE: AUTO' : 'FIRE: HOLD'; });
+  btnFire.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (state.stationWalk.active) return;
+    state.autoFire = !state.autoFire; btnFire.textContent = state.autoFire ? 'FIRE: AUTO' : 'FIRE: HOLD';
+  });
 
-  function updatePointer(clientX, clientY) { if (!state.running) return; const rect = canvas.getBoundingClientRect(); player.targetX = Math.max(34, Math.min(W - 34, clientX - rect.left)); player.targetY = Math.max(82, Math.min(H - 126, clientY - rect.top - 22)); }
+  function updatePointer(clientX, clientY) {
+    if (!state.running) return;
+    const rect = canvas.getBoundingClientRect();
+    const px = clientX - rect.left;
+    if (state.stationWalk.active) {
+      if (px < state.stationWalk.heroX - 4) state.stationWalk.facing = -1;
+      else if (px > state.stationWalk.heroX + 4) state.stationWalk.facing = 1;
+      state.stationWalk.heroX = Math.max(36, Math.min(W - 36, px));
+      return;
+    }
+    player.targetX = Math.max(34, Math.min(W - 34, px));
+    player.targetY = Math.max(82, Math.min(H - 126, clientY - rect.top - 22));
+  }
   canvas.addEventListener('pointerdown', e => { audio.unlock(); updatePointer(e.clientX, e.clientY); });
   canvas.addEventListener('pointermove', e => { if (e.buttons > 0 || e.pointerType === 'touch') updatePointer(e.clientX, e.clientY); });
 
-  btnView.addEventListener('click', () => setPerspectiveMode(state.perspective === 'topdown' ? 'sidescroll' : 'topdown'));
-  btnTurbo.addEventListener('click', (e) => { e.stopPropagation(); triggerTurboJump(); });
-  btnTrinity.addEventListener('click', (e) => { e.stopPropagation(); triggerTrinityBeam(); });
-  btnAssist.addEventListener('click', (e) => { e.stopPropagation(); summonAssistSquad(); });
+  btnView.addEventListener('click', () => { if (!state.stationWalk.active) setPerspectiveMode(state.perspective === 'topdown' ? 'sidescroll' : 'topdown'); });
+  btnTurbo.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (state.stationWalk.active) {
+      if (state.stationWalk.allWingsComplete) exitStationWalkToSpace();
+      else addFloatingText(state.stationWalk.heroX, state.stationWalk.heroY - 58, 'CLEAR ALL 3 BREAKERS FIRST', '#ffd166');
+      return;
+    }
+    triggerTurboJump();
+  });
+  btnTrinity.addEventListener('click', (e) => { e.stopPropagation(); if (!state.stationWalk.active) triggerTrinityBeam(); });
+  btnAssist.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (state.stationWalk.active) { triggerStationBreakerAction(); return; }
+    summonAssistSquad();
+  });
 
   ovBtn.addEventListener('click', () => {
     overlay.style.display = 'none'; ovSecondaryBtn.style.display = 'none';
@@ -893,7 +1081,7 @@
     player.slowTimer = 0; state.warpFlash = 0.85; state.enemyBullets = [];
     for (let i = 0; i < 6; i++) spawnAsteroid(18 + Math.random() * 14, 36 + Math.random() * (W - 72), -40 - i * 85);
     audio.trinity(); triggerScreenShake(9.5, 0.75); addShockwave(player.x, player.y, '#00f5d4', 210, 0.65);
-    showBanner('TRANSWARP ENGAGED — MIRROR SHIELD UP!');
+    showBanner('TRANSWARP ENGAGED — CLOSING RELAY GAP!');
   }
 
   function triggerTrinityBeam() {
@@ -1037,40 +1225,6 @@
     }
   }
 
-  function handleStationBreach() {
-    if (!state.running) return;
-    const stn = state.station;
-    if (stn.breached) return;
-    stn.breached = true;
-    const sx = W * 0.5, sy = H - 122;
-    audio.explosion(true);
-    triggerScreenShake(13, 0.75);
-    addShockwave(sx, sy, '#ef4444', 210, 0.65);
-    spawnExplosion(sx, sy, '#ff4d6d', 28);
-    state.enemyBullets = [];
-
-    if (state.storyShieldMode) {
-      stn.hp = Math.round(stn.maxHp * 0.5);
-      stn.warn60 = true;
-      stn.warn30 = false;
-      stn.breached = false;
-      state.score = Math.max(0, state.score - 250);
-      state.trinityCharge = Math.max(0, state.trinityCharge - 20);
-      showBanner('EMERGENCY CORE REBOOT — 50% HULL RESTORED');
-      showRadio('MOTHER LUETTA', 'Story Shield engaged! Relay rebooted to 50%. Hold the line!', 3.2);
-      return;
-    }
-
-    state.running = false;
-    logDailyRun('STATION_BREACH', state.killsThisRun, state.bestWarpThisRun, state.score);
-    openChapterMenu(
-      'Station Breached!',
-      `The <strong>Golden Mandala Relay</strong> fell.<br>Score: <strong>${state.score.toLocaleString()}</strong> | Ships Downed: <strong>${state.killsThisRun}</strong>.`,
-      `RETRY CHAPTER ${state.chapter}`,
-      'launch'
-    );
-  }
-
   function damagePlayer(amt) {
     if (player.invuln > 0 || player.turboTimer > 0) return;
     player.hp -= amt; player.invuln = 0.65; audio.explosion(false); triggerScreenShake(5.5, 0.24); spawnExplosion(player.x, player.y, '#ff2a5f', 10);
@@ -1084,6 +1238,63 @@
     }
   }
 
+  function updateStationWalk(dt) {
+    const sw = state.stationWalk;
+    const spd = 190;
+    if (keys['arrowleft'] || keys['a']) { sw.heroX -= spd * dt; sw.facing = -1; }
+    if (keys['arrowright'] || keys['d']) { sw.heroX += spd * dt; sw.facing = 1; }
+    sw.heroX = Math.max(36, Math.min(W - 36, sw.heroX));
+    sw.spearCd = Math.max(0, sw.spearCd - dt);
+    sw.shieldTimer = Math.max(0, sw.shieldTimer - dt);
+    sw.leverAnim = Math.max(0, sw.leverAnim - dt);
+    if (player.invuln > 0) player.invuln -= dt;
+
+    for (const c of sw.crew) {
+      if (!c.saved) {
+        c.x += c.dir * 26 * dt;
+        if (c.x < c.baseX - 24) c.dir = 1;
+        if (c.x > c.baseX + 24) c.dir = -1;
+        if (Math.abs(c.x - sw.heroX) < 36) {
+          c.saved = true;
+          state.crewSavedTotal += 1;
+          state.score += 150;
+          audio.powerup();
+          addFloatingText(c.x, sw.heroY - 62, 'CREW ESCORTED!', '#4ade80');
+        }
+      }
+    }
+
+    sw.droidSpawnCd -= dt;
+    if (!sw.breakerFlipped && sw.droidSpawnCd <= 0 && sw.droids.length < 3) {
+      sw.droidSpawnCd = 4.6;
+      sw.droids.push({ x: W - 44, dir: -1, row: Math.floor(Math.random() * 4), hp: 65 });
+    }
+    for (let i = sw.droids.length - 1; i >= 0; i--) {
+      const dr = sw.droids[i];
+      dr.x += dr.dir * 86 * dt;
+      if (dr.x < 92) dr.dir = 1;
+      if (dr.x > W - 38) dr.dir = -1;
+      if (Math.abs(dr.x - sw.heroX) < 28 && sw.shieldTimer <= 0 && player.invuln <= 0) {
+        damagePlayer(7);
+        addFloatingText(sw.heroX, sw.heroY - 54, '-7 HULL', '#ff4d6d');
+      }
+    }
+
+    // Walking into the right airlock after flipping the wing's breaker advances to the next wing
+    if (sw.breakerFlipped && !sw.allWingsComplete && sw.heroX > W - 48) {
+      loadStationWing(sw.wingIdx + 1);
+    }
+
+    for (let i = state.particles.length - 1; i >= 0; i--) { const pt = state.particles[i]; pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.life -= dt; if (pt.life <= 0) state.particles.splice(i, 1); }
+    for (let i = state.floatingTexts.length - 1; i >= 0; i--) { const ft = state.floatingTexts[i]; ft.y -= 32 * dt; ft.life -= dt; if (ft.life <= 0) state.floatingTexts.splice(i, 1); }
+
+    hudMode.textContent = `WING ${sw.wingIdx + 1}/3`;
+    hudStation.textContent = `BRK ${sw.breakersCleared}/3`;
+    hudSaved.textContent = String(state.crewSavedTotal);
+    hudScore.textContent = state.score.toLocaleString();
+    hudHp.textContent = `${Math.max(0, Math.round(player.hp))}%`;
+  }
+
   let lastTime = performance.now(), spawnAcc = 0;
   function update(dt) {
     if (radioTimer > 0) { radioTimer -= dt; if (radioTimer <= 0) radioBanner.style.display = 'none'; }
@@ -1094,57 +1305,40 @@
       return;
     }
     if (!state.running) return;
+    if (state.stationWalk.active) { updateStationWalk(dt); return; }
+
     state.stageTimer += dt; spawnAcc += dt;
 
+    // Distant Golden Mandala Relay approach run (out in space ahead of the player)
     const stn = state.station;
-    stn.rot += dt * (stn.docked ? 0.45 : 0.14);
+    stn.rot += dt * 0.22;
     if (stn.pulseTimer > 0) stn.pulseTimer = Math.max(0, stn.pulseTimer - dt * 2.2);
-    if (state.perspective === 'topdown') {
-      const dockX = W * 0.5, dockY = H - 122;
-      const wasDocked = stn.docked;
-      stn.docked = Math.hypot(player.x - dockX, player.y - dockY) < 62;
-      if (stn.docked && !wasDocked) {
-        stn.pulseTimer = 1.0;
-        if (!stn.dockWelcomed) {
-          stn.dockWelcomed = true;
-          audio.dockWelcome();
-          showRadio('VANGUARD RELAY', 'Welcome to the Ancestral Vanguard Space Station.', 3.2);
-        } else {
-          audio.dockPing();
-        }
-      }
-      if (stn.docked) {
-        stn.dockProgress = Math.min(1, stn.dockProgress + dt * 0.8);
-        player.hp = Math.min(player.maxHp, player.hp + dt * 22);
-        stn.hp = Math.min(stn.maxHp, stn.hp + dt * 10);
-        addTrinity(dt * 18);
-        if (Math.random() < dt * 2.2) addFloatingText(player.x, player.y - 26, 'DOCKED: +HP +TRINITY', '#4ade80');
+    if (!stn.cleared) {
+      const warpBoost = state.transwarpTimer > 0 ? 2.8 : 1.0;
+      stn.distM = Math.max(0, stn.distM - 24 * warpBoost * dt);
+      stn.approachTimeLeft = Math.max(0, stn.approachTimeLeft - dt);
+      if (state.perspective === 'topdown') {
+        stn.x = W * 0.5 + Math.sin(state.stageTimer * 0.55) * 44;
+        stn.y = stn.distM <= 0 ? Math.min(200, H * 0.28) : (-90 + (1 - Math.min(1, stn.distM / 420)) * 270);
       } else {
-        stn.dockProgress = Math.max(0, stn.dockProgress - dt * 0.5);
+        stn.x = stn.distM <= 0 ? (W - 118) : (W + 110 - (1 - Math.min(1, stn.distM / 420)) * 228);
+        stn.y = H * 0.42;
       }
-      stn.turretCd -= dt * (stn.docked ? 1.7 : 1.0);
-      if (stn.turretCd <= 0) {
-        stn.turretCd = 3.2;
+      if (stn.distM <= 0 && !stn.readyToDock) {
+        stn.readyToDock = true;
         stn.pulseTimer = 1.0;
-        const target = state.bosses[0] || state.enemies[0];
-        if (target) {
-          state.playerBullets.push({ x: dockX, y: dockY - 38, vx: (target.x - dockX) * 1.6, vy: (target.y - dockY) * 1.6, dmg: 38, color: '#ffd166', pierce: true });
-          audio.laser(true);
-        }
+        audio.dockPing();
+        showBanner('RELAY IN RANGE — FLY INTO DOCKING RING!');
       }
-      if (stn.hp <= 60 && !stn.warn60) {
-        stn.warn60 = true;
-        audio.alarmPing();
-        showRadio('VANGUARD RELAY', 'Outer rim taking heavy fire — dock or clear the flank!', 3.0);
-      }
-      if (stn.hp <= 30 && !stn.warn30) {
-        stn.warn30 = true;
-        audio.alarmPing();
-        showBanner('CRITICAL: STATION HULL BELOW 30%!');
-      }
-      if (stn.hp <= 0) {
-        handleStationBreach();
+      if (stn.readyToDock && Math.hypot(player.x - stn.x, player.y - stn.y) < 76) {
+        enterStationWalk();
         return;
+      }
+      if (stn.approachTimeLeft <= 0 && !stn.readyToDock) {
+        stn.approachTimeLeft = 20;
+        showRadio('AMINA ZAZZAU', 'Blockade reinforcements inbound — punch TRANSWARP to reach the station!', 3.0);
+        if (state.perspective === 'topdown') spawnTopDownDroidSquad();
+        else spawnSideDroidWave();
       }
     }
 
@@ -1202,21 +1396,25 @@
     }
     if (state.trinityTimer > 0) { state.trinityTimer -= dt; const target = state.bosses[0] || state.enemies[0]; if (target) { if (target.maxHp > 200) applyBossDamage(target, 96 * dt, true); else target.hp -= 120 * dt; } }
 
-    if (state.stage === 'topdown_patrol') {
-      if (spawnAcc >= 0.82) { spawnAcc = 0; if (Math.random() < 0.3) spawnAsteroid(); else spawnTopDownDroidSquad(); }
-      if (state.stageTimer >= 16) { state.stage = 'asteroid_field'; state.stageTimer = 0; hudMode.textContent = 'ASTEROID BELT'; showBanner('CLEAR THE BELT TO FINISH CH.1!'); }
+    if (state.stage === 'topdown_patrol' || state.stage === 'side_approach') {
+      if (spawnAcc >= 0.82) {
+        spawnAcc = 0;
+        if (state.perspective === 'sidescroll') spawnSideDroidWave();
+        else if (Math.random() < 0.28) spawnAsteroid();
+        else spawnTopDownDroidSquad();
+      }
     } else if (state.stage === 'asteroid_field') {
       if (spawnAcc >= 0.65) { spawnAcc = 0; spawnAsteroid(24 + Math.random() * 14); }
-      if (state.stageTimer >= 12) completeCurrentChapter();
+      if (state.stageTimer >= 11) completeCurrentChapter();
     } else if (state.stage === 'planet_crisis') {
       const pc = state.planetCrisis;
-      if (pc && (pc.eruptionHp <= 0 || state.stageTimer >= 14)) {
+      if (pc && (pc.eruptionHp <= 0 || state.stageTimer >= 13)) {
         if (pc.podsRemaining === 0) { state.planetsSaved += 1; addFloatingText(pc.x, pc.y, 'PLANET SAVED!', '#4ade80'); }
         startTopDownBoss();
       }
     } else if (state.stage === 'side_waves') {
       if (spawnAcc >= 0.85) { spawnAcc = 0; spawnSideDroidWave(); }
-      if (state.stageTimer >= 18) startSideFleetBosses();
+      if (state.stageTimer >= 14) startSideFleetBosses();
     }
 
     for (let i = state.asteroids.length - 1; i >= 0; i--) {
@@ -1246,7 +1444,7 @@
       if (Math.hypot(p.x - player.x, p.y - player.y) < 38) {
         audio.powerup();
         if (p.kind === 'upgrade') { player.weaponTier = Math.min(4, player.weaponTier + 1); state.evolveFlash = 1.0; addFloatingText(p.x, p.y, `MK-${player.weaponTier} ONLINE!`, '#ffd166'); }
-        else if (p.kind === 'repair') { player.hp = Math.min(player.maxHp, player.hp + 35); stn.hp = Math.min(stn.maxHp, stn.hp + 15); addFloatingText(p.x, p.y, '+35% HP!', '#00f5d4'); }
+        else if (p.kind === 'repair') { player.hp = Math.min(player.maxHp, player.hp + 35); addFloatingText(p.x, p.y, '+35% HP!', '#00f5d4'); }
         else if (p.kind === 'emp') { state.empTimer = 4.0; player.mirrorShield = Math.max(player.mirrorShield, 4.0); addFloatingText(p.x, p.y, 'EMP + MIRROR SHIELD!', '#90e0ef'); }
         else if (p.kind === 'rescue_pod') { state.rescuedDroids += 1; if (state.planetCrisis) state.planetCrisis.podsRemaining = Math.max(0, state.planetCrisis.podsRemaining - 1); addFloatingText(p.x, p.y, 'SOS SAVED!', '#4ade80'); }
         else { state.metal += 15; state.score += 65; }
@@ -1270,8 +1468,7 @@
       b.fireCd -= dt * timeScale; if (b.fireCd <= 0) { b.fireCd = 0.78; state.enemyBullets.push(state.perspective === 'sidescroll' ? { x: b.x - 24, y: b.y, vx: -360, vy: 0, color: '#ff4d6d' } : { x: b.x, y: b.y + 34, vx: 0, vy: 340, color: '#ff4d6d' }); }
       if (b.hp <= 0) {
         audio.explosion(true); hitstopTimer = 0.06; state.killsThisRun += 1; state.score += 1400 * state.chapter; const defeated = state.bosses[i]; state.bosses.splice(i, 1);
-        if (state.chapter === 2) completeCurrentChapter();
-        else if (state.chapter === 3) completeCurrentChapter();
+        if (state.chapter === 2 || state.chapter === 3) completeCurrentChapter();
         else if (state.bossQueue.length > 0) state.bosses = [buildBossSpec(state.bossQueue.shift(), getDifficultyMult(), W - 118)];
         else startBossCrashToEarth(defeated);
       }
@@ -1281,12 +1478,6 @@
       const eb = state.enemyBullets[i]; eb.x += eb.vx * dt * timeScale; eb.y += eb.vy * dt * timeScale; const dist = Math.hypot(eb.x - player.x, eb.y - player.y);
       if ((player.mirrorShield > 0 || player.turboTimer > 0) && dist < 48) { audio.reflect(); state.playerBullets.push({ x: eb.x, y: eb.y, vx: -eb.vx * 2, vy: -eb.vy * 2, dmg: 55, color: '#90e0ef' }); state.enemyBullets.splice(i, 1); continue; }
       if (dist < 22) { damagePlayer(11); state.enemyBullets.splice(i, 1); continue; }
-      if (state.perspective === 'topdown' && Math.hypot(eb.x - W * 0.5, eb.y - (H - 122)) < 54) {
-        stn.hp = Math.max(0, stn.hp - 2.5);
-        spawnExplosion(eb.x, eb.y, stn.hp <= 30 ? '#ef4444' : '#ffd166', 4);
-        state.enemyBullets.splice(i, 1);
-        continue;
-      }
       if (eb.x < -30 || eb.x > W + 30 || eb.y < -30 || eb.y > H + 30) state.enemyBullets.splice(i, 1);
     }
 
@@ -1296,9 +1487,9 @@
     hudChapter.textContent = `${state.chapter}/4`;
     hudScore.textContent = state.score.toLocaleString();
     hudKills.textContent = String(state.killsThisRun);
-    hudSaved.textContent = String(state.planetsSaved);
-    hudStation.textContent = `${Math.round(stn.hp)}%`;
-    hudStation.style.color = stn.hp <= 30 ? '#ef4444' : (stn.hp <= 60 ? '#fbbf24' : '#00f5d4');
+    hudSaved.textContent = String(state.crewSavedTotal);
+    hudStation.textContent = stn.cleared ? 'ONLINE' : (stn.readyToDock ? 'DOCK!' : `${Math.round(stn.distM)}m`);
+    hudStation.style.color = stn.cleared ? '#4ade80' : (stn.readyToDock ? '#ffd166' : '#00f5d4');
     hudMetal.textContent = state.metal;
     hudLives.textContent = String(Math.max(0, player.lives)); hudHp.textContent = `${Math.max(0, Math.round(player.hp))}%`;
     hudTier.textContent = `MK-${player.weaponTier}`; hudTrinity.textContent = `${Math.floor(state.trinityCharge)}%`;
@@ -1315,7 +1506,114 @@
     }
   }
 
+  function renderStationWalk() {
+    const sw = state.stationWalk;
+    const wing = BREAKER_WINGS[sw.wingIdx] || BREAKER_WINGS[0];
+    const floorY = H - 170;
+    const wallTop = 76;
+    const now = performance.now();
+
+    ctx.save();
+    const bg = ctx.createLinearGradient(0, wallTop, 0, H);
+    bg.addColorStop(0, sw.breakerFlipped ? '#061c34' : '#1b0b1e');
+    bg.addColorStop(1, '#040814');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+
+    // Viewport stars behind station observation glass
+    for (const s of state.stars) {
+      ctx.fillStyle = 'rgba(226, 232, 240, 0.45)';
+      ctx.fillRect(s.x, wallTop + 26 + (s.y % 90), 2, 2);
+    }
+
+    // Emergency alarm strip lights (red flashing until wing breaker is flipped)
+    const pulse = sw.breakerFlipped ? 0.55 : (0.25 + Math.abs(Math.sin(now * 0.008)) * 0.6);
+    ctx.fillStyle = sw.breakerFlipped ? `rgba(0, 245, 212, ${pulse})` : `rgba(239, 68, 68, ${pulse})`;
+    for (let lx = 28; lx < W - 36; lx += 84) ctx.fillRect(lx, wallTop + 10, 44, 6);
+
+    // Concourse deck floor
+    ctx.fillStyle = '#0d1930'; ctx.fillRect(0, floorY, W, H - floorY);
+    ctx.fillStyle = sw.breakerFlipped ? '#4ade80' : '#ffd166'; ctx.fillRect(0, floorY - 3, W, 3);
+
+    // Left: Launch Bay airlock
+    ctx.fillStyle = sw.allWingsComplete ? '#4ade80' : '#38bdf8';
+    ctx.fillRect(12, floorY - 68, 34, 68);
+    ctx.fillStyle = '#040814'; ctx.font = '900 7px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(sw.allWingsComplete ? 'LAUNCH' : 'BAY', 29, floorY - 32);
+
+    // Plasma / Comms Breaker Console
+    const breakerX = W - 118;
+    ctx.fillStyle = sw.breakerFlipped ? '#4ade80' : '#f59e0b';
+    ctx.fillRect(breakerX - 20, floorY - 60, 40, 60);
+    ctx.fillStyle = '#040814'; ctx.fillText(sw.breakerFlipped ? 'ONLINE' : 'BREAKER', breakerX, floorY - 28);
+
+    // Right: Next Wing Airlock
+    const nextReady = sw.breakerFlipped && !sw.allWingsComplete;
+    ctx.fillStyle = nextReady ? '#00f5d4' : 'rgba(100,116,139,0.42)';
+    ctx.fillRect(W - 44, floorY - 68, 32, 68);
+    ctx.fillStyle = nextReady ? '#040814' : '#cbd5e1';
+    ctx.fillText(sw.wingIdx < 2 ? 'WING →' : 'CORE', W - 28, floorY - 32);
+
+    ctx.fillStyle = '#ffd166'; ctx.font = '900 10.5px sans-serif';
+    ctx.fillText(`${wing.name} • BREAKERS ${sw.breakersCleared}/3`, W * 0.5, wallTop + 34);
+
+    // Station Crew (1798423892337.png — 4 columns)
+    for (const c of sw.crew) {
+      ctx.save();
+      if (sprites.stationCrew.ready) {
+        const cols = 4, fw = sprites.stationCrew.img.naturalWidth / cols, fh = sprites.stationCrew.img.naturalHeight;
+        const h = 60, w = h * (fw / fh);
+        ctx.globalAlpha = c.saved ? 0.72 : 1;
+        ctx.drawImage(sprites.stationCrew.img, (c.slot % cols) * fw, 0, fw, fh, c.x - w * 0.5, floorY - h, w, h);
+      } else {
+        ctx.fillStyle = c.saved ? '#4ade80' : '#ffd166';
+        ctx.fillRect(c.x - 10, floorY - 46, 20, 46);
+      }
+      ctx.fillStyle = c.saved ? '#4ade80' : '#ffd166';
+      ctx.font = '900 8px sans-serif';
+      ctx.fillText(c.saved ? 'SAFE' : '!', c.x, floorY - 64);
+      ctx.restore();
+    }
+
+    // Syndicate Breach Droids (1798408646142.png)
+    for (const dr of sw.droids) {
+      ctx.save();
+      if (sprites.sandboxDroids.ready) {
+        const fw = sprites.sandboxDroids.img.naturalWidth / 4, fh = sprites.sandboxDroids.img.naturalHeight / 4;
+        const col = Math.floor(now / 200) % 2;
+        ctx.translate(dr.x, floorY - 22); ctx.scale(dr.dir, 1);
+        ctx.drawImage(sprites.sandboxDroids.img, col * fw, dr.row * fh, fw, fh, -24, -24, 48, 48);
+      } else {
+        ctx.fillStyle = '#ff4d6d'; ctx.fillRect(dr.x - 16, floorY - 34, 32, 26);
+      }
+      ctx.restore();
+    }
+
+    // Amina Zazzau (1798423870553.png — 4 frames: 0=idle, 1=walk1, 2=walk2, 3=lever)
+    ctx.save();
+    if (sw.spearCd > 0) {
+      ctx.strokeStyle = '#00f5d4'; ctx.lineWidth = 3.5;
+      ctx.beginPath(); ctx.arc(sw.heroX, floorY - 34, 54, 0, Math.PI * 2); ctx.stroke();
+    }
+    const moving = Boolean(keys['arrowleft'] || keys['a'] || keys['arrowright'] || keys['d']);
+    const frame = sw.leverAnim > 0 ? 3 : (moving ? (1 + (Math.floor(now / 150) % 2)) : 0);
+    if (sprites.aminaWalk.ready) {
+      const cols = 4, fw = sprites.aminaWalk.img.naturalWidth / cols, fh = sprites.aminaWalk.img.naturalHeight;
+      const h = 72, w = h * (fw / fh);
+      ctx.translate(sw.heroX, floorY); ctx.scale(sw.facing, 1);
+      ctx.drawImage(sprites.aminaWalk.img, frame * fw, 0, fw, fh, -w * 0.5, -h, w, h);
+    } else {
+      ctx.fillStyle = '#38bdf8'; ctx.fillRect(sw.heroX - 12, floorY - 54, 24, 54);
+    }
+    ctx.restore();
+
+    for (const pt of state.particles) { ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife); ctx.fillStyle = pt.color; ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2); ctx.fill(); }
+    ctx.globalAlpha = 1; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center';
+    for (const ft of state.floatingTexts) { ctx.globalAlpha = Math.max(0, ft.life / ft.maxLife); ctx.fillStyle = ft.color; ctx.fillText(ft.text, ft.x, ft.y); }
+    ctx.globalAlpha = 1; ctx.restore();
+  }
+
   function render() {
+    if (state.stationWalk.active) { renderStationWalk(); return; }
     ctx.save();
     if (state.shakeTime > 0 && state.shakeMag > 0) ctx.translate((Math.random() - 0.5) * 2 * state.shakeMag, (Math.random() - 0.5) * 2 * state.shakeMag);
     const bg = ctx.createLinearGradient(0, 0, 0, H);
@@ -1326,35 +1624,37 @@
     for (const s of state.stars) { ctx.fillStyle = state.transwarpTimer > 0 ? '#00f5d4' : `rgba(220,235,255,${s.alpha})`; ctx.fillRect(s.x, s.y, 2, state.transwarpTimer > 0 ? 36 : s.size); }
     for (const cel of state.celestials) { ctx.save(); ctx.translate(cel.x, cel.y); ctx.globalAlpha = 0.65; const g = ctx.createRadialGradient(-cel.r * 0.3, -cel.r * 0.3, cel.r * 0.15, 0, 0, cel.r); g.addColorStop(0, cel.bandColor); g.addColorStop(1, cel.mainColor); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, cel.r, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
 
-    if (state.perspective === 'topdown') {
-      const stn = state.station, sx = W * 0.5, sy = H - 122, sr = 66;
-      const hullColor = stn.hp <= 30 ? '#ef4444' : (stn.hp <= 60 ? '#f59e0b' : '#00f5d4');
+    // Distant Golden Mandala Relay Station approaching from space
+    const stn = state.station;
+    if (!stn.cleared && stn.y > -120) {
+      const sr = 62;
       ctx.save();
-      ctx.translate(sx, sy);
-      ctx.globalAlpha = 0.42;
+      ctx.translate(stn.x, stn.y);
       ctx.rotate(stn.rot);
       if (sprites.stationMandala.ready) {
         ctx.drawImage(sprites.stationMandala.img, -sr, -sr, sr * 2, sr * 2);
       } else {
-        ctx.strokeStyle = hullColor; ctx.lineWidth = 3;
+        ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 3;
         ctx.beginPath(); ctx.arc(0, 0, sr * 0.85, 0, Math.PI * 2); ctx.stroke();
       }
       ctx.restore();
 
       ctx.save();
-      ctx.strokeStyle = stn.docked ? '#4ade80' : (stn.hp <= 60 ? hullColor : 'rgba(255, 209, 102, 0.72)');
-      ctx.lineWidth = stn.docked ? 3.5 : 2;
+      ctx.strokeStyle = stn.readyToDock ? '#4ade80' : 'rgba(255, 209, 102, 0.75)';
+      ctx.lineWidth = stn.readyToDock ? 3.5 : 2;
       ctx.setLineDash([7, 5]);
-      ctx.beginPath(); ctx.arc(sx, sy, 56, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(stn.x, stn.y, 64, 0, Math.PI * 2); ctx.stroke();
       ctx.setLineDash([]);
-      if (stn.pulseTimer > 0) {
-        ctx.strokeStyle = `rgba(0, 245, 212, ${stn.pulseTimer * 0.7})`;
-        ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.arc(sx, sy, 56 + (1 - stn.pulseTimer) * 44, 0, Math.PI * 2); ctx.stroke();
-      }
-      ctx.fillStyle = stn.docked ? '#4ade80' : hullColor;
-      ctx.font = '800 9px sans-serif'; ctx.textAlign = 'center';
-      ctx.fillText(stn.docked ? 'DOCKED • REPAIRING' : (stn.hp <= 30 ? 'HULL CRITICAL!' : 'DOCK RING'), sx, sy + 68);
+      ctx.fillStyle = stn.readyToDock ? '#4ade80' : '#ffd166';
+      ctx.font = '900 9px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(stn.readyToDock ? 'FLY IN TO DOCK!' : `MANDALA RELAY • ${Math.round(stn.distM)}m`, stn.x, stn.y + 76);
+      ctx.restore();
+    } else if (!stn.cleared) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(8, 13, 28, 0.86)'; ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 1.5;
+      ctx.fillRect(W * 0.5 - 88, 82, 176, 22); ctx.strokeRect(W * 0.5 - 88, 82, 176, 22);
+      ctx.fillStyle = '#ffd166'; ctx.font = '900 9.5px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(`MANDALA RELAY ▴ ${Math.round(stn.distM)}m`, W * 0.5, 96);
       ctx.restore();
     }
 
@@ -1398,7 +1698,6 @@
       ctx.beginPath(); ctx.moveTo(originX, originY); ctx.lineTo(tx, ty); ctx.stroke();
       ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4;
       ctx.beginPath(); ctx.moveTo(originX, originY); ctx.lineTo(tx, ty); ctx.stroke();
-      ctx.beginPath(); ctx.arc(originX, originY, 18 + Math.sin(performance.now() * 0.025) * 4, 0, Math.PI * 2); ctx.stroke();
       ctx.restore();
     }
     for (const b of state.playerBullets) { ctx.fillStyle = b.color; ctx.beginPath(); ctx.arc(b.x, b.y, 4.2, 0, Math.PI * 2); ctx.fill(); }
@@ -1414,7 +1713,7 @@
   function loop(now) { const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000)); lastTime = now; update(dt); render(); requestAnimationFrame(loop); }
   window.RFLSpaceFleet = { launch: (ch) => { overlay.style.display = 'none'; beginCountdown(ch || selectedChapter); }, enterBrawler: transitionToApexBrawler, returnToDeck: returnToCommandDeck };
   resizeArena(); initStarsAndCelestials(); renderChapterGrid();
-  hudSaved.textContent = String(state.planetsSaved);
+  hudSaved.textContent = String(state.crewSavedTotal);
   btnTag.textContent = `TAG: ${playerTag}`;
   hudWeekend.style.display = isWeekendChallenge() ? 'inline' : 'none';
   try { if (new URLSearchParams(window.location.search).get('autolaunch') === '1') { overlay.style.display = 'none'; beginCountdown(1); } } catch (_) {}
