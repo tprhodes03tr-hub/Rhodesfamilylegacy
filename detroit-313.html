@@ -154,6 +154,8 @@
     }
     #extra-drawer { display: none; grid-template-columns: repeat(5, 1fr); gap: 5px; margin-bottom: 6px; }
     #extra-drawer.open { display: grid; }
+    #city-dpad { display: none; grid-template-columns: repeat(2, 1fr); gap: 4px; margin-bottom: 4px; }
+    #city-dpad.open { display: grid; }
     #controls { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
     #controls.room-deck { grid-template-columns: repeat(5, 1fr); }
     .btn {
@@ -163,6 +165,7 @@
       color: #f8fafc; font-size: 9px; font-weight: 900; text-transform: uppercase; cursor: pointer;
       touch-action: manipulation;
     }
+    .btn-sm { min-height: 34px; font-size: 11px; }
     .btn:active { transform: scale(0.95); filter: brightness(1.2); }
     .btn-gas { border-color: #4ade80; color: #bbf7d0; }
     .btn-brake { border-color: #f87171; color: #fecaca; }
@@ -195,6 +198,7 @@
         <span class="pill" id="hud-weekend" style="display:none;color:#fde047;border-color:#fde047;">2X ORE</span>
         <span class="pill" id="hud-chapter">CH 1/4</span>
         <span class="pill" id="hud-rig">HELIX</span>
+        <span class="pill" id="hud-pwr" style="color:#fde047;border-color:#f5c542;">PWR 1</span>
         <span class="pill" id="hud-lap">1/15</span>
         <span class="pill" id="hud-mph">0</span>
         <span class="pill" id="hud-hull">100%</span>
@@ -269,6 +273,10 @@
       <button class="btn btn-surge" id="btn-surge" type="button">SURGE</button>
       <button class="btn btn-dock" id="btn-dock" type="button">DOCK</button>
     </div>
+    <div id="city-dpad">
+      <button class="btn btn-sm" id="btn-up" type="button">&uarr; UP</button>
+      <button class="btn btn-sm" id="btn-down" type="button">&darr; DOWN</button>
+    </div>
     <div id="controls">
       <button class="btn" id="btn-left" type="button">&larr;</button>
       <button class="btn btn-gas" id="btn-gas" type="button">GAS</button>
@@ -287,7 +295,9 @@
       const DAILY_KEY = 'rfl_313_daily_v1';
       const TAG_KEY = 'rfl_313_callsign_v1';
       const CODEX_KEY = 'rfl_313_codex_v1';
+      const PWR_KEY = 'rfl_313_power_rank_v1';
       const LANES = 4;
+      const CITY_W = 1520;
       const RIGS = ['HELIX', 'HOVERCRAFT', 'JEEP', 'BATTLE TANK'];
 
       const SUIT_STYLES = [
@@ -339,6 +349,23 @@
       const CHEER_LINES = ['313!', 'GO MARCUS!', 'POWER ON!', 'MOTOR CITY!'];
       const BEACON_ORDER = ['blue', 'amber', 'subway'];
 
+      function loadPowerRank() {
+        const v = Number(localStorage.getItem(PWR_KEY) || 1);
+        return Math.max(1, Math.min(3, isNaN(v) ? 1 : v));
+      }
+      function savePowerRank(r) {
+        const clamped = Math.max(1, Math.min(3, r));
+        localStorage.setItem(PWR_KEY, String(clamped));
+        const el = document.getElementById('hud-pwr');
+        if (el) el.textContent = `PWR ${clamped}`;
+        return clamped;
+      }
+
+      function wrapDist(a, b, w) {
+        let d = Math.abs(a - b) % w;
+        return d > w * 0.5 ? w - d : d;
+      }
+
       const sandboxExt = {
         radioIdx: 0,
         radioOsc: null,
@@ -352,8 +379,16 @@
         cityCamY: 0,
         cityZone: 'Woodward Plaza',
         onBike: false,
+        bike: { x: 250, y: 392, mountCd: 0 },
+        weather: 'CLEAR',
+        weatherTimer: 32,
+        timeOfDay: 0,
+        rainDrops: Array.from({ length: 28 }, () => ({ x: Math.random(), y: Math.random(), len: 10 + Math.random() * 14, sp: 0.7 + Math.random() * 0.6 })),
         suitIdx: 0,
+        powerRank: loadPowerRank(),
         treeClaimed: false,
+        relayNodes: [],
+        relayBreachCd: 6.5,
         droids: [],
         shots: [],
         arcs: [],
@@ -366,10 +401,13 @@
         trainStabilized: false,
         curbCheerTimer: 0,
         citySpots: [
-          { id: 'tailor', label: '313 TAILOR', sub: 'SWAP SUIT', x: 115, y: 168, w: 132, h: 80, color: '#a855f7', brick: '#2a1938' },
-          { id: 'lounge', label: 'MOTOR LOUNGE', sub: 'HEAL & DRINK', x: 318, y: 168, w: 144, h: 80, color: '#f5c542', brick: '#332418' },
-          { id: 'kiosk', label: 'RELAY KIOSK', sub: 'ORE & CODEX', x: 540, y: 168, w: 136, h: 80, color: '#38bdf8', brick: '#15283d' },
-          { id: 'ramp', label: 'HIGHWAY RAMP', sub: 'EXIT TO 313', x: 306, y: 468, w: 164, h: 52, color: '#22c55e', brick: '#122920' }
+          { id: 'tailor', label: '313 TAILOR', sub: 'SWAP SUIT', x: 115, y: 168, w: 132, h: 80, color: '#a855f7', brick: '#2a1938', interactive: true },
+          { id: 'lounge', label: 'MOTOR LOUNGE', sub: 'HEAL & DRINK', x: 328, y: 168, w: 144, h: 80, color: '#f5c542', brick: '#332418', interactive: true },
+          { id: 'kiosk', label: 'RELAY KIOSK', sub: 'ENTER • PWR UP', x: 560, y: 168, w: 136, h: 80, color: '#38bdf8', brick: '#15283d', interactive: true },
+          { id: 'garage', label: '313 AUTO GARAGE', sub: 'DETROIT BLOCK', x: 840, y: 168, w: 152, h: 80, color: '#f97316', brick: '#2c1e16', interactive: false },
+          { id: 'diner', label: 'CORNER DINER', sub: 'OPEN 24 HRS', x: 1090, y: 168, w: 138, h: 80, color: '#ec4899', brick: '#2f1a2d', interactive: false },
+          { id: 'maglev', label: 'MAGLEV STAIRS', sub: 'LINE 313 SUB', x: 1320, y: 168, w: 140, h: 80, color: '#22c55e', brick: '#122920', interactive: false },
+          { id: 'ramp', label: 'HIGHWAY RAMP', sub: 'EXIT TO 313', x: 320, y: 468, w: 164, h: 52, color: '#22c55e', brick: '#122920', interactive: true }
         ],
         extraMissions: [
           {
@@ -467,8 +505,8 @@
           const roomW = Math.max(680, W * 1.65);
           for (let i = 0; i < count; i++) {
             this.droids.push({
-              x: roomW * (0.48 + Math.random() * 0.36),
-              y: state.scene === 'REVERSE_TOP_DOWN' ? (190 + i * 90) : (state.scene === 'CITY_PATROL' ? (290 + i * 70) : 0),
+              x: state.scene === 'RELAY_INTERIOR' ? (W - 78 - i * 40) : (state.scene === 'CITY_PATROL' ? (920 + i * 260) : roomW * (0.48 + Math.random() * 0.36)),
+              y: state.scene === 'REVERSE_TOP_DOWN' ? (190 + i * 90) : (state.scene === 'CITY_PATROL' ? (320 + i * 45) : 0),
               dir: -1,
               row: Math.floor(Math.random() * 4),
               hp: 70,
@@ -518,52 +556,91 @@
         enterCityPatrol() {
           state.scene = 'CITY_PATROL';
           this.onBike = false;
+          this.bike = { x: 245, y: 386, mountCd: 0 };
           this.droids = [];
           this.shots = [];
           this.arcs = [];
           this.waveQueue = [];
           state.heroPos.x = 340;
           state.heroPos.y = 335;
-          this.cityCamX = 0;
+          this.cityCamX = state.heroPos.x - W * 0.5;
           this.cityCamY = 0;
-          this.citizens = [0, 1, 2, 3].map((slot, i) => ({
-            slot,
-            x: 165 + i * 145,
+          this.citizens = [0, 1, 2, 3, 4, 5].map((slot, i) => ({
+            slot: slot % 4,
+            x: 165 + i * 240,
             y: 300 + (i % 2) * 90,
-            baseX: 165 + i * 145,
+            baseX: 165 + i * 240,
             dir: i % 2 === 0 ? 1 : -1,
             saved: true,
             cheerTimer: 2.2,
             cheerCd: 0,
             cheerLine: CHEER_LINES[slot % CHEER_LINES.length]
           }));
-          this.spawnDroid(1);
+          this.spawnDroid(2);
           setOnFootControls(true);
           syncSceneHUDVisibility();
-          showRadio('DETROIT', `${this.cityZone}: Visit Helix Tree, Tailor, Lounge, Kiosk or tap BIKE.`, 3.4, false);
+          showRadio('DETROIT', `${this.cityZone}: Seamless loop open! Walk to the 313 Cycle or RELAY KIOSK.`, 3.4, false);
+        },
+
+        enterRelayInterior() {
+          state.scene = 'RELAY_INTERIOR';
+          this.onBike = false;
+          this.roomCamX = 0;
+          this.droids = [];
+          this.shots = [];
+          this.arcs = [];
+          this.waveQueue = [];
+          this.relayBreachCd = 5.5;
+          const groundY = Math.min(H - 96, H * 0.72);
+          state.heroPos.x = 84;
+          state.heroPos.y = groundY - 26;
+          state.heroPos.facing = 1;
+          this.relayNodes = [
+            { x: Math.round(W * 0.28), claimed: false },
+            { x: Math.round(W * 0.72), claimed: false }
+          ];
+          this.citizens = [0, 1].map((slot, i) => ({
+            slot,
+            x: Math.round(W * (0.42 + i * 0.16)),
+            baseX: Math.round(W * (0.42 + i * 0.16)),
+            dir: i % 2 === 0 ? 1 : -1,
+            saved: true,
+            cheerTimer: 1.5,
+            cheerCd: 0,
+            cheerLine: CHEER_LINES[slot % CHEER_LINES.length]
+          }));
+          setOnFootControls(true);
+          syncSceneHUDVisibility();
+          showRadio('RELAY KIOSK', `Grab Larimar Ore, guard citizens, and tap DOOR at the center bench for PWR ${this.powerRank + 1}.`, 3.6, false);
         },
 
         firePulseAtDroids(overcharged) {
           const isCity = state.scene === 'CITY_PATROL';
-          const hx = isCity ? state.heroPos.x : (state.heroPos.x + this.roomCamX);
+          const isRelay = state.scene === 'RELAY_INTERIOR';
+          const hx = (isCity || isRelay) ? state.heroPos.x : (state.heroPos.x + this.roomCamX);
           const hy = state.heroPos.y;
+          const pwrMult = 1 + (this.powerRank - 1) * 0.35;
           const range = overcharged ? 280 : 185;
-          const dmg = overcharged ? 95 : 44;
+          const dmg = Math.round((overcharged ? 95 : 44) * pwrMult);
           let hitAny = false;
           for (let i = this.droids.length - 1; i >= 0; i--) {
             const dr = this.droids[i];
-            const dist = Math.hypot(dr.x - hx, (dr.y || hy) - hy);
+            const distX = isCity ? wrapDist(dr.x, hx, CITY_W) : Math.abs(dr.x - hx);
+            const dist = Math.hypot(distX, (dr.y || hy) - hy);
             if (dist < range) {
               hitAny = true;
               dr.hp -= dmg;
               dr.hitFlash = 0.22;
+              const sx = isCity ? (((dr.x - this.cityCamX) % CITY_W) + CITY_W) % CITY_W : (dr.x - (isRelay ? 0 : this.roomCamX));
+              const sy = (dr.y || hy) - (isCity ? this.cityCamY : 0);
               this.arcs.push({ x1: hx, y1: hy - 14, x2: dr.x, y2: (dr.y || hy) - 10, life: 0.28, maxLife: 0.28, color: overcharged ? '#fde047' : this.currentSuit().glow });
-              sparks(dr.x - (isCity ? this.cityCamX : this.roomCamX), (dr.y || hy) - (isCity ? this.cityCamY : 0), overcharged ? '#fde047' : this.currentSuit().glow, 14);
+              sparks(sx, sy, overcharged ? '#fde047' : this.currentSuit().glow, 14);
               if (dr.hp <= 0) {
-                spawnExplosion(dr.x - (isCity ? this.cityCamX : this.roomCamX), (dr.y || hy) - (isCity ? this.cityCamY : 0), overcharged ? 1.15 : 0.85, '#fde047');
-                addFloatTick(dr.x - (isCity ? this.cityCamX : this.roomCamX), (dr.y || hy) - (isCity ? this.cityCamY : 0) - 28, overcharged ? 'OVERCHARGE KO!' : 'DROID DOWN', '#fde047');
+                spawnExplosion(sx, sy, overcharged ? 1.15 : 0.85, '#fde047');
+                addFloatTick(sx, sy - 28, overcharged ? 'OVERCHARGE KO!' : 'PROTECT BONUS +180', '#fde047');
                 this.droids.splice(i, 1);
-                state.scoreBank += 140;
+                state.scoreBank += 180;
+                syncWallet(180, isRelay ? 8 : 0);
                 this.triggerRoomCheer(1.4);
               }
             }
@@ -591,25 +668,120 @@
         updateOnFoot(dt) {
           if (state.scene === 'HIGHWAY') return;
           if (state.scene === 'CITY_PATROL') {
-            const mapW = 760, mapH = 560;
-            this.cityCamX += (Math.max(0, Math.min(mapW - W, state.heroPos.x - W * 0.5)) - this.cityCamX) * Math.min(1, dt * 8);
-            this.cityCamY += (Math.max(0, Math.min(mapH - H, state.heroPos.y - H * 0.5)) - this.cityCamY) * Math.min(1, dt * 8);
+            // Day/night drift & occasional weather pulse
+            this.timeOfDay = (this.timeOfDay + dt / 120) % 1;
+            this.weatherTimer -= dt;
+            if (this.weatherTimer <= 0) {
+              if (this.weather === 'CLEAR') {
+                const r = Math.random();
+                this.weather = r < 0.45 ? 'RAIN' : (r < 0.75 ? 'MIST' : 'CLEAR');
+                this.weatherTimer = this.weather === 'CLEAR' ? 28 : 18;
+              } else {
+                this.weather = 'CLEAR';
+                this.weatherTimer = 38;
+              }
+            }
+            if (this.weather === 'RAIN') {
+              for (const d of this.rainDrops) {
+                d.y += d.sp * dt;
+                d.x -= 0.12 * dt;
+                if (d.y > 1) { d.y = -0.05; d.x = Math.random(); }
+                if (d.x < 0) d.x += 1;
+              }
+            }
+
+            // Smooth camera tracking across seamless wrapping street
+            this.cityCamX = state.heroPos.x - W * 0.5;
+            this.cityCamY += (Math.max(0, Math.min(560 - H, state.heroPos.y - H * 0.5)) - this.cityCamY) * Math.min(1, dt * 8);
+
+            // Auto-mount parked 313 Cycle on proximity (respects dismount cooldown)
+            this.bike.mountCd = Math.max(0, this.bike.mountCd - dt);
+            if (!this.onBike && this.bike.mountCd <= 0) {
+              if (wrapDist(state.heroPos.x, this.bike.x, CITY_W) < 34 && Math.abs(state.heroPos.y - this.bike.y) < 30) {
+                this.onBike = true;
+                const bBtn = document.getElementById('btn-shock');
+                if (bBtn) bBtn.textContent = 'FOOT';
+                playMotoRoar();
+                sparks(W * 0.5, state.heroPos.y - this.cityCamY, this.currentSuit().glow, 14);
+                addFloatTick(W * 0.5, state.heroPos.y - this.cityCamY - 38, '313 CYCLE LOCKED', '#fde047');
+              }
+            }
+
             for (const cit of this.citizens) {
               cit.cheerTimer = Math.max(0, (cit.cheerTimer || 0) - dt);
               cit.cheerCd = Math.max(0, (cit.cheerCd || 0) - dt);
-              if (Math.hypot(cit.x - state.heroPos.x, cit.y - state.heroPos.y) < 42 && cit.cheerCd <= 0) {
+              if (wrapDist(cit.x, state.heroPos.x, CITY_W) < 42 && Math.abs(cit.y - state.heroPos.y) < 42 && cit.cheerCd <= 0) {
                 cit.cheerTimer = 1.6;
                 cit.cheerCd = 3.0;
-                addFloatTick(cit.x - this.cityCamX, cit.y - this.cityCamY - 34, cit.cheerLine, '#fde047');
+                addFloatTick(W * 0.5, state.heroPos.y - this.cityCamY - 36, cit.cheerLine, '#fde047');
               }
             }
             for (let i = this.droids.length - 1; i >= 0; i--) {
               const dr = this.droids[i];
               dr.hitFlash = Math.max(0, (dr.hitFlash || 0) - dt);
-              const dx = state.heroPos.x - dr.x, dy = state.heroPos.y - dr.y;
+              let dx = state.heroPos.x - dr.x;
+              if (dx > CITY_W * 0.5) dx -= CITY_W;
+              if (dx < -CITY_W * 0.5) dx += CITY_W;
+              const dy = state.heroPos.y - dr.y;
               const d = Math.hypot(dx, dy) || 1;
               dr.dir = dx >= 0 ? 1 : -1;
-              if (d < 260 && d > 26) { dr.x += (dx / d) * 55 * dt; dr.y += (dy / d) * 55 * dt; }
+              if (d < 260 && d > 28) {
+                dr.x = ((dr.x + (dx / d) * 52 * dt) + CITY_W) % CITY_W;
+                dr.y = Math.max(255, Math.min(445, dr.y + (dy / d) * 52 * dt));
+              }
+            }
+            for (let i = this.arcs.length - 1; i >= 0; i--) {
+              this.arcs[i].life -= dt;
+              if (this.arcs[i].life <= 0) this.arcs.splice(i, 1);
+            }
+            return;
+          }
+
+          if (state.scene === 'RELAY_INTERIOR') {
+            const groundY = Math.min(H - 96, H * 0.72);
+            const hx = state.heroPos.x, hy = state.heroPos.y;
+            for (const node of this.relayNodes) {
+              if (!node.claimed && Math.abs(hx - node.x) < 34) {
+                node.claimed = true;
+                syncWallet(100, 15);
+                playBump(860);
+                sparks(node.x, groundY - 24, '#38bdf8', 14);
+                addFloatTick(node.x, groundY - 58, '+15 LARIMAR ORE!', '#38bdf8');
+              }
+            }
+            this.relayBreachCd -= dt;
+            if (this.relayBreachCd <= 0 && this.droids.length === 0) {
+              this.relayBreachCd = 11.5;
+              this.spawnDroid(1);
+              showRadio('ALERT', 'Walking droid breached the Relay Kiosk! Protect the citizens.', 2.4, false);
+            }
+            for (let i = this.droids.length - 1; i >= 0; i--) {
+              const dr = this.droids[i];
+              dr.hitFlash = Math.max(0, (dr.hitFlash || 0) - dt);
+              dr.y = groundY - 26;
+              const dx = hx - dr.x;
+              dr.dir = dx >= 0 ? 1 : -1;
+              dr.x += dr.dir * 54 * dt;
+              dr.shotCd -= dt;
+              if (dr.shotCd <= 0) {
+                dr.shotCd = 2.4;
+                this.shots.push({ x: dr.x, y: dr.y - 10, vx: dr.dir * 210, vy: 0, life: 2.0 });
+              }
+            }
+            for (let i = this.shots.length - 1; i >= 0; i--) {
+              const s = this.shots[i];
+              s.x += s.vx * dt; s.life -= dt;
+              if (Math.hypot(s.x - hx, s.y - hy) < 30) {
+                if (state.heroPos.shieldTimer > 0) {
+                  state.heroPos.overchargeReady = true;
+                  sparks(hx, hy, '#fde047', 10);
+                } else if (state.hitCooldown <= 0) {
+                  state.hitCooldown = 0.7;
+                  hurtPlayer(5, hx, hy);
+                }
+                this.shots.splice(i, 1); continue;
+              }
+              if (s.life <= 0) this.shots.splice(i, 1);
             }
             for (let i = this.arcs.length - 1; i >= 0; i--) {
               this.arcs[i].life -= dt;
@@ -849,6 +1021,8 @@
         if (hHud) hHud.style.display = onFoot ? 'none' : 'block';
         if (bHud && onFoot) bHud.style.display = 'none';
         else if (bHud && !onFoot && (state.siegeTank || state.convoyHauler || state.apaches.length > 0)) bHud.style.display = 'block';
+        const pwr = document.getElementById('hud-pwr');
+        if (pwr) pwr.textContent = `PWR ${sandboxExt.powerRank}`;
       }
 
       function loadImg(list) {
@@ -936,12 +1110,13 @@
       };
       let surgeBeam = null;
       const player = { lane: 1, x: W * 0.5, y: H - 125, bank: 0 };
-      const input = { left: false, right: false, gas: false, brake: false };
+      const input = { left: false, right: false, up: false, down: false, gas: false, brake: false };
 
       let savedBtnLabels = null;
       function setOnFootControls(active) {
         const controlsEl = document.getElementById('controls');
         const extraEl = document.getElementById('extra-drawer');
+        const dpadEl = document.getElementById('city-dpad');
         const gasEl = document.getElementById('btn-gas');
         const moreEl = document.getElementById('btn-more');
         const map = { 'btn-volt': 'FIRE', 'btn-shock': 'SHIELD', 'btn-turbo': 'DOOR' };
@@ -950,6 +1125,7 @@
           if (gasEl) gasEl.style.display = 'none';
           if (moreEl) moreEl.style.display = 'none';
           if (controlsEl) controlsEl.classList.add('room-deck');
+          if (dpadEl) dpadEl.classList.toggle('open', state.scene === 'CITY_PATROL');
           if (!savedBtnLabels) {
             savedBtnLabels = {};
             Object.keys(map).forEach(id => {
@@ -957,12 +1133,11 @@
               if (el) { savedBtnLabels[id] = el.textContent; el.textContent = map[id]; }
             });
           }
-          if (state.scene === 'CITY_PATROL') {
-            const s = document.getElementById('btn-shock');
-            if (s) s.textContent = sandboxExt.onBike ? 'FOOT' : 'BIKE';
-          }
+          const s = document.getElementById('btn-shock');
+          if (s) s.textContent = state.scene === 'CITY_PATROL' ? (sandboxExt.onBike ? 'FOOT' : 'BIKE') : 'SHIELD';
         } else {
           if (extraEl) extraEl.style.display = '';
+          if (dpadEl) dpadEl.classList.remove('open');
           if (gasEl) gasEl.style.display = '';
           if (moreEl) moreEl.style.display = '';
           if (controlsEl) controlsEl.classList.remove('room-deck');
@@ -1180,24 +1355,54 @@
         sandboxExt.onMissionComplete();
       }
 
+      function handleRelayInteriorAction() {
+        const hx = state.heroPos.x;
+        if (hx < 96) {
+          sandboxExt.enterCityPatrol();
+          return;
+        }
+        const benchX = W * 0.5;
+        if (Math.abs(hx - benchX) < 70) {
+          if (sandboxExt.powerRank >= 3) {
+            showRadio('RELAY KIOSK', 'Power Rank maxed at Lv. 3!', 2.2, false);
+            return;
+          }
+          const cost = sandboxExt.powerRank === 1 ? 500 : 1200;
+          const pts = readWalletPts();
+          if (pts >= cost) {
+            sandboxExt.powerRank = savePowerRank(sandboxExt.powerRank + 1);
+            try { if (window.RFLBridge?.syncWallet) window.RFLBridge.syncWallet(-cost, 0, -cost); } catch (_) {}
+            document.getElementById('hud-wallet').textContent = `${readWalletPts().toLocaleString()}`;
+            playTurboRev();
+            sparks(benchX, Math.min(H - 96, H * 0.72) - 42, '#fde047', 18);
+            addFloatTick(benchX, Math.min(H - 96, H * 0.72) - 70, `POWER RANK ${sandboxExt.powerRank}!`, '#fde047');
+            showRadio('RELAY KIOSK', `Upgraded Marcus Prime to PWR ${sandboxExt.powerRank}!`, 2.6, false);
+          } else {
+            addFloatTick(benchX, Math.min(H - 96, H * 0.72) - 70, `NEED ${cost} PTS`, '#f87171');
+          }
+          return;
+        }
+        sandboxExt.enterCityPatrol();
+      }
+
       function handleCityInteract() {
         const hx = state.heroPos.x, hy = state.heroPos.y;
-        // Golden Helix Tree centerpiece interaction
-        if (Math.hypot(hx - 380, hy - 268) < 62) {
+        if (wrapDist(hx, 380, CITY_W) < 62 && Math.abs(hy - 268) < 62) {
           state.domeCharge = 100;
           if (!sandboxExt.treeClaimed) {
             sandboxExt.treeClaimed = true;
             syncWallet(150, 10);
           }
           playTurboRev();
-          sparks(380 - sandboxExt.cityCamX, 268 - sandboxExt.cityCamY, '#fde047', 16);
-          addFloatTick(hx - sandboxExt.cityCamX, hy - sandboxExt.cityCamY - 40, 'HELIX TREE: DOME 100%!', '#fde047');
+          sparks(W * 0.5, hy - sandboxExt.cityCamY, '#fde047', 16);
+          addFloatTick(W * 0.5, hy - sandboxExt.cityCamY - 40, 'HELIX TREE: DOME 100%!', '#fde047');
           showRadio('LEGACY', 'Rhodes Family Legacy double-helix tree energized your grid!', 2.8, false);
           return;
         }
         const near = sandboxExt.citySpots.find(sp =>
-          hx >= sp.x - 16 && hx <= sp.x + sp.w + 16 &&
-          hy >= sp.y - 16 && hy <= sp.y + sp.h + 26
+          sp.interactive &&
+          wrapDist(hx, sp.x + sp.w * 0.5, CITY_W) <= sp.w * 0.5 + 20 &&
+          hy >= sp.y - 16 && hy <= sp.y + sp.h + 28
         );
         if (!near) {
           exitMissionToHighway();
@@ -1207,19 +1412,17 @@
           sandboxExt.suitIdx = (sandboxExt.suitIdx + 1) % SUIT_STYLES.length;
           const s = sandboxExt.currentSuit();
           playBump(740);
-          addFloatTick(hx - sandboxExt.cityCamX, hy - sandboxExt.cityCamY - 38, `SUIT: ${s.label}`, s.ring);
+          addFloatTick(W * 0.5, hy - sandboxExt.cityCamY - 38, `SUIT: ${s.label}`, s.ring);
           showRadio('313 TAILOR', `Swapped Marcus Prime aura to ${s.label}.`, 2.4, false);
         } else if (near.id === 'lounge') {
           state.hull = 100;
           state.domeCharge = 100;
           updateHullHUD();
           playTurboRev();
-          addFloatTick(hx - sandboxExt.cityCamX, hy - sandboxExt.cityCamY - 38, 'HULL & DOME 100%!', '#4ade80');
+          addFloatTick(W * 0.5, hy - sandboxExt.cityCamY - 38, 'HULL & DOME 100%!', '#4ade80');
           showRadio('WAKAN', 'Good recharge at Motor City Lounge. Grid stays lit.', 2.6, false);
         } else if (near.id === 'kiosk') {
-          syncWallet(120, 12);
-          openCodexModal();
-          addFloatTick(hx - sandboxExt.cityCamX, hy - sandboxExt.cityCamY - 38, '+12 ORE & CODEX', '#38bdf8');
+          sandboxExt.enterRelayInterior();
         } else if (near.id === 'ramp') {
           exitMissionToHighway();
         }
@@ -1231,6 +1434,10 @@
         const roomW = Math.max(680, W * 1.65);
         const hx = state.heroPos.x + sandboxExt.roomCamX;
 
+        if (state.scene === 'RELAY_INTERIOR') {
+          handleRelayInteriorAction();
+          return;
+        }
         if (state.scene === 'CITY_PATROL') {
           handleCityInteract();
           return;
@@ -1338,7 +1545,8 @@
           playBump(overcharged ? 960 : 680);
           return;
         }
-        const amp = 1 + (state.domeCharge / 100) * 1.8 + state.rigIdx * 0.15;
+        const pwrMult = 1 + (sandboxExt.powerRank - 1) * 0.25;
+        const amp = (1 + (state.domeCharge / 100) * 1.8 + state.rigIdx * 0.15) * pwrMult;
         const dmg = Math.round(44 * amp);
         const pts = [{ x: player.x, y: player.y - 26 }];
         for (let k = 1; k <= 5; k++) pts.push({ x: player.x + (Math.random() - 0.5) * 34, y: player.y - 26 - k * 48 });
@@ -1374,11 +1582,18 @@
       function toggleDome() {
         if (state.gameOver) return;
         if (state.scene === 'CITY_PATROL') {
-          sandboxExt.onBike = !sandboxExt.onBike;
+          if (sandboxExt.onBike) {
+            sandboxExt.onBike = false;
+            sandboxExt.bike.x = ((state.heroPos.x - (state.heroPos.facing || 1) * 30) + CITY_W) % CITY_W;
+            sandboxExt.bike.y = state.heroPos.y + 6;
+            sandboxExt.bike.mountCd = 1.4;
+          } else {
+            sandboxExt.onBike = true;
+            playMotoRoar();
+          }
           const b = document.getElementById('btn-shock');
           if (b) b.textContent = sandboxExt.onBike ? 'FOOT' : 'BIKE';
-          playMotoRoar();
-          addFloatTick(state.heroPos.x - sandboxExt.cityCamX, state.heroPos.y - sandboxExt.cityCamY - 36, sandboxExt.onBike ? '313 CYCLE ON' : 'ON FOOT', '#38bdf8');
+          addFloatTick(W * 0.5, state.heroPos.y - sandboxExt.cityCamY - 36, sandboxExt.onBike ? '313 CYCLE ON' : 'PARKED BIKE', '#38bdf8');
           return;
         }
         if (state.scene !== 'HIGHWAY') { state.heroPos.shieldTimer = 2.6; playBump(340); return; }
@@ -1477,7 +1692,7 @@
           dragLastX = px; dragLastY = py;
           if (dx < -1) state.heroPos.facing = -1;
           else if (dx > 1) state.heroPos.facing = 1;
-          state.heroPos.x = Math.max(40, Math.min(720, state.heroPos.x + dx * mult));
+          state.heroPos.x = ((state.heroPos.x + dx * mult) + CITY_W) % CITY_W;
           state.heroPos.y = Math.max(190, Math.min(520, state.heroPos.y + dy * mult));
           return;
         }
@@ -1494,9 +1709,9 @@
       const stopDrag = () => { dragActive = false; dragAccum = 0; };
       canvas.addEventListener('pointerup', stopDrag); canvas.addEventListener('pointercancel', stopDrag);
 
-      const hold = (id, key) => { const el = document.getElementById(id); const on = e => { e.preventDefault(); input[key] = true; }; const off = e => { e.preventDefault(); input[key] = false; }; el.addEventListener('pointerdown', on); el.addEventListener('pointerup', off); el.addEventListener('pointerleave', off); el.addEventListener('pointercancel', off); };
-      hold('btn-left', 'left'); hold('btn-right', 'right'); hold('btn-gas', 'gas'); hold('btn-brake', 'brake');
-      window.addEventListener('blur', () => { input.left = input.right = input.gas = input.brake = false; dragActive = false; });
+      const hold = (id, key) => { const el = document.getElementById(id); if (!el) return; const on = e => { e.preventDefault(); input[key] = true; }; const off = e => { e.preventDefault(); input[key] = false; }; el.addEventListener('pointerdown', on); el.addEventListener('pointerup', off); el.addEventListener('pointerleave', off); el.addEventListener('pointercancel', off); };
+      hold('btn-left', 'left'); hold('btn-right', 'right'); hold('btn-up', 'up'); hold('btn-down', 'down'); hold('btn-gas', 'gas'); hold('btn-brake', 'brake');
+      window.addEventListener('blur', () => { input.left = input.right = input.up = input.down = input.gas = input.brake = false; dragActive = false; });
 
       document.getElementById('btn-more').addEventListener('click', () => document.getElementById('extra-drawer').classList.toggle('open'));
       document.getElementById('btn-zokito').addEventListener('pointerdown', e => { e.preventDefault(); deployScoutAndHolograms(); });
@@ -1541,7 +1756,9 @@
           if (input.left) { state.heroPos.x -= moveSpd * dt; state.heroPos.facing = -1; }
           if (input.right) { state.heroPos.x += moveSpd * dt; state.heroPos.facing = 1; }
           if (isCity) {
-            state.heroPos.x = Math.max(40, Math.min(720, state.heroPos.x));
+            if (input.up) state.heroPos.y -= moveSpd * dt;
+            if (input.down) state.heroPos.y += moveSpd * dt;
+            state.heroPos.x = ((state.heroPos.x % CITY_W) + CITY_W) % CITY_W;
             state.heroPos.y = Math.max(190, Math.min(520, state.heroPos.y));
           } else {
             state.heroPos.x = Math.max(46, Math.min(W - 46, state.heroPos.x));
@@ -1642,7 +1859,6 @@
         for (let i = state.chasers.length - 1; i >= 0; i--) { const c = state.chasers[i]; c.x += (laneCenterX(c.lane, c.y) - c.x) * Math.min(1, dt * 4.8); c.y += (player.y + 24 - c.y) * Math.min(1, dt * 2.8); if (!hover && Math.hypot(c.x - player.x, c.y - player.y) < 58 && state.hitCooldown <= 0) { state.hitCooldown = 0.65; hurtPlayer(7, c.x, c.y); } if (c.y > H + 190) state.chasers.splice(i, 1); }
         for (let i = state.oncomingTrucks.length - 1; i >= 0; i--) { const t = state.oncomingTrucks[i]; t.y += (285 + state.speed * 0.48) * dt; t.x = laneCenterX(t.lane, t.y); if (!hover && Math.hypot(t.x - player.x, t.y - player.y) < 66 && state.hitCooldown <= 0) { state.hitCooldown = 0.65; hurtPlayer(9, t.x, t.y); } if (t.y > H + 90) state.oncomingTrucks.splice(i, 1); }
 
-        // Red Laser Barriers
         const bossOnRoad = state.apaches.length > 0 || Boolean(state.convoyHauler) || Boolean(state.siegeTank);
         barricadeTimer -= dt;
         if (barricadeTimer <= 0 && state.barricades.length < (bossOnRoad ? 1 : 2)) {
@@ -1726,7 +1942,6 @@
         pLbl.textContent = hover ? `HOVER MAGLEV • ${state.hoverAutoTimer.toFixed(1)}s` : `300 MPH PRESSURE LOCK: ${Math.round(state.pressure300)}%`;
       }
 
-      // Reusable illustrated backdrop helpers
       function drawBrickWall(x, y, w, h, baseColor, mortarColor) {
         ctx.save();
         ctx.fillStyle = baseColor;
@@ -1752,6 +1967,26 @@
         g.addColorStop(1, `rgba(${color}, 0)`);
         ctx.fillStyle = g;
         ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+
+      function drawParkedCar(x, y, bodyColor) {
+        ctx.save();
+        ctx.fillStyle = 'rgba(2, 6, 23, 0.55)';
+        ctx.beginPath(); ctx.ellipse(x + 25, y + 23, 26, 7, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = bodyColor;
+        ctx.fillRect(x, y, 50, 22);
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(x + 9, y + 3, 30, 16);
+        ctx.fillStyle = '#94a3b8';
+        ctx.fillRect(x + 12, y + 5, 11, 12);
+        ctx.fillRect(x + 27, y + 5, 9, 12);
+        ctx.fillStyle = '#fde047';
+        ctx.fillRect(x + 48, y + 3, 3, 5);
+        ctx.fillRect(x + 48, y + 14, 3, 5);
+        ctx.fillStyle = '#ef4444';
+        ctx.fillRect(x - 1, y + 3, 3, 5);
+        ctx.fillRect(x - 1, y + 14, 3, 5);
         ctx.restore();
       }
 
@@ -1834,7 +2069,6 @@
         const drawY = heroY + (moving ? Math.sin(performance.now() * 0.018) * 2.5 : 0);
         const sheet = sprites.marcusFoot;
 
-        // Grounded contact shadow
         ctx.save();
         ctx.fillStyle = 'rgba(2, 6, 23, 0.55)';
         ctx.beginPath(); ctx.ellipse(heroX, heroY + 26, 16, 5, 0, 0, Math.PI * 2); ctx.fill();
@@ -1872,60 +2106,63 @@
         ctx.restore();
       }
 
-      function renderCityPatrol() {
-        const cx = sandboxExt.cityCamX, cy = sandboxExt.cityCamY;
-        const mapW = 760, mapH = 560;
+      function renderCitySlice(ox, now) {
         const sheet = sprites.detroitCitizens;
-        const now = performance.now();
-
         ctx.save();
-        // Illustrated Detroit night sky gradient
-        const sky = ctx.createLinearGradient(0, 0, 0, 210);
-        sky.addColorStop(0, '#07132a');
-        sky.addColorStop(1, '#10213d');
-        ctx.fillStyle = sky;
-        ctx.fillRect(0, 0, W, H);
-        ctx.translate(-cx, -cy);
+        ctx.translate(ox, 0);
 
-        // Distant skyline silhouette behind storefronts
+        // Distant skyline silhouette
         ctx.fillStyle = '#091529';
-        for (let sx = 0; sx < mapW; sx += 58) {
+        for (let sx = 0; sx < CITY_W; sx += 64) {
           const bh = 68 + ((sx * 17) % 52);
-          ctx.fillRect(sx, 165 - bh, 50, bh + 10);
-          ctx.fillStyle = 'rgba(253, 224, 71, 0.25)';
+          ctx.fillRect(sx, 165 - bh, 54, bh + 10);
+          ctx.fillStyle = 'rgba(253, 224, 71, 0.24)';
           for (let wy = 165 - bh + 10; wy < 155; wy += 14) {
             ctx.fillRect(sx + 8, wy, 6, 6);
-            ctx.fillRect(sx + 24, wy, 6, 6);
+            ctx.fillRect(sx + 26, wy, 6, 6);
           }
           ctx.fillStyle = '#091529';
         }
 
-        // Textured sidewalk & asphalt boulevard
+        // Lush dark-emerald grass park ground
+        ctx.fillStyle = '#0e2c22';
+        ctx.fillRect(0, 148, CITY_W, 420);
+        // Sidewalk strip under storefronts
         ctx.fillStyle = '#1b2738';
-        ctx.fillRect(20, 155, mapW - 40, mapH - 185);
-        ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
+        ctx.fillRect(0, 240, CITY_W, 44);
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.16)';
         ctx.lineWidth = 1;
-        for (let gx = 20; gx < mapW - 20; gx += 32) {
-          ctx.beginPath(); ctx.moveTo(gx, 155); ctx.lineTo(gx, 280); ctx.stroke();
+        for (let gx = 0; gx < CITY_W; gx += 32) {
+          ctx.beginPath(); ctx.moveTo(gx, 240); ctx.lineTo(gx, 284); ctx.stroke();
         }
+        // Asphalt boulevard
         ctx.fillStyle = '#0f172a';
-        ctx.fillRect(20, 280, mapW - 40, 175);
+        ctx.fillRect(0, 284, CITY_W, 168);
         ctx.strokeStyle = 'rgba(250, 204, 21, 0.65)';
         ctx.lineWidth = 3;
         ctx.setLineDash([22, 16]);
-        ctx.beginPath(); ctx.moveTo(20, 367); ctx.lineTo(mapW - 20, 367); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, 368); ctx.lineTo(CITY_W, 368); ctx.stroke();
         ctx.setLineDash([]);
 
-        // Curbside parked cars for living city feel
-        [{ x: 64, y: 288, c: '#334155' }, { x: 486, y: 416, c: '#475569' }].forEach(car => {
-          ctx.fillStyle = car.c;
-          ctx.fillRect(car.x, car.y, 44, 22);
-          ctx.fillStyle = '#94a3b8';
-          ctx.fillRect(car.x + 8, car.y + 4, 22, 14);
+        // Pocket park trees
+        [[64, 488], [160, 496], [560, 492], [685, 488], [910, 492], [1160, 490], [1390, 492], [282, 224], [508, 224], [760, 224], [1032, 224], [1268, 224]].forEach(([tx, ty]) => {
+          ctx.fillStyle = 'rgba(2, 6, 23, 0.45)';
+          ctx.beginPath(); ctx.ellipse(tx, ty + 14, 18, 6, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#15803d';
+          ctx.beginPath(); ctx.arc(tx, ty, 16, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#22c55e';
+          ctx.beginPath(); ctx.arc(tx - 5, ty - 5, 9, 0, Math.PI * 2); ctx.fill();
         });
 
+        // Detailed parked cars
+        drawParkedCar(58, 294, '#334155');
+        drawParkedCar(610, 418, '#475569');
+        drawParkedCar(180, 418, '#1e3a5f');
+        drawParkedCar(940, 294, '#3f3f46');
+        drawParkedCar(1250, 418, '#1e3a5f');
+
         // Warm streetlamps
-        [95, 290, 495, 690].forEach(lx => {
+        [95, 295, 515, 760, 1020, 1280].forEach(lx => {
           drawWarmLampPool(lx, 278, 72, '253, 224, 71');
           ctx.fillStyle = '#cbd5e1';
           ctx.fillRect(lx - 2, 238, 4, 40);
@@ -1933,7 +2170,7 @@
           ctx.beginPath(); ctx.arc(lx, 238, 4, 0, Math.PI * 2); ctx.fill();
         });
 
-        // Illustrated Brick Storefronts with Neon Awnings
+        // Storefronts & neighborhood filler facades
         for (const sp of sandboxExt.citySpots) {
           drawBrickWall(sp.x, sp.y, sp.w, sp.h, sp.brick, 'rgba(0,0,0,0.28)');
           ctx.strokeStyle = sp.color;
@@ -1950,7 +2187,7 @@
             ctx.fillRect(sp.x + 12, sp.y + 42, sp.w - 48, 22);
             ctx.fillStyle = '#090d16';
             ctx.fillRect(sp.x + sp.w - 28, sp.y + 42, 18, sp.h - 42);
-            drawWarmLampPool(sp.x + sp.w * 0.5, sp.y + sp.h + 10, 48, sp.id === 'tailor' ? '168, 85, 247' : (sp.id === 'lounge' ? '245, 197, 66' : '56, 189, 248'));
+            drawWarmLampPool(sp.x + sp.w * 0.5, sp.y + sp.h + 10, 48, sp.interactive ? '56, 189, 248' : '245, 197, 66');
           }
           ctx.fillStyle = sp.color;
           ctx.font = '900 10px sans-serif'; ctx.textAlign = 'center';
@@ -1971,7 +2208,19 @@
         ctx.fillStyle = '#fde047'; ctx.font = '900 8px sans-serif'; ctx.textAlign = 'center';
         ctx.fillText(sandboxExt.treeClaimed ? 'HELIX TREE' : 'HELIX TREE • DOOR', 380, 298);
 
-        // Citizens
+        // Parked 313 Cycle (auto-mounts when Marcus walks up)
+        if (!sandboxExt.onBike) {
+          const bx = sandboxExt.bike.x, by = sandboxExt.bike.y;
+          const pulse = 22 + Math.sin(now * 0.008) * 3;
+          ctx.save();
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.72)'; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.ellipse(bx, by + 12, pulse, pulse * 0.4, 0, 0, Math.PI * 2); ctx.stroke();
+          ctx.restore();
+          drawSpriteFit(sprites.cycleHolo, bx, by, 52, 62, '#38bdf8', 0, false);
+          ctx.fillStyle = '#7dd3fc'; ctx.font = '900 8px sans-serif'; ctx.textAlign = 'center';
+          ctx.fillText('313 CYCLE', bx, by - 26);
+        }
+
         for (const cit of sandboxExt.citizens) {
           const hop = cit.cheerTimer > 0 ? -Math.abs(Math.sin(now * 0.016 + cit.slot)) * 6 : 0;
           ctx.fillStyle = 'rgba(2, 6, 23, 0.45)';
@@ -1988,23 +2237,123 @@
         for (const dr of sandboxExt.droids) {
           drawSandboxDroid(ctx, dr.x, dr.y, dr.row, Math.floor(now / 210) % 2, dr.dir, 42, dr.hitFlash || 0);
         }
+        ctx.restore();
+      }
+
+      function renderCityPatrol() {
+        const cx = sandboxExt.cityCamX, cy = sandboxExt.cityCamY;
+        const now = performance.now();
+        const tod = sandboxExt.timeOfDay;
+        const duskMix = Math.sin(tod * Math.PI);
+
+        ctx.save();
+        const sky = ctx.createLinearGradient(0, 0, 0, 210);
+        if (duskMix > 0.55) {
+          sky.addColorStop(0, '#1e1b4b');
+          sky.addColorStop(1, '#312e81');
+        } else {
+          sky.addColorStop(0, '#07132a');
+          sky.addColorStop(1, '#10213d');
+        }
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 0, W, H);
+
+        ctx.save();
+        ctx.translate(-cx, -cy);
+        renderCitySlice(-CITY_W, now);
+        renderCitySlice(0, now);
+        renderCitySlice(CITY_W, now);
+        drawMarcusOnFoot(state.heroPos.x, state.heroPos.y, state.heroPos.facing, Boolean(input.left || input.right || input.up || input.down));
         for (const a of sandboxExt.arcs) {
           drawJaggedBolt(a.x1, a.y1, a.x2, a.y2, a.color, 3, 12);
         }
-
-        drawMarcusOnFoot(state.heroPos.x, state.heroPos.y, state.heroPos.facing, Boolean(input.left || input.right));
         ctx.restore();
 
-        ctx.save();
+        // Occasional Detroit rain or mist overlay
+        if (sandboxExt.weather === 'RAIN') {
+          ctx.strokeStyle = 'rgba(125, 211, 252, 0.32)';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          for (const d of sandboxExt.rainDrops) {
+            const rx = d.x * W, ry = d.y * H;
+            ctx.moveTo(rx, ry); ctx.lineTo(rx - 5, ry + d.len);
+          }
+          ctx.stroke();
+        } else if (sandboxExt.weather === 'MIST') {
+          ctx.fillStyle = 'rgba(148, 163, 184, 0.09)';
+          ctx.fillRect(0, 0, W, H);
+        }
+
         ctx.fillStyle = '#fde047'; ctx.font = '900 10.5px sans-serif'; ctx.textAlign = 'center';
-        ctx.fillText(`${sandboxExt.cityZone.toUpperCase()} • DRAG TO ROAM • BIKE / DOOR`, W * 0.5, 58);
+        ctx.fillText(`${sandboxExt.cityZone.toUpperCase()} • ${sandboxExt.weather} • ↑/↓/←/→ • BIKE / DOOR`, W * 0.5, 58);
         state.floatTicks.forEach(ft => { ctx.globalAlpha = Math.max(0, ft.life / 0.9); ctx.fillStyle = ft.color; ctx.fillText(ft.text, ft.x, ft.y); });
         ctx.globalAlpha = 1;
         ctx.restore();
       }
 
+      function renderRelayInterior() {
+        const groundY = Math.min(H - 96, H * 0.72);
+        const boxTop = Math.max(72, groundY - 216);
+        const boxH = Math.max(162, groundY - boxTop);
+        const now = performance.now();
+
+        ctx.save();
+        ctx.fillStyle = '#050d1c'; ctx.fillRect(0, 0, W, H);
+        drawBrickWall(12, boxTop, W - 24, boxH, '#11223b', 'rgba(56, 189, 248, 0.14)');
+        ctx.fillStyle = '#334155'; ctx.fillRect(12, boxTop + 12, W - 24, 6);
+        ctx.fillStyle = '#0f172a'; ctx.fillRect(0, groundY, W, H - groundY);
+        ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(0, groundY); ctx.lineTo(W, groundY); ctx.stroke();
+
+        ctx.fillStyle = '#22c55e'; ctx.fillRect(26, groundY - 76, 52, 76);
+        ctx.fillStyle = '#040814'; ctx.font = '900 8.5px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('STREET', 52, groundY - 36);
+
+        const benchX = W * 0.5;
+        drawWarmLampPool(benchX, groundY - 40, 74, '245, 197, 66');
+        ctx.fillStyle = '#1e293b'; ctx.fillRect(benchX - 54, groundY - 62, 108, 62);
+        ctx.strokeStyle = '#f5c542'; ctx.lineWidth = 2.5; ctx.strokeRect(benchX - 54, groundY - 62, 108, 62);
+        ctx.fillStyle = '#fde047'; ctx.font = '900 9.5px sans-serif';
+        const nextCost = sandboxExt.powerRank === 1 ? '500 PTS' : (sandboxExt.powerRank === 2 ? '1200 PTS' : 'MAXED');
+        ctx.fillText(`PWR BENCH LV.${sandboxExt.powerRank}`, benchX, groundY - 36);
+        ctx.fillStyle = '#38bdf8'; ctx.font = '800 8.5px sans-serif';
+        ctx.fillText(nextCost, benchX, groundY - 20);
+
+        for (const node of sandboxExt.relayNodes) {
+          if (node.claimed) continue;
+          const bob = Math.sin(now * 0.008 + node.x) * 4;
+          drawWarmLampPool(node.x, groundY - 24 + bob, 32, '56, 189, 248');
+          ctx.fillStyle = '#38bdf8';
+          ctx.beginPath();
+          ctx.moveTo(node.x, groundY - 38 + bob);
+          ctx.lineTo(node.x + 12, groundY - 20 + bob);
+          ctx.lineTo(node.x, groundY - 8 + bob);
+          ctx.lineTo(node.x - 12, groundY - 20 + bob);
+          ctx.closePath(); ctx.fill();
+        }
+
+        drawDetroitCitizens(ctx, groundY, 0);
+        for (const dr of sandboxExt.droids) {
+          drawSandboxDroid(ctx, dr.x, groundY - 26, dr.row, Math.floor(now / 210) % 2, dr.dir, 46, dr.hitFlash || 0);
+        }
+        for (const s of sandboxExt.shots) {
+          ctx.fillStyle = '#fb7185'; ctx.beginPath(); ctx.arc(s.x, s.y, 5, 0, Math.PI * 2); ctx.fill();
+        }
+        for (const a of sandboxExt.arcs) {
+          drawJaggedBolt(a.x1, a.y1, a.x2, a.y2, a.color, 3, 14);
+        }
+
+        drawMarcusOnFoot(state.heroPos.x, state.heroPos.y, state.heroPos.facing, Boolean(input.left || input.right));
+
+        ctx.fillStyle = '#fde047'; ctx.font = '900 10.5px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(`RELAY KIOSK • WALK TO ORE • DOOR AT BENCH TO UPGRADE`, W * 0.5, 58);
+        state.floatTicks.forEach(ft => { ctx.globalAlpha = Math.max(0, ft.life / 0.9); ctx.fillStyle = ft.color; ctx.fillText(ft.text, ft.x, ft.y); });
+        ctx.globalAlpha = 1; ctx.restore();
+      }
+
       function renderSandboxScene() {
         if (state.scene === 'CITY_PATROL') { renderCityPatrol(); return; }
+        if (state.scene === 'RELAY_INTERIOR') { renderRelayInterior(); return; }
         const groundY = Math.min(H - 96, H * 0.72);
         const boxTop = Math.max(72, groundY - 216);
         const boxH = Math.max(162, groundY - boxTop);
@@ -2139,7 +2488,6 @@
             ctx.strokeRect(wx, boxTop + 34, 42, 46);
             drawWarmLampPool(wx + 21, boxTop + 60, 56, '253, 224, 71');
           }
-          // Framed Golden Double-Helix Tree Crest on the back wall
           const crestX = W * 0.5, crestY = boxTop + 62;
           ctx.save();
           ctx.fillStyle = 'rgba(4, 10, 24, 0.88)';
@@ -2306,7 +2654,6 @@
           ctx.fillText(state.beacon.kind === 'blue' ? 'RESCUE' : (state.beacon.kind === 'subway' ? 'TRAIN' : 'VAULT'), bx, state.beacon.y + 3); ctx.restore();
         }
 
-        // Draw Red Laser Barriers
         state.barricades.forEach(br => {
           const b = getRoadBounds(br.y);
           const laneW = b.roadW / LANES;
@@ -2334,7 +2681,6 @@
 
         state.chasers.forEach(c => drawSpriteFit(sprites.enemyCar, c.x, c.y, 60, 74, '#ef4444'));
 
-        // Grounded Oncoming Trucks
         state.oncomingTrucks.forEach(t => {
           const enterT = Math.min(1, Math.max(0, (t.y + 70) / 210));
           const scale = 0.72 + enterT * 0.28;
