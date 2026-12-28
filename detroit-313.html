@@ -1343,7 +1343,6 @@
           const inside = state.scene === 'BUILDING_INTERIOR';
           ctx.fillStyle = inside ? '#071122' : '#051024'; ctx.fillRect(0, 0, W, H);
           ctx.fillStyle = inside ? '#10213b' : '#162b4c'; ctx.fillRect(16, boxTop, W - 32, boxH);
-          // Overhead conduits & perspective floor
           ctx.strokeStyle = inside ? '#4ade80' : '#f59e0b'; ctx.lineWidth = 3;
           ctx.beginPath(); ctx.moveTo(16, boxTop + 14); ctx.lineTo(W - 16, boxTop + 14); ctx.stroke();
           ctx.fillStyle = 'rgba(253, 224, 71, 0.22)';
@@ -1359,7 +1358,6 @@
           if (inside) drawDetroitCitizens(ctx, groundY, camX);
         }
 
-        // Droid telegraphs & shots
         for (const dr of sandboxExt.droids) {
           const sx = dr.x - camX, sy = dr.y || (groundY - 26);
           if (dr.telegraph > 0) {
@@ -1390,6 +1388,59 @@
         );
         state.floatTicks.forEach(ft => { ctx.globalAlpha = Math.max(0, ft.life / 0.9); ctx.fillStyle = ft.color; ctx.fillText(ft.text, ft.x, ft.y); });
         ctx.globalAlpha = 1; ctx.restore();
+      }
+
+      function drawCitySkyline(leftShoulderW, rightStartX, hover, ch) {
+        const span = BUILDING_BLOCKS.length * 96, scroll = (state.roadScroll * (hover ? 0.28 : 0.45)) % span;
+        for (let pass = -1; pass <= 1; pass++) BUILDING_BLOCKS.forEach((b, i) => {
+          const y = pass * span + i * 96 - scroll; if (y > H + 40 || y + b.h < -40) return;
+          const lw = Math.max(10, leftShoulderW - 10 - b.inset * 0.4), rw = Math.max(10, W - rightStartX - 10 - b.inset * 0.4);
+          ctx.fillStyle = hover ? 'rgba(6, 20, 48, 0.85)' : ch.sky;
+          ctx.fillRect(0, y, lw, b.h);
+          ctx.fillRect(W - rw, y, rw, b.h);
+          ctx.strokeStyle = hover ? 'rgba(56, 189, 248, 0.28)' : 'rgba(245, 197, 66, 0.14)';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(0, y, lw, b.h);
+          ctx.strokeRect(W - rw, y, rw, b.h);
+          ctx.fillStyle = hover ? 'rgba(56, 189, 248, 0.55)' : (b.warm ? 'rgba(253, 224, 71, 0.42)' : 'rgba(125, 211, 252, 0.34)');
+          for (let r = 0; r < b.rows; r++) {
+            const wy = y + 8 + r * 12; if (wy > y + b.h - 8) break;
+            for (let c = 0; c < b.cols; c++) if ((i + r + c) % 2 === 0) {
+              if (lw > 18) ctx.fillRect(6 + c * 9, wy, 4, 6);
+              if (rw > 18) ctx.fillRect(W - rw + 6 + c * 9, wy, 4, 6);
+            }
+          }
+        });
+      }
+
+      function drawStreetlightGlows(roadW, hover) {
+        const spacing = 165, offset = (state.roadScroll * 1.15) % spacing;
+        const poolColor = hover ? '34, 211, 238' : '251, 191, 36';
+        ctx.save(); ctx.globalCompositeOperation = 'lighter';
+        for (let y = -spacing + offset; y < H + spacing; y += spacing) {
+          [(W - roadW) * 0.5 + roadCurveOffset(y), (W + roadW) * 0.5 + roadCurveOffset(y)].forEach(x => {
+            const g = ctx.createRadialGradient(x, y, 2, x, y, 56);
+            g.addColorStop(0, `rgba(${poolColor}, 0.24)`);
+            g.addColorStop(1, `rgba(${poolColor}, 0)`);
+            ctx.fillStyle = g;
+            ctx.beginPath(); ctx.arc(x, y, 56, 0, Math.PI * 2); ctx.fill();
+          });
+        }
+        ctx.restore();
+      }
+
+      function drawOuterChevrons(roadW, hover) {
+        const spacing = 54, offset = (state.roadScroll * (hover ? 1.9 : 1.45)) % spacing;
+        ctx.save();
+        ctx.strokeStyle = hover ? 'rgba(56, 189, 248, 0.7)' : 'rgba(56, 189, 248, 0.45)';
+        ctx.lineWidth = hover ? 2.6 : 2;
+        for (let y = -spacing + offset; y < H + spacing; y += spacing) {
+          const l = (W - roadW) * 0.5 + roadCurveOffset(y) - 14;
+          const r = (W + roadW) * 0.5 + roadCurveOffset(y) + 14;
+          if (l > 14) { ctx.beginPath(); ctx.moveTo(l - 7, y + 7); ctx.lineTo(l, y - 5); ctx.lineTo(l + 7, y + 7); ctx.stroke(); }
+          if (r < W - 14) { ctx.beginPath(); ctx.moveTo(r - 7, y + 7); ctx.lineTo(r, y - 5); ctx.lineTo(r + 7, y + 7); ctx.stroke(); }
+        }
+        ctx.restore();
       }
 
       function render() {
@@ -1428,7 +1479,11 @@
       function startLoop() {
         if (introDone) return; introDone = true; introEl?.remove();
         showChapterBanner(CHAPTERS[0]);
-        requestAnimationFrame(function frame(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; update(dt); render(); requestAnimationFrame(frame); });
+        requestAnimationFrame(function frame(now) {
+          requestAnimationFrame(frame);
+          const dt = Math.min(0.05, (now - last) / 1000); last = now;
+          update(dt); render();
+        });
       }
       introEl?.addEventListener('click', startLoop, { once: true });
       const iv = setInterval(() => { left -= 1; if (left <= 0) { clearInterval(iv); startLoop(); } else if (numEl) numEl.textContent = String(left); }, 850);
