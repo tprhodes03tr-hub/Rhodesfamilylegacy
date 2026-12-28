@@ -796,10 +796,10 @@
   }
 
   function loadStationWing(wingIdx) {
-    const floorY = H - 170;
+    const floorY = Math.min(H - 124, Math.round(H * 0.77));
     const sw = state.stationWalk;
     sw.wingIdx = wingIdx;
-    sw.heroX = 64;
+    sw.heroX = 68;
     sw.heroY = floorY;
     sw.facing = 1;
     sw.spearCd = 0;
@@ -808,14 +808,14 @@
     sw.breakerFlipped = false;
     sw.crew = [0, 1, 2, 3].map((slot, i) => ({
       slot,
-      x: 118 + i * Math.min(58, (W - 230) / 3.2),
-      baseX: 118 + i * Math.min(58, (W - 230) / 3.2),
+      x: 122 + i * Math.min(56, (W - 245) / 3.2),
+      baseX: 122 + i * Math.min(56, (W - 245) / 3.2),
       dir: i % 2 === 0 ? 1 : -1,
       saved: false
     }));
     sw.droids = [
       { x: W * 0.56, dir: -1, row: wingIdx % 4, hp: 65 },
-      { x: W * 0.78, dir: 1, row: (wingIdx + 1) % 4, hp: 65 }
+      { x: W * 0.76, dir: 1, row: (wingIdx + 1) % 4, hp: 65 }
     ];
     sw.droidSpawnCd = 4.2;
     const wing = BREAKER_WINGS[wingIdx] || BREAKER_WINGS[0];
@@ -882,7 +882,7 @@
   function triggerStationBreakerAction() {
     const sw = state.stationWalk;
     if (!sw.active) return;
-    const breakerX = W - 118;
+    const breakerX = Math.max(150, W - 114);
     if (!sw.breakerFlipped && Math.abs(sw.heroX - breakerX) < 68) {
       sw.breakerFlipped = true;
       sw.leverAnim = 0.9;
@@ -1280,7 +1280,6 @@
       }
     }
 
-    // Walking into the right airlock after flipping the wing's breaker advances to the next wing
     if (sw.breakerFlipped && !sw.allWingsComplete && sw.heroX > W - 48) {
       loadStationWing(sw.wingIdx + 1);
     }
@@ -1309,7 +1308,6 @@
 
     state.stageTimer += dt; spawnAcc += dt;
 
-    // Distant Golden Mandala Relay approach run (out in space ahead of the player)
     const stn = state.station;
     stn.rot += dt * 0.22;
     if (stn.pulseTimer > 0) stn.pulseTimer = Math.max(0, stn.pulseTimer - dt * 2.2);
@@ -1509,68 +1507,114 @@
   function renderStationWalk() {
     const sw = state.stationWalk;
     const wing = BREAKER_WINGS[sw.wingIdx] || BREAKER_WINGS[0];
-    const floorY = H - 170;
-    const wallTop = 76;
+    const wallTop = Math.max(122, Math.round(H * 0.18));
+    const floorY = Math.min(H - 124, Math.round(H * 0.77));
+    const roomH = Math.max(180, floorY - wallTop);
     const now = performance.now();
 
     ctx.save();
-    const bg = ctx.createLinearGradient(0, wallTop, 0, H);
-    bg.addColorStop(0, sw.breakerFlipped ? '#061c34' : '#1b0b1e');
-    bg.addColorStop(1, '#040814');
-    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#030610';
+    ctx.fillRect(0, 0, W, H);
 
-    // Viewport stars behind station observation glass
+    const wallGrad = ctx.createLinearGradient(0, wallTop, 0, floorY);
+    wallGrad.addColorStop(0, sw.breakerFlipped ? '#09243d' : '#1f0d24');
+    wallGrad.addColorStop(0.55, '#0b1529');
+    wallGrad.addColorStop(1, '#060c18');
+    ctx.fillStyle = wallGrad;
+    ctx.fillRect(10, wallTop, W - 20, roomH);
+
+    // Recessed observation viewports & stars
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(24, wallTop + 28, W - 48, 56);
+    ctx.clip();
+    ctx.fillStyle = '#040916';
+    ctx.fillRect(24, wallTop + 28, W - 48, 56);
     for (const s of state.stars) {
-      ctx.fillStyle = 'rgba(226, 232, 240, 0.45)';
-      ctx.fillRect(s.x, wallTop + 26 + (s.y % 90), 2, 2);
+      const vx = 24 + (s.x % Math.max(40, W - 48));
+      const vy = wallTop + 32 + (s.y % 48);
+      ctx.fillStyle = 'rgba(186, 230, 253, 0.55)';
+      ctx.fillRect(vx, vy, 2, 2);
+    }
+    ctx.restore();
+
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+    ctx.lineWidth = 3;
+    for (let rx = 24; rx <= W - 24; rx += 76) {
+      ctx.strokeRect(rx, wallTop + 28, 66, 56);
     }
 
-    // Emergency alarm strip lights (red flashing until wing breaker is flipped)
-    const pulse = sw.breakerFlipped ? 0.55 : (0.25 + Math.abs(Math.sin(now * 0.008)) * 0.6);
+    // Solid roof beam & flashing emergency strips
+    ctx.fillStyle = '#13223b';
+    ctx.fillRect(6, wallTop - 10, W - 12, 18);
+    ctx.strokeStyle = sw.breakerFlipped ? '#00f5d4' : '#ffd166';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(6, wallTop - 10, W - 12, 18);
+
+    const pulse = sw.breakerFlipped ? 0.65 : (0.25 + Math.abs(Math.sin(now * 0.008)) * 0.65);
     ctx.fillStyle = sw.breakerFlipped ? `rgba(0, 245, 212, ${pulse})` : `rgba(239, 68, 68, ${pulse})`;
-    for (let lx = 28; lx < W - 36; lx += 84) ctx.fillRect(lx, wallTop + 10, 44, 6);
+    for (let lx = 26; lx < W - 42; lx += 78) ctx.fillRect(lx, wallTop + 12, 42, 6);
 
-    // Concourse deck floor
-    ctx.fillStyle = '#0d1930'; ctx.fillRect(0, floorY, W, H - floorY);
-    ctx.fillStyle = sw.breakerFlipped ? '#4ade80' : '#ffd166'; ctx.fillRect(0, floorY - 3, W, 3);
+    // Concourse deck floor + trim
+    ctx.fillStyle = '#0e1b30';
+    ctx.fillRect(10, floorY, W - 20, H - floorY - 68);
+    ctx.fillStyle = sw.breakerFlipped ? '#4ade80' : '#ffd166';
+    ctx.fillRect(10, floorY - 3, W - 20, 4);
 
-    // Left: Launch Bay airlock
+    // Left bulkhead: Launch Bay airlock
     ctx.fillStyle = sw.allWingsComplete ? '#4ade80' : '#38bdf8';
-    ctx.fillRect(12, floorY - 68, 34, 68);
-    ctx.fillStyle = '#040814'; ctx.font = '900 7px sans-serif'; ctx.textAlign = 'center';
-    ctx.fillText(sw.allWingsComplete ? 'LAUNCH' : 'BAY', 29, floorY - 32);
+    ctx.fillRect(14, floorY - 76, 36, 76);
+    ctx.strokeStyle = '#e2e8f0';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(14, floorY - 76, 36, 76);
+    ctx.fillStyle = '#040814';
+    ctx.font = '900 7.5px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(sw.allWingsComplete ? 'LAUNCH' : 'BAY', 32, floorY - 36);
 
-    // Plasma / Comms Breaker Console
-    const breakerX = W - 118;
-    ctx.fillStyle = sw.breakerFlipped ? '#4ade80' : '#f59e0b';
-    ctx.fillRect(breakerX - 20, floorY - 60, 40, 60);
-    ctx.fillStyle = '#040814'; ctx.fillText(sw.breakerFlipped ? 'ONLINE' : 'BREAKER', breakerX, floorY - 28);
+    // Right-center: Plasma / Comms Breaker Console
+    const breakerX = Math.max(150, W - 114);
+    ctx.fillStyle = sw.breakerFlipped ? '#22c55e' : '#f59e0b';
+    ctx.fillRect(breakerX - 22, floorY - 68, 44, 68);
+    ctx.strokeStyle = '#fef08a';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(breakerX - 22, floorY - 68, 44, 68);
+    ctx.fillStyle = '#040814';
+    ctx.fillText(sw.breakerFlipped ? 'ONLINE' : 'BREAKER', breakerX, floorY - 30);
 
-    // Right: Next Wing Airlock
+    // Far-right bulkhead: Next Wing / Core Airlock
     const nextReady = sw.breakerFlipped && !sw.allWingsComplete;
-    ctx.fillStyle = nextReady ? '#00f5d4' : 'rgba(100,116,139,0.42)';
-    ctx.fillRect(W - 44, floorY - 68, 32, 68);
-    ctx.fillStyle = nextReady ? '#040814' : '#cbd5e1';
-    ctx.fillText(sw.wingIdx < 2 ? 'WING →' : 'CORE', W - 28, floorY - 32);
+    ctx.fillStyle = nextReady ? '#00f5d4' : 'rgba(71, 85, 105, 0.55)';
+    ctx.fillRect(W - 50, floorY - 76, 36, 76);
+    ctx.strokeStyle = nextReady ? '#ffffff' : 'rgba(148, 163, 184, 0.5)';
+    ctx.strokeRect(W - 50, floorY - 76, 36, 76);
+    ctx.fillStyle = nextReady ? '#040814' : '#e2e8f0';
+    ctx.fillText(sw.wingIdx < 2 ? 'WING →' : 'CORE', W - 32, floorY - 36);
 
-    ctx.fillStyle = '#ffd166'; ctx.font = '900 10.5px sans-serif';
-    ctx.fillText(`${wing.name} • BREAKERS ${sw.breakersCleared}/3`, W * 0.5, wallTop + 34);
+    ctx.strokeStyle = sw.breakerFlipped ? 'rgba(74, 222, 128, 0.7)' : 'rgba(255, 209, 102, 0.55)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(10, wallTop, W - 20, roomH);
+
+    ctx.fillStyle = '#ffd166';
+    ctx.font = '900 10px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(`${wing.name} • BREAKERS ${sw.breakersCleared}/3`, W * 0.5, wallTop + 102);
 
     // Station Crew (1798423892337.png — 4 columns)
     for (const c of sw.crew) {
       ctx.save();
       if (sprites.stationCrew.ready) {
         const cols = 4, fw = sprites.stationCrew.img.naturalWidth / cols, fh = sprites.stationCrew.img.naturalHeight;
-        const h = 60, w = h * (fw / fh);
-        ctx.globalAlpha = c.saved ? 0.72 : 1;
+        const h = 62, w = h * (fw / fh);
+        ctx.globalAlpha = c.saved ? 0.75 : 1;
         ctx.drawImage(sprites.stationCrew.img, (c.slot % cols) * fw, 0, fw, fh, c.x - w * 0.5, floorY - h, w, h);
       } else {
         ctx.fillStyle = c.saved ? '#4ade80' : '#ffd166';
-        ctx.fillRect(c.x - 10, floorY - 46, 20, 46);
+        ctx.fillRect(c.x - 10, floorY - 48, 20, 48);
       }
       ctx.fillStyle = c.saved ? '#4ade80' : '#ffd166';
       ctx.font = '900 8px sans-serif';
-      ctx.fillText(c.saved ? 'SAFE' : '!', c.x, floorY - 64);
+      ctx.fillText(c.saved ? 'SAFE' : '!', c.x, floorY - 68);
       ctx.restore();
     }
 
@@ -1580,10 +1624,12 @@
       if (sprites.sandboxDroids.ready) {
         const fw = sprites.sandboxDroids.img.naturalWidth / 4, fh = sprites.sandboxDroids.img.naturalHeight / 4;
         const col = Math.floor(now / 200) % 2;
-        ctx.translate(dr.x, floorY - 22); ctx.scale(dr.dir, 1);
+        ctx.translate(dr.x, floorY - 24);
+        ctx.scale(dr.dir, 1);
         ctx.drawImage(sprites.sandboxDroids.img, col * fw, dr.row * fh, fw, fh, -24, -24, 48, 48);
       } else {
-        ctx.fillStyle = '#ff4d6d'; ctx.fillRect(dr.x - 16, floorY - 34, 32, 26);
+        ctx.fillStyle = '#ff4d6d';
+        ctx.fillRect(dr.x - 16, floorY - 34, 32, 26);
       }
       ctx.restore();
     }
@@ -1591,25 +1637,43 @@
     // Amina Zazzau (1798423870553.png — 4 frames: 0=idle, 1=walk1, 2=walk2, 3=lever)
     ctx.save();
     if (sw.spearCd > 0) {
-      ctx.strokeStyle = '#00f5d4'; ctx.lineWidth = 3.5;
-      ctx.beginPath(); ctx.arc(sw.heroX, floorY - 34, 54, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = '#00f5d4';
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.arc(sw.heroX, floorY - 36, 56, 0, Math.PI * 2);
+      ctx.stroke();
     }
     const moving = Boolean(keys['arrowleft'] || keys['a'] || keys['arrowright'] || keys['d']);
     const frame = sw.leverAnim > 0 ? 3 : (moving ? (1 + (Math.floor(now / 150) % 2)) : 0);
     if (sprites.aminaWalk.ready) {
       const cols = 4, fw = sprites.aminaWalk.img.naturalWidth / cols, fh = sprites.aminaWalk.img.naturalHeight;
-      const h = 72, w = h * (fw / fh);
-      ctx.translate(sw.heroX, floorY); ctx.scale(sw.facing, 1);
+      const h = 76, w = h * (fw / fh);
+      ctx.translate(sw.heroX, floorY);
+      ctx.scale(sw.facing, 1);
       ctx.drawImage(sprites.aminaWalk.img, frame * fw, 0, fw, fh, -w * 0.5, -h, w, h);
     } else {
-      ctx.fillStyle = '#38bdf8'; ctx.fillRect(sw.heroX - 12, floorY - 54, 24, 54);
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(sw.heroX - 12, floorY - 56, 24, 56);
     }
     ctx.restore();
 
-    for (const pt of state.particles) { ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife); ctx.fillStyle = pt.color; ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2); ctx.fill(); }
-    ctx.globalAlpha = 1; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center';
-    for (const ft of state.floatingTexts) { ctx.globalAlpha = Math.max(0, ft.life / ft.maxLife); ctx.fillStyle = ft.color; ctx.fillText(ft.text, ft.x, ft.y); }
-    ctx.globalAlpha = 1; ctx.restore();
+    for (const pt of state.particles) {
+      ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+      ctx.fillStyle = pt.color;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    ctx.font = 'bold 11px sans-serif';
+    ctx.textAlign = 'center';
+    for (const ft of state.floatingTexts) {
+      ctx.globalAlpha = Math.max(0, ft.life / ft.maxLife);
+      ctx.fillStyle = ft.color;
+      ctx.fillText(ft.text, ft.x, ft.y);
+    }
+    ctx.globalAlpha = 1;
+    ctx.restore();
   }
 
   function render() {
@@ -1624,48 +1688,32 @@
     for (const s of state.stars) { ctx.fillStyle = state.transwarpTimer > 0 ? '#00f5d4' : `rgba(220,235,255,${s.alpha})`; ctx.fillRect(s.x, s.y, 2, state.transwarpTimer > 0 ? 36 : s.size); }
     for (const cel of state.celestials) { ctx.save(); ctx.translate(cel.x, cel.y); ctx.globalAlpha = 0.65; const g = ctx.createRadialGradient(-cel.r * 0.3, -cel.r * 0.3, cel.r * 0.15, 0, 0, cel.r); g.addColorStop(0, cel.bandColor); g.addColorStop(1, cel.mainColor); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, cel.r, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
 
-    // Distant Golden Mandala Relay Station approaching from space
     const stn = state.station;
     if (!stn.cleared && stn.y > -120) {
       const sr = 62;
-      ctx.save();
-      ctx.translate(stn.x, stn.y);
-      ctx.rotate(stn.rot);
-      if (sprites.stationMandala.ready) {
-        ctx.drawImage(sprites.stationMandala.img, -sr, -sr, sr * 2, sr * 2);
-      } else {
-        ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.arc(0, 0, sr * 0.85, 0, Math.PI * 2); ctx.stroke();
-      }
+      ctx.save(); ctx.translate(stn.x, stn.y); ctx.rotate(stn.rot);
+      if (sprites.stationMandala.ready) ctx.drawImage(sprites.stationMandala.img, -sr, -sr, sr * 2, sr * 2);
+      else { ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, sr * 0.85, 0, Math.PI * 2); ctx.stroke(); }
       ctx.restore();
-
       ctx.save();
       ctx.strokeStyle = stn.readyToDock ? '#4ade80' : 'rgba(255, 209, 102, 0.75)';
-      ctx.lineWidth = stn.readyToDock ? 3.5 : 2;
-      ctx.setLineDash([7, 5]);
-      ctx.beginPath(); ctx.arc(stn.x, stn.y, 64, 0, Math.PI * 2); ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.fillStyle = stn.readyToDock ? '#4ade80' : '#ffd166';
-      ctx.font = '900 9px sans-serif'; ctx.textAlign = 'center';
+      ctx.lineWidth = stn.readyToDock ? 3.5 : 2; ctx.setLineDash([7, 5]);
+      ctx.beginPath(); ctx.arc(stn.x, stn.y, 64, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = stn.readyToDock ? '#4ade80' : '#ffd166'; ctx.font = '900 9px sans-serif'; ctx.textAlign = 'center';
       ctx.fillText(stn.readyToDock ? 'FLY IN TO DOCK!' : `MANDALA RELAY • ${Math.round(stn.distM)}m`, stn.x, stn.y + 76);
       ctx.restore();
     } else if (!stn.cleared) {
-      ctx.save();
-      ctx.fillStyle = 'rgba(8, 13, 28, 0.86)'; ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 1.5;
+      ctx.save(); ctx.fillStyle = 'rgba(8, 13, 28, 0.86)'; ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 1.5;
       ctx.fillRect(W * 0.5 - 88, 82, 176, 22); ctx.strokeRect(W * 0.5 - 88, 82, 176, 22);
       ctx.fillStyle = '#ffd166'; ctx.font = '900 9.5px sans-serif'; ctx.textAlign = 'center';
-      ctx.fillText(`MANDALA RELAY ▴ ${Math.round(stn.distM)}m`, W * 0.5, 96);
-      ctx.restore();
+      ctx.fillText(`MANDALA RELAY ▴ ${Math.round(stn.distM)}m`, W * 0.5, 96); ctx.restore();
     }
 
     if (state.planetCrisis) {
       const pc = state.planetCrisis;
-      ctx.save(); ctx.translate(pc.x, pc.y);
-      ctx.fillStyle = '#991b1b'; ctx.beginPath(); ctx.arc(0, 0, pc.r, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = '#fb923c'; ctx.lineWidth = 3; ctx.stroke();
-      ctx.fillStyle = '#fff'; ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center';
-      ctx.fillText(`CINDERIS • PODS: ${pc.podsRemaining}`, 0, pc.r + 16);
-      ctx.restore();
+      ctx.save(); ctx.translate(pc.x, pc.y); ctx.fillStyle = '#991b1b'; ctx.beginPath(); ctx.arc(0, 0, pc.r, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#fb923c'; ctx.lineWidth = 3; ctx.stroke(); ctx.fillStyle = '#fff'; ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(`CINDERIS • PODS: ${pc.podsRemaining}`, 0, pc.r + 16); ctx.restore();
     }
 
     for (const sw of state.shockwaves) { ctx.save(); ctx.globalAlpha = Math.max(0, sw.life / sw.maxLife); ctx.strokeStyle = sw.color; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); }
@@ -1690,14 +1738,10 @@
       const target = state.bosses[0] || state.enemies[0];
       const tx = target ? target.x : (state.perspective === 'sidescroll' ? W : originX);
       const ty = target ? target.y : (state.perspective === 'sidescroll' ? originY : 0);
-      ctx.save();
-      ctx.lineCap = 'round';
-      ctx.strokeStyle = 'rgba(0, 245, 212, 0.35)'; ctx.lineWidth = 24;
-      ctx.beginPath(); ctx.moveTo(originX, originY); ctx.lineTo(tx, ty); ctx.stroke();
-      ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 11;
-      ctx.beginPath(); ctx.moveTo(originX, originY); ctx.lineTo(tx, ty); ctx.stroke();
-      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4;
-      ctx.beginPath(); ctx.moveTo(originX, originY); ctx.lineTo(tx, ty); ctx.stroke();
+      ctx.save(); ctx.lineCap = 'round';
+      ctx.strokeStyle = 'rgba(0, 245, 212, 0.35)'; ctx.lineWidth = 24; ctx.beginPath(); ctx.moveTo(originX, originY); ctx.lineTo(tx, ty); ctx.stroke();
+      ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 11; ctx.beginPath(); ctx.moveTo(originX, originY); ctx.lineTo(tx, ty); ctx.stroke();
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(originX, originY); ctx.lineTo(tx, ty); ctx.stroke();
       ctx.restore();
     }
     for (const b of state.playerBullets) { ctx.fillStyle = b.color; ctx.beginPath(); ctx.arc(b.x, b.y, 4.2, 0, Math.PI * 2); ctx.fill(); }
