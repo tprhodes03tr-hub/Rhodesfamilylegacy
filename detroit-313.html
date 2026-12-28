@@ -548,7 +548,6 @@
           const hx = state.heroPos.x + this.roomCamX;
           const hy = state.heroPos.y;
 
-          // Oscillating laser gates with edge hitbox check and visible penalty feedback
           if (state.scene === 'REVERSE_TOP_DOWN') {
             const shaftL = 24, shaftR = W - 24, usableW = shaftR - shaftL;
             for (const g of this.gates) {
@@ -938,6 +937,8 @@
         showRadio('SECTOR', `Chapter ${ch.num}: ${ch.title}`, 2.6, false);
       }
 
+      let laneDebounce = 0, chaserTimer = 1.4, truckTimer = 1.8, barricadeTimer = 2.6, last = performance.now();
+
       function resetRunToStart() {
         document.getElementById('end-modal').classList.remove('open');
         setOnFootControls(false);
@@ -952,6 +953,7 @@
         state.corridorTimer = 0; state.decoyTimer = 0; state.holoDashTimer = 0; state.scoreBank = 0; state.hitFlash = 0;
         state.dockMiles = 36.0; state.dockActive = false; state.dockUnlocked = false;
         state.draftActive = false; surgeBeam = null;
+        chaserTimer = 1.4; truckTimer = 1.8; barricadeTimer = 2.6;
         document.getElementById('btn-surge')?.classList.remove('active');
         state.apaches = []; state.siegeTank = null; state.convoyHauler = null; state.barricades = []; state.mines = [];
         state.chasers = []; state.oncomingTrucks = []; state.orbs = []; state.shots = []; state.missiles = [];
@@ -1169,7 +1171,7 @@
         spread.forEach(vx => state.missiles.push({ x: player.x, y: player.y - 30, vx, vy: -430, dmg: Math.round(dmg * 0.7), seekRear: false, age: 0 }));
         [-1, 1].forEach(side => state.missiles.push({ x: player.x + side * 26, y: player.y + 28, vx: side * 240, vy: 230, dmg: Math.round(dmg * 0.9), seekRear: true, age: 0 }));
         state.holoDashTimer = 1.1; state.decoyTimer = Math.max(state.decoyTimer, 2.6); state.zokitoTimer = Math.max(state.zokitoTimer, 3.8); state.zokitoBeamTimer = Math.max(state.zokitoBeamTimer, 0.75);
-        for (let i = state.barricades.length - 1; i >= 0; i--) { if (Math.abs(state.barricades[i].y - player.y) < 260) { spawnExplosion(laneCenterX(state.barricades[i].lane, state.barricades[i].y), state.barricades[i].y, 0.85, '#38bdf8'); state.barricades.splice(i, 1); state.scoreBank += 90; } }
+        for (let i = state.barricades.length - 1; i >= 0; i--) { if (Math.abs(laneCenterX(state.barricades[i].lane, state.barricades[i].y) - player.x) < 220 && Math.abs(state.barricades[i].y - player.y) < 320) { spawnExplosion(laneCenterX(state.barricades[i].lane, state.barricades[i].y), state.barricades[i].y, 0.85, '#38bdf8'); state.barricades.splice(i, 1); state.scoreBank += 90; } }
         if (state.siegeTank) state.siegeTank.domeLockTimer = 0;
         if (state.convoyHauler) state.convoyHauler.hp -= dmg * 0.8;
         state.domeCharge = 0; playBump(680);
@@ -1305,7 +1307,6 @@
       document.getElementById('potd-save-btn').addEventListener('click', () => { recordDailyRun(state.scoreBank + runPoints, state.pressure300Locks); });
       document.getElementById('tag-btn').addEventListener('click', () => { const next = prompt('Enter callsign for Player of the Day:', playerTag); if (next && next.trim()) { playerTag = next.trim().slice(0, 14).toUpperCase(); localStorage.setItem(TAG_KEY, playerTag); renderPOTD(); } });
 
-      let laneDebounce = 0, chaserTimer = 1.4, truckTimer = 1.8, last = performance.now();
       renderPOTD(); updateHullHUD(); updateCodexBadge(); syncSceneHUDVisibility();
       document.getElementById('hud-wallet').textContent = `${readWalletPts().toLocaleString()}`;
       setTimeout(() => queueMileExchange(true), 1200);
@@ -1350,7 +1351,7 @@
         if (hover) { state.hoverShotCd -= dt; if (state.hoverShotCd <= 0) { state.hoverShotCd = 0.42; [-16, 0, 16].forEach(ox => state.missiles.push({ x: player.x + ox, y: player.y - 28, vx: ox * 2.4, vy: -460, dmg: 16, seekRear: false, age: 0 })); } if (state.hoverAutoTimer > 0) { state.hoverAutoTimer -= dt; if (state.hoverAutoTimer <= 0) { state.rigIdx = 0; state.shiftRingTimer = 0.7; state.domePulseTimer = 0.4; spawnExplosion(player.x, player.y, 1.15, '#38bdf8'); blastWithDomePulse(); document.getElementById('hud-rig').textContent = currentRig(); } } }
         state.zokitoLaserTarget = null;
         if (state.zokitoTimer > 0) { const zAnchor = getZokitoAnchor(), zTarget = findZokitoTarget(); state.zokitoShotCd -= dt; if (zTarget && state.zokitoShotCd <= 0) { state.zokitoShotCd = 0.45; state.zokitoLaserTarget = { x1: zAnchor.x, y1: zAnchor.y - 12, x2: zTarget.x, y2: zTarget.y, life: 0.14 }; if (zTarget.type === 'apache') zTarget.ref.hp -= 20; else if (zTarget.type === 'hauler') zTarget.ref.hp -= 22; else if (zTarget.type === 'tank') applyTankDamage(zTarget.ref, 14, false); } }
-        const bounds = getRoadBounds(player.y), roadW = bounds.roadW, leftEdge = bounds.left, rightEdge = bounds.right;
+        const bounds = getRoadBounds(player.y), leftEdge = bounds.left, rightEdge = bounds.right;
         const nextLap = Math.min(state.maxLaps, Math.floor(state.miles / 3.6) + 1);
         if (nextLap > state.lap && !state.cruiseMode) {
           for (let l = state.lap + 1; l <= nextLap; l++) {
@@ -1421,6 +1422,39 @@
         for (let i = state.chasers.length - 1; i >= 0; i--) { const c = state.chasers[i]; c.x += (laneCenterX(c.lane, c.y) - c.x) * Math.min(1, dt * 4.8); c.y += (player.y + 24 - c.y) * Math.min(1, dt * 2.8); if (!hover && Math.hypot(c.x - player.x, c.y - player.y) < 58 && state.hitCooldown <= 0) { state.hitCooldown = 0.65; hurtPlayer(7, c.x, c.y); } if (c.y > H + 190) state.chasers.splice(i, 1); }
         for (let i = state.oncomingTrucks.length - 1; i >= 0; i--) { const t = state.oncomingTrucks[i]; t.y += (285 + state.speed * 0.48) * dt; t.x = laneCenterX(t.lane, t.y); if (!hover && Math.hypot(t.x - player.x, t.y - player.y) < 66 && state.hitCooldown <= 0) { state.hitCooldown = 0.65; hurtPlayer(9, t.x, t.y); } if (t.y > H + 90) state.oncomingTrucks.splice(i, 1); }
 
+        // Red Laser Barriers (dialed back during bosses, always leaves open lanes)
+        const bossOnRoad = state.apaches.length > 0 || Boolean(state.convoyHauler) || Boolean(state.siegeTank);
+        barricadeTimer -= dt;
+        if (barricadeTimer <= 0 && state.barricades.length < (bossOnRoad ? 1 : 2)) {
+          barricadeTimer = bossOnRoad ? 5.2 : 2.8;
+          const lane = Math.floor(Math.random() * LANES);
+          const alreadyBlocked = state.barricades.some(b => b.y < 140 && b.lane === lane);
+          if (!alreadyBlocked) {
+            state.barricades.push({ lane, y: -44, hp: 40 });
+          }
+        }
+        for (let i = state.barricades.length - 1; i >= 0; i--) {
+          const br = state.barricades[i];
+          br.y += (state.speed * 0.85) * dt;
+          const bx = laneCenterX(br.lane, br.y);
+          if (!hover && Math.hypot(bx - player.x, br.y - player.y) < 42) {
+            if (turboActive || state.domeActive) {
+              spawnExplosion(bx, br.y, 0.9, '#ef4444');
+              addFloatTick(bx, br.y - 24, 'BARRIER SMASHED +90', '#fde047');
+              state.scoreBank += 90;
+              state.barricades.splice(i, 1);
+              continue;
+            } else if (state.hitCooldown <= 0) {
+              state.hitCooldown = 0.65;
+              addFloatTick(bx, br.y - 24, 'LASER GRID!', '#f87171');
+              hurtPlayer(8, bx, br.y);
+              state.barricades.splice(i, 1);
+              continue;
+            }
+          }
+          if (br.y > H + 60) state.barricades.splice(i, 1);
+        }
+
         for (let i = state.missiles.length - 1; i >= 0; i--) {
           const m = state.missiles[i]; m.age += dt;
           let target = null, bestD = Infinity;
@@ -1487,7 +1521,7 @@
         const sheet = sprites.detroitCitizens;
         const now = performance.now();
         const isSubway = state.scene === 'SUBWAY_PLATFORM';
-        const trainX = Math.max(680, W * 1.65) - 210 - camX;
+        const trainX = Math.max(680, W * 1.65) - 240 - camX;
         for (const cit of sandboxExt.citizens) {
           const sx = cit.x - camX;
           if (sx < -60 || sx > W + 60) continue;
@@ -1624,16 +1658,49 @@
           ctx.fillStyle = '#1e293b'; ctx.fillRect(0, groundY, W, 26);
           ctx.fillStyle = '#facc15';
           for (let tx = -camX % 36; tx < W; tx += 36) ctx.fillRect(tx, groundY - 4, 22, 5);
-          const trainX = roomW - 210 - camX;
-          ctx.fillStyle = '#0f172a'; ctx.fillRect(trainX, groundY - 96, 190, 92);
-          ctx.strokeStyle = sandboxExt.coreCharge >= 100 ? '#4ade80' : '#38bdf8';
-          ctx.lineWidth = 2.5; ctx.strokeRect(trainX, groundY - 96, 190, 92);
+
+          // Amtrak / 1,000 MPH Maglev Train with nose cone & speed streaks
+          const trainX = roomW - 240 - camX;
           const lit = sandboxExt.coreCharge / 100;
-          ctx.fillStyle = `rgba(56, 189, 248, ${0.2 + lit * 0.75})`;
-          for (let wx = trainX + 18; wx < trainX + 168; wx += 36) ctx.fillRect(wx, groundY - 78, 24, 24);
+          const hum = sandboxExt.coreCharge >= 100 ? Math.sin(now * 0.06) * 2 : 0;
+
+          ctx.save();
+          if (sandboxExt.coreCharge >= 100) {
+            ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
+            ctx.lineWidth = 2;
+            for (let s = 0; s < 5; s++) {
+              const sy = groundY - 72 + s * 14;
+              const sx = trainX - 95 - ((now * 0.4 + s * 29) % 70);
+              ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx + 38, sy); ctx.stroke();
+            }
+          }
+          ctx.fillStyle = '#0f172a';
+          ctx.beginPath();
+          ctx.moveTo(trainX - 68, groundY - 6);
+          ctx.lineTo(trainX - 24, groundY - 82 + hum);
+          ctx.lineTo(trainX + 220, groundY - 82 + hum);
+          ctx.lineTo(trainX + 220, groundY - 6);
+          ctx.closePath();
+          ctx.fill();
+          ctx.strokeStyle = sandboxExt.coreCharge >= 100 ? '#4ade80' : '#38bdf8';
+          ctx.lineWidth = 2.5;
+          ctx.stroke();
+
+          ctx.strokeStyle = sandboxExt.coreCharge >= 100 ? '#4ade80' : '#f5c542';
+          ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.moveTo(trainX - 54, groundY - 38 + hum); ctx.lineTo(trainX + 215, groundY - 38 + hum); ctx.stroke();
+
+          for (let i = 0; i < 5; i++) {
+            const wx = trainX + 10 + i * 38;
+            const wave = (Math.sin(now * 0.012 - i * 0.9) + 1) * 0.5;
+            ctx.fillStyle = `rgba(56, 189, 248, ${0.18 + lit * (0.4 + wave * 0.42)})`;
+            ctx.fillRect(wx, groundY - 68 + hum, 26, 18);
+          }
           ctx.fillStyle = sandboxExt.coreCharge >= 100 ? '#4ade80' : '#fde047';
           ctx.font = '900 10px sans-serif'; ctx.textAlign = 'center';
           ctx.fillText(sandboxExt.coreCharge >= 100 ? 'MAGLEV READY • BOARD →' : `MAGLEV CORE ${sandboxExt.coreCharge}%`, trainX + 95, groundY - 104);
+          ctx.restore();
+
           drawDetroitCitizens(ctx, groundY, camX);
         } else {
           const inside = state.scene === 'BUILDING_INTERIOR';
@@ -1795,8 +1862,53 @@
           ctx.fillStyle = '#f8fafc'; ctx.font = '900 8px sans-serif'; ctx.textAlign = 'center';
           ctx.fillText(state.beacon.kind === 'blue' ? 'RESCUE' : (state.beacon.kind === 'subway' ? 'TRAIN' : 'VAULT'), bx, state.beacon.y + 3); ctx.restore();
         }
+
+        // Draw Red Laser Barriers
+        state.barricades.forEach(br => {
+          const b = getRoadBounds(br.y);
+          const laneW = b.roadW / LANES;
+          const bx = laneCenterX(br.lane, br.y);
+          const leftP = bx - laneW * 0.42;
+          const rightP = bx + laneW * 0.42;
+          ctx.save();
+          ctx.strokeStyle = 'rgba(239, 68, 68, 0.55)';
+          ctx.lineWidth = 10;
+          ctx.shadowColor = '#ef4444';
+          ctx.shadowBlur = 12;
+          ctx.beginPath(); ctx.moveTo(leftP, br.y); ctx.lineTo(rightP, br.y); ctx.stroke();
+          ctx.strokeStyle = '#fecaca';
+          ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.moveTo(leftP, br.y); ctx.lineTo(rightP, br.y); ctx.stroke();
+          ctx.shadowBlur = 0;
+          ctx.fillStyle = '#1e293b';
+          ctx.fillRect(leftP - 5, br.y - 10, 10, 20);
+          ctx.fillRect(rightP - 5, br.y - 10, 10, 20);
+          ctx.fillStyle = '#ef4444';
+          ctx.fillRect(leftP - 3, br.y - 4, 6, 8);
+          ctx.fillRect(rightP - 3, br.y - 4, 6, 8);
+          ctx.restore();
+        });
+
         state.chasers.forEach(c => drawSpriteFit(sprites.enemyCar, c.x, c.y, 60, 74, '#ef4444'));
-        state.oncomingTrucks.forEach(t => drawSpriteFit(sprites.enemyTruck, t.x, t.y, 68, 86, '#f97316', 0, true));
+
+        // Grounded Oncoming Trucks (un-flipped, scaled in, aligned to curve)
+        state.oncomingTrucks.forEach(t => {
+          const enterT = Math.min(1, Math.max(0, (t.y + 70) / 210));
+          const scale = 0.72 + enterT * 0.28;
+          const bNext = getRoadBounds(t.y + 24);
+          const bPrev = getRoadBounds(t.y - 24);
+          const curveAngle = Math.atan2((bNext.left - bPrev.left) * 0.25, 48);
+
+          ctx.save();
+          ctx.fillStyle = 'rgba(2, 6, 23, 0.65)';
+          ctx.beginPath();
+          ctx.ellipse(t.x, t.y + 32 * scale, 28 * scale, 10 * scale, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+
+          drawSpriteFit(sprites.enemyTruck, t.x, t.y, 68 * scale, 86 * scale, 'rgba(15, 23, 42, 0.85)', curveAngle, false);
+        });
+
         state.apaches.forEach(a => { const ay = a.y - (a.recoilY || 0); if (a.telegraph > 0) { ctx.strokeStyle = '#facc15'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(a.x, ay + 34, 24, 0, Math.PI * 2); ctx.stroke(); } drawSpriteFit(sprites.apacheHeli, a.x, ay, 120, 132, '#84cc16'); });
         if (state.convoyHauler) drawSpriteFit(sprites.convoyHauler, state.convoyHauler.x, state.convoyHauler.y, 118, 176, '#f97316');
         if (state.siegeTank) {
