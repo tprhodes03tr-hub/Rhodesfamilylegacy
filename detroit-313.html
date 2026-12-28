@@ -489,7 +489,6 @@
           const hy = state.heroPos.y;
           const range = overcharged ? 280 : 185;
           const dmg = overcharged ? 95 : 44;
-          // Tactile recoil kick
           state.heroPos.x = Math.max(46, Math.min(W - 46, state.heroPos.x - (state.heroPos.facing || 1) * (overcharged ? 8 : 4)));
           let hitAny = false;
           for (let i = this.droids.length - 1; i >= 0; i--) {
@@ -521,7 +520,7 @@
               if (this.coreCharge >= 100 && !state.heroPos.rescued) {
                 state.heroPos.rescued = true;
                 this.triggerRoomCheer(2.6);
-                showRadio('MAGLEV', '1,000 MPH Core at 100%! Tap DOOR to board & launch!', 3.2, false);
+                showRadio('MAGLEV', '1,000 MPH Core at 100%! Tap BOARD → to launch!', 3.2, false);
               }
             }
           }
@@ -549,7 +548,6 @@
           const hx = state.heroPos.x + this.roomCamX;
           const hy = state.heroPos.y;
 
-          // Oscillating laser gates in REVERSE_TOP_DOWN shaft
           if (state.scene === 'REVERSE_TOP_DOWN') {
             const shaftL = 24, shaftR = W - 24, usableW = shaftR - shaftL;
             for (const g of this.gates) {
@@ -1243,7 +1241,6 @@
         window.location.href = 'wakan-trench.html?mode=campaign&autolaunch=1&from=detroit-313';
       }
 
-      // Strictly clear prior bosses so sectors never overlap
       function spawnApacheWave(count = 1) {
         state.convoyHauler = null; state.siegeTank = null;
         const s = bossScale(), hp = Math.round(780 * s);
@@ -1503,30 +1500,32 @@
         }
       }
 
-      function drawCurbCitizens(roadW) {
+      function drawCurbCitizens(roadW, hover, turbo) {
         const sheet = sprites.detroitCitizens;
         const now = performance.now();
         const spacing = 220, offset = (state.roadScroll * 0.9) % spacing;
-        const powerFull = sandboxExt.leversPulled >= 3;
-        const cheer = sandboxExt.curbCheerTimer > 0 || powerFull;
+        const cheer = sandboxExt.curbCheerTimer > 0 || sandboxExt.leversPulled >= 3 || hover || turbo;
         for (let y = -spacing + offset, idx = 0; y < H + spacing; y += spacing, idx++) {
           const b = getRoadBounds(y);
           const slot = idx % 4;
           const hop = cheer ? -Math.abs(Math.sin(now * 0.016 + idx)) * 6 : 0;
-          [b.left - 18, b.right + 18].forEach((cx, sideIdx) => {
-            if (cx < 8 || cx > W - 8) return;
+          [b.left - 22, b.right + 22].forEach((cx, sideIdx) => {
+            if (cx < 14 || cx > W - 14) return;
             ctx.save();
+            // Soft sidewalk pad beneath each citizen for instant readability
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+            ctx.beginPath(); ctx.ellipse(cx, y - 2, 13, 4.5, 0, 0, Math.PI * 2); ctx.fill();
             if (ready(sheet)) {
               const fw = sheet.naturalWidth / 4, fh = sheet.naturalHeight;
-              const h = 34, w = h * (fw / fh);
+              const h = 38, w = h * (fw / fh);
               ctx.drawImage(sheet, ((slot + sideIdx) % 4) * fw, 0, fw, fh, cx - w * 0.5, y - h + hop, w, h);
             } else {
               ctx.fillStyle = cheer ? '#fde047' : '#38bdf8';
-              ctx.beginPath(); ctx.arc(cx, y - 10 + hop, 5, 0, Math.PI * 2); ctx.fill();
+              ctx.beginPath(); ctx.arc(cx, y - 12 + hop, 5, 0, Math.PI * 2); ctx.fill();
             }
             if (cheer && sideIdx === 0 && idx % 2 === 0) {
               ctx.fillStyle = '#fde047'; ctx.font = '900 8px sans-serif'; ctx.textAlign = 'center';
-              ctx.fillText(CHEER_LINES[idx % CHEER_LINES.length], cx, y - 36 + hop);
+              ctx.fillText(CHEER_LINES[idx % CHEER_LINES.length], cx, y - 40 + hop);
             }
             ctx.restore();
           });
@@ -1585,7 +1584,6 @@
           ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)'; ctx.lineWidth = 4;
           ctx.strokeRect(shaftL, shaftTop, shaftR - shaftL, shaftBot - shaftTop);
 
-          // Moving laser gates with safe gap
           for (const g of sandboxExt.gates) {
             const gx = g.gapX ?? (shaftL + 40);
             ctx.save();
@@ -1605,16 +1603,13 @@
           ctx.fillText(state.heroPos.rescued ? 'LEVER ON • DOOR' : 'CONDUIT LEVER', W * 0.5, shaftBot - 20);
         } else if (state.scene === 'SUBWAY_PLATFORM') {
           ctx.fillStyle = '#050b16'; ctx.fillRect(0, 0, W, H);
-          // Overhead station canopy
           ctx.fillStyle = '#0f1d34'; ctx.fillRect(0, boxTop, W, boxH);
           ctx.fillStyle = '#1e293b'; ctx.fillRect(0, boxTop, W, 16);
           ctx.strokeStyle = sandboxExt.coreCharge >= 100 ? '#4ade80' : '#38bdf8';
           ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(0, boxTop + 16); ctx.lineTo(W, boxTop + 16); ctx.stroke();
-          // Third-rail & safety platform edge
           ctx.fillStyle = '#1e293b'; ctx.fillRect(0, groundY, W, 26);
           ctx.fillStyle = '#facc15';
           for (let tx = -camX % 36; tx < W; tx += 36) ctx.fillRect(tx, groundY - 4, 22, 5);
-          // Docked 1,000 MPH Maglev train nose & windows
           const trainX = roomW - 210 - camX;
           ctx.fillStyle = '#0f172a'; ctx.fillRect(trainX, groundY - 96, 190, 92);
           ctx.strokeStyle = sandboxExt.coreCharge >= 100 ? '#4ade80' : '#38bdf8';
@@ -1624,7 +1619,7 @@
           for (let wx = trainX + 18; wx < trainX + 168; wx += 36) ctx.fillRect(wx, groundY - 78, 24, 24);
           ctx.fillStyle = sandboxExt.coreCharge >= 100 ? '#4ade80' : '#fde047';
           ctx.font = '900 10px sans-serif'; ctx.textAlign = 'center';
-          ctx.fillText(sandboxExt.coreCharge >= 100 ? 'MAGLEV READY • DOOR' : `MAGLEV CORE ${sandboxExt.coreCharge}%`, trainX + 95, groundY - 104);
+          ctx.fillText(sandboxExt.coreCharge >= 100 ? 'MAGLEV READY • BOARD →' : `MAGLEV CORE ${sandboxExt.coreCharge}%`, trainX + 95, groundY - 104);
           drawDetroitCitizens(ctx, groundY, camX);
         } else {
           const inside = state.scene === 'BUILDING_INTERIOR';
@@ -1645,6 +1640,11 @@
           if (inside) drawDetroitCitizens(ctx, groundY, camX);
         }
 
+        const doorBtn = document.getElementById('btn-turbo');
+        if (doorBtn && state.scene === 'SUBWAY_PLATFORM') {
+          doorBtn.textContent = state.heroPos.rescued ? 'BOARD →' : 'DOOR';
+        }
+
         for (const dr of sandboxExt.droids) {
           const sx = dr.x - camX, sy = dr.y || (groundY - 26);
           if (dr.telegraph > 0) {
@@ -1656,7 +1656,6 @@
         for (const s of sandboxExt.shots) {
           ctx.fillStyle = '#fb7185'; ctx.beginPath(); ctx.arc(s.x - camX, s.y, 5, 0, Math.PI * 2); ctx.fill();
         }
-        // Forked jagged electric surge bolts inside portals
         for (const a of sandboxExt.arcs) {
           drawJaggedBolt(a.x1 - camX, a.y1, a.x2 - camX, a.y2, a.color, 3, 14);
         }
@@ -1670,7 +1669,7 @@
         ctx.fillText(
           state.heroPos.overchargeReady
             ? 'SHIELD CHARGED! TAP FIRE FOR OVERCHARGE'
-            : `${(m.title || '313 MISSION').toUpperCase()} • ${state.heroPos.rescued ? 'TAP DOOR TO EXIT' : '← / → / FIRE / SHIELD / DOOR'}`,
+            : `${(m.title || '313 MISSION').toUpperCase()} • ${state.heroPos.rescued ? (state.scene === 'SUBWAY_PLATFORM' ? 'TAP BOARD → TO LAUNCH' : 'TAP DOOR TO EXIT') : '← / → / FIRE / SHIELD / DOOR'}`,
           W * 0.5, 64
         );
         state.floatTicks.forEach(ft => { ctx.globalAlpha = Math.max(0, ft.life / 0.9); ctx.fillStyle = ft.color; ctx.fillText(ft.text, ft.x, ft.y); });
@@ -1718,28 +1717,42 @@
         ctx.restore();
       }
 
-      function drawOuterChevrons(roadW, hover) {
-        const spacing = 54, offset = (state.roadScroll * (hover ? 1.9 : 1.45)) % spacing;
+      function drawOuterChevrons(roadW, hover, turbo) {
+        if (!hover && !turbo) return; // keep grounded street clean by default
+        const spacing = 54, offset = (state.roadScroll * (hover ? 1.9 : 1.55)) % spacing;
         ctx.save();
-        ctx.strokeStyle = hover ? 'rgba(56, 189, 248, 0.7)' : 'rgba(56, 189, 248, 0.45)';
-        ctx.lineWidth = hover ? 2.6 : 2;
+        ctx.strokeStyle = hover ? 'rgba(56, 189, 248, 0.78)' : 'rgba(250, 204, 21, 0.65)';
+        ctx.lineWidth = hover ? 2.6 : 2.2;
         for (let y = -spacing + offset; y < H + spacing; y += spacing) {
-          const l = (W - roadW) * 0.5 + roadCurveOffset(y) - 14;
-          const r = (W + roadW) * 0.5 + roadCurveOffset(y) + 14;
-          if (l > 14) { ctx.beginPath(); ctx.moveTo(l - 7, y + 7); ctx.lineTo(l, y - 5); ctx.lineTo(l + 7, y + 7); ctx.stroke(); }
-          if (r < W - 14) { ctx.beginPath(); ctx.moveTo(r - 7, y + 7); ctx.lineTo(r, y - 5); ctx.lineTo(r + 7, y + 7); ctx.stroke(); }
+          const l = (W - roadW) * 0.5 + roadCurveOffset(y) - 10;
+          const r = (W + roadW) * 0.5 + roadCurveOffset(y) + 10;
+          if (l > 12) { ctx.beginPath(); ctx.moveTo(l - 6, y + 6); ctx.lineTo(l, y - 4); ctx.lineTo(l + 6, y + 6); ctx.stroke(); }
+          if (r < W - 12) { ctx.beginPath(); ctx.moveTo(r - 6, y + 6); ctx.lineTo(r, y - 4); ctx.lineTo(r + 6, y + 6); ctx.stroke(); }
         }
         ctx.restore();
       }
 
       function render() {
         if (state.scene !== 'HIGHWAY') { renderSandboxScene(); return; }
-        const hover = isHoverMode(), ch = getChapterForLap(state.lap);
+        const hover = isHoverMode(), turbo = state.turboTimer > 0, ch = getChapterForLap(state.lap);
         const roadW = Math.min(W * 0.78, 420), leftShoulderW = (W - roadW) * 0.5, rightStartX = (W + roadW) * 0.5;
         ctx.save();
         if (state.shake > 0) ctx.translate((Math.random() - 0.5) * state.shake, (Math.random() - 0.5) * state.shake);
         ctx.fillStyle = hover ? '#04122b' : ch.bg; ctx.fillRect(0, 0, W, H);
         drawCitySkyline(leftShoulderW, rightStartX, hover, ch);
+
+        // Solid concrete sidewalks outside the road edge
+        ctx.fillStyle = (hover || turbo) ? 'rgba(8, 28, 56, 0.82)' : '#1e293b';
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        for (let y = 0; y <= H; y += 20) ctx.lineTo((W - roadW) * 0.5 + roadCurveOffset(y), y);
+        ctx.lineTo(0, H); ctx.closePath(); ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(W, 0);
+        for (let y = 0; y <= H; y += 20) ctx.lineTo((W + roadW) * 0.5 + roadCurveOffset(y), y);
+        ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
+
         ctx.beginPath();
         for (let y = 0; y <= H; y += 20) { const l = (W - roadW) * 0.5 + roadCurveOffset(y); y === 0 ? ctx.moveTo(l, y) : ctx.lineTo(l, y); }
         for (let y = H; y >= 0; y -= 20) { const r = (W + roadW) * 0.5 + roadCurveOffset(y); ctx.lineTo(r, y); }
@@ -1759,8 +1772,8 @@
         ctx.setLineDash([]);
 
         drawStreetlightGlows(roadW, hover);
-        drawOuterChevrons(roadW, hover);
-        drawCurbCitizens(roadW);
+        drawOuterChevrons(roadW, hover, turbo);
+        drawCurbCitizens(roadW, hover, turbo);
 
         if (state.beacon) {
           const bx = laneCenterX(state.beacon.lane, state.beacon.y);
@@ -1778,7 +1791,6 @@
           if (state.siegeTank.domeHp > 0) { ctx.save(); ctx.strokeStyle = 'rgba(56, 189, 248, 0.85)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(state.siegeTank.x, state.siegeTank.y, 70, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); }
         }
 
-        // Angled heat-seeking missiles with exhaust streaks
         state.missiles.forEach(m => {
           const ang = Math.atan2(m.vy, m.vx) + Math.PI / 2;
           ctx.save();
@@ -1803,7 +1815,6 @@
         state.shots.forEach(s => { ctx.fillStyle = s.color || '#f97316'; ctx.beginPath(); ctx.arc(s.x, s.y, 5, 0, Math.PI * 2); ctx.fill(); });
         state.explosions.forEach(ex => { ctx.strokeStyle = ex.color; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(ex.x, ex.y, ex.r, 0, Math.PI * 2); ctx.stroke(); });
 
-        // Zokito Assist Ship
         if (state.zokitoTimer > 0) {
           const za = getZokitoAnchor();
           drawSpriteFit(sprites.zokitoShip, za.x, za.y, 58, 58, '#fde047');
@@ -1812,7 +1823,6 @@
           }
         }
 
-        // Scout Motorcycle & Left/Right Holograms
         if (state.holoDashTimer > 0 || (surgeBeam && surgeBeam.timer > 0)) {
           const hp = getHoloAnchorPositions();
           ctx.save();
