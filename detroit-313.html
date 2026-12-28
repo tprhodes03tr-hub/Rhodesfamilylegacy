@@ -315,7 +315,7 @@
           title: 'Siphon Vault Descent',
           buildingName: 'Sub-Level Relay',
           loreSpeaker: 'WAKAN',
-          loreText: 'Descend past laser gates, clear droids, and pull the Conduit Lever.',
+          loreText: 'Weave through laser gates, clear droids, and pull the Conduit Lever.',
           rewardPts: 650,
           rewardOre: 25,
           codexEntry: 'Log #02: Siphon Vault — Sub-level relays anchor the Motor City grid.'
@@ -329,6 +329,7 @@
       ];
 
       const CHEER_LINES = ['313!', 'GO MARCUS!', 'POWER ON!', 'MOTOR CITY!'];
+      const BEACON_ORDER = ['blue', 'amber', 'subway'];
 
       const sandboxExt = {
         radioIdx: 0,
@@ -337,10 +338,12 @@
         stability: 60,
         missionTimer: 0,
         leversPulled: 0,
+        beaconCursor: 0,
         roomCamX: 0,
         droids: [],
         shots: [],
         arcs: [],
+        gates: [],
         waveQueue: [1, 1, 2],
         droidSpawnCd: 1.0,
         citizens: [],
@@ -428,9 +431,7 @@
         },
 
         pickMission(kind) {
-          if (kind === 'subway') {
-            return this.extraMissions.find(m => m.id === 'woodward-maglev-core');
-          }
+          if (kind === 'subway') return this.extraMissions.find(m => m.id === 'woodward-maglev-core');
           const pool = Object.values(SANDBOX_MISSIONS).concat(this.extraMissions.filter(m => m.mode !== 'SUBWAY_PLATFORM'));
           const matching = pool.filter(m => kind === 'blue' ? m.mode === 'SIDE_VIEW_RESCUE' : m.mode === 'REVERSE_TOP_DOWN');
           return matching[Math.floor(Math.random() * matching.length)] || SANDBOX_MISSIONS[kind];
@@ -441,10 +442,11 @@
           for (let i = 0; i < count; i++) {
             this.droids.push({
               x: roomW * (0.48 + Math.random() * 0.36),
-              y: state.scene === 'REVERSE_TOP_DOWN' ? (160 + i * 70) : 0,
+              y: state.scene === 'REVERSE_TOP_DOWN' ? (190 + i * 90) : 0,
               dir: -1,
               row: Math.floor(Math.random() * 4),
               hp: 70,
+              hitFlash: 0,
               shotCd: 1.5 + i * 0.65,
               telegraph: 0
             });
@@ -461,6 +463,13 @@
           this.droidSpawnCd = 0.4;
           this.leverPulled = false;
           this.coreCharge = 0;
+          this.gates = mission.mode === 'REVERSE_TOP_DOWN'
+            ? [
+                { y: 210, phase: 0, speed: 1.5, gapW: 92 },
+                { y: 310, phase: 2.1, speed: -1.8, gapW: 88 },
+                { y: 410, phase: 4.0, speed: 2.1, gapW: 84 }
+              ]
+            : [];
           const roomW = Math.max(680, W * 1.65);
           this.citizens = [0, 1, 2, 3].map((slot, i) => ({
             slot,
@@ -478,8 +487,10 @@
         firePulseAtDroids(overcharged) {
           const hx = state.heroPos.x + this.roomCamX;
           const hy = state.heroPos.y;
-          const range = overcharged ? 260 : 165;
-          const dmg = overcharged ? 95 : 42;
+          const range = overcharged ? 280 : 185;
+          const dmg = overcharged ? 95 : 44;
+          // Tactile recoil kick
+          state.heroPos.x = Math.max(46, Math.min(W - 46, state.heroPos.x - (state.heroPos.facing || 1) * (overcharged ? 8 : 4)));
           let hitAny = false;
           for (let i = this.droids.length - 1; i >= 0; i--) {
             const dr = this.droids[i];
@@ -487,8 +498,9 @@
             if (dist < range) {
               hitAny = true;
               dr.hp -= dmg;
-              this.arcs.push({ x1: hx, y1: hy - 14, x2: dr.x, y2: (dr.y || hy) - 10, life: 0.24, color: overcharged ? '#fde047' : '#38bdf8' });
-              sparks(dr.x - this.roomCamX, dr.y || hy, overcharged ? '#fde047' : '#38bdf8', 12);
+              dr.hitFlash = 0.22;
+              this.arcs.push({ x1: hx, y1: hy - 14, x2: dr.x, y2: (dr.y || hy) - 10, life: 0.28, maxLife: 0.28, color: overcharged ? '#fde047' : '#38bdf8' });
+              sparks(dr.x - this.roomCamX, dr.y || hy, overcharged ? '#fde047' : '#38bdf8', 14);
               if (dr.hp <= 0) {
                 spawnExplosion(dr.x - this.roomCamX, dr.y || hy, overcharged ? 1.15 : 0.85, '#fde047');
                 addFloatTick(dr.x - this.roomCamX, (dr.y || hy) - 28, overcharged ? 'OVERCHARGE KO!' : 'DROID DOWN', '#fde047');
@@ -501,20 +513,20 @@
           if (state.scene === 'SUBWAY_PLATFORM') {
             const roomW = Math.max(680, W * 1.65);
             const coreX = roomW - 140;
-            if (Math.abs(hx - coreX) < (overcharged ? 220 : 130)) {
-              const gain = overcharged ? 55 : 22;
+            if (Math.abs(hx - coreX) < (overcharged ? 230 : 140)) {
+              const gain = overcharged ? 55 : 24;
               this.coreCharge = Math.min(100, this.coreCharge + gain);
-              this.arcs.push({ x1: hx, y1: hy - 14, x2: coreX, y2: hy - 28, life: 0.3, color: '#fde047' });
+              this.arcs.push({ x1: hx, y1: hy - 14, x2: coreX, y2: hy - 28, life: 0.34, maxLife: 0.34, color: '#fde047' });
               addFloatTick(coreX - this.roomCamX, hy - 64, `CORE ${this.coreCharge}%`, '#38bdf8');
               if (this.coreCharge >= 100 && !state.heroPos.rescued) {
                 state.heroPos.rescued = true;
                 this.triggerRoomCheer(2.6);
-                showRadio('MAGLEV', '1,000 MPH Core at 100%! Tap DOOR to launch!', 3.2, false);
+                showRadio('MAGLEV', '1,000 MPH Core at 100%! Tap DOOR to board & launch!', 3.2, false);
               }
             }
           }
-          if (!hitAny && overcharged) {
-            this.arcs.push({ x1: hx, y1: hy - 14, x2: hx + state.heroPos.facing * 170, y2: hy - 14, life: 0.2, color: '#fde047' });
+          if (!hitAny) {
+            this.arcs.push({ x1: hx, y1: hy - 14, x2: hx + (state.heroPos.facing || 1) * (overcharged ? 190 : 120), y2: hy - 14, life: 0.22, maxLife: 0.22, color: overcharged ? '#fde047' : '#38bdf8' });
           }
         },
 
@@ -536,6 +548,26 @@
 
           const hx = state.heroPos.x + this.roomCamX;
           const hy = state.heroPos.y;
+
+          // Oscillating laser gates in REVERSE_TOP_DOWN shaft
+          if (state.scene === 'REVERSE_TOP_DOWN') {
+            const shaftL = 24, shaftR = W - 24, usableW = shaftR - shaftL;
+            for (const g of this.gates) {
+              g.phase += dt * g.speed;
+              const gapX = shaftL + 20 + ((Math.sin(g.phase) + 1) * 0.5) * Math.max(40, usableW - g.gapW - 40);
+              g.gapX = gapX;
+              if (Math.abs(hy - g.y) < 16 && (state.heroPos.x < gapX || state.heroPos.x > gapX + g.gapW)) {
+                if (state.heroPos.shieldTimer > 0) {
+                  state.heroPos.overchargeReady = true;
+                  sparks(state.heroPos.x, hy, '#fde047', 6);
+                } else if (state.hitCooldown <= 0) {
+                  state.hitCooldown = 0.75;
+                  hurtPlayer(7, state.heroPos.x, hy);
+                }
+              }
+            }
+          }
+
           for (const cit of this.citizens) {
             cit.cheerTimer = Math.max(0, (cit.cheerTimer || 0) - dt);
             cit.cheerCd = Math.max(0, (cit.cheerCd || 0) - dt);
@@ -555,6 +587,7 @@
 
           for (let i = this.droids.length - 1; i >= 0; i--) {
             const dr = this.droids[i];
+            dr.hitFlash = Math.max(0, (dr.hitFlash || 0) - dt);
             const dx = hx - dr.x;
             dr.dir = dx >= 0 ? 1 : -1;
             dr.x += dr.dir * 68 * dt;
@@ -751,10 +784,29 @@
         return true;
       }
 
-      // Locked numeric sprite IDs for Rhodesfamilylegacy:
-      // - 1798408498037.png: Marcus Prime sandbox walk strip (2 frames)
-      // - 1798408646142.png: Syndicate sandbox droid sheet (2x4 grid)
-      // - 1798417638319.png: Detroit 313 citizens sheet (4 frames)
+      function drawJaggedBolt(x1, y1, x2, y2, color, coreWidth = 3, glowWidth = 14) {
+        const segs = 5;
+        const pts = [{ x: x1, y: y1 }];
+        const dx = x2 - x1, dy = y2 - y1;
+        const len = Math.hypot(dx, dy) || 1;
+        const nx = -dy / len, ny = dx / len;
+        for (let i = 1; i < segs; i++) {
+          const t = i / segs;
+          const jitter = (Math.random() - 0.5) * 20;
+          pts.push({ x: x1 + dx * t + nx * jitter, y: y1 + dy * t + ny * jitter });
+        }
+        pts.push({ x: x2, y: y2 });
+        ctx.save();
+        ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        ctx.strokeStyle = color; ctx.globalAlpha = 0.42; ctx.lineWidth = glowWidth;
+        ctx.beginPath(); pts.forEach((p, i) => i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)); ctx.stroke();
+        ctx.globalAlpha = 1; ctx.strokeStyle = color; ctx.lineWidth = coreWidth + 2;
+        ctx.beginPath(); pts.forEach((p, i) => i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)); ctx.stroke();
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = coreWidth;
+        ctx.beginPath(); pts.forEach((p, i) => i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)); ctx.stroke();
+        ctx.restore();
+      }
+
       const sprites = {
         marcusFoot: loadImg(['1798408498037.png', 'marcus_prime_spritesheet.png', 'marcus-prime-foot.png']),
         sandboxDroids: loadImg(['1798408646142.png']),
@@ -803,11 +855,7 @@
         const extraEl = document.getElementById('extra-drawer');
         const gasEl = document.getElementById('btn-gas');
         const moreEl = document.getElementById('btn-more');
-        const map = {
-          'btn-volt': 'FIRE',
-          'btn-shock': 'SHIELD',
-          'btn-turbo': 'DOOR'
-        };
+        const map = { 'btn-volt': 'FIRE', 'btn-shock': 'SHIELD', 'btn-turbo': 'DOOR' };
         if (active) {
           if (extraEl) { extraEl.classList.remove('open'); extraEl.style.display = 'none'; }
           if (gasEl) gasEl.style.display = 'none';
@@ -892,7 +940,7 @@
         document.getElementById('end-modal').classList.remove('open');
         setOnFootControls(false);
         state.scene = 'HIGHWAY'; state.activeMission = null; state.beacon = null; state.beaconSpawnCd = 4.5;
-        sandboxExt.leversPulled = 0; sandboxExt.curbCheerTimer = 0;
+        sandboxExt.leversPulled = 0; sandboxExt.beaconCursor = 0; sandboxExt.curbCheerTimer = 0;
         syncSceneHUDVisibility();
         state.chapterNum = 1; state.chapterBannerTimer = 0; state.lastChapterBannerLap = 1;
         state.rigIdx = 0; state.upgradeTier = 0; state.lap = 1; state.miles = 0; state.speed = 155; state.hull = 100;
@@ -997,9 +1045,8 @@
 
       function spawnSandboxBeacon() {
         if (state.beacon || state.scene !== 'HIGHWAY') return;
-        const forceMaglev = sandboxExt.leversPulled >= 2;
-        const roll = Math.random();
-        const kind = forceMaglev ? 'subway' : (roll < 0.42 ? 'blue' : (roll < 0.72 ? 'amber' : 'subway'));
+        const kind = BEACON_ORDER[sandboxExt.beaconCursor % BEACON_ORDER.length];
+        sandboxExt.beaconCursor += 1;
         const lane = kind === 'blue' ? 0 : (kind === 'subway' ? 1 : LANES - 1);
         state.beacon = { kind, lane, y: -56, mission: sandboxExt.pickMission(kind) };
       }
@@ -1063,7 +1110,7 @@
           syncWallet(m.rewardPts + (m.entryFrom === 'maglev' ? 250 : 0), m.rewardOre + bonusOre);
           state.hull = Math.min(100, state.hull + 12); state.domeCharge = Math.min(100, state.domeCharge + 30);
           state.scene = 'HIGHWAY'; state.activeMission = null;
-          state.beaconSpawnCd = state.cruiseMode ? 5.0 : 14.0;
+          state.beaconSpawnCd = state.cruiseMode ? 5.0 : 12.0;
           state.domeActive = state.savedDome;
           setOnFootControls(false); syncSceneHUDVisibility(); playTurboRev();
           sandboxExt.onMissionComplete();
@@ -1196,7 +1243,9 @@
         window.location.href = 'wakan-trench.html?mode=campaign&autolaunch=1&from=detroit-313';
       }
 
+      // Strictly clear prior bosses so sectors never overlap
       function spawnApacheWave(count = 1) {
+        state.convoyHauler = null; state.siegeTank = null;
         const s = bossScale(), hp = Math.round(780 * s);
         state.apaches = [];
         for (let i = 0; i < count; i++) state.apaches.push({ x: count === 1 ? W * 0.5 : (i === 0 ? W * 0.25 : W * 0.75), y: 108 + i * 44, vx: 0, phase: i === 0 ? 0 : Math.PI, hp, maxHp: hp, shotCd: 0.9, telegraph: 0, rotor: 0, recoilY: 0, evadeCd: 0 });
@@ -1205,6 +1254,7 @@
         document.getElementById('boss-label').textContent = count === 2 ? 'DUAL OUROBOROS APACHES • EVADE SWEEP' : 'OUROBOROS APACHE • GUNSHIP';
       }
       function spawnConvoyHauler() {
+        state.apaches = []; state.siegeTank = null;
         const hp = Math.round(1320 * bossScale());
         state.convoyHauler = { x: W * 0.5, y: 150, vx: 62, hp, maxHp: hp, mineCd: 1.75, volleyCd: 1.5, coreCracked: false, recoilY: 0 };
         document.getElementById('boss-hud').style.display = state.scene === 'HIGHWAY' ? 'block' : 'none';
@@ -1212,14 +1262,13 @@
         document.getElementById('boss-label').textContent = 'ARMORED CONVOY HAULER • TACTICAL ESCORT';
       }
       function spawnEndOfRoadTank() {
-        const s = bossScale(), hp = Math.round(2350 * s), domeHp = Math.round(880 * s);
         state.apaches = []; state.convoyHauler = null;
+        const s = bossScale(), hp = Math.round(2350 * s), domeHp = Math.round(880 * s);
         state.siegeTank = { x: W * 0.5, y: 132, vx: 58, hp, maxHp: hp, domeHp, maxDomeHp: domeHp, domeLockTimer: 0, coreOpen: 0, phase2: false, enraged: false, shotCd: 1.15, telegraph: 0, recoilY: 0, pulseFlash: 0, absorbFlash: 0 };
         document.getElementById('boss-hud').style.display = state.scene === 'HIGHWAY' ? 'block' : 'none';
         document.getElementById('boss-dome-track').style.display = 'block';
         document.getElementById('boss-label').textContent = 'OUROBOROS SIEGE TANK • PHASED DOME';
       }
-      function spawnOrb() { if (state.orbs.some(o => o.y < 135)) return; const kinds = ['aura', 'shock', 'nano', 'dome'], lane = Math.floor(Math.random() * LANES); state.orbs.push({ kind: kinds[Math.floor(Math.random() * kinds.length)], lane, y: -28, x: laneCenterX(lane, -28) }); }
       function getZokitoAnchor() { const b = getRoadBounds(player.y - 54); const side = player.lane >= 2 ? -1 : 1; return { x: Math.max(b.left + 32, Math.min(b.right - 32, player.x + side * 66)), y: Math.max(84, player.y - 56) }; }
       function findZokitoTarget() { let best = null, bestDist = Infinity; const candidates = []; state.apaches.forEach(a => candidates.push({ x: a.x, y: a.y, type: 'apache', ref: a })); if (state.convoyHauler) candidates.push({ x: state.convoyHauler.x, y: state.convoyHauler.y, type: 'hauler', ref: state.convoyHauler }); if (state.siegeTank) candidates.push({ x: state.siegeTank.x, y: state.siegeTank.y, type: 'tank', ref: state.siegeTank }); state.oncomingTrucks.forEach(t => candidates.push({ x: t.x, y: t.y, type: 'truck', ref: t })); state.chasers.forEach(c => candidates.push({ x: c.x, y: c.y, type: 'chaser', ref: c })); for (const cand of candidates) { const d = Math.hypot(cand.x - player.x, cand.y - player.y); if (d < bestDist) { bestDist = d; best = cand; } } return best; }
 
@@ -1289,7 +1338,7 @@
         state.speed += (targetSpd - state.speed) * Math.min(1, dt * (turboActive ? 7.5 : 5));
         state.roadScroll += state.speed * dt * (turboActive ? 1.55 : 1.25);
         state.miles += (state.speed / 3600) * dt * 15;
-        if (!state.beacon) { state.beaconSpawnCd -= dt; if (state.beaconSpawnCd <= 0 && (state.cruiseMode || state.lap >= 2)) { spawnSandboxBeacon(); state.beaconSpawnCd = state.cruiseMode ? 7.5 : 18.0; } }
+        if (!state.beacon) { state.beaconSpawnCd -= dt; if (state.beaconSpawnCd <= 0 && (state.cruiseMode || state.lap >= 2)) { spawnSandboxBeacon(); state.beaconSpawnCd = state.cruiseMode ? 7.5 : 15.0; } }
         else { state.beacon.y += (state.speed * 0.52) * dt; const bx = laneCenterX(state.beacon.lane, state.beacon.y); if (Math.hypot(bx - player.x, state.beacon.y - player.y) < 54) { enterSandboxMission(state.beacon.mission, 'street'); return; } if (state.beacon.y > H + 80) state.beacon = null; }
         const lockRate = rig === 'HELIX' ? 28 : 22;
         if (!hover && state.speed >= 295 && state.speed <= 365) { state.pressure300 = Math.min(100, state.pressure300 + dt * lockRate); if (state.pressure300 >= 100) { state.pressure300 = 0; state.pressure300Locks += 1; state.scoreBank += 300; state.domeCharge = Math.min(100, state.domeCharge + 40); syncWallet(state.scoreBank, 10); state.scoreBank = 0; enterHoverSubGame('300 MPH LOCK! Tap TURBO/DOCK to breach Maglev.'); } }
@@ -1304,10 +1353,13 @@
             state.lap = l; state.scoreBank += 150;
             const ch = getChapterForLap(l);
             if (ch.num !== state.chapterNum && l > state.lastChapterBannerLap) { state.chapterNum = ch.num; state.lastChapterBannerLap = l; showChapterBanner(ch); }
-            if (l === 4) spawnApacheWave(1);
-            else if (l === 8) spawnApacheWave(2);
-            else if (l === 10) spawnConvoyHauler();
-            else if (l === 13 || l === state.maxLaps) spawnEndOfRoadTank();
+            const bossActive = state.apaches.length > 0 || state.convoyHauler || state.siegeTank;
+            if (!bossActive) {
+              if (l === 4) spawnApacheWave(1);
+              else if (l === 8) spawnApacheWave(2);
+              else if (l === 10) spawnConvoyHauler();
+              else if (l === 13 || l === state.maxLaps) spawnEndOfRoadTank();
+            }
           }
         }
         laneDebounce -= dt;
@@ -1365,7 +1417,6 @@
         for (let i = state.chasers.length - 1; i >= 0; i--) { const c = state.chasers[i]; c.x += (laneCenterX(c.lane, c.y) - c.x) * Math.min(1, dt * 4.8); c.y += (player.y + 24 - c.y) * Math.min(1, dt * 2.8); if (!hover && Math.hypot(c.x - player.x, c.y - player.y) < 58 && state.hitCooldown <= 0) { state.hitCooldown = 0.65; hurtPlayer(7, c.x, c.y); } if (c.y > H + 190) state.chasers.splice(i, 1); }
         for (let i = state.oncomingTrucks.length - 1; i >= 0; i--) { const t = state.oncomingTrucks[i]; t.y += (285 + state.speed * 0.48) * dt; t.x = laneCenterX(t.lane, t.y); if (!hover && Math.hypot(t.x - player.x, t.y - player.y) < 66 && state.hitCooldown <= 0) { state.hitCooldown = 0.65; hurtPlayer(9, t.x, t.y); } if (t.y > H + 90) state.oncomingTrucks.splice(i, 1); }
 
-        // Heat-seeking steering for missiles
         for (let i = state.missiles.length - 1; i >= 0; i--) {
           const m = state.missiles[i]; m.age += dt;
           let target = null, bestD = Infinity;
@@ -1419,11 +1470,11 @@
         pLbl.textContent = hover ? `HOVER MAGLEV • ${state.hoverAutoTimer.toFixed(1)}s` : `300 MPH PRESSURE LOCK: ${Math.round(state.pressure300)}%`;
       }
 
-      function drawSandboxDroid(ctx, x, y, row = 0, col = 0, dir = 1, maxSize = 46) {
+      function drawSandboxDroid(ctx, x, y, row = 0, col = 0, dir = 1, maxSize = 46, hitFlash = 0) {
         const sheet = sprites.sandboxDroids; if (!ready(sheet)) return false;
         const fw = sheet.naturalWidth / 4, fh = sheet.naturalHeight / 4;
         ctx.save(); ctx.translate(x, y); ctx.scale(dir >= 0 ? 1 : -1, 1);
-        ctx.shadowColor = '#ef4444'; ctx.shadowBlur = 10;
+        ctx.shadowColor = hitFlash > 0 ? '#fde047' : '#ef4444'; ctx.shadowBlur = hitFlash > 0 ? 18 : 10;
         ctx.drawImage(sheet, col * fw, row * fh, fw, fh, -maxSize * 0.5, -maxSize * 0.5, maxSize, maxSize);
         ctx.restore(); return true;
       }
@@ -1531,28 +1582,49 @@
           const shaftL = 24, shaftR = W - 24, shaftTop = 108, shaftBot = H - 108;
           ctx.fillStyle = '#030712'; ctx.fillRect(0, 0, W, H);
           ctx.fillStyle = '#071426'; ctx.fillRect(shaftL, shaftTop, shaftR - shaftL, shaftBot - shaftTop);
-          ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)'; ctx.lineWidth = 4;
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)'; ctx.lineWidth = 4;
           ctx.strokeRect(shaftL, shaftTop, shaftR - shaftL, shaftBot - shaftTop);
-          ctx.strokeStyle = 'rgba(245, 197, 66, 0.32)'; ctx.lineWidth = 2;
-          for (let y = shaftTop + 44; y < shaftBot - 48; y += 54) {
-            ctx.beginPath(); ctx.moveTo(shaftL + 10, y); ctx.lineTo(shaftR - 10, y); ctx.stroke();
+
+          // Moving laser gates with safe gap
+          for (const g of sandboxExt.gates) {
+            const gx = g.gapX ?? (shaftL + 40);
+            ctx.save();
+            ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 5;
+            ctx.shadowColor = '#ef4444'; ctx.shadowBlur = 10;
+            ctx.beginPath(); ctx.moveTo(shaftL + 4, g.y); ctx.lineTo(gx, g.y); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(gx + g.gapW, g.y); ctx.lineTo(shaftR - 4, g.y); ctx.stroke();
+            ctx.strokeStyle = '#fecaca'; ctx.lineWidth = 1.5;
+            ctx.beginPath(); ctx.moveTo(shaftL + 4, g.y); ctx.lineTo(gx, g.y); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(gx + g.gapW, g.y); ctx.lineTo(shaftR - 4, g.y); ctx.stroke();
+            ctx.restore();
           }
+
           ctx.fillStyle = state.heroPos.rescued ? '#4ade80' : '#f59e0b';
           ctx.fillRect(W * 0.5 - 64, shaftBot - 38, 128, 28);
           ctx.fillStyle = '#040814'; ctx.font = '900 10px sans-serif'; ctx.textAlign = 'center';
           ctx.fillText(state.heroPos.rescued ? 'LEVER ON • DOOR' : 'CONDUIT LEVER', W * 0.5, shaftBot - 20);
         } else if (state.scene === 'SUBWAY_PLATFORM') {
-          ctx.fillStyle = '#060c18'; ctx.fillRect(0, 0, W, H);
-          ctx.fillStyle = '#0f1b30'; ctx.fillRect(0, boxTop, W, boxH);
-          ctx.strokeStyle = 'rgba(56,189,248,0.16)';
-          for (let gx = -camX % 48; gx < W; gx += 48) { ctx.beginPath(); ctx.moveTo(gx, boxTop); ctx.lineTo(gx, groundY); ctx.stroke(); }
-          ctx.fillStyle = '#1e293b'; ctx.fillRect(0, groundY, W, 24);
-          ctx.fillStyle = '#facc15'; ctx.fillRect(0, groundY - 4, W, 5);
-          const coreScreenX = roomW - 140 - camX;
-          ctx.fillStyle = sandboxExt.coreCharge >= 100 ? '#4ade80' : '#38bdf8';
-          ctx.fillRect(coreScreenX - 34, groundY - 88, 68, 88);
-          ctx.fillStyle = '#040814'; ctx.font = '900 9px sans-serif'; ctx.textAlign = 'center';
-          ctx.fillText(`CORE ${sandboxExt.coreCharge}%`, coreScreenX, groundY - 42);
+          ctx.fillStyle = '#050b16'; ctx.fillRect(0, 0, W, H);
+          // Overhead station canopy
+          ctx.fillStyle = '#0f1d34'; ctx.fillRect(0, boxTop, W, boxH);
+          ctx.fillStyle = '#1e293b'; ctx.fillRect(0, boxTop, W, 16);
+          ctx.strokeStyle = sandboxExt.coreCharge >= 100 ? '#4ade80' : '#38bdf8';
+          ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(0, boxTop + 16); ctx.lineTo(W, boxTop + 16); ctx.stroke();
+          // Third-rail & safety platform edge
+          ctx.fillStyle = '#1e293b'; ctx.fillRect(0, groundY, W, 26);
+          ctx.fillStyle = '#facc15';
+          for (let tx = -camX % 36; tx < W; tx += 36) ctx.fillRect(tx, groundY - 4, 22, 5);
+          // Docked 1,000 MPH Maglev train nose & windows
+          const trainX = roomW - 210 - camX;
+          ctx.fillStyle = '#0f172a'; ctx.fillRect(trainX, groundY - 96, 190, 92);
+          ctx.strokeStyle = sandboxExt.coreCharge >= 100 ? '#4ade80' : '#38bdf8';
+          ctx.lineWidth = 2.5; ctx.strokeRect(trainX, groundY - 96, 190, 92);
+          const lit = sandboxExt.coreCharge / 100;
+          ctx.fillStyle = `rgba(56, 189, 248, ${0.2 + lit * 0.75})`;
+          for (let wx = trainX + 18; wx < trainX + 168; wx += 36) ctx.fillRect(wx, groundY - 78, 24, 24);
+          ctx.fillStyle = sandboxExt.coreCharge >= 100 ? '#4ade80' : '#fde047';
+          ctx.font = '900 10px sans-serif'; ctx.textAlign = 'center';
+          ctx.fillText(sandboxExt.coreCharge >= 100 ? 'MAGLEV READY • DOOR' : `MAGLEV CORE ${sandboxExt.coreCharge}%`, trainX + 95, groundY - 104);
           drawDetroitCitizens(ctx, groundY, camX);
         } else {
           const inside = state.scene === 'BUILDING_INTERIOR';
@@ -1579,14 +1651,14 @@
             ctx.save(); ctx.strokeStyle = 'rgba(239,68,68,0.75)'; ctx.setLineDash([6, 4]);
             ctx.beginPath(); ctx.moveTo(sx, sy - 10); ctx.lineTo(state.heroPos.x, state.heroPos.y - 10); ctx.stroke(); ctx.restore();
           }
-          drawSandboxDroid(ctx, sx, sy, dr.row, Math.floor(now / 210) % 2, dr.dir, 46);
+          drawSandboxDroid(ctx, sx, sy, dr.row, Math.floor(now / 210) % 2, dr.dir, 46, dr.hitFlash || 0);
         }
         for (const s of sandboxExt.shots) {
           ctx.fillStyle = '#fb7185'; ctx.beginPath(); ctx.arc(s.x - camX, s.y, 5, 0, Math.PI * 2); ctx.fill();
         }
+        // Forked jagged electric surge bolts inside portals
         for (const a of sandboxExt.arcs) {
-          ctx.save(); ctx.strokeStyle = a.color; ctx.lineWidth = 4;
-          ctx.beginPath(); ctx.moveTo(a.x1 - camX, a.y1); ctx.lineTo(a.x2 - camX, a.y2); ctx.stroke(); ctx.restore();
+          drawJaggedBolt(a.x1 - camX, a.y1, a.x2 - camX, a.y2, a.color, 3, 14);
         }
 
         drawMarcusOnFoot(state.heroPos.x, state.heroPos.y, state.heroPos.facing, moving);
@@ -1695,7 +1767,7 @@
           const color = state.beacon.kind === 'blue' ? '#38bdf8' : (state.beacon.kind === 'subway' ? '#22c55e' : '#f59e0b');
           ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(bx, state.beacon.y, 28, 0, Math.PI * 2); ctx.stroke();
           ctx.fillStyle = '#f8fafc'; ctx.font = '900 8px sans-serif'; ctx.textAlign = 'center';
-          ctx.fillText(state.beacon.kind === 'blue' ? 'RESCUE' : (state.beacon.kind === 'subway' ? 'MAGLEV' : 'RAID'), bx, state.beacon.y + 3); ctx.restore();
+          ctx.fillText(state.beacon.kind === 'blue' ? 'RESCUE' : (state.beacon.kind === 'subway' ? 'TRAIN' : 'VAULT'), bx, state.beacon.y + 3); ctx.restore();
         }
         state.chasers.forEach(c => drawSpriteFit(sprites.enemyCar, c.x, c.y, 60, 74, '#ef4444'));
         state.oncomingTrucks.forEach(t => drawSpriteFit(sprites.enemyTruck, t.x, t.y, 68, 86, '#f97316', 0, true));
@@ -1705,28 +1777,67 @@
           drawSpriteFit(sprites.enemyTank, state.siegeTank.x, state.siegeTank.y, 118, 128, '#22c55e');
           if (state.siegeTank.domeHp > 0) { ctx.save(); ctx.strokeStyle = 'rgba(56, 189, 248, 0.85)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(state.siegeTank.x, state.siegeTank.y, 70, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); }
         }
-        state.missiles.forEach(m => { ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(m.x, m.y, 5, 0, Math.PI * 2); ctx.fill(); });
+
+        // Angled heat-seeking missiles with exhaust streaks
+        state.missiles.forEach(m => {
+          const ang = Math.atan2(m.vy, m.vx) + Math.PI / 2;
+          ctx.save();
+          ctx.translate(m.x, m.y);
+          ctx.rotate(ang);
+          ctx.fillStyle = '#fde047';
+          ctx.beginPath();
+          ctx.moveTo(0, -10);
+          ctx.lineTo(4.5, 6);
+          ctx.lineTo(-4.5, 6);
+          ctx.closePath();
+          ctx.fill();
+          ctx.strokeStyle = '#38bdf8';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(0, 6);
+          ctx.lineTo(0, 16);
+          ctx.stroke();
+          ctx.restore();
+        });
+
         state.shots.forEach(s => { ctx.fillStyle = s.color || '#f97316'; ctx.beginPath(); ctx.arc(s.x, s.y, 5, 0, Math.PI * 2); ctx.fill(); });
         state.explosions.forEach(ex => { ctx.strokeStyle = ex.color; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(ex.x, ex.y, ex.r, 0, Math.PI * 2); ctx.stroke(); });
+
+        // Zokito Assist Ship
+        if (state.zokitoTimer > 0) {
+          const za = getZokitoAnchor();
+          drawSpriteFit(sprites.zokitoShip, za.x, za.y, 58, 58, '#fde047');
+          if (state.zokitoLaserTarget) {
+            drawJaggedBolt(za.x, za.y - 10, state.zokitoLaserTarget.x2, state.zokitoLaserTarget.y2, '#fde047', 2, 8);
+          }
+        }
+
+        // Scout Motorcycle & Left/Right Holograms
+        if (state.holoDashTimer > 0 || (surgeBeam && surgeBeam.timer > 0)) {
+          const hp = getHoloAnchorPositions();
+          ctx.save();
+          ctx.globalAlpha = 0.55;
+          drawSpriteFit(sprites.cycleHolo, hp.right.x, hp.right.y, 44, 58, '#38bdf8');
+          ctx.globalAlpha = 0.92;
+          drawSpriteFit(sprites.cycleHolo, hp.left.x, hp.left.y, 48, 62, '#fde047');
+          ctx.restore();
+        }
+
         drawSpriteFit(activeSprite(), player.x, player.y + (hover ? -18 : 0), 82, 96, currentRig() === 'BATTLE TANK' ? '#f5c542' : '#38bdf8', player.bank);
         if (state.domeActive) { ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(player.x, player.y, 54, 0, Math.PI * 2); ctx.stroke(); }
 
-        // Trinity Surge Beam render pass
         if (surgeBeam && surgeBeam.timer > 0) {
           const alpha = Math.max(0, surgeBeam.timer / surgeBeam.duration);
           ctx.save();
           ctx.globalAlpha = alpha;
           ctx.lineCap = 'round';
-          // Outer cyan glow
           ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)'; ctx.lineWidth = 22;
           ctx.beginPath(); ctx.moveTo(surgeBeam.x1, surgeBeam.y1); ctx.lineTo(surgeBeam.x2, surgeBeam.y2); ctx.stroke();
-          // Gold core + wing/holo convergence lines
           ctx.strokeStyle = '#fde047'; ctx.lineWidth = 10;
           ctx.beginPath(); ctx.moveTo(surgeBeam.x1, surgeBeam.y1); ctx.lineTo(surgeBeam.x2, surgeBeam.y2); ctx.stroke();
           ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 4;
           ctx.beginPath(); ctx.moveTo(surgeBeam.zx, surgeBeam.zy); ctx.lineTo(surgeBeam.x2, surgeBeam.y2); ctx.stroke();
           ctx.beginPath(); ctx.moveTo(surgeBeam.hx, surgeBeam.hy); ctx.lineTo(surgeBeam.x2, surgeBeam.y2); ctx.stroke();
-          // White hot center + impact globe
           ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4;
           ctx.beginPath(); ctx.moveTo(surgeBeam.x1, surgeBeam.y1); ctx.lineTo(surgeBeam.x2, surgeBeam.y2); ctx.stroke();
           ctx.fillStyle = 'rgba(253, 224, 71, 0.55)';
