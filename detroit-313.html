@@ -64,8 +64,8 @@
     }
     #radio-banner {
       position: absolute; top: 6px; left: 50%; transform: translateX(-50%); z-index: 9;
-      max-width: min(92%, 380px); padding: 3px 9px; border-radius: 999px;
-      background: rgba(5, 16, 36, 0.84); border: 1px solid rgba(56, 189, 248, 0.65);
+      max-width: min(92%, 410px); padding: 3px 9px; border-radius: 999px;
+      background: rgba(5, 16, 36, 0.86); border: 1px solid rgba(56, 189, 248, 0.65);
       display: none; align-items: center; gap: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
       pointer-events: none;
     }
@@ -344,6 +344,27 @@
         { id: '313-SYNTH', label: '313 SYNTH', baseFreq: 110, wave: 'sawtooth', line: 'WAKAN: Woodward pulse locked. Cruise all night.' },
         { id: 'MARROW-LOFI', label: 'MARROW FM', baseFreq: 82.4, wave: 'triangle', line: 'CODEX: Ancestral frequencies hum beneath 313.' },
         { id: 'VANGUARD-COMM', label: 'COMM SCAN', baseFreq: 146.8, wave: 'sine', line: 'NEXUS: Keep bloodline relays online.' }
+      ];
+
+      const COUSIN_COUPLE_EXCHANGES = [
+        [
+          { speaker: 'MARCUS', text: "How you doing, cousin? Woodward's holding." },
+          { speaker: 'WAKAN', text: "Deep pressure down here, I'll call you right back." }
+        ],
+        [
+          { speaker: 'WAKAN', text: 'Trench relays humming—you good up on the 313?' },
+          { speaker: 'MARCUS', text: 'Locked in. Keep pushing, I got your six.' }
+        ],
+        [
+          { speaker: 'MARCUS', text: 'Draft behind trucks to charge Dome fast.' },
+          { speaker: 'WAKAN', text: 'Copy. Hover Mode clears trucks and red barriers.' }
+        ]
+      ];
+
+      const MOTHER_LUETTA_CALLOUTS = [
+        'Grid looks good—powers up. Command deck stays in control.',
+        'All sectors reporting steady. Marrow wallet synced.',
+        'Hold the line, family—legacy channels are green.'
       ];
 
       const CHEER_LINES = ['313!', 'GO MARCUS!', 'POWER ON!', 'MOTOR CITY!'];
@@ -668,7 +689,6 @@
         updateOnFoot(dt) {
           if (state.scene === 'HIGHWAY') return;
           if (state.scene === 'CITY_PATROL') {
-            // Day/night drift & occasional weather pulse
             this.timeOfDay = (this.timeOfDay + dt / 120) % 1;
             this.weatherTimer -= dt;
             if (this.weatherTimer <= 0) {
@@ -689,12 +709,11 @@
                 if (d.x < 0) d.x += 1;
               }
             }
+            parkAmbience.update(dt, this);
 
-            // Smooth camera tracking across seamless wrapping street
             this.cityCamX = state.heroPos.x - W * 0.5;
             this.cityCamY += (Math.max(0, Math.min(560 - H, state.heroPos.y - H * 0.5)) - this.cityCamY) * Math.min(1, dt * 8);
 
-            // Auto-mount parked 313 Cycle on proximity (respects dismount cooldown)
             this.bike.mountCd = Math.max(0, this.bike.mountCd - dt);
             if (!this.onBike && this.bike.mountCd <= 0) {
               if (wrapDist(state.heroPos.x, this.bike.x, CITY_W) < 34 && Math.abs(state.heroPos.y - this.bike.y) < 30) {
@@ -893,7 +912,7 @@
         onMissionComplete() {
           this.stability = Math.min(100, this.stability + 10);
           this.triggerCurbCheer(3.0);
-          showRadio('313 GRID', `Power up! District stability now ${this.stability}%.`, 2.6, false);
+          callMotherLuetta(this.leversPulled);
         },
 
         drawOverlay(ctx) {
@@ -907,17 +926,78 @@
         }
       };
 
+      const parkAmbience = {
+        birdCd: 3.5,
+        hornCd: 11.0,
+        breezePhase: 0,
+        motes: Array.from({ length: 10 }, () => ({
+          x: Math.random() * CITY_W,
+          y: 195 + Math.random() * 310,
+          vx: 10 + Math.random() * 14,
+          phase: Math.random() * Math.PI * 2
+        })),
+        playChirp(ac) {
+          const t = ac.currentTime;
+          [0, 0.11].forEach((off, i) => {
+            const o = ac.createOscillator(), g = ac.createGain();
+            o.type = 'sine';
+            const base = i === 0 ? 2250 : 2750;
+            o.frequency.setValueAtTime(base, t + off);
+            o.frequency.exponentialRampToValueAtTime(base * 1.18, t + off + 0.06);
+            g.gain.setValueAtTime(0.001, t + off);
+            g.gain.linearRampToValueAtTime(0.022, t + off + 0.015);
+            g.gain.exponentialRampToValueAtTime(0.0008, t + off + 0.085);
+            o.connect(g); g.connect(ac.destination); o.start(t + off); o.stop(t + off + 0.09);
+          });
+        },
+        playHorn(ac) {
+          const t = ac.currentTime;
+          const o = ac.createOscillator(), g = ac.createGain();
+          o.type = 'sawtooth';
+          o.frequency.setValueAtTime(415, t);
+          o.frequency.setValueAtTime(520, t + 0.09);
+          g.gain.setValueAtTime(0.001, t);
+          g.gain.linearRampToValueAtTime(0.025, t + 0.02);
+          g.gain.exponentialRampToValueAtTime(0.0008, t + 0.22);
+          o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + 0.23);
+        },
+        update(dt, ext) {
+          this.breezePhase += dt * (ext.weather === 'RAIN' ? 4.2 : 1.8);
+          for (const m of this.motes) {
+            m.x = (m.x + (m.vx + Math.sin(this.breezePhase + m.phase) * 8) * dt) % CITY_W;
+            m.y += Math.cos(this.breezePhase * 0.8 + m.phase) * 6 * dt;
+          }
+          this.birdCd -= dt;
+          this.hornCd -= dt;
+          const ac = sfxOn ? ensureAudio() : null;
+          if (this.birdCd <= 0) {
+            this.birdCd = 4.5 + Math.random() * 7.5;
+            const isDayOrDawn = Math.sin(ext.timeOfDay * Math.PI) > 0.25;
+            if (ext.weather === 'CLEAR' && isDayOrDawn && ac) this.playChirp(ac);
+          }
+          if (this.hornCd <= 0) {
+            this.hornCd = 14 + Math.random() * 14;
+            if (ac) this.playHorn(ac);
+            addFloatTick(W * 0.5 + (Math.random() - 0.5) * 140, 315, 'BEEP', '#bae6fd');
+          }
+        },
+        draw(ctx) {
+          ctx.save();
+          ctx.fillStyle = 'rgba(134, 239, 172, 0.55)';
+          for (const m of this.motes) {
+            ctx.beginPath();
+            ctx.ellipse(m.x, m.y, 3.2, 1.5, Math.sin(this.breezePhase + m.phase) * 0.7, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+      };
+
       function getChapterForLap(lap) {
         let current = CHAPTERS[0];
         for (const ch of CHAPTERS) if (lap >= ch.startLap) current = ch;
         return current;
       }
-
-      const MILE_EXCHANGES = [
-        [{ speaker: 'WAKAN', text: '313 grid live, cousin.' }, { speaker: 'MARCUS', text: 'Locked in on Woodward.' }],
-        [{ speaker: 'WAKAN', text: 'Draft behind trucks to charge Dome fast.' }, { speaker: 'MARCUS', text: 'Copy. Riding the slipstream.' }],
-        [{ speaker: 'WAKAN', text: 'Hover Mode clears trucks and red barriers.' }, { speaker: 'MARCUS', text: 'Air superiority locked.' }]
-      ];
 
       function todayKey() { return new Date().toISOString().slice(0, 10); }
       function isWeekendChallenge() { const d = new Date().getDay(); return d === 5 || d === 6 || d === 0; }
@@ -1201,7 +1281,7 @@
         state.chapterBannerTimer = 2.6;
         document.getElementById('hud-chapter').textContent = `CH ${ch.num}/${CHAPTERS.length}`;
         sandboxExt.triggerCurbCheer(2.2);
-        showRadio('SECTOR', `Chapter ${ch.num}: ${ch.title}`, 2.6, false);
+        callMotherLuetta(ch.num - 1);
       }
 
       let laneDebounce = 0, chaserTimer = 1.4, truckTimer = 1.8, barricadeTimer = 2.6, last = performance.now();
@@ -1297,12 +1377,17 @@
         document.getElementById('radio-banner').style.display = 'flex';
         state.radioTimer = dur;
       }
-      function queueMileExchange(force = false) {
+      function queueCousinCouple(force = false) {
         if (!force && (state.radioTimer > 0 || state.radioCooldown > 0 || state.radioQueue.length > 0)) return;
-        const pair = MILE_EXCHANGES[state.exchangeCursor % MILE_EXCHANGES.length];
-        state.exchangeCursor += 1; state.radioQueue = pair.slice(); state.radioCooldown = 32;
-        const first = state.radioQueue.shift();
-        if (first) showRadio(first.speaker, first.text, 2.5, false);
+        const pair = COUSIN_COUPLE_EXCHANGES[state.exchangeCursor % COUSIN_COUPLE_EXCHANGES.length];
+        state.exchangeCursor += 1;
+        state.radioQueue = pair.slice(1);
+        state.radioCooldown = 34;
+        showRadio(pair[0].speaker, pair[0].text, 2.8, false);
+      }
+      function callMotherLuetta(lineIdx = 0) {
+        const line = MOTHER_LUETTA_CALLOUTS[lineIdx % MOTHER_LUETTA_CALLOUTS.length];
+        showRadio('MOTHER LUETTA', line, 3.0, false);
       }
 
       function sparks(x, y, color, n = 8) { for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, sp = 70 + Math.random() * 190; state.sparks.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.25 + Math.random() * 0.2, maxLife: 0.45, color, size: 3 + Math.random() * 3 }); } }
@@ -1737,7 +1822,7 @@
 
       renderPOTD(); updateHullHUD(); updateCodexBadge(); syncSceneHUDVisibility();
       document.getElementById('hud-wallet').textContent = `${readWalletPts().toLocaleString()}`;
-      setTimeout(() => queueMileExchange(true), 1200);
+      setTimeout(() => queueCousinCouple(true), 1200);
       sandboxExt.initRadioButton();
 
       function update(dt) {
@@ -1780,6 +1865,10 @@
         state.speed += (targetSpd - state.speed) * Math.min(1, dt * (turboActive ? 7.5 : 5));
         state.roadScroll += state.speed * dt * (turboActive ? 1.55 : 1.25);
         state.miles += (state.speed / 3600) * dt * 15;
+        if (Math.floor(state.miles) > state.lastMileCheckin && Math.floor(state.miles) % 2 === 0) {
+          state.lastMileCheckin = Math.floor(state.miles);
+          queueCousinCouple(false);
+        }
         if (!state.beacon) { state.beaconSpawnCd -= dt; if (state.beaconSpawnCd <= 0 && (state.cruiseMode || state.lap >= 2)) { spawnSandboxBeacon(); state.beaconSpawnCd = state.cruiseMode ? 7.5 : 15.0; } }
         else { state.beacon.y += (state.speed * 0.52) * dt; const bx = laneCenterX(state.beacon.lane, state.beacon.y); if (Math.hypot(bx - player.x, state.beacon.y - player.y) < 54) { enterSandboxMission(state.beacon.mission, 'street'); return; } if (state.beacon.y > H + 80) state.beacon = null; }
         const lockRate = rig === 'HELIX' ? 28 : 22;
@@ -1970,6 +2059,33 @@
         ctx.restore();
       }
 
+      function drawRealisticTreeCluster(tx, ty, litBoost = 0) {
+        ctx.save();
+        // Grounded shadow
+        ctx.fillStyle = 'rgba(2, 6, 23, 0.45)';
+        ctx.beginPath(); ctx.ellipse(tx, ty + 16, 22, 6.5, 0, 0, Math.PI * 2); ctx.fill();
+        // Trunk
+        ctx.fillStyle = '#4a3222';
+        ctx.fillRect(tx - 4, ty - 2, 8, 17);
+        // Layered foliage lobes
+        const lobes = [
+          [-10, 0, 12, '#064e3b'],
+          [10, 1, 11.5, '#065f46'],
+          [0, -9, 14, '#15803d'],
+          [-5, -5, 8.5, '#16a34a'],
+          [6, -4, 7.5, litBoost > 0.4 ? '#4ade80' : '#22c55e']
+        ];
+        for (const [ox, oy, r, col] of lobes) {
+          ctx.fillStyle = col;
+          ctx.beginPath(); ctx.arc(tx + ox, ty + oy, r, 0, Math.PI * 2); ctx.fill();
+        }
+        // Subtle lamp rim highlight
+        ctx.strokeStyle = 'rgba(253, 224, 71, 0.35)';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.arc(tx, ty - 6, 13, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke();
+        ctx.restore();
+      }
+
       function drawParkedCar(x, y, bodyColor) {
         ctx.save();
         ctx.fillStyle = 'rgba(2, 6, 23, 0.55)';
@@ -2061,7 +2177,8 @@
       function drawMarcusOnFoot(heroX, heroY, facing, moving) {
         const suit = sandboxExt.currentSuit();
         if (state.scene === 'CITY_PATROL' && sandboxExt.onBike) {
-          drawSpriteFit(sprites.cycleHolo, heroX, heroY, 54, 66, suit.glow, 0, false);
+          const bikeAngle = (facing || 1) >= 0 ? Math.PI / 2 : -Math.PI / 2;
+          drawSpriteFit(sprites.cycleHolo, heroX, heroY, 54, 66, suit.glow, bikeAngle, false);
           return;
         }
         const isAttacking = (state.heroPos.pulseCd || 0) > 0;
@@ -2108,10 +2225,10 @@
 
       function renderCitySlice(ox, now) {
         const sheet = sprites.detroitCitizens;
+        const litBoost = sandboxExt.leversPulled / 3;
         ctx.save();
         ctx.translate(ox, 0);
 
-        // Distant skyline silhouette
         ctx.fillStyle = '#091529';
         for (let sx = 0; sx < CITY_W; sx += 64) {
           const bh = 68 + ((sx * 17) % 52);
@@ -2124,10 +2241,8 @@
           ctx.fillStyle = '#091529';
         }
 
-        // Lush dark-emerald grass park ground
         ctx.fillStyle = '#0e2c22';
         ctx.fillRect(0, 148, CITY_W, 420);
-        // Sidewalk strip under storefronts
         ctx.fillStyle = '#1b2738';
         ctx.fillRect(0, 240, CITY_W, 44);
         ctx.strokeStyle = 'rgba(148, 163, 184, 0.16)';
@@ -2135,7 +2250,6 @@
         for (let gx = 0; gx < CITY_W; gx += 32) {
           ctx.beginPath(); ctx.moveTo(gx, 240); ctx.lineTo(gx, 284); ctx.stroke();
         }
-        // Asphalt boulevard
         ctx.fillStyle = '#0f172a';
         ctx.fillRect(0, 284, CITY_W, 168);
         ctx.strokeStyle = 'rgba(250, 204, 21, 0.65)';
@@ -2144,24 +2258,16 @@
         ctx.beginPath(); ctx.moveTo(0, 368); ctx.lineTo(CITY_W, 368); ctx.stroke();
         ctx.setLineDash([]);
 
-        // Pocket park trees
         [[64, 488], [160, 496], [560, 492], [685, 488], [910, 492], [1160, 490], [1390, 492], [282, 224], [508, 224], [760, 224], [1032, 224], [1268, 224]].forEach(([tx, ty]) => {
-          ctx.fillStyle = 'rgba(2, 6, 23, 0.45)';
-          ctx.beginPath(); ctx.ellipse(tx, ty + 14, 18, 6, 0, 0, Math.PI * 2); ctx.fill();
-          ctx.fillStyle = '#15803d';
-          ctx.beginPath(); ctx.arc(tx, ty, 16, 0, Math.PI * 2); ctx.fill();
-          ctx.fillStyle = '#22c55e';
-          ctx.beginPath(); ctx.arc(tx - 5, ty - 5, 9, 0, Math.PI * 2); ctx.fill();
+          drawRealisticTreeCluster(tx, ty, litBoost);
         });
 
-        // Detailed parked cars
         drawParkedCar(58, 294, '#334155');
         drawParkedCar(610, 418, '#475569');
         drawParkedCar(180, 418, '#1e3a5f');
         drawParkedCar(940, 294, '#3f3f46');
         drawParkedCar(1250, 418, '#1e3a5f');
 
-        // Warm streetlamps
         [95, 295, 515, 760, 1020, 1280].forEach(lx => {
           drawWarmLampPool(lx, 278, 72, '253, 224, 71');
           ctx.fillStyle = '#cbd5e1';
@@ -2170,7 +2276,6 @@
           ctx.beginPath(); ctx.arc(lx, 238, 4, 0, Math.PI * 2); ctx.fill();
         });
 
-        // Storefronts & neighborhood filler facades
         for (const sp of sandboxExt.citySpots) {
           drawBrickWall(sp.x, sp.y, sp.w, sp.h, sp.brick, 'rgba(0,0,0,0.28)');
           ctx.strokeStyle = sp.color;
@@ -2197,7 +2302,6 @@
           ctx.fillText(sp.sub, sp.x + sp.w * 0.5, sp.y + 33);
         }
 
-        // Rhodes Family Legacy — Golden Double-Helix Tree Centerpiece
         drawWarmLampPool(380, 268, 66, '245, 197, 66');
         ctx.fillStyle = '#0f172a';
         ctx.beginPath(); ctx.ellipse(380, 282, 34, 12, 0, 0, Math.PI * 2); ctx.fill();
@@ -2208,7 +2312,6 @@
         ctx.fillStyle = '#fde047'; ctx.font = '900 8px sans-serif'; ctx.textAlign = 'center';
         ctx.fillText(sandboxExt.treeClaimed ? 'HELIX TREE' : 'HELIX TREE • DOOR', 380, 298);
 
-        // Parked 313 Cycle (auto-mounts when Marcus walks up)
         if (!sandboxExt.onBike) {
           const bx = sandboxExt.bike.x, by = sandboxExt.bike.y;
           const pulse = 22 + Math.sin(now * 0.008) * 3;
@@ -2216,7 +2319,7 @@
           ctx.strokeStyle = 'rgba(56, 189, 248, 0.72)'; ctx.lineWidth = 2;
           ctx.beginPath(); ctx.ellipse(bx, by + 12, pulse, pulse * 0.4, 0, 0, Math.PI * 2); ctx.stroke();
           ctx.restore();
-          drawSpriteFit(sprites.cycleHolo, bx, by, 52, 62, '#38bdf8', 0, false);
+          drawSpriteFit(sprites.cycleHolo, bx, by, 52, 62, '#38bdf8', Math.PI / 2, false);
           ctx.fillStyle = '#7dd3fc'; ctx.font = '900 8px sans-serif'; ctx.textAlign = 'center';
           ctx.fillText('313 CYCLE', bx, by - 26);
         }
@@ -2237,6 +2340,7 @@
         for (const dr of sandboxExt.droids) {
           drawSandboxDroid(ctx, dr.x, dr.y, dr.row, Math.floor(now / 210) % 2, dr.dir, 42, dr.hitFlash || 0);
         }
+        parkAmbience.draw(ctx);
         ctx.restore();
       }
 
@@ -2269,7 +2373,6 @@
         }
         ctx.restore();
 
-        // Occasional Detroit rain or mist overlay
         if (sandboxExt.weather === 'RAIN') {
           ctx.strokeStyle = 'rgba(125, 211, 252, 0.32)';
           ctx.lineWidth = 1.2;
@@ -2372,16 +2475,29 @@
           for (let ry = shaftTop + 24; ry < shaftBot; ry += 32) {
             ctx.beginPath(); ctx.moveTo(shaftL, ry); ctx.lineTo(shaftR, ry); ctx.stroke();
           }
+          // Shaft wall conduits & turbine vents
+          for (let vy = shaftTop + 36; vy < shaftBot - 24; vy += 76) {
+            const glow = 0.35 + Math.abs(Math.sin(now * 0.006 + vy)) * 0.45;
+            ctx.fillStyle = '#1e293b'; ctx.fillRect(shaftL - 8, vy, 12, 26); ctx.fillRect(shaftR - 4, vy, 12, 26);
+            ctx.fillStyle = `rgba(56, 189, 248, ${glow})`;
+            ctx.fillRect(shaftL - 5, vy + 6, 5, 14); ctx.fillRect(shaftR - 1, vy + 6, 5, 14);
+          }
           ctx.strokeStyle = 'rgba(148, 163, 184, 0.42)'; ctx.lineWidth = 2;
           [shaftL + 18, shaftR - 18, state.heroPos.x].forEach(cx => {
             ctx.beginPath(); ctx.moveTo(cx, shaftTop); ctx.lineTo(cx, shaftBot); ctx.stroke();
           });
+          // Rappel cable spark trail
+          const sparkY = state.heroPos.y - 38 - ((now * 0.06) % 28);
+          ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(state.heroPos.x, sparkY, 2.5, 0, Math.PI * 2); ctx.fill();
           ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)'; ctx.lineWidth = 4;
           ctx.strokeRect(shaftL, shaftTop, shaftR - shaftL, shaftBot - shaftTop);
 
           for (const g of sandboxExt.gates) {
             const gx = g.gapX ?? (shaftL + 40);
             ctx.save();
+            ctx.strokeStyle = 'rgba(0, 0, 0, 0.55)'; ctx.lineWidth = 10;
+            ctx.beginPath(); ctx.moveTo(shaftL + 4, g.y + 6); ctx.lineTo(gx, g.y + 6); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(gx + g.gapW, g.y + 6); ctx.lineTo(shaftR - 4, g.y + 6); ctx.stroke();
             ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 5;
             ctx.shadowColor = '#ef4444'; ctx.shadowBlur = 10;
             ctx.beginPath(); ctx.moveTo(shaftL + 4, g.y); ctx.lineTo(gx, g.y); ctx.stroke();
