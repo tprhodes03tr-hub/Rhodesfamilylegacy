@@ -353,6 +353,7 @@
         cityZone: 'Woodward Plaza',
         onBike: false,
         suitIdx: 0,
+        treeClaimed: false,
         droids: [],
         shots: [],
         arcs: [],
@@ -365,10 +366,10 @@
         trainStabilized: false,
         curbCheerTimer: 0,
         citySpots: [
-          { id: 'tailor', label: '313 TAILOR', sub: 'SWAP SUIT', x: 140, y: 185, w: 120, h: 66, color: '#a855f7' },
-          { id: 'lounge', label: 'MOTOR LOUNGE', sub: 'HEAL & DRINK', x: 340, y: 185, w: 132, h: 66, color: '#f5c542' },
-          { id: 'kiosk', label: 'RELAY KIOSK', sub: 'ORE & CODEX', x: 560, y: 185, w: 124, h: 66, color: '#38bdf8' },
-          { id: 'ramp', label: 'HIGHWAY RAMP', sub: 'EXIT TO 313', x: 350, y: 470, w: 148, h: 52, color: '#22c55e' }
+          { id: 'tailor', label: '313 TAILOR', sub: 'SWAP SUIT', x: 115, y: 168, w: 132, h: 80, color: '#a855f7', brick: '#2a1938' },
+          { id: 'lounge', label: 'MOTOR LOUNGE', sub: 'HEAL & DRINK', x: 318, y: 168, w: 144, h: 80, color: '#f5c542', brick: '#332418' },
+          { id: 'kiosk', label: 'RELAY KIOSK', sub: 'ORE & CODEX', x: 540, y: 168, w: 136, h: 80, color: '#38bdf8', brick: '#15283d' },
+          { id: 'ramp', label: 'HIGHWAY RAMP', sub: 'EXIT TO 313', x: 306, y: 468, w: 164, h: 52, color: '#22c55e', brick: '#122920' }
         ],
         extraMissions: [
           {
@@ -490,6 +491,7 @@
           this.coreCharge = 0;
           this.trainStabilized = false;
           this.onBike = false;
+          this.treeClaimed = false;
           this.cityZone = mission.cityZone || 'Woodward Plaza';
           this.gates = mission.mode === 'REVERSE_TOP_DOWN'
             ? [
@@ -538,7 +540,7 @@
           this.spawnDroid(1);
           setOnFootControls(true);
           syncSceneHUDVisibility();
-          showRadio('DETROIT', `${this.cityZone}: Visit Tailor, Lounge, Kiosk or tap BIKE.`, 3.4, false);
+          showRadio('DETROIT', `${this.cityZone}: Visit Helix Tree, Tailor, Lounge, Kiosk or tap BIKE.`, 3.4, false);
         },
 
         firePulseAtDroids(overcharged) {
@@ -894,6 +896,7 @@
       }
 
       const sprites = {
+        helixTree: loadImg(['packed-marrow-tree.png']),
         marcusFoot: loadImg(['1798408498037.png', 'marcus_prime_spritesheet.png', 'marcus-prime-foot.png']),
         sandboxDroids: loadImg(['1798408646142.png']),
         detroitCitizens: loadImg(['1798417638319.png']),
@@ -1032,7 +1035,7 @@
         document.getElementById('end-modal').classList.remove('open');
         setOnFootControls(false);
         state.scene = 'HIGHWAY'; state.activeMission = null; state.beacon = null; state.beaconSpawnCd = 4.5;
-        sandboxExt.leversPulled = 0; sandboxExt.beaconCursor = 0; sandboxExt.curbCheerTimer = 0; sandboxExt.onBike = false;
+        sandboxExt.leversPulled = 0; sandboxExt.beaconCursor = 0; sandboxExt.curbCheerTimer = 0; sandboxExt.onBike = false; sandboxExt.treeClaimed = false;
         syncSceneHUDVisibility();
         state.chapterNum = 1; state.chapterBannerTimer = 0; state.lastChapterBannerLap = 1;
         state.rigIdx = 0; state.upgradeTier = 0; state.lap = 1; state.miles = 0; state.speed = 155; state.hull = 100;
@@ -1179,6 +1182,19 @@
 
       function handleCityInteract() {
         const hx = state.heroPos.x, hy = state.heroPos.y;
+        // Golden Helix Tree centerpiece interaction
+        if (Math.hypot(hx - 380, hy - 268) < 62) {
+          state.domeCharge = 100;
+          if (!sandboxExt.treeClaimed) {
+            sandboxExt.treeClaimed = true;
+            syncWallet(150, 10);
+          }
+          playTurboRev();
+          sparks(380 - sandboxExt.cityCamX, 268 - sandboxExt.cityCamY, '#fde047', 16);
+          addFloatTick(hx - sandboxExt.cityCamX, hy - sandboxExt.cityCamY - 40, 'HELIX TREE: DOME 100%!', '#fde047');
+          showRadio('LEGACY', 'Rhodes Family Legacy double-helix tree energized your grid!', 2.8, false);
+          return;
+        }
         const near = sandboxExt.citySpots.find(sp =>
           hx >= sp.x - 16 && hx <= sp.x + sp.w + 16 &&
           hy >= sp.y - 16 && hy <= sp.y + sp.h + 26
@@ -1710,6 +1726,35 @@
         pLbl.textContent = hover ? `HOVER MAGLEV • ${state.hoverAutoTimer.toFixed(1)}s` : `300 MPH PRESSURE LOCK: ${Math.round(state.pressure300)}%`;
       }
 
+      // Reusable illustrated backdrop helpers
+      function drawBrickWall(x, y, w, h, baseColor, mortarColor) {
+        ctx.save();
+        ctx.fillStyle = baseColor;
+        ctx.fillRect(x, y, w, h);
+        ctx.strokeStyle = mortarColor;
+        ctx.lineWidth = 1;
+        const rowH = 12, brickW = 24;
+        for (let ry = y + rowH, row = 0; ry < y + h; ry += rowH, row++) {
+          ctx.beginPath(); ctx.moveTo(x, ry); ctx.lineTo(x + w, ry); ctx.stroke();
+          const off = (row % 2) * (brickW * 0.5);
+          for (let rx = x + off; rx < x + w; rx += brickW) {
+            ctx.beginPath(); ctx.moveTo(rx, ry - rowH); ctx.lineTo(rx, ry); ctx.stroke();
+          }
+        }
+        ctx.restore();
+      }
+
+      function drawWarmLampPool(x, y, r, color = '253, 224, 71') {
+        ctx.save();
+        const g = ctx.createRadialGradient(x, y, 2, x, y, r);
+        g.addColorStop(0, `rgba(${color}, 0.28)`);
+        g.addColorStop(0.55, `rgba(${color}, 0.09)`);
+        g.addColorStop(1, `rgba(${color}, 0)`);
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+
       function drawSandboxDroid(ctx, x, y, row = 0, col = 0, dir = 1, maxSize = 46, hitFlash = 0) {
         const sheet = sprites.sandboxDroids; if (!ready(sheet)) return false;
         const fw = sheet.naturalWidth / 4, fh = sheet.naturalHeight / 4;
@@ -1789,6 +1834,12 @@
         const drawY = heroY + (moving ? Math.sin(performance.now() * 0.018) * 2.5 : 0);
         const sheet = sprites.marcusFoot;
 
+        // Grounded contact shadow
+        ctx.save();
+        ctx.fillStyle = 'rgba(2, 6, 23, 0.55)';
+        ctx.beginPath(); ctx.ellipse(heroX, heroY + 26, 16, 5, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+
         if (state.heroPos.shieldTimer > 0) {
           ctx.save(); ctx.strokeStyle = suit.glow; ctx.lineWidth = 3.5;
           ctx.beginPath(); ctx.arc(heroX, drawY, 36, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
@@ -1828,39 +1879,103 @@
         const now = performance.now();
 
         ctx.save();
-        ctx.fillStyle = '#071120';
+        // Illustrated Detroit night sky gradient
+        const sky = ctx.createLinearGradient(0, 0, 0, 210);
+        sky.addColorStop(0, '#07132a');
+        sky.addColorStop(1, '#10213d');
+        ctx.fillStyle = sky;
         ctx.fillRect(0, 0, W, H);
         ctx.translate(-cx, -cy);
 
-        // Sidewalks & street plaza
-        ctx.fillStyle = '#111c2d';
-        ctx.fillRect(20, 150, mapW - 40, mapH - 180);
-        ctx.fillStyle = '#1e293b';
-        ctx.fillRect(20, 275, mapW - 40, 175);
-        ctx.strokeStyle = 'rgba(250, 204, 21, 0.55)';
+        // Distant skyline silhouette behind storefronts
+        ctx.fillStyle = '#091529';
+        for (let sx = 0; sx < mapW; sx += 58) {
+          const bh = 68 + ((sx * 17) % 52);
+          ctx.fillRect(sx, 165 - bh, 50, bh + 10);
+          ctx.fillStyle = 'rgba(253, 224, 71, 0.25)';
+          for (let wy = 165 - bh + 10; wy < 155; wy += 14) {
+            ctx.fillRect(sx + 8, wy, 6, 6);
+            ctx.fillRect(sx + 24, wy, 6, 6);
+          }
+          ctx.fillStyle = '#091529';
+        }
+
+        // Textured sidewalk & asphalt boulevard
+        ctx.fillStyle = '#1b2738';
+        ctx.fillRect(20, 155, mapW - 40, mapH - 185);
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
+        ctx.lineWidth = 1;
+        for (let gx = 20; gx < mapW - 20; gx += 32) {
+          ctx.beginPath(); ctx.moveTo(gx, 155); ctx.lineTo(gx, 280); ctx.stroke();
+        }
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(20, 280, mapW - 40, 175);
+        ctx.strokeStyle = 'rgba(250, 204, 21, 0.65)';
         ctx.lineWidth = 3;
-        ctx.setLineDash([20, 16]);
-        ctx.beginPath(); ctx.moveTo(20, 362); ctx.lineTo(mapW - 20, 362); ctx.stroke();
+        ctx.setLineDash([22, 16]);
+        ctx.beginPath(); ctx.moveTo(20, 367); ctx.lineTo(mapW - 20, 367); ctx.stroke();
         ctx.setLineDash([]);
 
-        // Interactive Detroit Storefronts
+        // Curbside parked cars for living city feel
+        [{ x: 64, y: 288, c: '#334155' }, { x: 486, y: 416, c: '#475569' }].forEach(car => {
+          ctx.fillStyle = car.c;
+          ctx.fillRect(car.x, car.y, 44, 22);
+          ctx.fillStyle = '#94a3b8';
+          ctx.fillRect(car.x + 8, car.y + 4, 22, 14);
+        });
+
+        // Warm streetlamps
+        [95, 290, 495, 690].forEach(lx => {
+          drawWarmLampPool(lx, 278, 72, '253, 224, 71');
+          ctx.fillStyle = '#cbd5e1';
+          ctx.fillRect(lx - 2, 238, 4, 40);
+          ctx.fillStyle = '#fde047';
+          ctx.beginPath(); ctx.arc(lx, 238, 4, 0, Math.PI * 2); ctx.fill();
+        });
+
+        // Illustrated Brick Storefronts with Neon Awnings
         for (const sp of sandboxExt.citySpots) {
-          ctx.fillStyle = 'rgba(10, 18, 36, 0.96)';
-          ctx.fillRect(sp.x, sp.y, sp.w, sp.h);
+          drawBrickWall(sp.x, sp.y, sp.w, sp.h, sp.brick, 'rgba(0,0,0,0.28)');
           ctx.strokeStyle = sp.color;
-          ctx.lineWidth = 2.5;
+          ctx.lineWidth = 2;
           ctx.strokeRect(sp.x, sp.y, sp.w, sp.h);
+          if (sp.id !== 'ramp') {
+            const stripeW = 14;
+            for (let ax = sp.x; ax < sp.x + sp.w; ax += stripeW) {
+              const idx = Math.floor((ax - sp.x) / stripeW);
+              ctx.fillStyle = idx % 2 === 0 ? sp.color : '#0f172a';
+              ctx.fillRect(ax, sp.y + sp.h - 22, Math.min(stripeW, sp.x + sp.w - ax), 10);
+            }
+            ctx.fillStyle = 'rgba(253, 224, 71, 0.22)';
+            ctx.fillRect(sp.x + 12, sp.y + 42, sp.w - 48, 22);
+            ctx.fillStyle = '#090d16';
+            ctx.fillRect(sp.x + sp.w - 28, sp.y + 42, 18, sp.h - 42);
+            drawWarmLampPool(sp.x + sp.w * 0.5, sp.y + sp.h + 10, 48, sp.id === 'tailor' ? '168, 85, 247' : (sp.id === 'lounge' ? '245, 197, 66' : '56, 189, 248'));
+          }
           ctx.fillStyle = sp.color;
           ctx.font = '900 10px sans-serif'; ctx.textAlign = 'center';
-          ctx.fillText(sp.label, sp.x + sp.w * 0.5, sp.y + 24);
-          ctx.fillStyle = '#e2e8f0';
+          ctx.fillText(sp.label, sp.x + sp.w * 0.5, sp.y + 19);
+          ctx.fillStyle = '#f8fafc';
           ctx.font = '800 8.5px sans-serif';
-          ctx.fillText(sp.sub, sp.x + sp.w * 0.5, sp.y + 42);
+          ctx.fillText(sp.sub, sp.x + sp.w * 0.5, sp.y + 33);
         }
+
+        // Rhodes Family Legacy — Golden Double-Helix Tree Centerpiece
+        drawWarmLampPool(380, 268, 66, '245, 197, 66');
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath(); ctx.ellipse(380, 282, 34, 12, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#f5c542'; ctx.lineWidth = 2.5; ctx.stroke();
+        if (!drawSpriteFit(sprites.helixTree, 380, 250, 62, 74, '#f5c542')) {
+          ctx.fillStyle = '#f5c542'; ctx.beginPath(); ctx.arc(380, 248, 18, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.fillStyle = '#fde047'; ctx.font = '900 8px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(sandboxExt.treeClaimed ? 'HELIX TREE' : 'HELIX TREE • DOOR', 380, 298);
 
         // Citizens
         for (const cit of sandboxExt.citizens) {
           const hop = cit.cheerTimer > 0 ? -Math.abs(Math.sin(now * 0.016 + cit.slot)) * 6 : 0;
+          ctx.fillStyle = 'rgba(2, 6, 23, 0.45)';
+          ctx.beginPath(); ctx.ellipse(cit.x, cit.y, 12, 4, 0, 0, Math.PI * 2); ctx.fill();
           if (ready(sheet)) {
             const fw = sheet.naturalWidth / 4, fh = sheet.naturalHeight;
             const h = 48, w = h * (fw / fh);
@@ -1870,7 +1985,6 @@
           }
         }
 
-        // Patrol droids
         for (const dr of sandboxExt.droids) {
           drawSandboxDroid(ctx, dr.x, dr.y, dr.row, Math.floor(now / 210) % 2, dr.dir, 42, dr.hitFlash || 0);
         }
@@ -1905,8 +2019,11 @@
           const shaftL = 24, shaftR = W - 24, shaftTop = 108, shaftBot = H - 108;
           ctx.fillStyle = '#030712'; ctx.fillRect(0, 0, W, H);
           ctx.fillStyle = '#071426'; ctx.fillRect(shaftL, shaftTop, shaftR - shaftL, shaftBot - shaftTop);
-          // Vertical rappel cables & wall conduits
-          ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)'; ctx.lineWidth = 2;
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.14)'; ctx.lineWidth = 2;
+          for (let ry = shaftTop + 24; ry < shaftBot; ry += 32) {
+            ctx.beginPath(); ctx.moveTo(shaftL, ry); ctx.lineTo(shaftR, ry); ctx.stroke();
+          }
+          ctx.strokeStyle = 'rgba(148, 163, 184, 0.42)'; ctx.lineWidth = 2;
           [shaftL + 18, shaftR - 18, state.heroPos.x].forEach(cx => {
             ctx.beginPath(); ctx.moveTo(cx, shaftTop); ctx.lineTo(cx, shaftBot); ctx.stroke();
           });
@@ -1932,11 +2049,17 @@
           ctx.fillText(state.heroPos.rescued ? 'LEVER ON • CITY DOOR' : 'CONDUIT LEVER', W * 0.5, shaftBot - 20);
         } else if (state.scene === 'SUBWAY_PLATFORM') {
           ctx.fillStyle = '#050b16'; ctx.fillRect(0, 0, W, H);
-          ctx.fillStyle = '#0f1d34'; ctx.fillRect(0, boxTop, W, boxH);
-          ctx.fillStyle = '#1e293b'; ctx.fillRect(0, boxTop, W, 16);
+          drawBrickWall(0, boxTop, W, boxH, '#0e1b30', 'rgba(56, 189, 248, 0.12)');
+          ctx.fillStyle = '#334155'; ctx.fillRect(0, boxTop + 10, W, 6);
+          ctx.fillStyle = '#475569'; ctx.fillRect(0, boxTop + 20, W, 4);
+          for (let px = -camX % 140 + 40; px < W; px += 140) {
+            ctx.fillStyle = '#1e293b'; ctx.fillRect(px, boxTop, 16, boxH);
+            ctx.fillStyle = 'rgba(253, 224, 71, 0.18)'; ctx.fillRect(px - 2, boxTop + 34, 20, 6);
+            drawWarmLampPool(px + 8, groundY - 40, 64, '253, 224, 71');
+          }
           ctx.strokeStyle = sandboxExt.coreCharge >= 100 ? '#4ade80' : '#38bdf8';
           ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(0, boxTop + 16); ctx.lineTo(W, boxTop + 16); ctx.stroke();
-          ctx.fillStyle = '#1e293b'; ctx.fillRect(0, groundY, W, 26);
+          ctx.fillStyle = '#1e293b'; ctx.fillRect(0, groundY, W, H - groundY);
           ctx.fillStyle = '#facc15';
           for (let tx = -camX % 36; tx < W; tx += 36) ctx.fillRect(tx, groundY - 4, 22, 5);
 
@@ -1983,13 +2106,20 @@
         } else if (state.scene === 'MAGLEV_INTERIOR') {
           const rattle = Math.sin(now * 0.05) * 1.6;
           ctx.fillStyle = '#040814'; ctx.fillRect(0, 0, W, H);
-          ctx.fillStyle = '#0f172a'; ctx.fillRect(0, boxTop + rattle, W, boxH);
-          // Streaking 1,000 MPH tunnel lights past train windows
+          ctx.fillStyle = '#111d33'; ctx.fillRect(0, boxTop + rattle, W, boxH);
+          ctx.fillStyle = '#1e293b'; ctx.fillRect(0, boxTop + 14 + rattle, W, 6);
+          ctx.fillStyle = 'rgba(56, 189, 248, 0.5)'; ctx.fillRect(0, boxTop + 8 + rattle, W, 3);
+          for (let px = -camX % 110; px < W; px += 110) {
+            ctx.fillStyle = '#0b1324'; ctx.fillRect(px, boxTop + rattle, 10, boxH);
+          }
           for (let wx = -((now * 0.55) % 120); wx < W; wx += 120) {
-            ctx.fillStyle = 'rgba(56, 189, 248, 0.32)';
-            ctx.fillRect(wx, boxTop + 34 + rattle, 64, 34);
+            ctx.fillStyle = 'rgba(56, 189, 248, 0.34)';
+            ctx.fillRect(wx, boxTop + 34 + rattle, 66, 36);
+            ctx.fillStyle = 'rgba(253, 224, 71, 0.42)';
+            ctx.fillRect(wx + 8, boxTop + 48 + rattle, 44, 6);
           }
           ctx.fillStyle = '#1e293b'; ctx.fillRect(0, groundY + rattle, W, H - groundY);
+          ctx.fillStyle = 'rgba(56, 189, 248, 0.25)'; ctx.fillRect(0, groundY + 4 + rattle, W, 8);
           ctx.strokeStyle = sandboxExt.trainStabilized ? '#4ade80' : '#f5c542'; ctx.lineWidth = 3;
           ctx.beginPath(); ctx.moveTo(0, groundY + rattle); ctx.lineTo(W, groundY + rattle); ctx.stroke();
           const leverX = roomW - 140 - camX;
@@ -2000,12 +2130,28 @@
         } else {
           const inside = state.scene === 'BUILDING_INTERIOR';
           ctx.fillStyle = inside ? '#071122' : '#051024'; ctx.fillRect(0, 0, W, H);
-          ctx.fillStyle = inside ? '#10213b' : '#162b4c'; ctx.fillRect(16, boxTop, W - 32, boxH);
+          drawBrickWall(16, boxTop, W - 32, boxH, inside ? '#14243e' : '#1b2e4d', 'rgba(0,0,0,0.22)');
+          ctx.fillStyle = '#334155'; ctx.fillRect(16, boxTop + 12, W - 32, 6);
+          for (let wx = -camX % 92 + 34; wx < W - 44; wx += 92) {
+            ctx.fillStyle = 'rgba(253, 224, 71, 0.25)';
+            ctx.fillRect(wx, boxTop + 34, 42, 46);
+            ctx.strokeStyle = '#64748b'; ctx.lineWidth = 1.5;
+            ctx.strokeRect(wx, boxTop + 34, 42, 46);
+            drawWarmLampPool(wx + 21, boxTop + 60, 56, '253, 224, 71');
+          }
+          // Framed Golden Double-Helix Tree Crest on the back wall
+          const crestX = W * 0.5, crestY = boxTop + 62;
+          ctx.save();
+          ctx.fillStyle = 'rgba(4, 10, 24, 0.88)';
+          ctx.beginPath(); ctx.arc(crestX, crestY, 34, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = '#f5c542'; ctx.lineWidth = 2.5; ctx.stroke();
+          drawWarmLampPool(crestX, crestY, 54, '245, 197, 66');
+          drawSpriteFit(sprites.helixTree, crestX, crestY, 50, 50, '#f5c542');
+          ctx.restore();
+
           ctx.strokeStyle = state.heroPos.rescued ? '#4ade80' : (inside ? '#38bdf8' : '#f59e0b'); ctx.lineWidth = 3;
           ctx.beginPath(); ctx.moveTo(16, boxTop + 14); ctx.lineTo(W - 16, boxTop + 14); ctx.stroke();
-          ctx.fillStyle = 'rgba(253, 224, 71, 0.22)';
-          for (let wx = -camX % 72 + 28; wx < W - 36; wx += 72) ctx.fillRect(wx, boxTop + 26, 36, 34);
-          ctx.fillStyle = '#0b1526'; ctx.fillRect(0, groundY, W, H - groundY);
+          ctx.fillStyle = '#0f172a'; ctx.fillRect(0, groundY, W, H - groundY);
           ctx.strokeStyle = inside ? '#4ade80' : '#f59e0b'; ctx.lineWidth = 3;
           ctx.beginPath(); ctx.moveTo(0, groundY); ctx.lineTo(W, groundY); ctx.stroke();
           const doorX = inside ? (roomW - 140 - camX) : W * 0.5;
