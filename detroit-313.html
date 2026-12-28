@@ -997,8 +997,9 @@
 
       function spawnSandboxBeacon() {
         if (state.beacon || state.scene !== 'HIGHWAY') return;
+        const forceMaglev = sandboxExt.leversPulled >= 2;
         const roll = Math.random();
-        const kind = roll < 0.42 ? 'blue' : (roll < 0.76 ? 'amber' : 'subway');
+        const kind = forceMaglev ? 'subway' : (roll < 0.42 ? 'blue' : (roll < 0.72 ? 'amber' : 'subway'));
         const lane = kind === 'blue' ? 0 : (kind === 'subway' ? 1 : LANES - 1);
         state.beacon = { kind, lane, y: -56, mission: sandboxExt.pickMission(kind) };
       }
@@ -1009,7 +1010,7 @@
         state.scene = mission.mode; state.beacon = null; state.floatTicks = [];
         syncSceneHUDVisibility();
         const groundY = Math.min(H - 96, H * 0.72);
-        state.heroPos = { x: 74, y: mission.mode === 'REVERSE_TOP_DOWN' ? 96 : groundY - 26, rescued: false, pulseCd: 0, shieldTimer: 0, overchargeReady: false, facing: 1 };
+        state.heroPos = { x: 74, y: mission.mode === 'REVERSE_TOP_DOWN' ? 126 : groundY - 26, rescued: false, pulseCd: 0, shieldTimer: 0, overchargeReady: false, facing: 1 };
         setOnFootControls(true); playMotoRoar();
         sandboxExt.onMissionStart(mission);
       }
@@ -1274,7 +1275,7 @@
           if (input.left) { state.heroPos.x -= moveSpd * dt; state.heroPos.facing = -1; }
           if (input.right) { state.heroPos.x += moveSpd * dt; state.heroPos.facing = 1; }
           state.heroPos.x = Math.max(46, Math.min(W - 46, state.heroPos.x));
-          if (state.scene === 'REVERSE_TOP_DOWN') { const dir = state.heroPos.rescued ? -1 : 1; state.heroPos.y = Math.max(88, Math.min(H - 142, state.heroPos.y + dir * 105 * dt)); }
+          if (state.scene === 'REVERSE_TOP_DOWN') { const dir = state.heroPos.rescued ? -1 : 1; state.heroPos.y = Math.max(122, Math.min(H - 138, state.heroPos.y + dir * 105 * dt)); }
           else state.heroPos.y = groundY - 26;
           state.heroPos.pulseCd = Math.max(0, (state.heroPos.pulseCd || 0) - dt);
           state.heroPos.shieldTimer = Math.max(0, (state.heroPos.shieldTimer || 0) - dt);
@@ -1317,7 +1318,6 @@
         player.bank = hover ? Math.max(-0.28, Math.min(0.28, dxLane * 0.008)) : 0;
         if (surgeBeam) { surgeBeam.timer -= dt; if (surgeBeam.timer <= 0) { surgeBeam = null; document.getElementById('btn-surge')?.classList.remove('active'); } }
 
-        // Restore Apaches, Convoy Hauler, and Siege Tank updates
         const tNow = performance.now() * 0.0014;
         for (let i = state.apaches.length - 1; i >= 0; i--) {
           const a = state.apaches[i];
@@ -1364,14 +1364,41 @@
         truckTimer -= dt; if (truckTimer <= 0) { truckTimer = 2.2; const lane = Math.floor(Math.random() * LANES); state.oncomingTrucks.push({ lane, x: laneCenterX(lane, -70), y: -70, hp: 130, shotCd: 1.7 }); }
         for (let i = state.chasers.length - 1; i >= 0; i--) { const c = state.chasers[i]; c.x += (laneCenterX(c.lane, c.y) - c.x) * Math.min(1, dt * 4.8); c.y += (player.y + 24 - c.y) * Math.min(1, dt * 2.8); if (!hover && Math.hypot(c.x - player.x, c.y - player.y) < 58 && state.hitCooldown <= 0) { state.hitCooldown = 0.65; hurtPlayer(7, c.x, c.y); } if (c.y > H + 190) state.chasers.splice(i, 1); }
         for (let i = state.oncomingTrucks.length - 1; i >= 0; i--) { const t = state.oncomingTrucks[i]; t.y += (285 + state.speed * 0.48) * dt; t.x = laneCenterX(t.lane, t.y); if (!hover && Math.hypot(t.x - player.x, t.y - player.y) < 66 && state.hitCooldown <= 0) { state.hitCooldown = 0.65; hurtPlayer(9, t.x, t.y); } if (t.y > H + 90) state.oncomingTrucks.splice(i, 1); }
+
+        // Heat-seeking steering for missiles
         for (let i = state.missiles.length - 1; i >= 0; i--) {
-          const m = state.missiles[i]; m.age += dt; m.x += m.vx * dt; m.y += m.vy * dt;
+          const m = state.missiles[i]; m.age += dt;
+          let target = null, bestD = Infinity;
+          const pool = m.seekRear
+            ? state.chasers
+            : [...state.apaches, ...(state.convoyHauler ? [state.convoyHauler] : []), ...(state.siegeTank ? [state.siegeTank] : []), ...state.oncomingTrucks, ...state.chasers];
+          for (const cand of pool) {
+            const d = Math.hypot(cand.x - m.x, cand.y - m.y);
+            if (d < bestD) { bestD = d; target = cand; }
+          }
+          if (target) {
+            const ang = Math.atan2(target.y - m.y, target.x - m.x);
+            const spd = 490;
+            m.vx += (Math.cos(ang) * spd - m.vx) * Math.min(1, dt * 8.5);
+            m.vy += (Math.sin(ang) * spd - m.vy) * Math.min(1, dt * 8.5);
+          }
+          m.x += m.vx * dt; m.y += m.vy * dt;
           let hit = false;
           for (let j = state.apaches.length - 1; j >= 0; j--) { if (Math.hypot(m.x - state.apaches[j].x, m.y - state.apaches[j].y) < 58) { state.apaches[j].hp -= m.dmg; spawnExplosion(m.x, m.y, 0.8, '#84cc16'); hit = true; break; } }
           if (!hit && state.convoyHauler && Math.hypot(m.x - state.convoyHauler.x, m.y - state.convoyHauler.y) < 72) { state.convoyHauler.hp -= m.dmg; spawnExplosion(m.x, m.y, 0.85, '#fde047'); hit = true; }
           if (!hit && state.siegeTank && Math.hypot(m.x - state.siegeTank.x, m.y - state.siegeTank.y) < 68) { applyTankDamage(state.siegeTank, m.dmg, true); spawnExplosion(m.x, m.y, 0.9, '#38bdf8'); hit = true; }
-          if (hit || m.y < -40 || m.age > 3.2) state.missiles.splice(i, 1);
+          if (!hit) {
+            for (let j = state.chasers.length - 1; j >= 0; j--) {
+              if (Math.hypot(m.x - state.chasers[j].x, m.y - state.chasers[j].y) < 46) {
+                state.chasers[j].hp -= m.dmg; spawnExplosion(m.x, m.y, 0.7, '#fde047');
+                if (state.chasers[j].hp <= 0) { state.chasers.splice(j, 1); state.scoreBank += 120; }
+                hit = true; break;
+              }
+            }
+          }
+          if (hit || m.y < -40 || m.y > H + 60 || m.age > 3.2) state.missiles.splice(i, 1);
         }
+
         for (let i = state.shots.length - 1; i >= 0; i--) {
           const s = state.shots[i]; s.x += (s.vx || 0) * dt; s.y += s.vy * dt;
           if (Math.hypot(s.x - player.x, s.y - player.y) < (state.domeActive ? 54 : 36)) {
@@ -1476,10 +1503,13 @@
 
         ctx.save(); ctx.translate(heroX, drawY); ctx.scale(facing || 1, 1);
         if (ready(sheet)) {
-          const fw = sheet.naturalWidth / 2, fh = sheet.naturalHeight, targetH = 68, targetW = targetH * (fw / fh);
+          const fw = Math.floor(sheet.naturalWidth * 0.5);
+          const fh = sheet.naturalHeight;
+          const sx = frameIdx === 1 ? fw : 0;
+          const targetH = 68, targetW = targetH * (fw / fh);
           ctx.shadowColor = state.heroPos.overchargeReady || isAttacking ? '#fde047' : '#38bdf8';
           ctx.shadowBlur = 12;
-          ctx.drawImage(sheet, frameIdx * fw, 0, fw, fh, -targetW * 0.5, -targetH * 0.5, targetW, targetH);
+          ctx.drawImage(sheet, sx, 0, fw, fh, -targetW * 0.5, -targetH * 0.5, targetW, targetH);
         } else {
           ctx.fillStyle = '#38bdf8'; ctx.fillRect(-10, -24, 20, 48);
         }
@@ -1498,13 +1528,19 @@
 
         ctx.save();
         if (state.scene === 'REVERSE_TOP_DOWN') {
-          ctx.fillStyle = '#040b18'; ctx.fillRect(0, 0, W, H);
-          ctx.strokeStyle = 'rgba(245, 197, 66, 0.35)'; ctx.lineWidth = 2;
-          for (let y = 84; y < H - 80; y += 54) { ctx.beginPath(); ctx.moveTo(28, y); ctx.lineTo(W - 28, y); ctx.stroke(); }
+          const shaftL = 24, shaftR = W - 24, shaftTop = 108, shaftBot = H - 108;
+          ctx.fillStyle = '#030712'; ctx.fillRect(0, 0, W, H);
+          ctx.fillStyle = '#071426'; ctx.fillRect(shaftL, shaftTop, shaftR - shaftL, shaftBot - shaftTop);
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)'; ctx.lineWidth = 4;
+          ctx.strokeRect(shaftL, shaftTop, shaftR - shaftL, shaftBot - shaftTop);
+          ctx.strokeStyle = 'rgba(245, 197, 66, 0.32)'; ctx.lineWidth = 2;
+          for (let y = shaftTop + 44; y < shaftBot - 48; y += 54) {
+            ctx.beginPath(); ctx.moveTo(shaftL + 10, y); ctx.lineTo(shaftR - 10, y); ctx.stroke();
+          }
           ctx.fillStyle = state.heroPos.rescued ? '#4ade80' : '#f59e0b';
-          ctx.fillRect(W * 0.5 - 58, H - 122, 116, 26);
+          ctx.fillRect(W * 0.5 - 64, shaftBot - 38, 128, 28);
           ctx.fillStyle = '#040814'; ctx.font = '900 10px sans-serif'; ctx.textAlign = 'center';
-          ctx.fillText(state.heroPos.rescued ? 'LEVER ON • CLIMB' : 'CONDUIT LEVER', W * 0.5, H - 105);
+          ctx.fillText(state.heroPos.rescued ? 'LEVER ON • DOOR' : 'CONDUIT LEVER', W * 0.5, shaftBot - 20);
         } else if (state.scene === 'SUBWAY_PLATFORM') {
           ctx.fillStyle = '#060c18'; ctx.fillRect(0, 0, W, H);
           ctx.fillStyle = '#0f1b30'; ctx.fillRect(0, boxTop, W, boxH);
@@ -1638,7 +1674,6 @@
         ctx.closePath(); ctx.fillStyle = hover ? 'rgba(6, 22, 48, 0.76)' : ch.road; ctx.fill();
         ctx.strokeStyle = hover ? '#38bdf8' : (sandboxExt.leversPulled >= 3 ? '#38bdf8' : ch.edge); ctx.lineWidth = hover ? 3.5 : 2.8; ctx.stroke();
 
-        // Crisp lane dividers
         ctx.strokeStyle = 'rgba(250, 204, 21, 0.62)';
         ctx.setLineDash([18, 18]); ctx.lineDashOffset = -state.roadScroll;
         for (let l = 1; l < LANES; l++) {
@@ -1675,6 +1710,30 @@
         state.explosions.forEach(ex => { ctx.strokeStyle = ex.color; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(ex.x, ex.y, ex.r, 0, Math.PI * 2); ctx.stroke(); });
         drawSpriteFit(activeSprite(), player.x, player.y + (hover ? -18 : 0), 82, 96, currentRig() === 'BATTLE TANK' ? '#f5c542' : '#38bdf8', player.bank);
         if (state.domeActive) { ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(player.x, player.y, 54, 0, Math.PI * 2); ctx.stroke(); }
+
+        // Trinity Surge Beam render pass
+        if (surgeBeam && surgeBeam.timer > 0) {
+          const alpha = Math.max(0, surgeBeam.timer / surgeBeam.duration);
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          ctx.lineCap = 'round';
+          // Outer cyan glow
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)'; ctx.lineWidth = 22;
+          ctx.beginPath(); ctx.moveTo(surgeBeam.x1, surgeBeam.y1); ctx.lineTo(surgeBeam.x2, surgeBeam.y2); ctx.stroke();
+          // Gold core + wing/holo convergence lines
+          ctx.strokeStyle = '#fde047'; ctx.lineWidth = 10;
+          ctx.beginPath(); ctx.moveTo(surgeBeam.x1, surgeBeam.y1); ctx.lineTo(surgeBeam.x2, surgeBeam.y2); ctx.stroke();
+          ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 4;
+          ctx.beginPath(); ctx.moveTo(surgeBeam.zx, surgeBeam.zy); ctx.lineTo(surgeBeam.x2, surgeBeam.y2); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(surgeBeam.hx, surgeBeam.hy); ctx.lineTo(surgeBeam.x2, surgeBeam.y2); ctx.stroke();
+          // White hot center + impact globe
+          ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4;
+          ctx.beginPath(); ctx.moveTo(surgeBeam.x1, surgeBeam.y1); ctx.lineTo(surgeBeam.x2, surgeBeam.y2); ctx.stroke();
+          ctx.fillStyle = 'rgba(253, 224, 71, 0.55)';
+          ctx.beginPath(); ctx.arc(surgeBeam.x2, surgeBeam.y2, surgeBeam.globeRadius * (1.2 - alpha * 0.2), 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        }
+
         sandboxExt.drawOverlay(ctx);
         ctx.restore();
       }
