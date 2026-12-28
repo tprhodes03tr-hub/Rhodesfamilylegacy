@@ -267,8 +267,8 @@
   <div id="stage-banner">CHAPTER 1: RIG BREACH → CITY DEFENSE</div>
 
   <div id="radio-banner">
-    <div id="radio-speaker">MOTHER LUETTA</div>
-    <div id="radio-text">Quisqueya grid live. Harmonize the Guamo relays and protect your domes.</div>
+    <div id="radio-speaker">MARCUS '313</div>
+    <div id="radio-text">Cousin, Woodward is clear—how is the water looking down there?</div>
   </div>
 
   <div id="countdown-layer">
@@ -330,7 +330,7 @@
   <div id="overlay">
     <div class="brief-card">
       <h1 id="ov-title">Wakan Trench Chapters</h1>
-      <p id="ov-desc">Full multi-sector chapters: <strong>Drill Rigs</strong>, <strong>Trench Patrol</strong>, <strong>City-Dome Evacuation</strong>, and <strong>Sub Bosses</strong>.</p>
+      <p id="ov-desc">Break <strong>Drill Rigs</strong>, answer the <strong>SOS Dome</strong>, lock the hatch, evacuate citizens, link <strong>Relay Portals</strong>, and beat the <strong>Boss</strong>.</p>
       <div id="chapter-grid" class="chapter-grid"></div>
       <div class="ov-actions">
         <button id="ov-btn" class="start-btn" type="button">DIVE CHAPTER 1</button>
@@ -352,11 +352,30 @@
   const isCampaignMode = params.get('mode') === 'campaign';
 
   const WAKAN_CHAPTERS = [
-    { id: 1, title: 'Outpost Breach', rigs: 5, cities: 1, cityWaves: 4, patrolSec: 22, depthM: 200, bossType: null, rewardPts: 450, rewardMetal: 30 },
-    { id: 2, title: 'Twin Relay Grid', rigs: 7, cities: 2, cityWaves: 5, patrolSec: 26, depthM: 420, bossType: 'MINI', rewardPts: 750, rewardMetal: 50 },
-    { id: 3, title: 'Abyssal Siege', rigs: 9, cities: 3, cityWaves: 6, patrolSec: 30, depthM: 680, bossType: 'MINI', rewardPts: 1150, rewardMetal: 80 },
-    { id: 4, title: 'Syndicate Core', rigs: 11, cities: 3, cityWaves: 7, patrolSec: 34, depthM: 950, bossType: 'APEX', rewardPts: 1700, rewardMetal: 120 }
+    { id: 1, title: 'Outpost Breach', rigs: 5, cities: 1, cityWaves: 4, patrolSec: 18, depthM: 200, bossType: null, rewardPts: 450, rewardMetal: 30 },
+    { id: 2, title: 'Twin Relay Grid', rigs: 7, cities: 2, cityWaves: 5, patrolSec: 22, depthM: 420, bossType: 'MINI', rewardPts: 750, rewardMetal: 50 },
+    { id: 3, title: 'Abyssal Siege', rigs: 9, cities: 3, cityWaves: 6, patrolSec: 26, depthM: 680, bossType: 'MINI', rewardPts: 1150, rewardMetal: 80 },
+    { id: 4, title: 'Syndicate Core', rigs: 11, cities: 3, cityWaves: 7, patrolSec: 30, depthM: 950, bossType: 'APEX', rewardPts: 1700, rewardMetal: 120 }
   ];
+
+  const COUSIN_EXCHANGES = {
+    intro: [
+      ['MARCUS \'313', 'Cousin, Woodward is clear—how is the water looking down there?'],
+      ['WAKAN', 'Heavy pressure, Marcus. Let me crack these drills and call you right back.']
+    ],
+    combat: [
+      ['MARCUS \'313', 'Reading static on your line, Wakan—everything tight over there?'],
+      ['WAKAN', 'Under attack, cousin! Hold on—clearing these subs real quick.']
+    ],
+    domeSaved: [
+      ['WAKAN', 'Dome is green, cousin. Guamo relay humming loud enough for Detroit to hear!'],
+      ['MARCUS \'313', 'Loud and clear! Knew you had it locked down. Tell the family we got their backs.']
+    ],
+    boss: [
+      ['MARCUS \'313', 'Big signal heading your way. Want me to drop the Helix car in the trench?'],
+      ['WAKAN', 'Ha! Stay dry, cousin. I got the Tide-Guard—watch this.']
+    ]
+  };
 
   const wrap = document.getElementById('game-wrap');
   const canvas = document.getElementById('subCanvas');
@@ -500,27 +519,34 @@
   btnGoals.addEventListener('click', openGoalsModal);
   btnCloseGoals.addEventListener('click', () => goalsModal.classList.remove('open'));
 
-  let W = 420, H = 740, rafId = null, lastTime = performance.now(), spawnAcc = 0, warpTimer = null, radioTimer = 0;
+  let W = 420, H = 740, rafId = null, lastTime = performance.now(), spawnAcc = 0, warpTimer = null, radioTimer = 0, radioQueue = [], cousinCombatChatterDone = false;
 
-  function showRadio(speaker, text, duration = 3.6) { radioSpeaker.textContent = speaker; radioText.textContent = text; radioBanner.style.display = 'block'; radioTimer = duration; }
+  function showRadio(speaker, text, duration = 3.2) { radioSpeaker.textContent = speaker; radioText.textContent = text; radioBanner.style.display = 'block'; radioTimer = duration; }
+  function playCousinExchange(key) {
+    const pair = COUSIN_EXCHANGES[key];
+    if (!pair || !pair.length) return;
+    radioQueue = pair.slice(1);
+    showRadio(pair[0][0], pair[0][1], 3.0);
+  }
 
   const state = {
     running: false, countingDown: false, countdownVal: 3, countdownAcc: 0,
-    chapterCompletedGuard: false, cityWavesRemaining: 4, patrolRemainingSec: 22,
+    chapterCompletedGuard: false, cityWavesRemaining: 4, patrolRemainingSec: 18,
     chapter: 1, bridgeView: false, silentRunning: false, signature: 100, stealthScore: 0, aggressiveScore: 0,
     waterNetTimer: 0, sharkStrikeTimer: 0, sharkX: -80, sharkY: 220,
-    bearingDeg: 90, phase: 'RIGS', lastBannerText: '', worldPanX: 0, maxWorldPanX: 900,
+    bearingDeg: 90, phase: 'RIGS', lastBannerText: '', worldPanX: 0, maxWorldPanX: 1200,
     score: 0, marrowBalls: 0, metalPoints: 0, rigsShutDown: 0, rigsTarget: 5,
     depthM: 200, maxReachedDepthM: 200, nanobotCharges: 2, flares: 3, sonarEnergy: 100, sonarBeamTimer: 0,
     trinityUnifiedActive: false, barrageCooldown: 0, autoFire: true, assistActive: false, assistTimer: 0,
     rescueCooldown: 0, extraction: null, lockedTarget: null, lockAlertCd: 0, hasIncomingLock: false,
     shakeTimer: 0, shakeMag: 0, bossSpawned: false, sonarPingTimer: 0, sonarPulseRadius: 0, empTimer: 0, evolveFlash: 0,
-    conchTier: 0, citizensSavedTotal: 0,
+    conchTier: 0, citizensSavedTotal: 0, sosCityId: null,
+    dockAlign: { active: false, city: null, pos: 0, dir: 1, cooldown: 0 },
     domeWalk: {
       active: false, cityId: null, cityName: '',
       heroX: 64, heroY: 0, facing: 1, pulseCd: 0, shieldTimer: 0,
       citizens: [], droids: [], droidSpawnCd: 2.2,
-      relaysTuned: 0, relaysTarget: 2, cleared: false
+      relayX: 0, relayOn: false, cleared: false
     },
     bubbles: [], fishSchools: [], thermalVents: [], mountainShelf: [], pickups: [], enemies: [],
     torpedoes: [], enemyTorpedoes: [], decoys: [], particles: [], popups: [], cities: [], rigs: [], boss: null
@@ -536,13 +562,21 @@
   }
   function getShelfBaseY() { return H - 178; }
 
+  function pickNextSosCity() {
+    const pending = state.cities.filter(c => c.intact && !c.domeCleared);
+    if (!pending.length) { state.sosCityId = null; return null; }
+    const pick = pending[Math.floor(Math.random() * pending.length)];
+    state.sosCityId = pick.id;
+    return pick;
+  }
+
   function layoutMountainShelf() {
     const baseY = getShelfBaseY();
     const spec = getChapterSpec(state.chapter);
-    const sectorSpacing = Math.max(520, W * 1.35);
-    const firstCityX = Math.max(680, W * 1.65);
+    const sectorSpacing = Math.max(660, W * 1.6);
+    const firstCityX = Math.max(720, W * 1.75);
 
-    state.maxWorldPanX = Math.max(900, firstCityX + sectorSpacing * Math.max(0, spec.cities - 1) - W * 0.45);
+    state.maxWorldPanX = Math.max(1200, firstCityX + sectorSpacing * Math.max(0, spec.cities - 1) - W * 0.45);
     state.mountainShelf = [];
     for (let i = 0; i <= 18; i++) {
       const x = (i / 18) * (W + state.maxWorldPanX + 260);
@@ -580,8 +614,8 @@
       { name: 'GUAMO HARBOR', cellCol: 0, cellRow: 1 }
     ].slice(0, spec.cities);
 
-    const sectorSpacing = Math.max(520, W * 1.35);
-    const firstCityX = Math.max(680, W * 1.65);
+    const sectorSpacing = Math.max(660, W * 1.6);
+    const firstCityX = Math.max(720, W * 1.75);
 
     state.cities = cityDefs.map((def, idx) => {
       const wx = firstCityX + sectorSpacing * idx;
@@ -592,6 +626,7 @@
         hp: 100, maxHp: 100, intact: true, domeCleared: false, resupplyCd: 0
       };
     });
+    if (!state.sosCityId && state.cities.length) pickNextSosCity();
     syncWorldPositions();
   }
 
@@ -696,7 +731,7 @@
   }
 
   function findNearestDockCity() {
-    let best = null, bestDist = 165;
+    let best = null, bestDist = 180;
     for (const c of state.cities) {
       if (!c.intact) continue;
       const d = Math.hypot(sub.x - c.x, sub.y - c.y);
@@ -705,35 +740,77 @@
     return best;
   }
 
+  function getSavedCities() { return state.cities.filter(c => c.intact && c.domeCleared); }
+
   function enterDomeWalk(city) {
     const floorY = H - 228;
+    const isRestored = Boolean(city.domeCleared);
     state.domeWalk = {
       active: true, cityId: city.id, cityName: city.name,
       heroX: 64, heroY: floorY, facing: 1, pulseCd: 0, shieldTimer: 1.5,
       citizens: [0, 1, 2, 3].map((idx, i) => ({
         slot: idx,
-        x: 132 + i * Math.min(82, (W - 210) / 3.2),
+        x: 112 + i * Math.min(64, (W - 240) / 3.2),
+        baseX: 112 + i * Math.min(64, (W - 240) / 3.2),
         y: floorY,
-        saved: false
+        saved: isRestored,
+        dir: i % 2 === 0 ? 1 : -1
       })),
-      droids: [
-        { x: W * 0.62, y: floorY, dir: -1, row: 0, hp: 60 },
-        { x: W * 0.82, y: floorY, dir: 1, row: 1, hp: 60 }
+      droids: isRestored ? [] : [
+        { x: W * 0.58, y: floorY, dir: -1, row: 0, hp: 60 },
+        { x: W * 0.78, y: floorY, dir: 1, row: 1, hp: 60 }
       ],
-      droidSpawnCd: 3.6,
-      relaysTuned: 0, relaysTarget: 2, cleared: false
+      droidSpawnCd: 4.0,
+      relayX: W - 122,
+      relayOn: isRestored,
+      cleared: isRestored
     };
+    state.dockAlign.active = false;
     btnCam.classList.add('active'); btnCam.textContent = 'REBOARD';
     audio.sonarPing(state.depthM);
-    showBanner(`${city.name} DOME • EVACUATE CITIZENS`);
-    showRadio('WAKAN', `Docked at ${city.name}. Walk into citizens to guide them, pulse droids, then re-board.`, 4.2);
+    showBanner(isRestored ? `${city.name} • SANCTUARY RESTORED` : `${city.name} • SAVE CITIZENS & RELAY`);
+  }
+
+  function jumpViaCityPortal() {
+    const saved = getSavedCities();
+    if (saved.length < 2) return;
+    const idx = saved.findIndex(c => c.id === state.domeWalk.cityId);
+    const nextCity = saved[(idx + 1) % saved.length];
+    audio.sonarPing(state.depthM);
+    enterDomeWalk(nextCity);
+  }
+
+  function startDockAlignment(city) {
+    if (city.domeCleared) { enterDomeWalk(city); return; }
+    state.dockAlign = { active: true, city, pos: 0.08, dir: 1, cooldown: 0 };
+    btnCam.classList.add('active'); btnCam.textContent = 'LOCK!';
+    audio.sonarPing(state.depthM);
+    showBanner('HATCH LOCK • TAP LOCK! IN GREEN ZONE');
+  }
+
+  function resolveDockAlignment() {
+    const da = state.dockAlign;
+    if (!da.active || !da.city) return;
+    const clean = da.pos >= 0.36 && da.pos <= 0.64;
+    if (clean) {
+      state.score += 180;
+      state.metalPoints += 15;
+      addPopup(sub.x, sub.y - 34, 'CLEAN LOCK +15 METAL!', '#4ade80');
+      enterDomeWalk(da.city);
+    } else {
+      triggerShake(4.2, 0.22);
+      audio.explosion();
+      addPopup(sub.x, sub.y - 34, 'ROUGH CLAMP — RETRY!', '#fbbf24');
+      da.pos = 0.08; da.dir = 1;
+    }
   }
 
   function reboardSubFromDome() {
     const dw = state.domeWalk;
     if (!dw.active) return;
     const city = state.cities.find(c => c.id === dw.cityId);
-    if (dw.cleared && city) {
+    const justSaved = dw.cleared && city && !city.domeCleared;
+    if (justSaved) {
       city.domeCleared = true;
       city.hp = Math.min(city.maxHp, city.hp + 25);
       state.conchTier = Math.min(3, state.conchTier + 1);
@@ -742,27 +819,32 @@
       sub.hp = Math.min(sub.maxHp, sub.hp + 25);
       writeBrawlerBuff();
       addPopup(sub.x, sub.y - 30, `CONCH TIER ${state.conchTier} READY!`, '#4ade80');
-      showRadio('MOTHER LUETTA', `Guamo relay harmonized! Tide-Guard ready for Apex Brawler.`, 3.8);
+      playCousinExchange('domeSaved');
+      pickNextSosCity();
     }
     dw.active = false;
     btnCam.classList.remove('active'); btnCam.textContent = 'DOCK';
     sub.invuln = 1.6;
     audio.nanobotRepair();
-    if (state.phase === 'CITIES' && state.cities.every(c => !c.intact || c.domeCleared)) {
-      const spec = getChapterSpec(state.chapter);
-      if (spec.bossType) spawnBoss(spec.bossType);
-      else completeChapter();
+
+    if (state.phase === 'CITIES') {
+      const remaining = state.cities.filter(c => c.intact && !c.domeCleared);
+      if (remaining.length === 0) {
+        const spec = getChapterSpec(state.chapter);
+        if (spec.bossType) spawnBoss(spec.bossType);
+        else completeChapter();
+      } else {
+        showBanner(`SOS SIGNAL: ${remaining[0].name}`);
+      }
     }
   }
 
   function handleDockOrScopeButton() {
     if (!state.running) return;
+    if (state.dockAlign.active) { resolveDockAlignment(); return; }
     if (state.domeWalk.active) { reboardSubFromDome(); return; }
     const nearCity = findNearestDockCity();
-    if (nearCity && (state.phase === 'CITIES' || nearCity.domeCleared === false)) {
-      enterDomeWalk(nearCity);
-      return;
-    }
+    if (nearCity) { startDockAlignment(nearCity); return; }
     state.bridgeView = !state.bridgeView;
     btnCam.classList.toggle('active', state.bridgeView);
     btnCam.textContent = state.bridgeView ? 'SCOPE ON' : 'DOCK';
@@ -797,6 +879,7 @@
     clearTimeout(warpTimer); audio.unlock();
     const ch = Math.max(1, Math.min(4, targetChapter || selectedChapter || 1));
     const spec = getChapterSpec(ch);
+    radioQueue = []; cousinCombatChatterDone = false;
     Object.assign(state, {
       chapter: ch, chapterCompletedGuard: false, cityWavesRemaining: spec.cityWaves, patrolRemainingSec: spec.patrolSec,
       phase: 'RIGS', lastBannerText: '', worldPanX: 0, score: 0, marrowBalls: 0, metalPoints: 0,
@@ -806,8 +889,9 @@
       silentRunning: false, signature: 100, stealthScore: 0, aggressiveScore: 0, waterNetTimer: 0, sharkStrikeTimer: 0,
       extraction: null, lockedTarget: null, lockAlertCd: 0, hasIncomingLock: false, shakeTimer: 0,
       shakeMag: 0, bossSpawned: false, sonarPingTimer: 0, sonarPulseRadius: 0, empTimer: 0, evolveFlash: 0,
-      conchTier: 0, citizensSavedTotal: 0,
-      domeWalk: { active: false, cityId: null, cityName: '', heroX: 64, heroY: H - 228, facing: 1, pulseCd: 0, shieldTimer: 0, citizens: [], droids: [], droidSpawnCd: 3.6, relaysTuned: 0, relaysTarget: 2, cleared: false },
+      conchTier: 0, citizensSavedTotal: 0, sosCityId: null,
+      dockAlign: { active: false, city: null, pos: 0, dir: 1, cooldown: 0 },
+      domeWalk: { active: false, cityId: null, cityName: '', heroX: 64, heroY: H - 228, facing: 1, pulseCd: 0, shieldTimer: 0, citizens: [], droids: [], droidSpawnCd: 4.0, relayX: W - 122, relayOn: false, cleared: false },
       pickups: [], enemies: [], torpedoes: [], enemyTorpedoes: [], decoys: [], particles: [], popups: [], boss: null
     });
     btnSilent.classList.remove('active'); btnCam.classList.remove('active'); btnCam.textContent = 'DOCK';
@@ -818,7 +902,7 @@
     hudChapter.textContent = `${ch}/4`; initEcosystem(); layoutCitiesAndRigs(); updateChallengeStrip();
     state.rigs.slice(0, 3).forEach(r => spawnDefenderDroid(r.x, r.y, r.id, false));
     spawnOceanPickup('marrow', W * 0.45, 98); spawnOceanPickup('metal', W * 0.68, 122);
-    showRadio('MOTHER LUETTA', `Ch.${ch} (${spec.title}): Clear ${spec.rigs} rigs, patrol, then dock at ${spec.cities} ${spec.cities === 1 ? 'city' : 'cities'} to evacuate citizens.`, 4.2);
+    playCousinExchange('intro');
   }
 
   function beginCountdown(targetChapter) {
@@ -829,6 +913,7 @@
 
   function startExtractionAndDecoyBlast(isCriticalEmergency = false) {
     if (!state.running) return;
+    if (state.dockAlign.active) { resolveDockAlignment(); return; }
     if (state.domeWalk.active) { reboardSubFromDome(); return; }
     if (state.extraction) return;
     if (!isCriticalEmergency && state.rescueCooldown > 0) return;
@@ -859,12 +944,16 @@
     const spec = getChapterSpec(state.chapter);
     state.phase = 'CITIES';
     state.cityWavesRemaining = spec.cityWaves;
-    const firstCity = state.cities.find(c => c.intact);
-    if (firstCity) state.worldPanX = Math.max(0, Math.min(state.maxWorldPanX, firstCity.worldX - W * 0.5));
+    const sosCity = pickNextSosCity() || state.cities.find(c => c.intact);
+    if (sosCity) {
+      state.worldPanX = Math.max(0, Math.min(state.maxWorldPanX, sosCity.worldX - W * 0.5));
+      showBanner(`SOS: ${sosCity.name} — DOCK TO SAVE`);
+    } else {
+      showBanner(`SECTOR 3: DOCK & DEFEND ${spec.cities} CITIES`);
+    }
     syncWorldPositions();
-    showBanner(`SECTOR 3: DOCK & DEFEND ${spec.cities} ${spec.cities === 1 ? 'CITY' : 'CITIES'}`);
     audio.sonarPing(state.depthM);
-    for (let i = 0; i < Math.min(6, spec.cities * 2); i++) spawnDefenderDroid(W * (0.42 + (i % 4) * 0.14), H * 0.34, null, true);
+    for (let i = 0; i < Math.min(5, spec.cities * 2); i++) spawnDefenderDroid(W * (0.42 + (i % 4) * 0.14), H * 0.34, null, true);
   }
 
   function spawnBoss(kind) {
@@ -883,6 +972,7 @@
       shieldHp: Math.round((isApex ? 580 : 280) * loopMult),
       fireCd: 0.95
     };
+    playCousinExchange('boss');
     showBanner(isApex ? 'SYNDICATE APEX SUBMARINE INBOUND!' : 'SYNDICATE ESCORT SUB INBOUND!');
   }
 
@@ -901,6 +991,7 @@
     if (!state.running) return; audio.unlock();
     const rect = canvas.getBoundingClientRect();
     const px = e.clientX - rect.left, py = e.clientY - rect.top;
+    if (state.dockAlign.active) { resolveDockAlignment(); return; }
     if (state.domeWalk.active) {
       if (px < state.domeWalk.heroX - 4) state.domeWalk.facing = -1;
       else if (px > state.domeWalk.heroX + 4) state.domeWalk.facing = 1;
@@ -912,6 +1003,7 @@
   });
   canvas.addEventListener('pointermove', e => {
     if (!state.running || !(e.buttons > 0 || e.pointerType === 'touch')) return;
+    if (state.dockAlign.active) return;
     const rect = canvas.getBoundingClientRect(), px = e.clientX - rect.left;
     if (state.domeWalk.active) {
       if (px < state.domeWalk.heroX - 4) state.domeWalk.facing = -1;
@@ -945,10 +1037,18 @@
         state.score += 120;
       }
     }
+    if (!dw.relayOn && Math.abs(dw.heroX - dw.relayX) < 76) {
+      dw.relayOn = true;
+      audio.nanobotRepair();
+      addPopup(dw.relayX, dw.heroY - 58, 'GUAMO RELAY ONLINE!', '#4ade80');
+    } else if (dw.cleared && getSavedCities().length >= 2 && dw.heroX > W - 82) {
+      jumpViaCityPortal();
+    }
   }
 
   function launchDecoyFlare() {
     if (!state.running) return;
+    if (state.dockAlign.active) { resolveDockAlignment(); return; }
     if (state.domeWalk.active) { triggerDomePulse(); return; }
     if (state.flares <= 0) return;
     state.flares -= 1; state.stealthScore += 2; audio.flare();
@@ -956,7 +1056,7 @@
     addPopup(sub.x + 18, sub.y - 22, 'DECOY FLARE!', '#fde047');
   }
   function fireTorpedoSalvo() {
-    if (!state.running || state.domeWalk.active || state.extraction || state.torpedoes.length >= 24) return;
+    if (!state.running || state.domeWalk.active || state.dockAlign.active || state.extraction || state.torpedoes.length >= 24) return;
     audio.torpedo(false); state.signature = Math.min(100, state.signature + 6);
     const target = state.boss || state.rigs.find(r => !r.destroyed) || state.enemies[0] || null;
     const baseAng = target ? Math.atan2(target.y - sub.y, target.x - sub.x) : 0;
@@ -964,7 +1064,7 @@
     (sub.tier === 1 ? [0] : (sub.tier === 2 ? [-0.09, 0.09] : [-0.14, 0, 0.14])).forEach(off => state.torpedoes.push({ x: sub.x + 40, y: sub.y + off * 36, vx: Math.cos(baseAng + off) * 560, vy: Math.sin(baseAng + off) * 560, dmg, domeMult: 1.25, color: sub.tier >= 3 ? '#38bdf8' : '#fde047', trail: [] }));
   }
   function fireBarrageSalvo() {
-    if (!state.running || state.domeWalk.active || state.extraction || state.barrageCooldown > 0) return;
+    if (!state.running || state.domeWalk.active || state.dockAlign.active || state.extraction || state.barrageCooldown > 0) return;
     state.barrageCooldown = 3.2; state.waterNetTimer = 4.5; state.signature = Math.min(100, state.signature + 12);
     state.enemies.forEach(en => { en.snareTimer = 4.5; }); audio.torpedo(true);
     addPopup(sub.x + 40, sub.y - 24, 'OCTOPUS SNARE!', '#22d3ee');
@@ -972,6 +1072,7 @@
   }
   function fireLaserPulse() {
     if (!state.running) return;
+    if (state.dockAlign.active) { resolveDockAlignment(); return; }
     if (state.domeWalk.active) { triggerDomePulse(); return; }
     if (state.sonarEnergy < 35 || state.sonarBeamTimer > 0) return;
     state.sonarEnergy -= 35; state.sonarBeamTimer = 1.1; state.signature = Math.min(100, state.signature + 18);
@@ -988,19 +1089,29 @@
     dw.shieldTimer = Math.max(0, dw.shieldTimer - dt);
 
     for (const cit of dw.citizens) {
-      if (!cit.saved && Math.abs(cit.x - dw.heroX) < 34) {
-        cit.saved = true;
-        state.citizensSavedTotal += 1;
-        state.score += 150;
-        dw.relaysTuned = Math.min(dw.relaysTarget, dw.relaysTuned + 1);
-        audio.nanobotRepair();
-        addPopup(cit.x, cit.y - 54, 'CITIZEN GUIDED!', '#4ade80');
+      if (!cit.saved) {
+        cit.x += cit.dir * 26 * dt;
+        if (cit.x < cit.baseX - 24) cit.dir = 1;
+        if (cit.x > cit.baseX + 24) cit.dir = -1;
+        if (Math.abs(cit.x - dw.heroX) < 34) {
+          cit.saved = true;
+          state.citizensSavedTotal += 1;
+          state.score += 150;
+          audio.nanobotRepair();
+          addPopup(cit.x, cit.y - 54, 'CITIZEN SAFE!', '#4ade80');
+        }
       }
     }
 
+    if (!dw.relayOn && Math.abs(dw.heroX - dw.relayX) < 38) {
+      dw.relayOn = true;
+      audio.nanobotRepair();
+      addPopup(dw.relayX, dw.heroY - 58, 'GUAMO RELAY ONLINE!', '#4ade80');
+    }
+
     dw.droidSpawnCd -= dt;
-    if (dw.droidSpawnCd <= 0 && dw.droids.length < 3) {
-      dw.droidSpawnCd = 4.2;
+    if (!dw.cleared && dw.droidSpawnCd <= 0 && dw.droids.length < 3) {
+      dw.droidSpawnCd = 4.6;
       dw.droids.push({ x: W - 40, y: dw.heroY, dir: -1, row: Math.floor(Math.random() * 4), hp: 60 });
     }
     for (let i = dw.droids.length - 1; i >= 0; i--) {
@@ -1016,10 +1127,12 @@
       }
     }
 
-    if (!dw.cleared && dw.citizens.every(c => c.saved) && dw.droids.length === 0) {
+    if (!dw.cleared && dw.relayOn && dw.citizens.every(c => c.saved) && dw.droids.length === 0) {
       dw.cleared = true;
-      showBanner('DOME SECURED • TAP REBOARD');
-      showRadio('WAKAN', 'Citizens safe and droids cleared. Tap REBOARD to return to the sub.', 3.8);
+      const city = state.cities.find(c => c.id === dw.cityId);
+      if (city) city.domeCleared = true;
+      showBanner('DOME SECURED • REBOARD OR PORTAL');
+      playCousinExchange('domeSaved');
     }
   }
 
@@ -1064,11 +1177,25 @@
   }
 
   function update(dt) {
-    if (radioTimer > 0) { radioTimer -= dt; if (radioTimer <= 0) radioBanner.style.display = 'none'; }
+    if (radioTimer > 0) {
+      radioTimer -= dt;
+      if (radioTimer <= 0) {
+        const next = radioQueue.shift();
+        if (next) showRadio(next[0], next[1], 3.0);
+        else radioBanner.style.display = 'none';
+      }
+    }
     if (state.countingDown) { state.countdownAcc += dt; if (state.countdownAcc >= 0.85) { state.countdownAcc = 0; state.countdownVal -= 1; if (state.countdownVal > 0) countdownNum.textContent = String(state.countdownVal); else { countdownLayer.style.display = 'none'; state.countingDown = false; state.running = true; showBanner(`CH.${state.chapter}: SEC 1 RIG BREACH (${state.rigsTarget} RIGS)`); } } return; }
     if (!state.running) return;
     if (sub.invuln > 0) sub.invuln -= dt;
     if (state.shakeTimer > 0) state.shakeTimer = Math.max(0, state.shakeTimer - dt);
+
+    if (state.dockAlign.active) {
+      state.dockAlign.pos += state.dockAlign.dir * 0.92 * dt;
+      if (state.dockAlign.pos >= 0.96) { state.dockAlign.pos = 0.96; state.dockAlign.dir = -1; }
+      if (state.dockAlign.pos <= 0.04) { state.dockAlign.pos = 0.04; state.dockAlign.dir = 1; }
+      return;
+    }
 
     if (state.domeWalk.active) {
       updateDomeWalk(dt);
@@ -1076,7 +1203,7 @@
       for (let i = state.popups.length - 1; i >= 0; i--) { const pop = state.popups[i]; pop.y -= 26 * dt; pop.life -= dt; if (pop.life <= 0) state.popups.splice(i, 1); }
       hudHp.textContent = `${Math.round(sub.hp)}%`;
       hudScore.textContent = state.score.toLocaleString();
-      hudSector.textContent = `DOME ${state.domeWalk.relaysTuned}/${state.domeWalk.relaysTarget}`;
+      hudSector.textContent = state.domeWalk.cleared ? 'DOME SAFE' : (state.domeWalk.relayOn ? 'RELAY ON' : 'SOS DOME');
       return;
     }
 
@@ -1151,6 +1278,10 @@
 
     const spec = getChapterSpec(state.chapter);
     if (state.phase === 'RIGS') {
+      if (!cousinCombatChatterDone && state.rigsShutDown >= Math.ceil(state.rigsTarget * 0.5)) {
+        cousinCombatChatterDone = true;
+        playCousinExchange('combat');
+      }
       if (state.rigsShutDown >= state.rigsTarget) advanceToPatrolPhase();
       else if (spawnAcc >= 1.85) { spawnAcc = 0; const alive = state.rigs.filter(r => !r.destroyed); if (alive.length > 0 && state.enemies.length < 5) spawnDefenderDroid(alive[0].x, alive[0].y, alive[0].id, false); }
     } else if (state.phase === 'PATROL') {
@@ -1159,10 +1290,14 @@
       if (state.patrolRemainingSec <= 0) advanceToCityDefense();
     } else if (state.phase === 'CITIES') {
       if (state.enemies.length === 0) {
-        if (state.cityWavesRemaining > 1) {
-          state.cityWavesRemaining -= 1;
-          for (let i = 0; i < Math.min(5, spec.cities + 1); i++) spawnDefenderDroid(W * (0.42 + (i % 4) * 0.14), H * 0.34, null, true);
-          showBanner(`DOME WAVE ${spec.cityWaves - state.cityWavesRemaining + 1}/${spec.cityWaves}`);
+        const unsaved = state.cities.filter(c => c.intact && !c.domeCleared);
+        if (unsaved.length > 0) {
+          if (state.cityWavesRemaining > 1) {
+            state.cityWavesRemaining -= 1;
+            for (let i = 0; i < Math.min(4, spec.cities + 1); i++) spawnDefenderDroid(W * (0.42 + (i % 4) * 0.14), H * 0.34, null, true);
+          } else {
+            showBanner(`DOCK AT ${unsaved[0].name} TO CLEAR`);
+          }
         } else if (spec.bossType) {
           spawnBoss(spec.bossType);
         } else {
@@ -1207,9 +1342,9 @@
         const ang = Math.atan2(sub.y - en.y, sub.x - en.x);
         state.enemyTorpedoes.push({ x: en.x - 18, y: en.y, vx: Math.cos(ang) * 195, vy: Math.sin(ang) * 195, dmg: 6, lockedPlayer: true });
       }
-      if (state.phase === 'CITIES' && Math.random() < dt * 0.35) {
-        const city = state.cities.find(c => c.intact);
-        if (city) { city.hp = Math.max(0, city.hp - 1.5); if (city.hp <= 0) city.intact = false; }
+      if (state.phase === 'CITIES' && Math.random() < dt * 0.3) {
+        const city = state.cities.find(c => c.id === state.sosCityId && c.intact) || state.cities.find(c => c.intact);
+        if (city) { city.hp = Math.max(0, city.hp - 1.2); if (city.hp <= 0) city.intact = false; }
       }
     }
     if (state.boss) { state.boss.x += (state.boss.targetX - state.boss.x) * 0.06; state.boss.y += state.boss.vy * dt * timeScale; if (state.boss.y < 100 || state.boss.y > H - 270) state.boss.vy *= -1; state.boss.fireCd -= dt * timeScale; if (state.boss.fireCd <= 0 && !state.extraction) { state.boss.fireCd = 0.95; const ang = Math.atan2(sub.y - state.boss.y, sub.x - state.boss.x); state.enemyTorpedoes.push({ x: state.boss.x - 54, y: state.boss.y, vx: Math.cos(ang) * 240, vy: Math.sin(ang) * 240, dmg: 9 + (state.chapter - 1) * 2, lockedPlayer: true }); } }
@@ -1238,7 +1373,7 @@
     for (let i = state.particles.length - 1; i >= 0; i--) { const p = state.particles[i]; p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; if (p.life <= 0) state.particles.splice(i, 1); }
     for (let i = state.popups.length - 1; i >= 0; i--) { const pop = state.popups[i]; pop.y -= 26 * dt; pop.life -= dt; if (pop.life <= 0) state.popups.splice(i, 1); }
 
-    const secLabel = state.phase === 'RIGS' ? 'SEC 1/3' : (state.phase === 'PATROL' ? `PATROL ${Math.ceil(state.patrolRemainingSec)}s` : (state.phase === 'CITIES' ? `WAVES ${state.cityWavesRemaining}` : 'BOSS'));
+    const secLabel = state.phase === 'RIGS' ? 'SEC 1/3' : (state.phase === 'PATROL' ? `PATROL ${Math.ceil(state.patrolRemainingSec)}s` : (state.phase === 'CITIES' ? `DOME ${state.cities.filter(c => c.domeCleared).length}/${state.cities.length}` : 'BOSS'));
     hudChapter.textContent = `${state.chapter}/4`;
     hudZone.textContent = `${spec.title.toUpperCase()} (${state.depthM}m)`;
     hudHp.textContent = `${Math.round(sub.hp)}%`; hudTier.textContent = `MK-${sub.tier}`;
@@ -1252,47 +1387,92 @@
 
   function drawSprite(sprObj, x, y, w, h, fallbackColor = '#38bdf8') { ctx.save(); ctx.translate(x, y); if (sprObj?.ready) ctx.drawImage(sprObj.img, -w * 0.5, -h * 0.5, w, h); else { ctx.fillStyle = fallbackColor; ctx.beginPath(); ctx.ellipse(0, 0, w * 0.45, h * 0.35, 0, 0, Math.PI * 2); ctx.fill(); } ctx.restore(); }
 
+  function renderDockAlignOverlay() {
+    const barW = Math.min(280, W - 56), barX = (W - barW) * 0.5, barY = H * 0.44;
+    ctx.save();
+    ctx.fillStyle = 'rgba(2, 8, 19, 0.72)'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#0f172a'; ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2;
+    ctx.fillRect(barX, barY, barW, 24); ctx.strokeRect(barX, barY, barW, 24);
+    ctx.fillStyle = 'rgba(74, 222, 128, 0.5)';
+    ctx.fillRect(barX + barW * 0.36, barY + 2, barW * 0.28, 20);
+    const markerX = barX + barW * state.dockAlign.pos;
+    ctx.fillStyle = '#fde047'; ctx.fillRect(markerX - 4, barY - 6, 8, 36);
+    ctx.fillStyle = '#f8fafc'; ctx.font = '900 12px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(`HATCH LOCK: ${state.dockAlign.city?.name || ''}`, W * 0.5, barY - 18);
+    ctx.fillStyle = '#86efac'; ctx.font = '800 10px sans-serif';
+    ctx.fillText('TAP LOCK! / SCREEN INSIDE GREEN BAND', W * 0.5, barY + 46);
+    ctx.restore();
+  }
+
   function renderDomeWalkScene() {
     const dw = state.domeWalk;
     const floorY = H - 228;
+    const now = performance.now();
     const grad = ctx.createLinearGradient(0, 68, 0, H);
-    grad.addColorStop(0, '#07243a'); grad.addColorStop(1, '#030d19');
+    grad.addColorStop(0, dw.cleared ? '#062c3e' : '#1b1124');
+    grad.addColorStop(1, '#030d19');
     ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
 
-    // Coastal dome glass arch & Larimar trim
-    ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)'; ctx.lineWidth = 3;
+    // Flashing emergency strip lights while distressed; steady cyan-gold once saved
+    const flash = dw.cleared ? 0.55 : (0.25 + Math.abs(Math.sin(now * 0.008)) * 0.55);
+    ctx.fillStyle = dw.cleared ? `rgba(56,189,248,${flash})` : `rgba(239,68,68,${flash})`;
+    for (let lx = 36; lx < W - 40; lx += 88) ctx.fillRect(lx, floorY - 168, 44, 6);
+
+    ctx.strokeStyle = dw.cleared ? '#4ade80' : 'rgba(56, 189, 248, 0.55)'; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.arc(W * 0.5, floorY, Math.min(W * 0.46, 230), Math.PI, 0); ctx.stroke();
     ctx.fillStyle = '#0d2338'; ctx.fillRect(0, floorY, W, H - floorY);
-    ctx.fillStyle = '#fde047'; ctx.fillRect(0, floorY - 3, W, 3);
+    ctx.fillStyle = dw.cleared ? '#4ade80' : '#fde047'; ctx.fillRect(0, floorY - 3, W, 3);
 
-    ctx.fillStyle = '#e0f2fe'; ctx.font = '900 11px sans-serif'; ctx.textAlign = 'center';
-    ctx.fillText(`${dw.cityName} • GUAMO RELAYS ${dw.relaysTuned}/${dw.relaysTarget}`, W * 0.5, 134);
+    // Left: Hatch door back to sub
+    ctx.fillStyle = '#38bdf8'; ctx.fillRect(14, floorY - 62, 34, 62);
+    ctx.fillStyle = '#040814'; ctx.font = '900 7px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('SUB', 31, floorY - 30);
 
-    // Citizens sheet (1798412655491.png — 4 columns)
+    // Guamo Relay switch
+    ctx.fillStyle = dw.relayOn ? '#4ade80' : '#f59e0b';
+    ctx.fillRect(dw.relayX - 18, floorY - 54, 36, 54);
+    ctx.fillStyle = '#040814'; ctx.fillText(dw.relayOn ? 'ON' : 'RELAY', dw.relayX, floorY - 26);
+
+    // Right: Two-way Saved-City Portal
+    const saved = getSavedCities();
+    const portalReady = dw.cleared && saved.length >= 2;
+    ctx.fillStyle = portalReady ? '#22d3ee' : 'rgba(100,116,139,0.45)';
+    ctx.beginPath(); ctx.ellipse(W - 34, floorY - 34, 18, 34, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = portalReady ? '#040814' : '#cbd5e1';
+    ctx.fillText(portalReady ? 'PORTAL' : 'LOCKED', W - 34, floorY - 32);
+
+    ctx.fillStyle = '#e0f2fe'; ctx.font = '900 10.5px sans-serif';
+    ctx.fillText(
+      dw.cleared
+        ? `${dw.cityName} SAFE • REBOARD OR USE PORTAL`
+        : `${dw.cityName} • CITIZENS + RELAY + DROIDS`,
+      W * 0.5, 134
+    );
+
+    // Citizens (1798412655491.png — 4 columns)
     for (const cit of dw.citizens) {
       ctx.save();
       if (sprites.citizensSheet.ready) {
         const cols = 4, fw = sprites.citizensSheet.img.naturalWidth / cols, fh = sprites.citizensSheet.img.naturalHeight;
-        const sx = (cit.slot % cols) * fw;
-        const h = 58, w = h * (fw / fh);
-        ctx.globalAlpha = cit.saved ? 0.55 : 1;
+        const sx = (cit.slot % cols) * fw, h = 58, w = h * (fw / fh);
+        ctx.globalAlpha = cit.saved ? 0.72 : 1;
         ctx.drawImage(sprites.citizensSheet.img, sx, 0, fw, fh, cit.x - w * 0.5, cit.y - h, w, h);
       } else {
         ctx.fillStyle = cit.saved ? '#4ade80' : '#fde047';
         ctx.beginPath(); ctx.arc(cit.x, cit.y - 22, 11, 0, Math.PI * 2); ctx.fill();
       }
       ctx.fillStyle = cit.saved ? '#4ade80' : '#fde047';
-      ctx.font = '800 8px sans-serif';
-      ctx.fillText(cit.saved ? 'SAFE' : 'HELP', cit.x, cit.y + 11);
+      ctx.font = '900 8px sans-serif';
+      ctx.fillText(cit.saved ? 'SAFE' : '!', cit.x, cit.y - 62);
       ctx.restore();
     }
 
-    // Syndicate droids (1798408646142.png — 2x4 grid)
+    // Syndicate droids (1798408646142.png)
     for (const dr of dw.droids) {
       ctx.save();
       if (sprites.sandboxDroids.ready) {
         const cols = 4, rows = 4, fw = sprites.sandboxDroids.img.naturalWidth / cols, fh = sprites.sandboxDroids.img.naturalHeight / rows;
-        const col = Math.floor(performance.now() / 200) % 2;
+        const col = Math.floor(now / 200) % 2;
         ctx.translate(dr.x, dr.y - 20); ctx.scale(dr.dir, 1);
         ctx.drawImage(sprites.sandboxDroids.img, col * fw, dr.row * fh, fw, fh, -24, -24, 48, 48);
       } else {
@@ -1313,7 +1493,7 @@
     }
     const moving = Boolean(keys['arrowleft'] || keys['a'] || dpadState.left || keys['arrowright'] || keys['d'] || dpadState.right);
     if (sprites.wakanWalk.ready) {
-      const frame = moving ? (Math.floor(performance.now() / 150) % 2) : 0;
+      const frame = moving ? (Math.floor(now / 150) % 2) : 0;
       const fw = sprites.wakanWalk.img.naturalWidth / 2, fh = sprites.wakanWalk.img.naturalHeight;
       const h = 68, w = h * (fw / fh);
       ctx.translate(dw.heroX, dw.heroY); ctx.scale(dw.facing, 1);
@@ -1351,28 +1531,29 @@
 
     for (const c of state.cities) {
       if (c.x < -200 || c.x > W + 200) continue;
+      const isSos = c.id === state.sosCityId && !c.domeCleared && state.phase === 'CITIES';
       ctx.save();
-      ctx.strokeStyle = c.domeCleared ? '#4ade80' : (c.intact ? 'rgba(56, 189, 248, 0.72)' : 'rgba(100, 116, 139, 0.35)');
-      ctx.lineWidth = 3;
+      ctx.strokeStyle = c.domeCleared ? '#4ade80' : (isSos ? '#f97316' : 'rgba(56, 189, 248, 0.72)');
+      ctx.lineWidth = isSos ? 4 : 3;
       ctx.beginPath(); ctx.ellipse(c.x, c.y + c.h * 0.44, c.w * 0.56, 15, 0, 0, Math.PI * 2); ctx.stroke();
       drawSprite(sprites.citySheet, c.x, c.y, c.w, c.h, c.intact ? '#38bdf8' : '#64748b');
-      ctx.fillStyle = c.domeCleared ? '#4ade80' : '#e0f2fe';
+      ctx.fillStyle = c.domeCleared ? '#4ade80' : (isSos ? '#fde047' : '#e0f2fe');
       ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center';
-      ctx.fillText(c.domeCleared ? `${c.name} ✓` : c.name, c.x, c.y - c.h * 0.54);
+      ctx.fillText(c.domeCleared ? `${c.name} ✓` : (isSos ? `${c.name} • SOS` : c.name), c.x, c.y - c.h * 0.54);
       const barW = 96, barH = 5, barX = c.x - barW / 2, barY = c.y - c.h * 0.50 + 3;
       ctx.fillStyle = 'rgba(15, 23, 42, 0.85)'; ctx.fillRect(barX, barY, barW, barH);
       ctx.fillStyle = c.hp > 40 ? '#38bdf8' : '#fb7185'; ctx.fillRect(barX, barY, barW * (Math.max(0, c.hp) / c.maxHp), barH);
       ctx.restore();
     }
 
-    const nextCityRight = state.cities.find(c => c.intact && c.x > W + 40);
-    if (nextCityRight) {
-      const distM = Math.round((nextCityRight.x - W * 0.5) * 0.5);
+    const sosTarget = state.cities.find(c => c.id === state.sosCityId && c.intact && c.x > W + 40) || state.cities.find(c => c.intact && c.x > W + 40);
+    if (sosTarget) {
+      const distM = Math.round((sosTarget.x - W * 0.5) * 0.5);
       ctx.save();
-      ctx.fillStyle = 'rgba(5, 16, 34, 0.85)'; ctx.strokeStyle = 'rgba(56, 189, 248, 0.75)'; ctx.lineWidth = 1.5;
-      ctx.fillRect(W - 134, 148, 124, 24); ctx.strokeRect(W - 134, 148, 124, 24);
-      ctx.fillStyle = '#38bdf8'; ctx.font = 'bold 9.5px sans-serif'; ctx.textAlign = 'right';
-      ctx.fillText(`${nextCityRight.name} ▸ ${distM}m`, W - 16, 163);
+      ctx.fillStyle = 'rgba(5, 16, 34, 0.85)'; ctx.strokeStyle = sosTarget.id === state.sosCityId ? '#f97316' : 'rgba(56, 189, 248, 0.75)'; ctx.lineWidth = 1.5;
+      ctx.fillRect(W - 144, 148, 134, 24); ctx.strokeRect(W - 144, 148, 134, 24);
+      ctx.fillStyle = sosTarget.id === state.sosCityId ? '#fde047' : '#38bdf8'; ctx.font = 'bold 9.5px sans-serif'; ctx.textAlign = 'right';
+      ctx.fillText(`${sosTarget.name} ▸ ${distM}m`, W - 16, 163);
       ctx.restore();
     }
 
@@ -1412,6 +1593,7 @@
     for (const p of state.particles) { ctx.globalAlpha = Math.max(0, p.life / p.maxLife); ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill(); }
     ctx.globalAlpha = 1; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center';
     for (const pop of state.popups) { ctx.globalAlpha = Math.max(0, pop.life / pop.maxLife); ctx.fillStyle = pop.color; ctx.fillText(pop.text, pop.x, pop.y); }
+    if (state.dockAlign.active) renderDockAlignOverlay();
     ctx.restore();
   }
 
