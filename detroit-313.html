@@ -315,7 +315,7 @@
           title: 'Siphon Vault Descent',
           buildingName: 'Sub-Level Relay',
           loreSpeaker: 'WAKAN',
-          loreText: 'Weave through laser gates, clear droids, and pull the Conduit Lever.',
+          loreText: 'Rappel past laser gates, clear droids, and pull the Conduit Lever.',
           rewardPts: 650,
           rewardOre: 25,
           codexEntry: 'Log #02: Siphon Vault — Sub-level relays anchor the Motor City grid.'
@@ -368,7 +368,7 @@
             title: 'Foundry Shaft Descent',
             buildingName: 'Deep Conduit',
             loreSpeaker: 'MARCUS',
-            loreText: 'Drop past the lasers, shock droids, and lock the 3rd Relay Lever.',
+            loreText: 'Rappel past lasers, shock droids, and lock the 3rd Relay Lever.',
             rewardPts: 750,
             rewardOre: 30,
             codexEntry: 'Log #04: Deep Conduit — Vanguard bloodlines resist Ouroboros resonance locks.'
@@ -465,9 +465,9 @@
           this.coreCharge = 0;
           this.gates = mission.mode === 'REVERSE_TOP_DOWN'
             ? [
-                { y: 210, phase: 0, speed: 1.5, gapW: 92 },
-                { y: 310, phase: 2.1, speed: -1.8, gapW: 88 },
-                { y: 410, phase: 4.0, speed: 2.1, gapW: 84 }
+                { y: 210, phase: 0, speed: 1.5, gapW: 96 },
+                { y: 310, phase: 2.1, speed: -1.8, gapW: 92 },
+                { y: 410, phase: 4.0, speed: 2.1, gapW: 88 }
               ]
             : [];
           const roomW = Math.max(680, W * 1.65);
@@ -548,18 +548,22 @@
           const hx = state.heroPos.x + this.roomCamX;
           const hy = state.heroPos.y;
 
+          // Oscillating laser gates with edge hitbox check and visible penalty feedback
           if (state.scene === 'REVERSE_TOP_DOWN') {
             const shaftL = 24, shaftR = W - 24, usableW = shaftR - shaftL;
             for (const g of this.gates) {
               g.phase += dt * g.speed;
               const gapX = shaftL + 20 + ((Math.sin(g.phase) + 1) * 0.5) * Math.max(40, usableW - g.gapW - 40);
               g.gapX = gapX;
-              if (Math.abs(hy - g.y) < 16 && (state.heroPos.x < gapX || state.heroPos.x > gapX + g.gapW)) {
+              const clearsGap = (state.heroPos.x - 14) >= gapX && (state.heroPos.x + 14) <= (gapX + g.gapW);
+              if (Math.abs(hy - g.y) < 22 && !clearsGap) {
                 if (state.heroPos.shieldTimer > 0) {
                   state.heroPos.overchargeReady = true;
-                  sparks(state.heroPos.x, hy, '#fde047', 6);
+                  sparks(state.heroPos.x, hy, '#fde047', 8);
                 } else if (state.hitCooldown <= 0) {
                   state.hitCooldown = 0.75;
+                  sparks(state.heroPos.x, hy, '#ef4444', 14);
+                  addFloatTick(state.heroPos.x, hy - 34, 'LASER HIT!', '#f87171');
                   hurtPlayer(7, state.heroPos.x, hy);
                 }
               }
@@ -1087,7 +1091,7 @@
           state.heroPos.rescued = true;
           if (!sandboxExt.leverPulled) { sandboxExt.leverPulled = true; sandboxExt.leversPulled = Math.min(3, sandboxExt.leversPulled + 1); }
           sandboxExt.triggerRoomCheer(2.6);
-          playBump(740); addFloatTick(state.heroPos.x, state.heroPos.y - 42, 'CONDUIT LEVER ON!', '#fde047');
+          playBump(740); addFloatTick(state.heroPos.x, state.heroPos.y - 42, 'CONDUIT LEVER ON!', '#4ade80');
           return;
         }
         if (state.scene === 'SUBWAY_PLATFORM' && !state.heroPos.rescued) {
@@ -1321,8 +1325,11 @@
           if (input.left) { state.heroPos.x -= moveSpd * dt; state.heroPos.facing = -1; }
           if (input.right) { state.heroPos.x += moveSpd * dt; state.heroPos.facing = 1; }
           state.heroPos.x = Math.max(46, Math.min(W - 46, state.heroPos.x));
-          if (state.scene === 'REVERSE_TOP_DOWN') { const dir = state.heroPos.rescued ? -1 : 1; state.heroPos.y = Math.max(122, Math.min(H - 138, state.heroPos.y + dir * 105 * dt)); }
-          else state.heroPos.y = groundY - 26;
+          if (state.scene === 'REVERSE_TOP_DOWN') {
+            const dir = state.heroPos.rescued ? -1 : 1;
+            const speedY = state.heroPos.rescued ? 62 : 48;
+            state.heroPos.y = Math.max(122, Math.min(H - 138, state.heroPos.y + dir * speedY * dt));
+          } else state.heroPos.y = groundY - 26;
           state.heroPos.pulseCd = Math.max(0, (state.heroPos.pulseCd || 0) - dt);
           state.heroPos.shieldTimer = Math.max(0, (state.heroPos.shieldTimer || 0) - dt);
           sandboxExt.updateOnFoot(dt);
@@ -1479,6 +1486,8 @@
       function drawDetroitCitizens(ctx, groundY, camX) {
         const sheet = sprites.detroitCitizens;
         const now = performance.now();
+        const isSubway = state.scene === 'SUBWAY_PLATFORM';
+        const trainX = Math.max(680, W * 1.65) - 210 - camX;
         for (const cit of sandboxExt.citizens) {
           const sx = cit.x - camX;
           if (sx < -60 || sx > W + 60) continue;
@@ -1493,9 +1502,11 @@
             ctx.fillStyle = cit.saved ? '#4ade80' : '#fde047';
             ctx.fillRect(sx - 12, groundY - 48 + bob, 24, 48);
           }
+          const nearTrainLabel = isSubway && Math.abs(sx - (trainX + 95)) < 88;
+          const labelY = nearTrainLabel ? groundY - 122 + bob * 0.5 : groundY - 68 + bob * 0.5;
           ctx.fillStyle = cheering ? '#fde047' : (cit.saved ? '#4ade80' : '#fde047');
           ctx.font = '900 9px sans-serif'; ctx.textAlign = 'center';
-          ctx.fillText(cheering ? (cit.cheerLine || '313!') : (cit.saved ? 'SAFE' : '!'), sx, groundY - 68 + bob * 0.5);
+          ctx.fillText(cheering ? (cit.cheerLine || '313!') : (cit.saved ? 'SAFE' : '!'), sx, labelY);
           ctx.restore();
         }
       }
@@ -1512,7 +1523,6 @@
           [b.left - 22, b.right + 22].forEach((cx, sideIdx) => {
             if (cx < 14 || cx > W - 14) return;
             ctx.save();
-            // Soft sidewalk pad beneath each citizen for instant readability
             ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
             ctx.beginPath(); ctx.ellipse(cx, y - 2, 13, 4.5, 0, 0, Math.PI * 2); ctx.fill();
             if (ready(sheet)) {
@@ -1551,15 +1561,19 @@
           ctx.beginPath(); ctx.arc(heroX, drawY, 54, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
         }
 
-        ctx.save(); ctx.translate(heroX, drawY); ctx.scale(facing || 1, 1);
+        ctx.save();
+        ctx.translate(heroX, drawY);
+        ctx.beginPath(); ctx.rect(-24, -40, 48, 80); ctx.clip();
+        ctx.scale(facing || 1, 1);
         if (ready(sheet)) {
-          const fw = Math.floor(sheet.naturalWidth * 0.5);
-          const fh = sheet.naturalHeight;
-          const sx = frameIdx === 1 ? fw : 0;
-          const targetH = 68, targetW = targetH * (fw / fh);
+          const nw = sheet.naturalWidth, nh = sheet.naturalHeight;
+          const isStrip = nw > nh * 1.4;
+          const sx = isStrip ? (frameIdx ? Math.floor(nw * 0.5) : 0) : 0;
+          const sw = isStrip ? Math.floor(nw * 0.5) : nw;
+          const targetH = 68, targetW = targetH * (sw / nh);
           ctx.shadowColor = state.heroPos.overchargeReady || isAttacking ? '#fde047' : '#38bdf8';
           ctx.shadowBlur = 12;
-          ctx.drawImage(sheet, sx, 0, fw, fh, -targetW * 0.5, -targetH * 0.5, targetW, targetH);
+          ctx.drawImage(sheet, sx, 0, sw, nh, -targetW * 0.5, -targetH * 0.5, targetW, targetH);
         } else {
           ctx.fillStyle = '#38bdf8'; ctx.fillRect(-10, -24, 20, 48);
         }
@@ -1718,7 +1732,7 @@
       }
 
       function drawOuterChevrons(roadW, hover, turbo) {
-        if (!hover && !turbo) return; // keep grounded street clean by default
+        if (!hover && !turbo) return;
         const spacing = 54, offset = (state.roadScroll * (hover ? 1.9 : 1.55)) % spacing;
         ctx.save();
         ctx.strokeStyle = hover ? 'rgba(56, 189, 248, 0.78)' : 'rgba(250, 204, 21, 0.65)';
@@ -1741,7 +1755,6 @@
         ctx.fillStyle = hover ? '#04122b' : ch.bg; ctx.fillRect(0, 0, W, H);
         drawCitySkyline(leftShoulderW, rightStartX, hover, ch);
 
-        // Solid concrete sidewalks outside the road edge
         ctx.fillStyle = (hover || turbo) ? 'rgba(8, 28, 56, 0.82)' : '#1e293b';
         ctx.beginPath();
         ctx.moveTo(0, 0);
