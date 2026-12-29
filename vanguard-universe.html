@@ -72,9 +72,10 @@
     .card-face-front { position: relative; z-index: 2; transform: rotateY(0deg); }
     .card-face-back { position: absolute; inset: 0; transform: rotateY(180deg); background: radial-gradient(circle at center, #1b1335 0%, #060810 100%); border: 2px solid var(--gold-border); box-shadow: 0 0 18px var(--gold-glow), inset 0 0 15px rgba(212, 175, 55, 0.35); display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 12px 10px; overflow: hidden; }
     .card-emblem-wrap { flex: 1; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 2px 0; }
-    .card-tree-emblem { max-width: 72%; max-height: 105px; object-fit: contain; filter: drop-shadow(0 0 10px rgba(245, 158, 11, 0.75)); }
+    .card-tree-emblem { max-width: 72%; max-height: 92px; object-fit: contain; filter: drop-shadow(0 0 10px rgba(245, 158, 11, 0.75)); }
     .card-lore-snippet { font-size: 0.68rem; color: #e2e8f0; text-align: center; line-height: 1.3; padding: 0 4px; }
     .card-payhip-link { font-size: 0.65rem; font-weight: 800; color: #facc15; text-decoration: underline; text-transform: uppercase; letter-spacing: 0.5px; }
+    .codex-action-row { display: flex; gap: 5px; width: 100%; margin-top: 4px; }
     .back-brand-title { font-size: 0.72rem; font-weight: 900; letter-spacing: 2px; color: #facc15; text-transform: uppercase; text-align: center; }
     .back-footer-marrow { font-family: monospace; font-size: 0.62rem; color: #38bdf8; letter-spacing: 1.2px; text-align: center; }
     .card-foil { position: relative; background: #111827; border-radius: 10px; padding: 10px; display: flex; flex-direction: column; align-items: center; transition: transform 0.15s ease, box-shadow 0.2s ease; cursor: pointer; overflow: hidden; }
@@ -635,6 +636,55 @@
       imgObj.src = candidates[0] || "";
     }
 
+    function equipCardToBrawler(name) {
+      const clean = (name || "").toLowerCase();
+      const firstWord = clean.split(" ")[0];
+      const hMatch = HERO_OPTIONS.find(h => clean.includes(h.id) || h.label.toLowerCase().includes(firstWord));
+      if (hMatch) {
+        activeLead = hMatch.id; selectedVsHero = hMatch.id; playerProgress.selectedVsHero = hMatch.id;
+      } else {
+        const vMatch = VILLAIN_OPTIONS.find(v => clean.includes(v.id) || v.label.toLowerCase().includes(firstWord));
+        if (vMatch) { versusPlayerSide = "villain"; selectedVsVillain = vMatch.id; activeLead = vMatch.id; }
+      }
+      addTrinityCharge(15); updateControlsUI();
+      openTab('brawler', document.querySelector('.tab-btn[onclick*="brawler"]'));
+      logBrawler(`Equipped ${name} in Side Brawler (+15% Trinity charge).`);
+    }
+
+    function addCardToClash(name) {
+      const clean = (name || "").toLowerCase();
+      const firstWord = clean.split(" ")[0];
+      const hMatch = CLASH_HERO_POOL.find(h => clean.includes(h.id) || h.name.toLowerCase().includes(firstWord));
+      if (hMatch) {
+        if (!clashSelectedHeroIds.includes(hMatch.id)) {
+          if (clashSelectedHeroIds.length >= 4) clashSelectedHeroIds.shift();
+          clashSelectedHeroIds.push(hMatch.id);
+        }
+        playerProgress.clashSquad = clashSelectedHeroIds.slice(); persistPrefs(); resetCardArena(false);
+        openTab('clash', document.querySelector('.tab-btn[onclick*="clash"]'));
+        return;
+      }
+      const vMatch = ALL_11_SYNDICATE_VILLAINS.find(v => clean.includes(v.id) || v.name.toLowerCase().includes(firstWord));
+      if (vMatch) {
+        clashIncludeVoidDeck = true; resetCardArena(false);
+        openTab('clash', document.querySelector('.tab-btn[onclick*="clash"]'));
+        logBrawler(`${vMatch.name} active in Card Clash enemy pool.`);
+      }
+    }
+
+    function injectCodexBackButtons() {
+      document.querySelectorAll('#codexGridMount .card-flipper-container').forEach(card => {
+        const backWrap = card.querySelector('.card-emblem-wrap');
+        const nameEl = card.querySelector('.card-name');
+        if (!backWrap || !nameEl || backWrap.querySelector('.codex-action-row')) return;
+        const cardName = nameEl.textContent.trim().replace(/'/g, "");
+        const row = document.createElement('div');
+        row.className = 'codex-action-row';
+        row.innerHTML = `<button type="button" class="action-btn primary-atk" style="flex:1;font-size:0.62rem;" onclick="event.stopPropagation(); equipCardToBrawler('${cardName}')">🕹 Brawler</button><button type="button" class="action-btn special-atk" style="flex:1;font-size:0.62rem;" onclick="event.stopPropagation(); addCardToClash('${cardName}')">⚔ Clash</button>`;
+        backWrap.appendChild(row);
+      });
+    }
+
     function initForgeBay() {
       const sel = document.getElementById("rflForgeChassis");
       if (!sel) return;
@@ -656,6 +706,7 @@
       };
       ["rflForgeChassis", "rflForgeAura", "rflForgeShield", "rflForgeAlign"].forEach(id => document.getElementById(id).onchange = sync);
       mountCustomCodexCards();
+      injectCodexBackButtons();
       sync();
     }
 
@@ -671,6 +722,7 @@
         wireImageElement(wrap.querySelector(".card-img"), cf.sprite);
         grid.prepend(wrap);
       });
+      injectCodexBackButtons();
     }
 
     function saveCustomForgeFighter() {
@@ -691,8 +743,7 @@
       const idx = customFighters.findIndex(x => x.id === cf.id);
       if (idx >= 0) customFighters[idx] = cf; else customFighters.unshift(cf);
       try { localStorage.setItem(CUSTOM_LIST_KEY, JSON.stringify(customFighters)); } catch (e) {}
-      mountCustomCodexCards();
-      mergeCustomFightersIntoPools();
+      mountCustomCodexCards(); mergeCustomFightersIntoPools();
       renderClashSquadPicker(); renderClashArena(); renderVersusGrids();
       playSound('celestial');
       logBrawler(`Forged "${name}" (${align.toUpperCase()}) into Codex, Clash & Brawler!`);
@@ -701,19 +752,11 @@
     function mergeCustomFightersIntoPools() {
       customFighters.forEach(cf => {
         if (cf.align === "hero") {
-          if (!CLASH_HERO_POOL.some(h => h.id === cf.id)) {
-            CLASH_HERO_POOL.unshift({ id: cf.id, name: cf.name, role: "Custom Forge Hero", sprite: cf.sprite, foil: "foil-gold", pwr: cf.pwr, def: cf.def, strikeName: cf.strike, specialName: cf.special, lore: "Forged custom Vanguard hero.", tip: `${cf.aura.toUpperCase()} conduit` });
-          }
-          if (!HERO_OPTIONS.some(h => h.id === cf.id)) {
-            HERO_OPTIONS.unshift({ id: cf.id, label: cf.name, sprite: cf.sprite, spriteKey: "marcus", power: `${cf.strike} & ${cf.special}`, zone: "detroit", hp: Math.round(cf.hp * 0.8), dmg: Math.round(cf.pwr / 7) });
-          }
+          if (!CLASH_HERO_POOL.some(h => h.id === cf.id)) CLASH_HERO_POOL.unshift({ id: cf.id, name: cf.name, role: "Custom Forge Hero", sprite: cf.sprite, foil: "foil-gold", pwr: cf.pwr, def: cf.def, strikeName: cf.strike, specialName: cf.special, lore: "Forged custom Vanguard hero.", tip: `${cf.aura.toUpperCase()} conduit` });
+          if (!HERO_OPTIONS.some(h => h.id === cf.id)) HERO_OPTIONS.unshift({ id: cf.id, label: cf.name, sprite: cf.sprite, spriteKey: "marcus", power: `${cf.strike} & ${cf.special}`, zone: "detroit", hp: Math.round(cf.hp * 0.8), dmg: Math.round(cf.pwr / 7) });
         } else {
-          if (!BASE_11_SYNDICATE_VILLAINS.some(v => v.id === cf.id)) {
-            BASE_11_SYNDICATE_VILLAINS.unshift({ id: cf.id, name: cf.name, role: "Custom Forge Villain", sprite: cf.sprite, pwr: cf.pwr, def: cf.def, baseHp: cf.hp, lore: "Forged custom Syndicate threat.", tip: `${cf.aura.toUpperCase()} conduit` });
-          }
-          if (!VILLAIN_OPTIONS.some(v => v.id === cf.id)) {
-            VILLAIN_OPTIONS.unshift({ id: cf.id, label: cf.name, sprite: cf.sprite, spriteKey: "boss", power: `${cf.strike} & ${cf.special}`, zone: "sahel_rift", hp: cf.hp, dmg: Math.round(cf.pwr / 7) });
-          }
+          if (!BASE_11_SYNDICATE_VILLAINS.some(v => v.id === cf.id)) BASE_11_SYNDICATE_VILLAINS.unshift({ id: cf.id, name: cf.name, role: "Custom Forge Villain", sprite: cf.sprite, pwr: cf.pwr, def: cf.def, baseHp: cf.hp, lore: "Forged custom Syndicate threat.", tip: `${cf.aura.toUpperCase()} conduit` });
+          if (!VILLAIN_OPTIONS.some(v => v.id === cf.id)) VILLAIN_OPTIONS.unshift({ id: cf.id, label: cf.name, sprite: cf.sprite, spriteKey: "boss", power: `${cf.strike} & ${cf.special}`, zone: "sahel_rift", hp: cf.hp, dmg: Math.round(cf.pwr / 7) });
         }
       });
     }
@@ -1225,18 +1268,42 @@
       else if (t.active) { t.hp -= total; spawnFloatingText(t.x + 12, t.y - 12, `-${total}`, col); if (t.hp <= 0) { t.active = false; mobsRemaining = Math.max(0, mobsRemaining - 1); spawnMarrowOrb(t.x); addTrinityCharge(10); if (mobsRemaining <= 0 && !boss.active) startWave(currentWave + 1, false); } updateHUD(); }
     }
     function generateLightning(x1, y1, x2, y2) { lightningBolts.push({ segments: [{ x1, y1, x2, y2 }], weight: 4, life: 10 }); }
+
+    function launchSolarLionCharge(damageAmt = 8) {
+      const dir = leadFacing || 1; playSound('roar'); screenShake = 16;
+      lionCharges.push({ x: leadX + dir * 24, y: (FLOOR_Y - 102) - leadY, vx: dir * 10.2, w: 122, h: 98, dir, dmg: damageAmt, life: 62, hitIds: new Set(), bossHitCooldown: 0 });
+      lionRoars.push({ x: leadX + dir * 48, y: FLOOR_Y - 52 - leadY, r: 22, life: 30 });
+    }
+
     function executeStrike() {
       if (!canActInBrawler()) return; initAudio();
-      if (beamClashState.active) { beamClashState.pos = Math.min(100, beamClashState.pos + BRAWLER_TUNING.clashPushPerTap); playSound('zap'); return; }
-      const t = getClosestTarget(leadX); playSound('zap');
-      if (t) generateLightning(leadX + 32, FLOOR_Y - 50 - leadY, t.x + 15, FLOOR_Y - 50);
-      applyDamageToTarget(t, 6, "#38bdf8"); addTrinityCharge(15);
+      if (beamClashState.active) { beamClashState.pos = Math.min(100, beamClashState.pos + BRAWLER_TUNING.clashPushPerTap); screenShake = 10; playSound('zap'); return; }
+      const dir = leadFacing || 1, t = getClosestTarget(leadX);
+      const tx = t ? t.x : leadX + 240, ty = boss.active ? FLOOR_Y - 50 + boss.y : (t ? t.y : FLOOR_Y - 50);
+
+      if (activeLead === "xochitl") { xochitlFlight = { active: true, phase: 'JUMP_RIGHT', timer: 0, startX: leadX, peakX: Math.min(390, leadX + 150), peakY: 96, daggerCd: 0 }; applyDamageToTarget(t, 5, "#f59e0b"); addTrinityCharge(16); return; }
+      if (activeLead === "sundiata") { playSound('drum'); launchSolarLionCharge(7); addTrinityCharge(18); return; }
+      if (activeLead === "wakan") { playSound('net'); tsunamiWaves.push({ x: leadX + dir * 32, y: FLOOR_Y - 64, vx: dir * 7.5, w: 34, h: 64, life: 68 }); applyDamageToTarget(t, 5, "#38bdf8"); addTrinityCharge(16); return; }
+      if (activeLead === "amina") { playSound('zap'); generateLightning(tx + 16, 0, tx + 16, FLOOR_Y); spears.push({ x: leadX + dir * 36, y: (FLOOR_Y - 56) - leadY, vx: dir * 11.5, life: 68, returning: false }); applyDamageToTarget(t, 5, "#a78bfa"); addTrinityCharge(16); return; }
+      if (activeLead === "kofi") { playSound('drum'); kofiHammerSwing = { active: true, timer: 16 }; screenShake = 12; applyDamageToTarget(t, 7, "#fbbf24"); addTrinityCharge(18); return; }
+      if (activeLead === "nenambi") { playSound('sonic'); sonicRings.push({ x: leadX + dir * 36, y: (FLOOR_Y - 52) - leadY, vx: dir * 8.5, r: 14, life: 52 }); applyDamageToTarget(t, 5, "#66fcf1"); addTrinityCharge(18); return; }
+      if (activeLead === "kensei") { playSound('hit'); generateLightning(leadX + 28, FLOOR_Y - 58 - leadY, tx + 20, ty - 6); applyDamageToTarget(t, 7, "#e2e8f0"); addTrinityCharge(17); return; }
+      playSound('zap'); generateLightning(leadX + 32, FLOOR_Y - 50 - leadY, tx + 15, ty); applyDamageToTarget(t, 6, "#38bdf8"); addTrinityCharge(15);
     }
+
     function executePlasmaOrb() {
       if (!canActInBrawler()) return; initAudio();
       if (beamClashState.active) { beamClashState.pos = Math.min(100, beamClashState.pos + 9); return; }
-      playSound('orb'); plasmaOrbs.push({ x: leadX + 35, y: FLOOR_Y - 55 - leadY, vx: leadFacing * 8.2, radius: 13, life: 80, color: "#38bdf8" }); addTrinityCharge(18);
+      const dir = leadFacing || 1;
+      if (activeLead === "sundiata") { launchSolarLionCharge(11); addTrinityCharge(20); return; }
+      if (activeLead === "wakan") { playSound('orb'); tsunamiWaves.push({ x: leadX + dir * 28, y: FLOOR_Y - 82, vx: dir * 8.4, w: 48, h: 82, life: 75 }); addTrinityCharge(20); return; }
+      if (activeLead === "kofi") { playSound('cannon'); lavaWaves.push({ x: leadX + dir * 36, y: FLOOR_Y - 24, vx: dir * 7.8, w: 58, h: 26, life: 75, friendly: true }); addTrinityCharge(20); return; }
+      if (activeLead === "nenambi") { playSound('sonic'); sonicRings.push({ x: leadX + dir * 32, y: (FLOOR_Y - 52) - leadY, vx: dir * 9.2, r: 22, life: 60 }); addTrinityCharge(20); return; }
+      if (activeLead === "amina") { playSound('celestial'); for (let i = -1; i <= 1; i++) spears.push({ x: leadX + dir * 36, y: (FLOOR_Y - 62) - leadY + i * 12, vx: dir * 11, life: 60, returning: false }); addTrinityCharge(20); return; }
+      if (activeLead === "xochitl") { for (let i = -1; i <= 1; i++) daggers.push({ x: leadX + dir * 35, y: FLOOR_Y - 60 - leadY, vx: dir * 9.2, vy: i * 1.8, life: 75 }); addTrinityCharge(20); return; }
+      playSound('orb'); plasmaOrbs.push({ x: leadX + 35, y: FLOOR_Y - 55 - leadY, vx: dir * 8.2, radius: 13, life: 80, color: "#38bdf8" }); addTrinityCharge(18);
     }
+
     function executeBurst() { if (!canActInBrawler()) return; isShieldActive = true; playSound('shield'); addTrinityCharge(16); setTimeout(() => { isShieldActive = false; }, 3200); }
     function executeTrinitySurge() {
       if (!canActInBrawler() || (trinityCharge < 67 && !lionWarActive)) return;
@@ -1270,11 +1337,35 @@
       } else { ctx.fillStyle = "#38bdf8"; ctx.fillRect(leadX, drawLeadY + 10, 48, 70); }
       if (isShieldActive || lionWarActive) { ctx.strokeStyle = lionWarActive ? "#facc15" : "#38bdf8"; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(leadX + 33, drawLeadY + 40, 46, 0, Math.PI * 2); ctx.stroke(); }
 
+      // Articulated Armored Enforcers & Hovering Drones
       enemies.forEach(e => {
         if (!e.active) return;
         if (combatStarted && !isPaused && !countdownState.active && e.x > leadX + 60) e.x -= e.speed;
-        ctx.fillStyle = "#ef4444"; ctx.fillRect(e.x, e.y, 26, e.type === "enforcer" ? 44 : 26);
+        ctx.save();
+        if (e.type === "enforcer") {
+          e.walkCycle = (e.walkCycle || 0) + 0.16;
+          const stride = Math.sin(e.walkCycle) * 4;
+          ctx.translate(e.x + 14, FLOOR_Y);
+          ctx.fillStyle = "rgba(0,0,0,0.45)";
+          ctx.beginPath(); ctx.ellipse(0, 2, 16, 4, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = "#1e293b";
+          ctx.fillRect(-9, -12, 6, 12 + stride * 0.25); ctx.fillRect(3, -12, 6, 12 - stride * 0.25);
+          ctx.fillStyle = "#334155"; ctx.strokeStyle = "#94a3b8"; ctx.lineWidth = 1.5;
+          ctx.fillRect(-14, -36, 28, 24); ctx.strokeRect(-14, -36, 28, 24);
+          ctx.fillStyle = "#0f172a"; ctx.fillRect(-9, -46, 18, 10);
+          ctx.fillStyle = "#ef4444"; ctx.fillRect(-6, -43, 12, 3.5);
+        } else {
+          e.rotorPhase = (e.rotorPhase || 0) + 0.22;
+          const hoverY = e.y + Math.sin(e.rotorPhase) * 6;
+          ctx.translate(e.x + 14, hoverY + 12);
+          ctx.fillStyle = "#1e293b"; ctx.fillRect(-18, -12, 36, 4);
+          ctx.fillStyle = "#334155"; ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 1.5;
+          ctx.beginPath(); ctx.arc(0, 0, 12, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = "#ef4444"; ctx.beginPath(); ctx.arc(-4, 0, 4, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.restore();
       });
+
       if (boss.active) {
         const bImg = ASSETS[boss.spriteKey] || ASSETS.boss;
         if (bImg && bImg.complete && bImg.naturalWidth > 0) {
@@ -1282,6 +1373,62 @@
           ctx.drawImage(bImg, 0, 0, sw, sh, boss.x, FLOOR_Y - 92, 84, 92);
         } else { ctx.fillStyle = "#f59e0b"; ctx.fillRect(boss.x, FLOOR_Y - 88, 64, 88); }
       }
+
+      // Solar Lion Charges & Roars
+      for (let i = lionCharges.length - 1; i >= 0; i--) {
+        const lc = lionCharges[i];
+        if (combatStarted && !isPaused) { lc.x += lc.vx; lc.life--; if (lc.bossHitCooldown > 0) lc.bossHitCooldown--; }
+        ctx.save(); ctx.globalAlpha = Math.min(1, lc.life / 14);
+        ctx.translate(lc.x + (lc.dir < 0 ? lc.w : 0), lc.y); ctx.scale(lc.dir, 1);
+        if (ASSETS.solarLion.complete && ASSETS.solarLion.naturalWidth > 0) ctx.drawImage(ASSETS.solarLion, 0, 0, lc.w, lc.h);
+        else { ctx.fillStyle = "#facc15"; ctx.fillRect(0, 12, lc.w, lc.h - 24); }
+        ctx.restore();
+        enemies.forEach(e => { if (e.active && !lc.hitIds.has(e.uid) && Math.abs(e.x - (lc.x + lc.w * 0.5)) < 68) { lc.hitIds.add(e.uid); applyDamageToTarget(e, lc.dmg, "#facc15"); } });
+        if (boss.active && lc.bossHitCooldown <= 0 && Math.abs((boss.x + 35) - (lc.x + lc.w * 0.5)) < 76) { lc.bossHitCooldown = 12; applyDamageToTarget(boss, lc.dmg, "#facc15"); }
+        if (lc.x < -160 || lc.x > LOGICAL_W + 160 || lc.life <= 0) lionCharges.splice(i, 1);
+      }
+      for (let i = lionRoars.length - 1; i >= 0; i--) {
+        const lr = lionRoars[i]; lr.r += 4.5; lr.life--;
+        ctx.save(); ctx.strokeStyle = `rgba(250,204,21,${Math.max(0, lr.life / 30)})`; ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.arc(lr.x, lr.y, lr.r, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+        if (lr.life <= 0) lionRoars.splice(i, 1);
+      }
+
+      // Hero Powers: Tsunami, Spears, Sonic Rings, Daggers, Lava
+      for (let i = tsunamiWaves.length - 1; i >= 0; i--) { const tw = tsunamiWaves[i]; tw.x += tw.vx; tw.life--; ctx.fillStyle = "rgba(56,189,248,0.75)"; ctx.fillRect(tw.x, tw.y, tw.w, tw.h); if (tw.life <= 0) tsunamiWaves.splice(i, 1); }
+      for (let i = spears.length - 1; i >= 0; i--) { const sp = spears[i]; sp.x += sp.vx; sp.life--; if (!sp.returning && sp.life < 32) { sp.returning = true; sp.vx *= -1; } ctx.strokeStyle = "#c084fc"; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(sp.x - 16, sp.y); ctx.lineTo(sp.x + 18, sp.y); ctx.stroke(); if (sp.life <= 0) spears.splice(i, 1); }
+      for (let i = sonicRings.length - 1; i >= 0; i--) { const sr = sonicRings[i]; sr.x += sr.vx; sr.r += 0.6; sr.life--; ctx.strokeStyle = "#66fcf1"; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(sr.x, sr.y, sr.r, 0, Math.PI * 2); ctx.stroke(); if (sr.life <= 0) sonicRings.splice(i, 1); }
+      for (let i = daggers.length - 1; i >= 0; i--) { const dg = daggers[i]; dg.x += dg.vx; dg.y += dg.vy; dg.life--; ctx.fillStyle = "#f59e0b"; ctx.fillRect(dg.x - 8, dg.y - 2, 16, 4); if (dg.life <= 0) daggers.splice(i, 1); }
+      for (let i = lavaWaves.length - 1; i >= 0; i--) { const lw = lavaWaves[i]; lw.x += lw.vx; lw.life--; ctx.fillStyle = "rgba(249,115,22,0.88)"; ctx.fillRect(lw.x, lw.y, lw.w, lw.h); if (lw.life <= 0) lavaWaves.splice(i, 1); }
+
+      // Trinity Surge Golden Beam
+      if (trinityBeam.active) {
+        const elapsed = trinityBeam.maxTimer - trinityBeam.timer, beamY = (FLOOR_Y - 48) - leadY;
+        ctx.save();
+        if (ASSETS.sundiata.complete && ASSETS.sundiata.naturalWidth > 0) ctx.drawImage(ASSETS.sundiata, Math.max(8, leadX - 66), drawLeadY + 2, 56, 76);
+        if (ASSETS.nenambi.complete && ASSETS.nenambi.naturalWidth > 0) ctx.drawImage(ASSETS.nenambi, Math.max(24, leadX - 30), drawLeadY + 4, 56, 74);
+        if (elapsed >= trinityBeam.buildup) {
+          const startX = leadX + 46, grad = ctx.createLinearGradient(0, beamY - 22, 0, beamY + 22);
+          grad.addColorStop(0, "rgba(139,92,246,0.85)"); grad.addColorStop(0.5, "rgba(102,252,241,0.98)"); grad.addColorStop(1, "rgba(250,204,21,0.95)");
+          ctx.fillStyle = grad; ctx.fillRect(startX, beamY - 18, LOGICAL_W - startX, 36);
+        }
+        ctx.restore();
+        if (combatStarted && !isPaused) { trinityBeam.timer--; if (trinityBeam.timer <= 0) trinityBeam.active = false; }
+      }
+
+      // Mother Luetta Descending Beam
+      if (luettaState.active) {
+        luettaState.timer--; luettaState.yOffset = Math.min(0, luettaState.yOffset + 2.2);
+        const beamTop = 64 + luettaState.yOffset;
+        ctx.save(); ctx.globalAlpha = Math.min(1, luettaState.timer / 20);
+        const hGrad = ctx.createLinearGradient(leadX + 32, beamTop, leadX + 32, FLOOR_Y);
+        hGrad.addColorStop(0, "rgba(253,224,71,0.68)"); hGrad.addColorStop(1, "rgba(102,252,241,0.1)");
+        ctx.fillStyle = hGrad; ctx.fillRect(leadX - 18, beamTop, 100, FLOOR_Y - beamTop);
+        if (ASSETS.luetta.complete && ASSETS.luetta.naturalWidth > 0) ctx.drawImage(ASSETS.luetta, leadX - 10, 14 + luettaState.yOffset, 84, 96);
+        ctx.restore();
+        if (luettaState.timer <= 0) luettaState.active = false;
+      }
+
       for (let i = plasmaOrbs.length - 1; i >= 0; i--) {
         const po = plasmaOrbs[i]; if (!isPaused) { po.x += po.vx; po.life--; }
         ctx.fillStyle = po.color; ctx.beginPath(); ctx.arc(po.x, po.y, po.radius, 0, Math.PI * 2); ctx.fill();
