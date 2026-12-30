@@ -1,12 +1,12 @@
 /**
  * vanguard-brawler-patch.js
  * Complete Side-Brawler Patch for Rhodes Family Legacy (Unified Combat Portal)
- * Version: 2026-12-29.unified-combat-v4.11-void-single-sprites
+ * Version: 2026-12-29.unified-combat-v4.12-void-single-sprites-locked
  */
 (function () {
   'use strict';
 
-  const PATCH_VERSION = '2026-12-29.unified-combat-v4.11-void-single-sprites';
+  const PATCH_VERSION = '2026-12-29.unified-combat-v4.12-void-single-sprites-locked';
   const MAX_VFX = 32;
   const MAX_ORBS = 12;
   const MAX_POPUPS = 16;
@@ -64,20 +64,11 @@
 
   const PRIME_SURGE_HEROES = new Set(['marcus', 'sundiata', 'nnamdi']);
 
-  // Single-frame Void cutouts (name-first, with numeric/screenshot fallbacks)
+  // Solo Void cutouts only (no multi-pose sheet fallbacks)
   const VOID_SINGLE_SPRITES = {
-    marcus_void: {
-      primary: 'marcus-void.png',
-      fallbacks: ['1797716082027(1).png', './marcus-void.png', './1797716082027(1).png']
-    },
-    symbiote_void: {
-      primary: 'symbiote-void.png',
-      fallbacks: ['1797716082027(2).png', './symbiote-void.png', './1797716082027(2).png']
-    },
-    vespera: {
-      primary: 'vespera.png',
-      fallbacks: ['Screenshot_20261225_174512_Chrome.png', './vespera.png', './Screenshot_20261225_174512_Chrome.png']
-    }
+    marcus_void: { primary: 'marcus-void.png', fallbacks: ['./marcus-void.png'] },
+    symbiote_void: { primary: 'symbiote-void.png', fallbacks: ['./symbiote-void.png'] },
+    vespera: { primary: 'vespera.png', fallbacks: ['./vespera.png'] }
   };
 
   const VOID_SHEET_FILES = new Set([
@@ -106,6 +97,17 @@
     voids: { sx: 0.0, sy: 0.19, sw: 1.0, sh: 0.63 }
   };
 
+  function getCacheBuster() {
+    const b = window.ASSET_CACHE_BUSTER;
+    return typeof b === 'string' && b.length > 0 ? b : '';
+  }
+
+  function withBuster(src) {
+    const b = getCacheBuster();
+    if (!b || !src || src.includes('?')) return src;
+    return src + b;
+  }
+
   function loadImageFallback(candidates) {
     const list = (Array.isArray(candidates) ? candidates : [candidates]).filter(Boolean);
     const entry = { img: new Image(), ready: false, failed: false, idx: 0 };
@@ -114,7 +116,7 @@
       if (entry.idx >= list.length) { entry.failed = true; return; }
       entry.img.onload = () => { entry.ready = true; };
       entry.img.onerror = next;
-      entry.img.src = list[entry.idx++];
+      entry.img.src = withBuster(list[entry.idx++]);
     };
     next();
     return entry;
@@ -123,11 +125,6 @@
   const solarLionAsset = loadImageFallback(['solar-lion-roar.png']);
   const trinityPrimeOverlay = loadImageFallback(PRIME_TRIO_ASSETS);
   const trinityVoidOverlay = loadImageFallback(VOID_TRIO_ASSETS);
-  const voidSingleAssets = {
-    marcus_void: loadImageFallback(VOID_SINGLE_SPRITES.marcus_void.fallbacks),
-    symbiote_void: loadImageFallback(VOID_SINGLE_SPRITES.symbiote_void.fallbacks),
-    vespera: loadImageFallback(VOID_SINGLE_SPRITES.vespera.fallbacks)
-  };
 
   function resolveHeroId(rawName) {
     const key = String(rawName || '').trim().toLowerCase();
@@ -161,6 +158,9 @@
   }
 
   function applyVoidSingleSpriteMapping() {
+    if (window.__rflVoidSpritesLocked) return;
+    window.__rflVoidSpritesLocked = true;
+
     if (window.BASE_SPRITES && typeof window.BASE_SPRITES === 'object') {
       window.BASE_SPRITES.marcus_void = VOID_SINGLE_SPRITES.marcus_void.primary;
       window.BASE_SPRITES.sundiata_void = VOID_SINGLE_SPRITES.symbiote_void.primary;
@@ -176,9 +176,9 @@
       window.EVOLVED_SPRITES.vespera_ascendant = VOID_SINGLE_SPRITES.vespera.primary;
     }
     if (window.SPRITE_NAME_ALIASES && typeof window.SPRITE_NAME_ALIASES === 'object') {
-      window.SPRITE_NAME_ALIASES['marcus-void.png'] = ['1797716082027(1).png'];
-      window.SPRITE_NAME_ALIASES['symbiote-void.png'] = ['1797716082027(2).png'];
-      window.SPRITE_NAME_ALIASES['vespera.png'] = ['Screenshot_20261225_174512_Chrome.png'];
+      delete window.SPRITE_NAME_ALIASES['marcus-void.png'];
+      delete window.SPRITE_NAME_ALIASES['symbiote-void.png'];
+      delete window.SPRITE_NAME_ALIASES['vespera.png'];
     }
     if (window.PORTRAIT_CROP_MAP && typeof window.PORTRAIT_CROP_MAP === 'object') {
       VOID_SHEET_FILES.forEach((f) => delete window.PORTRAIT_CROP_MAP[f]);
@@ -198,25 +198,17 @@
       });
     }
     if (window.ASSETS && typeof window.ASSETS === 'object') {
-      const bindImg = (key, spec) => {
+      const lockImg = (key, primary) => {
         const target = window.ASSETS[key];
         if (!target || typeof target !== 'object') return;
-        if (target.__rflSingleBound) return;
-        target.__rflSingleBound = true;
-        target.src = spec.primary;
-        target.onerror = function () {
-          const list = spec.fallbacks;
-          const idx = target.__rflFallbackIdx || 0;
-          if (idx < list.length) {
-            target.__rflFallbackIdx = idx + 1;
-            target.src = list[idx];
-          }
-        };
+        target.onerror = null;
+        target.datasetLoadFailed = '0';
+        target.src = withBuster(primary);
       };
-      bindImg('marcus_void', VOID_SINGLE_SPRITES.marcus_void);
-      bindImg('sundiata_void', VOID_SINGLE_SPRITES.symbiote_void);
-      bindImg('vespera', VOID_SINGLE_SPRITES.vespera);
-      bindImg('vespera_ascendant', VOID_SINGLE_SPRITES.vespera);
+      lockImg('marcus_void', VOID_SINGLE_SPRITES.marcus_void.primary);
+      lockImg('sundiata_void', VOID_SINGLE_SPRITES.symbiote_void.primary);
+      lockImg('vespera', VOID_SINGLE_SPRITES.vespera.primary);
+      lockImg('vespera_ascendant', VOID_SINGLE_SPRITES.vespera.primary);
     }
   }
 
@@ -234,21 +226,27 @@
 
       const img = card.querySelector('img.card-img, img');
       if (img && !img.alt.toLowerCase().includes('crest') && !img.src.includes('packed-marrow-tree')) {
-        img.style.display = '';
-        img.style.objectFit = 'contain';
-        img.style.objectPosition = '50% 12%';
-        img.style.transform = '';
-        if (!img.src.endsWith('/' + rule.spec.primary) && img.getAttribute('src') !== rule.spec.primary) {
-          img.setAttribute('src', rule.spec.primary);
+        const curSrc = img.getAttribute('src') || '';
+        const usesSheet = Array.from(VOID_SHEET_FILES).some((f) => curSrc.includes(f));
+        if (usesSheet || !curSrc.includes(rule.spec.primary)) {
+          img.style.display = '';
+          img.style.objectFit = 'contain';
+          img.style.objectPosition = '50% 12%';
+          img.style.transform = '';
+          img.setAttribute('src', withBuster(rule.spec.primary));
         }
       }
 
       const cropBox = card.querySelector('.crop-box');
       if (cropBox) {
-        cropBox.style.backgroundImage = `url("./${rule.spec.primary}")`;
-        cropBox.style.backgroundSize = 'contain';
-        cropBox.style.backgroundPosition = '50% 12%';
-        cropBox.style.backgroundRepeat = 'no-repeat';
+        const bg = cropBox.style.backgroundImage || '';
+        const usesSheet = Array.from(VOID_SHEET_FILES).some((f) => bg.includes(f));
+        if (usesSheet || !bg.includes(rule.spec.primary)) {
+          cropBox.style.backgroundImage = `url("./${withBuster(rule.spec.primary)}")`;
+          cropBox.style.backgroundSize = 'contain';
+          cropBox.style.backgroundPosition = '50% 12%';
+          cropBox.style.backgroundRepeat = 'no-repeat';
+        }
       }
     });
   }
@@ -367,7 +365,7 @@
       const src = cfg.candidates[entry.candidateIdx++];
       entry.img.onload = () => { entry.status = 'ready'; };
       entry.img.onerror = next;
-      entry.img.src = src;
+      entry.img.src = withBuster(src);
     };
     tryNext();
     return entry;
@@ -1047,25 +1045,6 @@
           ctx.restore();
         }
 
-        // Optional crisp single-sprite Void canvas accent when standing in Versus mode
-        if (gs && gs.mode === 'versus' && gs.enemy && gs.enemy.hp > 0) {
-          const eKey = String(gs.enemy.id || gs.enemy.name || '').toLowerCase();
-          const vAsset = eKey.includes('marcus') ? voidSingleAssets.marcus_void
-            : (eKey.includes('symbio') || eKey.includes('sundiata')) ? voidSingleAssets.symbiote_void
-            : eKey.includes('vespera') ? voidSingleAssets.vespera : null;
-          if (vAsset && vAsset.ready && vAsset.img.complete && vAsset.img.naturalWidth > 0) {
-            const ex = typeof gs.enemy.x === 'number' ? gs.enemy.x : w * 0.72;
-            const spriteH = Math.min(118, groundY * 0.62);
-            const spriteW = spriteH * (vAsset.img.naturalWidth / Math.max(1, vAsset.img.naturalHeight));
-            ctx.save();
-            ctx.globalAlpha = 0.28;
-            ctx.translate(ex + spriteW * 0.5, groundY);
-            if (ex >= heroX) ctx.scale(-1, 1);
-            ctx.drawImage(vAsset.img, -spriteW * 0.5, -spriteH, spriteW, spriteH);
-            ctx.restore();
-          }
-        }
-
         PATCH_FX.vfx.forEach((fx) => {
           fx.age += dt; const t = Math.min(1, fx.age / fx.life);
           if (fx.type === 'zokito_dagger') { const px = fx.x + (fx.vx || 280) * fx.age, py = fx.y + (fx.vy || 0) * fx.age; ctx.save(); ctx.translate(px, py); ctx.rotate(Math.atan2(fx.vy || 0, fx.vx || 280)); ctx.fillStyle = '#0f172a'; ctx.strokeStyle = '#fb923c'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(15, 0); ctx.quadraticCurveTo(-2, -6, -13, -2); ctx.quadraticCurveTo(-6, 5, 15, 0); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore(); }
@@ -1149,7 +1128,7 @@
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bootPatch); else bootPatch();
   let retries = 0;
-  const retryTimer = setInterval(() => { wireHooksOnce(); retries += 1; if (retries > 12) clearInterval(retryTimer); }, 800);
+  const retryTimer = setInterval(() => { syncVoidCardsAndCropsInDom(); retries += 1; if (retries > 6) clearInterval(retryTimer); }, 900);
   setInterval(() => syncTrinitySurgeButton(false), 1200);
   console.info(`[RFL Brawler Patch] v${PATCH_VERSION} active.`);
 })();
