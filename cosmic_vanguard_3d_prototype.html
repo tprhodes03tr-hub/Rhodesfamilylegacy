@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Cosmic Vanguard: Star-Woven Lineage — 3D Orbital Prototype</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #03050c;
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    color: #f4f7ff;
+  }
+  #game-canvas {
+    position: fixed; inset: 0; width: 100%; height: 100%;
+    display: block; touch-action: none; z-index: 1;
+  }
+
+  /* HUD Overlay */
+  .hud {
+    position: fixed; inset: 0; pointer-events: none; z-index: 10;
+    display: flex; flex-direction: column; justify-content: space-between;
+    padding: 12px 14px 18px;
+  }
+  .top-bar {
+    display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap;
+  }
+  .panel {
+    background: rgba(8, 13, 28, 0.72);
+    border: 1px solid rgba(235, 193, 94, 0.45);
+    border-radius: 10px;
+    padding: 8px 12px;
+    backdrop-filter: blur(6px);
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.45);
+    pointer-events: auto;
+  }
+  .title-badge {
+    font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase;
+    color: #f2c96b; font-weight: 700;
+  }
+  .sector-name {
+    font-size: 15px; font-weight: 800; color: #fff; margin-top: 2px;
+  }
+  .stats-row {
+    display: flex; gap: 14px; font-size: 12px; font-weight: 700; margin-top: 4px;
+  }
+  .stat-val { color: #6be7ff; }
+  .stat-gold { color: #f2c96b; }
+
+  /* Supernova Timer */
+  .timer-box { text-align: center; min-width: 148px; }
+  .timer-label {
+    font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase;
+    color: #ff8e8e; font-weight: 700;
+  }
+  .timer-val {
+    font-size: 22px; font-weight: 900; font-variant-numeric: tabular-nums;
+    color: #ffcf70; text-shadow: 0 0 12px rgba(255, 120, 60, 0.7);
+  }
+  .bar-bg {
+    width: 100%; height: 6px; background: rgba(255,255,255,0.12);
+    border-radius: 99px; overflow: hidden; margin-top: 5px;
+  }
+  .bar-fill {
+    height: 100%; width: 100%;
+    background: linear-gradient(90deg, #ff5e5e, #f2c96b);
+    transition: width 0.15s linear;
+  }
+  .shield-fill {
+    background: linear-gradient(90deg, #3fd0ff, #a3f0ff);
+  }
+
+  /* Reticle */
+  .reticle {
+    position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    width: 56px; height: 56px; pointer-events: none; z-index: 5;
+    border: 1.5px solid rgba(242, 201, 107, 0.55); border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .reticle::after {
+    content: ""; width: 6px; height: 6px; border-radius: 50%;
+    background: #f2c96b; box-shadow: 0 0 10px #f2c96b;
+  }
+
+  /* Bottom Controls */
+  .bottom-bar {
+    display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; flex-wrap: wrap;
+  }
+  .hero-btns {
+    display: flex; gap: 8px; flex-wrap: wrap; pointer-events: auto;
+  }
+  .btn {
+    border: 1px solid rgba(242, 201, 107, 0.55);
+    background: rgba(12, 18, 38, 0.85);
+    color: #fff; padding: 10px 12px; border-radius: 10px;
+    font-size: 12px; font-weight: 800; letter-spacing: 0.03em;
+    cursor: pointer; touch-action: manipulation;
+    transition: transform 0.08s ease, background 0.15s ease, opacity 0.15s ease;
+    display: flex; flex-direction: column; align-items: flex-start; min-width: 104px;
+  }
+  .btn:active { transform: scale(0.95); }
+  .btn small { font-size: 10px; font-weight: 600; opacity: 0.8; margin-top: 2px; }
+  .btn.astraea { border-color: #f2c96b; color: #ffe7a3; }
+  .btn.drifter { border-color: #6b8cff; color: #b7c8ff; }
+  .btn.pulsar { border-color: #e278ff; color: #f1bdff; }
+  .btn.sobek { border-color: #5ee7ff; color: #bcf4ff; }
+  .btn.cooldown { opacity: 0.45; pointer-events: none; }
+
+  .action-group {
+    display: flex; gap: 8px; align-items: center; pointer-events: auto;
+  }
+  .fire-btn {
+    width: 78px; height: 78px; border-radius: 50%;
+    border: 2px solid #f2c96b;
+    background: radial-gradient(circle, rgba(242,201,107,0.42), rgba(14,20,42,0.92));
+    color: #fff; font-weight: 900; font-size: 13px; letter-spacing: 0.08em;
+    box-shadow: 0 0 22px rgba(242, 201, 107, 0.35);
+    cursor: pointer; touch-action: manipulation;
+  }
+  .fire-btn:active { transform: scale(0.92); background: rgba(242, 201, 107, 0.7); }
+
+  .toggle-btn {
+    background: rgba(12, 18, 38, 0.88);
+    border: 1px solid rgba(107, 231, 255, 0.5);
+    color: #9beeff; border-radius: 8px; padding: 8px 10px;
+    font-size: 11px; font-weight: 800; cursor: pointer;
+  }
+
+  /* Toast / Status */
+  .toast {
+    position: fixed; top: 88px; left: 50%; transform: translateX(-50%);
+    background: rgba(10, 15, 32, 0.9); border: 1px solid #f2c96b;
+    color: #ffe8a3; padding: 7px 16px; border-radius: 99px;
+    font-size: 12px; font-weight: 800; letter-spacing: 0.05em;
+    opacity: 0; pointer-events: none; transition: opacity 0.25s ease;
+    z-index: 20; white-space: nowrap;
+  }
+  .toast.show { opacity: 1; }
+
+  /* Start / End Overlay */
+  .overlay {
+    position: fixed; inset: 0; z-index: 30;
+    background: radial-gradient(circle at center, rgba(16, 22, 48, 0.86), rgba(3, 5, 12, 0.96));
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 24px; text-align: center;
+  }
+  .overlay h1 {
+    font-size: 28px; letter-spacing: 0.08em; color: #f2c96b;
+    text-transform: uppercase; margin-bottom: 8px;
+  }
+  .overlay p {
+    max-width: 460px; font-size: 14px; line-height: 1.5; color: #d5def7; margin-bottom: 18px;
+  }
+  .start-btn {
+    padding: 14px 32px; border-radius: 99px; border: 2px solid #f2c96b;
+    background: linear-gradient(135deg, #d4a13a, #7d5612);
+    color: #fff; font-size: 15px; font-weight: 900; letter-spacing: 0.1em;
+    text-transform: uppercase; cursor: pointer;
+    box-shadow: 0 0 28px rgba(242, 201, 107, 0.45);
+  }
+  .start-btn:active { transform: scale(0.96); }
+  .hint { font-size: 11px; color: #9db0e0; margin-top: 14px; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<canvas id="game-canvas"></canvas>
+<div class="reticle" id="reticle"></div>
+<div class="toast" id="toast">SECTOR LOCKED</div>
+
+<div class="hud">
+  <div class="top-bar">
+    <div class="panel">
+      <div class="title-badge">Cosmic Vanguard • Star-Woven Lineage</div>
+      <div class="sector-name" id="sector-label">Sector 1: Orion's Belt</div>
+      <div class="stats-row">
+        <span>SCORE <span class="stat-gold" id="score-el">0</span></span>
+        <span>HULL <span class="stat-val" id="hull-el">100%</span></span>
+        <span>WAVE <span class="stat-val" id="wave-el">1</span></span>
+      </div>
+      <div class="bar-bg"><div class="bar-fill shield-fill" id="hull-bar"></div></div>
+    </div>
+
+    <div class="panel timer-box">
+      <div class="timer-label">Supernova Core</div>
+      <div class="timer-val" id="timer-el">60.0s</div>
+      <div class="bar-bg"><div class="bar-fill" id="timer-bar"></div></div>
+    </div>
+
+    <div class="panel" style="display:flex; gap:6px;">
+      <button class="toggle-btn" id="gyro-btn">GYRO: OFF</button>
+    </div>
+  </div>
+
+  <div class="bottom-bar">
+    <div class="hero-btns">
+      <button class="btn astraea" id="btn-astraea">
+        ASTRAEA PRIME
+        <small>Tri-Star Beam</small>
+      </button>
+      <button class="btn drifter" id="btn-drifter">
+        VOID-DRIFTER
+        <small>Wormhole Fold</small>
+      </button>
+      <button class="btn pulsar" id="btn-pulsar">
+        PULSAR QUEEN
+        <small>Gamma EMP</small>
+      </button>
+      <button class="btn sobek" id="btn-sobek">
+        SOBEK-ORION
+        <small>Dog-Star Aegis</small>
+      </button>
+    </div>
+
+    <div class="action-group">
+      <button class="fire-btn" id="btn-fire">FIRE</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="overlay">
+  <h1>Cosmic Vanguard</h1>
+  <p>
+    Defend Earth's orbital perimeter against incoming <strong>Magnetar Choirs</strong>
+    before the destabilized <strong>Supernova Core</strong> collapses.
+    Drag to steer your 3D cockpit view (or enable Gyro on mobile), tap <strong>FIRE</strong>
+    to blast drones, and trigger your <strong>Star-Woven Trinity</strong> &amp; <strong>Sobek-Orion</strong> abilities.
+  </p>
+  <button class="start-btn" id="start-btn">Launch Orbital Deck</button>
+  <div class="hint">Rhodes Family Legacy • Stage 1 3D Prototype (rfl-bridge.js ready)</div>
+</div>
+
+<!-- Three.js CDN -->
+<script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
+<script>
+(() => {
+  const canvas = document.getElementById('game-canvas');
+  const overlay = document.getElementById('overlay');
+  const startBtn = document.getElementById('start-btn');
+  const gyroBtn = document.getElementById('gyro-btn');
+  const fireBtn = document.getElementById('btn-fire');
+  const toastEl = document.getElementById('toast');
+
+  const scoreEl = document.getElementById('score-el');
+  const hullEl = document.getElementById('hull-el');
+  const hullBar = document.getElementById('hull-bar');
+  const waveEl = document.getElementById('wave-el');
+  const timerEl = document.getElementById('timer-el');
+  const timerBar = document.getElementById('timer-bar');
+
+  const btnAstraea = document.getElementById('btn-astraea');
+  const btnDrifter = document.getElementById('btn-drifter');
+  const btnPulsar = document.getElementById('btn-pulsar');
+  const btnSobek = document.getElementById('btn-sobek');
+
+  // --- THREE.JS SCENE SETUP ---
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x03050c);
+  scene.fog = new THREE.FogExp2(0x040714, 0.008);
+
+  const camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 400);
+  camera.position.set(0, 2, 12);
+
+  // Lights
+  const ambient = new THREE.AmbientLight(0x4b5c8a, 0.9);
+  scene.add(ambient);
+  const sunLight = new THREE.DirectionalLight(0xf2c96b, 1.8);
+  sunLight.position.set(20, 30, 15);
+  scene.add(sunLight);
+  const rimLight = new THREE.PointLight(0x6be7ff, 2.0, 120);
+  rimLight.position.set(-15, 8, -20);
+  scene.add(rimLight);
+
+  // Starfield
+  const starGeo = new THREE.BufferGeometry();
+  const starCount = 1200;
+  const starPos = new Float32Array(starCount * 3);
+  for (let i = 0; i < starCount * 3; i += 3) {
+    starPos[i] = (Math.random() - 0.5) * 260;
+    starPos[i + 1] = (Math.random() - 0.5) * 180;
+    starPos[i + 2] = (Math.random() - 0.5) * 260;
+  }
+  starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+  const starMat = new THREE.PointsMaterial({ color: 0xe6eeff, size: 0.55, transparent: true, opacity: 0.85 });
+  const stars = new THREE.Points(starGeo, starMat);
+  scene.add(stars);
+
+  // Curved Earth Horizon below
+  const earthGeo = new THREE.SphereGeometry(58, 48, 32);
+  const earthMat = new THREE.MeshStandardMaterial({
+    color: 0x0c2e59,
+    emissive: 0x061936,
+    roughness: 0.65,
+    metalness: 0.15
+  });
+  const earth = new THREE.Mesh(earthGeo, earthMat);
+  earth.position.set(0, -61, -24);
+  scene.add(earth);
+
+  // Atmospheric Glow Ring
+  const glowGeo = new THREE.SphereGeometry(59.2, 48, 32);
+  const glowMat = new THREE.MeshBasicMaterial({
+    color: 0x3fa9ff,
+    transparent: true,
+    opacity: 0.16,
+    side: THREE.BackSide
+  });
+  const atmo = new THREE.Mesh(glowGeo, glowMat);
+  atmo.position.copy(earth.position);
+  scene.add(atmo);
+
+  // Supernova Core in distance
+  const coreGeo = new THREE.IcosahedronGeometry(3.8, 2);
+  const coreMat = new THREE.MeshBasicMaterial({ color: 0xffd275, wireframe: false });
+  const supernovaCore = new THREE.Mesh(coreGeo, coreMat);
+  supernovaCore.position.set(0, 12, -55);
+  scene.add(supernovaCore);
+
+  const haloGeo = new THREE.RingGeometry(4.8, 6.2, 48);
+  const haloMat = new THREE.MeshBasicMaterial({
+    color: 0xff6b4a, side: THREE.DoubleSide, transparent: true, opacity: 0.6
+  });
+  const coreHalo = new THREE.Mesh(haloGeo, haloMat);
+  coreHalo.position.copy(supernovaCore.position);
+  scene.add(coreHalo);
+
+  // Dog-Star Aegis Dome (Sobek-Orion)
+  const shieldGeo = new THREE.SphereGeometry(8.5, 24, 16);
+  const shieldMat = new THREE.MeshBasicMaterial({
+    color: 0x5ee7ff, transparent: true, opacity: 0.0, wireframe: true
+  });
+  const aegisDome = new THREE.Mesh(shieldGeo, shieldMat);
+  aegisDome.position.set(0, 1.5, 8);
+  scene.add(aegisDome);
+
+  // Flying Vanguard Wingmen (Representing the Star-Woven Trinity)
+  function makeOrbitalUnit(colorHex, x, y, z) {
+    const grp = new THREE.Group();
+    const body = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.55, 0),
+      new THREE.MeshStandardMaterial({ color: colorHex, emissive: colorHex, emissiveIntensity: 0.6 })
+    );
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(0.9, 0.05, 8, 24),
+      new THREE.MeshBasicMaterial({ color: 0xf2c96b })
+    );
+    ring.rotation.x = Math.PI / 2;
+    grp.add(body, ring);
+    grp.position.set(x, y, z);
+    scene.add(grp);
+    return grp;
+  }
+  const wingAstraea = makeOrbitalUnit(0xf2c96b, 0, 1.5, 4.5);
+  const wingDrifter = makeOrbitalUnit(0x6b8cff, -3.5, 0.8, 5.5);
+  const wingPulsar = makeOrbitalUnit(0xe278ff, 3.5, 0.8, 5.5);
+
+  // --- GAME STATE ---
+  let running = false;
+  let score = 0;
+  let hull = 100;
+  let wave = 1;
+  let timeLeft = 60.0;
+  let shieldActive = 0;
+  let spawnTimer = 0;
+  let yaw = 0;
+  let pitch = 0;
+  let gyroEnabled = false;
+
+  const enemies = [];
+  const lasers = [];
+  const cooldowns = { astraea: 0, drifter: 0, pulsar: 0, sobek: 0 };
+
+  function showToast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => toastEl.classList.remove('show'), 1600);
+  }
+
+  function spawnEnemy() {
+    const grp = new THREE.Group();
+    const mat = new THREE.MeshStandardMaterial({
+      color: 0xa2b2cc,
+      emissive: 0x2b1d45,
+      roughness: 0.35,
+      metalness: 0.8
+    });
+    const core = new THREE.Mesh(new THREE.DodecahedronGeometry(1.15, 0), mat);
+    const band = new THREE.Mesh(
+      new THREE.TorusGeometry(1.55, 0.08, 8, 24),
+      new THREE.MeshBasicMaterial({ color: 0xbe6bff })
+    );
+    grp.add(core, band);
+
+    const spreadX = (Math.random() - 0.5) * 34;
+    const spreadY = Math.random() * 14 - 1;
+    grp.position.set(spreadX, spreadY, -68 - Math.random() * 20);
+    grp.userData = {
+      hp: 1 + Math.floor(wave / 3),
+      speed: 7 + wave * 1.1 + Math.random() * 3
+    };
+    scene.add(grp);
+    enemies.push(grp);
+  }
+
+  function fireLaser() {
+    if (!running) return;
+    const geo = new THREE.CylinderGeometry(0.1, 0.1, 2.2, 6);
+    geo.rotateX(Math.PI / 2);
+    const mat = new THREE.MeshBasicMaterial({ color: 0xf2c96b });
+    const bolt = new THREE.Mesh(geo, mat);
+
+    const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
+    bolt.position.copy(camera.position).addScaledVector(dir, 1.8);
+    bolt.quaternion.copy(camera.quaternion);
+    bolt.userData = { vel: dir.multiplyScalar(68), life: 1.8 };
+    scene.add(bolt);
+    lasers.push(bolt);
+  }
+
+  function triggerAbility(key) {
+    if (!running || cooldowns[key] > 0) return;
+    if (key === 'astraea') {
+      // Clears center corridor with golden beam & adds time
+      cooldowns.astraea = 10;
+      timeLeft = Math.min(60, timeLeft + 5);
+      for (let i = enemies.length - 1; i >= 0; i--) {
+        if (Math.abs(enemies[i].position.x) < 12) {
+          scene.remove(enemies[i]);
+          enemies.splice(i, 1);
+          score += 150;
+        }
+      }
+      showToast('ASTRAEA PRIME: TRI-STAR ALIGNMENT!');
+    } else if (key === 'drifter') {
+      // Wormhole Fold: pushes enemies back & adds stability time
+      cooldowns.drifter = 12;
+      enemies.forEach(e => { e.position.z -= 28; });
+      timeLeft = Math.min(60, timeLeft + 4);
+      showToast('VOID-DRIFTER: WORMHOLE FOLD!');
+    } else if (key === 'pulsar') {
+      // Gamma Burst EMP: destroys all active Magnetar drones
+      cooldowns.pulsar = 16;
+      const cleared = enemies.length;
+      enemies.forEach(e => scene.remove(e));
+      enemies.length = 0;
+      score += cleared * 120;
+      showToast('PULSAR QUEEN: 1054 GAMMA BURST!');
+    } else if (key === 'sobek') {
+      // Dog-Star Aegis: 6s shield immunity
+      cooldowns.sobek = 14;
+      shieldActive = 6;
+      hull = Math.min(100, hull + 15);
+      showToast('SOBEK-ORION: DOG-STAR AEGIS ACTIVE!');
+    }
+    updateHUD();
+  }
+
+  function updateHUD() {
+    scoreEl.textContent = score.toLocaleString();
+    hullEl.textContent = Math.max(0, Math.round(hull)) + '%';
+    hullBar.style.width = Math.max(0, hull) + '%';
+    waveEl.textContent = wave;
+    timerEl.textContent = Math.max(0, timeLeft).toFixed(1) + 's';
+    timerBar.style.width = Math.max(0, (timeLeft / 60) * 100) + '%';
+
+    btnAstraea.classList.toggle('cooldown', cooldowns.astraea > 0);
+    btnDrifter.classList.toggle('cooldown', cooldowns.drifter > 0);
+    btnPulsar.classList.toggle('cooldown', cooldowns.pulsar > 0);
+    btnSobek.classList.toggle('cooldown', cooldowns.sobek > 0);
+  }
+
+  function endGame(reason) {
+    running = false;
+    overlay.classList.remove('hidden');
+    overlay.querySelector('h1').textContent = reason;
+    overlay.querySelector('p').innerHTML =
+      `Final Score: <strong>${score.toLocaleString()}</strong> • Wave Reached: <strong>${wave}</strong>.<br>` +
+      `Tap below to relaunch the 3D Orbital Deck and stabilize the Supernova Core.`;
+    startBtn.textContent = 'Play Again';
+  }
+
+  function startGame() {
+    enemies.forEach(e => scene.remove(e));
+    lasers.forEach(l => scene.remove(l));
+    enemies.length = 0;
+    lasers.length = 0;
+    score = 0; hull = 100; wave = 1; timeLeft = 60.0; shieldActive = 0;
+    cooldowns.astraea = cooldowns.drifter = cooldowns.pulsar = cooldowns.sobek = 0;
+    yaw = 0; pitch = 0;
+    running = true;
+    overlay.classList.add('hidden');
+    showToast('ORION SECTOR ENGAGED');
+    updateHUD();
+  }
+
+  // --- INPUT: TOUCH/MOUSE LOOK ---
+  let dragging = false, lastX = 0, lastY = 0;
+  canvas.addEventListener('pointerdown', e => {
+    dragging = true; lastX = e.clientX; lastY = e.clientY;
+  });
+  window.addEventListener('pointermove', e => {
+    if (!dragging || gyroEnabled) return;
+    const dx = e.clientX - lastX;
+    const dy = e.clientY - lastY;
+    lastX = e.clientX; lastY = e.clientY;
+    yaw -= dx * 0.004;
+    pitch -= dy * 0.004;
+    pitch = Math.max(-0.55, Math.min(0.65, pitch));
+    yaw = Math.max(-1.1, Math.min(1.1, yaw));
+  });
+  window.addEventListener('pointerup', () => { dragging = false; });
+
+  // Gyro toggle (mobile)
+  function onOrientation(e) {
+    if (!gyroEnabled) return;
+    if (e.gamma !== null && e.beta !== null) {
+      yaw = THREE.MathUtils.clamp(-e.gamma * 0.025, -1.1, 1.1);
+      pitch = THREE.MathUtils.clamp((e.beta - 60) * 0.018, -0.5, 0.65);
+    }
+  }
+  gyroBtn.addEventListener('click', async () => {
+    if (!gyroEnabled) {
+      if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+        try { await DeviceOrientationEvent.requestPermission(); } catch (_) {}
+      }
+      window.addEventListener('deviceorientation', onOrientation);
+      gyroEnabled = true;
+      gyroBtn.textContent = 'GYRO: ON';
+      showToast('GYROSCOPE ENABLED');
+    } else {
+      gyroEnabled = false;
+      gyroBtn.textContent = 'GYRO: OFF';
+    }
+  });
+
+  startBtn.addEventListener('click', startGame);
+  fireBtn.addEventListener('click', fireLaser);
+  btnAstraea.addEventListener('click', () => triggerAbility('astraea'));
+  btnDrifter.addEventListener('click', () => triggerAbility('drifter'));
+  btnPulsar.addEventListener('click', () => triggerAbility('pulsar'));
+  btnSobek.addEventListener('click', () => triggerAbility('sobek'));
+  window.addEventListener('keydown', e => {
+    if (e.code === 'Space') fireLaser();
+  });
+
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+
+  // --- MAIN LOOP ---
+  const clock = new THREE.Clock();
+  function animate() {
+    requestAnimationFrame(animate);
+    const dt = Math.min(clock.getDelta(), 0.05);
+    const t = clock.elapsedTime;
+
+    // Subtle rotation for live atmosphere
+    earth.rotation.y += dt * 0.03;
+    supernovaCore.rotation.y += dt * 0.4;
+    supernovaCore.rotation.x += dt * 0.25;
+    coreHalo.rotation.z -= dt * 0.5;
+    const pulse = 1 + Math.sin(t * 4) * 0.08;
+    supernovaCore.scale.setScalar(pulse);
+
+    // Wingmen bobbing
+    wingAstraea.position.y = 1.5 + Math.sin(t * 2.2) * 0.25;
+    wingDrifter.position.y = 0.8 + Math.cos(t * 2.0) * 0.28;
+    wingPulsar.position.y = 0.8 + Math.sin(t * 2.6 + 1) * 0.28;
+    wingAstraea.rotation.y += dt * 0.8;
+    wingDrifter.rotation.y -= dt * 0.9;
+    wingPulsar.rotation.y += dt * 1.1;
+
+    // Camera look
+    const euler = new THREE.Euler(pitch, yaw, 0, 'YXZ');
+    camera.quaternion.setFromEuler(euler);
+
+    if (running) {
+      timeLeft -= dt;
+      if (timeLeft <= 0) return endGame('SUPERNOVA COLLAPSE');
+
+      Object.keys(cooldowns).forEach(k => {
+        if (cooldowns[k] > 0) cooldowns[k] = Math.max(0, cooldowns[k] - dt);
+      });
+      if (shieldActive > 0) {
+        shieldActive -= dt;
+        aegisDome.material.opacity = 0.26 + Math.sin(t * 10) * 0.08;
+      } else {
+        aegisDome.material.opacity = 0;
+      }
+
+      spawnTimer -= dt;
+      if (spawnTimer <= 0) {
+        spawnEnemy();
+        spawnTimer = Math.max(0.65, 1.9 - wave * 0.14);
+      }
+
+      // Move enemies
+      for (let i = enemies.length - 1; i >= 0; i--) {
+        const e = enemies[i];
+        e.position.z += e.userData.speed * dt;
+        e.rotation.x += dt * 1.2;
+        e.rotation.y += dt * 0.9;
+
+        if (e.position.z > camera.position.z - 2) {
+          scene.remove(e);
+          enemies.splice(i, 1);
+          if (shieldActive <= 0) {
+            hull -= 14;
+            if (hull <= 0) return endGame('ORBITAL PERIMETER BREACHED');
+          } else {
+            score += 50;
+          }
+        }
+      }
+
+      // Move lasers & hit detection
+      for (let i = lasers.length - 1; i >= 0; i--) {
+        const l = lasers[i];
+        l.position.addScaledVector(l.userData.vel, dt);
+        l.userData.life -= dt;
+        let hit = false;
+        for (let j = enemies.length - 1; j >= 0; j--) {
+          if (l.position.distanceTo(enemies[j].position) < 2.2) {
+            enemies[j].userData.hp -= 1;
+            hit = true;
+            if (enemies[j].userData.hp <= 0) {
+              scene.remove(enemies[j]);
+              enemies.splice(j, 1);
+              score += 100;
+              timeLeft = Math.min(60, timeLeft + 1.2);
+              const nextWave = 1 + Math.floor(score / 1000);
+              if (nextWave > wave) {
+                wave = nextWave;
+                showToast('WAVE ' + wave + ' — INTENSIFYING');
+              }
+            }
+            break;
+          }
+        }
+        if (hit || l.userData.life <= 0) {
+          scene.remove(l);
+          lasers.splice(i, 1);
+        }
+      }
+      updateHUD();
+    }
+
+    renderer.render(scene, camera);
+  }
+  animate();
+})();
+</script>
+</body>
+</html>
