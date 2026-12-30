@@ -1201,7 +1201,7 @@
     let trinityBeam = { active: false, timer: 0, maxTimer: 82, buildup: 24, dir: 1, isVoid: false }, luettaState = { active: false, timer: 120, yOffset: -55 };
     let beamClashState = { active: false, phase: "NEXUS", pos: 50, timer: 0, nexusTimer: 26, lionTimer: 66, fadeTimer: 20 }, voidSurgeBeam = { active: false, timer: 0 }, comicSplash = { active: false, text: "", timer: 0, color: "#facc15" };
     let currentWave = 1, mobsRemaining = 15, mobsTotal = 15, pendingSpawns = 0, enemies = [];
-    let boss = { x: 356, y: 0, hp: 160, maxHp: 160, dmg: 12, active: false, type: "chrono", label: "Chrono-Lock", spriteKey: "boss", phase: 1, isVersusBoss: false, shieldActive: false, shieldTimer: 0, recentHits: 0, hitStreak: 0, snareTimer: 0 };
+    let boss = { x: 356, y: 0, hp: 160, maxHp: 160, dmg: 12, active: false, type: "chrono", label: "Chrono-Lock", spriteKey: "boss", phase 1, isVersusBoss: false, shieldActive: false, shieldTimer: 0, recentHits: 0, hitStreak: 0, snareTimer: 0 };
     let screenShake = 0, gameActive = true, lightningBolts = [], enemyBullets = [], plasmaOrbs = [];
 
     window.gameState = {
@@ -2083,60 +2083,6 @@
     function toggleForgeWalkPreview() { forgeWalkActive = !forgeWalkActive; document.getElementById("rflWalkPreviewBtn").textContent = forgeWalkActive ? "⏸ Stop" : "▶ Walk"; if (forgeWalkActive) forgeWalkTimer = setInterval(() => { forgePreviewFrame++; applyForgeSlicerPreview(); }, 210); else if (forgeWalkTimer) { clearInterval(forgeWalkTimer); forgeWalkTimer = null; } }
     function copyForgeBuildCode() { const p = { n: document.getElementById("rflForgeName")?.value || "Nova Vanguard", a: document.getElementById("rflForgeAlign")?.value || "hero", f: document.getElementById("rflForgeFaction")?.value || "detroit", r: document.getElementById("rflForgeRival")?.value || "", b: document.getElementById("rflForgeChassis")?.value || "marcus", e: document.getElementById("rflForgeAscended")?.value || "marcus_evo", au: document.getElementById("rflForgeAura")?.value || "cyan", sh: document.getElementById("rflForgeShield")?.value || "hex", st: document.getElementById("rflForgeStrike")?.value || "Volt Slash", sp: document.getElementById("rflForgeSpecial")?.value || "Nova Surge", p: Number(document.getElementById("rflForgePwr")?.value || 90), d: Number(document.getElementById("rflForgeDef")?.value || 88), h: Number(document.getElementById("rflForgeHp")?.value || 110), c: Number(document.getElementById("rflForgeCols")?.value || 3), ro: Number(document.getElementById("rflForgeRows")?.value || 1), ri: Number(document.getElementById("rflForgeRowIdx")?.value || 0), t: forgeTier }; prompt("Copy Build Code:", "RFL1:" + btoa(unescape(encodeURIComponent(JSON.stringify(p))))); }
     function importForgeBuildCode() { const raw = prompt("Paste Build Code (RFL1:...):"); if (!raw || !raw.trim().startsWith("RFL1:")) return; try { const p = JSON.parse(decodeURIComponent(escape(atob(raw.trim().slice(5))))); ["rflForgeName","rflForgeAlign","rflForgeFaction","rflForgeRival","rflForgeChassis","rflForgeAscended","rflForgeAura","rflForgeShield","rflForgeStrike","rflForgeSpecial","rflForgePwr","rflForgeDef","rflForgeHp","rflForgeCols","rflForgeRows","rflForgeRowIdx"].forEach((id, i) => { const k = ["n","a","f","r","b","e","au","sh","st","sp","p","d","h","c","ro","ri"]; const el = document.getElementById(id); if (el && p[k[i]] !== undefined) el.value = p[k[i]]; }); forgeTier = Math.max(1, Math.min(3, Number(p.t || 1))); updateForgeBudgetUI(); applyForgeSlicerPreview(); saveCustomForgeFighter(); } catch (e) { logBrawler("Invalid Build Code."); } }
-
-    // === EMBEDDED VFX-ONLY BRAWLER PATCH ===
-    (function initEmbeddedVfxPatch() {
-      const FX = { marcusCharge: 0, luettaTimer: 0, primeSurge: 0, voidSurge: 0, fissures: [], bolts: [], popups: [], walletPts: 0, walletTick: 0 };
-      window.RFLResetPatchMatch = () => { FX.marcusCharge = 0; FX.luettaTimer = 0; FX.primeSurge = 0; FX.voidSurge = 0; FX.fissures = []; FX.bolts = []; FX.popups = []; };
-      const addPopup = (x, y, text, color) => { if (FX.popups.length >= 16) FX.popups.shift(); FX.popups.push({ x, y, text, color, age: 0, life: 1.0 }); };
-      const origStrike = window.executeStrike;
-      if (typeof origStrike === 'function') {
-        window.executeStrike = function () {
-          const r = origStrike.apply(this, arguments);
-          if (activeLead === 'kofi') FX.fissures.push({ x: leadX + 54, y: FLOOR_Y, age: 0, life: 1.8 });
-          if (activeLead === 'marcus' && FX.marcusCharge > 0) { FX.bolts.push({ x: leadX + 48, y: FLOOR_Y - 64, endX: 520, thick: 5 + FX.marcusCharge * 6, age: 0, life: 0.45 }); FX.marcusCharge = 0; }
-          return r;
-        };
-      }
-      const origBurst = window.executeBurst;
-      if (typeof origBurst === 'function') {
-        window.executeBurst = function () {
-          const r = origBurst.apply(this, arguments);
-          if (activeLead === 'marcus') { FX.marcusCharge = Math.min(1, FX.marcusCharge + 1 / 3); addPopup(leadX + 58, FLOOR_Y - 120, `VOLT ${Math.round(FX.marcusCharge * 3)}/3`, '#66fcf1'); }
-          return r;
-        };
-      }
-      const origTrinity = window.executeTrinitySurge;
-      if (typeof origTrinity === 'function') {
-        window.executeTrinitySurge = function () {
-          if (PRIME_TRINITY_IDS.has(activeLead)) FX.primeSurge = 1.8; else if (VOID_TRINITY_IDS.has(activeLead)) FX.voidSurge = 1.8;
-          return origTrinity.apply(this, arguments);
-        };
-      }
-      const origLuetta = window.executeLuettaAid;
-      if (typeof origLuetta === 'function') {
-        window.executeLuettaAid = function () { const r = origLuetta.apply(this, arguments); FX.luettaTimer = 2.2; addPopup(leadX + 58, FLOOR_Y - 135, 'LUETTA BOOST!', '#fde047'); return r; };
-      }
-      let last = performance.now();
-      function vfxTick(now) {
-        requestAnimationFrame(vfxTick);
-        const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now;
-        if (!canvas || !ctx || isPaused) return;
-        FX.primeSurge = Math.max(0, FX.primeSurge - dt); FX.voidSurge = Math.max(0, FX.voidSurge - dt); FX.luettaTimer = Math.max(0, FX.luettaTimer - dt);
-        FX.walletTick += dt;
-        if (FX.walletTick >= 0.8 && FX.walletPts > 0) { syncUnifiedWallet(FX.walletPts, null, 0); FX.walletPts = 0; FX.walletTick = 0; }
-        ctx.save(); ctx.setTransform(canvas.width / LOGICAL_W, 0, 0, canvas.height / LOGICAL_H, 0, 0);
-        if (FX.luettaTimer > 0) { const g = ctx.createLinearGradient(leadX + 18, 0, leadX + 98, 0); g.addColorStop(0, 'rgba(250,204,21,0)'); g.addColorStop(0.5, 'rgba(254,240,138,0.45)'); g.addColorStop(1, 'rgba(250,204,21,0)'); ctx.fillStyle = g; ctx.fillRect(leadX + 18, 0, 80, FLOOR_Y); }
-        FX.fissures.forEach(f => { f.age += dt; ctx.globalAlpha = Math.max(0, 1 - f.age / f.life); ctx.strokeStyle = '#facc15'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(f.x - 10, f.y + 2); ctx.lineTo(f.x + 28, f.y + 7); ctx.lineTo(f.x + 68, f.y + 3); ctx.stroke(); });
-        FX.fissures = FX.fissures.filter(f => f.age < f.life);
-        FX.bolts.forEach(b => { b.age += dt; ctx.globalAlpha = Math.max(0, 1 - b.age / b.life); ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = b.thick; ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.endX, b.y); ctx.stroke(); });
-        FX.bolts = FX.bolts.filter(b => b.age < b.life);
-        FX.popups.forEach(p => { p.age += dt; p.y -= 24 * dt; ctx.globalAlpha = Math.max(0, 1 - p.age / p.life); ctx.font = 'bold 10px monospace'; ctx.textAlign = 'center'; ctx.fillStyle = p.color; ctx.fillText(p.text, p.x, p.y); });
-        FX.popups = FX.popups.filter(p => p.age < p.life);
-        ctx.restore();
-      }
-      requestAnimationFrame(vfxTick);
-    })();
 
     document.addEventListener("DOMContentLoaded", () => {
       applyPayhipPromoState();
