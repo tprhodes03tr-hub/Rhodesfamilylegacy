@@ -522,6 +522,8 @@
   <script>
     const FREE_PLAY_MODE = true;
     const SHOW_PAYHIP_PROMO = false;
+    const SUPPRESS_VICTORY_MODAL = true; // Keeps Marrow Resonance / Victory modal from interrupting play & testing
+    const DEFEAT_PAUSE_MS = 2200;        // Pause after boss KO so Chrono-Lock shatter / defeat FX finish before advancing
 
     function applyPayhipPromoState() {
       const btn = document.getElementById("payhipCtaBtn");
@@ -547,13 +549,14 @@
     const SPRITE_SHEET_COLS = {
       "1798238257329.png": 3, "1798227717412.png": 3, "1798227738670.png": 3,
       "1798226976025.png": 3, "1798226549839.png": 3, "1798226526044.png": 3,
-      "1798237815154.png": 3, "1798238189572.png": 3, "1798238537912.png": 3
+      "1798237815154.png": 2, "1798238189572.png": 2, "1798238537912.png": 2
     };
 
+    // Updated single-frame crops for Marcus Void (2x2 sheet), Symbiote Void (2x1 sheet), Vespera (2x1 sheet)
     const PORTRAIT_CROP_MAP = {
-      "1798237815154.png": { cols: 2, rows: 1, col: 0, row: 0, size: "260% auto", pos: "8% 12%" },
-      "1798238189572.png": { cols: 2, rows: 1, col: 0, row: 0, size: "235% auto", pos: "8% 15%" },
-      "1798238537912.png": { cols: 2, rows: 1, col: 0, row: 0, size: "235% auto", pos: "4% 16%" },
+      "1798237815154.png": { cols: 2, rows: 2, col: 0, row: 0, size: "220% 220%", pos: "4% 4%" },
+      "1798238189572.png": { cols: 2, rows: 1, col: 0, row: 0, size: "220% auto", pos: "6% 18%" },
+      "1798238537912.png": { cols: 2, rows: 1, col: 0, row: 0, size: "220% auto", pos: "4% 18%" },
       "1798226526044.png": { cols: 3, rows: 1, col: 1, row: 0 },
       "1798226549839.png": { cols: 3, rows: 1, col: 1, row: 0 },
       "1798227717412.png": { cols: 3, rows: 1, col: 1, row: 0 }
@@ -964,7 +967,7 @@
     let clashFinishFlash = 0, clashHitStopTimer = 0, bossKnockbackVx = 0, heroKnockbackVx = 0, storySubwave = 1, bossAiTick = 0, dreadSlowTimer = 0, prismAlpha = 1;
     let clashLoserFlash = { active: false, side: "void", alpha: 0, color: "#fef08a" };
     let kofiHammerState = { active: false, x: 0, y: 0, vx: 0, returning: false, orbitActive: false, orbitAngle: 0, orbitTimer: 0 }, kofiGroundPulses = [];
-    let waterNets = [], dreadWaves = [];
+    let waterNets = [], dreadWaves = [], defeatHoldTimeoutId = null;
 
     const STORY_BOSS_ROTATION = [
       { type: "chrono", spriteKey: "boss", hp: 210, dmg: 13, label: "Chrono-Lock" },
@@ -1106,7 +1109,12 @@
     }
 
     let canvas, ctx, animationFrameId = null, enemyAiIntervalId = null, bossActionTimer = null, spawnIntervalTimer = null;
-    function clearAllCombatTimers() { if (bossActionTimer) { clearInterval(bossActionTimer); bossActionTimer = null; } if (spawnIntervalTimer) { clearInterval(spawnIntervalTimer); spawnIntervalTimer = null; } if (countdownState.timerId) { clearInterval(countdownState.timerId); countdownState.timerId = null; } }
+    function clearAllCombatTimers() {
+      if (bossActionTimer) { clearInterval(bossActionTimer); bossActionTimer = null; }
+      if (spawnIntervalTimer) { clearInterval(spawnIntervalTimer); spawnIntervalTimer = null; }
+      if (countdownState.timerId) { clearInterval(countdownState.timerId); countdownState.timerId = null; }
+      if (defeatHoldTimeoutId) { clearTimeout(defeatHoldTimeoutId); defeatHoldTimeoutId = null; }
+    }
 
     const ASSETS = {
       bg: new Image(), solarLion: new Image(), familyTree: new Image(), primeTrinityGroup: new Image(), voidTrinityGroup: new Image(),
@@ -1312,18 +1320,81 @@
       const btn = document.getElementById("bannerBtn"); btn.innerText = btnText; btn.onclick = customHandler || (() => { document.getElementById("chapterBanner").style.display = "none"; }); document.getElementById("chapterBanner").style.display = "flex";
     }
     function dismissChapterBanner() { document.getElementById("chapterBanner").style.display = "none"; }
+
     function onBossDefeated() {
-      const defeatedType = boss.type, defeatedLabel = boss.label; boss.active = false; clearAllCombatTimers(); playSound('hit'); screenShake = 20;
-      if (defeatedType === "chrono") for (let i = 0; i < 18; i++) clockShatterPieces.push({ x: boss.x + 48, y: FLOOR_Y - 56, vx: (Math.random() - 0.5) * 7, vy: -3.5 - Math.random() * 4.5, r: 5 + Math.random() * 4, rot: 0, vRot: 0.22, isGear: i % 2 === 0, life: 70 });
-      addDailyArcadePoints(3000); tryClaimWeekendChallenge(); awardSharedLegacyPoints(55, "boss_" + defeatedType, 45);
-      if (brawlerMode === "versus" && (gauntletMode || vsStoryLadderEnabled)) {
-        const rivals = getVersusRivalList();
-        if (gauntletIndex + 1 < rivals.length) { gauntletIndex++; playerHp = Math.min(100, playerHp + 18); updateHUD(); const nextRival = rivals[gauntletIndex]; showBanner(`RIVAL ${gauntletIndex} CLEARED`, `Advancing to ${nextRival.label} in the VS Story Ladder!`, "NEXT RIVAL →", "packed-marrow-tree.png", () => { document.getElementById("chapterBanner").style.display = "none"; launchVersusRound(true); }); return; }
+      const defeatedType = boss.type, defeatedLabel = boss.label, defeatX = boss.x;
+      boss.active = false;
+      clearAllCombatTimers();
+      playSound('hit');
+      screenShake = 20;
+
+      // Spawn shatter pieces for Chrono-Lock (and lighter debris for other bosses so the pause feels dramatic)
+      const pieceCount = defeatedType === "chrono" ? 22 : 12;
+      for (let i = 0; i < pieceCount; i++) {
+        clockShatterPieces.push({
+          x: defeatX + 48,
+          y: FLOOR_Y - 56,
+          vx: (Math.random() - 0.5) * 7.5,
+          vy: -3.5 - Math.random() * 4.5,
+          r: 5 + Math.random() * 4.5,
+          rot: 0,
+          vRot: 0.24,
+          isGear: defeatedType === "chrono" ? (i % 2 === 0) : (i % 3 === 0),
+          life: 110
+        });
       }
-      gameActive = false;
-      applyPayhipPromoState();
-      document.getElementById("modalTitle").innerText = "MARROW RESONANCE RESTORED!"; document.getElementById("modalBody").innerText = `${defeatedLabel} defeated!`; openTop5PromptIfQualified("victory"); document.getElementById("trial-modal").style.display = "flex";
+
+      triggerComicSplash(`${defeatedLabel.toUpperCase()} DEFEATED!`, "#fde047");
+      logBrawler(`⚡ ${defeatedLabel} shattered! Advancing shortly...`);
+      addDailyArcadePoints(3000);
+      tryClaimWeekendChallenge();
+      awardSharedLegacyPoints(55, "boss_" + defeatedType, 45);
+
+      // Pause so players can watch the defeat / Chrono-Lock shatter before transitioning
+      defeatHoldTimeoutId = setTimeout(() => {
+        defeatHoldTimeoutId = null;
+        if (brawlerMode === "versus" && (gauntletMode || vsStoryLadderEnabled)) {
+          const rivals = getVersusRivalList();
+          if (gauntletIndex + 1 < rivals.length) {
+            gauntletIndex++;
+            playerHp = Math.min(100, playerHp + 18);
+            updateHUD();
+            const nextRival = rivals[gauntletIndex];
+            showBanner(`RIVAL ${gauntletIndex} CLEARED`, `Advancing to ${nextRival.label} in the VS Story Ladder!`, "NEXT RIVAL →", "packed-marrow-tree.png", () => {
+              document.getElementById("chapterBanner").style.display = "none";
+              launchVersusRound(true);
+            });
+            return;
+          }
+        }
+
+        // Story / Final clear: suppress the interrupting Resonance modal when SUPPRESS_VICTORY_MODAL is true
+        if (SUPPRESS_VICTORY_MODAL) {
+          if (qualifiesForTop5(dailyState.score)) {
+            recordTop5Entry("Vanguard", dailyState.score, document.getElementById("heroNameLabel")?.innerText.split("(")[0].trim() || activeLead);
+          }
+          if (brawlerMode === "storybook") {
+            const nextW = currentWave + 1;
+            playerHp = Math.min(100, playerHp + 25);
+            updateHUD();
+            logBrawler(`🏆 ${defeatedLabel} cleared! (Resonance popup suppressed) Continuing to Wave ${nextW}...`);
+            startWave(nextW, false);
+          } else {
+            logBrawler(`🏆 ${defeatedLabel} cleared! (Resonance popup suppressed) Ready for next match.`);
+            openModeSelectScreen();
+          }
+          return;
+        }
+
+        gameActive = false;
+        applyPayhipPromoState();
+        document.getElementById("modalTitle").innerText = "MARROW RESONANCE RESTORED!";
+        document.getElementById("modalBody").innerText = `${defeatedLabel} defeated!`;
+        openTop5PromptIfQualified("victory");
+        document.getElementById("trial-modal").style.display = "flex";
+      }, DEFEAT_PAUSE_MS);
     }
+
     function handlePlayerDefeat() { gameActive = false; clearAllCombatTimers(); gauntletNoRetryRun = false; openTop5PromptIfQualified("defeat"); document.getElementById("defeat-modal").style.display = "flex"; }
     function retryCurrentWave() { document.getElementById("defeat-modal").style.display = "none"; playerHp = 100; updateHUD(); if (brawlerMode === "versus") launchVersusRound(true); else startWave(currentWave, false); }
     function resetCampaignToStage1() { document.getElementById("trial-modal").style.display = "none"; document.getElementById("defeat-modal").style.display = "none"; playerHp = 100; consumeTrinityCharge(); comboCount = 0; runOrbsCollected = 0; startWave(1, true); }
@@ -1582,7 +1653,7 @@
           const crop = PORTRAIT_CROP_MAP[bFile];
           const bCols = crop ? crop.cols : Math.max(1, detectSheetCols(bImg));
           const bRows = crop ? crop.rows : 1;
-          const bRow = boss.type === "nanami_void" ? 0 : (boss.type === "marcus_void" ? 1 : (boss.type === "sundiata_void" ? 2 : (crop ? crop.row : 0)));
+          const bRow = crop ? crop.row : 0;
           const bCol = crop ? crop.col : 0;
           drawSlicedFitted(ctx, bImg, bCol, Math.min(bRows - 1, bRow), bCols, bRows, boss.x + bW * 0.5, FLOOR_Y, (boss.type === "tectonox" || boss.type === "riftborer" || boss.type === "dreadnought") ? 156 : 138, bossFlip);
         } else { ctx.fillStyle = "#f59e0b"; ctx.fillRect(boss.x, FLOOR_Y - 132, 92, 132); }
@@ -1889,7 +1960,7 @@
       requestAnimationFrame(vfxTick);
     })();
 
-    // Guard #payhipCtaBtn against external bridge scripts re-enabling it
+    // Guard #payhipCtaBtn & #trial-modal against external bridge scripts re-enabling them
     document.addEventListener("DOMContentLoaded", () => {
       applyPayhipPromoState();
       const payhipBtn = document.getElementById("payhipCtaBtn");
@@ -1898,6 +1969,14 @@
           if (!payhipBtn.classList.contains("hidden")) payhipBtn.classList.add("hidden");
         });
         obs.observe(payhipBtn, { attributes: true, attributeFilter: ["class"] });
+      }
+      const trialModal = document.getElementById("trial-modal");
+      if (trialModal && SUPPRESS_VICTORY_MODAL) {
+        trialModal.style.display = "none";
+        const modalObs = new MutationObserver(() => {
+          if (trialModal.style.display !== "none") trialModal.style.display = "none";
+        });
+        modalObs.observe(trialModal, { attributes: true, attributeFilter: ["style"] });
       }
     });
 
