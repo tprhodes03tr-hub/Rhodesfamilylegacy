@@ -1,12 +1,12 @@
 /**
  * vanguard-brawler-patch.js
  * Complete Side-Brawler Patch for Rhodes Family Legacy (Unified Combat Portal)
- * Version: 2026-12-23.unified-combat-v4.10-prime-void-lion-tug
+ * Version: 2026-12-29.unified-combat-v4.11-void-single-sprites
  */
 (function () {
   'use strict';
 
-  const PATCH_VERSION = '2026-12-23.unified-combat-v4.10-prime-void-lion-tug';
+  const PATCH_VERSION = '2026-12-29.unified-combat-v4.11-void-single-sprites';
   const MAX_VFX = 32;
   const MAX_ORBS = 12;
   const MAX_POPUPS = 16;
@@ -64,6 +64,29 @@
 
   const PRIME_SURGE_HEROES = new Set(['marcus', 'sundiata', 'nnamdi']);
 
+  // Single-frame Void cutouts (name-first, with numeric/screenshot fallbacks)
+  const VOID_SINGLE_SPRITES = {
+    marcus_void: {
+      primary: 'marcus-void.png',
+      fallbacks: ['1797716082027(1).png', './marcus-void.png', './1797716082027(1).png']
+    },
+    symbiote_void: {
+      primary: 'symbiote-void.png',
+      fallbacks: ['1797716082027(2).png', './symbiote-void.png', './1797716082027(2).png']
+    },
+    vespera: {
+      primary: 'vespera.png',
+      fallbacks: ['Screenshot_20261225_174512_Chrome.png', './vespera.png', './Screenshot_20261225_174512_Chrome.png']
+    }
+  };
+
+  const VOID_SHEET_FILES = new Set([
+    '1798237815154.png',
+    '1798238189572.png',
+    '1798238257329.png',
+    '1798238537912.png'
+  ]);
+
   const PRIME_TRIO_ASSETS = [
     'Screenshot_20261221_232756_Gallery(1).png',
     'assets/sprites/Screenshot_20261221_232756_Gallery(1).png',
@@ -100,6 +123,11 @@
   const solarLionAsset = loadImageFallback(['solar-lion-roar.png']);
   const trinityPrimeOverlay = loadImageFallback(PRIME_TRIO_ASSETS);
   const trinityVoidOverlay = loadImageFallback(VOID_TRIO_ASSETS);
+  const voidSingleAssets = {
+    marcus_void: loadImageFallback(VOID_SINGLE_SPRITES.marcus_void.fallbacks),
+    symbiote_void: loadImageFallback(VOID_SINGLE_SPRITES.symbiote_void.fallbacks),
+    vespera: loadImageFallback(VOID_SINGLE_SPRITES.vespera.fallbacks)
+  };
 
   function resolveHeroId(rawName) {
     const key = String(rawName || '').trim().toLowerCase();
@@ -132,12 +160,109 @@
     return PRIME_SURGE_HEROES.has(resolveHeroId(activeHeroId)) && isNnamdiVoidEnemy(gs && gs.enemy);
   }
 
+  function applyVoidSingleSpriteMapping() {
+    if (window.BASE_SPRITES && typeof window.BASE_SPRITES === 'object') {
+      window.BASE_SPRITES.marcus_void = VOID_SINGLE_SPRITES.marcus_void.primary;
+      window.BASE_SPRITES.sundiata_void = VOID_SINGLE_SPRITES.symbiote_void.primary;
+      window.BASE_SPRITES.symbiote_void = VOID_SINGLE_SPRITES.symbiote_void.primary;
+      window.BASE_SPRITES.vespera = VOID_SINGLE_SPRITES.vespera.primary;
+      window.BASE_SPRITES.vespera_ascendant = VOID_SINGLE_SPRITES.vespera.primary;
+    }
+    if (window.EVOLVED_SPRITES && typeof window.EVOLVED_SPRITES === 'object') {
+      window.EVOLVED_SPRITES.marcus_void = VOID_SINGLE_SPRITES.marcus_void.primary;
+      window.EVOLVED_SPRITES.sundiata_void = VOID_SINGLE_SPRITES.symbiote_void.primary;
+      window.EVOLVED_SPRITES.symbiote_void = VOID_SINGLE_SPRITES.symbiote_void.primary;
+      window.EVOLVED_SPRITES.vespera = VOID_SINGLE_SPRITES.vespera.primary;
+      window.EVOLVED_SPRITES.vespera_ascendant = VOID_SINGLE_SPRITES.vespera.primary;
+    }
+    if (window.SPRITE_NAME_ALIASES && typeof window.SPRITE_NAME_ALIASES === 'object') {
+      window.SPRITE_NAME_ALIASES['marcus-void.png'] = ['1797716082027(1).png'];
+      window.SPRITE_NAME_ALIASES['symbiote-void.png'] = ['1797716082027(2).png'];
+      window.SPRITE_NAME_ALIASES['vespera.png'] = ['Screenshot_20261225_174512_Chrome.png'];
+    }
+    if (window.PORTRAIT_CROP_MAP && typeof window.PORTRAIT_CROP_MAP === 'object') {
+      VOID_SHEET_FILES.forEach((f) => delete window.PORTRAIT_CROP_MAP[f]);
+      delete window.PORTRAIT_CROP_MAP['marcus-void.png'];
+      delete window.PORTRAIT_CROP_MAP['symbiote-void.png'];
+      delete window.PORTRAIT_CROP_MAP['vespera.png'];
+    }
+    if (window.SPRITE_SHEET_COLS && typeof window.SPRITE_SHEET_COLS === 'object') {
+      VOID_SHEET_FILES.forEach((f) => delete window.SPRITE_SHEET_COLS[f]);
+    }
+    if (Array.isArray(window.VILLAIN_OPTIONS)) {
+      window.VILLAIN_OPTIONS.forEach((v) => {
+        const id = String((v && v.id) || '').toLowerCase();
+        if (id === 'marcus_void') v.sprite = VOID_SINGLE_SPRITES.marcus_void.primary;
+        if (id === 'sundiata_void' || id === 'symbiote_void') v.sprite = VOID_SINGLE_SPRITES.symbiote_void.primary;
+        if (id === 'vespera') v.sprite = VOID_SINGLE_SPRITES.vespera.primary;
+      });
+    }
+    if (window.ASSETS && typeof window.ASSETS === 'object') {
+      const bindImg = (key, spec) => {
+        const target = window.ASSETS[key];
+        if (!target || typeof target !== 'object') return;
+        if (target.__rflSingleBound) return;
+        target.__rflSingleBound = true;
+        target.src = spec.primary;
+        target.onerror = function () {
+          const list = spec.fallbacks;
+          const idx = target.__rflFallbackIdx || 0;
+          if (idx < list.length) {
+            target.__rflFallbackIdx = idx + 1;
+            target.src = list[idx];
+          }
+        };
+      };
+      bindImg('marcus_void', VOID_SINGLE_SPRITES.marcus_void);
+      bindImg('sundiata_void', VOID_SINGLE_SPRITES.symbiote_void);
+      bindImg('vespera', VOID_SINGLE_SPRITES.vespera);
+      bindImg('vespera_ascendant', VOID_SINGLE_SPRITES.vespera);
+    }
+  }
+
+  function syncVoidCardsAndCropsInDom() {
+    const rules = [
+      { match: /marcus\s*void/i, spec: VOID_SINGLE_SPRITES.marcus_void },
+      { match: /symbio(te)?\s*void/i, spec: VOID_SINGLE_SPRITES.symbiote_void },
+      { match: /vespera/i, spec: VOID_SINGLE_SPRITES.vespera }
+    ];
+
+    document.querySelectorAll('.card-flipper-container, .vs-pick-card, .clash-flip-wrap, .vs-faceoff-card').forEach((card) => {
+      const label = (card.textContent || '').trim();
+      const rule = rules.find((r) => r.match.test(label));
+      if (!rule) return;
+
+      const img = card.querySelector('img.card-img, img');
+      if (img && !img.alt.toLowerCase().includes('crest') && !img.src.includes('packed-marrow-tree')) {
+        img.style.display = '';
+        img.style.objectFit = 'contain';
+        img.style.objectPosition = '50% 12%';
+        img.style.transform = '';
+        if (!img.src.endsWith('/' + rule.spec.primary) && img.getAttribute('src') !== rule.spec.primary) {
+          img.setAttribute('src', rule.spec.primary);
+        }
+      }
+
+      const cropBox = card.querySelector('.crop-box');
+      if (cropBox) {
+        cropBox.style.backgroundImage = `url("./${rule.spec.primary}")`;
+        cropBox.style.backgroundSize = 'contain';
+        cropBox.style.backgroundPosition = '50% 12%';
+        cropBox.style.backgroundRepeat = 'no-repeat';
+      }
+    });
+  }
+
   function registerVespera() {
+    applyVoidSingleSpriteMapping();
     if (!Array.isArray(window.VILLAIN_OPTIONS)) return;
     const exists = window.VILLAIN_OPTIONS.some((v) => String(v.id || v.name || '').toLowerCase().includes('vespera'));
     if (!exists) {
       window.VILLAIN_OPTIONS.push({
-        id: 'vespera', name: 'Vespera (The Void-Weaver)', hp: 280, maxHp: 280, pwr: 88, def: 84, void: 95, color: '#a855f7', isVoidBoss: true
+        id: 'vespera',
+        name: 'Vespera (The Void-Weaver)',
+        sprite: VOID_SINGLE_SPRITES.vespera.primary,
+        hp: 280, maxHp: 280, pwr: 88, def: 84, void: 95, color: '#a855f7', isVoidBoss: true
       });
     }
   }
@@ -241,7 +366,7 @@
       if (entry.candidateIdx >= cfg.candidates.length) { entry.status = 'fallback'; return; }
       const src = cfg.candidates[entry.candidateIdx++];
       entry.img.onload = () => { entry.status = 'ready'; };
-      entry.img.onerror = tryNext;
+      entry.img.onerror = next;
       entry.img.src = src;
     };
     tryNext();
@@ -570,7 +695,6 @@
       if (stacks > 0) addPopup(heroX + 36, groundY - 72, `DOME SURGE ${mult.toFixed(1)}x!`, '#38bdf8');
       if (moveType === 'special' || PATCH_FX.marcusCharge > 0) { PATCH_FX.marcusCharge = 0; PATCH_FX.marcusDomeTimer = 0; }
     } else if (heroId === 'sundiata' || moveType === 'trinity') {
-      // Standard Trinity Beam + Solar Lion rush (kept for all non-Void-lock matchups)
       addVfx({ type: 'trinity_solar_lion', x: heroX + 30, y: heroY - 34, w, life: 1.75 });
     }
     if (isSig) maybeStartBeamClash(canvas, HERO_AURA_COLORS[heroId] || '#38bdf8', '#a855f7');
@@ -585,7 +709,6 @@
       const isNnamdiVoid = /nnamdi.*void|nanami.*void|void.*nnamdi|void.*nanami/.test(key);
       if (isNnamdiVoid) PATCH_FX.lastBossSigAt = performance.now();
       triggerSurgeOverlay('void', 1.55);
-      // Anti-Trinity beam with no lion outside the 2-lion Prime clash
       addVfx({ type: 'reverse_trinity_beam', x: w - 44, y: groundY - 34, w, life: 1.65 });
       addPopup(w * 0.72, groundY - 76, 'OGWU-NWANNE SURGE!', '#c084fc');
       if (isNnamdiVoid) maybeStartBeamClash(canvas, getHeroShieldColor(detectActiveHeroId()), '#c084fc');
@@ -924,6 +1047,25 @@
           ctx.restore();
         }
 
+        // Optional crisp single-sprite Void canvas accent when standing in Versus mode
+        if (gs && gs.mode === 'versus' && gs.enemy && gs.enemy.hp > 0) {
+          const eKey = String(gs.enemy.id || gs.enemy.name || '').toLowerCase();
+          const vAsset = eKey.includes('marcus') ? voidSingleAssets.marcus_void
+            : (eKey.includes('symbio') || eKey.includes('sundiata')) ? voidSingleAssets.symbiote_void
+            : eKey.includes('vespera') ? voidSingleAssets.vespera : null;
+          if (vAsset && vAsset.ready && vAsset.img.complete && vAsset.img.naturalWidth > 0) {
+            const ex = typeof gs.enemy.x === 'number' ? gs.enemy.x : w * 0.72;
+            const spriteH = Math.min(118, groundY * 0.62);
+            const spriteW = spriteH * (vAsset.img.naturalWidth / Math.max(1, vAsset.img.naturalHeight));
+            ctx.save();
+            ctx.globalAlpha = 0.28;
+            ctx.translate(ex + spriteW * 0.5, groundY);
+            if (ex >= heroX) ctx.scale(-1, 1);
+            ctx.drawImage(vAsset.img, -spriteW * 0.5, -spriteH, spriteW, spriteH);
+            ctx.restore();
+          }
+        }
+
         PATCH_FX.vfx.forEach((fx) => {
           fx.age += dt; const t = Math.min(1, fx.age / fx.life);
           if (fx.type === 'zokito_dagger') { const px = fx.x + (fx.vx || 280) * fx.age, py = fx.y + (fx.vy || 0) * fx.age; ctx.save(); ctx.translate(px, py); ctx.rotate(Math.atan2(fx.vy || 0, fx.vx || 280)); ctx.fillStyle = '#0f172a'; ctx.strokeStyle = '#fb923c'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(15, 0); ctx.quadraticCurveTo(-2, -6, -13, -2); ctx.quadraticCurveTo(-6, 5, 15, 0); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore(); }
@@ -989,7 +1131,14 @@
     }
   }
 
-  function wireHooksOnce() { registerVespera(); installChapterAdvanceWeave(); weaveStoryStartButtons(); installSafeExecuteStrike(); installAuxiliarySkillHooks(); }
+  function wireHooksOnce() {
+    registerVespera();
+    syncVoidCardsAndCropsInDom();
+    installChapterAdvanceWeave();
+    weaveStoryStartButtons();
+    installSafeExecuteStrike();
+    installAuxiliarySkillHooks();
+  }
 
   function bootPatch() {
     wireHooksOnce();
