@@ -73,7 +73,7 @@
   .shield-fill { background: linear-gradient(90deg, #3fd0ff, #a3f0ff); }
 
   .reticle {
-    position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    position: fixed; left: 50%; top: 44%; transform: translate(-50%, -50%);
     width: 66px; height: 66px; pointer-events: none; z-index: 5;
     border: 1.5px solid rgba(242, 201, 107, 0.65); border-radius: 50%;
     box-shadow: 0 0 18px rgba(107, 231, 255, 0.22);
@@ -98,10 +98,11 @@
     color: #fff; padding: 10px 12px; border-radius: 10px;
     font-size: 12px; font-weight: 800; letter-spacing: 0.03em;
     cursor: pointer; touch-action: manipulation;
-    transition: transform 0.08s ease, background 0.15s ease, opacity 0.15s ease;
+    transition: transform 0.08s ease, background 0.15s ease, opacity 0.15s ease, box-shadow 0.15s ease;
     display: flex; flex-direction: column; align-items: flex-start; min-width: 112px;
   }
   .btn:active { transform: scale(0.95); }
+  .btn.active-hero { box-shadow: 0 0 16px rgba(242, 201, 107, 0.45); background: rgba(24, 34, 68, 0.96); }
   .btn small { font-size: 10px; font-weight: 600; opacity: 0.85; margin-top: 2px; font-variant-numeric: tabular-nums; }
   .btn.astraea { border-color: #f2c96b; color: #ffe7a3; }
   .btn.drifter { border-color: #6b8cff; color: #b7c8ff; }
@@ -201,7 +202,7 @@
 
   <div class="bottom-bar">
     <div class="hero-btns">
-      <button class="btn astraea" id="btn-astraea">
+      <button class="btn astraea active-hero" id="btn-astraea">
         ASTRAEA PRIME
         <small id="cd-astraea">Tri-Star Beam</small>
       </button>
@@ -252,6 +253,13 @@
     bootes:   { label: "Sector 8: Boötes Horizon",   hero: 'NYX-ZERO',         rival: 'MAGNETAR CHOIRS',       lineage: 'Shadow-Slip Kin',   az: 240, alt: 26, accent: 0x9f7aea, rivalHex: 0xa855f7, pattern: 'escort' }
   };
 
+  const HERO_ACCENTS = {
+    astraea: 0xf2c96b,
+    drifter: 0x6b8cff,
+    pulsar:  0xe278ff,
+    sobek:   0x5ee7ff
+  };
+
   const params = new URLSearchParams(window.location.search);
   const sectorKey = (params.get('sector') || 'orion').toLowerCase();
   const activeSector = SECTOR_CONFIG[sectorKey] || SECTOR_CONFIG.orion;
@@ -277,15 +285,18 @@
   const timerEl = document.getElementById('timer-el');
   const timerBar = document.getElementById('timer-bar');
 
-  const btnAstraea = document.getElementById('btn-astraea');
-  const btnDrifter = document.getElementById('btn-drifter');
-  const btnPulsar = document.getElementById('btn-pulsar');
-  const btnSobek = document.getElementById('btn-sobek');
+  const heroButtons = {
+    astraea: document.getElementById('btn-astraea'),
+    drifter: document.getElementById('btn-drifter'),
+    pulsar:  document.getElementById('btn-pulsar'),
+    sobek:   document.getElementById('btn-sobek')
+  };
   const cdAstraea = document.getElementById('cd-astraea');
   const cdDrifter = document.getElementById('cd-drifter');
   const cdPulsar = document.getElementById('cd-pulsar');
   const cdSobek = document.getElementById('cd-sobek');
 
+  let activeHeroKey = 'astraea';
   sectorLabelEl.textContent = activeSector.label;
   lineageReadoutEl.textContent = `RIVAL: ${activeSector.rival} • LINEAGE: ${activeSector.lineage.toUpperCase()}`;
   if (rivalNameCopyEl) rivalNameCopyEl.textContent = activeSector.rival;
@@ -328,29 +339,31 @@
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x03050c);
-  scene.fog = new THREE.FogExp2(0x040714, 0.008);
+  scene.fog = new THREE.FogExp2(0x040714, 0.0075);
 
   const camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 400);
   camera.position.set(0, 2, 12);
 
-  scene.add(new THREE.AmbientLight(0x4b5c8a, 0.95));
-  const sunLight = new THREE.DirectionalLight(activeSector.accent, 1.9);
+  scene.add(new THREE.AmbientLight(0x526599, 1.05));
+  const sunLight = new THREE.DirectionalLight(activeSector.accent, 2.2);
   sunLight.position.set(20, 30, 15);
   scene.add(sunLight);
-  const rimLight = new THREE.PointLight(0x6be7ff, 2.2, 120);
+  const rimLight = new THREE.PointLight(0x6be7ff, 2.8, 120);
   rimLight.position.set(-15, 8, -20);
   scene.add(rimLight);
+  const coreLight = new THREE.PointLight(0xffcf70, 3.0, 28);
+  scene.add(coreLight);
 
-  const starCount = 1200;
+  const starCount = 1400;
   const starPos = new Float32Array(starCount * 3);
   for (let i = 0; i < starCount * 3; i += 3) {
-    starPos[i] = (Math.random() - 0.5) * 260;
-    starPos[i + 1] = (Math.random() - 0.5) * 180;
-    starPos[i + 2] = (Math.random() - 0.5) * 260;
+    starPos[i] = (Math.random() - 0.5) * 280;
+    starPos[i + 1] = (Math.random() - 0.5) * 190;
+    starPos[i + 2] = (Math.random() - 0.5) * 280;
   }
   const starGeo = new THREE.BufferGeometry();
   starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
-  scene.add(new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xe6eeff, size: 0.55, transparent: true, opacity: 0.85 })));
+  scene.add(new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xe6eeff, size: 0.58, transparent: true, opacity: 0.88 })));
 
   const earth = new THREE.Mesh(
     new THREE.SphereGeometry(58, 48, 32),
@@ -361,7 +374,7 @@
 
   const atmo = new THREE.Mesh(
     new THREE.SphereGeometry(59.2, 48, 32),
-    new THREE.MeshBasicMaterial({ color: 0x3fa9ff, transparent: true, opacity: 0.16, side: THREE.BackSide })
+    new THREE.MeshBasicMaterial({ color: 0x3fa9ff, transparent: true, opacity: 0.18, side: THREE.BackSide })
   );
   atmo.position.copy(earth.position);
   scene.add(atmo);
@@ -377,20 +390,141 @@
   coreHalo.position.copy(supernovaCore.position);
   scene.add(coreHalo);
 
+  // --- 3D LANTERN-STAR FLAGSHIP (ASTRAEA PRIME / STAR-WOVEN) ---
+  function buildLanternStarFlagship() {
+    const ship = new THREE.Group();
+
+    const hullMat = new THREE.MeshStandardMaterial({ color: 0x161c2e, metalness: 0.82, roughness: 0.28 });
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xf2c96b, emissive: 0x5c3e08, emissiveIntensity: 0.45, metalness: 0.9, roughness: 0.22 });
+    const crimsonMat = new THREE.MeshStandardMaterial({ color: 0x6b1d2b, metalness: 0.65, roughness: 0.35 });
+    const glassMat = new THREE.MeshStandardMaterial({ color: 0xffe29a, emissive: 0xd99b26, emissiveIntensity: 0.55, metalness: 0.95, roughness: 0.1 });
+
+    // Main fuselage & nose
+    const fuselage = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.55, 5.2), hullMat);
+    fuselage.position.set(0, 0, -0.4);
+    ship.add(fuselage);
+
+    const noseCone = new THREE.Mesh(new THREE.ConeGeometry(0.62, 2.2, 6), hullMat);
+    noseCone.rotation.x = -Math.PI / 2;
+    noseCone.position.set(0, -0.04, -4.0);
+    ship.add(noseCone);
+
+    const noseTrim = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.12, 1.8), goldMat);
+    noseTrim.position.set(0, 0.26, -3.1);
+    ship.add(noseTrim);
+
+    // Armored cockpit canopy
+    const canopy = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.42, 1.75), glassMat);
+    canopy.position.set(0, 0.36, -1.7);
+    canopy.rotation.x = 0.14;
+    ship.add(canopy);
+
+    // Crimson side inlays
+    [-0.62, 0.62].forEach(x => {
+      const inlay = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.24, 3.1), crimsonMat);
+      inlay.position.set(x, -0.02, -1.2);
+      ship.add(inlay);
+    });
+
+    // Swept Lantern-Star wings + glowing gold leading edges
+    const wingGeo = new THREE.BoxGeometry(4.8, 0.12, 1.9);
+    const leftWing = new THREE.Mesh(wingGeo, hullMat);
+    leftWing.position.set(-2.35, -0.1, 0.55);
+    leftWing.rotation.y = 0.34;
+    leftWing.rotation.z = 0.08;
+
+    const rightWing = new THREE.Mesh(wingGeo, hullMat);
+    rightWing.position.set(2.35, -0.1, 0.55);
+    rightWing.rotation.y = -0.34;
+    rightWing.rotation.z = -0.08;
+
+    const wingEdgeGeo = new THREE.BoxGeometry(4.9, 0.08, 0.22);
+    const leftEdge = new THREE.Mesh(wingEdgeGeo, goldMat);
+    leftEdge.position.set(-2.35, -0.08, -0.38);
+    leftEdge.rotation.y = 0.34;
+    leftEdge.rotation.z = 0.08;
+
+    const rightEdge = new THREE.Mesh(wingEdgeGeo, goldMat);
+    rightEdge.position.set(2.35, -0.08, -0.38);
+    rightEdge.rotation.y = -0.34;
+    rightEdge.rotation.z = -0.08;
+
+    // Upper & lower tail stabilizers
+    const finGeo = new THREE.BoxGeometry(0.12, 1.35, 1.45);
+    const finL = new THREE.Mesh(finGeo, hullMat);
+    finL.position.set(-0.95, 0.55, 1.85);
+    finL.rotation.z = 0.32;
+    const finR = new THREE.Mesh(finGeo, hullMat);
+    finR.position.set(0.95, 0.55, 1.85);
+    finR.rotation.z = -0.32;
+
+    ship.add(leftWing, rightWing, leftEdge, rightEdge, finL, finR);
+
+    // Twin forward nacelles / gravity-lance mounts
+    const nacelleMat = new THREE.MeshStandardMaterial({ color: 0x242d47, metalness: 0.85, roughness: 0.25 });
+    [-1.45, 1.45].forEach(x => {
+      const pod = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.32, 3.1, 8), nacelleMat);
+      pod.rotation.x = Math.PI / 2;
+      pod.position.set(x, -0.22, -1.6);
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.7, 6), goldMat);
+      tip.rotation.x = -Math.PI / 2;
+      tip.position.set(x, -0.22, -3.45);
+      ship.add(pod, tip);
+    });
+
+    // Rear thruster bells + emissive plumes
+    const plumeMat = new THREE.MeshBasicMaterial({ color: 0xffb347, transparent: true, opacity: 0.88 });
+    const plumes = [];
+    [-0.65, 0, 0.65].forEach(x => {
+      const bell = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.36, 0.75, 10), goldMat);
+      bell.rotation.x = Math.PI / 2;
+      bell.position.set(x, 0.02, 2.35);
+      const plume = new THREE.Mesh(new THREE.ConeGeometry(0.26, 1.9, 10), plumeMat);
+      plume.rotation.x = Math.PI / 2;
+      plume.position.set(x, 0.02, 3.55);
+      ship.add(bell, plume);
+      plumes.push(plume);
+    });
+
+    // Astrolabe Gyro Rings & Resonance Core
+    const ringMat = new THREE.MeshBasicMaterial({ color: activeSector.accent });
+    const outerRing = new THREE.Mesh(new THREE.TorusGeometry(1.95, 0.075, 10, 48), ringMat);
+    outerRing.position.set(0, 0.42, 0.45);
+
+    const innerRing = new THREE.Mesh(
+      new THREE.TorusGeometry(1.42, 0.055, 10, 36),
+      new THREE.MeshBasicMaterial({ color: 0x6be7ff })
+    );
+    innerRing.position.set(0, 0.42, 0.45);
+
+    const coreOrb = new THREE.Mesh(
+      new THREE.IcosahedronGeometry(0.68, 1),
+      new THREE.MeshStandardMaterial({ color: 0xffe08a, emissive: activeSector.accent, emissiveIntensity: 1.15, wireframe: false })
+    );
+    coreOrb.position.set(0, 0.42, 0.45);
+
+    ship.add(outerRing, innerRing, coreOrb);
+    ship.userData = { outerRing, innerRing, coreOrb, ringMat, plumes, recoil: 0 };
+    return ship;
+  }
+
+  const flagship = buildLanternStarFlagship();
+  flagship.scale.setScalar(0.72);
+  scene.add(flagship);
+
   const aegisDome = new THREE.Mesh(
     new THREE.SphereGeometry(8.5, 24, 16),
     new THREE.MeshBasicMaterial({ color: 0x5ee7ff, transparent: true, opacity: 0.0, wireframe: true })
   );
-  aegisDome.position.set(0, 1.5, 8);
   scene.add(aegisDome);
 
   function makeOrbitalUnit(colorHex, x, y, z) {
     const grp = new THREE.Group();
     const body = new THREE.Mesh(
-      new THREE.OctahedronGeometry(0.55, 0),
-      new THREE.MeshStandardMaterial({ color: colorHex, emissive: colorHex, emissiveIntensity: 0.65 })
+      new THREE.OctahedronGeometry(0.45, 0),
+      new THREE.MeshStandardMaterial({ color: colorHex, emissive: colorHex, emissiveIntensity: 0.7 })
     );
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.9, 0.05, 8, 24), new THREE.MeshBasicMaterial({ color: 0xf2c96b }));
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.78, 0.045, 8, 24), new THREE.MeshBasicMaterial({ color: 0xf2c96b }));
     ring.rotation.x = Math.PI / 2;
     grp.add(body, ring);
     grp.position.set(x, y, z);
@@ -398,8 +532,8 @@
     return grp;
   }
   const wingAstraea = makeOrbitalUnit(activeSector.accent, 0, 1.5, 4.5);
-  const wingDrifter = makeOrbitalUnit(0x6b8cff, -3.5, 0.8, 5.5);
-  const wingPulsar = makeOrbitalUnit(0xe278ff, 3.5, 0.8, 5.5);
+  const wingDrifter = makeOrbitalUnit(0x6b8cff, -4.2, 0.9, 5.5);
+  const wingPulsar  = makeOrbitalUnit(0xe278ff, 4.2, 0.9, 5.5);
 
   // --- GAME STATE ---
   let running = false;
@@ -430,11 +564,21 @@
     showToast._t = setTimeout(() => toastEl.classList.remove('show'), 1600);
   }
 
+  function setActiveHero(key) {
+    activeHeroKey = key;
+    Object.entries(heroButtons).forEach(([k, el]) => el.classList.toggle('active-hero', k === key));
+    const accent = HERO_ACCENTS[key] || activeSector.accent;
+    flagship.userData.ringMat.color.setHex(accent);
+    flagship.userData.coreOrb.material.emissive.setHex(accent);
+    updateTelemetryHUD();
+  }
+
   function updateTelemetryHUD() {
     const azDeg = (((activeSector.az + yaw * 57.3) % 360) + 360) % 360;
     const altDeg = activeSector.alt + pitch * 57.3;
     const sign = altDeg >= 0 ? '+' : '';
-    telemReadoutEl.textContent = `AZ ${Math.round(azDeg)}° • ALT ${sign}${Math.round(altDeg)}° • HERO: ${activeSector.hero}`;
+    const heroName = activeHeroKey === 'astraea' ? activeSector.hero : activeHeroKey.toUpperCase();
+    telemReadoutEl.textContent = `AZ ${Math.round(azDeg)}° • ALT ${sign}${Math.round(altDeg)}° • HERO: ${heroName}`;
   }
 
   function spawnBurst(pos, colorHex, count = 8) {
@@ -523,7 +667,7 @@
     geo.rotateX(Math.PI / 2);
     const bolt = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: colorHex }));
     const normDir = dirVec.clone().normalize();
-    bolt.position.copy(camera.position).addScaledVector(normDir, 1.8);
+    bolt.position.copy(flagship.position).addScaledVector(normDir, 2.6);
     bolt.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), normDir);
     bolt.userData = { vel: normDir.multiplyScalar(72), life: 1.8, dmg };
     scene.add(bolt);
@@ -533,11 +677,13 @@
   function fireLaser() {
     if (!running) return;
     const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
-    spawnBolt(dir, activeSector.accent, 1);
+    spawnBolt(dir, HERO_ACCENTS[activeHeroKey] || activeSector.accent, 1);
+    flagship.userData.recoil = 0.45;
     playTone(620, 0.07, 'sawtooth', 0.045);
   }
 
   function triggerAbility(key) {
+    setActiveHero(key);
     if (!running || cooldowns[key] > 0) return;
     if (key === 'astraea') {
       cooldowns.astraea = 10;
@@ -555,6 +701,7 @@
           score += Math.round(150 * buffBoost);
         }
       }
+      flagship.userData.recoil = 0.85;
       playTone(880, 0.18, 'triangle', 0.07);
       showToast('ASTRAEA PRIME: TRI-STAR VOLLEY!');
     } else if (key === 'drifter') {
@@ -611,10 +758,10 @@
     timerEl.textContent = Math.max(0, timeLeft).toFixed(1) + 's';
     timerBar.style.width = Math.max(0, (timeLeft / 60) * 100) + '%';
 
-    btnAstraea.classList.toggle('cooldown', cooldowns.astraea > 0);
-    btnDrifter.classList.toggle('cooldown', cooldowns.drifter > 0);
-    btnPulsar.classList.toggle('cooldown', cooldowns.pulsar > 0);
-    btnSobek.classList.toggle('cooldown', cooldowns.sobek > 0);
+    heroButtons.astraea.classList.toggle('cooldown', cooldowns.astraea > 0);
+    heroButtons.drifter.classList.toggle('cooldown', cooldowns.drifter > 0);
+    heroButtons.pulsar.classList.toggle('cooldown', cooldowns.pulsar > 0);
+    heroButtons.sobek.classList.toggle('cooldown', cooldowns.sobek > 0);
 
     cdAstraea.textContent = cooldowns.astraea > 0 ? `CD ${cooldowns.astraea.toFixed(1)}s` : 'Tri-Star Beam';
     cdDrifter.textContent = cooldowns.drifter > 0 ? `CD ${cooldowns.drifter.toFixed(1)}s` : 'Wormhole Fold';
@@ -688,10 +835,10 @@
 
   startBtn.addEventListener('click', startGame);
   fireBtn.addEventListener('click', fireLaser);
-  btnAstraea.addEventListener('click', () => triggerAbility('astraea'));
-  btnDrifter.addEventListener('click', () => triggerAbility('drifter'));
-  btnPulsar.addEventListener('click', () => triggerAbility('pulsar'));
-  btnSobek.addEventListener('click', () => triggerAbility('sobek'));
+  heroButtons.astraea.addEventListener('click', () => triggerAbility('astraea'));
+  heroButtons.drifter.addEventListener('click', () => triggerAbility('drifter'));
+  heroButtons.pulsar.addEventListener('click', () => triggerAbility('pulsar'));
+  heroButtons.sobek.addEventListener('click', () => triggerAbility('sobek'));
   window.addEventListener('keydown', e => { if (e.code === 'Space') fireLaser(); });
   window.addEventListener('resize', () => {
     camera.aspect = window.innerWidth / window.innerHeight;
@@ -701,6 +848,9 @@
 
   // --- MAIN LOOP ---
   const clock = new THREE.Clock();
+  const forwardVec = new THREE.Vector3();
+  const upVec = new THREE.Vector3();
+
   function animate() {
     requestAnimationFrame(animate);
     const dt = Math.min(clock.getDelta(), 0.05);
@@ -712,13 +862,6 @@
     coreHalo.rotation.z -= dt * 0.5;
     supernovaCore.scale.setScalar(1 + Math.sin(t * 4) * 0.08);
 
-    wingAstraea.position.y = 1.5 + Math.sin(t * 2.2) * 0.25;
-    wingDrifter.position.y = 0.8 + Math.cos(t * 2.0) * 0.28;
-    wingPulsar.position.y = 0.8 + Math.sin(t * 2.6 + 1) * 0.28;
-    wingAstraea.rotation.y += dt * 0.8;
-    wingDrifter.rotation.y -= dt * 0.9;
-    wingPulsar.rotation.y += dt * 1.1;
-
     let shakeX = 0, shakeY = 0;
     if (shakeTime > 0) {
       shakeTime = Math.max(0, shakeTime - dt);
@@ -727,6 +870,35 @@
     }
     camera.position.set(shakeX, 2 + shakeY, 12);
     camera.quaternion.setFromEuler(new THREE.Euler(pitch, yaw, 0, 'YXZ'));
+
+    // Anchor the 3D Lantern-Star flagship in the lower chase frame
+    forwardVec.set(0, 0, -1).applyQuaternion(camera.quaternion);
+    upVec.set(0, 1, 0).applyQuaternion(camera.quaternion);
+    flagship.position
+      .copy(camera.position)
+      .addScaledVector(forwardVec, 7.6 - flagship.userData.recoil)
+      .addScaledVector(upVec, -2.55 + Math.sin(t * 2.1) * 0.14);
+    flagship.quaternion.copy(camera.quaternion);
+    flagship.rotateZ(-yaw * 0.36);
+    flagship.rotateX(-pitch * 0.22);
+    flagship.userData.recoil = Math.max(0, flagship.userData.recoil - dt * 2.4);
+
+    flagship.userData.outerRing.rotation.z += dt * 0.7;
+    flagship.userData.innerRing.rotation.x += dt * 1.1;
+    flagship.userData.innerRing.rotation.y -= dt * 0.8;
+    flagship.userData.coreOrb.rotation.y += dt * 1.9;
+    flagship.userData.plumes.forEach((p, idx) => {
+      p.scale.y = 0.82 + Math.sin(t * 24 + idx) * 0.22;
+    });
+    coreLight.position.copy(flagship.position);
+
+    aegisDome.position.copy(flagship.position);
+    wingAstraea.position.y = 1.5 + Math.sin(t * 2.2) * 0.25;
+    wingDrifter.position.y = 0.9 + Math.cos(t * 2.0) * 0.28;
+    wingPulsar.position.y  = 0.9 + Math.sin(t * 2.6 + 1) * 0.28;
+    wingAstraea.rotation.y += dt * 0.8;
+    wingDrifter.rotation.y -= dt * 0.9;
+    wingPulsar.rotation.y  += dt * 1.1;
 
     for (let i = bursts.length - 1; i >= 0; i--) {
       const p = bursts[i];
