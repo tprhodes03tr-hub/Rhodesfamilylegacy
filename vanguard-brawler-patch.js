@@ -1,12 +1,12 @@
 /**
  * vanguard-brawler-patch.js
  * Complete Side-Brawler Patch for Rhodes Family Legacy (Unified Combat Portal)
- * Version: 2026-12-29.unified-combat-v4.12-void-single-sprites-locked
+ * Version: 2026-12-31.unified-combat-v4.13-apex-ai-and-report-pin
  */
 (function () {
   'use strict';
 
-  const PATCH_VERSION = '2026-12-29.unified-combat-v4.12-void-single-sprites-locked';
+  const PATCH_VERSION = '2026-12-31.unified-combat-v4.13-apex-ai-and-report-pin';
   const MAX_VFX = 32;
   const MAX_ORBS = 12;
   const MAX_POPUPS = 16;
@@ -272,7 +272,10 @@
     cloneDrift: 0, driftStage: 0, driftPopupCooldown: 0, clashOutcomeFx: null, allianceClash: null,
     vfx: [], fissures: [], enemyOrdnance: [], orbs: [], popups: [], droids: [],
     bossPhaseTriggered: {}, defeatedBossIds: [], bossSigCd: 3.6, breathPhase: 0,
-    chronoAiTimer: 1.4, chronoSide: 1, chronoTelegraph: 0, koHoldRemaining: 0, koHoldBossKey: '',
+    chronoAiTimer: 1.4, chronoSide: 1, chronoTelegraph: 0,
+    apexAiTimer: 1.8, apexState: 'idle', apexDashTimer: 0, apexVolleyQueue: 0,
+    apexPillarTelegraph: 0, apexPillarX: 0, apexBaseX: 0,
+    koHoldRemaining: 0, koHoldBossKey: '',
     hiddenBannerEls: [], lastStrikeAt: 0, lastHeroSigAt: 0, lastBossSigAt: 0, clash: null,
     seededDemoOrbs: false, lastSurgeReadyState: null, walletFlushTimer: 0, pendingWalletPoints: 0,
     chapterAdvanceCooldown: 0, zokitoGlide: null, stageBgCache: {}, activeStageIdx: -1,
@@ -364,7 +367,7 @@
       if (entry.candidateIdx >= cfg.candidates.length) { entry.status = 'fallback'; return; }
       const src = cfg.candidates[entry.candidateIdx++];
       entry.img.onload = () => { entry.status = 'ready'; };
-      entry.img.onerror = next;
+      entry.img.onerror = tryNext;
       entry.img.src = withBuster(src);
     };
     tryNext();
@@ -428,6 +431,10 @@
       gs.enemy.id = nextBoss.id; gs.enemy.name = nextBoss.name; gs.enemy.color = nextBoss.color;
       if (typeof gs.enemy.maxHp === 'number') gs.enemy.hp = gs.enemy.maxHp;
     }
+    PATCH_FX.apexBaseX = 0;
+    PATCH_FX.apexDashTimer = 0;
+    PATCH_FX.apexVolleyQueue = 0;
+    PATCH_FX.apexPillarTelegraph = 0;
   }
 
   function weaveStoryStartButtons() {
@@ -727,6 +734,91 @@
     }
   }
 
+  function stepApexVoltAI(ctx, dt, gs, w, groundY, heroX, activeHero) {
+    const enemy = gs && gs.enemy;
+    if (!enemy || gs.paused || enemy.hp <= 0) return;
+    const eKey = String(enemy.id || enemy.name || '').toLowerCase();
+    if (!eKey.includes('apex') && !eKey.includes('volt')) return;
+
+    if (!PATCH_FX.apexBaseX) PATCH_FX.apexBaseX = typeof enemy.x === 'number' ? enemy.x : w * 0.76;
+
+    // 1. Static Dash movement + electric streak trail
+    if (PATCH_FX.apexDashTimer > 0) {
+      PATCH_FX.apexDashTimer -= dt;
+      const p = 1 - Math.max(0, PATCH_FX.apexDashTimer / 0.42);
+      const targetX = p < 0.5 ? heroX + 68 : PATCH_FX.apexBaseX;
+      if (typeof enemy.x === 'number') {
+        enemy.x += (targetX - enemy.x) * Math.min(1, dt * 14);
+      }
+      const ex = typeof enemy.x === 'number' ? enemy.x : w * 0.75;
+      ctx.save();
+      ctx.strokeStyle = '#38bdf8';
+      ctx.globalAlpha = 0.55;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(ex + 18, groundY - 36);
+      ctx.lineTo(ex - 24, groundY - 28);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 2. Double-Bolt Volley follow-up shot (high bolt)
+    if (PATCH_FX.apexVolleyQueue > 0 && PATCH_FX.apexAiTimer <= 2.15) {
+      PATCH_FX.apexVolleyQueue = 0;
+      spawnVillainOrdnance('apex_volt', getCombatCanvas(), groundY);
+      const lastOrd = PATCH_FX.enemyOrdnance[PATCH_FX.enemyOrdnance.length - 1];
+      if (lastOrd) lastOrd.y = groundY - 58;
+    }
+
+    // 3. Storm Pillar telegraph & strike
+    if (PATCH_FX.apexPillarTelegraph > 0) {
+      PATCH_FX.apexPillarTelegraph -= dt;
+      ctx.save();
+      ctx.strokeStyle = '#38bdf8';
+      ctx.globalAlpha = 0.65;
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.moveTo(PATCH_FX.apexPillarX, 0);
+      ctx.lineTo(PATCH_FX.apexPillarX, groundY);
+      ctx.stroke();
+      ctx.restore();
+
+      if (PATCH_FX.apexPillarTelegraph <= 0) {
+        addVfx({ type: 'sky_lightning', x: PATCH_FX.apexPillarX, y: 0, groundY, life: 0.6 });
+        addPopup(PATCH_FX.apexPillarX, groundY - 82, 'STORM PILLAR!', '#38bdf8');
+        if (Math.abs(heroX - PATCH_FX.apexPillarX) < 38 && typeof gs.heroHp === 'number') {
+          if (gs.isGuarding || gs.heroShieldActive) window.RFLRecordShieldHit(activeHero);
+          else gs.heroHp = Math.max(0, gs.heroHp - 8);
+        }
+      }
+    }
+
+    // 4. 3-Move AI Cycle
+    PATCH_FX.apexAiTimer -= dt;
+    if (PATCH_FX.apexAiTimer <= 0) {
+      const roll = Math.random();
+      const ex = typeof enemy.x === 'number' ? enemy.x : w * 0.72;
+      if (roll < 0.34) {
+        PATCH_FX.apexState = 'dash';
+        PATCH_FX.apexDashTimer = 0.42;
+        PATCH_FX.apexAiTimer = 2.0;
+        addPopup(ex, groundY - 76, 'STATIC DASH!', '#38bdf8');
+      } else if (roll < 0.68) {
+        PATCH_FX.apexState = 'volley';
+        PATCH_FX.apexVolleyQueue = 1;
+        PATCH_FX.apexAiTimer = 2.45;
+        spawnVillainOrdnance('apex_volt', getCombatCanvas(), groundY);
+        addPopup(ex, groundY - 76, 'VOLT VOLLEY!', '#38bdf8');
+      } else {
+        PATCH_FX.apexState = 'pillar';
+        PATCH_FX.apexPillarX = Math.max(48, Math.min(w - 48, heroX + 18));
+        PATCH_FX.apexPillarTelegraph = 0.55;
+        PATCH_FX.apexAiTimer = 2.75;
+      }
+    }
+  }
+
   function drawCroppedAsset(ctx, asset, crop, dx, dy, dw, dh, flipX) {
     if (!asset || !asset.ready || !asset.img.complete || asset.img.naturalWidth <= 0) return false;
     const nw = asset.img.naturalWidth, nh = asset.img.naturalHeight;
@@ -989,6 +1081,7 @@
               if (typeof gs.heroHp === 'number') { if (gs.isGuarding) window.RFLRecordShieldHit(activeHero); else gs.heroHp = Math.max(0, gs.heroHp - 5); }
             }
           }
+          stepApexVoltAI(ctx, dt, gs, w, groundY, heroX, activeHero);
         }
 
         PATCH_FX.enemyOrdnance.forEach((ord) => {
@@ -1110,6 +1203,59 @@
     }
   }
 
+  function syncReportButtonsLayout() {
+    if (!document.getElementById('rfl-report-btn-fix')) {
+      const style = document.createElement('style');
+      style.id = 'rfl-report-btn-fix';
+      style.textContent = `
+        .battle-report, #battle-report, [id*="report" i], [class*="report" i] {
+          scroll-padding-bottom: 220px;
+        }
+        .rfl-pinned-report-btn {
+          position: fixed !important;
+          left: 50% !important;
+          transform: translateX(-50%) !important;
+          bottom: calc(176px + env(safe-area-inset-bottom, 0px)) !important;
+          z-index: 95 !important;
+          box-shadow: 0 4px 16px rgba(0, 0, 0, 0.75) !important;
+          opacity: 1 !important;
+          visibility: visible !important;
+          pointer-events: auto !important;
+        }
+      `;
+      document.head.appendChild(style);
+    }
+
+    const reportVisible = Boolean(
+      document.querySelector('#battle-report, .battle-report') ||
+      Array.from(document.querySelectorAll('div, section')).some(
+        (el) => el.offsetParent !== null && (el.textContent || '').includes('BATTLE REPORT') && el.textContent.length < 2500
+      )
+    );
+
+    const actionButtons = Array.from(document.querySelectorAll('button, a')).filter((btn) => {
+      const txt = (btn.textContent || '').toUpperCase().trim();
+      return (
+        txt.includes('NEXT BOSS') ||
+        txt.includes('NEXT PLAYER') ||
+        txt.includes('NEXT MATCH') ||
+        txt.includes('NEXT STAGE') ||
+        txt.includes('NEXT CHAPTER') ||
+        txt.includes('RETURN TO DECK')
+      );
+    });
+
+    actionButtons.forEach((btn) => {
+      const txt = (btn.textContent || '').toUpperCase();
+      const isNextBtn = txt.includes('NEXT');
+      if (reportVisible && isNextBtn && btn.offsetParent !== null) {
+        btn.classList.add('rfl-pinned-report-btn');
+      } else {
+        btn.classList.remove('rfl-pinned-report-btn');
+      }
+    });
+  }
+
   function wireHooksOnce() {
     registerVespera();
     syncVoidCardsAndCropsInDom();
@@ -1123,12 +1269,13 @@
     wireHooksOnce();
     loadStageImage(resolveChapterIndex());
     syncTrinitySurgeButton(true);
+    syncReportButtonsLayout();
     startOverlayLoop();
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bootPatch); else bootPatch();
   let retries = 0;
   const retryTimer = setInterval(() => { syncVoidCardsAndCropsInDom(); retries += 1; if (retries > 6) clearInterval(retryTimer); }, 900);
-  setInterval(() => syncTrinitySurgeButton(false), 1200);
+  setInterval(() => { syncTrinitySurgeButton(false); syncReportButtonsLayout(); }, 600);
   console.info(`[RFL Brawler Patch] v${PATCH_VERSION} active.`);
 })();
