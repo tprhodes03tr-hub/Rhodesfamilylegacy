@@ -17,225 +17,214 @@
     display: block; touch-action: none; z-index: 1;
   }
 
+  /* Vignette & damage pulse layer */
+  .vignette {
+    position: fixed; inset: 0; pointer-events: none; z-index: 4;
+    background: radial-gradient(circle at 50% 46%, transparent 52%, rgba(2, 5, 14, 0.72) 100%);
+    transition: box-shadow 0.2s ease;
+  }
+  .vignette.danger {
+    box-shadow: inset 0 0 70px rgba(255, 56, 96, 0.55);
+  }
+
+  /* Edge threat chevrons */
+  .edge-warn {
+    position: fixed; pointer-events: none; z-index: 8; opacity: 0;
+    transition: opacity 0.12s ease;
+  }
+  .edge-warn.active { opacity: 0.95; }
+  .edge-left { left: 4px; top: 46%; transform: translateY(-50%); color: #ff6b7a; font-size: 22px; font-weight: 900; text-shadow: 0 0 10px #ff3b5c; }
+  .edge-right { right: 4px; top: 46%; transform: translateY(-50%); color: #ff6b7a; font-size: 22px; font-weight: 900; text-shadow: 0 0 10px #ff3b5c; }
+  .edge-top { top: 88px; left: 50%; transform: translateX(-50%); color: #ffb347; font-size: 11px; letter-spacing: 0.14em; font-weight: 800; background: rgba(14, 18, 36, 0.82); padding: 2px 10px; border-radius: 99px; border: 1px solid rgba(255, 179, 71, 0.55); }
+
+  /* Curved Radar Arc */
+  .radar-wrap {
+    position: fixed; top: 82px; left: 50%; transform: translateX(-50%);
+    width: 240px; height: 42px; pointer-events: none; z-index: 7;
+  }
+  #radar-canvas { width: 100%; height: 100%; display: block; }
+
   .hud {
     position: fixed; inset: 0; pointer-events: none; z-index: 10;
     display: flex; flex-direction: column; justify-content: space-between;
-    padding: 12px 14px 18px;
+    padding: 8px 10px 12px;
   }
   .top-bar {
-    display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap;
+    display: flex; justify-content: space-between; align-items: flex-start; gap: 6px;
   }
   .panel {
-    background: rgba(8, 13, 28, 0.78);
-    border: 1px solid rgba(235, 193, 94, 0.48);
+    background: rgba(8, 13, 28, 0.76);
+    border: 1px solid rgba(235, 193, 94, 0.45);
     border-radius: 10px;
-    padding: 8px 12px;
+    padding: 6px 10px;
     backdrop-filter: blur(8px);
-    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.45);
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
     pointer-events: auto;
   }
-  .title-badge {
-    font-size: 10.5px; letter-spacing: 0.14em; text-transform: uppercase;
-    color: #f2c96b; font-weight: 700;
-  }
-  .sector-name { font-size: 15px; font-weight: 800; color: #fff; margin-top: 2px; }
-  .telem-sub {
-    font-size: 10.5px; color: #6be7ff; font-variant-numeric: tabular-nums; margin-top: 2px;
-  }
-  .lineage-sub {
-    font-size: 10px; color: #ffd685; margin-top: 2px; opacity: 0.92;
-  }
-  .stats-row {
-    display: flex; gap: 12px; font-size: 12px; font-weight: 700; margin-top: 4px; flex-wrap: wrap;
-  }
+  .telem-panel { flex: 1; min-width: 0; }
+  .title-badge { font-size: 9px; letter-spacing: 0.12em; text-transform: uppercase; color: #f2c96b; font-weight: 700; }
+  .sector-name { font-size: 13px; font-weight: 800; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .telem-sub { font-size: 9.5px; color: #6be7ff; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .stats-row { display: flex; gap: 8px; font-size: 10.5px; font-weight: 700; margin-top: 3px; flex-wrap: wrap; }
   .stat-val { color: #6be7ff; }
   .stat-gold { color: #f2c96b; }
   .stat-amber { color: #ffb347; }
-
-  .timer-box { text-align: center; min-width: 154px; }
-  .timer-label {
-    font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase;
-    color: #ff8e8e; font-weight: 700;
-  }
-  .timer-val {
-    font-size: 22px; font-weight: 900; font-variant-numeric: tabular-nums;
-    color: #ffcf70; text-shadow: 0 0 12px rgba(255, 120, 60, 0.7);
-  }
-  .bar-bg {
-    width: 100%; height: 6px; background: rgba(255,255,255,0.12);
-    border-radius: 99px; overflow: hidden; margin-top: 5px;
-  }
-  .bar-fill {
-    height: 100%; width: 100%;
-    background: linear-gradient(90deg, #ff5e5e, #f2c96b);
-    transition: width 0.15s linear;
-  }
+  .bars-dual { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-top: 4px; }
+  .bar-bg { width: 100%; height: 5px; background: rgba(255,255,255,0.12); border-radius: 99px; overflow: hidden; }
+  .bar-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #ff5e5e, #f2c96b); transition: width 0.12s linear; }
   .shield-fill { background: linear-gradient(90deg, #3fd0ff, #a3f0ff); }
+  .hull-fill { background: linear-gradient(90deg, #34d399, #a7f3d0); }
+
+  .timer-box { text-align: center; min-width: 88px; }
+  .timer-label { font-size: 8.5px; letter-spacing: 0.1em; text-transform: uppercase; color: #ff8e8e; font-weight: 700; }
+  .timer-val { font-size: 17px; font-weight: 900; font-variant-numeric: tabular-nums; color: #ffcf70; }
+
+  .util-col { display: flex; flex-direction: column; gap: 4px; }
+  .toggle-btn, .link-chip {
+    background: rgba(12, 18, 38, 0.88);
+    border: 1px solid rgba(107, 231, 255, 0.45);
+    color: #9beeff; border-radius: 7px; padding: 4px 7px;
+    font-size: 9.5px; font-weight: 800; cursor: pointer; text-decoration: none;
+    text-align: center;
+  }
+  .toggle-btn.on { border-color: #f2c96b; color: #ffe599; background: rgba(66, 50, 14, 0.75); }
+  .link-chip { border-color: rgba(255, 179, 71, 0.6); color: #ffd082; }
 
   .reticle {
-    position: fixed; left: 50%; top: 44%; transform: translate(-50%, -50%);
-    width: 66px; height: 66px; pointer-events: none; z-index: 5;
-    border: 1.5px solid rgba(242, 201, 107, 0.65); border-radius: 50%;
-    box-shadow: 0 0 18px rgba(107, 231, 255, 0.22);
+    position: fixed; left: 50%; top: 43%; transform: translate(-50%, -50%);
+    width: 60px; height: 60px; pointer-events: none; z-index: 5;
+    border: 1.5px solid rgba(242, 201, 107, 0.68); border-radius: 50%;
+    box-shadow: 0 0 16px rgba(107, 231, 255, 0.22);
     display: flex; align-items: center; justify-content: center;
   }
-  .reticle::before {
-    content: ""; position: absolute; inset: -7px; border-radius: 50%;
-    border: 1px dashed rgba(107, 231, 255, 0.45);
-  }
-  .reticle::after {
-    content: ""; width: 6px; height: 6px; border-radius: 50%;
-    background: #ffb347; box-shadow: 0 0 12px #ffb347;
-  }
+  .reticle::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #ffb347; }
 
-  .bottom-bar {
-    display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; flex-wrap: wrap;
+  .bottom-dock {
+    background: rgba(6, 10, 24, 0.78);
+    border: 1px solid rgba(235, 193, 94, 0.35);
+    border-radius: 14px;
+    padding: 7px 8px;
+    backdrop-filter: blur(8px);
+    display: flex; align-items: center; gap: 8px;
+    pointer-events: auto;
   }
-  .hero-btns { display: flex; gap: 8px; flex-wrap: wrap; pointer-events: auto; }
+  .hero-btns {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 5px; flex: 1;
+  }
   .btn {
     border: 1px solid rgba(242, 201, 107, 0.55);
-    background: rgba(12, 18, 38, 0.88);
-    color: #fff; padding: 10px 12px; border-radius: 10px;
-    font-size: 12px; font-weight: 800; letter-spacing: 0.03em;
-    cursor: pointer; touch-action: manipulation;
-    transition: transform 0.08s ease, background 0.15s ease, opacity 0.15s ease, box-shadow 0.15s ease;
-    display: flex; flex-direction: column; align-items: flex-start; min-width: 112px;
+    background: rgba(12, 18, 38, 0.9);
+    color: #fff; padding: 6px 8px; border-radius: 8px;
+    font-size: 10.5px; font-weight: 800; cursor: pointer; touch-action: manipulation;
+    display: flex; flex-direction: column; align-items: flex-start;
   }
-  .btn:active { transform: scale(0.95); }
-  .btn.active-hero { box-shadow: 0 0 16px rgba(242, 201, 107, 0.45); background: rgba(24, 34, 68, 0.96); }
-  .btn small { font-size: 10px; font-weight: 600; opacity: 0.85; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .btn.active-hero { box-shadow: 0 0 12px rgba(242, 201, 107, 0.45); background: rgba(26, 37, 74, 0.96); }
+  .btn small { font-size: 8.8px; opacity: 0.85; font-variant-numeric: tabular-nums; }
   .btn.astraea { border-color: #f2c96b; color: #ffe7a3; }
   .btn.drifter { border-color: #6b8cff; color: #b7c8ff; }
   .btn.pulsar { border-color: #e278ff; color: #f1bdff; }
   .btn.sobek { border-color: #5ee7ff; color: #bcf4ff; }
-  .btn.cooldown { opacity: 0.48; pointer-events: none; }
+  .btn.cooldown { opacity: 0.45; pointer-events: none; }
 
-  .action-group { display: flex; gap: 8px; align-items: center; pointer-events: auto; }
   .fire-btn {
-    width: 78px; height: 78px; border-radius: 50%;
+    width: 68px; height: 68px; border-radius: 50%; flex-shrink: 0;
     border: 2px solid #f2c96b;
-    background: radial-gradient(circle, rgba(242,201,107,0.45), rgba(14,20,42,0.94));
-    color: #fff; font-weight: 900; font-size: 13px; letter-spacing: 0.08em;
-    box-shadow: 0 0 22px rgba(242, 201, 107, 0.35);
+    background: radial-gradient(circle, rgba(242,201,107,0.48), rgba(14,20,42,0.95));
+    color: #fff; font-weight: 900; font-size: 12px; letter-spacing: 0.08em;
     cursor: pointer; touch-action: manipulation;
   }
-  .fire-btn:active { transform: scale(0.92); background: rgba(242, 201, 107, 0.72); }
-
-  .toggle-btn, .link-chip {
-    background: rgba(12, 18, 38, 0.88);
-    border: 1px solid rgba(107, 231, 255, 0.5);
-    color: #9beeff; border-radius: 8px; padding: 8px 10px;
-    font-size: 11px; font-weight: 800; cursor: pointer; text-decoration: none;
-    display: inline-flex; align-items: center;
-  }
-  .link-chip { border-color: rgba(255, 179, 71, 0.65); color: #ffd082; }
+  .fire-btn:active { transform: scale(0.92); }
 
   .toast {
-    position: fixed; top: 108px; left: 50%; transform: translateX(-50%);
+    position: fixed; top: 132px; left: 50%; transform: translateX(-50%);
     background: rgba(10, 15, 32, 0.94); border: 1px solid #f2c96b;
-    color: #ffe8a3; padding: 7px 16px; border-radius: 99px;
-    font-size: 12px; font-weight: 800; letter-spacing: 0.05em;
-    opacity: 0; pointer-events: none; transition: opacity 0.25s ease;
-    z-index: 20; white-space: nowrap;
+    color: #ffe8a3; padding: 6px 14px; border-radius: 99px;
+    font-size: 11px; font-weight: 800; opacity: 0; pointer-events: none;
+    transition: opacity 0.22s ease; z-index: 20; white-space: nowrap;
   }
   .toast.show { opacity: 1; }
 
   .overlay {
     position: fixed; inset: 0; z-index: 30;
-    background: radial-gradient(circle at center, rgba(16, 22, 48, 0.88), rgba(3, 5, 12, 0.97));
+    background: radial-gradient(circle at center, rgba(16, 22, 48, 0.9), rgba(3, 5, 12, 0.98));
     display: flex; flex-direction: column; align-items: center; justify-content: center;
     padding: 24px; text-align: center;
   }
-  .overlay h1 {
-    font-size: 28px; letter-spacing: 0.08em; color: #f2c96b;
-    text-transform: uppercase; margin-bottom: 8px;
-  }
-  .overlay p {
-    max-width: 500px; font-size: 14px; line-height: 1.55; color: #d5def7; margin-bottom: 18px;
-  }
+  .overlay h1 { font-size: 26px; letter-spacing: 0.08em; color: #f2c96b; text-transform: uppercase; margin-bottom: 8px; }
+  .overlay p { max-width: 480px; font-size: 13.5px; line-height: 1.55; color: #d5def7; margin-bottom: 18px; }
   .start-btn {
-    padding: 14px 32px; border-radius: 99px; border: 2px solid #f2c96b;
+    padding: 13px 30px; border-radius: 99px; border: 2px solid #f2c96b;
     background: linear-gradient(135deg, #d4a13a, #7d5612);
-    color: #fff; font-size: 15px; font-weight: 900; letter-spacing: 0.1em;
-    text-transform: uppercase; cursor: pointer;
-    box-shadow: 0 0 28px rgba(242, 201, 107, 0.45);
+    color: #fff; font-size: 14px; font-weight: 900; letter-spacing: 0.1em; text-transform: uppercase; cursor: pointer;
   }
-  .start-btn:active { transform: scale(0.96); }
-  .hint { font-size: 11px; color: #9db0e0; margin-top: 14px; max-width: 500px; }
+  .hint { font-size: 11px; color: #9db0e0; margin-top: 12px; max-width: 480px; }
   .hidden { display: none !important; }
 </style>
 </head>
 <body>
 
 <canvas id="game-canvas"></canvas>
-<div class="reticle" id="reticle"></div>
+<div class="vignette" id="vignette"></div>
+<div class="edge-warn edge-left" id="warn-left">◀</div>
+<div class="edge-warn edge-right" id="warn-right">▶</div>
+<div class="edge-warn edge-top" id="warn-top">INCOMING LOCK</div>
+
+<div class="radar-wrap"><canvas id="radar-canvas" width="240" height="42"></canvas></div>
+<div class="reticle"></div>
 <div class="toast" id="toast">SECTOR LOCKED</div>
 
 <div class="hud">
   <div class="top-bar">
-    <div class="panel">
-      <div class="title-badge">Cosmic Vanguard • 2027 Telemetry Intercept</div>
+    <div class="panel telem-panel">
+      <div class="title-badge">Cosmic Vanguard • 2027</div>
       <div class="sector-name" id="sector-label">Sector 1: Orion's Belt</div>
-      <div class="telem-sub" id="telem-readout">AZ 180° • ALT +12° • HERO: ASTRAEA PRIME</div>
-      <div class="lineage-sub" id="lineage-readout">RIVAL: PERIHELION • RESONANCE: STAR-WOVEN</div>
+      <div class="telem-sub" id="telem-readout">AZ 180° • ALT +12° • ASTRAEA PRIME</div>
       <div class="stats-row">
-        <span>SCORE <span class="stat-gold" id="score-el">0</span></span>
-        <span>HULL <span class="stat-val" id="hull-el">100%</span></span>
-        <span>WAVE <span class="stat-val" id="wave-el">1</span></span>
-        <span>LANTERNS <span class="stat-amber" id="lantern-el">0</span></span>
+        <span>PTS <span class="stat-gold" id="score-el">0</span></span>
+        <span>SHD <span class="stat-val" id="shield-el">60</span></span>
+        <span>HULL <span id="hull-el">100%</span></span>
+        <span>LNT <span class="stat-amber" id="lantern-el">0</span></span>
       </div>
-      <div class="bar-bg"><div class="bar-fill shield-fill" id="hull-bar"></div></div>
+      <div class="bars-dual">
+        <div class="bar-bg"><div class="bar-fill shield-fill" id="shield-bar"></div></div>
+        <div class="bar-bg"><div class="bar-fill hull-fill" id="hull-bar"></div></div>
+      </div>
     </div>
 
     <div class="panel timer-box">
-      <div class="timer-label">Supernova Core</div>
+      <div class="timer-label">Supernova</div>
       <div class="timer-val" id="timer-el">60.0s</div>
       <div class="bar-bg"><div class="bar-fill" id="timer-bar"></div></div>
     </div>
 
-    <div class="panel" style="display:flex; gap:6px; flex-wrap:wrap;">
+    <div class="panel util-col">
+      <button class="toggle-btn" id="auto-btn">AUTO: OFF</button>
       <button class="toggle-btn" id="gyro-btn">GYRO: OFF</button>
-      <button class="toggle-btn" id="sfx-btn">SFX: ON</button>
-      <a class="link-chip" href="ar-portal.html">Stargazer AR</a>
+      <button class="toggle-btn on" id="sfx-btn">SFX: ON</button>
+      <a class="link-chip" href="ar-portal.html">AR</a>
     </div>
   </div>
 
-  <div class="bottom-bar">
+  <div class="bottom-dock">
     <div class="hero-btns">
-      <button class="btn astraea active-hero" id="btn-astraea">
-        ASTRAEA PRIME
-        <small id="cd-astraea">Tri-Star Beam</small>
-      </button>
-      <button class="btn drifter" id="btn-drifter">
-        VOID-DRIFTER
-        <small id="cd-drifter">Wormhole Fold</small>
-      </button>
-      <button class="btn pulsar" id="btn-pulsar">
-        PULSAR QUEEN
-        <small id="cd-pulsar">Gamma EMP</small>
-      </button>
-      <button class="btn sobek" id="btn-sobek">
-        SOBEK-ORION
-        <small id="cd-sobek">Dog-Star Aegis</small>
-      </button>
+      <button class="btn astraea active-hero" id="btn-astraea">ASTRAEA PRIME<small id="cd-astraea">Tri-Star Beam</small></button>
+      <button class="btn drifter" id="btn-drifter">VOID-DRIFTER<small id="cd-drifter">Wormhole Fold</small></button>
+      <button class="btn pulsar" id="btn-pulsar">PULSAR QUEEN<small id="cd-pulsar">Gamma EMP</small></button>
+      <button class="btn sobek" id="btn-sobek">SOBEK-ORION<small id="cd-sobek">Dog-Star Aegis</small></button>
     </div>
-
-    <div class="action-group">
-      <button class="fire-btn" id="btn-fire">FIRE</button>
-    </div>
+    <button class="fire-btn" id="btn-fire">FIRE</button>
   </div>
 </div>
 
 <div class="overlay" id="overlay">
   <h1>Cosmic Vanguard</h1>
   <p id="overlay-desc">
-    Defend Earth's orbital perimeter against <strong id="rival-name-copy">Perihelion</strong>
-    before the <strong>Supernova Core</strong> collapses. Aim through glowing
-    <strong>Coin-Coin Lantern Beacons</strong> to harvest salvage and stabilize heat,
-    and fire your <strong>Star-Woven</strong> squad abilities.
+    Defend Earth's orbit against <strong id="rival-name-copy">Perihelion</strong>.
+    Rechargeable shields absorb first hits, <strong>Dog-Star Aegis</strong> reflects shots,
+    and <strong>Coin-Coin Lanterns</strong> stabilize the Supernova Core.
   </p>
   <button class="start-btn" id="start-btn">Launch Telemetry Deck</button>
-  <div class="hint" id="bridge-status">Rhodes Family Legacy • Syncing rfl_cosmic_sectors_v1 &amp; rfl-bridge.js</div>
+  <div class="hint" id="bridge-status">Rhodes Family Legacy • Syncing rfl_cosmic_sectors_v1</div>
 </div>
 
 <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
@@ -243,77 +232,50 @@
 <script>
 (() => {
   const SECTOR_CONFIG = {
-    orion:    { label: "Sector 1: Orion's Belt",     hero: 'ASTRAEA PRIME',    rival: 'PERIHELION',            lineage: 'Prime Star-Line',   az: 180, alt: 12, accent: 0xf2c96b, rivalHex: 0x60a5fa, pattern: 'weaver' },
-    sirius:   { label: "Sector 2: Sirius Vanguard",  hero: 'SOBEK-ORION',      rival: 'DIASPORA ECHOES',       lineage: 'Dog-Star Aegis',    az: 145, alt: 28, accent: 0x5ee7ff, rivalHex: 0x38bdf8, pattern: 'escort' },
-    pleiades: { label: "Sector 3: Pleiades Conduit", hero: 'THE VOID-DRIFTER', rival: 'ENTROPIS',              lineage: 'Fold-Space Kin',    az: 78,  alt: 54, accent: 0x6b8cff, rivalHex: 0xcbd5e1, pattern: 'breacher' },
-    crab:     { label: "Sector 4: Crab Nebula Echo", hero: 'PULSAR QUEEN',     rival: 'MAGNETAR CHOIRS',       lineage: 'Harmonic Conduit',  az: 195, alt: 34, accent: 0xe278ff, rivalHex: 0xc084fc, pattern: 'weaver' },
-    pillars:  { label: "Sector 5: Pillars Forge",    hero: 'VULCANIS',         rival: 'ROGUE-PLANET DRIFTERS', lineage: 'Forge Bloodline',    az: 120, alt: 44, accent: 0xff9b54, rivalHex: 0xf59e0b, pattern: 'breacher' },
-    crux:     { label: "Sector 6: Southern Cross",   hero: 'AURELIA',          rival: 'ENTROPIS',              lineage: 'Beacon Lineage',    az: 180, alt: 35, accent: 0x5cf2d6, rivalHex: 0x94a3b8, pattern: 'escort' },
-    polaris:  { label: "Sector 7: Polaris Drift",    hero: 'VEGA',             rival: 'PERIHELION',            lineage: 'North-Star Kin',    az: 0,   alt: 43, accent: 0xa6f4ff, rivalHex: 0x7dd3fc, pattern: 'weaver' },
-    bootes:   { label: "Sector 8: Boötes Horizon",   hero: 'NYX-ZERO',         rival: 'MAGNETAR CHOIRS',       lineage: 'Shadow-Slip Kin',   az: 240, alt: 26, accent: 0x9f7aea, rivalHex: 0xa855f7, pattern: 'escort' }
+    orion:    { label: "Sector 1: Orion's Belt",     hero: 'ASTRAEA PRIME',    rival: 'PERIHELION',            az: 180, alt: 12, accent: 0xf2c96b, nebA: '#2d1c0c', nebB: '#122147', rivalHex: 0x60a5fa, pattern: 'weaver' },
+    sirius:   { label: "Sector 2: Sirius Vanguard",  hero: 'SOBEK-ORION',      rival: 'DIASPORA ECHOES',       az: 145, alt: 28, accent: 0x5ee7ff, nebA: '#0b2c44', nebB: '#181c46', rivalHex: 0x38bdf8, pattern: 'escort' },
+    pleiades: { label: "Sector 3: Pleiades Conduit", hero: 'THE VOID-DRIFTER', rival: 'ENTROPIS',              az: 78,  alt: 54, accent: 0x6b8cff, nebA: '#161b4d', nebB: '#0c233b', rivalHex: 0xcbd5e1, pattern: 'breacher' },
+    crab:     { label: "Sector 4: Crab Nebula Echo", hero: 'PULSAR QUEEN',     rival: 'MAGNETAR CHOIRS',       az: 195, alt: 34, accent: 0xe278ff, nebA: '#3a1147', nebB: '#121c3d', rivalHex: 0xc084fc, pattern: 'weaver' },
+    pillars:  { label: "Sector 5: Pillars Forge",    hero: 'VULCANIS',         rival: 'ROGUE-PLANET DRIFTERS', az: 120, alt: 44, accent: 0xff9b54, nebA: '#421a14', nebB: '#1e1636', rivalHex: 0xf59e0b, pattern: 'breacher' },
+    crux:     { label: "Sector 6: Southern Cross",   hero: 'AURELIA',          rival: 'ENTROPIS',              az: 180, alt: 35, accent: 0x5cf2d6, nebA: '#0b3838', nebB: '#121a38', rivalHex: 0x94a3b8, pattern: 'escort' },
+    polaris:  { label: "Sector 7: Polaris Drift",    hero: 'VEGA',             rival: 'PERIHELION',            az: 0,   alt: 43, accent: 0xa6f4ff, nebA: '#11304a', nebB: '#1d193d', rivalHex: 0x7dd3fc, pattern: 'weaver' },
+    bootes:   { label: "Sector 8: Boötes Horizon",   hero: 'NYX-ZERO',         rival: 'MAGNETAR CHOIRS',       az: 240, alt: 26, accent: 0x9f7aea, nebA: '#22113d', nebB: '#0b1426', rivalHex: 0xa855f7, pattern: 'escort' }
   };
-
-  const HERO_ACCENTS = {
-    astraea: 0xf2c96b,
-    drifter: 0x6b8cff,
-    pulsar:  0xe278ff,
-    sobek:   0x5ee7ff
-  };
+  const HERO_ACCENTS = { astraea: 0xf2c96b, drifter: 0x6b8cff, pulsar: 0xe278ff, sobek: 0x5ee7ff };
 
   const params = new URLSearchParams(window.location.search);
   const sectorKey = (params.get('sector') || 'orion').toLowerCase();
   const activeSector = SECTOR_CONFIG[sectorKey] || SECTOR_CONFIG.orion;
 
   const canvas = document.getElementById('game-canvas');
+  const radarCanvas = document.getElementById('radar-canvas');
+  const radarCtx = radarCanvas.getContext('2d');
+  const vignetteEl = document.getElementById('vignette');
+  const warnLeft = document.getElementById('warn-left');
+  const warnRight = document.getElementById('warn-right');
+  const warnTop = document.getElementById('warn-top');
+
   const overlay = document.getElementById('overlay');
   const startBtn = document.getElementById('start-btn');
+  const autoBtn = document.getElementById('auto-btn');
   const gyroBtn = document.getElementById('gyro-btn');
   const sfxBtn = document.getElementById('sfx-btn');
   const fireBtn = document.getElementById('btn-fire');
   const toastEl = document.getElementById('toast');
-  const sectorLabelEl = document.getElementById('sector-label');
-  const telemReadoutEl = document.getElementById('telem-readout');
-  const lineageReadoutEl = document.getElementById('lineage-readout');
-  const rivalNameCopyEl = document.getElementById('rival-name-copy');
-  const bridgeStatusEl = document.getElementById('bridge-status');
 
-  const scoreEl = document.getElementById('score-el');
-  const hullEl = document.getElementById('hull-el');
-  const hullBar = document.getElementById('hull-bar');
-  const waveEl = document.getElementById('wave-el');
-  const lanternEl = document.getElementById('lantern-el');
-  const timerEl = document.getElementById('timer-el');
-  const timerBar = document.getElementById('timer-bar');
-
-  const heroButtons = {
-    astraea: document.getElementById('btn-astraea'),
-    drifter: document.getElementById('btn-drifter'),
-    pulsar:  document.getElementById('btn-pulsar'),
-    sobek:   document.getElementById('btn-sobek')
-  };
-  const cdAstraea = document.getElementById('cd-astraea');
-  const cdDrifter = document.getElementById('cd-drifter');
-  const cdPulsar = document.getElementById('cd-pulsar');
-  const cdSobek = document.getElementById('cd-sobek');
-
-  let activeHeroKey = 'astraea';
-  sectorLabelEl.textContent = activeSector.label;
-  lineageReadoutEl.textContent = `RIVAL: ${activeSector.rival} • LINEAGE: ${activeSector.lineage.toUpperCase()}`;
-  if (rivalNameCopyEl) rivalNameCopyEl.textContent = activeSector.rival;
+  document.getElementById('sector-label').textContent = activeSector.label;
+  document.getElementById('rival-name-copy').textContent = activeSector.rival;
 
   let syncedSectors = [];
-  try {
-    syncedSectors = JSON.parse(localStorage.getItem('rfl_cosmic_sectors_v1') || '[]');
-  } catch (_) {}
+  try { syncedSectors = JSON.parse(localStorage.getItem('rfl_cosmic_sectors_v1') || '[]'); } catch (_) {}
   const buffBoost = syncedSectors.includes(sectorKey) ? 1.25 : 1.0;
-  bridgeStatusEl.innerHTML =
+  document.getElementById('bridge-status').innerHTML =
     `Rhodes Family Legacy • ${syncedSectors.length}/8 Sky Anchors Synced` +
-    (buffBoost > 1 ? ' • <strong>Sector Resonance Active (+25% Score)</strong>' : '');
+    (buffBoost > 1 ? ' • <strong>+25% Resonance</strong>' : '');
 
-  // --- LIGHTWEIGHT WEB AUDIO ---
-  let audioCtx = null;
-  let sfxEnabled = true;
-  function playTone(freq, duration = 0.09, type = 'triangle', gainPeak = 0.06) {
+  // --- AUDIO ---
+  let audioCtx = null, sfxEnabled = true;
+  function playTone(freq, dur = 0.08, type = 'triangle', gainPeak = 0.05) {
     if (!sfxEnabled) return;
     try {
       if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -324,37 +286,54 @@
       osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
       gain.gain.setValueAtTime(0.001, audioCtx.currentTime);
       gain.gain.exponentialRampToValueAtTime(gainPeak, audioCtx.currentTime + 0.015);
-      gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
-      osc.connect(gain);
-      gain.connect(audioCtx.destination);
-      osc.start();
-      osc.stop(audioCtx.currentTime + duration + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + dur);
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.start(); osc.stop(audioCtx.currentTime + dur + 0.02);
     } catch (_) {}
   }
 
-  // --- THREE.JS SCENE SETUP ---
+  // --- THREE.JS ---
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.setSize(window.innerWidth, window.innerHeight);
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x03050c);
-  scene.fog = new THREE.FogExp2(0x040714, 0.0075);
+  scene.fog = new THREE.FogExp2(0x040714, 0.0065);
 
-  const camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 400);
-  camera.position.set(0, 2, 12);
+  const camera = new THREE.PerspectiveCamera(73, window.innerWidth / window.innerHeight, 0.1, 450);
+  camera.position.set(0, 2.2, 13.5);
 
   scene.add(new THREE.AmbientLight(0x526599, 1.05));
   const sunLight = new THREE.DirectionalLight(activeSector.accent, 2.2);
   sunLight.position.set(20, 30, 15);
   scene.add(sunLight);
-  const rimLight = new THREE.PointLight(0x6be7ff, 2.8, 120);
-  rimLight.position.set(-15, 8, -20);
-  scene.add(rimLight);
   const coreLight = new THREE.PointLight(0xffcf70, 3.0, 28);
   scene.add(coreLight);
 
-  const starCount = 1400;
+  // Procedural Nebula Sky-Dome
+  function makeNebulaTexture(cA, cB) {
+    const c = document.createElement('canvas');
+    c.width = 512; c.height = 256;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#03050c';
+    ctx.fillRect(0, 0, 512, 256);
+    for (let i = 0; i < 18; i++) {
+      const x = Math.random() * 512, y = Math.random() * 256, r = 45 + Math.random() * 110;
+      const g = ctx.createRadialGradient(x, y, 4, x, y, r);
+      g.addColorStop(0, (i % 2 ? cA : cB) + '99');
+      g.addColorStop(1, 'transparent');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+    }
+    return new THREE.CanvasTexture(c);
+  }
+  const skyDome = new THREE.Mesh(
+    new THREE.SphereGeometry(260, 32, 20),
+    new THREE.MeshBasicMaterial({ map: makeNebulaTexture(activeSector.nebA, activeSector.nebB), side: THREE.BackSide, transparent: true, opacity: 0.85 })
+  );
+  scene.add(skyDome);
+
+  const starCount = 1300;
   const starPos = new Float32Array(starCount * 3);
   for (let i = 0; i < starCount * 3; i += 3) {
     starPos[i] = (Math.random() - 0.5) * 280;
@@ -363,7 +342,7 @@
   }
   const starGeo = new THREE.BufferGeometry();
   starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
-  scene.add(new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xe6eeff, size: 0.58, transparent: true, opacity: 0.88 })));
+  scene.add(new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xe6eeff, size: 0.55, transparent: true, opacity: 0.88 })));
 
   const earth = new THREE.Mesh(
     new THREE.SphereGeometry(58, 48, 32),
@@ -372,196 +351,91 @@
   earth.position.set(0, -61, -24);
   scene.add(earth);
 
-  const atmo = new THREE.Mesh(
-    new THREE.SphereGeometry(59.2, 48, 32),
-    new THREE.MeshBasicMaterial({ color: 0x3fa9ff, transparent: true, opacity: 0.18, side: THREE.BackSide })
-  );
-  atmo.position.copy(earth.position);
-  scene.add(atmo);
-
   const supernovaCore = new THREE.Mesh(new THREE.IcosahedronGeometry(3.8, 2), new THREE.MeshBasicMaterial({ color: 0xffd275 }));
-  supernovaCore.position.set(0, 12, -55);
+  supernovaCore.position.set(0, 12, -58);
   scene.add(supernovaCore);
 
-  const coreHalo = new THREE.Mesh(
-    new THREE.RingGeometry(4.8, 6.2, 48),
-    new THREE.MeshBasicMaterial({ color: 0xff6b4a, side: THREE.DoubleSide, transparent: true, opacity: 0.6 })
-  );
+  const coreHalo = new THREE.Mesh(new THREE.RingGeometry(4.8, 6.2, 48), new THREE.MeshBasicMaterial({ color: 0xff6b4a, side: THREE.DoubleSide, transparent: true, opacity: 0.6 }));
   coreHalo.position.copy(supernovaCore.position);
   scene.add(coreHalo);
 
-  // --- 3D LANTERN-STAR FLAGSHIP (ASTRAEA PRIME / STAR-WOVEN) ---
+  // 3D Lantern-Star Flagship
   function buildLanternStarFlagship() {
     const ship = new THREE.Group();
-
     const hullMat = new THREE.MeshStandardMaterial({ color: 0x161c2e, metalness: 0.82, roughness: 0.28 });
     const goldMat = new THREE.MeshStandardMaterial({ color: 0xf2c96b, emissive: 0x5c3e08, emissiveIntensity: 0.45, metalness: 0.9, roughness: 0.22 });
     const crimsonMat = new THREE.MeshStandardMaterial({ color: 0x6b1d2b, metalness: 0.65, roughness: 0.35 });
-    const glassMat = new THREE.MeshStandardMaterial({ color: 0xffe29a, emissive: 0xd99b26, emissiveIntensity: 0.55, metalness: 0.95, roughness: 0.1 });
 
-    // Main fuselage & nose
     const fuselage = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.55, 5.2), hullMat);
     fuselage.position.set(0, 0, -0.4);
-    ship.add(fuselage);
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.62, 2.2, 6), hullMat);
+    nose.rotation.x = -Math.PI / 2; nose.position.set(0, -0.04, -4.0);
+    ship.add(fuselage, nose);
 
-    const noseCone = new THREE.Mesh(new THREE.ConeGeometry(0.62, 2.2, 6), hullMat);
-    noseCone.rotation.x = -Math.PI / 2;
-    noseCone.position.set(0, -0.04, -4.0);
-    ship.add(noseCone);
-
-    const noseTrim = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.12, 1.8), goldMat);
-    noseTrim.position.set(0, 0.26, -3.1);
-    ship.add(noseTrim);
-
-    // Armored cockpit canopy
-    const canopy = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.42, 1.75), glassMat);
-    canopy.position.set(0, 0.36, -1.7);
-    canopy.rotation.x = 0.14;
-    ship.add(canopy);
-
-    // Crimson side inlays
     [-0.62, 0.62].forEach(x => {
       const inlay = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.24, 3.1), crimsonMat);
       inlay.position.set(x, -0.02, -1.2);
       ship.add(inlay);
     });
 
-    // Swept Lantern-Star wings + glowing gold leading edges
     const wingGeo = new THREE.BoxGeometry(4.8, 0.12, 1.9);
-    const leftWing = new THREE.Mesh(wingGeo, hullMat);
-    leftWing.position.set(-2.35, -0.1, 0.55);
-    leftWing.rotation.y = 0.34;
-    leftWing.rotation.z = 0.08;
+    const leftWing = new THREE.Mesh(wingGeo, hullMat); leftWing.position.set(-2.35, -0.1, 0.55); leftWing.rotation.y = 0.34;
+    const rightWing = new THREE.Mesh(wingGeo, hullMat); rightWing.position.set(2.35, -0.1, 0.55); rightWing.rotation.y = -0.34;
+    const edgeGeo = new THREE.BoxGeometry(4.9, 0.08, 0.22);
+    const leftEdge = new THREE.Mesh(edgeGeo, goldMat); leftEdge.position.set(-2.35, -0.08, -0.38); leftEdge.rotation.y = 0.34;
+    const rightEdge = new THREE.Mesh(edgeGeo, goldMat); rightEdge.position.set(2.35, -0.08, -0.38); rightEdge.rotation.y = -0.34;
+    ship.add(leftWing, rightWing, leftEdge, rightEdge);
 
-    const rightWing = new THREE.Mesh(wingGeo, hullMat);
-    rightWing.position.set(2.35, -0.1, 0.55);
-    rightWing.rotation.y = -0.34;
-    rightWing.rotation.z = -0.08;
-
-    const wingEdgeGeo = new THREE.BoxGeometry(4.9, 0.08, 0.22);
-    const leftEdge = new THREE.Mesh(wingEdgeGeo, goldMat);
-    leftEdge.position.set(-2.35, -0.08, -0.38);
-    leftEdge.rotation.y = 0.34;
-    leftEdge.rotation.z = 0.08;
-
-    const rightEdge = new THREE.Mesh(wingEdgeGeo, goldMat);
-    rightEdge.position.set(2.35, -0.08, -0.38);
-    rightEdge.rotation.y = -0.34;
-    rightEdge.rotation.z = -0.08;
-
-    // Upper & lower tail stabilizers
-    const finGeo = new THREE.BoxGeometry(0.12, 1.35, 1.45);
-    const finL = new THREE.Mesh(finGeo, hullMat);
-    finL.position.set(-0.95, 0.55, 1.85);
-    finL.rotation.z = 0.32;
-    const finR = new THREE.Mesh(finGeo, hullMat);
-    finR.position.set(0.95, 0.55, 1.85);
-    finR.rotation.z = -0.32;
-
-    ship.add(leftWing, rightWing, leftEdge, rightEdge, finL, finR);
-
-    // Twin forward nacelles / gravity-lance mounts
-    const nacelleMat = new THREE.MeshStandardMaterial({ color: 0x242d47, metalness: 0.85, roughness: 0.25 });
-    [-1.45, 1.45].forEach(x => {
-      const pod = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.32, 3.1, 8), nacelleMat);
-      pod.rotation.x = Math.PI / 2;
-      pod.position.set(x, -0.22, -1.6);
-      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.7, 6), goldMat);
-      tip.rotation.x = -Math.PI / 2;
-      tip.position.set(x, -0.22, -3.45);
-      ship.add(pod, tip);
-    });
-
-    // Rear thruster bells + emissive plumes
-    const plumeMat = new THREE.MeshBasicMaterial({ color: 0xffb347, transparent: true, opacity: 0.88 });
     const plumes = [];
+    const plumeMat = new THREE.MeshBasicMaterial({ color: 0xffb347, transparent: true, opacity: 0.88 });
     [-0.65, 0, 0.65].forEach(x => {
-      const bell = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.36, 0.75, 10), goldMat);
-      bell.rotation.x = Math.PI / 2;
-      bell.position.set(x, 0.02, 2.35);
-      const plume = new THREE.Mesh(new THREE.ConeGeometry(0.26, 1.9, 10), plumeMat);
-      plume.rotation.x = Math.PI / 2;
-      plume.position.set(x, 0.02, 3.55);
-      ship.add(bell, plume);
-      plumes.push(plume);
+      const p = new THREE.Mesh(new THREE.ConeGeometry(0.26, 1.9, 10), plumeMat);
+      p.rotation.x = Math.PI / 2; p.position.set(x, 0.02, 3.55);
+      ship.add(p); plumes.push(p);
     });
 
-    // Astrolabe Gyro Rings & Resonance Core
     const ringMat = new THREE.MeshBasicMaterial({ color: activeSector.accent });
-    const outerRing = new THREE.Mesh(new THREE.TorusGeometry(1.95, 0.075, 10, 48), ringMat);
+    const outerRing = new THREE.Mesh(new THREE.TorusGeometry(1.9, 0.075, 10, 48), ringMat);
     outerRing.position.set(0, 0.42, 0.45);
-
-    const innerRing = new THREE.Mesh(
-      new THREE.TorusGeometry(1.42, 0.055, 10, 36),
-      new THREE.MeshBasicMaterial({ color: 0x6be7ff })
-    );
+    const innerRing = new THREE.Mesh(new THREE.TorusGeometry(1.38, 0.055, 10, 36), new THREE.MeshBasicMaterial({ color: 0x6be7ff }));
     innerRing.position.set(0, 0.42, 0.45);
-
-    const coreOrb = new THREE.Mesh(
-      new THREE.IcosahedronGeometry(0.68, 1),
-      new THREE.MeshStandardMaterial({ color: 0xffe08a, emissive: activeSector.accent, emissiveIntensity: 1.15, wireframe: false })
-    );
+    const coreOrb = new THREE.Mesh(new THREE.IcosahedronGeometry(0.65, 1), new THREE.MeshStandardMaterial({ color: 0xffe08a, emissive: activeSector.accent, emissiveIntensity: 1.15 }));
     coreOrb.position.set(0, 0.42, 0.45);
-
     ship.add(outerRing, innerRing, coreOrb);
+
     ship.userData = { outerRing, innerRing, coreOrb, ringMat, plumes, recoil: 0 };
     return ship;
   }
 
   const flagship = buildLanternStarFlagship();
-  flagship.scale.setScalar(0.72);
+  flagship.scale.setScalar(0.64);
   scene.add(flagship);
 
   const aegisDome = new THREE.Mesh(
-    new THREE.SphereGeometry(8.5, 24, 16),
+    new THREE.SphereGeometry(7.8, 24, 16),
     new THREE.MeshBasicMaterial({ color: 0x5ee7ff, transparent: true, opacity: 0.0, wireframe: true })
   );
   scene.add(aegisDome);
 
-  function makeOrbitalUnit(colorHex, x, y, z) {
-    const grp = new THREE.Group();
-    const body = new THREE.Mesh(
-      new THREE.OctahedronGeometry(0.45, 0),
-      new THREE.MeshStandardMaterial({ color: colorHex, emissive: colorHex, emissiveIntensity: 0.7 })
-    );
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.78, 0.045, 8, 24), new THREE.MeshBasicMaterial({ color: 0xf2c96b }));
-    ring.rotation.x = Math.PI / 2;
-    grp.add(body, ring);
-    grp.position.set(x, y, z);
-    scene.add(grp);
-    return grp;
-  }
-  const wingAstraea = makeOrbitalUnit(activeSector.accent, 0, 1.5, 4.5);
-  const wingDrifter = makeOrbitalUnit(0x6b8cff, -4.2, 0.9, 5.5);
-  const wingPulsar  = makeOrbitalUnit(0xe278ff, 4.2, 0.9, 5.5);
+  // --- STATE ---
+  let running = false, score = 0, shield = 60, maxShield = 60, shieldRegenDelay = 0;
+  let hull = 100, lanterns = 0, timeLeft = 60.0, shieldActive = 0;
+  let spawnTimer = 0, beaconTimer = 2.5, fireTimer = 0, yaw = 0, pitch = 0, shakeTime = 0;
+  let autoFire = false, gyroEnabled = false, holdingFire = false, activeHeroKey = 'astraea';
 
-  // --- GAME STATE ---
-  let running = false;
-  let score = 0;
-  let hull = 100;
-  let wave = 1;
-  let lanterns = 0;
-  let timeLeft = 60.0;
-  let shieldActive = 0;
-  let spawnTimer = 0;
-  let beaconTimer = 2.5;
-  let yaw = 0;
-  let pitch = 0;
-  let shakeTime = 0;
-  let gyroEnabled = false;
-
-  const enemies = [];
-  const enemyShots = [];
-  const lasers = [];
-  const beacons = [];
-  const bursts = [];
+  const enemies = [], enemyShots = [], lasers = [], beacons = [], bursts = [];
   const cooldowns = { astraea: 0, drifter: 0, pulsar: 0, sobek: 0 };
+  const heroButtons = {
+    astraea: document.getElementById('btn-astraea'),
+    drifter: document.getElementById('btn-drifter'),
+    pulsar:  document.getElementById('btn-pulsar'),
+    sobek:   document.getElementById('btn-sobek')
+  };
 
   function showToast(msg) {
-    toastEl.textContent = msg;
-    toastEl.classList.add('show');
+    toastEl.textContent = msg; toastEl.classList.add('show');
     clearTimeout(showToast._t);
-    showToast._t = setTimeout(() => toastEl.classList.remove('show'), 1600);
+    showToast._t = setTimeout(() => toastEl.classList.remove('show'), 1500);
   }
 
   function setActiveHero(key) {
@@ -570,227 +444,197 @@
     const accent = HERO_ACCENTS[key] || activeSector.accent;
     flagship.userData.ringMat.color.setHex(accent);
     flagship.userData.coreOrb.material.emissive.setHex(accent);
-    updateTelemetryHUD();
   }
 
-  function updateTelemetryHUD() {
-    const azDeg = (((activeSector.az + yaw * 57.3) % 360) + 360) % 360;
-    const altDeg = activeSector.alt + pitch * 57.3;
-    const sign = altDeg >= 0 ? '+' : '';
-    const heroName = activeHeroKey === 'astraea' ? activeSector.hero : activeHeroKey.toUpperCase();
-    telemReadoutEl.textContent = `AZ ${Math.round(azDeg)}° • ALT ${sign}${Math.round(altDeg)}° • HERO: ${heroName}`;
+  function applyIncomingDamage(dmg) {
+    if (shieldActive > 0) { score += Math.round(dmg * 3 * buffBoost); return; }
+    shieldRegenDelay = 3.6;
+    if (shield > 0) {
+      const absorbed = Math.min(shield, dmg);
+      shield -= absorbed;
+      dmg -= absorbed;
+    }
+    if (dmg > 0) {
+      hull -= dmg;
+      shakeTime = 0.22;
+      playTone(155, 0.18, 'sawtooth', 0.065);
+      if (hull <= 0) endGame('ORBITAL PERIMETER BREACHED');
+    }
   }
 
   function spawnBurst(pos, colorHex, count = 8) {
     for (let i = 0; i < count; i++) {
-      const p = new THREE.Mesh(
-        new THREE.OctahedronGeometry(0.22, 0),
-        new THREE.MeshBasicMaterial({ color: colorHex })
-      );
+      const p = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), new THREE.MeshBasicMaterial({ color: colorHex }));
       p.position.copy(pos);
-      const vel = new THREE.Vector3(
-        (Math.random() - 0.5) * 24,
-        (Math.random() - 0.5) * 24,
-        (Math.random() - 0.5) * 24
-      );
-      p.userData = { vel, life: 0.45 };
-      scene.add(p);
-      bursts.push(p);
+      p.userData = { vel: new THREE.Vector3((Math.random()-0.5)*24, (Math.random()-0.5)*24, (Math.random()-0.5)*24), life: 0.45 };
+      scene.add(p); bursts.push(p);
     }
   }
 
   function spawnEnemy() {
     const grp = new THREE.Group();
-    const isHeavy = wave >= 2 && Math.random() < 0.25;
-    const coreGeo = isHeavy ? new THREE.OctahedronGeometry(1.55, 0) : new THREE.DodecahedronGeometry(1.15, 0);
+    const isHeavy = Math.random() < 0.24;
     const core = new THREE.Mesh(
-      coreGeo,
-      new THREE.MeshStandardMaterial({
-        color: activeSector.rivalHex,
-        emissive: 0x2b1d45,
-        roughness: 0.35,
-        metalness: 0.8
-      })
+      isHeavy ? new THREE.OctahedronGeometry(1.5, 0) : new THREE.DodecahedronGeometry(1.1, 0),
+      new THREE.MeshStandardMaterial({ color: activeSector.rivalHex, emissive: 0x2b1d45, metalness: 0.8, roughness: 0.35 })
     );
-    const band = new THREE.Mesh(
-      new THREE.TorusGeometry(isHeavy ? 2.0 : 1.55, 0.08, 8, 24),
-      new THREE.MeshBasicMaterial({ color: isHeavy ? 0xff6b4a : activeSector.rivalHex })
-    );
+    const band = new THREE.Mesh(new THREE.TorusGeometry(isHeavy ? 1.95 : 1.5, 0.08, 8, 24), new THREE.MeshBasicMaterial({ color: isHeavy ? 0xff6b4a : activeSector.rivalHex }));
     grp.add(core, band);
-    const baseX = (Math.random() - 0.5) * 34;
+    const baseX = (Math.random() - 0.5) * 38;
     const baseY = Math.random() * 14 - 1;
-    grp.position.set(baseX, baseY, -68 - Math.random() * 20);
-    grp.userData = {
-      hp: (isHeavy ? 3 : 1) + Math.floor(wave / 3),
-      speed: (isHeavy ? 5.2 : 7.2) + wave * 1.05 + Math.random() * 2.5,
-      baseX,
-      baseY,
-      phase: Math.random() * Math.PI * 2,
-      fireCd: 2.2 + Math.random() * 2.2,
-      isHeavy
-    };
-    scene.add(grp);
-    enemies.push(grp);
+    grp.position.set(baseX, baseY, -76 - Math.random() * 18);
+    grp.userData = { hp: isHeavy ? 3 : 1, speed: 6.5 + Math.random() * 2.6, baseX, baseY, phase: Math.random() * 6.28, fireCd: 2.2 + Math.random() * 2.2, isHeavy, warned: false };
+    scene.add(grp); enemies.push(grp);
   }
 
   function spawnEnemyShot(origin) {
-    const bolt = new THREE.Mesh(
-      new THREE.SphereGeometry(0.45, 8, 8),
-      new THREE.MeshBasicMaterial({ color: 0xff5e7e })
-    );
+    const bolt = new THREE.Mesh(new THREE.SphereGeometry(0.45, 8, 8), new THREE.MeshBasicMaterial({ color: 0xff5e7e }));
     bolt.position.copy(origin);
-    const toCam = camera.position.clone().sub(origin).normalize();
-    bolt.userData = { vel: toCam.multiplyScalar(22 + wave * 1.5), life: 4.0 };
-    scene.add(bolt);
-    enemyShots.push(bolt);
+    bolt.userData = { vel: camera.position.clone().sub(origin).normalize().multiplyScalar(21), life: 4.2 };
+    scene.add(bolt); enemyShots.push(bolt);
   }
 
   function spawnLanternBeacon() {
     const grp = new THREE.Group();
-    const lantern = new THREE.Mesh(
-      new THREE.OctahedronGeometry(0.95, 1),
-      new THREE.MeshStandardMaterial({ color: 0xffb347, emissive: 0xff8c1a, emissiveIntensity: 0.95 })
-    );
-    const halo = new THREE.Mesh(
-      new THREE.TorusGeometry(1.45, 0.06, 8, 24),
-      new THREE.MeshBasicMaterial({ color: 0x6be7ff })
-    );
+    const lantern = new THREE.Mesh(new THREE.OctahedronGeometry(0.95, 1), new THREE.MeshStandardMaterial({ color: 0xffb347, emissive: 0xff8c1a, emissiveIntensity: 0.95 }));
+    const halo = new THREE.Mesh(new THREE.TorusGeometry(1.45, 0.06, 8, 24), new THREE.MeshBasicMaterial({ color: 0x6be7ff }));
     grp.add(lantern, halo);
-    grp.position.set((Math.random() - 0.5) * 26, Math.random() * 10 + 1, -54 - Math.random() * 14);
-    grp.userData = { speed: 5.5 + Math.random() * 2.0 };
-    scene.add(grp);
-    beacons.push(grp);
+    grp.position.set((Math.random() - 0.5) * 28, Math.random() * 10 + 1, -56 - Math.random() * 14);
+    grp.userData = { speed: 5.5 + Math.random() * 2 };
+    scene.add(grp); beacons.push(grp);
   }
 
-  function spawnBolt(dirVec, colorHex = activeSector.accent, dmg = 1) {
+  function spawnBolt(dirVec, colorHex, dmg = 1) {
     const geo = new THREE.CylinderGeometry(0.11, 0.11, 2.2, 6);
     geo.rotateX(Math.PI / 2);
     const bolt = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: colorHex }));
     const normDir = dirVec.clone().normalize();
     bolt.position.copy(flagship.position).addScaledVector(normDir, 2.6);
     bolt.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), normDir);
-    bolt.userData = { vel: normDir.multiplyScalar(72), life: 1.8, dmg };
-    scene.add(bolt);
-    lasers.push(bolt);
+    bolt.userData = { vel: normDir.multiplyScalar(74), life: 1.8, dmg };
+    scene.add(bolt); lasers.push(bolt);
   }
 
   function fireLaser() {
     if (!running) return;
     const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
-    spawnBolt(dir, HERO_ACCENTS[activeHeroKey] || activeSector.accent, 1);
-    flagship.userData.recoil = 0.45;
-    playTone(620, 0.07, 'sawtooth', 0.045);
+    spawnBolt(dir, HERO_ACCENTS[activeHeroKey] || activeSector.accent, autoFire ? 0.85 : 1.0);
+    flagship.userData.recoil = 0.35;
+    playTone(620, 0.06, 'sawtooth', 0.035);
   }
 
   function triggerAbility(key) {
     setActiveHero(key);
     if (!running || cooldowns[key] > 0) return;
     if (key === 'astraea') {
-      cooldowns.astraea = 10;
-      timeLeft = Math.min(60, timeLeft + 5);
+      cooldowns.astraea = 10; timeLeft = Math.min(60, timeLeft + 5);
       const baseDir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
-      [-0.14, 0, 0.14].forEach(spread => {
-        const d = baseDir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), spread);
-        spawnBolt(d, 0xf2c96b, 2);
-      });
+      [-0.14, 0, 0.14].forEach(s => spawnBolt(baseDir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), s), 0xf2c96b, 2));
       for (let i = enemies.length - 1; i >= 0; i--) {
-        if (Math.abs(enemies[i].position.x) < 12) {
-          spawnBurst(enemies[i].position, 0xf2c96b, 8);
-          scene.remove(enemies[i]);
-          enemies.splice(i, 1);
+        if (Math.abs(enemies[i].position.x) < 13) {
+          spawnBurst(enemies[i].position, 0xf2c96b, 8); scene.remove(enemies[i]); enemies.splice(i, 1);
           score += Math.round(150 * buffBoost);
         }
       }
-      flagship.userData.recoil = 0.85;
-      playTone(880, 0.18, 'triangle', 0.07);
-      showToast('ASTRAEA PRIME: TRI-STAR VOLLEY!');
+      showToast('ASTRAEA PRIME: TRI-STAR VOLLEY');
     } else if (key === 'drifter') {
-      cooldowns.drifter = 12;
+      cooldowns.drifter = 12; timeLeft = Math.min(60, timeLeft + 4);
       enemies.forEach(e => { e.position.z -= 28; });
       enemyShots.forEach(s => { s.position.z -= 22; });
-      timeLeft = Math.min(60, timeLeft + 4);
-      playTone(340, 0.22, 'sine', 0.07);
-      showToast('VOID-DRIFTER: WORMHOLE FOLD!');
+      showToast('VOID-DRIFTER: WORMHOLE FOLD');
     } else if (key === 'pulsar') {
       cooldowns.pulsar = 16;
       const cleared = enemies.length;
-      enemies.forEach(e => {
-        spawnBurst(e.position, 0xe278ff, 7);
-        scene.remove(e);
-      });
+      enemies.forEach(e => { spawnBurst(e.position, 0xe278ff, 7); scene.remove(e); });
       enemies.length = 0;
-      enemyShots.forEach(s => scene.remove(s));
-      enemyShots.length = 0;
-      score += Math.round(cleared * 120 * buffBoost);
-      shakeTime = 0.28;
-      playTone(520, 0.26, 'square', 0.05);
-      showToast('PULSAR QUEEN: GAMMA EMP!');
+      enemyShots.forEach(s => scene.remove(s)); enemyShots.length = 0;
+      score += Math.round(cleared * 120 * buffBoost); shakeTime = 0.25;
+      showToast('PULSAR QUEEN: GAMMA EMP');
     } else if (key === 'sobek') {
-      cooldowns.sobek = 14;
-      shieldActive = 6;
-      hull = Math.min(100, hull + 15);
-      playTone(740, 0.16, 'sine', 0.06);
-      showToast('SOBEK-ORION: DOG-STAR AEGIS ACTIVE!');
+      cooldowns.sobek = 14; shieldActive = 6; shield = maxShield; hull = Math.min(100, hull + 15);
+      showToast('SOBEK-ORION: DOG-STAR AEGIS');
     }
-    updateHUD();
+    playTone(760, 0.15, 'triangle', 0.06);
+  }
+
+  function updateRadarAndWarnings() {
+    radarCtx.clearRect(0, 0, radarCanvas.width, radarCanvas.height);
+    radarCtx.strokeStyle = 'rgba(242, 201, 107, 0.45)';
+    radarCtx.lineWidth = 1.5;
+    radarCtx.beginPath();
+    radarCtx.arc(120, 44, 34, Math.PI * 1.12, Math.PI * 1.88);
+    radarCtx.stroke();
+
+    let leftAlert = false, rightAlert = false, topAlert = false;
+    enemies.forEach(e => {
+      const relX = e.position.x - camera.position.x;
+      const angle = Math.atan2(relX, Math.max(10, camera.position.z - e.position.z));
+      const rx = 120 + Math.sin(angle) * 85;
+      const ry = 36 - Math.min(28, Math.max(4, (e.position.z + 85) * 0.32));
+      radarCtx.fillStyle = e.userData.isHeavy ? '#ff6b4a' : '#60a5fa';
+      radarCtx.beginPath(); radarCtx.arc(rx, ry, e.userData.isHeavy ? 4 : 2.8, 0, Math.PI * 2); radarCtx.fill();
+
+      if (e.position.z > -44) topAlert = true;
+      if (relX - yaw * 18 < -11) leftAlert = true;
+      if (relX - yaw * 18 > 11) rightAlert = true;
+    });
+    beacons.forEach(b => {
+      const angle = Math.atan2(b.position.x - camera.position.x, Math.max(10, camera.position.z - b.position.z));
+      radarCtx.fillStyle = '#ffb347';
+      radarCtx.beginPath(); radarCtx.arc(120 + Math.sin(angle) * 85, 22, 3, 0, Math.PI * 2); radarCtx.fill();
+    });
+
+    warnLeft.classList.toggle('active', running && leftAlert);
+    warnRight.classList.toggle('active', running && rightAlert);
+    warnTop.classList.toggle('active', running && topAlert);
+    vignetteEl.classList.toggle('danger', running && hull < 30);
+  }
+
+  function updateHUD() {
+    document.getElementById('score-el').textContent = score.toLocaleString();
+    document.getElementById('shield-el').textContent = Math.round(shield);
+    document.getElementById('hull-el').textContent = Math.max(0, Math.round(hull)) + '%';
+    document.getElementById('lantern-el').textContent = lanterns;
+    document.getElementById('shield-bar').style.width = (shield / maxShield) * 100 + '%';
+    document.getElementById('hull-bar').style.width = Math.max(0, hull) + '%';
+    document.getElementById('timer-el').textContent = Math.max(0, timeLeft).toFixed(1) + 's';
+    document.getElementById('timer-bar').style.width = Math.max(0, (timeLeft / 60) * 100) + '%';
+
+    const azDeg = (((activeSector.az + yaw * 57.3) % 360) + 360) % 360;
+    const altDeg = activeSector.alt + pitch * 57.3;
+    document.getElementById('telem-readout').textContent =
+      `AZ ${Math.round(azDeg)}° • ALT ${altDeg >= 0 ? '+' : ''}${Math.round(altDeg)}° • ${activeHeroKey.toUpperCase()}`;
+
+    Object.entries(cooldowns).forEach(([k, cd]) => {
+      heroButtons[k].classList.toggle('cooldown', cd > 0);
+      const small = heroButtons[k].querySelector('small');
+      const labels = { astraea: 'Tri-Star Beam', drifter: 'Wormhole Fold', pulsar: 'Gamma EMP', sobek: 'Dog-Star Aegis' };
+      small.textContent = cd > 0 ? `CD ${cd.toFixed(1)}s` : labels[k];
+    });
   }
 
   function commitScoreToBridge(finalPts) {
     if (finalPts <= 0) return;
     if (window.RFLBridge && typeof window.RFLBridge.syncWallet === 'function') {
       window.RFLBridge.syncWallet(finalPts, 0, finalPts);
-    } else {
-      try {
-        const saveObj = JSON.parse(localStorage.getItem('rfl_legacy_save_v1') || '{}');
-        saveObj.hubPoints = (saveObj.hubPoints || 0) + finalPts;
-        saveObj.legacyScore = (saveObj.legacyScore || 0) + finalPts;
-        localStorage.setItem('rfl_legacy_save_v1', JSON.stringify(saveObj));
-      } catch (_) {}
     }
   }
 
-  function updateHUD() {
-    scoreEl.textContent = score.toLocaleString();
-    hullEl.textContent = Math.max(0, Math.round(hull)) + '%';
-    hullBar.style.width = Math.max(0, hull) + '%';
-    waveEl.textContent = wave;
-    lanternEl.textContent = lanterns;
-    timerEl.textContent = Math.max(0, timeLeft).toFixed(1) + 's';
-    timerBar.style.width = Math.max(0, (timeLeft / 60) * 100) + '%';
-
-    heroButtons.astraea.classList.toggle('cooldown', cooldowns.astraea > 0);
-    heroButtons.drifter.classList.toggle('cooldown', cooldowns.drifter > 0);
-    heroButtons.pulsar.classList.toggle('cooldown', cooldowns.pulsar > 0);
-    heroButtons.sobek.classList.toggle('cooldown', cooldowns.sobek > 0);
-
-    cdAstraea.textContent = cooldowns.astraea > 0 ? `CD ${cooldowns.astraea.toFixed(1)}s` : 'Tri-Star Beam';
-    cdDrifter.textContent = cooldowns.drifter > 0 ? `CD ${cooldowns.drifter.toFixed(1)}s` : 'Wormhole Fold';
-    cdPulsar.textContent  = cooldowns.pulsar > 0  ? `CD ${cooldowns.pulsar.toFixed(1)}s`  : 'Gamma EMP';
-    cdSobek.textContent   = cooldowns.sobek > 0   ? `CD ${cooldowns.sobek.toFixed(1)}s`   : 'Dog-Star Aegis';
-    updateTelemetryHUD();
-  }
-
   function endGame(reason) {
-    running = false;
-    commitScoreToBridge(score);
+    running = false; commitScoreToBridge(score);
+    warnLeft.classList.remove('active'); warnRight.classList.remove('active'); warnTop.classList.remove('active');
     overlay.classList.remove('hidden');
     overlay.querySelector('h1').textContent = reason;
-    overlay.querySelector('p').innerHTML =
-      `Final Score: <strong>${score.toLocaleString()}</strong> • Lanterns: <strong>${lanterns}</strong> • Wave: <strong>${wave}</strong>.<br>` +
-      `Score synced to your Rhodes Family Legacy bridge.`;
+    overlay.querySelector('p').innerHTML = `Score: <strong>${score.toLocaleString()}</strong> • Lanterns: <strong>${lanterns}</strong>`;
     startBtn.textContent = 'Play Again';
   }
 
   function startGame() {
-    [...enemies, ...enemyShots, ...lasers, ...beacons, ...bursts].forEach(obj => scene.remove(obj));
+    [...enemies, ...enemyShots, ...lasers, ...beacons, ...bursts].forEach(o => scene.remove(o));
     enemies.length = enemyShots.length = lasers.length = beacons.length = bursts.length = 0;
-    score = lanterns = 0; hull = 100; wave = 1; timeLeft = 60.0; shieldActive = 0; shakeTime = 0;
+    score = lanterns = 0; shield = maxShield; shieldRegenDelay = 0; hull = 100; timeLeft = 60.0; shieldActive = 0;
     cooldowns.astraea = cooldowns.drifter = cooldowns.pulsar = cooldowns.sobek = 0;
-    yaw = pitch = 0;
-    running = true;
-    overlay.classList.add('hidden');
-    playTone(440, 0.14, 'triangle', 0.06);
-    showToast(activeSector.label.toUpperCase() + ' ENGAGED');
+    yaw = pitch = 0; running = true; overlay.classList.add('hidden');
     updateHUD();
   }
 
@@ -799,257 +643,138 @@
   canvas.addEventListener('pointerdown', e => { dragging = true; lastX = e.clientX; lastY = e.clientY; });
   window.addEventListener('pointermove', e => {
     if (!dragging || gyroEnabled) return;
-    yaw = Math.max(-1.1, Math.min(1.1, yaw - (e.clientX - lastX) * 0.004));
-    pitch = Math.max(-0.55, Math.min(0.65, pitch - (e.clientY - lastY) * 0.004));
+    yaw = Math.max(-1.1, Math.min(1.1, yaw - (e.clientX - lastX) * 0.0042));
+    pitch = Math.max(-0.55, Math.min(0.65, pitch - (e.clientY - lastY) * 0.0042));
     lastX = e.clientX; lastY = e.clientY;
   });
   window.addEventListener('pointerup', () => { dragging = false; });
 
-  function onOrientation(e) {
-    if (!gyroEnabled) return;
-    if (e.gamma !== null && e.beta !== null) {
-      yaw = THREE.MathUtils.clamp(-e.gamma * 0.025, -1.1, 1.1);
-      pitch = THREE.MathUtils.clamp((e.beta - 60) * 0.018, -0.5, 0.65);
-    }
-  }
-  gyroBtn.addEventListener('click', async () => {
-    if (!gyroEnabled) {
-      if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
-        try { await DeviceOrientationEvent.requestPermission(); } catch (_) {}
-      }
-      window.addEventListener('deviceorientation', onOrientation);
-      gyroEnabled = true;
-      gyroBtn.textContent = 'GYRO: ON';
-      showToast('GYROSCOPE ENABLED');
-    } else {
-      gyroEnabled = false;
-      gyroBtn.textContent = 'GYRO: OFF';
-    }
+  autoBtn.addEventListener('click', () => {
+    autoFire = !autoFire;
+    autoBtn.textContent = autoFire ? 'AUTO: ON' : 'AUTO: OFF';
+    autoBtn.classList.toggle('on', autoFire);
   });
-
+  gyroBtn.addEventListener('click', async () => {
+    if (!gyroEnabled && typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+      try { await DeviceOrientationEvent.requestPermission(); } catch (_) {}
+    }
+    gyroEnabled = !gyroEnabled;
+    gyroBtn.textContent = gyroEnabled ? 'GYRO: ON' : 'GYRO: OFF';
+    gyroBtn.classList.toggle('on', gyroEnabled);
+  });
   sfxBtn.addEventListener('click', () => {
     sfxEnabled = !sfxEnabled;
     sfxBtn.textContent = sfxEnabled ? 'SFX: ON' : 'SFX: OFF';
-    showToast(sfxEnabled ? 'TELEMETRY AUDIO ON' : 'TELEMETRY AUDIO MUTED');
+    sfxBtn.classList.toggle('on', sfxEnabled);
   });
-
+  fireBtn.addEventListener('pointerdown', () => { holdingFire = true; fireLaser(); });
+  window.addEventListener('pointerup', () => { holdingFire = false; });
   startBtn.addEventListener('click', startGame);
-  fireBtn.addEventListener('click', fireLaser);
-  heroButtons.astraea.addEventListener('click', () => triggerAbility('astraea'));
-  heroButtons.drifter.addEventListener('click', () => triggerAbility('drifter'));
-  heroButtons.pulsar.addEventListener('click', () => triggerAbility('pulsar'));
-  heroButtons.sobek.addEventListener('click', () => triggerAbility('sobek'));
-  window.addEventListener('keydown', e => { if (e.code === 'Space') fireLaser(); });
+  Object.keys(heroButtons).forEach(k => heroButtons[k].addEventListener('click', () => triggerAbility(k)));
   window.addEventListener('resize', () => {
     camera.aspect = window.innerWidth / window.innerHeight;
-    camera.updateProjectionMatrix();
-    renderer.setSize(window.innerWidth, window.innerHeight);
+    camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight);
   });
 
-  // --- MAIN LOOP ---
-  const clock = new THREE.Clock();
-  const forwardVec = new THREE.Vector3();
-  const upVec = new THREE.Vector3();
-
+  // --- LOOP ---
+  const clock = new THREE.Clock(), forwardVec = new THREE.Vector3(), upVec = new THREE.Vector3();
   function animate() {
     requestAnimationFrame(animate);
-    const dt = Math.min(clock.getDelta(), 0.05);
-    const t = clock.elapsedTime;
+    const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
+    earth.rotation.y += dt * 0.03; skyDome.rotation.y += dt * 0.012;
+    supernovaCore.rotation.y += dt * 0.4; coreHalo.rotation.z -= dt * 0.5;
 
-    earth.rotation.y += dt * 0.03;
-    supernovaCore.rotation.y += dt * 0.4;
-    supernovaCore.rotation.x += dt * 0.25;
-    coreHalo.rotation.z -= dt * 0.5;
-    supernovaCore.scale.setScalar(1 + Math.sin(t * 4) * 0.08);
-
-    let shakeX = 0, shakeY = 0;
-    if (shakeTime > 0) {
-      shakeTime = Math.max(0, shakeTime - dt);
-      shakeX = (Math.random() - 0.5) * 0.45;
-      shakeY = (Math.random() - 0.5) * 0.45;
-    }
-    camera.position.set(shakeX, 2 + shakeY, 12);
+    let sx = 0, sy = 0;
+    if (shakeTime > 0) { shakeTime = Math.max(0, shakeTime - dt); sx = (Math.random()-0.5)*0.45; sy = (Math.random()-0.5)*0.45; }
+    camera.position.set(sx, 2.2 + sy, 13.5);
     camera.quaternion.setFromEuler(new THREE.Euler(pitch, yaw, 0, 'YXZ'));
 
-    // Anchor the 3D Lantern-Star flagship in the lower chase frame
     forwardVec.set(0, 0, -1).applyQuaternion(camera.quaternion);
     upVec.set(0, 1, 0).applyQuaternion(camera.quaternion);
-    flagship.position
-      .copy(camera.position)
-      .addScaledVector(forwardVec, 7.6 - flagship.userData.recoil)
-      .addScaledVector(upVec, -2.55 + Math.sin(t * 2.1) * 0.14);
+    flagship.position.copy(camera.position).addScaledVector(forwardVec, 8.2 - flagship.userData.recoil).addScaledVector(upVec, -2.85 + Math.sin(t * 2.1) * 0.12);
     flagship.quaternion.copy(camera.quaternion);
-    flagship.rotateZ(-yaw * 0.36);
-    flagship.rotateX(-pitch * 0.22);
+    flagship.rotateZ(-yaw * 0.35);
     flagship.userData.recoil = Math.max(0, flagship.userData.recoil - dt * 2.4);
-
     flagship.userData.outerRing.rotation.z += dt * 0.7;
     flagship.userData.innerRing.rotation.x += dt * 1.1;
-    flagship.userData.innerRing.rotation.y -= dt * 0.8;
-    flagship.userData.coreOrb.rotation.y += dt * 1.9;
-    flagship.userData.plumes.forEach((p, idx) => {
-      p.scale.y = 0.82 + Math.sin(t * 24 + idx) * 0.22;
-    });
     coreLight.position.copy(flagship.position);
-
     aegisDome.position.copy(flagship.position);
-    wingAstraea.position.y = 1.5 + Math.sin(t * 2.2) * 0.25;
-    wingDrifter.position.y = 0.9 + Math.cos(t * 2.0) * 0.28;
-    wingPulsar.position.y  = 0.9 + Math.sin(t * 2.6 + 1) * 0.28;
-    wingAstraea.rotation.y += dt * 0.8;
-    wingDrifter.rotation.y -= dt * 0.9;
-    wingPulsar.rotation.y  += dt * 1.1;
 
     for (let i = bursts.length - 1; i >= 0; i--) {
-      const p = bursts[i];
-      p.position.addScaledVector(p.userData.vel, dt);
-      p.userData.life -= dt;
+      const p = bursts[i]; p.position.addScaledVector(p.userData.vel, dt); p.userData.life -= dt;
       if (p.userData.life <= 0) { scene.remove(p); bursts.splice(i, 1); }
     }
 
     if (running) {
-      timeLeft -= dt;
-      if (timeLeft <= 0) return endGame('SUPERNOVA COLLAPSE');
+      timeLeft -= dt; if (timeLeft <= 0) return endGame('SUPERNOVA COLLAPSE');
+      Object.keys(cooldowns).forEach(k => { if (cooldowns[k] > 0) cooldowns[k] = Math.max(0, cooldowns[k] - dt); });
 
-      Object.keys(cooldowns).forEach(k => {
-        if (cooldowns[k] > 0) cooldowns[k] = Math.max(0, cooldowns[k] - dt);
-      });
-      if (shieldActive > 0) {
-        shieldActive -= dt;
-        aegisDome.material.opacity = 0.26 + Math.sin(t * 10) * 0.08;
-      } else {
+      if (shieldActive > 0) { shieldActive -= dt; aegisDome.material.opacity = 0.28 + Math.sin(t * 10) * 0.08; }
+      else {
         aegisDome.material.opacity = 0;
+        if (shieldRegenDelay > 0) shieldRegenDelay = Math.max(0, shieldRegenDelay - dt);
+        else shield = Math.min(maxShield, shield + dt * 5.5);
       }
 
-      spawnTimer -= dt;
-      if (spawnTimer <= 0) {
-        spawnEnemy();
-        spawnTimer = Math.max(0.65, 1.9 - wave * 0.14);
+      fireTimer -= dt;
+      if ((autoFire || holdingFire) && fireTimer <= 0) {
+        fireLaser(); fireTimer = autoFire ? 0.28 : 0.18;
       }
 
-      beaconTimer -= dt;
-      if (beaconTimer <= 0) {
-        spawnLanternBeacon();
-        beaconTimer = 5.5;
-      }
+      spawnTimer -= dt; if (spawnTimer <= 0) { spawnEnemy(); spawnTimer = 1.45; }
+      beaconTimer -= dt; if (beaconTimer <= 0) { spawnLanternBeacon(); beaconTimer = 5.2; }
 
       for (let i = enemies.length - 1; i >= 0; i--) {
-        const e = enemies[i];
-        const ud = e.userData;
+        const e = enemies[i], ud = e.userData;
         e.position.z += ud.speed * dt;
-        if (activeSector.pattern === 'weaver') {
-          e.position.x = ud.baseX + Math.sin(t * 1.8 + ud.phase) * 4.5;
-        } else if (activeSector.pattern === 'escort') {
-          e.position.y = ud.baseY + Math.cos(t * 2.1 + ud.phase) * 2.2;
-        }
-        e.rotation.x += dt * 1.2;
-        e.rotation.y += dt * 0.9;
-
+        if (!ud.warned && e.position.z > -44) { ud.warned = true; playTone(520, 0.06, 'sine', 0.025); }
+        if (activeSector.pattern === 'weaver') e.position.x = ud.baseX + Math.sin(t * 1.8 + ud.phase) * 4.5;
         ud.fireCd -= dt;
-        if (ud.fireCd <= 0 && e.position.z > -58 && e.position.z < -12) {
-          ud.fireCd = Math.max(1.5, 3.6 - wave * 0.18);
-          spawnEnemyShot(e.position);
-        }
-
+        if (ud.fireCd <= 0 && e.position.z > -60 && e.position.z < -14) { ud.fireCd = 2.6; spawnEnemyShot(e.position); }
         if (e.position.z > camera.position.z - 2) {
-          spawnBurst(e.position, activeSector.rivalHex, 6);
-          scene.remove(e);
-          enemies.splice(i, 1);
-          if (shieldActive <= 0) {
-            hull -= ud.isHeavy ? 20 : 12;
-            shakeTime = 0.22;
-            playTone(150, 0.2, 'sawtooth', 0.07);
-            if (hull <= 0) return endGame('ORBITAL PERIMETER BREACHED');
-          } else {
-            score += Math.round(60 * buffBoost);
-          }
+          spawnBurst(e.position, activeSector.rivalHex, 6); scene.remove(e); enemies.splice(i, 1);
+          applyIncomingDamage(ud.isHeavy ? 22 : 14);
         }
       }
 
       for (let i = enemyShots.length - 1; i >= 0; i--) {
-        const s = enemyShots[i];
-        s.position.addScaledVector(s.userData.vel, dt);
-        s.userData.life -= dt;
-        if (s.position.distanceTo(camera.position) < 2.2) {
-          scene.remove(s);
-          enemyShots.splice(i, 1);
-          if (shieldActive <= 0) {
-            hull -= 7;
-            shakeTime = 0.14;
-            playTone(190, 0.12, 'sawtooth', 0.05);
-            if (hull <= 0) return endGame('ORBITAL PERIMETER BREACHED');
-          } else {
-            score += Math.round(25 * buffBoost);
-          }
-          continue;
-        }
+        const s = enemyShots[i]; s.position.addScaledVector(s.userData.vel, dt); s.userData.life -= dt;
+        if (s.position.distanceTo(camera.position) < 2.2) { scene.remove(s); enemyShots.splice(i, 1); applyIncomingDamage(9); continue; }
         if (s.userData.life <= 0) { scene.remove(s); enemyShots.splice(i, 1); }
       }
 
       for (let i = beacons.length - 1; i >= 0; i--) {
-        const b = beacons[i];
-        b.position.z += b.userData.speed * dt;
-        b.rotation.y += dt * 1.8;
-        if (b.position.z > camera.position.z - 2) {
-          scene.remove(b);
-          beacons.splice(i, 1);
-        }
+        const b = beacons[i]; b.position.z += b.userData.speed * dt; b.rotation.y += dt * 1.8;
+        if (b.position.z > camera.position.z - 2) { scene.remove(b); beacons.splice(i, 1); }
       }
 
       for (let i = lasers.length - 1; i >= 0; i--) {
-        const l = lasers[i];
-        l.position.addScaledVector(l.userData.vel, dt);
-        l.userData.life -= dt;
+        const l = lasers[i]; l.position.addScaledVector(l.userData.vel, dt); l.userData.life -= dt;
         let hit = false;
-
         for (let k = beacons.length - 1; k >= 0; k--) {
-          if (l.position.distanceTo(beacons[k].position) < 2.6) {
-            spawnBurst(beacons[k].position, 0xffb347, 8);
-            scene.remove(beacons[k]);
-            beacons.splice(k, 1);
-            lanterns += 1;
-            score += Math.round(250 * buffBoost);
-            timeLeft = Math.min(60, timeLeft + 3.5);
-            hull = Math.min(100, hull + 6);
-            playTone(980, 0.14, 'sine', 0.06);
-            showToast('COIN-COIN LANTERN HARVESTED! +3.5s');
-            hit = true;
-            break;
+          if (l.position.distanceTo(beacons[k].position) < 2.7) {
+            spawnBurst(beacons[k].position, 0xffb347, 8); scene.remove(beacons[k]); beacons.splice(k, 1);
+            lanterns += 1; score += Math.round(250 * buffBoost); timeLeft = Math.min(60, timeLeft + 3.5); shield = Math.min(maxShield, shield + 18);
+            showToast('COIN-COIN LANTERN +3.5s'); hit = true; break;
           }
         }
-
         if (!hit) {
           for (let j = enemies.length - 1; j >= 0; j--) {
-            if (l.position.distanceTo(enemies[j].position) < 2.4) {
-              enemies[j].userData.hp -= l.userData.dmg || 1;
-              spawnBurst(enemies[j].position, activeSector.accent, 4);
-              hit = true;
+            if (l.position.distanceTo(enemies[j].position) < 2.5) {
+              enemies[j].userData.hp -= l.userData.dmg; spawnBurst(enemies[j].position, activeSector.accent, 4); hit = true;
               if (enemies[j].userData.hp <= 0) {
-                spawnBurst(enemies[j].position, activeSector.rivalHex, 10);
-                scene.remove(enemies[j]);
-                enemies.splice(j, 1);
-                score += Math.round(100 * buffBoost);
-                timeLeft = Math.min(60, timeLeft + 1.2);
-                playTone(320, 0.12, 'triangle', 0.05);
-                const nextWave = 1 + Math.floor(score / 1000);
-                if (nextWave > wave) {
-                  wave = nextWave;
-                  showToast('WAVE ' + wave + ' — INTENSIFYING');
-                }
+                spawnBurst(enemies[j].position, activeSector.rivalHex, 10); scene.remove(enemies[j]); enemies.splice(j, 1);
+                score += Math.round(100 * buffBoost); timeLeft = Math.min(60, timeLeft + 1.2);
               }
               break;
             }
           }
         }
-
-        if (hit || l.userData.life <= 0) {
-          scene.remove(l);
-          lasers.splice(i, 1);
-        }
+        if (hit || l.userData.life <= 0) { scene.remove(l); lasers.splice(i, 1); }
       }
+      updateRadarAndWarnings();
       updateHUD();
     }
-
     renderer.render(scene, camera);
   }
   animate();
