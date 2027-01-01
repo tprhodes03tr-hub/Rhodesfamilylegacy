@@ -129,6 +129,11 @@
   .btn.cooldown { opacity: 0.45; pointer-events: none; }
 
   .side-actions { display: flex; flex-direction: column; align-items: center; gap: 5px; }
+  .holo-btn {
+    border: 1px solid #6be7ff; background: rgba(12, 34, 56, 0.92); color: #bff4ff;
+    border-radius: 8px; padding: 4px 8px; font-size: 9px; font-weight: 900;
+    cursor: pointer; min-width: 72px; text-align: center;
+  }
   .seeker-btn {
     border: 1px solid #ffb347; background: rgba(48, 28, 8, 0.92); color: #ffe09e;
     border-radius: 8px; padding: 5px 8px; font-size: 9.5px; font-weight: 900;
@@ -153,6 +158,40 @@
     transition: opacity 0.22s ease; z-index: 20; white-space: nowrap;
   }
   .toast.show { opacity: 1; }
+
+  /* Dossier Hologram Modal */
+  .holo-modal {
+    position: fixed; inset: 0; z-index: 28;
+    background: rgba(3, 7, 18, 0.86); backdrop-filter: blur(8px);
+    display: flex; align-items: center; justify-content: center; padding: 16px;
+  }
+  .holo-card {
+    width: 100%; max-width: 390px;
+    background: linear-gradient(180deg, rgba(10, 24, 46, 0.95), rgba(6, 12, 26, 0.98));
+    border: 1px solid rgba(107, 231, 255, 0.65);
+    border-radius: 16px; padding: 14px;
+    box-shadow: 0 0 36px rgba(107, 231, 255, 0.24);
+    text-align: center;
+  }
+  .holo-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .holo-title { font-size: 13px; font-weight: 900; letter-spacing: 0.08em; color: #f2c96b; text-transform: uppercase; }
+  .holo-close {
+    background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.25);
+    color: #fff; border-radius: 8px; padding: 4px 10px; font-size: 11px; font-weight: 800; cursor: pointer;
+  }
+  #holo-canvas {
+    width: 100%; height: 220px; border-radius: 12px; display: block;
+    background: radial-gradient(circle at 50% 65%, rgba(107,231,255,0.22), rgba(3,8,20,0.95) 72%);
+    border: 1px solid rgba(107, 231, 255, 0.3);
+  }
+  .holo-move { margin-top: 10px; font-size: 12px; color: #9beeff; font-weight: 700; }
+  .holo-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+  .holo-act {
+    padding: 9px 10px; border-radius: 10px; border: 1px solid #f2c96b;
+    background: rgba(242, 201, 107, 0.16); color: #ffe7a3;
+    font-size: 11px; font-weight: 900; cursor: pointer;
+  }
+  .holo-act.alt { border-color: #6be7ff; background: rgba(107, 231, 255, 0.14); color: #bff4ff; }
 
   .overlay {
     position: fixed; inset: 0; z-index: 30;
@@ -224,8 +263,25 @@
       <button class="btn sobek" id="btn-sobek">SOBEK-ORION<small id="cd-sobek">Dog-Star Aegis</small></button>
     </div>
     <div class="side-actions">
+      <button class="holo-btn" id="btn-holo">HOLO CARD</button>
       <button class="seeker-btn" id="btn-seeker">SEEKER 0/3</button>
       <button class="fire-btn" id="btn-fire">FIRE</button>
+    </div>
+  </div>
+</div>
+
+<!-- Tap-Card 3D Hologram Projection Modal -->
+<div class="holo-modal hidden" id="holo-modal" aria-modal="true" role="dialog">
+  <div class="holo-card">
+    <div class="holo-head">
+      <span class="holo-title" id="holo-name">ASTRAEA PRIME • HOLO</span>
+      <button class="holo-close" id="holo-close">CLOSE</button>
+    </div>
+    <canvas id="holo-canvas" width="360" height="220"></canvas>
+    <div class="holo-move" id="holo-move">Signature: Tri-Star Solar Volley</div>
+    <div class="holo-actions">
+      <button class="holo-act alt" id="holo-anim-btn">PLAY MOVE</button>
+      <button class="holo-act" id="holo-cast-btn">CAST IN ARENA</button>
     </div>
   </div>
 </div>
@@ -235,7 +291,7 @@
   <p id="overlay-desc">
     Defend Earth's orbit against <strong id="rival-name-copy">Perihelion</strong>.
     Harvest 3 <strong>Coin-Coin Lanterns</strong> to launch <strong>Seeker Missiles</strong>,
-    use <strong>Dog-Star Aegis</strong> to reflect shots, and <strong>Wormhole Fold</strong> to phase orbs.
+    tap <strong>HOLO CARD</strong> for a 3D hero projection, and use <strong>Dog-Star Aegis</strong> to reflect shots.
   </p>
   <button class="start-btn" id="start-btn">Launch Telemetry Deck</button>
   <div class="hint" id="bridge-status">Rhodes Family Legacy • Syncing rfl_cosmic_sectors_v1</div>
@@ -256,6 +312,12 @@
     bootes:   { label: "Sector 8: Boötes Horizon",   hero: 'NYX-ZERO',         rival: 'MAGNETAR CHOIRS',       az: 240, alt: 26, accent: 0x9f7aea, nebA: '#22113d', nebB: '#0b1426', rivalHex: 0xa855f7, pattern: 'escort' }
   };
   const HERO_ACCENTS = { astraea: 0xf2c96b, drifter: 0x6b8cff, pulsar: 0xe278ff, sobek: 0x5ee7ff };
+  const HERO_META = {
+    astraea: { name: 'ASTRAEA PRIME', move: 'Signature: Tri-Star Solar Volley + Overcharge' },
+    drifter: { name: 'VOID-DRIFTER',  move: 'Signature: Wormhole Fold + Orb Phase' },
+    pulsar:  { name: 'PULSAR QUEEN',  move: 'Signature: Gamma EMP Shockwave' },
+    sobek:   { name: 'SOBEK-ORION',   move: 'Signature: Dog-Star Aegis Reflector' }
+  };
 
   const params = new URLSearchParams(window.location.search);
   const sectorKey = (params.get('sector') || 'orion').toLowerCase();
@@ -276,6 +338,11 @@
   const autoBtn = document.getElementById('auto-btn');
   const gyroBtn = document.getElementById('gyro-btn');
   const sfxBtn = document.getElementById('sfx-btn');
+  const holoBtn = document.getElementById('btn-holo');
+  const holoModal = document.getElementById('holo-modal');
+  const holoClose = document.getElementById('holo-close');
+  const holoAnimBtn = document.getElementById('holo-anim-btn');
+  const holoCastBtn = document.getElementById('holo-cast-btn');
   const seekerBtn = document.getElementById('btn-seeker');
   const fireBtn = document.getElementById('btn-fire');
   const toastEl = document.getElementById('toast');
@@ -309,7 +376,7 @@
     } catch (_) {}
   }
 
-  // --- THREE.JS ---
+  // --- THREE.JS MAIN ARENA ---
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.setSize(window.innerWidth, window.innerHeight);
@@ -372,7 +439,6 @@
   coreHalo.position.copy(supernovaCore.position);
   scene.add(coreHalo);
 
-  // 3D Lantern-Star Flagship
   function buildLanternStarFlagship() {
     const ship = new THREE.Group();
     const hullMat = new THREE.MeshStandardMaterial({ color: 0x161c2e, metalness: 0.82, roughness: 0.28 });
@@ -399,14 +465,6 @@
     const rightEdge = new THREE.Mesh(edgeGeo, goldMat); rightEdge.position.set(2.35, -0.08, -0.38); rightEdge.rotation.y = -0.34;
     ship.add(leftWing, rightWing, leftEdge, rightEdge);
 
-    const plumes = [];
-    const plumeMat = new THREE.MeshBasicMaterial({ color: 0xffb347, transparent: true, opacity: 0.88 });
-    [-0.65, 0, 0.65].forEach(x => {
-      const p = new THREE.Mesh(new THREE.ConeGeometry(0.26, 1.9, 10), plumeMat);
-      p.rotation.x = Math.PI / 2; p.position.set(x, 0.02, 3.55);
-      ship.add(p); plumes.push(p);
-    });
-
     const ringMat = new THREE.MeshBasicMaterial({ color: activeSector.accent });
     const outerRing = new THREE.Mesh(new THREE.TorusGeometry(1.9, 0.075, 10, 48), ringMat);
     outerRing.position.set(0, 0.42, 0.45);
@@ -416,7 +474,7 @@
     coreOrb.position.set(0, 0.42, 0.45);
     ship.add(outerRing, innerRing, coreOrb);
 
-    ship.userData = { outerRing, innerRing, coreOrb, ringMat, plumes, recoil: 0, side: 1 };
+    ship.userData = { outerRing, innerRing, coreOrb, ringMat, recoil: 0, side: 1 };
     return ship;
   }
 
@@ -429,6 +487,34 @@
     new THREE.MeshBasicMaterial({ color: 0x5ee7ff, transparent: true, opacity: 0.0, wireframe: true })
   );
   scene.add(aegisDome);
+
+  // --- TAP-CARD HOLOGRAM STAGE ---
+  const holoCanvas = document.getElementById('holo-canvas');
+  const holoRenderer = new THREE.WebGLRenderer({ canvas: holoCanvas, antialias: true, alpha: true });
+  holoRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  holoRenderer.setSize(360, 220, false);
+
+  const holoScene = new THREE.Scene();
+  const holoCamera = new THREE.PerspectiveCamera(45, 360 / 220, 0.1, 100);
+  holoCamera.position.set(0, 1.3, 6.4);
+  holoCamera.lookAt(0, 0.8, 0);
+
+  const holoGroup = new THREE.Group();
+  const holoMat = new THREE.MeshBasicMaterial({ color: 0xf2c96b, wireframe: true, transparent: true, opacity: 0.85 });
+  const holoCoreMat = new THREE.MeshBasicMaterial({ color: 0x6be7ff, transparent: true, opacity: 0.35 });
+  const holoTorso = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.42, 1.8, 8), holoMat);
+  holoTorso.position.y = 0.7;
+  const holoHead = new THREE.Mesh(new THREE.OctahedronGeometry(0.45, 1), holoMat);
+  holoHead.position.y = 2.05;
+  const holoAura = new THREE.Mesh(new THREE.TorusGeometry(1.35, 0.05, 8, 36), holoCoreMat);
+  holoAura.rotation.x = Math.PI / 2;
+  holoAura.position.y = 0.15;
+  const holoWeapon = new THREE.Mesh(new THREE.ConeGeometry(0.24, 1.5, 6), holoMat);
+  holoWeapon.position.set(1.05, 1.15, 0.2);
+  holoGroup.add(holoTorso, holoHead, holoAura, holoWeapon);
+  holoScene.add(holoGroup);
+
+  let holoBurstTimer = 0;
 
   // --- STATE ---
   let running = false, score = 0, shield = 60, maxShield = 60, shieldRegenDelay = 0;
@@ -458,6 +544,17 @@
     const accent = HERO_ACCENTS[key] || activeSector.accent;
     flagship.userData.ringMat.color.setHex(accent);
     flagship.userData.coreOrb.material.emissive.setHex(accent);
+    holoMat.color.setHex(accent);
+    const meta = HERO_META[key] || HERO_META.astraea;
+    document.getElementById('holo-name').textContent = `${meta.name} • HOLO`;
+    document.getElementById('holo-move').textContent = meta.move;
+  }
+
+  function openHoloCard(key = activeHeroKey) {
+    setActiveHero(key);
+    holoBurstTimer = 1.1;
+    holoModal.classList.remove('hidden');
+    playTone(880, 0.12, 'sine', 0.05);
   }
 
   function applyIncomingDamage(dmg) {
@@ -469,7 +566,7 @@
       shield -= absorbed; dmg -= absorbed;
     }
     if (dmg > 0) {
-      hull -= dmg; graceTimer = 0.4; shakeTime = 0.22;
+      hull -= dmg; graceTimer = 0.45; shakeTime = 0.2;
       playTone(155, 0.18, 'sawtooth', 0.065);
       if (hull <= 0) endGame('ORBITAL PERIMETER BREACHED');
     }
@@ -495,7 +592,7 @@
 
   function spawnEnemy() {
     const grp = new THREE.Group();
-    const isHeavy = Math.random() < 0.22;
+    const isHeavy = Math.random() < 0.2;
     const maxHp = isHeavy ? 3 : 1;
     const core = new THREE.Mesh(
       isHeavy ? new THREE.OctahedronGeometry(1.5, 0) : new THREE.DodecahedronGeometry(1.1, 0),
@@ -506,14 +603,14 @@
     const baseX = (Math.random() - 0.5) * 38;
     const baseY = Math.random() * 14 - 1;
     grp.position.set(baseX, baseY, -82 - Math.random() * 16);
-    grp.userData = { hp: maxHp, maxHp, speed: 4.5 + Math.random() * 1.6, baseX, baseY, phase: Math.random() * 6.28, fireCd: 2.8 + Math.random() * 2.0, isHeavy, warned: false, band };
+    grp.userData = { hp: maxHp, maxHp, speed: 4.1 + Math.random() * 1.4, baseX, baseY, phase: Math.random() * 6.28, fireCd: 3.1 + Math.random() * 2.0, isHeavy, warned: false, band };
     scene.add(grp); enemies.push(grp);
   }
 
   function spawnEnemyShot(origin) {
     const bolt = new THREE.Mesh(new THREE.SphereGeometry(0.45, 8, 8), new THREE.MeshBasicMaterial({ color: 0xff5e7e }));
     bolt.position.copy(origin);
-    bolt.userData = { vel: camera.position.clone().sub(origin).normalize().multiplyScalar(17.5), life: 4.5 };
+    bolt.userData = { vel: camera.position.clone().sub(origin).normalize().multiplyScalar(16.0), life: 4.5 };
     scene.add(bolt); enemyShots.push(bolt);
   }
 
@@ -530,7 +627,7 @@
   function getSoftLockDirection() {
     const baseDir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
     if (!softLock) return { dir: baseDir, locked: false };
-    let bestDir = baseDir, bestScore = 0.965; // ~15° cone
+    let bestDir = baseDir, bestScore = 0.965;
     const candidates = [...beacons, ...enemies];
     for (const obj of candidates) {
       const toObj = obj.position.clone().sub(camera.position).normalize();
@@ -558,7 +655,7 @@
     if (!running) return;
     const { dir, locked } = getSoftLockDirection();
     reticleEl.classList.toggle('locked', locked);
-    spawnBolt(dir, HERO_ACCENTS[activeHeroKey] || activeSector.accent, autoFire ? 0.88 : 1.0);
+    spawnBolt(dir, HERO_ACCENTS[activeHeroKey] || activeSector.accent, autoFire ? 0.92 : 1.0);
     flagship.userData.recoil = 0.35;
     playTone(locked ? 720 : 610, 0.06, 'sawtooth', 0.035);
   }
@@ -566,7 +663,7 @@
   function deploySeekers() {
     if (!running || (lanternCharge < 3 && seekerCd > 0)) return;
     lanternCharge = Math.max(0, lanternCharge - 3);
-    seekerCd = 22;
+    seekerCd = 20;
     const targets = [...enemies.filter(e => e.userData.hp > 1), ...enemies, ...enemyShots];
     for (let i = 0; i < 3; i++) {
       const m = new THREE.Mesh(new THREE.ConeGeometry(0.24, 1.1, 6), new THREE.MeshBasicMaterial({ color: i === 1 ? 0x6be7ff : 0xffcf70 }));
@@ -712,11 +809,18 @@
     gyroEnabled = !gyroEnabled; gyroBtn.textContent = gyroEnabled ? 'GYRO: ON' : 'GYRO: OFF'; gyroBtn.classList.toggle('on', gyroEnabled);
   });
   sfxBtn.addEventListener('click', () => { sfxEnabled = !sfxEnabled; sfxBtn.textContent = sfxEnabled ? 'SFX: ON' : 'SFX: OFF'; sfxBtn.classList.toggle('on', sfxEnabled); });
+
+  holoBtn.addEventListener('click', () => openHoloCard(activeHeroKey));
+  holoClose.addEventListener('click', () => holoModal.classList.add('hidden'));
+  holoAnimBtn.addEventListener('click', () => { holoBurstTimer = 1.3; playTone(980, 0.16, 'triangle', 0.06); });
+  holoCastBtn.addEventListener('click', () => { holoModal.classList.add('hidden'); triggerAbility(activeHeroKey); });
+
   seekerBtn.addEventListener('click', deploySeekers);
   fireBtn.addEventListener('pointerdown', () => { holdingFire = true; fireLaser(); });
   window.addEventListener('pointerup', () => { holdingFire = false; });
   startBtn.addEventListener('click', startGame);
-  Object.keys(heroButtons).forEach(k => heroButtons[k].addEventListener('click', () => triggerAbility(k)));
+  Object.keys(heroButtons).forEach(k => heroButtons[k].addEventListener('click', () => { setActiveHero(k); openHoloCard(k); }));
+  window.addEventListener('keydown', e => { if (e.key.toLowerCase() === 'h') openHoloCard(activeHeroKey); });
   window.addEventListener('resize', () => { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); });
 
   // --- LOOP ---
@@ -757,7 +861,7 @@
       else {
         aegisDome.material.opacity = 0;
         if (shieldRegenDelay > 0) shieldRegenDelay = Math.max(0, shieldRegenDelay - dt);
-        else shield = Math.min(maxShield, shield + dt * 5.5);
+        else shield = Math.min(maxShield, shield + dt * 6.0);
       }
 
       fireTimer -= dt;
@@ -768,8 +872,8 @@
         reticleEl.classList.toggle('locked', softLock && getSoftLockDirection().locked);
       }
 
-      spawnTimer -= dt; if (spawnTimer <= 0) { spawnEnemy(); spawnTimer = 1.95; }
-      beaconTimer -= dt; if (beaconTimer <= 0) { spawnLanternBeacon(); beaconTimer = 5.0; }
+      spawnTimer -= dt; if (spawnTimer <= 0) { spawnEnemy(); spawnTimer = 2.05; }
+      beaconTimer -= dt; if (beaconTimer <= 0) { spawnLanternBeacon(); beaconTimer = 4.8; }
 
       for (let i = enemies.length - 1; i >= 0; i--) {
         const e = enemies[i], ud = e.userData;
@@ -777,16 +881,16 @@
         if (!ud.warned && e.position.z > -46) { ud.warned = true; playTone(520, 0.06, 'sine', 0.025); }
         if (activeSector.pattern === 'weaver') e.position.x = ud.baseX + Math.sin(t * 1.6 + ud.phase) * 4.2;
         ud.fireCd -= dt;
-        if (ud.fireCd <= 0 && e.position.z > -62 && e.position.z < -16) { ud.fireCd = 3.1; spawnEnemyShot(e.position); }
+        if (ud.fireCd <= 0 && e.position.z > -62 && e.position.z < -16) { ud.fireCd = 3.2; spawnEnemyShot(e.position); }
         if (e.position.z > camera.position.z - 2) {
           spawnBurst(e.position, activeSector.rivalHex, 6); scene.remove(e); enemies.splice(i, 1);
-          applyIncomingDamage(ud.isHeavy ? 20 : 12);
+          applyIncomingDamage(ud.isHeavy ? 18 : 10);
         }
       }
 
       for (let i = enemyShots.length - 1; i >= 0; i--) {
         const s = enemyShots[i]; s.position.addScaledVector(s.userData.vel, dt); s.userData.life -= dt;
-        if (orbPhaseTimer <= 0 && s.position.distanceTo(camera.position) < 2.2) { scene.remove(s); enemyShots.splice(i, 1); applyIncomingDamage(8); continue; }
+        if (orbPhaseTimer <= 0 && s.position.distanceTo(camera.position) < 2.2) { scene.remove(s); enemyShots.splice(i, 1); applyIncomingDamage(7); continue; }
         if (s.userData.life <= 0) { scene.remove(s); enemyShots.splice(i, 1); }
       }
 
@@ -845,6 +949,20 @@
       updateRadarAndWarnings();
       updateHUD();
     }
+
+    if (!holoModal.classList.contains('hidden')) {
+      holoGroup.rotation.y += dt * 1.1;
+      if (holoBurstTimer > 0) {
+        holoBurstTimer = Math.max(0, holoBurstTimer - dt);
+        holoWeapon.rotation.z = -0.9 - Math.sin(holoBurstTimer * 9) * 0.5;
+        holoAura.scale.setScalar(1 + Math.sin(holoBurstTimer * 10) * 0.18);
+      } else {
+        holoWeapon.rotation.z = -0.25;
+        holoAura.scale.setScalar(1);
+      }
+      holoRenderer.render(holoScene, holoCamera);
+    }
+
     renderer.render(scene, camera);
   }
   animate();
