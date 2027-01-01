@@ -178,7 +178,6 @@
   }
   .toast.show { opacity: 1; }
 
-  /* 3D Hologram Projection Modal */
   .holo-modal {
     position: fixed; inset: 0; z-index: 28;
     background: rgba(3, 7, 18, 0.9); backdrop-filter: blur(8px);
@@ -346,7 +345,7 @@
 <script>
 (() => {
   const COSMIC_CARD_ASSETS = {
-    astraea:    '1798658921680.jpg', // Verify file exists in repo root
+    astraea:    '1798658921680.jpg',
     drifter:    '1798658937969.jpg',
     pulsar:     '1798658955207.jpg',
     sobek:      '1798658969676.jpg',
@@ -354,7 +353,7 @@
     vulcanis:   '1798658663538.jpg',
     entropis:   '1798659837258.jpg',
     magnetar:   '1798659846547.jpg',
-    drifters:   '',                  // Add unique Rogue-Planet Drifters file when confirmed
+    drifters:   '',
     diaspora:   '1798659860701.jpg',
     perihelion: '1798660112693.jpg'
   };
@@ -592,6 +591,7 @@
   } catch (_) {}
 
   const textureLoader = new THREE.TextureLoader();
+  const holoTexCache = {};
   let holoBurstTimer = 0, inspectedCardKey = 'astraea', holoRequestToken = 0, holoTiltX = 0, holoTiltY = 0;
 
   function setHoloCardArtwork(key) {
@@ -609,15 +609,31 @@
 
     holoMat.color.setHex(accentHex); holoCoreMat.color.setHex(isRival ? 0xff6b7a : 0x6be7ff);
     holoPulseWave.material.color.setHex(isRival ? 0xff9aa5 : 0xffe8a3);
-    if (holoCardMat.map) { holoCardMat.map.dispose(); holoCardMat.map = null; }
-    holoCardMat.color.setHex(0x102238); holoCardMat.needsUpdate = true;
 
-    if (!file) return;
+    if (!file) {
+      holoCardMat.map = null;
+      holoCardMat.color.setHex(accentHex);
+      holoCardMat.needsUpdate = true;
+      return;
+    }
+
+    if (holoTexCache[file]) {
+      holoCardMat.map = holoTexCache[file];
+      holoCardMat.color.setHex(0xffffff);
+      holoCardMat.needsUpdate = true;
+      return;
+    }
+
+    holoCardMat.map = null;
+    holoCardMat.color.setHex(0x102238);
+    holoCardMat.needsUpdate = true;
+
     textureLoader.load(
       file,
       (tex) => {
-        if (reqId !== holoRequestToken) { tex.dispose(); return; }
         if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
+        holoTexCache[file] = tex;
+        if (reqId !== holoRequestToken) return;
         holoCardMat.map = tex; holoCardMat.color.setHex(0xffffff); holoCardMat.needsUpdate = true;
       },
       undefined,
@@ -644,7 +660,7 @@
       const accent = HERO_ACCENTS[key] || activeSector.accent;
       flagship.userData.ringMat.color.setHex(accent); flagship.userData.coreOrb.material.emissive.setHex(accent);
     }
-    setHoloCardArtwork(key);
+    if (!holoModal.classList.contains('hidden')) setHoloCardArtwork(key);
   }
   function openHoloCard(key = activeHeroKey) { setHoloCardArtwork(key); holoBurstTimer = 1.15; holoModal.classList.remove('hidden'); playTone(880, 0.12, 'sine', 0.05); }
 
@@ -710,6 +726,16 @@
     bolt.userData = { vel: normDir.multiplyScalar(76), life: 1.8, dmg }; scene.add(bolt); lasers.push(bolt);
   }
 
+  function checkRiftWin() {
+    if (isEscapeMode || riftAnchors.length === 0) return false;
+    if (riftAnchors.every(r => r.userData.sealed)) {
+      markSectorSynced();
+      endGame('ALL RIFTS SEALED', true);
+      return true;
+    }
+    return false;
+  }
+
   function checkRiftSealHit(dirVec) {
     if (isEscapeMode || !camera) return false;
     const camDir = dirVec.clone().normalize(); let sealingAny = false;
@@ -725,8 +751,7 @@
           rift.userData.sealed = true; rift.userData.core.material.color.setHex(0x34d399); rift.userData.ring.material.color.setHex(0x34d399);
           spawnBurst(rift.position, 0x34d399, 14); score += Math.round(500 * buffBoost); timeLeft = Math.min(60, timeLeft + 6);
           playTone(1040, 0.22, 'triangle', 0.07); showToast('RIFT SEALED! +500 PTS');
-          const sealedCount = riftAnchors.filter(r => r.userData.sealed).length;
-          if (sealedCount >= riftAnchors.length) { markSectorSynced(); endGame('ALL RIFTS SEALED', true); return true; }
+          if (checkRiftWin()) return true;
         }
       }
     }
@@ -844,13 +869,21 @@
   }
 
   function startGame() {
-    clearArenaEntities(); canvas.classList.remove('dimmed');
-    score = lanterns = lanternCharge = 0; seekerCd = 0; shield = maxShield; shieldRegenDelay = 0; hull = 100; timeLeft = 60.0;
-    shieldActive = orbPhaseTimer = overchargeTimer = graceTimer = 0; escapeProgress = 0; pullStrength = 0.25;
-    riftAnchors.forEach(r => { r.userData.charge = 0; r.userData.sealed = false; r.userData.core.material.color.setHex(0xf43f5e); r.userData.ring.material.color.setHex(0xf2c96b); r.userData.ring.scale.setScalar(1); });
-    cooldowns.astraea = cooldowns.drifter = cooldowns.pulsar = cooldowns.sobek = 0;
-    yaw = pitch = 0; running = true; finished = false; overlay.classList.add('hidden'); nextSectorBtn.classList.add('hidden');
-    updateHUD();
+    try {
+      overlay.classList.add('hidden');
+      nextSectorBtn.classList.add('hidden');
+      clearArenaEntities(); canvas.classList.remove('dimmed');
+      score = lanterns = lanternCharge = 0; seekerCd = 0; shield = maxShield; shieldRegenDelay = 0; hull = 100; timeLeft = 60.0;
+      shieldActive = orbPhaseTimer = overchargeTimer = graceTimer = 0; escapeProgress = 0; pullStrength = 0.25;
+      if (aegisDome) aegisDome.material.opacity = 0;
+      riftAnchors.forEach(r => { r.userData.charge = 0; r.userData.sealed = false; r.userData.core.material.color.setHex(0xf43f5e); r.userData.ring.material.color.setHex(0xf2c96b); r.userData.ring.scale.setScalar(1); });
+      cooldowns.astraea = cooldowns.drifter = cooldowns.pulsar = cooldowns.sobek = 0;
+      yaw = pitch = 0; running = true; finished = false;
+      updateHUD();
+    } catch (_) {
+      overlay.classList.add('hidden');
+      running = true; finished = false;
+    }
   }
 
   let dragging = false, lastX = 0, lastY = 0;
@@ -876,7 +909,7 @@
 
   radioBtn.addEventListener('click', triggerRadioWaveEscape);
   seekerBtn.addEventListener('click', deploySeekers);
-  fireBtn.addEventListener('pointerdown', () => { holdingFire = true; fireLaser(); });
+  fireBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); holdingFire = true; fireLaser(); });
   window.addEventListener('pointerup', () => { holdingFire = false; });
   startBtn.addEventListener('click', startGame);
   nextSectorBtn.addEventListener('click', () => { window.location.href = `${window.location.pathname}?sector=${encodeURIComponent(nextSectorKey)}`; });
@@ -952,7 +985,13 @@
             spawnBurst(tgt.position, 0xffcf70, 9);
             if (riftAnchors.includes(tgt)) {
               tgt.userData.charge = Math.min(100, tgt.userData.charge + 22);
-              if (tgt.userData.charge >= 100 && !tgt.userData.sealed) { tgt.userData.sealed = true; tgt.userData.core.material.color.setHex(0x34d399); tgt.userData.ring.material.color.setHex(0x34d399); score += Math.round(500 * buffBoost); }
+              if (tgt.userData.charge >= 100 && !tgt.userData.sealed) {
+                tgt.userData.sealed = true;
+                tgt.userData.core.material.color.setHex(0x34d399);
+                tgt.userData.ring.material.color.setHex(0x34d399);
+                score += Math.round(500 * buffBoost);
+                checkRiftWin();
+              }
             } else if (enemies.includes(tgt)) {
               tgt.userData.hp -= 2; updateEnemyDamageVisual(tgt);
               if (tgt.userData.hp <= 0) { scene.remove(tgt); enemies.splice(enemies.indexOf(tgt), 1); score += Math.round(120 * buffBoost); }
