@@ -500,7 +500,7 @@
     const SHOW_PAYHIP_PROMO = false;
     const SUPPRESS_VICTORY_MODAL = true;
     const DEFEAT_PAUSE_MS = 2200;
-    const ASSET_CACHE_BUSTER = "?v=9";
+    const ASSET_CACHE_BUSTER = "?v=10";
 
     const BOSS_BALANCE = {
       hpMult: 1.65,
@@ -512,12 +512,10 @@
       shieldDamageMult: 0.45
     };
 
-    // Locked Trinity Beam Eligibility: strictly Prime Trinity & Void Trio
     const PRIME_TRINITY_IDS = new Set(["marcus", "sundiata", "nenambi", "nnamdi"]);
     const VOID_TRINITY_IDS = new Set(["nanami_void", "nnamdi_void", "marcus_void", "sundiata_void"]);
     const VOID_IDS = new Set(["nanami_void", "nnamdi_void", "marcus_void", "sundiata_void"]);
 
-    // Mirror-Power Rival Showdowns (Secondary clashes distinct from Trinity Beam)
     const RIVAL_SHOWDOWNS = {
       "marcus|apex": { label: "HIGH-VOLTAGE LOCK!", c1: "#38bdf8", c2: "#66fcf1", win: "SHORT-CIRCUIT!" },
       "nenambi|dread": { label: "FREQUENCY TUG-OF-WAR!", c1: "#66fcf1", c2: "#ef4444", win: "WAVE PURIFIED!" },
@@ -560,9 +558,9 @@
     };
 
     const HERO_KITS = {
-      marcus:   { name: "Marcus Prime",   strike: "Electric Bolt",    special: "Juracán Vortex",    burst: "Reflect Dome",        power: "Electric Bolt & Reflect Dome" },
-      xochitl:  { name: "Xochitl",        strike: "Feather Daggers",  special: "Wing-Glide Volley", burst: "Solar Feather Guard", power: "Fiery Wings & Feather Gatling" },
-      wakan:    { name: "Wakan / Guacan", strike: "Conch Tsunami",    special: "Water Net Snare",   burst: "Tidal Bastion",       power: "Full-Height Tsunami & Water Net" },
+      marcus:   { name: "Marcus Prime",   strike: "Electric Bolt",    special: "Juracán Vortex",    burst: "Reflect Dome",        power: "Electric Absorb & Reflect Dome" },
+      xochitl:  { name: "Xochitl",        strike: "Feather Daggers",  special: "Wing-Glide Volley", burst: "Solar Feather Guard", power: "Fiery Wings & Aimed Gatling" },
+      wakan:    { name: "Wakan / Guacan", strike: "Conch Tsunami",    special: "Water Net Snare",   burst: "Tidal Bastion",       power: "Tidal Wave Surge & Water Net" },
       sundiata: { name: "Symbiote Prime", strike: "Dundun Quake",     special: "Solar Lion Roar",   burst: "Carapace Shield",     power: "Solar Lion & Dundun Tremor" },
       amina:    { name: "Amina Zazzau",   strike: "Starlight Spear",  special: "Al-Zawzaw Bolt",    burst: "Zenith Ward",         power: "Sky Lightning & Returning Spear" },
       kofi:     { name: "Kofi Osei",      strike: "Asante Hammer",    special: "Crucible Orbit",    burst: "Anvil Pulse",         power: "Mega Hammer & Wrap Ascension" },
@@ -951,11 +949,13 @@
     let kofiHammerState = { active: false, x: 0, y: 0, vx: 0, returning: false, orbitActive: false, orbitAngle: 0, orbitTimer: 0 }, kofiGroundPulses = [];
     let waterNets = [], dreadWaves = [], defeatHoldTimeoutId = null, xochitlVolleyTimers = [], bossGuardTimeoutId = null;
 
-    // New showcase states
-    let apexEntrance = { active: false, dropY: -120, chargeTimer: 0, cores: [] };
-    let obsidianWall = { active: false, x: 280, w: 32, h: 148, hp: 3, timer: 0 };
+    // Showcase states
+    let apexEntrance = { active: false, dropY: -120, chargeTimer: 0, cores: [], rechargeCooldown: 0 };
+    let obsidianWall = { active: false, x: 280, w: 72, h: 175, hp: 3, timer: 0 };
     let lionClashFx = { active: false, x: 280, timer: 0 };
     let mirrorClashState = { active: false, label: "", c1: "#38bdf8", c2: "#66fcf1", win: "", pos: 50, timer: 0 };
+    let waterSurgeFlash = 0, lavaSurgeFlash = 0;
+    let shieldStoredDmg = 0;
 
     const STORY_BOSS_ROTATION = [
       { type: "chrono", spriteKey: "boss", hp: 230, dmg: 14, label: "Chrono-Lock" },
@@ -1130,9 +1130,9 @@
     function syncZoneBackground() { const t = ZONE_BG_MAP[activeZone] || "bg-detroit.jpg"; if (t !== currentBgFile) { currentBgFile = t; loadCanvasSprite(ASSETS.bg, t, false); } }
 
     const HERO_OPTIONS = [
-      { id: "marcus", label: "Marcus Prime", sprite: "marcus.png", spriteKey: "marcus", power: "Electric Bolt & Reflect Dome", zone: "detroit", hp: 78, dmg: 12 },
-      { id: "xochitl", label: "Xochitl", sprite: "xochitl.png", spriteKey: "xochitl", power: "Fiery Wings & Feather Gatling", zone: "sahel", hp: 74, dmg: 12 },
-      { id: "wakan", label: "Wakan / Guacan", sprite: "guacan-sheet.png", spriteKey: "wakan", power: "Full-Height Tsunami & Water Net", zone: "sahel_rift", hp: 82, dmg: 12 },
+      { id: "marcus", label: "Marcus Prime", sprite: "marcus.png", spriteKey: "marcus", power: "Electric Absorb & Reflect Dome", zone: "detroit", hp: 78, dmg: 12 },
+      { id: "xochitl", label: "Xochitl", sprite: "xochitl.png", spriteKey: "xochitl", power: "Fiery Wings & Aimed Gatling", zone: "sahel", hp: 74, dmg: 12 },
+      { id: "wakan", label: "Wakan / Guacan", sprite: "guacan-sheet.png", spriteKey: "wakan", power: "Tidal Wave Surge & Water Net", zone: "sahel_rift", hp: 82, dmg: 12 },
       { id: "sundiata", label: "Symbiote Prime", sprite: "sundiata-prime.png", spriteKey: "sundiata", power: "Solar Lion & Dundun Tremor", zone: "sahel", hp: 92, dmg: 14 },
       { id: "amina", label: "Amina Zazzau", sprite: "amina-zazzau.png", spriteKey: "amina", power: "Sky Lightning & Returning Spear", zone: "sahel", hp: 76, dmg: 13 },
       { id: "kofi", label: "Kofi Osei", sprite: "kofi.png", spriteKey: "kofi", power: "Mega Hammer & Wrap Ascension", zone: "forge", hp: 88, dmg: 13 },
@@ -1151,7 +1151,7 @@
       { id: "malakor", label: "Malakor", sprite: "villain_malakor.png", spriteKey: "malakor", power: "Crimson Glaive & Bind", zone: "sahel_rift", hp: 95, dmg: 14 },
       { id: "dread", label: "Dread Harmonic", sprite: "dread-harmonic.png", spriteKey: "dread", power: "Sub-Bass Distortion", zone: "forge", hp: 102, dmg: 15 },
       { id: "vipera", label: "Vipera", sprite: "vipera.png", spriteKey: "vipera", power: "Emerald Fang Lunge", zone: "sahel", hp: 90, dmg: 13 },
-      { id: "magma", label: "Magma-Weaver", sprite: "magma-weaver.png", spriteKey: "magma", power: "Volcanic Lava Surge", zone: "forge", hp: 98, dmg: 15 },
+      { id: "magma", label: "Magma-Weaver", sprite: "magma-weaver.png", spriteKey: "magma", power: "Volcanic Lava Eruption", zone: "forge", hp: 98, dmg: 15 },
       { id: "prism", label: "Prism-Ghost", sprite: "prism-ghost-v2.png", spriteKey: "prism", power: "Spectrum Phase Blink", zone: "detroit", hp: 88, dmg: 13 },
       { id: "nullbyte", label: "Null-Byte", sprite: "null-byte.png", spriteKey: "nullbyte", power: "Data Disc Barrage", zone: "detroit", hp: 86, dmg: 13 },
       { id: "ironclad", label: "Ironclad", sprite: "ironclad.png", spriteKey: "ironclad", power: "Anvil Slam", zone: "forge", hp: 106, dmg: 15 }
@@ -1160,11 +1160,11 @@
     let selectedVsHero = playerProgress.selectedVsHero || "marcus", selectedVsVillain = playerProgress.selectedVsVillain || "nanami_void";
     let activeZone = "detroit", rosterIdx = 0, activeLead = "marcus", leadFacing = 1, walkAnimTick = 0, attackPoseTimer = 0, leadX = 76, leadY = 0, leadVy = 0, isGrounded = true;
     const inputHeld = { left: false, right: false };
-    let comboCount = 0, floatingTexts = [], collectibleOrbs = [], playerHp = 100, isShieldActive = false, shieldStoredDmg = 0;
+    let comboCount = 0, floatingTexts = [], collectibleOrbs = [], playerHp = 100, isShieldActive = false;
     let xochitlFlight = { active: false, phase: 'IDLE', age: 0, duration: 1.45, startX: 76, peakX: 390, peakY: 92, daggerCd: 0 };
     let lionRoars = [], lionCharges = [], daggers = [], tsunamiWaves = [], spears = [], sonicRings = [], lavaWaves = [], clockShatterPieces = [];
     let trinityBeam = { active: false, timer: 0, maxTimer: 82, buildup: 24, dir: 1, isVoid: false }, luettaState = { active: false, timer: 120, yOffset: -55 };
-    let beamClashState = { active: false, phase: "NEXUS", pos: 50, timer: 0, nexusTimer: 26, lionTimer: 66, fadeTimer: 20 }, voidSurgeBeam = { active: false, timer: 0 }, comicSplash = { active: false, text: "", timer: 0, color: "#facc15", tilt: -0.06 };
+    let beamClashState = { active: false, phase: "NEXUS", pos: 50, timer: 0, nexusTimer: 26, lionTimer: 76, fadeTimer: 16 }, voidSurgeBeam = { active: false, timer: 0 }, comicSplash = { active: false, text: "", timer: 0, color: "#facc15", tilt: -0.06 };
     let currentWave = 1, mobsRemaining = 15, mobsTotal = 15, pendingSpawns = 0, enemies = [];
     let boss = { x: 356, y: 0, hp: 160, maxHp: 160, dmg: 12, active: false, type: "chrono", label: "Chrono-Lock", spriteKey: "boss", phase: 1, phase2Triggered: false, isVersusBoss: false, shieldActive: false, shieldTimer: 0, recentHits: 0, hitStreak: 0, snareTimer: 0 };
     let screenShake = 0, gameActive = true, lightningBolts = [], enemyBullets = [], plasmaOrbs = [];
@@ -1189,11 +1189,12 @@
       clearAllCombatTimers(); countdownState.active = false; isPaused = false; gameActive = true;
       screenShake = 0; lionWarActive = false; lionWarTimer = 0; luettaSurgeBoostTimer = 0; voidRealmWeakenedTimer = 0; voidRealmStacks = 0; hurtInvulnTimer = 0;
       clashFinishFlash = 0; clashHitStopTimer = 0; bossKnockbackVx = 0; heroKnockbackVx = 0; dreadSlowTimer = 0; bossAiTick = 0;
+      waterSurgeFlash = 0; lavaSurgeFlash = 0;
       clashLoserFlash = { active: false, side: "void", alpha: 0, color: "#fef08a" };
-      beamClashState = { active: false, phase: "NEXUS", pos: 50, timer: 0, nexusTimer: 26, lionTimer: 66, fadeTimer: 20 };
+      beamClashState = { active: false, phase: "NEXUS", pos: 50, timer: 0, nexusTimer: 26, lionTimer: 76, fadeTimer: 16 };
       mirrorClashState = { active: false, label: "", c1: "#38bdf8", c2: "#66fcf1", win: "", pos: 50, timer: 0 };
-      apexEntrance = { active: false, dropY: -120, chargeTimer: 0, cores: [] };
-      obsidianWall = { active: false, x: 280, w: 32, h: 148, hp: 3, timer: 0 };
+      apexEntrance = { active: false, dropY: -120, chargeTimer: 0, cores: [], rechargeCooldown: 0 };
+      obsidianWall = { active: false, x: 280, w: 72, h: 175, hp: 3, timer: 0 };
       lionClashFx = { active: false, x: 280, timer: 0 };
       voidSurgeBeam.active = false; inputHeld.left = false; inputHeld.right = false;
       leadX = 76; leadY = 0; leadVy = 0; leadFacing = 1; isGrounded = true; isShieldActive = false; shieldStoredDmg = 0;
@@ -1340,8 +1341,8 @@
       if (typeof leadX === "number") leadFacing = boss.x >= leadX ? 1 : -1;
       if (bossType === "apex") {
         apexEntrance = {
-          active: true, dropY: -135, chargeTimer: 55,
-          cores: [{ x: boss.x - 16, hp: 2, y: -150 }, { x: boss.x + 148, hp: 2, y: -150 }]
+          active: true, dropY: -135, chargeTimer: 55, rechargeCooldown: 0,
+          cores: [{ x: boss.x - 24, hp: 2, y: -150 }, { x: boss.x + 156, hp: 2, y: -150 }]
         };
         triggerComicSplash("GRID CHARGING!", "#38bdf8");
       }
@@ -1438,15 +1439,14 @@
       const total = Math.max(1, Math.round(dmg * poiseMult * guardMult * (isFighterEvolved(activeLead) ? 1.2 : 1.0) * (lionWarActive ? 1.32 : nenambiAmplifyStack)));
       const hitCol = cf?.aura === "gold" ? "#facc15" : (cf?.aura === "violet" ? "#c084fc" : col);
       if (t === boss && boss.active) {
-        if (boss.shieldActive && !isSurgeHit) spawnFloatingText(boss.x + 25, FLOOR_Y - 135, "BLOCKED!", "#f59e0b");
+        if (boss.shieldActive && !isSurgeHit) spawnFloatingText(boss.x + 25, FLOOR_Y - 150, "BLOCKED!", "#f59e0b");
         boss.hitStreak = (boss.hitStreak || 0) + 1;
         if (boss.hitStreak >= BOSS_BALANCE.guardEveryHits && !isSurgeHit) {
           boss.hitStreak = 0; boss.shieldActive = true;
           if (bossGuardTimeoutId) clearTimeout(bossGuardTimeoutId);
           bossGuardTimeoutId = setTimeout(() => { boss.shieldActive = false; }, BOSS_BALANCE.guardDurationMs);
         }
-        boss.hp -= total; spawnFloatingText(boss.x + 35, FLOOR_Y - 115, `-${total}`, hitCol);
-        // Phase 2 shift at 50% HP
+        boss.hp -= total; spawnFloatingText(boss.x + 42, FLOOR_Y - 115, `-${total}`, hitCol);
         if (!boss.phase2Triggered && boss.hp > 0 && boss.hp <= boss.maxHp * 0.5) {
           boss.phase2Triggered = true; boss.phase = 2; boss.shieldActive = true;
           setTimeout(() => { boss.shieldActive = false; }, 900);
@@ -1463,9 +1463,8 @@
     function generateLightning(x1, y1, x2, y2, color = "#66fcf1") { const segs = [], steps = 6; let px = x1, py = y1; for (let i = 1; i <= steps; i++) { const t = i / steps, nx = x1 + (x2 - x1) * t, ny = i === steps ? y2 : y1 + (y2 - y1) * t + (Math.random() - 0.5) * 28; segs.push({ x1: px, y1: py, x2: nx, y2: ny }); px = nx; py = ny; } lightningBolts.push({ segments: segs, weight: 5, life: 14, color }); }
     function launchSolarLionCharge(damageAmt = 8) {
       const dir = leadFacing || 1; playSound('roar'); screenShake = 16;
-      // Secondary Lion Roar Clash when Symbiote Prime faces Symbiote Void (preserves Trinity Beam!)
       if (boss.active && ((activeLead === "sundiata" && boss.type === "sundiata_void") || (activeLead === "sundiata_void" && boss.type === "sundiata"))) {
-        lionClashFx = { active: true, x: (leadX + boss.x + 80) * 0.5, timer: 54 };
+        lionClashFx = { active: true, x: (leadX + boss.x + 80) * 0.5, timer: 72 };
         triggerComicSplash("ROAR COLLISION!", "#e879f9");
         bossKnockbackVx = 12; addTrinityCharge(24); playClashImpactSfx("lock");
         applyDamageToTarget(boss, damageAmt + 6, "#facc15");
@@ -1485,6 +1484,7 @@
       evolvedUnlocked["kofi"] = true; persistPrefs(); syncLeadSpriteAsset();
       triggerComicSplash("CRUCIBLE ASCENDED!", "#facc15"); playSound("celestial");
     }
+    // Fixed: Xochitl's feather daggers now aim toward the closest enemy
     function fireXochitlGatlingBarrage() {
       clearXochitlVolleyTimers();
       const startX = Math.max(28, Math.min(260, leadX));
@@ -1493,8 +1493,17 @@
       for (let i = 0; i < 6; i++) {
         const tid = setTimeout(() => {
           if (!canActInBrawler() || activeLead !== "xochitl" || !xochitlFlight.active) return;
+          const t = getClosestTarget();
+          const aimDir = t ? (t.x >= leadX ? 1 : -1) : (leadFacing || 1);
+          const spread = (i - 2.5) * 0.75;
           const originY = (FLOOR_Y - 68) - leadY;
-          daggers.push({ x: leadX + 46, y: originY + (Math.random() - 0.5) * 20, vx: -6.8, vy: 7.4, life: 68 });
+          daggers.push({
+            x: leadX + aimDir * 44,
+            y: originY + (Math.random() - 0.5) * 18,
+            vx: aimDir * 7.8 + spread,
+            vy: 6.2,
+            life: 68
+          });
           playSound("zap");
         }, 280 + i * 115);
         xochitlVolleyTimers.push(tid);
@@ -1515,6 +1524,16 @@
       return true;
     }
 
+    function consumeMarcusShieldBonus(baseDmg, target) {
+      if (activeLead === "marcus" && shieldStoredDmg > 0) {
+        const bonus = Math.min(48, shieldStoredDmg);
+        shieldStoredDmg = 0;
+        spawnFloatingText(leadX + 46, FLOOR_Y - 138 - leadY, `OVERCHARGE +${bonus}!`, "#66fcf1");
+        return baseDmg + bonus;
+      }
+      return baseDmg;
+    }
+
     function executeStrike() {
       if (!canActInBrawler()) return; initAudio(); attackPoseTimer = 14;
       if (mirrorClashState.active) { mirrorClashState.pos = Math.min(100, mirrorClashState.pos + 11); playSound("zap"); return; }
@@ -1523,12 +1542,19 @@
       if (cf) { const auraHex = (AURAS[cf.aura] || AURAS.cyan).hex; playSound(cf.aura === "violet" ? "warp" : "zap"); generateLightning(leadX + 42, FLOOR_Y - 58 - leadY, tx + 16, ty, auraHex); applyDamageToTarget(t, Math.max(5, Math.round(cf.pwr / 14)), auraHex); addTrinityCharge(cf.aura === "cyan" ? 20 : 16); return; }
       if (activeLead === "xochitl") { fireXochitlGatlingBarrage(); applyDamageToTarget(t, 6, "#f59e0b"); addTrinityCharge(16); return; }
       if (activeLead === "sundiata") { playSound('drum'); launchSolarLionCharge(8); addTrinityCharge(18); return; }
-      if (activeLead === "wakan") { playSound('net'); tsunamiWaves.push({ x: leadX + dir * 26, y: FLOOR_Y - 148, vx: dir * 7.8, w: 96, h: 148, life: 74 }); applyDamageToTarget(t, 8, "#38bdf8"); addTrinityCharge(16); return; }
+      if (activeLead === "wakan") {
+        playSound('net'); waterSurgeFlash = 34;
+        tsunamiWaves.push({ x: leadX + dir * 20, y: FLOOR_Y - 235, vx: dir * 7.2, w: 128, h: 235, life: 88 });
+        applyDamageToTarget(t, 9, "#38bdf8"); addTrinityCharge(16); return;
+      }
       if (activeLead === "amina") { playSound('zap'); screenShake = 12; generateLightning(tx + 16, 0, tx + 16, ty, "#e9d5ff"); spears.push({ x: leadX + dir * 36, y: (FLOOR_Y - 62) - leadY, vx: dir * 11.5, life: 68, returning: false, hitOut: false, hitBack: false }); applyDamageToTarget(t, 8, "#c084fc"); addTrinityCharge(16); return; }
       if (activeLead === "kofi") { triggerKofiHammerThrow(); screenShake = 12; applyDamageToTarget(t, 8, "#fbbf24"); addTrinityCharge(18); return; }
       if (activeLead === "nenambi") { playSound('sonic'); sonicRings.push({ x: leadX + dir * 36, y: (FLOOR_Y - 56) - leadY, vx: dir * 8.5, r: 18, life: 56 }); applyDamageToTarget(t, 7, "#66fcf1"); addTrinityCharge(18); if (boss.type === "dread" && Math.random() < 0.35) tryStartMirrorShowdown(); return; }
       if (activeLead === "kensei" || activeLead === "shadow") { playSound('hit'); generateLightning(leadX + 28, FLOOR_Y - 62 - leadY, tx + 20, ty - 6, "#e2e8f0"); applyDamageToTarget(t, 8, "#e2e8f0"); addTrinityCharge(17); return; }
-      playSound('zap'); generateLightning(leadX + 36, FLOOR_Y - 56 - leadY, tx + 15, ty, "#38bdf8"); applyDamageToTarget(t, 6, "#38bdf8"); addTrinityCharge(15);
+      playSound('zap');
+      const dmg = consumeMarcusShieldBonus(6, t);
+      generateLightning(leadX + 36, FLOOR_Y - 56 - leadY, tx + 15, ty, "#38bdf8");
+      applyDamageToTarget(t, dmg, "#38bdf8"); addTrinityCharge(15);
       if (activeLead === "marcus" && boss.type === "apex" && Math.random() < 0.35) tryStartMirrorShowdown();
     }
     function executePlasmaOrb() {
@@ -1544,14 +1570,21 @@
       if (activeLead === "amina") { playSound('celestial'); for (let i = -1; i <= 1; i++) spears.push({ x: leadX + dir * 36, y: (FLOOR_Y - 66) - leadY + i * 14, vx: dir * 11, life: 64, returning: false, hitOut: false, hitBack: false }); addTrinityCharge(20); return; }
       if (activeLead === "xochitl") { fireXochitlGatlingBarrage(); addTrinityCharge(20); return; }
       if (activeLead === "kensei" || activeLead === "shadow") { playSound('zap'); spears.push({ x: leadX + dir * 40, y: (FLOOR_Y - 62) - leadY, vx: dir * 14, life: 42, returning: false, hitOut: false, hitBack: false }); const t = getClosestTarget(); if (t) applyDamageToTarget(t, 10, "#e2e8f0"); addTrinityCharge(20); return; }
-      playSound('orb'); plasmaOrbs.push({ x: leadX + 42, y: FLOOR_Y - 62 - leadY, vx: dir * 8.2, radius: 13, life: 80, color: "#38bdf8" }); addTrinityCharge(18);
+      playSound('orb');
+      const bonus = (activeLead === "marcus" && shieldStoredDmg > 0) ? Math.min(48, shieldStoredDmg) : 0;
+      if (bonus > 0) { shieldStoredDmg = 0; spawnFloatingText(leadX + 46, FLOOR_Y - 138 - leadY, `OVERCHARGE +${bonus}!`, "#66fcf1"); }
+      plasmaOrbs.push({ x: leadX + 42, y: FLOOR_Y - 62 - leadY, vx: dir * 8.2, radius: bonus > 0 ? 18 : 13, life: 80, color: "#38bdf8", bonusDmg: bonus });
+      addTrinityCharge(18);
     }
     function executeBurst() {
-      if (!canActInBrawler()) return; isShieldActive = true; shieldStoredDmg = 10; playSound('shield'); addTrinityCharge(16);
+      if (!canActInBrawler()) return;
+      isShieldActive = true;
+      shieldStoredDmg = activeLead === "marcus" ? Math.max(shieldStoredDmg, 10) : 10;
+      playSound('shield'); addTrinityCharge(16);
       if (activeLead === "nenambi") sonicRings.push({ x: leadX + 58, y: (FLOOR_Y - 56) - leadY, vx: 0, r: 34, life: 22 });
       else if (activeLead === "wakan") spawnWaterNet(leadFacing || 1);
       else if (activeLead === "kofi") kofiGroundPulses.push({ x: leadX + 58, y: FLOOR_Y - 8, vx: (leadFacing || 1) * 6.5, life: 36, dmg: 9 });
-      setTimeout(() => { isShieldActive = false; shieldStoredDmg = 0; }, 3200);
+      setTimeout(() => { isShieldActive = false; if (activeLead !== "marcus") shieldStoredDmg = 0; }, 3200);
     }
 
     function executeTrinitySurge() {
@@ -1585,7 +1618,7 @@
       }
       lionWarActive = true; lionWarTimer = 340; consumeTrinityCharge();
       playSound("sonic"); playClashImpactSfx("lock"); screenShake = 20;
-      beamClashState = { active: true, phase: "NEXUS", pos: 50, timer: 340, nexusTimer: 26, lionTimer: 66, fadeTimer: 20 };
+      beamClashState = { active: true, phase: "NEXUS", pos: 50, timer: 340, nexusTimer: 26, lionTimer: 76, fadeTimer: 16 };
       triggerComicSplash("TRINITY LOCK — LION CLASH!", "#fde047");
     }
 
@@ -1602,8 +1635,21 @@
       bossAiTick++;
       const bType = boss.type;
       if (bType === "chrono" && bossAiTick % 125 === 0) { const behind = Math.random() < 0.5; boss.x = behind ? Math.max(24, leadX - 88) : Math.min(LOGICAL_W - 134, leadX + 125); lionRoars.push({ x: boss.x + 56, y: FLOOR_Y - 62, r: 16, life: 22 }); playSound("warp"); }
-      else if ((bType === "magma" || bType === "krieg") && bossAiTick % 100 === 0) { lavaWaves.push({ x: boss.x - 16, y: FLOOR_Y - 76, vx: -6.2, w: 118, h: 76, life: 115, friendly: false }); playSound("cannon"); }
-      else if (bType === "apex" && bossAiTick % 82 === 0) { const targetY = isGrounded ? FLOOR_Y - 46 : FLOOR_Y - 96; generateLightning(boss.x + 12, FLOOR_Y - 68, leadX + 54, targetY, "#38bdf8"); enemyBullets.push({ x: boss.x, y: targetY, vx: -8.8, dmg: 11, color: "#66fcf1" }); playSound("zap"); }
+      else if ((bType === "magma" || bType === "krieg") && bossAiTick % 96 === 0) {
+        lavaSurgeFlash = 34;
+        lavaWaves.push({ x: boss.x - 16, y: FLOOR_Y - 165, vx: -5.8, w: 165, h: 165, life: 120, friendly: false });
+        playSound("cannon");
+      }
+      else if (bType === "apex") {
+        // Persistent Power Towers recharge Apex Volt when HP drops below 40%
+        if (boss.hp < boss.maxHp * 0.4 && apexEntrance.rechargeCooldown <= 0 && !apexEntrance.active) {
+          apexEntrance.chargeTimer = 60; apexEntrance.rechargeCooldown = 360;
+          boss.hp = Math.min(boss.maxHp, boss.hp + 28);
+          triggerComicSplash("TOWER RECHARGE!", "#38bdf8"); playSound("zap");
+        }
+        if (apexEntrance.rechargeCooldown > 0) apexEntrance.rechargeCooldown--;
+        if (bossAiTick % 82 === 0) { const targetY = isGrounded ? FLOOR_Y - 46 : FLOOR_Y - 96; generateLightning(boss.x + 12, FLOOR_Y - 68, leadX + 54, targetY, "#38bdf8"); enemyBullets.push({ x: boss.x, y: targetY, vx: -8.8, dmg: 11, color: "#66fcf1" }); playSound("zap"); }
+      }
       else if (bType === "dread" && bossAiTick % 112 === 0) { dreadWaves.push({ x: boss.x + 40, y: FLOOR_Y - 66, r: 18, life: 55 }); sonicRings.push({ x: boss.x, y: FLOOR_Y - 58, vx: -4.2, r: 16, life: 85 }); dreadSlowTimer = 110; playSound("sonic"); }
       else if (bType === "nullbyte" && bossAiTick % 72 === 0) enemyBullets.push({ x: boss.x, y: FLOOR_Y - (Math.random() < 0.5 ? 42 : 84), vx: -7.6, dmg: 9, color: "#a855f7" });
       else if ((bType === "malakor" || bType === "ironclad" || bType === "tectonox" || bType === "riftborer" || bType === "dreadnought") && bossAiTick % 110 === 0) { bossKnockbackVx = -10; lionRoars.push({ x: boss.x + 24, y: FLOOR_Y - 28, r: 22, life: 26 }); playSound("cannon"); }
@@ -1615,7 +1661,6 @@
     function drawStageSilhouettes(ctx, zone, style) {
       ctx.save(); ctx.fillStyle = style.sil;
       if (zone === "detroit") {
-        // RenCen-inspired skyline fallback
         const towers = [[40,120,38],[88,88,30],[126,110,44],[260,130,36],[304,96,42],[358,125,34],[420,104,48],[482,128,42]];
         towers.forEach(([x,h,w]) => ctx.fillRect(x, FLOOR_Y - h, w, h));
       } else if (zone === "sahel" || zone === "sahel_rift") {
@@ -1630,6 +1675,18 @@
         ctx.lineTo(LOGICAL_W, FLOOR_Y); ctx.closePath(); ctx.fill();
       }
       ctx.restore();
+    }
+
+    function drawFullBodyLion(ctx, cx, cy, w, h, flipX, isVoid) {
+      if (ASSETS.solarLion.complete && ASSETS.solarLion.naturalWidth > 0 && ASSETS.solarLion.datasetLoadFailed !== "1") {
+        ctx.save(); ctx.translate(cx, cy - h * 0.5);
+        if (flipX) ctx.scale(-1, 1);
+        if (isVoid) ctx.filter = "hue-rotate(240deg) saturate(2.0) brightness(1.12)";
+        ctx.drawImage(ASSETS.solarLion, -w * 0.5, 0, w, h);
+        ctx.restore();
+        return;
+      }
+      drawLionHeadFallback(ctx, cx, cy, Math.max(w, h) * 0.65, flipX, isVoid);
     }
 
     function drawLionHeadFallback(ctx, cx, cy, size, flipX, isVoid) {
@@ -1679,15 +1736,35 @@
       ctx.fillStyle = innerColor; ctx.beginPath(); ctx.arc(0, 0, radius * 0.32, 0, Math.PI * 2); ctx.fill(); ctx.restore();
     }
 
+    // Thick layered Trinity Beam: outfit aura shell + wave mantle + white-hot laser core
     function drawApexBeam(ctx, x0, x1, y, scale, isVoid) {
       const len = Math.max(0, x1 - x0); if (len <= 2) return;
-      const outerH = 76 * scale, midH = 32 * scale, coreH = 14 * scale;
+      const t = performance.now() * 0.015;
+      const outerH = 92 * scale, midH = 44 * scale, coreH = 16 * scale;
       const grad = ctx.createLinearGradient(0, y - outerH * 0.5, 0, y + outerH * 0.5);
-      if (isVoid) { grad.addColorStop(0, "rgba(147,51,234,0.12)"); grad.addColorStop(0.28, "rgba(192,132,252,0.78)"); grad.addColorStop(0.5, "#f5d0fe"); grad.addColorStop(0.72, "rgba(168,85,247,0.78)"); grad.addColorStop(1, "rgba(88,28,135,0.12)"); }
-      else { grad.addColorStop(0, "rgba(56,189,248,0.12)"); grad.addColorStop(0.28, "rgba(56,189,248,0.75)"); grad.addColorStop(0.5, "#fde047"); grad.addColorStop(0.72, "rgba(168,85,247,0.72)"); grad.addColorStop(1, "rgba(56,189,248,0.12)"); }
+      if (isVoid) {
+        grad.addColorStop(0, "rgba(147,51,234,0.08)"); grad.addColorStop(0.24, "rgba(192,132,252,0.82)");
+        grad.addColorStop(0.5, "#f5d0fe"); grad.addColorStop(0.76, "rgba(217,70,239,0.82)"); grad.addColorStop(1, "rgba(88,28,135,0.08)");
+      } else {
+        grad.addColorStop(0, "rgba(56,189,248,0.08)"); grad.addColorStop(0.24, "rgba(56,189,248,0.82)");
+        grad.addColorStop(0.5, "#fde047"); grad.addColorStop(0.76, "rgba(245,158,11,0.82)"); grad.addColorStop(1, "rgba(56,189,248,0.08)");
+      }
       ctx.fillStyle = grad; ctx.fillRect(x0, y - outerH * 0.5, len, outerH);
-      ctx.fillStyle = isVoid ? "rgba(232,121,249,0.92)" : "rgba(254,240,138,0.94)"; ctx.fillRect(x0, y - midH * 0.5, len, midH);
-      ctx.fillStyle = "#ffffff"; ctx.fillRect(x0, y - coreH * 0.5, len, coreH);
+      // Animated energy mantle bands
+      ctx.save(); ctx.strokeStyle = isVoid ? "rgba(245,208,254,0.72)" : "rgba(254,240,138,0.85)"; ctx.lineWidth = 3 * scale;
+      for (const sgn of [-1, 1]) {
+        ctx.beginPath();
+        for (let px = x0; px <= x1; px += 14) {
+          const wy = y + sgn * (midH * 0.55 + Math.sin(px * 0.08 - t) * 8 * scale);
+          if (px === x0) ctx.moveTo(px, wy); else ctx.lineTo(px, wy);
+        }
+        ctx.stroke();
+      }
+      ctx.restore();
+      ctx.fillStyle = isVoid ? "rgba(232,121,249,0.92)" : "rgba(254,240,138,0.95)";
+      ctx.fillRect(x0, y - midH * 0.5, len, midH);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(x0, y - coreH * 0.5, len, coreH);
     }
 
     function renderBrawler() {
@@ -1729,26 +1806,30 @@
       if (ASSETS.bg.complete && ASSETS.bg.naturalWidth > 0 && ASSETS.bg.datasetLoadFailed !== "1") { ctx.globalAlpha = 0.72; ctx.drawImage(ASSETS.bg, 0, 0, LOGICAL_W, FLOOR_Y); ctx.globalAlpha = 1; }
       else drawStageSilhouettes(ctx, activeZone, zStyle);
       const mood = window.RFL_SHOWDOWN_MOODS[boss.type] || window.RFL_SHOWDOWN_MOODS[activeLead]; if (mood) { ctx.fillStyle = mood.sky; ctx.fillRect(0, 0, LOGICAL_W, FLOOR_Y); }
+      if (waterSurgeFlash > 0) { ctx.fillStyle = `rgba(56,189,248,${(waterSurgeFlash / 34) * 0.24})`; ctx.fillRect(0, 0, LOGICAL_W, FLOOR_Y); waterSurgeFlash--; }
+      if (lavaSurgeFlash > 0) { ctx.fillStyle = `rgba(234,88,12,${(lavaSurgeFlash / 34) * 0.24})`; ctx.fillRect(0, 0, LOGICAL_W, FLOOR_Y); lavaSurgeFlash--; }
       ctx.fillStyle = zStyle.horizon; ctx.fillRect(0, FLOOR_Y, LOGICAL_W, LOGICAL_H - FLOOR_Y);
-      // Ground lane hash lines
       ctx.strokeStyle = "rgba(102, 252, 241, 0.16)"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, FLOOR_Y); ctx.lineTo(LOGICAL_W, FLOOR_Y); ctx.stroke();
 
-      // Apex Volt descending Power-Core entrance
-      if (apexEntrance.active && boss.active && boss.type === "apex") {
-        apexEntrance.dropY = Math.min(0, apexEntrance.dropY + 7);
+      // Persistent Apex Volt Power Towers (stay planted on floor & arc during low-HP recharge)
+      if (boss.active && boss.type === "apex" && apexEntrance.cores.length) {
+        if (apexEntrance.active) apexEntrance.dropY = Math.min(0, apexEntrance.dropY + 7);
         apexEntrance.cores.forEach(c => {
           c.y = Math.min(FLOOR_Y, c.y + 9);
           ctx.save(); ctx.fillStyle = "#0f172a"; ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 2.5;
-          ctx.fillRect(c.x - 10, c.y - 46, 20, 46); ctx.strokeRect(c.x - 10, c.y - 46, 20, 46);
-          ctx.fillStyle = "#66fcf1"; ctx.fillRect(c.x - 4, c.y - 38, 8, 28); ctx.restore();
-          if (c.y >= FLOOR_Y && apexEntrance.dropY >= 0) {
-            ctx.save(); ctx.strokeStyle = "#66fcf1"; ctx.lineWidth = 2.5;
-            ctx.beginPath(); ctx.moveTo(c.x, c.y - 32); ctx.lineTo(boss.x + 66, FLOOR_Y - 68); ctx.stroke(); ctx.restore();
+          ctx.fillRect(c.x - 12, c.y - 78, 24, 78); ctx.strokeRect(c.x - 12, c.y - 78, 24, 78);
+          ctx.fillStyle = "#66fcf1"; ctx.fillRect(c.x - 4, c.y - 68, 8, 56); ctx.restore();
+          if (c.y >= FLOOR_Y && (apexEntrance.active || apexEntrance.chargeTimer > 0)) {
+            ctx.save(); ctx.strokeStyle = "#66fcf1"; ctx.lineWidth = 3;
+            ctx.beginPath(); ctx.moveTo(c.x, c.y - 52); ctx.lineTo(boss.x + 66, FLOOR_Y - 68); ctx.stroke(); ctx.restore();
           }
         });
-        if (apexEntrance.dropY >= 0) {
+        if (apexEntrance.chargeTimer > 0) {
           apexEntrance.chargeTimer--;
-          if (apexEntrance.chargeTimer <= 0) { apexEntrance.active = false; enemyBullets.push({ x: boss.x, y: FLOOR_Y - 62, vx: -9.5, dmg: 12, color: "#66fcf1" }); playSound("zap"); }
+          if (apexEntrance.chargeTimer <= 0 && apexEntrance.active) {
+            apexEntrance.active = false;
+            enemyBullets.push({ x: boss.x, y: FLOOR_Y - 62, vx: -9.5, dmg: 12, color: "#66fcf1" }); playSound("zap");
+          }
         }
       }
 
@@ -1768,9 +1849,14 @@
         for (const side of [-1, 1]) { ctx.beginPath(); ctx.moveTo(cx, cy); ctx.quadraticCurveTo(cx + side * 46, cy - 38 - Math.sin(walkAnimTick * 2 + side) * 8, cx + side * 68, cy - 6); ctx.quadraticCurveTo(cx + side * 34, cy + 12, cx, cy + 8); ctx.closePath(); ctx.fill(); ctx.stroke(); }
         ctx.restore();
       }
-      if (isShieldActive || lionWarActive) { ctx.save(); ctx.strokeStyle = lionWarActive ? "#facc15" : (activeCustom?.shield === "rift" ? "#c084fc" : "#66fcf1"); ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(leadX + pW * 0.5, drawLeadY + pH * 0.5, 64, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); }
+      if (isShieldActive || lionWarActive || (activeLead === "marcus" && shieldStoredDmg > 0)) {
+        ctx.save();
+        ctx.strokeStyle = lionWarActive ? "#facc15" : (shieldStoredDmg > 10 ? "#66fcf1" : "#38bdf8");
+        ctx.lineWidth = shieldStoredDmg > 10 ? 4.5 : 3;
+        ctx.beginPath(); ctx.arc(leadX + pW * 0.5, drawLeadY + pH * 0.5, 64, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+      }
 
-      // Upgraded procedural Syndicate Jroids
       if (brawlerMode === "storybook") {
         let activeDroids = 0;
         enemies.forEach(e => {
@@ -1815,25 +1901,30 @@
         ctx.restore();
       }
 
-      // Obsidian Wall (Water + Lava collision)
+      // Jagged multi-spike Obsidian Wall (Water + Lava collision)
       if (obsidianWall.active) {
         obsidianWall.timer--;
-        ctx.save(); ctx.fillStyle = "#1e1b4b"; ctx.strokeStyle = "#a855f7"; ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.moveTo(obsidianWall.x - 18, FLOOR_Y);
-        ctx.lineTo(obsidianWall.x - 12, FLOOR_Y - obsidianWall.h + 18);
-        ctx.lineTo(obsidianWall.x + 2, FLOOR_Y - obsidianWall.h);
-        ctx.lineTo(obsidianWall.x + 16, FLOOR_Y - obsidianWall.h + 24);
-        ctx.lineTo(obsidianWall.x + 20, FLOOR_Y);
-        ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+        const ox = obsidianWall.x;
+        ctx.save(); ctx.fillStyle = "#1e1b4b"; ctx.strokeStyle = "#c084fc"; ctx.lineWidth = 2.5;
+        [[-26, 128], [0, 176], [26, 136]].forEach(([dx, sh]) => {
+          ctx.beginPath();
+          ctx.moveTo(ox + dx - 16, FLOOR_Y);
+          ctx.lineTo(ox + dx - 6, FLOOR_Y - sh + 28);
+          ctx.lineTo(ox + dx, FLOOR_Y - sh);
+          ctx.lineTo(ox + dx + 8, FLOOR_Y - sh + 30);
+          ctx.lineTo(ox + dx + 16, FLOOR_Y);
+          ctx.closePath(); ctx.fill(); ctx.stroke();
+        });
+        ctx.restore();
         if (obsidianWall.timer <= 0) obsidianWall.active = false;
       }
 
-      // Secondary Lion Roar Clash (Gold Solar Lion vs Purple-Pink Hollow Lion)
+      // Full-body Secondary Lion Roar Clash
       if (lionClashFx.active) {
         lionClashFx.timer--;
         const shake = Math.sin(performance.now() * 0.04) * 6;
-        drawLionHeadFallback(ctx, lionClashFx.x - 52 + shake, FLOOR_Y - 66, 78, false, false);
-        drawLionHeadFallback(ctx, lionClashFx.x + 52 - shake, FLOOR_Y - 66, 78, true, true);
+        drawFullBodyLion(ctx, lionClashFx.x - 64 + shake, FLOOR_Y - 66, 136, 102, false, false);
+        drawFullBodyLion(ctx, lionClashFx.x + 64 - shake, FLOOR_Y - 66, 136, 102, true, true);
         if (lionClashFx.timer <= 0) lionClashFx.active = false;
       }
 
@@ -1867,23 +1958,28 @@
         if (p.life <= 0) kofiGroundPulses.splice(i, 1);
       }
 
-      // Wakan Full-Height Tsunami
+      // Wakan Full-Height Tidal Wave (235px screen-sweeping crest)
       for (let i = tsunamiWaves.length - 1; i >= 0; i--) {
         const tw = tsunamiWaves[i]; if (!isPaused) { tw.x += tw.vx; tw.life--; }
-        // Water + Lava => Obsidian Wall clash!
-        const hitLava = lavaWaves.find(lw => Math.abs(lw.x - tw.x) < 76);
+        const hitLava = lavaWaves.find(lw => Math.abs(lw.x - tw.x) < 110);
         if (hitLava) {
-          obsidianWall = { active: true, x: (tw.x + hitLava.x) * 0.5, w: 32, h: 148, hp: 3, timer: 240 };
-          tw.life = 0; hitLava.life = 0; screenShake = 20; playSound("drum");
-          triggerComicSplash("OBSIDIAN WALL!", "#a855f7"); continue;
+          obsidianWall = { active: true, x: (tw.x + hitLava.x) * 0.5, w: 72, h: 176, hp: 3, timer: 240 };
+          tw.life = 0; hitLava.life = 0; screenShake = 22; playSound("drum");
+          triggerComicSplash("OBSIDIAN WALL!", "#c084fc"); continue;
         }
         ctx.save();
         const grad = ctx.createLinearGradient(0, tw.y, 0, FLOOR_Y);
-        grad.addColorStop(0, "rgba(224,242,254,0.95)"); grad.addColorStop(0.35, "rgba(56,189,248,0.88)"); grad.addColorStop(1, "rgba(3,105,161,0.85)");
-        ctx.fillStyle = grad; ctx.beginPath(); ctx.moveTo(tw.x, FLOOR_Y); ctx.quadraticCurveTo(tw.x + tw.w * 0.6, tw.y - 22, tw.x + tw.w, FLOOR_Y); ctx.closePath(); ctx.fill();
-        ctx.strokeStyle = "#fff"; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(tw.x, FLOOR_Y); ctx.quadraticCurveTo(tw.x + tw.w * 0.6, tw.y - 22, tw.x + tw.w, FLOOR_Y); ctx.stroke(); ctx.restore();
-        enemies.forEach(e => { if (e.active && Math.abs(e.x - tw.x) < tw.w) applyDamageToTarget(e, 5, "#38bdf8"); });
-        if (boss.active && Math.abs(boss.x + 40 - tw.x) < tw.w + 18) { applyDamageToTarget(boss, 5, "#38bdf8"); bossKnockbackVx = Math.max(bossKnockbackVx, 10); tw.life = 0; }
+        grad.addColorStop(0, "rgba(224,242,254,0.96)"); grad.addColorStop(0.28, "rgba(56,189,248,0.92)"); grad.addColorStop(1, "rgba(3,105,161,0.9)");
+        ctx.fillStyle = grad;
+        ctx.beginPath(); ctx.moveTo(tw.x, FLOOR_Y);
+        ctx.bezierCurveTo(tw.x + tw.w * 0.25, tw.y - 18, tw.x + tw.w * 0.85, tw.y - 12, tw.x + tw.w, FLOOR_Y);
+        ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(tw.x + 8, FLOOR_Y - 12);
+        ctx.bezierCurveTo(tw.x + tw.w * 0.28, tw.y - 16, tw.x + tw.w * 0.8, tw.y - 8, tw.x + tw.w - 4, FLOOR_Y - 10);
+        ctx.stroke(); ctx.restore();
+        enemies.forEach(e => { if (e.active && Math.abs(e.x - tw.x) < tw.w) applyDamageToTarget(e, 6, "#38bdf8"); });
+        if (boss.active && Math.abs(boss.x + 40 - tw.x) < tw.w + 20) { applyDamageToTarget(boss, 6, "#38bdf8"); bossKnockbackVx = Math.max(bossKnockbackVx, 12); tw.life = 0; }
         if (tw.life <= 0) tsunamiWaves.splice(i, 1);
       }
 
@@ -1898,40 +1994,55 @@
         if (wn.life <= 0) waterNets.splice(i, 1);
       }
 
-      // Amplified Magma-Weaver Lava Wave
+      // Magma-Weaver Volcanic Lava Eruption Wave (rolling crust + core + embers)
       for (let i = lavaWaves.length - 1; i >= 0; i--) {
         const lw = lavaWaves[i]; if (!isPaused) { lw.x += lw.vx; lw.life--; }
         if (lw.life > 0) {
+          ctx.save();
           const lg = ctx.createLinearGradient(0, lw.y, 0, FLOOR_Y);
-          lg.addColorStop(0, "#fef08a"); lg.addColorStop(0.35, "#f97316"); lg.addColorStop(1, "#991b1b");
-          ctx.fillStyle = lg; ctx.fillRect(lw.x, lw.y, lw.w, lw.h);
-          if (lw.friendly === false && isGrounded && hurtInvulnTimer <= 0 && Math.abs(leadX + pW * 0.5 - (lw.x + lw.w * 0.5)) < 46) {
-            if (!isShieldActive) { playerHp = Math.max(0, playerHp - 8); hurtInvulnTimer = 28; updateHUD(); if (playerHp <= 0) handlePlayerDefeat(); }
+          lg.addColorStop(0, "#fef08a"); lg.addColorStop(0.28, "#f97316"); lg.addColorStop(1, "#7f1d1d");
+          ctx.fillStyle = lg;
+          ctx.beginPath(); ctx.moveTo(lw.x, FLOOR_Y);
+          const waveT = performance.now() * 0.01;
+          for (let px = 0; px <= lw.w; px += 18) {
+            const crestY = lw.y + Math.sin(px * 0.08 + waveT) * 18;
+            ctx.lineTo(lw.x + px, crestY);
+          }
+          ctx.lineTo(lw.x + lw.w, FLOOR_Y); ctx.closePath(); ctx.fill();
+          ctx.strokeStyle = "#fde047"; ctx.lineWidth = 3.5; ctx.stroke();
+          // Rising ember sparks
+          ctx.fillStyle = "#fef08a";
+          for (let e = 0; e < 5; e++) {
+            const ex = lw.x + (e * 34 + (performance.now() * 0.05) % 24);
+            const ey = lw.y - 12 - ((performance.now() * 0.08 + e * 17) % 34);
+            ctx.beginPath(); ctx.arc(ex, ey, 3, 0, Math.PI * 2); ctx.fill();
+          }
+          ctx.restore();
+          if (lw.friendly === false && isGrounded && hurtInvulnTimer <= 0 && Math.abs(leadX + pW * 0.5 - (lw.x + lw.w * 0.5)) < 68) {
+            if (!isShieldActive) { playerHp = Math.max(0, playerHp - 9); hurtInvulnTimer = 28; updateHUD(); if (playerHp <= 0) handlePlayerDefeat(); }
             lw.life = 0;
           }
         }
         if (lw.life <= 0) lavaWaves.splice(i, 1);
       }
 
-      // Mirror-Power Rival Showdown beam tug-of-war
+      // Mirror-Power Rival Showdown (3-pass layered beam)
       if (mirrorClashState.active) {
         const cy = FLOOR_Y - 68, lx = leadX + pW - 10, rx = Math.max(lx + 60, boss.x + 12);
         const cx = lx + (rx - lx) * (mirrorClashState.pos / 100);
-        ctx.save();
-        ctx.fillStyle = mirrorClashState.c1; ctx.fillRect(lx, cy - 16, Math.max(0, cx - lx), 32);
-        ctx.fillStyle = mirrorClashState.c2; ctx.fillRect(cx, cy - 16, Math.max(0, rx - cx), 32);
-        drawHandStarBurst(ctx, cx, cy, 34, "#fde047");
-        ctx.restore();
+        drawApexBeam(ctx, lx, cx, cy, 0.72, false);
+        drawApexBeam(ctx, cx, rx, cy, 0.72, true);
+        drawHandStarBurst(ctx, cx, cy, 36, "#fde047");
         if (!isPaused) {
           mirrorClashState.timer--; mirrorClashState.pos = Math.max(0, mirrorClashState.pos - 0.25);
-          if (mirrorClashState.pos >= 98) { mirrorClashState.active = false; applyDamageToTarget(boss, 48, mirrorClashState.c1, true); triggerComicSplash(mirrorClashState.win, mirrorClashState.c1); }
-          else if (mirrorClashState.pos <= 2 || mirrorClashState.timer <= 0) { mirrorClashState.active = false; playerHp = Math.max(1, playerHp - 12); updateHUD(); }
+          if (mirrorClashState.pos >= 98) { mirrorClashState.active = false; bossKnockbackVx = 24; clashFinishFlash = 0.85; applyDamageToTarget(boss, 48, mirrorClashState.c1, true); triggerComicSplash(mirrorClashState.win, mirrorClashState.c1); }
+          else if (mirrorClashState.pos <= 2 || mirrorClashState.timer <= 0) { mirrorClashState.active = false; heroKnockbackVx = -18; playerHp = Math.max(1, playerHp - 12); updateHUD(); }
         }
       }
 
       for (let i = clockShatterPieces.length - 1; i >= 0; i--) { const cp = clockShatterPieces[i]; cp.x += cp.vx; cp.y += cp.vy; cp.vy += 0.35; cp.rot += cp.vRot; cp.life--; if (cp.y > FLOOR_Y) { cp.y = FLOOR_Y; cp.vy *= -0.45; } ctx.save(); ctx.translate(cp.x, cp.y); ctx.rotate(cp.rot); ctx.fillStyle = cp.isGear ? "#facc15" : "#38bdf8"; ctx.fillRect(-cp.r * 0.5, -cp.r * 0.5, cp.r, cp.r); ctx.restore(); if (cp.life <= 0) clockShatterPieces.splice(i, 1); }
       for (let i = dreadWaves.length - 1; i >= 0; i--) { const dw = dreadWaves[i]; dw.r += 3.2; dw.life--; ctx.strokeStyle = `rgba(102, 252, 241, ${Math.max(0, dw.life / 55)})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(dw.x, dw.y, dw.r, 0, Math.PI * 2); ctx.stroke(); if (dw.life <= 0) dreadWaves.splice(i, 1); }
-      for (let i = lionCharges.length - 1; i >= 0; i--) { const lc = lionCharges[i]; if (combatStarted && !isPaused) { lc.x += lc.vx; lc.life--; if (lc.bossHitCooldown > 0) lc.bossHitCooldown--; } ctx.save(); ctx.globalAlpha = Math.min(1, lc.life / 14); if (ASSETS.solarLion.complete && ASSETS.solarLion.naturalWidth > 0 && ASSETS.solarLion.datasetLoadFailed !== "1") { ctx.translate(lc.x + (lc.dir < 0 ? lc.w : 0), lc.y); ctx.scale(lc.dir, 1); ctx.drawImage(ASSETS.solarLion, 0, 0, lc.w, lc.h); } else drawLionHeadFallback(ctx, lc.x + lc.w * 0.5, lc.y + lc.h * 0.5, 76, lc.dir < 0, false); ctx.restore(); enemies.forEach(e => { if (e.active && !lc.hitIds.has(e.uid) && Math.abs(e.x - (lc.x + lc.w * 0.5)) < 68) { lc.hitIds.add(e.uid); applyDamageToTarget(e, lc.dmg, "#facc15"); } }); if (boss.active && lc.bossHitCooldown <= 0 && Math.abs((boss.x + 55) - (lc.x + lc.w * 0.5)) < 82) { lc.bossHitCooldown = 12; bossKnockbackVx = Math.max(bossKnockbackVx, 10); applyDamageToTarget(boss, lc.dmg, "#facc15"); } if (lc.x < -160 || lc.x > LOGICAL_W + 160 || lc.life <= 0) lionCharges.splice(i, 1); }
+      for (let i = lionCharges.length - 1; i >= 0; i--) { const lc = lionCharges[i]; if (combatStarted && !isPaused) { lc.x += lc.vx; lc.life--; if (lc.bossHitCooldown > 0) lc.bossHitCooldown--; } ctx.save(); ctx.globalAlpha = Math.min(1, lc.life / 14); drawFullBodyLion(ctx, lc.x + lc.w * 0.5, lc.y + lc.h * 0.5, lc.w, lc.h, lc.dir < 0, false); ctx.restore(); enemies.forEach(e => { if (e.active && !lc.hitIds.has(e.uid) && Math.abs(e.x - (lc.x + lc.w * 0.5)) < 68) { lc.hitIds.add(e.uid); applyDamageToTarget(e, lc.dmg, "#facc15"); } }); if (boss.active && lc.bossHitCooldown <= 0 && Math.abs((boss.x + 55) - (lc.x + lc.w * 0.5)) < 82) { lc.bossHitCooldown = 12; bossKnockbackVx = Math.max(bossKnockbackVx, 10); applyDamageToTarget(boss, lc.dmg, "#facc15"); } if (lc.x < -160 || lc.x > LOGICAL_W + 160 || lc.life <= 0) lionCharges.splice(i, 1); }
       for (let i = lionRoars.length - 1; i >= 0; i--) { const lr = lionRoars[i]; lr.r += 4.5; lr.life--; ctx.strokeStyle = `rgba(250,204,21,${Math.max(0, lr.life / 30)})`; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(lr.x, lr.y, lr.r, 0, Math.PI * 2); ctx.stroke(); if (lr.life <= 0) lionRoars.splice(i, 1); }
       for (let i = spears.length - 1; i >= 0; i--) { const sp = spears[i]; if (!isPaused) { sp.x += sp.vx; sp.life--; } if (!sp.returning && sp.life < 32) { sp.returning = true; sp.vx *= -1; } ctx.strokeStyle = sp.returning ? "#facc15" : "#c084fc"; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.moveTo(sp.x - 18, sp.y); ctx.lineTo(sp.x + 20, sp.y); ctx.stroke(); if (boss.active && Math.abs(sp.x - (boss.x + 56)) < 46) { if (!sp.returning && !sp.hitOut) { sp.hitOut = true; applyDamageToTarget(boss, 6, "#c084fc"); } else if (sp.returning && !sp.hitBack) { sp.hitBack = true; applyDamageToTarget(boss, 6, "#e9d5ff"); } } if (sp.life <= 0) spears.splice(i, 1); }
       for (let i = sonicRings.length - 1; i >= 0; i--) { const sr = sonicRings[i]; if (!isPaused) { sr.x += sr.vx; sr.r += 0.6; sr.life--; } ctx.strokeStyle = "#66fcf1"; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(sr.x, sr.y, sr.r, 0, Math.PI * 2); ctx.stroke(); if (boss.active && Math.abs(sr.x - (boss.x + 56)) < sr.r + 24) { applyDamageToTarget(boss, 3, "#66fcf1"); sr.life = 0; } if (sr.life <= 0) sonicRings.splice(i, 1); }
@@ -1946,14 +2057,14 @@
           const reachX = startX + (endX - startX) * Math.min(1, (elapsed - trinityBeam.buildup) / 14);
           drawApexBeam(ctx, startX, reachX, beamY, 1.0, trinityBeam.isVoid);
           drawHandStarBurst(ctx, startX, beamY, 34, trinityBeam.isVoid ? "#e879f9" : "#fde047");
-          if (ASSETS.solarLion.complete && ASSETS.solarLion.naturalWidth > 0 && ASSETS.solarLion.datasetLoadFailed !== "1") { ctx.save(); ctx.translate(reachX, beamY - 56); if (trinityBeam.isVoid) ctx.filter = "hue-rotate(240deg) saturate(1.9) brightness(1.12)"; ctx.drawImage(ASSETS.solarLion, -78, 0, 156, 112); ctx.restore(); }
-          else drawLionHeadFallback(ctx, reachX, beamY, 82, false, trinityBeam.isVoid);
+          drawFullBodyLion(ctx, reachX, beamY, 156, 112, false, trinityBeam.isVoid);
         }
         ctx.restore();
         if (combatStarted && !isPaused) { trinityBeam.timer--; if (trinityBeam.timer <= 0) trinityBeam.active = false; }
       }
-      if (voidSurgeBeam.active && boss.active) { const vY = FLOOR_Y - 62; ctx.fillStyle = "rgba(192,132,252,0.85)"; ctx.fillRect(leadX + pW - 10, vY - 11, Math.max(0, boss.x - (leadX + pW - 10)), 22); voidSurgeBeam.timer--; if (voidSurgeBeam.timer <= 0) voidSurgeBeam.active = false; }
+      if (voidSurgeBeam.active && boss.active) { const vY = FLOOR_Y - 62; drawApexBeam(ctx, leadX + pW - 10, boss.x, vY, 0.65, true); voidSurgeBeam.timer--; if (voidSurgeBeam.timer <= 0) voidSurgeBeam.active = false; }
 
+      // Full-body Lion Clash → Layered Trinity Beam Lock
       if (beamClashState.active) {
         const clashY = (FLOOR_Y - 66) - leadY, leftX = leadX + pW - 10, rightX = Math.max(leftX + 60, boss.x + 12), clashX = leftX + (rightX - leftX) * (beamClashState.pos / 100), midX = (leftX + rightX) * 0.5;
         ctx.save();
@@ -1962,18 +2073,19 @@
           if (combatStarted && !isPaused) { beamClashState.nexusTimer--; if (beamClashState.nexusTimer <= 0) { beamClashState.phase = "LION_CHARGE"; playSound("roar"); triggerComicSplash("SOLAR LION VS VOID LION!", "#fde047"); } }
         } else {
           const isLionPhase = beamClashState.phase === "LION_CHARGE", isFading = beamClashState.phase === "FADING";
-          const lionAlpha = isLionPhase ? 1 : (isFading ? Math.max(0, beamClashState.fadeTimer / 20) : 0);
-          const beamScale = isLionPhase ? 0.58 : (isFading ? 0.58 + 0.42 * (1 - lionAlpha) : 1.0);
+          const lionAlpha = isLionPhase ? 1 : (isFading ? Math.max(0, beamClashState.fadeTimer / 16) : 0);
+          const beamScale = isLionPhase ? 0.62 : (isFading ? 0.62 + 0.38 * (1 - lionAlpha) : 1.0);
           if (lionAlpha > 0.02) {
-            ctx.save(); ctx.globalAlpha = lionAlpha; const lunge = isLionPhase ? Math.sin(performance.now() * 0.026) * 10 : 0;
-            drawLionHeadFallback(ctx, midX - 66 + lunge, clashY, 88, false, false); drawLionHeadFallback(ctx, midX + 66 - lunge, clashY, 88, true, true);
+            ctx.save(); ctx.globalAlpha = lionAlpha; const lunge = isLionPhase ? Math.sin(performance.now() * 0.028) * 10 : 0;
+            drawFullBodyLion(ctx, midX - 76 + lunge, clashY, 152, 114, false, false);
+            drawFullBodyLion(ctx, midX + 76 - lunge, clashY, 152, 114, true, true);
             ctx.restore();
           }
           drawApexBeam(ctx, leftX, clashX, clashY, beamScale, false); drawApexBeam(ctx, clashX, rightX, clashY, beamScale, true);
-          drawHandStarBurst(ctx, clashX, clashY, 34, "#fde047");
+          drawHandStarBurst(ctx, clashX, clashY, 36, "#fde047");
           if (combatStarted && !isPaused) {
             beamClashState.timer--;
-            if (isLionPhase) { beamClashState.lionTimer--; if (beamClashState.lionTimer <= 0) { beamClashState.phase = "FADING"; beamClashState.fadeTimer = 20; playSound("sonic"); } }
+            if (isLionPhase) { beamClashState.lionTimer--; if (beamClashState.lionTimer <= 0) { beamClashState.phase = "FADING"; beamClashState.fadeTimer = 16; playSound("sonic"); } }
             else if (isFading) { beamClashState.fadeTimer--; if (beamClashState.fadeTimer <= 0) { beamClashState.phase = "TUG_OF_WAR"; screenShake = 18; playClashImpactSfx("lock"); triggerComicSplash("BEAM LOCKED — MASH PUSH!", "#66fcf1"); } }
             else beamClashState.pos = Math.max(0, beamClashState.pos - Math.max(0.06, 0.58 - voidRealmStacks * 0.15) * 0.45);
             if (beamClashState.pos >= 98) resolveTrinityClashVictory(boss);
@@ -1986,13 +2098,23 @@
       if (clashLoserFlash.active && clashLoserFlash.alpha > 0.02) { ctx.save(); ctx.globalAlpha = clashLoserFlash.alpha; ctx.fillStyle = clashLoserFlash.color; const boxX = clashLoserFlash.side === "void" ? Math.max(240, boss.x - 12) : Math.max(0, leadX - 12); ctx.fillRect(boxX, FLOOR_Y - 155, clashLoserFlash.side === "void" ? (LOGICAL_W - boxX) : Math.min(260, leadX + 150), 165); ctx.restore(); clashLoserFlash.alpha *= 0.83; if (clashLoserFlash.alpha <= 0.02) clashLoserFlash.active = false; }
       if (luettaState.active) { luettaState.timer--; luettaState.yOffset = Math.min(0, luettaState.yOffset + 2.2); if (ASSETS.luetta.complete && ASSETS.luetta.naturalWidth > 0) ctx.drawImage(ASSETS.luetta, leadX + 14, 14 + luettaState.yOffset, 88, 98); if (luettaState.timer <= 0) luettaState.active = false; }
 
-      for (let i = plasmaOrbs.length - 1; i >= 0; i--) { const po = plasmaOrbs[i]; if (!isPaused) { po.x += po.vx; po.life--; } ctx.fillStyle = po.color; ctx.beginPath(); ctx.arc(po.x, po.y, po.radius, 0, Math.PI * 2); ctx.fill(); if (boss.active && Math.abs(po.x - (boss.x + 56)) < 58) { applyDamageToTarget(boss, 5, "#38bdf8"); plasmaOrbs.splice(i, 1); continue; } if (po.life <= 0 || po.x < -30 || po.x > LOGICAL_W + 30) plasmaOrbs.splice(i, 1); }
+      for (let i = plasmaOrbs.length - 1; i >= 0; i--) { const po = plasmaOrbs[i]; if (!isPaused) { po.x += po.vx; po.life--; } ctx.fillStyle = po.color; ctx.beginPath(); ctx.arc(po.x, po.y, po.radius, 0, Math.PI * 2); ctx.fill(); if (boss.active && Math.abs(po.x - (boss.x + 56)) < 58) { applyDamageToTarget(boss, 5 + (po.bonusDmg || 0), "#38bdf8"); plasmaOrbs.splice(i, 1); continue; } if (po.life <= 0 || po.x < -30 || po.x > LOGICAL_W + 30) plasmaOrbs.splice(i, 1); }
       for (let i = enemyBullets.length - 1; i >= 0; i--) {
         const b = enemyBullets[i]; if (!isPaused) { b.x += b.vx * (isShieldActive && activeCustom?.shield === "rift" ? 0.5 : 1); if (b.vy) b.y += b.vy; } ctx.fillStyle = b.color; ctx.fillRect(b.x, b.y, 10, 5);
-        if (obsidianWall.active && Math.abs(b.x - obsidianWall.x) < 18) { enemyBullets.splice(i, 1); continue; }
+        if (obsidianWall.active && Math.abs(b.x - obsidianWall.x) < 28) { enemyBullets.splice(i, 1); continue; }
         if (!lionWarActive && hurtInvulnTimer <= 0 && Math.abs(b.x - (leadX + 58)) < 24 && Math.abs(b.y - (drawLeadY + 64)) < 38) {
-          if (isShieldActive) { const mult = activeCustom?.shield === "hex" ? 1.8 : 1.5; shieldStoredDmg += Math.round(b.dmg * mult); const t = getClosestTarget(); if (t) applyDamageToTarget(t, shieldStoredDmg, "#66fcf1"); spawnFloatingText(leadX + 20, drawLeadY - 12, `REFLECT ${shieldStoredDmg}!`, "#66fcf1"); shieldStoredDmg = 8; }
-          else { playerHp = Math.max(0, playerHp - Math.min(b.dmg, 6)); hurtInvulnTimer = 28; updateHUD(); if (playerHp <= 0) handlePlayerDefeat(); }
+          if (isShieldActive) {
+            const mult = activeCustom?.shield === "hex" ? 1.8 : 1.5;
+            shieldStoredDmg = Math.min(48, shieldStoredDmg + Math.round(b.dmg * mult));
+            const t = getClosestTarget();
+            if (activeLead === "marcus") {
+              spawnFloatingText(leadX + 20, drawLeadY - 12, `ABSORBED ${shieldStoredDmg}!`, "#66fcf1");
+            } else {
+              if (t) applyDamageToTarget(t, shieldStoredDmg, "#66fcf1");
+              spawnFloatingText(leadX + 20, drawLeadY - 12, `REFLECT ${shieldStoredDmg}!`, "#66fcf1");
+              shieldStoredDmg = 8;
+            }
+          } else { playerHp = Math.max(0, playerHp - Math.min(b.dmg, 6)); hurtInvulnTimer = 28; updateHUD(); if (playerHp <= 0) handlePlayerDefeat(); }
           enemyBullets.splice(i, 1); continue;
         }
         if (b.x < -30 || b.x > LOGICAL_W + 30 || b.y < -30 || b.y > LOGICAL_H + 30) enemyBullets.splice(i, 1);
