@@ -33,14 +33,14 @@
     cursor: pointer; text-decoration: none;
   }
 
-  .roster-bar {
-    display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px;
-  }
+  .roster-bar { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
   .hero-card {
     background: rgba(10, 17, 38, 0.9); border: 1px solid rgba(242, 201, 107, 0.35);
     border-radius: 10px; padding: 7px 5px; text-align: center; cursor: pointer;
+    position: relative;
   }
   .hero-card.selected { border-color: #ffe599; box-shadow: 0 0 14px rgba(242, 201, 107, 0.45); background: rgba(29, 44, 88, 0.95); }
+  .hero-card.combo-link { border-color: #5ee7ff; }
   .hero-card.ko { opacity: 0.38; pointer-events: none; }
   .hero-name { font-size: 9.5px; font-weight: 900; color: #ffe7a3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .hero-hp { font-size: 9px; color: #6be7ff; margin-top: 2px; font-variant-numeric: tabular-nums; }
@@ -59,12 +59,16 @@
   .tile.can-move { border-color: #5ee7ff; background: rgba(28, 76, 112, 0.55); box-shadow: inset 0 0 10px rgba(94, 231, 255, 0.35); }
   .tile.can-hit { border-color: #ff6b7a; background: rgba(118, 26, 46, 0.65); box-shadow: inset 0 0 12px rgba(255, 107, 122, 0.45); }
   .tile.ally { background: rgba(45, 36, 14, 0.9); border-color: #f2c96b; color: #ffe9a8; }
+  .tile.ally.combo-tile { box-shadow: 0 0 10px rgba(94, 231, 255, 0.55), inset 0 0 8px rgba(242, 201, 107, 0.35); border-color: #6be7ff; }
   .tile.enemy { background: rgba(56, 16, 36, 0.92); border-color: #ff5e7e; color: #ffc2cf; }
   .tile small { font-size: 8.5px; opacity: 0.9; margin-top: 2px; font-variant-numeric: tabular-nums; }
-
-  .actions {
-    display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 6px;
+  .combo-tag {
+    position: absolute; top: 3px; right: 4px;
+    font-size: 7px; letter-spacing: 0.06em; padding: 1px 4px; border-radius: 99px;
+    background: rgba(107, 231, 255, 0.22); border: 1px solid #6be7ff; color: #bff4ff;
   }
+
+  .actions { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 6px; }
   .act-btn {
     padding: 10px 6px; border-radius: 10px; border: 1px solid #f2c96b;
     background: rgba(18, 28, 58, 0.95); color: #ffe7a3;
@@ -84,14 +88,39 @@
     display: flex; align-items: center; justify-content: center; padding: 16px;
   }
   .modal-card {
-    width: 100%; max-width: 360px; background: #0a162e;
-    border: 1px solid #6be7ff; border-radius: 16px; padding: 14px; text-align: center;
+    width: 100%; max-width: 376px;
+    background: linear-gradient(180deg, #102042, #070e1f);
+    border: 1.5px solid #f2c96b; border-radius: 18px; padding: 14px; text-align: center;
+    box-shadow: 0 0 32px rgba(242, 201, 107, 0.22);
   }
-  .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
-  .modal-title { font-size: 13px; font-weight: 900; color: #f2c96b; }
+  .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  .modal-title { font-size: 13px; font-weight: 900; color: #f2c96b; letter-spacing: 0.06em; }
   .close-btn { background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.25); color: #fff; border-radius: 8px; padding: 4px 10px; font-size: 11px; font-weight: 800; cursor: pointer; }
-  #holo-canvas { width: 100%; height: 190px; border-radius: 12px; display: block; background: radial-gradient(circle at 50% 65%, rgba(107,231,255,0.25), rgba(3,8,20,0.96) 72%); }
-  .modal-sub { font-size: 11.5px; color: #9beeff; margin: 10px 0; font-weight: 700; }
+
+  .holo-frame {
+    border: 1px solid rgba(242, 201, 107, 0.65);
+    border-radius: 14px; padding: 8px;
+    background: rgba(4, 10, 24, 0.9);
+  }
+  .holo-dossier-strip {
+    display: flex; align-items: center; gap: 10px; text-align: left;
+    margin-bottom: 8px; padding: 6px 8px; border-radius: 10px;
+    background: rgba(242, 201, 107, 0.09); border: 1px solid rgba(242, 201, 107, 0.32);
+  }
+  .holo-portrait {
+    width: 44px; height: 54px; border-radius: 8px; flex-shrink: 0;
+    border: 1px solid #f2c96b; overflow: hidden; background: #070d1d;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .holo-portrait img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .holo-meta-title { font-size: 12px; font-weight: 900; color: #ffe9a8; }
+  .holo-meta-sub { font-size: 10px; color: #9beeff; margin-top: 2px; }
+
+  #holo-canvas {
+    width: 100%; height: 185px; border-radius: 10px; display: block;
+    background: radial-gradient(circle at 50% 68%, rgba(107,231,255,0.28), rgba(3,8,20,0.97) 72%);
+  }
+  .modal-sub { font-size: 11.5px; color: #ffe599; margin: 10px 0; font-weight: 800; }
   .primary-btn { width: 100%; padding: 11px; border-radius: 10px; border: 1px solid #f2c96b; background: linear-gradient(135deg, #d4a13a, #7d5612); color: #fff; font-weight: 900; cursor: pointer; }
   .hidden { display: none !important; }
 </style>
@@ -124,17 +153,26 @@
     <button class="act-btn" id="next-wave-btn" disabled>NEXT WAVE</button>
   </div>
 
-  <div class="log-box" id="log-box">Tap a Vanguard hero on the board to move, attack, or inspect their hologram.</div>
+  <div class="log-box" id="log-box">Tap a Vanguard hero to move or strike. Adjacent allies light up with COMBO (+12 DMG).</div>
 </div>
 
 <div class="modal hidden" id="holo-modal">
   <div class="modal-card">
     <div class="modal-head">
-      <span class="modal-title" id="holo-title">ASTRAEA PRIME</span>
+      <span class="modal-title" id="holo-title">ASTRAEA PRIME • HOLO</span>
       <button class="close-btn" id="holo-close">CLOSE</button>
     </div>
-    <canvas id="holo-canvas" width="330" height="190"></canvas>
-    <div class="modal-sub" id="holo-desc">Signature: Tri-Star Lance</div>
+    <div class="holo-frame">
+      <div class="holo-dossier-strip">
+        <div class="holo-portrait" id="holo-portrait"></div>
+        <div>
+          <div class="holo-meta-title" id="holo-role">Supernova Vanguard • Orion's Belt</div>
+          <div class="holo-meta-sub" id="holo-stats">PWR 97 • DEF 90 • RES 96</div>
+        </div>
+      </div>
+      <canvas id="holo-canvas" width="330" height="185"></canvas>
+    </div>
+    <div class="modal-sub" id="holo-desc">Signature: Tri-Star Lance (32 DMG)</div>
     <button class="primary-btn" id="holo-play-btn">PLAY SIGNATURE HOLO</button>
   </div>
 </div>
@@ -153,11 +191,11 @@
   ];
 
   const HERO_TEMPLATES = [
-    { id: 'astraea', name: 'ASTRAEA', full: 'ASTRAEA PRIME', color: 0xf2c96b, x: 0, y: 1, hp: 80, maxHp: 80, atk: 24, power: 'Tri-Star Lance (32 DMG)' },
-    { id: 'sobek',   name: 'SOBEK',   full: 'SOBEK-ORION',   color: 0x5ee7ff, x: 0, y: 2, hp: 100, maxHp: 100, atk: 18, power: 'Dog-Star Aegis (+30 HP)' },
-    { id: 'pulsar',  name: 'PULSAR',  full: 'PULSAR QUEEN',  color: 0xe278ff, x: 0, y: 3, hp: 75, maxHp: 75, atk: 22, power: 'Gamma EMP (AOE 20)' },
-    { id: 'vulcan',  name: 'VULCAN',  full: 'VULCANIS',      color: 0xff9b54, x: 1, y: 0, hp: 90, maxHp: 90, atk: 26, power: 'Crucible Slam (34 DMG)' },
-    { id: 'nyx',     name: 'NYX',     full: 'NYX-ZERO',      color: 0x9f7aea, x: 1, y: 4, hp: 75, maxHp: 75, atk: 21, power: 'Void Shift (Swap/20)' }
+    { id: 'astraea', name: 'ASTRAEA', full: 'ASTRAEA PRIME', role: "Supernova Vanguard • Orion's Belt", statLine: 'PWR 97 • DEF 90 • RES 96', sigType: 'lance',  color: 0xf2c96b, x: 0, y: 1, hp: 80,  maxHp: 80,  atk: 24, power: 'Tri-Star Lance (32 DMG)', img: '' },
+    { id: 'sobek',   name: 'SOBEK',   full: 'SOBEK-ORION',   role: 'Dog-Star Aegis • Sirius Sector',    statLine: 'PWR 92 • DEF 99 • RES 94', sigType: 'shield', color: 0x5ee7ff, x: 0, y: 2, hp: 100, maxHp: 100, atk: 18, power: 'Dog-Star Aegis (+30 HP)',  img: '' },
+    { id: 'pulsar',  name: 'PULSAR',  full: 'PULSAR QUEEN',  role: 'Frequency Conduit • Crab Nebula',  statLine: 'PWR 93 • DEF 85 • RES 97', sigType: 'emp',    color: 0xe278ff, x: 0, y: 3, hp: 75,  maxHp: 75,  atk: 22, power: 'Gamma EMP (AOE 20)',        img: '' },
+    { id: 'vulcan',  name: 'VULCAN',  full: 'VULCANIS',      role: 'Nebula Smith • Pillars Forge',     statLine: 'PWR 88 • DEF 91 • RES 95', sigType: 'forge',  color: 0xff9b54, x: 1, y: 0, hp: 90,  maxHp: 90,  atk: 26, power: 'Crucible Slam (34 DMG)',    img: '' },
+    { id: 'nyx',     name: 'NYX',     full: 'NYX-ZERO',      role: 'Event-Horizon Scout • Boötes',     statLine: 'PWR 89 • DEF 84 • RES 92', sigType: 'void',   color: 0x9f7aea, x: 1, y: 4, hp: 75,  maxHp: 75,  atk: 21, power: 'Void Shift (20 DMG)',       img: '' }
   ];
 
   let waveIdx = 0, score = 0, clears = 0, turn = 'HERO';
@@ -181,7 +219,7 @@
     enemies = w.enemies.map((e, i) => ({ ...e, id: 'e' + i, maxHp: e.hp, color: w.color }));
     selectedId = heroes[0].id;
     setText('wave-label', w.name);
-    setLog(`${w.name} — Tap a move tile (cyan) or enemy (red) to strike.`);
+    setLog(`${w.name} — Tap a cyan move tile or red target. Tap a selected hero again for Holo.`);
     render();
   }
 
@@ -194,19 +232,12 @@
   }
 
   function manhattan(a, b) { return Math.abs(a.x - b.x) + Math.abs(a.y - b.y); }
-
-  function comboBonus(hero) {
-    const nearAlly = heroes.some(h => h.hp > 0 && h.id !== hero.id && manhattan(h, hero) === 1);
-    return nearAlly ? 12 : 0;
-  }
+  function hasCombo(hero) { return heroes.some(h => h.hp > 0 && h.id !== hero.id && manhattan(h, hero) === 1); }
 
   function damageEnemy(enemy, dmg, label) {
     enemy.hp = Math.max(0, enemy.hp - dmg);
     score += dmg * 4;
-    if (enemy.hp === 0) {
-      score += 120;
-      setLog(`${label} shattered ${enemy.name}!`);
-    }
+    if (enemy.hp === 0) { score += 120; setLog(`${label} shattered ${enemy.name}!`); }
   }
 
   function handleTileTap(x, y) {
@@ -220,16 +251,14 @@
       render();
       return;
     }
-
     if (!sel) return;
 
     if (occ && occ.side === 'enemy' && !actedThisTurn.has(sel.id) && manhattan(sel, occ.unit) <= 2) {
-      const bonus = comboBonus(sel);
+      const bonus = hasCombo(sel) ? 12 : 0;
       const total = sel.atk + bonus;
       actedThisTurn.add(sel.id);
       damageEnemy(occ.unit, total, sel.name);
-      if (bonus > 0) setLog(`TRINITY COMBO! ${sel.name} hit ${occ.unit.name} for ${total} DMG.`);
-      else setLog(`${sel.name} struck ${occ.unit.name} for ${total} DMG.`);
+      setLog(bonus > 0 ? `TRINITY COMBO! ${sel.name} hit ${occ.unit.name} for ${total} DMG.` : `${sel.name} struck ${occ.unit.name} for ${total} DMG.`);
       checkWaveClear();
       render();
       return;
@@ -265,36 +294,25 @@
   }
 
   function checkWaveClear() {
-    const alive = enemies.filter(e => e.hp > 0);
-    if (alive.length === 0) {
+    if (enemies.every(e => e.hp <= 0)) {
       clears += 1; score += 300; saveProgress();
       setLog('SECTOR SECURED! Tap NEXT WAVE to advance.');
     }
   }
 
   function endEnemyTurn() {
-    turn = 'RIVAL';
-    render();
+    turn = 'RIVAL'; render();
     setTimeout(() => {
       enemies.filter(e => e.hp > 0).forEach(e => {
-        const aliveHeroes = heroes.filter(h => h.hp > 0);
-        if (!aliveHeroes.length) return;
-        aliveHeroes.sort((a, b) => manhattan(a, e) - manhattan(b, e));
-        const target = aliveHeroes[0];
-        if (manhattan(e, target) > 1) {
-          e.x = Math.max(0, e.x - 1);
-        } else {
-          target.hp = Math.max(0, target.hp - e.atk);
-          setLog(`${e.name} hit ${target.name} for ${e.atk} DMG.`);
-        }
+        const alive = heroes.filter(h => h.hp > 0);
+        if (!alive.length) return;
+        alive.sort((a, b) => manhattan(a, e) - manhattan(b, e));
+        const target = alive[0];
+        if (manhattan(e, target) > 1) e.x = Math.max(0, e.x - 1);
+        else { target.hp = Math.max(0, target.hp - e.atk); setLog(`${e.name} hit ${target.name} for ${e.atk} DMG.`); }
       });
-      if (heroes.every(h => h.hp === 0)) {
-        setLog('SQUAD DOWN — Tap RESET to retry the sector.');
-      } else {
-        turn = 'HERO';
-        movedThisTurn.clear(); actedThisTurn.clear();
-        setLog('Your turn! Position allies next to each other for +12 combo DMG.');
-      }
+      if (heroes.every(h => h.hp === 0)) setLog('SQUAD DOWN — Tap RESET to retry.');
+      else { turn = 'HERO'; movedThisTurn.clear(); actedThisTurn.clear(); setLog('Your turn! Line up allies next to each other for +12 COMBO.'); }
       render();
     }, 360);
   }
@@ -308,7 +326,8 @@
     rosterEl.innerHTML = '';
     heroes.forEach(h => {
       const div = document.createElement('div');
-      div.className = `hero-card ${h.id === selectedId ? 'selected' : ''} ${h.hp <= 0 ? 'ko' : ''}`;
+      const combo = h.hp > 0 && hasCombo(h);
+      div.className = `hero-card ${h.id === selectedId ? 'selected' : ''} ${combo ? 'combo-link' : ''} ${h.hp <= 0 ? 'ko' : ''}`;
       div.innerHTML = `<div class="hero-name">${h.name}</div><div class="hero-hp">${h.hp} HP</div>`;
       div.onclick = () => { selectedId = h.id; render(); };
       rosterEl.appendChild(div);
@@ -324,7 +343,9 @@
         const occ = unitAt(x, y);
         if (occ) {
           tile.classList.add(occ.side);
-          tile.innerHTML = `<span>${occ.unit.name}</span><small>${occ.unit.hp}</small>`;
+          const combo = occ.side === 'ally' && hasCombo(occ.unit);
+          if (combo) tile.classList.add('combo-tile');
+          tile.innerHTML = `${combo ? '<span class="combo-tag">COMBO</span>' : ''}<span>${occ.unit.name}</span><small>${occ.unit.hp}</small>`;
           if (sel && occ.side === 'enemy' && turn === 'HERO' && !actedThisTurn.has(sel.id) && manhattan(sel, occ.unit) <= 2) {
             tile.classList.add('can-hit');
           }
@@ -346,27 +367,59 @@
     endBtn.disabled = turn !== 'HERO' || cleared;
   }
 
-  // Hologram modal
+  // Hologram modal with distinct signature shapes
   const holoCanvas = document.getElementById('holo-canvas');
   const hRenderer = new THREE.WebGLRenderer({ canvas: holoCanvas, antialias: true, alpha: true });
-  hRenderer.setSize(330, 190, false);
+  hRenderer.setSize(330, 185, false);
   const hScene = new THREE.Scene();
-  const hCam = new THREE.PerspectiveCamera(45, 330 / 190, 0.1, 50);
-  hCam.position.set(0, 1.2, 5.8);
+  const hCam = new THREE.PerspectiveCamera(45, 330 / 185, 0.1, 50);
+  hCam.position.set(0, 1.2, 6.2);
+
   const hMat = new THREE.MeshBasicMaterial({ color: 0xf2c96b, wireframe: true });
+  const sigMat = new THREE.MeshBasicMaterial({ color: 0x6be7ff, wireframe: true, transparent: true, opacity: 0.9 });
   const hGroup = new THREE.Group();
   const hBody = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.4, 1.7, 8), hMat); hBody.position.y = 0.65;
   const hHead = new THREE.Mesh(new THREE.OctahedronGeometry(0.45, 1), hMat); hHead.position.y = 1.95;
-  const hBlade = new THREE.Mesh(new THREE.ConeGeometry(0.22, 1.4, 6), hMat); hBlade.position.set(1.0, 1.1, 0.2);
-  hGroup.add(hBody, hHead, hBlade);
+  hGroup.add(hBody, hHead);
+
+  const sigLance = new THREE.Mesh(new THREE.ConeGeometry(0.24, 2.3, 6), sigMat);
+  sigLance.position.set(1.15, 1.2, 0.25);
+  const sigShield = new THREE.Mesh(new THREE.TorusGeometry(1.45, 0.08, 8, 28), sigMat);
+  sigShield.position.set(0, 1.15, 0.7);
+  const sigEmp = new THREE.Mesh(new THREE.RingGeometry(1.2, 1.55, 28), sigMat);
+  sigEmp.position.set(0, 1.2, 0);
+  const sigForge = new THREE.Mesh(new THREE.OctahedronGeometry(0.75, 0), sigMat);
+  sigForge.position.set(1.1, 1.2, 0.2);
+  const sigVoid = new THREE.Mesh(new THREE.TorusKnotGeometry(0.65, 0.14, 48, 8), sigMat);
+  sigVoid.position.set(0, 1.2, 0);
+  const sigShapes = { lance: sigLance, shield: sigShield, emp: sigEmp, forge: sigForge, void: sigVoid };
+  Object.values(sigShapes).forEach(m => { m.visible = false; hGroup.add(m); });
   hScene.add(hGroup);
-  let burst = 0, modalOpen = false;
+
+  let activeSig = 'lance', burst = 0, modalOpen = false;
+
+  function renderPortraitBadge(hero) {
+    const hex = '#' + hero.color.toString(16).padStart(6, '0');
+    const fallbackSvg = encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 100"><rect width="80" height="100" fill="#091329"/><circle cx="40" cy="34" r="16" fill="none" stroke="${hex}" stroke-width="3"/><path d="M16 88 Q40 58 64 88" fill="none" stroke="${hex}" stroke-width="4"/><polygon points="40,6 45,16 35,16" fill="#f2c96b"/></svg>`);
+    const slot = document.getElementById('holo-portrait');
+    const img = document.createElement('img');
+    img.src = hero.img || `data:image/svg+xml,${fallbackSvg}`;
+    img.onerror = () => { img.src = `data:image/svg+xml,${fallbackSvg}`; };
+    slot.innerHTML = '';
+    slot.appendChild(img);
+  }
 
   function openHolo(hero) {
     const u = hero || heroes.find(h => h.id === selectedId) || heroes[0];
     if (!u) return;
     hMat.color.setHex(u.color);
+    sigMat.color.setHex(u.sigType === 'shield' ? 0x5ee7ff : u.color);
+    activeSig = u.sigType;
+    Object.entries(sigShapes).forEach(([k, m]) => { m.visible = k === activeSig; });
+    renderPortraitBadge(u);
     setText('holo-title', `${u.full} • HOLO`);
+    setText('holo-role', u.role);
+    setText('holo-stats', u.statLine);
     setText('holo-desc', `Signature: ${u.power}`);
     burst = 1.2; modalOpen = true;
     document.getElementById('holo-modal').classList.remove('hidden');
@@ -374,7 +427,7 @@
 
   document.getElementById('holo-btn').onclick = () => openHolo();
   document.getElementById('holo-close').onclick = () => { modalOpen = false; document.getElementById('holo-modal').classList.add('hidden'); };
-  document.getElementById('holo-play-btn').onclick = () => { burst = 1.4; };
+  document.getElementById('holo-play-btn').onclick = () => { burst = 1.5; };
   document.getElementById('skill-btn').onclick = usePower;
   document.getElementById('end-turn-btn').onclick = endEnemyTurn;
   document.getElementById('next-wave-btn').onclick = () => loadWave(waveIdx + 1);
@@ -383,9 +436,20 @@
   function loop() {
     requestAnimationFrame(loop);
     if (modalOpen) {
-      hGroup.rotation.y += 0.025;
-      if (burst > 0) { burst = Math.max(0, burst - 0.03); hBlade.rotation.z = -1.0 - Math.sin(burst * 9) * 0.45; }
-      else hBlade.rotation.z = -0.2;
+      hGroup.rotation.y += 0.022;
+      const sig = sigShapes[activeSig];
+      if (sig) {
+        if (burst > 0) {
+          burst = Math.max(0, burst - 0.03);
+          const pulse = 1 + Math.sin(burst * 9) * 0.35;
+          sig.scale.setScalar(pulse);
+          if (activeSig === 'lance') sig.rotation.z = -0.9 - Math.sin(burst * 9) * 0.4;
+          if (activeSig === 'void') sig.rotation.x += 0.08;
+        } else {
+          sig.scale.setScalar(1);
+          if (activeSig === 'lance') sig.rotation.z = -0.25;
+        }
+      }
       hRenderer.render(hScene, hCam);
     }
   }
