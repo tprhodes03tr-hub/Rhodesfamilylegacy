@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-<title>Cosmic Vanguard: Star-Woven Lineage — 2027 Telemetry Intercept (Standalone Test)</title>
+<title>Cosmic Vanguard — Standalone Test</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
   html, body {
@@ -14,9 +14,8 @@
   }
   #game-canvas {
     position: fixed; inset: 0; width: 100%; height: 100%;
-    display: block; touch-action: none; z-index: 1; transition: filter 0.25s ease;
+    display: block; touch-action: none; z-index: 1;
   }
-  #game-canvas.dimmed { filter: brightness(0.28) blur(1px); }
 
   .vignette {
     position: fixed; inset: 0; pointer-events: none; z-index: 4;
@@ -26,49 +25,60 @@
   .vignette.danger { box-shadow: inset 0 0 70px rgba(255, 56, 96, 0.55); }
   .vignette.grace { box-shadow: inset 0 0 42px rgba(107, 231, 255, 0.45); }
 
-  .edge-warn { position: fixed; pointer-events: none; z-index: 8; opacity: 0; transition: opacity 0.12s ease; }
+  .edge-warn {
+    position: fixed; pointer-events: none; z-index: 8; opacity: 0;
+    transition: opacity 0.12s ease;
+  }
   .edge-warn.active { opacity: 0.95; }
   .edge-left { left: 4px; top: 47%; transform: translateY(-50%); color: #ff6b7a; font-size: 22px; font-weight: 900; text-shadow: 0 0 10px #ff3b5c; }
   .edge-right { right: 4px; top: 47%; transform: translateY(-50%); color: #ff6b7a; font-size: 22px; font-weight: 900; text-shadow: 0 0 10px #ff3b5c; }
   .edge-top {
-    top: 158px; left: 50%; transform: translateX(-50%);
+    top: 150px; left: 50%; transform: translateX(-50%);
     color: #ffb347; font-size: 10.5px; letter-spacing: 0.14em; font-weight: 800;
     background: rgba(14, 18, 36, 0.88); padding: 2px 10px; border-radius: 99px;
     border: 1px solid rgba(255, 179, 71, 0.6);
   }
 
-  .radar-wrap { position: fixed; top: 112px; left: 50%; transform: translateX(-50%); width: 240px; height: 42px; pointer-events: none; z-index: 7; }
+  .radar-wrap {
+    position: fixed; top: 104px; left: 50%; transform: translateX(-50%);
+    width: 240px; height: 42px; pointer-events: none; z-index: 7;
+  }
   #radar-canvas { width: 100%; height: 100%; display: block; }
 
   .reticle {
     position: fixed; left: 50%; top: 43%; transform: translate(-50%, -50%);
-    width: 60px; height: 60px; pointer-events: none; z-index: 5;
-    border: 1.5px solid rgba(242, 201, 107, 0.68); border-radius: 50%;
-    box-shadow: 0 0 16px rgba(107, 231, 255, 0.22);
+    width: 64px; height: 64px; pointer-events: none; z-index: 5;
+    border: 1.5px solid rgba(242, 201, 107, 0.72); border-radius: 50%;
+    box-shadow: 0 0 16px rgba(107, 231, 255, 0.25);
     display: flex; align-items: center; justify-content: center;
     transition: transform 0.12s ease, border-color 0.12s ease;
   }
-  .reticle.locked { transform: translate(-50%, -50%) scale(0.84); border-color: #ffd56b; box-shadow: 0 0 22px rgba(255, 213, 107, 0.65); }
-  .reticle.sealing { border-color: #34d399; box-shadow: 0 0 24px rgba(52, 211, 153, 0.8); }
+  .reticle.locked {
+    transform: translate(-50%, -50%) scale(0.84);
+    border-color: #ffd56b;
+    box-shadow: 0 0 22px rgba(255, 213, 107, 0.72);
+  }
   .reticle::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #ffb347; }
 
-  .hud { position: fixed; inset: 0; pointer-events: none; z-index: 10; display: flex; flex-direction: column; justify-content: space-between; padding: 8px 10px 12px; }
+  .hud {
+    position: fixed; inset: 0; pointer-events: none; z-index: 10;
+    display: flex; flex-direction: column; justify-content: space-between;
+    padding: 8px 10px 12px;
+  }
   .top-bar { display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; }
   .panel {
-    background: rgba(8, 13, 28, 0.78); border: 1px solid rgba(235, 193, 94, 0.45);
-    border-radius: 10px; padding: 6px 10px; backdrop-filter: blur(8px);
-    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45); pointer-events: auto;
+    background: rgba(8, 13, 28, 0.78);
+    border: 1px solid rgba(235, 193, 94, 0.45);
+    border-radius: 10px;
+    padding: 6px 10px;
+    backdrop-filter: blur(8px);
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
+    pointer-events: auto;
   }
   .telem-panel { flex: 1; min-width: 0; }
   .title-badge { font-size: 9px; letter-spacing: 0.12em; text-transform: uppercase; color: #f2c96b; font-weight: 700; }
   .sector-name { font-size: 13px; font-weight: 800; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .telem-sub { font-size: 9.5px; color: #6be7ff; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .obj-banner {
-    margin-top: 4px; font-size: 9.5px; font-weight: 800; color: #a7f3d0;
-    background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(52, 211, 153, 0.45);
-    border-radius: 6px; padding: 2px 7px; display: flex; justify-content: space-between; gap: 6px;
-  }
-  .obj-banner.escape { color: #c4b5fd; background: rgba(139, 92, 246, 0.16); border-color: rgba(167, 139, 250, 0.55); }
   .stats-row { display: flex; gap: 8px; font-size: 10.5px; font-weight: 700; margin-top: 3px; flex-wrap: wrap; }
   .stat-val { color: #6be7ff; }
   .stat-gold { color: #f2c96b; }
@@ -85,21 +95,29 @@
 
   .util-col { display: flex; flex-direction: column; gap: 3px; }
   .toggle-btn, .link-chip {
-    background: rgba(12, 18, 38, 0.88); border: 1px solid rgba(107, 231, 255, 0.45);
-    color: #9beeff; border-radius: 7px; padding: 3.5px 7px; font-size: 9px; font-weight: 800; cursor: pointer; text-decoration: none; text-align: center;
+    background: rgba(12, 18, 38, 0.88);
+    border: 1px solid rgba(107, 231, 255, 0.45);
+    color: #9beeff; border-radius: 7px; padding: 3.5px 7px;
+    font-size: 9px; font-weight: 800; cursor: pointer; text-decoration: none; text-align: center;
   }
   .toggle-btn.on { border-color: #f2c96b; color: #ffe599; background: rgba(66, 50, 14, 0.78); }
   .link-chip { border-color: rgba(255, 179, 71, 0.6); color: #ffd082; }
 
   .bottom-dock {
-    background: rgba(6, 10, 24, 0.82); border: 1px solid rgba(235, 193, 94, 0.38);
-    border-radius: 14px; padding: 7px 8px; backdrop-filter: blur(8px);
-    display: flex; align-items: center; gap: 7px; pointer-events: auto;
+    background: rgba(6, 10, 24, 0.82);
+    border: 1px solid rgba(235, 193, 94, 0.38);
+    border-radius: 14px;
+    padding: 7px 8px;
+    backdrop-filter: blur(8px);
+    display: flex; align-items: center; gap: 7px;
+    pointer-events: auto;
   }
   .hero-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; flex: 1; }
   .btn {
-    border: 1px solid rgba(242, 201, 107, 0.55); background: rgba(12, 18, 38, 0.9);
-    color: #fff; padding: 6px 8px; border-radius: 8px; font-size: 10px; font-weight: 800; cursor: pointer; touch-action: manipulation;
+    border: 1px solid rgba(242, 201, 107, 0.55);
+    background: rgba(12, 18, 38, 0.9);
+    color: #fff; padding: 6px 8px; border-radius: 8px;
+    font-size: 10px; font-weight: 800; cursor: pointer; touch-action: manipulation;
     display: flex; flex-direction: column; align-items: flex-start;
   }
   .btn.active-hero { box-shadow: 0 0 12px rgba(242, 201, 107, 0.45); background: rgba(26, 37, 74, 0.96); }
@@ -111,67 +129,80 @@
   .btn.cooldown { opacity: 0.45; pointer-events: none; }
 
   .side-actions { display: flex; flex-direction: column; align-items: center; gap: 5px; }
-  .holo-btn { border: 1px solid #6be7ff; background: rgba(12, 34, 56, 0.92); color: #bff4ff; border-radius: 8px; padding: 4px 8px; font-size: 9px; font-weight: 900; cursor: pointer; min-width: 76px; text-align: center; }
-  .radio-btn { border: 1px solid #c084fc; background: rgba(44, 18, 72, 0.92); color: #f3e8ff; border-radius: 8px; padding: 5px 8px; font-size: 9px; font-weight: 900; cursor: pointer; min-width: 76px; text-align: center; }
-  .radio-btn.ready { box-shadow: 0 0 12px rgba(192, 132, 252, 0.75); border-color: #fde047; color: #fef08a; }
-  .seeker-btn { border: 1px solid #ffb347; background: rgba(48, 28, 8, 0.92); color: #ffe09e; border-radius: 8px; padding: 5px 8px; font-size: 9.5px; font-weight: 900; cursor: pointer; min-width: 76px; text-align: center; }
+  .holo-btn, .radio-btn, .seeker-btn {
+    border-radius: 8px; padding: 4px 8px; font-size: 9px; font-weight: 900;
+    cursor: pointer; min-width: 76px; text-align: center;
+  }
+  .holo-btn { border: 1px solid #6be7ff; background: rgba(12, 34, 56, 0.92); color: #bff4ff; }
+  .radio-btn { border: 1px solid #c084fc; background: rgba(42, 16, 68, 0.92); color: #f3d8ff; }
+  .seeker-btn { border: 1px solid #ffb347; background: rgba(48, 28, 8, 0.92); color: #ffe09e; font-size: 9.5px; padding: 5px 8px; }
   .seeker-btn.ready { box-shadow: 0 0 12px rgba(255, 179, 71, 0.55); }
   .seeker-btn.cooldown { opacity: 0.48; pointer-events: none; }
   .fire-btn {
-    width: 66px; height: 66px; border-radius: 50%; border: 2px solid #f2c96b;
+    width: 66px; height: 66px; border-radius: 50%;
+    border: 2px solid #f2c96b;
     background: radial-gradient(circle, rgba(242,201,107,0.48), rgba(14,20,42,0.95));
-    color: #fff; font-weight: 900; font-size: 12px; letter-spacing: 0.08em; cursor: pointer; touch-action: manipulation;
+    color: #fff; font-weight: 900; font-size: 12px; letter-spacing: 0.08em;
+    cursor: pointer; touch-action: manipulation;
   }
   .fire-btn:active { transform: scale(0.92); }
 
   .toast {
-    position: fixed; top: 184px; left: 50%; transform: translateX(-50%);
+    position: fixed; top: 174px; left: 50%; transform: translateX(-50%);
     background: rgba(10, 15, 32, 0.94); border: 1px solid #f2c96b;
     color: #ffe8a3; padding: 6px 14px; border-radius: 99px;
-    font-size: 11px; font-weight: 800; opacity: 0; pointer-events: none; transition: opacity 0.22s ease; z-index: 20; white-space: nowrap;
+    font-size: 11px; font-weight: 800; opacity: 0; pointer-events: none;
+    transition: opacity 0.22s ease; z-index: 20; white-space: nowrap;
   }
   .toast.show { opacity: 1; }
 
-  .holo-modal { position: fixed; inset: 0; z-index: 28; background: rgba(3, 7, 18, 0.9); backdrop-filter: blur(8px); display: flex; align-items: center; justify-content: center; padding: 16px; }
+  .holo-modal {
+    position: fixed; inset: 0; z-index: 28;
+    background: rgba(3, 7, 18, 0.86); backdrop-filter: blur(8px);
+    display: flex; align-items: center; justify-content: center; padding: 16px;
+  }
   .holo-card {
-    width: 100%; max-width: 390px; background: linear-gradient(180deg, rgba(10, 24, 46, 0.97), rgba(6, 12, 26, 0.99));
-    border: 1px solid rgba(107, 231, 255, 0.65); border-radius: 16px; padding: 14px; box-shadow: 0 0 36px rgba(107, 231, 255, 0.24); text-align: center;
+    width: 100%; max-width: 390px;
+    background: linear-gradient(180deg, rgba(10, 24, 46, 0.95), rgba(6, 12, 26, 0.98));
+    border: 1px solid rgba(107, 231, 255, 0.65);
+    border-radius: 16px; padding: 14px;
+    box-shadow: 0 0 36px rgba(107, 231, 255, 0.24);
+    text-align: center;
   }
-  .holo-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 6px; }
-  .holo-title { font-size: 12.5px; font-weight: 900; letter-spacing: 0.08em; color: #f2c96b; text-transform: uppercase; }
-  .holo-close { background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.25); color: #fff; border-radius: 8px; padding: 4px 10px; font-size: 11px; font-weight: 800; cursor: pointer; }
-  .holo-stage {
-    position: relative; width: 100%; height: 300px; border-radius: 12px; overflow: hidden;
-    background: radial-gradient(circle at 50% 65%, rgba(107,231,255,0.16), rgba(3,8,20,0.96) 78%);
-    border: 1px solid rgba(107, 231, 255, 0.35); touch-action: none;
+  .holo-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .holo-title { font-size: 13px; font-weight: 900; letter-spacing: 0.08em; color: #f2c96b; text-transform: uppercase; }
+  .holo-close {
+    background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.25);
+    color: #fff; border-radius: 8px; padding: 4px 10px; font-size: 11px; font-weight: 800; cursor: pointer;
   }
-  #holo-canvas { position: relative; width: 100%; height: 100%; display: block; z-index: 1; }
-  .holo-stage::after { content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none; background: repeating-linear-gradient(to bottom, transparent 0px, transparent 3px, rgba(107, 231, 255, 0.08) 4px); }
-  .holo-hint { margin-top: 6px; font-size: 9.5px; color: #94a3b8; }
-  .holo-move { margin-top: 6px; font-size: 12px; color: #9beeff; font-weight: 700; }
-  .holo-actions { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-top: 10px; }
-  .holo-act { padding: 9px 6px; border-radius: 10px; border: 1px solid #f2c96b; background: rgba(242, 201, 107, 0.16); color: #ffe7a3; font-size: 10px; font-weight: 900; cursor: pointer; }
+  #holo-canvas {
+    width: 100%; height: 220px; border-radius: 12px; display: block;
+    background: radial-gradient(circle at 50% 65%, rgba(107,231,255,0.22), rgba(3,8,20,0.95) 72%);
+    border: 1px solid rgba(107, 231, 255, 0.3);
+  }
+  .holo-move { margin-top: 10px; font-size: 12px; color: #9beeff; font-weight: 700; }
+  .holo-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+  .holo-act {
+    padding: 9px 10px; border-radius: 10px; border: 1px solid #f2c96b;
+    background: rgba(242, 201, 107, 0.16); color: #ffe7a3;
+    font-size: 11px; font-weight: 900; cursor: pointer;
+  }
   .holo-act.alt { border-color: #6be7ff; background: rgba(107, 231, 255, 0.14); color: #bff4ff; }
-  .holo-act.rival { border-color: #ff6b7a; background: rgba(255, 107, 122, 0.14); color: #ffc2c9; }
 
   .overlay {
     position: fixed; inset: 0; z-index: 30;
-    background: radial-gradient(circle at center, rgba(16, 22, 48, 0.92), rgba(3, 5, 12, 0.99));
-    display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px; text-align: center;
+    background: radial-gradient(circle at center, rgba(16, 22, 48, 0.9), rgba(3, 5, 12, 0.98));
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 24px; text-align: center;
   }
   .overlay h1 { font-size: 26px; letter-spacing: 0.08em; color: #f2c96b; text-transform: uppercase; margin-bottom: 8px; }
-  .overlay p { max-width: 490px; font-size: 13.5px; line-height: 1.55; color: #d5def7; margin-bottom: 18px; }
-  .overlay-btns { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+  .overlay p { max-width: 480px; font-size: 13.5px; line-height: 1.55; color: #d5def7; margin-bottom: 18px; }
   .start-btn {
-    padding: 13px 26px; border-radius: 99px; border: 2px solid #f2c96b;
-    background: linear-gradient(135deg, #d4a13a, #7d5612); color: #fff; font-size: 13.5px; font-weight: 900; letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer;
+    padding: 13px 30px; border-radius: 99px; border: 2px solid #f2c96b;
+    background: linear-gradient(135deg, #d4a13a, #7d5612);
+    color: #fff; font-size: 14px; font-weight: 900; letter-spacing: 0.1em; text-transform: uppercase; cursor: pointer;
   }
-  .next-btn {
-    padding: 13px 26px; border-radius: 99px; border: 2px solid #34d399;
-    background: linear-gradient(135deg, #10b981, #047857); color: #ecfdf5; font-size: 13.5px; font-weight: 900; letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer;
-  }
-  .hint { font-size: 11px; color: #9db0e0; margin-top: 12px; max-width: 490px; }
-  .err-log { font-size: 10.5px; color: #fda4af; margin-top: 8px; max-width: 490px; word-break: break-word; }
+  .hint { font-size: 11px; color: #9db0e0; margin-top: 12px; max-width: 480px; }
   .hidden { display: none !important; }
 </style>
 </head>
@@ -193,10 +224,7 @@
       <div class="title-badge">Cosmic Vanguard • Standalone Test</div>
       <div class="sector-name" id="sector-label">Sector 1: Orion's Belt</div>
       <div class="telem-sub" id="telem-readout">AZ 180° • ALT +12° • ASTRAEA PRIME</div>
-      <div class="obj-banner" id="obj-banner">
-        <span id="obj-label">OBJ: LASER RIFT SEAL</span>
-        <span id="obj-progress">0/3</span>
-      </div>
+      <div class="telem-sub" id="rift-readout">OBJ: LASER RIFT SEAL <span id="rift-el">0/3</span></div>
       <div class="stats-row">
         <span>PTS <span class="stat-gold" id="score-el">0</span></span>
         <span>SHD <span class="stat-val" id="shield-el">60</span></span>
@@ -233,7 +261,7 @@
     </div>
     <div class="side-actions">
       <button class="holo-btn" id="btn-holo">HOLO CARD</button>
-      <button class="radio-btn hidden" id="btn-radio">RADIO WAVE</button>
+      <button class="radio-btn" id="btn-radio">RADIO WAVE</button>
       <button class="seeker-btn" id="btn-seeker">SEEKER 0/3</button>
       <button class="fire-btn" id="btn-fire">FIRE</button>
     </div>
@@ -246,143 +274,82 @@
       <span class="holo-title" id="holo-name">ASTRAEA PRIME • HOLO</span>
       <button class="holo-close" id="holo-close">CLOSE</button>
     </div>
-    <div class="holo-stage" id="holo-stage">
-      <canvas id="holo-canvas" width="360" height="300"></canvas>
-    </div>
-    <div class="holo-hint">Drag card to tilt 3D hologram • Tap PLAY MOVE for projection burst</div>
-    <div class="holo-move" id="holo-move">Signature: Tri-Star Solar Volley + Overcharge</div>
+    <canvas id="holo-canvas" width="360" height="220"></canvas>
+    <div class="holo-move" id="holo-move">Signature: Tri-Star Solar Volley</div>
     <div class="holo-actions">
       <button class="holo-act alt" id="holo-anim-btn">PLAY MOVE</button>
-      <button class="holo-act rival" id="holo-rival-btn">RIVAL CARD</button>
-      <button class="holo-act" id="holo-cast-btn">CAST ARENA</button>
+      <button class="holo-act" id="holo-cast-btn">CAST IN ARENA</button>
     </div>
   </div>
 </div>
 
 <div class="overlay" id="overlay">
-  <h1>Cosmic Vanguard</h1>
+  <h1 id="overlay-title">Cosmic Vanguard</h1>
   <p id="overlay-desc">
-    Sweep your reticle onto each <strong>Rift Anchor</strong> to charge and seal it (<strong>Astraea</strong> cuts faster, <strong>Sobek Aegis</strong> banks 2x),
-    or fire <strong>Radio Waves</strong> in black-hole sectors.
+    Sweep your reticle onto each <strong>Rift Anchor</strong> to charge and seal it
+    (<strong>Astraea</strong> cuts faster, <strong>Sobek Aegis</strong> banks 2x), or
+    fire <strong>Radio Waves</strong> in black-hole sectors.
   </p>
-  <div class="overlay-btns">
-    <button class="start-btn" id="start-btn">Launch Telemetry Deck</button>
-    <button class="next-btn hidden" id="next-sector-btn">Next Sector →</button>
-  </div>
+  <button class="start-btn" id="start-btn">Launch Telemetry Deck</button>
   <div class="hint" id="bridge-status">Standalone Mode (Bridge Removed) • Local rfl_cosmic_sectors_v1</div>
-  <div class="err-log hidden" id="err-log"></div>
 </div>
 
 <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
 <script>
 (() => {
-  const errLogEl = document.getElementById('err-log');
-  const showErr = (msg) => {
-    if (!errLogEl) return;
-    errLogEl.textContent = msg;
-    errLogEl.classList.remove('hidden');
-  };
-  window.addEventListener('error', (e) => showErr(`${e.message || 'Script error'} @ line ${e.lineno || '?'}`));
+  const getEl = (id) => document.getElementById(id);
+  const setText = (id, val) => { const el = getEl(id); if (el) el.textContent = String(val); };
 
-  const COSMIC_CARD_ASSETS = {
-    astraea:    '1798658921680.jpg',
-    drifter:    '1798658937969.jpg',
-    pulsar:     '1798658955207.jpg',
-    sobek:      '1798658969676.jpg',
-    nyx:        '1798659827663.jpg',
-    vulcanis:   '1798658663538.jpg',
-    entropis:   '1798659837258.jpg',
-    magnetar:   '1798659846547.jpg',
-    drifters:   '',
-    diaspora:   '1798659860701.jpg',
-    perihelion: '1798660112693.jpg'
-  };
-
-  const SECTOR_ORDER = ['orion', 'sirius', 'pleiades', 'crab', 'pillars', 'crux', 'polaris', 'bootes'];
   const SECTOR_CONFIG = {
-    orion:    { label: "Sector 1: Orion's Belt",     mode: 'rift',   riftCount: 3, rival: 'PERIHELION',            rivalKey: 'perihelion', az: 180, alt: 12, accent: 0xf2c96b, nebA: '#2d1c0c', nebB: '#122147', rivalHex: 0x60a5fa, pattern: 'weaver' },
-    sirius:   { label: "Sector 2: Sirius Vanguard",  mode: 'rift',   riftCount: 4, rival: 'DIASPORA ECHOES',       rivalKey: 'diaspora',   az: 145, alt: 28, accent: 0x5ee7ff, nebA: '#0b2c44', nebB: '#181c46', rivalHex: 0x38bdf8, pattern: 'escort' },
-    pleiades: { label: "Sector 3: Pleiades Conduit", mode: 'escape', riftCount: 0, rival: 'ENTROPIS',              rivalKey: 'entropis',   az: 78,  alt: 54, accent: 0x6b8cff, nebA: '#161b4d', nebB: '#0c233b', rivalHex: 0xcbd5e1, pattern: 'breacher' },
-    crab:     { label: "Sector 4: Crab Nebula Echo", mode: 'escape', riftCount: 0, rival: 'MAGNETAR CHOIRS',       rivalKey: 'magnetar',   az: 195, alt: 34, accent: 0xe278ff, nebA: '#3a1147', nebB: '#121c3d', rivalHex: 0xc084fc, pattern: 'weaver' },
-    pillars:  { label: "Sector 5: Pillars Forge",    mode: 'rift',   riftCount: 5, rival: 'ROGUE-PLANET DRIFTERS', rivalKey: 'drifters',   az: 120, alt: 44, accent: 0xff9b54, nebA: '#421a14', nebB: '#1e1636', rivalHex: 0xf59e0b, pattern: 'breacher' },
-    crux:     { label: "Sector 6: Southern Cross",   mode: 'escape', riftCount: 0, rival: 'ENTROPIS',              rivalKey: 'entropis',   az: 180, alt: 35, accent: 0x5cf2d6, nebA: '#0b3838', nebB: '#121a38', rivalHex: 0x94a3b8, pattern: 'escort' },
-    polaris:  { label: "Sector 7: Polaris Drift",    mode: 'rift',   riftCount: 5, rival: 'PERIHELION',            rivalKey: 'perihelion', az: 0,   alt: 43, accent: 0xa6f4ff, nebA: '#11304a', nebB: '#1d193d', rivalHex: 0x7dd3fc, pattern: 'weaver' },
-    bootes:   { label: "Sector 8: Boötes Horizon",   mode: 'escape', riftCount: 0, rival: 'MAGNETAR CHOIRS',       rivalKey: 'magnetar',   az: 240, alt: 26, accent: 0x9f7aea, nebA: '#22113d', nebB: '#0b1426', rivalHex: 0xa855f7, pattern: 'escort' }
+    orion:    { label: "Sector 1: Orion's Belt",     rival: 'PERIHELION',            az: 180, alt: 12, accent: 0xf2c96b, nebA: '#2d1c0c', nebB: '#122147', rivalHex: 0x60a5fa, pattern: 'weaver',   blackHole: false },
+    sirius:   { label: "Sector 2: Sirius Vanguard",  rival: 'DIASPORA ECHOES',       az: 145, alt: 28, accent: 0x5ee7ff, nebA: '#0b2c44', nebB: '#181c46', rivalHex: 0x38bdf8, pattern: 'escort',   blackHole: false },
+    pleiades: { label: "Sector 3: Pleiades Conduit", rival: 'ENTROPIS',              az: 78,  alt: 54, accent: 0x6b8cff, nebA: '#161b4d', nebB: '#0c233b', rivalHex: 0xcbd5e1, pattern: 'breacher', blackHole: true },
+    crab:     { label: "Sector 4: Crab Nebula Echo", rival: 'MAGNETAR CHOIRS',       az: 195, alt: 34, accent: 0xe278ff, nebA: '#3a1147', nebB: '#121c3d', rivalHex: 0xc084fc, pattern: 'weaver',   blackHole: false },
+    pillars:  { label: "Sector 5: Pillars Forge",    rival: 'ROGUE-PLANET DRIFTERS', az: 120, alt: 44, accent: 0xff9b54, nebA: '#421a14', nebB: '#1e1636', rivalHex: 0xf59e0b, pattern: 'breacher', blackHole: false },
+    crux:     { label: "Sector 6: Southern Cross",   rival: 'ENTROPIS',              az: 180, alt: 35, accent: 0x5cf2d6, nebA: '#0b3838', nebB: '#121a38', rivalHex: 0x94a3b8, pattern: 'escort',   blackHole: true },
+    polaris:  { label: "Sector 7: Polaris Drift",    rival: 'PERIHELION',            az: 0,   alt: 43, accent: 0xa6f4ff, nebA: '#11304a', nebB: '#1d193d', rivalHex: 0x7dd3fc, pattern: 'weaver',   blackHole: false },
+    bootes:   { label: "Sector 8: Boötes Horizon",   rival: 'MAGNETAR CHOIRS',       az: 240, alt: 26, accent: 0x9f7aea, nebA: '#22113d', nebB: '#0b1426', rivalHex: 0xa855f7, pattern: 'escort',   blackHole: true }
   };
   const HERO_ACCENTS = { astraea: 0xf2c96b, drifter: 0x6b8cff, pulsar: 0xe278ff, sobek: 0x5ee7ff };
   const HERO_META = {
-    astraea:    { name: 'ASTRAEA PRIME',         move: 'Signature: Tri-Star Solar Volley + Rift Cut' },
-    drifter:    { name: 'VOID-DRIFTER',          move: 'Signature: Wormhole Fold + Orb Phase' },
-    pulsar:     { name: 'PULSAR QUEEN',          move: 'Signature: Gamma EMP + Radio Wave Boost' },
-    sobek:      { name: 'SOBEK-ORION',           move: 'Signature: Dog-Star Aegis (2x Rift Bank)' },
-    perihelion: { name: 'PERIHELION (RIVAL)',    move: 'Threat: Tidal Shear • Gravity Executioner' },
-    diaspora:   { name: 'DIASPORA ECHOES',       move: 'Threat: Stellar Adaptation • Low-G Salvage' },
-    entropis:   { name: 'ENTROPIS (RIVAL)',      move: 'Threat: Heat-Death Tax • Zero-Kelvin Sovereign' },
-    magnetar:   { name: 'MAGNETAR CHOIRS',       move: 'Threat: Magnetic Cadence • Pulse Jamming' },
-    drifters:   { name: 'ROGUE-PLANET DRIFTERS', move: 'Threat: Tidal Siege • Fortress-Reef' }
+    astraea: { name: 'ASTRAEA PRIME', move: 'Signature: Tri-Star Solar Volley + Fast Rift Seal' },
+    drifter: { name: 'VOID-DRIFTER',  move: 'Signature: Wormhole Fold + Orb Phase' },
+    pulsar:  { name: 'PULSAR QUEEN',  move: 'Signature: Gamma EMP Shockwave' },
+    sobek:   { name: 'SOBEK-ORION',   move: 'Signature: Dog-Star Aegis (2x Rift Bank)' }
   };
 
   const params = new URLSearchParams(window.location.search);
   const sectorKey = (params.get('sector') || 'orion').toLowerCase();
   const activeSector = SECTOR_CONFIG[sectorKey] || SECTOR_CONFIG.orion;
-  const sectorIdx = Math.max(0, SECTOR_ORDER.indexOf(sectorKey));
-  const nextSectorKey = SECTOR_ORDER[(sectorIdx + 1) % SECTOR_ORDER.length];
 
-  const canvas = document.getElementById('game-canvas');
-  const radarCanvas = document.getElementById('radar-canvas');
-  const radarCtx = radarCanvas.getContext('2d');
-  const vignetteEl = document.getElementById('vignette');
-  const reticleEl = document.getElementById('reticle');
-  const warnLeft = document.getElementById('warn-left');
-  const warnRight = document.getElementById('warn-right');
-  const warnTop = document.getElementById('warn-top');
+  const canvas = getEl('game-canvas');
+  const radarCanvas = getEl('radar-canvas');
+  const radarCtx = radarCanvas ? radarCanvas.getContext('2d') : null;
+  const vignetteEl = getEl('vignette');
+  const reticleEl = getEl('reticle');
+  const warnLeft = getEl('warn-left');
+  const warnRight = getEl('warn-right');
+  const warnTop = getEl('warn-top');
+  const overlay = getEl('overlay');
+  const holoModal = getEl('holo-modal');
+  const toastEl = getEl('toast');
 
-  const overlay = document.getElementById('overlay');
-  const startBtn = document.getElementById('start-btn');
-  const nextSectorBtn = document.getElementById('next-sector-btn');
-  const lockBtn = document.getElementById('lock-btn');
-  const autoBtn = document.getElementById('auto-btn');
-  const gyroBtn = document.getElementById('gyro-btn');
-  const sfxBtn = document.getElementById('sfx-btn');
-  const holoBtn = document.getElementById('btn-holo');
-  const radioBtn = document.getElementById('btn-radio');
-  const holoModal = document.getElementById('holo-modal');
-  const holoStage = document.getElementById('holo-stage');
-  const holoClose = document.getElementById('holo-close');
-  const holoAnimBtn = document.getElementById('holo-anim-btn');
-  const holoRivalBtn = document.getElementById('holo-rival-btn');
-  const holoCastBtn = document.getElementById('holo-cast-btn');
-  const seekerBtn = document.getElementById('btn-seeker');
-  const fireBtn = document.getElementById('btn-fire');
-  const toastEl = document.getElementById('toast');
-
-  document.getElementById('sector-label').textContent = activeSector.label;
-  document.getElementById('rival-name-copy').textContent = activeSector.rival;
-
-  const objBanner = document.getElementById('obj-banner');
-  const objLabel = document.getElementById('obj-label');
-  const objProgress = document.getElementById('obj-progress');
-  const isEscapeMode = activeSector.mode === 'escape';
-  objBanner.classList.toggle('escape', isEscapeMode);
-  objLabel.textContent = isEscapeMode ? 'OBJ: RADIO WAVE ESCAPE' : 'OBJ: LASER RIFT SEAL';
-  radioBtn.classList.toggle('hidden', !isEscapeMode);
+  setText('sector-label', activeSector.label);
 
   let syncedSectors = [];
   try { syncedSectors = JSON.parse(localStorage.getItem('rfl_cosmic_sectors_v1') || '[]'); } catch (_) {}
   const buffBoost = syncedSectors.includes(sectorKey) ? 1.25 : 1.0;
-  document.getElementById('bridge-status').innerHTML =
-    `Standalone Test • ${syncedSectors.length}/8 Sky Anchors Synced` +
-    (buffBoost > 1 ? ' • <strong>+25% Resonance</strong>' : '');
 
-  let audioCtx = null, sfxEnabled = true, contextLost = false;
-  function playTone(freq, dur = 0.08, type = 'triangle', gainPeak = 0.05) {
+  let audioCtx = null, sfxEnabled = true;
+  function playTone(freq, dur = 0.08, type = 'triangle', gainPeak = 0.045) {
     if (!sfxEnabled) return;
     try {
       if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
       if (audioCtx.state === 'suspended') audioCtx.resume();
       const osc = audioCtx.createOscillator();
       const gain = audioCtx.createGain();
-      osc.type = type; osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
       gain.gain.setValueAtTime(0.001, audioCtx.currentTime);
       gain.gain.exponentialRampToValueAtTime(gainPeak, audioCtx.currentTime + 0.015);
       gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + dur);
@@ -391,532 +358,567 @@
     } catch (_) {}
   }
 
-  function showToast(msg) {
-    toastEl.textContent = msg; toastEl.classList.add('show');
-    clearTimeout(showToast._t);
-    showToast._t = setTimeout(() => toastEl.classList.remove('show'), 1600);
-  }
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
 
-  // --- THREE.JS MAIN ARENA ---
-  let renderer, scene, camera, earth, skyDome, supernovaCore, coreHalo, coreLight, aegisDome, flagship;
-  let blackHoleGroup, bhInnerRing, bhOuterRing;
-  const riftAnchors = [];
+  const scene = new THREE.Scene();
+  scene.fog = new THREE.FogExp2(0x040714, 0.0065);
+  const camera = new THREE.PerspectiveCamera(73, window.innerWidth / window.innerHeight, 0.1, 450);
+  camera.position.set(0, 2.2, 13.5);
 
-  try {
-    renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.setSize(window.innerWidth, window.innerHeight);
-    canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); contextLost = true; showToast('GPU CONTEXT LOST'); });
-    canvas.addEventListener('webglcontextrestored', () => { contextLost = false; showToast('GPU RESTORED'); });
+  scene.add(new THREE.AmbientLight(0x526599, 1.05));
+  const sunLight = new THREE.DirectionalLight(activeSector.accent, 2.2);
+  sunLight.position.set(20, 30, 15);
+  scene.add(sunLight);
+  const coreLight = new THREE.PointLight(0xffcf70, 3.0, 28);
+  scene.add(coreLight);
 
-    scene = new THREE.Scene();
-    scene.fog = new THREE.FogExp2(0x040714, 0.0065);
-    camera = new THREE.PerspectiveCamera(73, window.innerWidth / window.innerHeight, 0.1, 450);
-    camera.position.set(0, 2.2, 13.5);
-
-    scene.add(new THREE.AmbientLight(0x526599, 1.05));
-    const sunLight = new THREE.DirectionalLight(activeSector.accent, 2.2);
-    sunLight.position.set(20, 30, 15); scene.add(sunLight);
-    coreLight = new THREE.PointLight(0xffcf70, 3.0, 28); scene.add(coreLight);
-
-    function makeNebulaTexture(cA, cB) {
-      const c = document.createElement('canvas'); c.width = 512; c.height = 256;
-      const ctx = c.getContext('2d'); ctx.fillStyle = '#03050c'; ctx.fillRect(0, 0, 512, 256);
-      for (let i = 0; i < 18; i++) {
-        const x = Math.random() * 512, y = Math.random() * 256, r = 45 + Math.random() * 110;
-        const g = ctx.createRadialGradient(x, y, 4, x, y, r);
-        g.addColorStop(0, (i % 2 ? cA : cB) + '99'); g.addColorStop(1, 'transparent');
-        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
-      }
-      return new THREE.CanvasTexture(c);
+  function makeNebulaTexture(cA, cB) {
+    const c = document.createElement('canvas');
+    c.width = 512; c.height = 256;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#03050c'; ctx.fillRect(0, 0, 512, 256);
+    for (let i = 0; i < 18; i++) {
+      const x = Math.random() * 512, y = Math.random() * 256, r = 45 + Math.random() * 110;
+      const g = ctx.createRadialGradient(x, y, 4, x, y, r);
+      g.addColorStop(0, (i % 2 ? cA : cB) + '99'); g.addColorStop(1, 'transparent');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
     }
-    skyDome = new THREE.Mesh(new THREE.SphereGeometry(260, 32, 20), new THREE.MeshBasicMaterial({ map: makeNebulaTexture(activeSector.nebA, activeSector.nebB), side: THREE.BackSide, transparent: true, opacity: 0.85 }));
-    scene.add(skyDome);
-
-    const starPos = new Float32Array(1300 * 3);
-    for (let i = 0; i < starPos.length; i += 3) {
-      starPos[i] = (Math.random() - 0.5) * 280; starPos[i + 1] = (Math.random() - 0.5) * 190; starPos[i + 2] = (Math.random() - 0.5) * 280;
-    }
-    const starGeo = new THREE.BufferGeometry(); starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
-    scene.add(new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xe6eeff, size: 0.55, transparent: true, opacity: 0.88 })));
-
-    earth = new THREE.Mesh(new THREE.SphereGeometry(58, 48, 32), new THREE.MeshStandardMaterial({ color: 0x0c2e59, emissive: 0x061936, roughness: 0.65, metalness: 0.15 }));
-    earth.position.set(0, -61, -24); scene.add(earth);
-
-    supernovaCore = new THREE.Mesh(new THREE.IcosahedronGeometry(3.8, 2), new THREE.MeshBasicMaterial({ color: 0xffd275 }));
-    supernovaCore.position.set(0, 12, -58); scene.add(supernovaCore);
-    coreHalo = new THREE.Mesh(new THREE.RingGeometry(4.8, 6.2, 48), new THREE.MeshBasicMaterial({ color: 0xff6b4a, side: THREE.DoubleSide, transparent: true, opacity: 0.6 }));
-    coreHalo.position.copy(supernovaCore.position); scene.add(coreHalo);
-
-    blackHoleGroup = new THREE.Group();
-    const bhHorizon = new THREE.Mesh(new THREE.SphereGeometry(5.2, 32, 24), new THREE.MeshBasicMaterial({ color: 0x020308 }));
-    bhInnerRing = new THREE.Mesh(new THREE.TorusGeometry(7.2, 0.32, 12, 48), new THREE.MeshBasicMaterial({ color: 0xc084fc }));
-    bhOuterRing = new THREE.Mesh(new THREE.TorusGeometry(9.6, 0.18, 12, 48), new THREE.MeshBasicMaterial({ color: 0x6be7ff }));
-    bhInnerRing.rotation.x = Math.PI / 2.6; bhOuterRing.rotation.x = Math.PI / 2.6;
-    blackHoleGroup.add(bhHorizon, bhInnerRing, bhOuterRing);
-    blackHoleGroup.position.set(0, 6, -48); blackHoleGroup.visible = isEscapeMode; scene.add(blackHoleGroup);
-
-    function buildLanternStarFlagship() {
-      const ship = new THREE.Group();
-      const hullMat = new THREE.MeshStandardMaterial({ color: 0x161c2e, metalness: 0.82, roughness: 0.28 });
-      const goldMat = new THREE.MeshStandardMaterial({ color: 0xf2c96b, emissive: 0x5c3e08, emissiveIntensity: 0.45, metalness: 0.9, roughness: 0.22 });
-      const crimsonMat = new THREE.MeshStandardMaterial({ color: 0x6b1d2b, metalness: 0.65, roughness: 0.35 });
-      const fuselage = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.55, 5.2), hullMat); fuselage.position.set(0, 0, -0.4);
-      const nose = new THREE.Mesh(new THREE.ConeGeometry(0.62, 2.2, 6), hullMat); nose.rotation.x = -Math.PI / 2; nose.position.set(0, -0.04, -4.0);
-      ship.add(fuselage, nose);
-      [-0.62, 0.62].forEach(x => { const inlay = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.24, 3.1), crimsonMat); inlay.position.set(x, -0.02, -1.2); ship.add(inlay); });
-      const wingGeo = new THREE.BoxGeometry(4.8, 0.12, 1.9);
-      const leftWing = new THREE.Mesh(wingGeo, hullMat); leftWing.position.set(-2.35, -0.1, 0.55); leftWing.rotation.y = 0.34;
-      const rightWing = new THREE.Mesh(wingGeo, hullMat); rightWing.position.set(2.35, -0.1, 0.55); rightWing.rotation.y = -0.34;
-      const edgeGeo = new THREE.BoxGeometry(4.9, 0.08, 0.22);
-      const leftEdge = new THREE.Mesh(edgeGeo, goldMat); leftEdge.position.set(-2.35, -0.08, -0.38); leftEdge.rotation.y = 0.34;
-      const rightEdge = new THREE.Mesh(edgeGeo, goldMat); rightEdge.position.set(2.35, -0.08, -0.38); rightEdge.rotation.y = -0.34;
-      ship.add(leftWing, rightWing, leftEdge, rightEdge);
-      const ringMat = new THREE.MeshBasicMaterial({ color: activeSector.accent });
-      const outerRing = new THREE.Mesh(new THREE.TorusGeometry(1.9, 0.075, 10, 48), ringMat); outerRing.position.set(0, 0.42, 0.45);
-      const innerRing = new THREE.Mesh(new THREE.TorusGeometry(1.38, 0.055, 10, 36), new THREE.MeshBasicMaterial({ color: 0x6be7ff })); innerRing.position.set(0, 0.42, 0.45);
-      const coreOrb = new THREE.Mesh(new THREE.IcosahedronGeometry(0.65, 1), new THREE.MeshStandardMaterial({ color: 0xffe08a, emissive: activeSector.accent, emissiveIntensity: 1.15 })); coreOrb.position.set(0, 0.42, 0.45);
-      ship.add(outerRing, innerRing, coreOrb);
-      ship.userData = { outerRing, innerRing, coreOrb, ringMat, recoil: 0, side: 1 };
-      return ship;
-    }
-    flagship = buildLanternStarFlagship(); flagship.scale.setScalar(0.64); scene.add(flagship);
-    aegisDome = new THREE.Mesh(new THREE.SphereGeometry(7.8, 24, 16), new THREE.MeshBasicMaterial({ color: 0x5ee7ff, transparent: true, opacity: 0.0, wireframe: true }));
-    scene.add(aegisDome);
-  } catch (err) {
-    showErr(`WebGL init failed: ${err.message || err}`);
+    return new THREE.CanvasTexture(c);
   }
+  const skyDome = new THREE.Mesh(
+    new THREE.SphereGeometry(260, 32, 20),
+    new THREE.MeshBasicMaterial({ map: makeNebulaTexture(activeSector.nebA, activeSector.nebB), side: THREE.BackSide, transparent: true, opacity: 0.85 })
+  );
+  scene.add(skyDome);
 
-  function rebuildRiftAnchors() {
-    if (!scene) return;
-    riftAnchors.forEach(r => scene.remove(r));
-    riftAnchors.length = 0;
-    if (isEscapeMode) return;
-    const count = activeSector.riftCount || 3;
-    for (let i = 0; i < count; i++) {
-      const angle = ((i / count) - 0.5) * 1.35;
-      const pos = new THREE.Vector3(Math.sin(angle) * 24, 5.5 + (i % 2 === 0 ? 3.5 : -1.5), -44 - (i % 3) * 5);
-      const grp = new THREE.Group(); grp.position.copy(pos);
-      const core = new THREE.Mesh(new THREE.OctahedronGeometry(1.7, 0), new THREE.MeshBasicMaterial({ color: 0xf43f5e, wireframe: true }));
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(3.2, 0.16, 10, 36), new THREE.MeshBasicMaterial({ color: 0xf2c96b }));
-      grp.add(core, ring); grp.userData = { idx: i, core, ring, charge: 0, sealed: false };
-      scene.add(grp); riftAnchors.push(grp);
-    }
+  const starPos = new Float32Array(1200 * 3);
+  for (let i = 0; i < starPos.length; i += 3) {
+    starPos[i] = (Math.random() - 0.5) * 280;
+    starPos[i + 1] = (Math.random() - 0.5) * 190;
+    starPos[i + 2] = (Math.random() - 0.5) * 280;
   }
-  rebuildRiftAnchors();
+  const starGeo = new THREE.BufferGeometry();
+  starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+  scene.add(new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xe6eeff, size: 0.55, transparent: true, opacity: 0.88 })));
 
-  const holoCanvas = document.getElementById('holo-canvas');
-  let holoRenderer, holoScene, holoCamera, holoGroup, holoMat, holoCoreMat, holoAura, holoOuterRing, holoCardMat, holoCardMesh, holoPulseWave;
-  try {
-    holoRenderer = new THREE.WebGLRenderer({ canvas: holoCanvas, antialias: true, alpha: true });
-    holoRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    holoRenderer.setSize(360, 300, false);
-    holoScene = new THREE.Scene();
-    holoCamera = new THREE.PerspectiveCamera(42, 360 / 300, 0.1, 100);
-    holoCamera.position.set(0, 0.15, 6.2); holoCamera.lookAt(0, 0.15, 0);
-    holoGroup = new THREE.Group();
-    holoMat = new THREE.MeshBasicMaterial({ color: 0xf2c96b, wireframe: true, transparent: true, opacity: 0.35 });
-    holoCoreMat = new THREE.MeshBasicMaterial({ color: 0x6be7ff, transparent: true, opacity: 0.32 });
-    holoAura = new THREE.Mesh(new THREE.TorusGeometry(2.05, 0.055, 10, 48), holoCoreMat); holoAura.rotation.x = Math.PI / 2; holoAura.position.y = -1.65;
-    holoOuterRing = new THREE.Mesh(new THREE.TorusGeometry(2.35, 0.035, 8, 48), holoMat); holoOuterRing.position.set(0, 0.15, -0.35);
-    holoCardMat = new THREE.MeshBasicMaterial({ color: 0x102238, transparent: true, opacity: 1.0, side: THREE.DoubleSide });
-    holoCardMesh = new THREE.Mesh(new THREE.PlaneGeometry(2.38, 3.38), holoCardMat); holoCardMesh.position.set(0, 0.15, 0);
-    holoPulseWave = new THREE.Mesh(new THREE.RingGeometry(1.15, 1.28, 48), new THREE.MeshBasicMaterial({ color: 0xffe8a3, transparent: true, opacity: 0.0, side: THREE.DoubleSide })); holoPulseWave.position.set(0, 0.15, 0.15);
-    holoGroup.add(holoAura, holoOuterRing, holoCardMesh, holoPulseWave); holoScene.add(holoGroup);
-  } catch (_) {}
+  const earth = new THREE.Mesh(
+    new THREE.SphereGeometry(58, 48, 32),
+    new THREE.MeshStandardMaterial({ color: 0x0c2e59, emissive: 0x061936, roughness: 0.65, metalness: 0.15 })
+  );
+  earth.position.set(0, -61, -24);
+  scene.add(earth);
 
-  const textureLoader = new THREE.TextureLoader();
-  const holoTexCache = {};
-  let holoBurstTimer = 0, inspectedCardKey = 'astraea', holoRequestToken = 0, holoTiltX = 0, holoTiltY = 0;
+  const supernovaCore = new THREE.Mesh(new THREE.IcosahedronGeometry(3.8, 2), new THREE.MeshBasicMaterial({ color: 0xffd275 }));
+  supernovaCore.position.set(0, 12, -58);
+  scene.add(supernovaCore);
 
-  function setHoloCardArtwork(key) {
-    inspectedCardKey = key;
-    const reqId = ++holoRequestToken;
-    const meta = HERO_META[key] || HERO_META.astraea;
-    const file = COSMIC_CARD_ASSETS[key];
-    const isRival = !HERO_ACCENTS[key];
-    const accentHex = HERO_ACCENTS[key] || (isRival ? 0xff6b7a : activeSector.accent);
+  const coreHalo = new THREE.Mesh(new THREE.RingGeometry(4.8, 6.2, 48), new THREE.MeshBasicMaterial({ color: 0xff6b4a, side: THREE.DoubleSide, transparent: true, opacity: 0.6 }));
+  coreHalo.position.copy(supernovaCore.position);
+  scene.add(coreHalo);
 
-    document.getElementById('holo-name').textContent = `${meta.name} • HOLO`;
-    document.getElementById('holo-move').textContent = meta.move;
-    holoTiltX = 0; holoTiltY = 0;
-    if (!holoCardMat) return;
+  function buildFlagship() {
+    const ship = new THREE.Group();
+    const hullMat = new THREE.MeshStandardMaterial({ color: 0x161c2e, metalness: 0.82, roughness: 0.28 });
+    const fuselage = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.55, 5.2), hullMat);
+    fuselage.position.set(0, 0, -0.4);
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.62, 2.2, 6), hullMat);
+    nose.rotation.x = -Math.PI / 2; nose.position.set(0, -0.04, -4.0);
+    ship.add(fuselage, nose);
 
-    holoMat.color.setHex(accentHex); holoCoreMat.color.setHex(isRival ? 0xff6b7a : 0x6be7ff);
-    holoPulseWave.material.color.setHex(isRival ? 0xff9aa5 : 0xffe8a3);
-
-    if (!file) { holoCardMat.map = null; holoCardMat.color.setHex(accentHex); holoCardMat.needsUpdate = true; return; }
-    if (holoTexCache[file]) { holoCardMat.map = holoTexCache[file]; holoCardMat.color.setHex(0xffffff); holoCardMat.needsUpdate = true; return; }
-
-    holoCardMat.map = null; holoCardMat.color.setHex(0x102238); holoCardMat.needsUpdate = true;
-    textureLoader.load(
-      file,
-      (tex) => {
-        if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
-        holoTexCache[file] = tex;
-        if (reqId !== holoRequestToken) return;
-        holoCardMat.map = tex; holoCardMat.color.setHex(0xffffff); holoCardMat.needsUpdate = true;
-      },
-      undefined,
-      () => { if (reqId === holoRequestToken) { holoCardMat.color.setHex(accentHex); holoCardMat.needsUpdate = true; } }
-    );
+    const ringMat = new THREE.MeshBasicMaterial({ color: activeSector.accent });
+    const outerRing = new THREE.Mesh(new THREE.TorusGeometry(1.9, 0.075, 10, 48), ringMat);
+    outerRing.position.set(0, 0.42, 0.45);
+    const innerRing = new THREE.Mesh(new THREE.TorusGeometry(1.38, 0.055, 10, 36), new THREE.MeshBasicMaterial({ color: 0x6be7ff }));
+    innerRing.position.set(0, 0.42, 0.45);
+    const coreOrb = new THREE.Mesh(new THREE.IcosahedronGeometry(0.65, 1), new THREE.MeshStandardMaterial({ color: 0xffe08a, emissive: activeSector.accent, emissiveIntensity: 1.15 }));
+    coreOrb.position.set(0, 0.42, 0.45);
+    ship.add(outerRing, innerRing, coreOrb);
+    ship.userData = { outerRing, innerRing, coreOrb, ringMat, recoil: 0, side: 1 };
+    return ship;
   }
+  const flagship = buildFlagship();
+  flagship.scale.setScalar(0.64);
+  scene.add(flagship);
 
-  let running = false, finished = false, score = 0, shield = 60, maxShield = 60, shieldRegenDelay = 0;
+  const aegisDome = new THREE.Mesh(
+    new THREE.SphereGeometry(7.8, 24, 16),
+    new THREE.MeshBasicMaterial({ color: 0x5ee7ff, transparent: true, opacity: 0.0, wireframe: true })
+  );
+  scene.add(aegisDome);
+
+  // Hologram preview stage
+  const holoCanvas = getEl('holo-canvas');
+  const holoRenderer = new THREE.WebGLRenderer({ canvas: holoCanvas, antialias: true, alpha: true });
+  holoRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  holoRenderer.setSize(360, 220, false);
+  const holoScene = new THREE.Scene();
+  const holoCamera = new THREE.PerspectiveCamera(45, 360 / 220, 0.1, 100);
+  holoCamera.position.set(0, 1.3, 6.4);
+  holoCamera.lookAt(0, 0.8, 0);
+  const holoGroup = new THREE.Group();
+  const holoMat = new THREE.MeshBasicMaterial({ color: 0xf2c96b, wireframe: true, transparent: true, opacity: 0.85 });
+  const holoTorso = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.42, 1.8, 8), holoMat); holoTorso.position.y = 0.7;
+  const holoHead = new THREE.Mesh(new THREE.OctahedronGeometry(0.45, 1), holoMat); holoHead.position.y = 2.05;
+  const holoAura = new THREE.Mesh(new THREE.TorusGeometry(1.35, 0.05, 8, 36), new THREE.MeshBasicMaterial({ color: 0x6be7ff, transparent: true, opacity: 0.35 }));
+  holoAura.rotation.x = Math.PI / 2; holoAura.position.y = 0.15;
+  const holoWeapon = new THREE.Mesh(new THREE.ConeGeometry(0.24, 1.5, 6), holoMat); holoWeapon.position.set(1.05, 1.15, 0.2);
+  holoGroup.add(holoTorso, holoHead, holoAura, holoWeapon);
+  holoScene.add(holoGroup);
+  let holoBurstTimer = 0;
+
+  let running = false, score = 0, shield = 60, maxShield = 60, shieldRegenDelay = 0;
   let hull = 100, lanterns = 0, lanternCharge = 0, seekerCd = 0, timeLeft = 60.0;
+  let riftsSealed = 0, riftGoal = 3, radioCd = 0;
   let shieldActive = 0, orbPhaseTimer = 0, overchargeTimer = 0, graceTimer = 0;
-  let escapeProgress = 0, pullStrength = 0.25, radioWaveWindow = false;
   let spawnTimer = 0, beaconTimer = 2.5, fireTimer = 0, yaw = 0, pitch = 0, shakeTime = 0;
   let softLock = true, autoFire = false, gyroEnabled = false, holdingFire = false, activeHeroKey = 'astraea';
 
-  const enemies = [], enemyShots = [], lasers = [], missiles = [], beacons = [], bursts = [];
+  const enemies = [], enemyShots = [], lasers = [], missiles = [], beacons = [], bursts = [], rifts = [];
   const cooldowns = { astraea: 0, drifter: 0, pulsar: 0, sobek: 0 };
-  const heroButtons = { astraea: document.getElementById('btn-astraea'), drifter: document.getElementById('btn-drifter'), pulsar: document.getElementById('btn-pulsar'), sobek: document.getElementById('btn-sobek') };
+  const heroButtons = {
+    astraea: getEl('btn-astraea'),
+    drifter: getEl('btn-drifter'),
+    pulsar:  getEl('btn-pulsar'),
+    sobek:   getEl('btn-sobek')
+  };
+
+  function showToast(msg) {
+    if (!toastEl) return;
+    toastEl.textContent = msg; toastEl.classList.add('show');
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => toastEl.classList.remove('show'), 1500);
+  }
 
   function setActiveHero(key) {
     activeHeroKey = key;
-    Object.entries(heroButtons).forEach(([k, el]) => el.classList.toggle('active-hero', k === key));
-    if (flagship) {
-      const accent = HERO_ACCENTS[key] || activeSector.accent;
-      flagship.userData.ringMat.color.setHex(accent); flagship.userData.coreOrb.material.emissive.setHex(accent);
-    }
-    if (!holoModal.classList.contains('hidden')) setHoloCardArtwork(key);
-  }
-  function openHoloCard(key = activeHeroKey) { setHoloCardArtwork(key); holoBurstTimer = 1.15; holoModal.classList.remove('hidden'); playTone(880, 0.12, 'sine', 0.05); }
-
-  function clearArenaEntities() {
-    if (!scene) return;
-    [...enemies, ...enemyShots, ...lasers, ...missiles, ...beacons, ...bursts].forEach(o => scene.remove(o));
-    enemies.length = enemyShots.length = lasers.length = missiles.length = beacons.length = bursts.length = 0;
+    Object.entries(heroButtons).forEach(([k, el]) => el && el.classList.toggle('active-hero', k === key));
+    const accent = HERO_ACCENTS[key] || activeSector.accent;
+    flagship.userData.ringMat.color.setHex(accent);
+    flagship.userData.coreOrb.material.emissive.setHex(accent);
+    holoMat.color.setHex(accent);
+    const meta = HERO_META[key] || HERO_META.astraea;
+    setText('holo-name', `${meta.name} • HOLO`);
+    setText('holo-move', meta.move);
   }
 
-  function applyIncomingDamage(dmg) {
-    if (finished || !running) return;
-    if (shieldActive > 0) { score += Math.round(dmg * 3 * buffBoost); return; }
-    if (graceTimer > 0) return;
-    shieldRegenDelay = 3.6;
-    if (shield > 0) { const absorbed = Math.min(shield, dmg); shield -= absorbed; dmg -= absorbed; }
-    if (dmg > 0) { hull -= dmg; graceTimer = 0.45; shakeTime = 0.2; playTone(155, 0.18, 'sawtooth', 0.065); if (hull <= 0) endGame('ORBITAL PERIMETER BREACHED', false); }
+  function openHoloCard(key = activeHeroKey) {
+    setActiveHero(key);
+    holoBurstTimer = 1.1;
+    if (holoModal) holoModal.classList.remove('hidden');
+    playTone(880, 0.12, 'sine', 0.05);
+  }
+
+  function spawnRiftAnchor() {
+    const grp = new THREE.Group();
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(2.0, 0.16, 10, 32), new THREE.MeshBasicMaterial({ color: 0x6be7ff }));
+    const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.85, 0), new THREE.MeshBasicMaterial({ color: 0xffcf70 }));
+    grp.add(ring, core);
+    grp.position.set((Math.random() - 0.5) * 26, Math.random() * 9 + 1, -48 - Math.random() * 16);
+    grp.userData = { charge: 0, ring, core };
+    scene.add(grp); rifts.push(grp);
+  }
+
+  function fireRadioWave() {
+    if (!running || radioCd > 0) return;
+    radioCd = 7;
+    const wave = new THREE.Mesh(new THREE.RingGeometry(1.5, 2.3, 36), new THREE.MeshBasicMaterial({ color: 0xc084fc, side: THREE.DoubleSide, transparent: true, opacity: 0.9 }));
+    wave.position.copy(flagship.position);
+    wave.quaternion.copy(camera.quaternion);
+    wave.userData = { life: 0.85 };
+    scene.add(wave); bursts.push(wave);
+    enemyShots.forEach(s => scene.remove(s)); enemyShots.length = 0;
+    enemies.forEach(e => { e.userData.hp -= 1; });
+    rifts.forEach(r => { r.userData.charge = Math.min(100, r.userData.charge + 45); });
+    score += Math.round(140 * buffBoost);
+    showToast(activeSector.blackHole ? 'RADIO WAVE — ANOMALY RESONANCE!' : 'RADIO WAVE PULSE');
+    playTone(440, 0.25, 'sine', 0.06);
   }
 
   function spawnBurst(pos, colorHex, count = 8) {
-    if (!scene) return;
     for (let i = 0; i < count; i++) {
       const p = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), new THREE.MeshBasicMaterial({ color: colorHex }));
-      p.position.copy(pos); p.userData = { vel: new THREE.Vector3((Math.random()-0.5)*24, (Math.random()-0.5)*24, (Math.random()-0.5)*24), life: 0.45 };
+      p.position.copy(pos);
+      p.userData = { vel: new THREE.Vector3((Math.random()-0.5)*24, (Math.random()-0.5)*24, (Math.random()-0.5)*24), life: 0.45 };
       scene.add(p); bursts.push(p);
     }
   }
 
-  function updateEnemyDamageVisual(grp) { const { hp, maxHp, band } = grp.userData; const ratio = Math.max(0, hp / maxHp); band.material.color.setHex(ratio > 0.66 ? activeSector.rivalHex : (ratio > 0.34 ? 0xffb347 : 0xff4d6d)); band.scale.setScalar(0.78 + ratio * 0.28); }
+  function applyIncomingDamage(dmg) {
+    if (shieldActive > 0) { score += Math.round(dmg * 3 * buffBoost); return; }
+    if (graceTimer > 0) return;
+    shieldRegenDelay = 3.6;
+    if (shield > 0) { const a = Math.min(shield, dmg); shield -= a; dmg -= a; }
+    if (dmg > 0) {
+      hull -= dmg; graceTimer = 0.45; shakeTime = 0.2;
+      playTone(155, 0.18, 'sawtooth', 0.065);
+      if (hull <= 0) endGame('ORBITAL PERIMETER BREACHED');
+    }
+  }
 
   function spawnEnemy() {
-    if (!scene || !camera) return;
-    const grp = new THREE.Group(); const isHeavy = Math.random() < 0.2; const maxHp = isHeavy ? 3 : 1;
-    const core = new THREE.Mesh(isHeavy ? new THREE.OctahedronGeometry(1.5, 0) : new THREE.DodecahedronGeometry(1.1, 0), new THREE.MeshStandardMaterial({ color: activeSector.rivalHex, emissive: 0x2b1d45, metalness: 0.8, roughness: 0.35 }));
+    const grp = new THREE.Group();
+    const isHeavy = Math.random() < 0.2;
+    const core = new THREE.Mesh(
+      isHeavy ? new THREE.OctahedronGeometry(1.5, 0) : new THREE.DodecahedronGeometry(1.1, 0),
+      new THREE.MeshStandardMaterial({ color: activeSector.rivalHex, emissive: 0x2b1d45, metalness: 0.8, roughness: 0.35 })
+    );
     const band = new THREE.Mesh(new THREE.TorusGeometry(isHeavy ? 1.95 : 1.5, 0.09, 8, 24), new THREE.MeshBasicMaterial({ color: activeSector.rivalHex }));
-    grp.add(core, band); grp.position.set((Math.random() - 0.5) * 38, Math.random() * 14 - 1, -82 - Math.random() * 16);
-    grp.userData = { hp: maxHp, maxHp, speed: 4.1 + Math.random() * 1.4, baseX: grp.position.x, baseY: grp.position.y, phase: Math.random() * 6.28, fireCd: 3.1 + Math.random() * 2.0, isHeavy, warned: false, band };
+    grp.add(core, band);
+    const baseX = (Math.random() - 0.5) * 38, baseY = Math.random() * 14 - 1;
+    grp.position.set(baseX, baseY, -82 - Math.random() * 16);
+    grp.userData = { hp: isHeavy ? 3 : 1, speed: 4.1 + Math.random() * 1.4, baseX, baseY, phase: Math.random() * 6.28, fireCd: 3.2 + Math.random() * 2.0, isHeavy, warned: false };
     scene.add(grp); enemies.push(grp);
   }
 
-  function spawnEnemyShot(origin) { if (!scene || !camera) return; const bolt = new THREE.Mesh(new THREE.SphereGeometry(0.45, 8, 8), new THREE.MeshBasicMaterial({ color: 0xff5e7e })); bolt.position.copy(origin); bolt.userData = { vel: camera.position.clone().sub(origin).normalize().multiplyScalar(16.0), life: 4.5 }; scene.add(bolt); enemyShots.push(bolt); }
-  function spawnLanternBeacon() { if (!scene) return; const grp = new THREE.Group(); const lantern = new THREE.Mesh(new THREE.OctahedronGeometry(1.0, 1), new THREE.MeshStandardMaterial({ color: 0xffb347, emissive: 0xff9b26, emissiveIntensity: 1.1 })); const halo = new THREE.Mesh(new THREE.TorusGeometry(1.55, 0.08, 8, 24), new THREE.MeshBasicMaterial({ color: 0x6be7ff })); grp.add(lantern, halo); grp.position.set((Math.random() - 0.5) * 28, Math.random() * 10 + 1, -58 - Math.random() * 14); grp.userData = { speed: 5.0 + Math.random() * 1.6 }; scene.add(grp); beacons.push(grp); }
+  function spawnEnemyShot(origin) {
+    const bolt = new THREE.Mesh(new THREE.SphereGeometry(0.45, 8, 8), new THREE.MeshBasicMaterial({ color: 0xff5e7e }));
+    bolt.position.copy(origin);
+    bolt.userData = { vel: camera.position.clone().sub(origin).normalize().multiplyScalar(15.5), life: 4.5 };
+    scene.add(bolt); enemyShots.push(bolt);
+  }
+
+  function spawnLanternBeacon() {
+    const grp = new THREE.Group();
+    const lantern = new THREE.Mesh(new THREE.OctahedronGeometry(1.0, 1), new THREE.MeshStandardMaterial({ color: 0xffb347, emissive: 0xff9b26, emissiveIntensity: 1.1 }));
+    const halo = new THREE.Mesh(new THREE.TorusGeometry(1.55, 0.08, 8, 24), new THREE.MeshBasicMaterial({ color: 0x6be7ff }));
+    grp.add(lantern, halo);
+    grp.position.set((Math.random() - 0.5) * 28, Math.random() * 10 + 1, -58 - Math.random() * 14);
+    grp.userData = { speed: 5.0 + Math.random() * 1.6 };
+    scene.add(grp); beacons.push(grp);
+  }
 
   function getSoftLockDirection() {
-    if (!camera) return { dir: new THREE.Vector3(0, 0, -1), locked: false };
     const baseDir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
     if (!softLock) return { dir: baseDir, locked: false };
-    let bestDir = baseDir, bestScore = 0.975;
-    for (const obj of [...beacons, ...riftAnchors.filter(r => r.visible && !r.userData.sealed), ...enemies]) {
-      const toObj = obj.position.clone().sub(camera.position).normalize();
-      const dot = baseDir.dot(toObj) + (beacons.includes(obj) ? 0.015 : 0);
-      if (dot > bestScore) { bestScore = dot; bestDir = toObj; }
+    let bestDir = baseDir, bestScore = 0.96;
+    for (const obj of [...rifts, ...beacons, ...enemies]) {
+      const dot = baseDir.dot(obj.position.clone().sub(camera.position).normalize());
+      if (dot > bestScore) { bestScore = dot; bestDir = obj.position.clone().sub(camera.position).normalize(); }
     }
-    return { dir: bestDir, locked: bestScore > 0.975 };
+    return { dir: bestDir, locked: bestScore > 0.96 };
   }
 
   function spawnBolt(dirVec, colorHex, dmg = 1) {
-    if (!scene || !flagship) return;
     const geo = new THREE.CylinderGeometry(0.11, 0.11, 2.2, 6); geo.rotateX(Math.PI / 2);
     const bolt = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: colorHex }));
-    const normDir = dirVec.clone().normalize(); const side = flagship.userData.side; flagship.userData.side = -side;
+    const normDir = dirVec.clone().normalize();
+    const side = flagship.userData.side; flagship.userData.side = -side;
     bolt.position.copy(flagship.position).add(new THREE.Vector3(side * 0.9, 0, 0)).addScaledVector(normDir, 2.6);
     bolt.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), normDir);
-    bolt.userData = { vel: normDir.multiplyScalar(76), life: 1.8, dmg }; scene.add(bolt); lasers.push(bolt);
-  }
-
-  function checkRiftWin() {
-    if (isEscapeMode || riftAnchors.length === 0) return false;
-    if (riftAnchors.every(r => r.userData.sealed)) { markSectorSynced(); endGame('ALL RIFTS SEALED', true); return true; }
-    return false;
-  }
-
-  function checkRiftSealHit(dirVec) {
-    if (isEscapeMode || !camera) return false;
-    const camDir = dirVec.clone().normalize(); let sealingAny = false;
-    for (const rift of riftAnchors) {
-      if (rift.userData.sealed) continue;
-      const toRift = rift.position.clone().sub(camera.position).normalize();
-      if (camDir.dot(toRift) > 0.972) {
-        sealingAny = true;
-        const heroMult = activeHeroKey === 'astraea' ? 1.65 : (activeHeroKey === 'sobek' && shieldActive > 0 ? 2.0 : 0.85);
-        rift.userData.charge = Math.min(100, rift.userData.charge + 6.5 * heroMult);
-        rift.userData.ring.scale.setScalar(1 + (rift.userData.charge / 100) * 0.35);
-        if (rift.userData.charge >= 100) {
-          rift.userData.sealed = true; rift.userData.core.material.color.setHex(0x34d399); rift.userData.ring.material.color.setHex(0x34d399);
-          spawnBurst(rift.position, 0x34d399, 14); score += Math.round(500 * buffBoost); timeLeft = Math.min(60, timeLeft + 6);
-          playTone(1040, 0.22, 'triangle', 0.07); showToast('RIFT SEALED! +500 PTS');
-          if (checkRiftWin()) return true;
-        }
-      }
-    }
-    reticleEl.classList.toggle('sealing', sealingAny);
-    return sealingAny;
+    bolt.userData = { vel: normDir.multiplyScalar(76), life: 1.8, dmg };
+    scene.add(bolt); lasers.push(bolt);
   }
 
   function fireLaser() {
-    if (!running || finished) return;
+    if (!running) return;
     const { dir, locked } = getSoftLockDirection();
-    reticleEl.classList.toggle('locked', locked);
+    if (reticleEl) reticleEl.classList.toggle('locked', locked);
     spawnBolt(dir, HERO_ACCENTS[activeHeroKey] || activeSector.accent, autoFire ? 0.92 : 1.0);
-    if (flagship) flagship.userData.recoil = 0.35;
-    checkRiftSealHit(dir); playTone(locked ? 720 : 610, 0.06, 'sawtooth', 0.035);
-  }
-
-  function triggerRadioWaveEscape() {
-    if (!running || finished || !isEscapeMode) return;
-    const gain = (radioWaveWindow ? 34 : 12) * (activeHeroKey === 'pulsar' ? 2.0 : 1.0);
-    escapeProgress = Math.min(100, escapeProgress + gain); pullStrength = Math.max(0.15, pullStrength - 0.35);
-    if (blackHoleGroup) spawnBurst(blackHoleGroup.position, 0xc084fc, 12);
-    score += Math.round((radioWaveWindow ? 400 : 150) * buffBoost);
-    playTone(radioWaveWindow ? 1120 : 640, 0.2, 'sine', 0.07); showToast(radioWaveWindow ? 'HARMONIC LOCK! WARP SURGE' : 'RADIO PULSE SENT');
-    if (escapeProgress >= 100) { markSectorSynced(); endGame('BLACK HOLE ESCAPED', true); }
+    flagship.userData.recoil = 0.35;
+    playTone(locked ? 720 : 610, 0.06, 'sawtooth', 0.035);
   }
 
   function deploySeekers() {
-    if (!running || finished || (lanternCharge < 3 && seekerCd > 0) || !scene || !flagship) return;
+    if (!running || (lanternCharge < 3 && seekerCd > 0)) return;
     lanternCharge = Math.max(0, lanternCharge - 3); seekerCd = 20;
-    const openRifts = riftAnchors.filter(r => r.visible && !r.userData.sealed);
-    const targets = [...enemies.filter(e => e.userData.hp > 1), ...openRifts, ...enemies, ...enemyShots];
+    const targets = [...rifts, ...enemies, ...enemyShots];
     for (let i = 0; i < 3; i++) {
       const m = new THREE.Mesh(new THREE.ConeGeometry(0.24, 1.1, 6), new THREE.MeshBasicMaterial({ color: i === 1 ? 0x6be7ff : 0xffcf70 }));
       m.position.copy(flagship.position).add(new THREE.Vector3((i - 1) * 1.1, 0.4, -1.5));
-      m.userData = { target: targets[i % Math.max(1, targets.length)] || null, speed: 44, life: 3.5 }; scene.add(m); missiles.push(m);
+      m.userData = { target: targets[i % Math.max(1, targets.length)] || null, speed: 44, life: 3.5 };
+      scene.add(m); missiles.push(m);
     }
-    playTone(940, 0.18, 'triangle', 0.06); showToast('SEEKER SALVO DEPLOYED');
+    showToast('SEEKER SALVO DEPLOYED');
   }
 
   function triggerAbility(key) {
-    setActiveHero(key); if (!running || finished || cooldowns[key] > 0) return;
+    setActiveHero(key);
+    if (!running || cooldowns[key] > 0) return;
     if (key === 'astraea') {
-      cooldowns.astraea = 10; timeLeft = Math.min(60, timeLeft + 5); overchargeTimer = 4.0;
-      const baseDir = getSoftLockDirection().dir;
-      [-0.14, 0, 0.14].forEach(s => { const d = baseDir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), s); spawnBolt(d, 0xf2c96b, 2); checkRiftSealHit(d); });
+      cooldowns.astraea = 10; overchargeTimer = 4.0;
+      rifts.forEach(r => { r.userData.charge = Math.min(100, r.userData.charge + 35); });
       showToast('TRI-STAR VOLLEY + RIFT CUT');
     } else if (key === 'drifter') {
-      cooldowns.drifter = 12; timeLeft = Math.min(60, timeLeft + 4); orbPhaseTimer = 1.5;
-      if (isEscapeMode) escapeProgress = Math.min(100, escapeProgress + 18);
-      enemies.forEach(e => { e.position.z -= 28; }); enemyShots.forEach(s => { s.position.z -= 22; }); showToast('WORMHOLE FOLD + ORB PHASE');
-    } else if (key === 'pulsar') {
-      cooldowns.pulsar = 16; const cleared = enemies.length;
-      enemies.forEach(e => { spawnBurst(e.position, 0xe278ff, 7); scene.remove(e); }); enemies.length = 0;
+      cooldowns.drifter = 12; orbPhaseTimer = 1.6;
+      enemies.forEach(e => { e.position.z -= 26; });
       enemyShots.forEach(s => scene.remove(s)); enemyShots.length = 0;
-      if (isEscapeMode) triggerRadioWaveEscape();
-      score += Math.round(cleared * 120 * buffBoost); shakeTime = 0.25; showToast('GAMMA EMP — LANES CLEARED');
+      showToast('WORMHOLE FOLD');
+    } else if (key === 'pulsar') {
+      cooldowns.pulsar = 16;
+      enemies.forEach(e => { spawnBurst(e.position, 0xe278ff, 7); scene.remove(e); }); enemies.length = 0;
+      showToast('GAMMA EMP');
     } else if (key === 'sobek') {
-      cooldowns.sobek = 14; shieldActive = 6; shield = maxShield; hull = Math.min(100, hull + 15); showToast('DOG-STAR AEGIS (2x RIFT BANK)');
+      cooldowns.sobek = 14; shieldActive = 6; shield = maxShield; hull = Math.min(100, hull + 15);
+      showToast('DOG-STAR AEGIS (2X RIFT BANK)');
     }
     playTone(760, 0.15, 'triangle', 0.06);
   }
 
-  function markSectorSynced() {
-    if (!syncedSectors.includes(sectorKey)) { syncedSectors.push(sectorKey); try { localStorage.setItem('rfl_cosmic_sectors_v1', JSON.stringify(syncedSectors)); } catch (_) {} }
-  }
-
   function updateRadarAndWarnings() {
-    radarCtx.clearRect(0, 0, radarCanvas.width, radarCanvas.height); radarCtx.strokeStyle = 'rgba(242, 201, 107, 0.48)'; radarCtx.lineWidth = 1.5;
+    if (!radarCtx) return;
+    radarCtx.clearRect(0, 0, radarCanvas.width, radarCanvas.height);
+    radarCtx.strokeStyle = 'rgba(242, 201, 107, 0.48)'; radarCtx.lineWidth = 1.5;
     radarCtx.beginPath(); radarCtx.arc(120, 44, 34, Math.PI * 1.12, Math.PI * 1.88); radarCtx.stroke();
-    if (!camera) return;
     let leftAlert = false, rightAlert = false, topAlert = false;
     enemies.forEach(e => {
-      const relX = e.position.x - camera.position.x, angle = Math.atan2(relX, Math.max(10, camera.position.z - e.position.z));
-      radarCtx.fillStyle = e.userData.isHeavy ? '#ff6b4a' : '#60a5fa'; radarCtx.beginPath(); radarCtx.arc(120 + Math.sin(angle) * 85, 36 - Math.min(28, Math.max(4, (e.position.z + 90) * 0.3)), e.userData.isHeavy ? 4 : 2.8, 0, Math.PI * 2); radarCtx.fill();
-      if (e.position.z > -46) topAlert = true; if (relX - yaw * 18 < -11) leftAlert = true; if (relX - yaw * 18 > 11) rightAlert = true;
+      const relX = e.position.x - camera.position.x;
+      const angle = Math.atan2(relX, Math.max(10, camera.position.z - e.position.z));
+      radarCtx.fillStyle = e.userData.isHeavy ? '#ff6b4a' : '#60a5fa';
+      radarCtx.beginPath(); radarCtx.arc(120 + Math.sin(angle) * 85, 36 - Math.min(28, Math.max(4, (e.position.z + 90) * 0.3)), 3, 0, Math.PI * 2); radarCtx.fill();
+      if (e.position.z > -46) topAlert = true;
+      if (relX - yaw * 18 < -11) leftAlert = true;
+      if (relX - yaw * 18 > 11) rightAlert = true;
     });
-    beacons.forEach(b => { const angle = Math.atan2(b.position.x - camera.position.x, Math.max(10, camera.position.z - b.position.z)); radarCtx.fillStyle = '#ffb347'; radarCtx.beginPath(); radarCtx.arc(120 + Math.sin(angle) * 85, 22, 3.3, 0, Math.PI * 2); radarCtx.fill(); });
-    warnLeft.classList.toggle('active', running && leftAlert); warnRight.classList.toggle('active', running && rightAlert); warnTop.classList.toggle('active', running && topAlert);
-    vignetteEl.classList.toggle('danger', running && hull < 30); vignetteEl.classList.toggle('grace', running && graceTimer > 0);
+    if (warnLeft) warnLeft.classList.toggle('active', running && leftAlert);
+    if (warnRight) warnRight.classList.toggle('active', running && rightAlert);
+    if (warnTop) warnTop.classList.toggle('active', running && topAlert);
+    if (vignetteEl) {
+      vignetteEl.classList.toggle('danger', running && hull < 30);
+      vignetteEl.classList.toggle('grace', running && graceTimer > 0);
+    }
   }
 
   function updateHUD() {
-    document.getElementById('score-el').textContent = score.toLocaleString(); document.getElementById('shield-el').textContent = Math.round(shield);
-    document.getElementById('hull-el').textContent = Math.max(0, Math.round(hull)) + '%'; document.getElementById('lantern-el').textContent = lanterns;
-    document.getElementById('shield-bar').style.width = (shield / maxShield) * 100 + '%'; document.getElementById('hull-bar').style.width = Math.max(0, hull) + '%';
-    document.getElementById('timer-el').textContent = Math.max(0, timeLeft).toFixed(1) + 's'; document.getElementById('timer-bar').style.width = Math.max(0, (timeLeft / 60) * 100) + '%';
-    if (isEscapeMode) {
-      objProgress.textContent = `${Math.round(escapeProgress)}% WARP • PULL ${Math.round(pullStrength * 100)}%`;
-      radioBtn.classList.toggle('ready', radioWaveWindow);
-    } else {
-      const sealedCount = riftAnchors.filter(r => r.userData.sealed).length;
-      const activeRift = riftAnchors.find(r => !r.userData.sealed);
-      const chg = activeRift ? Math.round(activeRift.userData.charge) : 100;
-      objProgress.textContent = `${sealedCount}/${riftAnchors.length} SEALED (${chg}%)`;
-    }
-    const azDeg = (((activeSector.az + yaw * 57.3) % 360) + 360) % 360; const altDeg = activeSector.alt + pitch * 57.3;
-    document.getElementById('telem-readout').textContent = `AZ ${Math.round(azDeg)}° • ALT ${altDeg >= 0 ? '+' : ''}${Math.round(altDeg)}° • ${activeHeroKey.toUpperCase()}`;
+    setText('score-el', score.toLocaleString());
+    setText('shield-el', Math.round(shield));
+    setText('hull-el', `${Math.max(0, Math.round(hull))}%`);
+    setText('lantern-el', lanterns);
+    setText('rift-el', `${riftsSealed}/${riftGoal}`);
+    const sb = getEl('shield-bar'); if (sb) sb.style.width = `${(shield / maxShield) * 100}%`;
+    const hb = getEl('hull-bar'); if (hb) hb.style.width = `${Math.max(0, hull)}%`;
+    setText('timer-el', `${Math.max(0, timeLeft).toFixed(1)}s`);
+    const tb = getEl('timer-bar'); if (tb) tb.style.width = `${Math.max(0, (timeLeft / 60) * 100)}%`;
+
+    const azDeg = (((activeSector.az + yaw * 57.3) % 360) + 360) % 360;
+    const altDeg = activeSector.alt + pitch * 57.3;
+    setText('telem-readout', `AZ ${Math.round(azDeg)}° • ALT ${altDeg >= 0 ? '+' : ''}${Math.round(altDeg)}° • ${activeHeroKey.toUpperCase()}`);
+
+    const radioBtn = getEl('btn-radio');
+    if (radioBtn) radioBtn.textContent = radioCd > 0 ? `RADIO ${radioCd.toFixed(0)}s` : 'RADIO WAVE';
+
+    const seekerBtn = getEl('btn-seeker');
     const seekerReady = lanternCharge >= 3 || seekerCd <= 0;
-    seekerBtn.textContent = lanternCharge >= 3 ? 'SEEKER RDY' : (seekerCd > 0 ? `CD ${seekerCd.toFixed(0)}s` : `SEEKER ${lanternCharge}/3`);
-    seekerBtn.classList.toggle('ready', seekerReady); seekerBtn.classList.toggle('cooldown', !seekerReady);
-    Object.entries(cooldowns).forEach(([k, cd]) => { heroButtons[k].classList.toggle('cooldown', cd > 0); const small = heroButtons[k].querySelector('small'); const labels = { astraea: 'Tri-Star Beam', drifter: 'Wormhole Fold', pulsar: 'Gamma EMP', sobek: 'Dog-Star Aegis' }; small.textContent = cd > 0 ? `CD ${cd.toFixed(1)}s` : labels[k]; });
+    if (seekerBtn) {
+      seekerBtn.textContent = lanternCharge >= 3 ? 'SEEKER RDY' : (seekerCd > 0 ? `CD ${seekerCd.toFixed(0)}s` : `SEEKER ${lanternCharge}/3`);
+      seekerBtn.classList.toggle('ready', seekerReady);
+      seekerBtn.classList.toggle('cooldown', !seekerReady);
+    }
+
+    const labels = { astraea: 'Tri-Star Beam', drifter: 'Wormhole Fold', pulsar: 'Gamma EMP', sobek: 'Dog-Star Aegis' };
+    Object.entries(cooldowns).forEach(([k, cd]) => {
+      const btn = heroButtons[k];
+      if (btn) btn.classList.toggle('cooldown', cd > 0);
+      setText(`cd-${k}`, cd > 0 ? `CD ${cd.toFixed(1)}s` : labels[k]);
+    });
   }
 
-  function endGame(reason, won = false) {
-    if (finished) return;
-    running = false; finished = true; holdingFire = false;
-    clearArenaEntities(); canvas.classList.add('dimmed');
-    warnLeft.classList.remove('active'); warnRight.classList.remove('active'); warnTop.classList.remove('active');
-    overlay.classList.remove('hidden'); overlay.querySelector('h1').textContent = reason;
-    overlay.querySelector('p').innerHTML = `Score: <strong>${score.toLocaleString()}</strong> • Lanterns: <strong>${lanterns}</strong>`;
-    startBtn.textContent = 'Play Again';
-    nextSectorBtn.classList.toggle('hidden', !won);
+  function endGame(reason) {
+    running = false;
+    if (overlay) overlay.classList.remove('hidden');
+    setText('overlay-title', reason);
+    const desc = getEl('overlay-desc');
+    if (desc) desc.innerHTML = `Score: <strong>${score.toLocaleString()}</strong> • Rifts Sealed: <strong>${riftsSealed}/${riftGoal}</strong> • Lanterns: <strong>${lanterns}</strong>`;
+    setText('start-btn', 'Play Again');
   }
 
   function startGame() {
-    overlay.classList.add('hidden');
-    nextSectorBtn.classList.add('hidden');
-    clearArenaEntities(); canvas.classList.remove('dimmed');
-    score = lanterns = lanternCharge = 0; seekerCd = 0; shield = maxShield; shieldRegenDelay = 0; hull = 100; timeLeft = 60.0;
-    shieldActive = orbPhaseTimer = overchargeTimer = graceTimer = 0; escapeProgress = 0; pullStrength = 0.25;
-    if (aegisDome) aegisDome.material.opacity = 0;
-    riftAnchors.forEach(r => { r.userData.charge = 0; r.userData.sealed = false; r.userData.core.material.color.setHex(0xf43f5e); r.userData.ring.material.color.setHex(0xf2c96b); r.userData.ring.scale.setScalar(1); });
+    [...enemies, ...enemyShots, ...lasers, ...missiles, ...beacons, ...bursts, ...rifts].forEach(o => scene.remove(o));
+    enemies.length = enemyShots.length = lasers.length = missiles.length = beacons.length = bursts.length = rifts.length = 0;
+    score = lanterns = lanternCharge = riftsSealed = 0;
+    seekerCd = radioCd = shieldRegenDelay = shieldActive = orbPhaseTimer = overchargeTimer = graceTimer = 0;
+    shield = maxShield; hull = 100; timeLeft = 60.0; yaw = pitch = 0;
     cooldowns.astraea = cooldowns.drifter = cooldowns.pulsar = cooldowns.sobek = 0;
-    yaw = pitch = 0; running = true; finished = false;
+    for (let i = 0; i < riftGoal; i++) spawnRiftAnchor();
+    running = true;
+    if (overlay) overlay.classList.add('hidden');
     updateHUD();
   }
 
   let dragging = false, lastX = 0, lastY = 0;
   canvas.addEventListener('pointerdown', e => { dragging = true; lastX = e.clientX; lastY = e.clientY; });
-  window.addEventListener('pointermove', e => { if (!dragging || gyroEnabled) return; yaw = Math.max(-1.1, Math.min(1.1, yaw - (e.clientX - lastX) * 0.0042)); pitch = Math.max(-0.55, Math.min(0.65, pitch - (e.clientY - lastY) * 0.0042)); lastX = e.clientX; lastY = e.clientY; });
+  window.addEventListener('pointermove', e => {
+    if (!dragging || gyroEnabled) return;
+    yaw = Math.max(-1.1, Math.min(1.1, yaw - (e.clientX - lastX) * 0.0042));
+    pitch = Math.max(-0.55, Math.min(0.65, pitch - (e.clientY - lastY) * 0.0042));
+    lastX = e.clientX; lastY = e.clientY;
+  });
   window.addEventListener('pointerup', () => { dragging = false; });
 
-  let holoDragging = false, holoLastX = 0, holoLastY = 0;
-  holoStage.addEventListener('pointerdown', e => { e.preventDefault(); holoDragging = true; holoLastX = e.clientX; holoLastY = e.clientY; });
-  window.addEventListener('pointermove', e => { if (!holoDragging) return; holoTiltY = Math.max(-0.65, Math.min(0.65, holoTiltY + (e.clientX - holoLastX) * 0.01)); holoTiltX = Math.max(-0.42, Math.min(0.42, holoTiltX + (e.clientY - holoLastY) * 0.01)); holoLastX = e.clientX; holoLastY = e.clientY; });
-  window.addEventListener('pointerup', () => { holoDragging = false; });
-
-  lockBtn.addEventListener('click', () => { softLock = !softLock; lockBtn.textContent = softLock ? 'LOCK: ON' : 'LOCK: OFF'; lockBtn.classList.toggle('on', softLock); });
-  autoBtn.addEventListener('click', () => { autoFire = !autoFire; autoBtn.textContent = autoFire ? 'AUTO: ON' : 'AUTO: OFF'; autoBtn.classList.toggle('on', autoFire); });
-  gyroBtn.addEventListener('click', async () => { if (!gyroEnabled && typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') { try { await DeviceOrientationEvent.requestPermission(); } catch (_) {} } gyroEnabled = !gyroEnabled; gyroBtn.textContent = gyroEnabled ? 'GYRO: ON' : 'GYRO: OFF'; gyroBtn.classList.toggle('on', gyroEnabled); });
-  sfxBtn.addEventListener('click', () => { sfxEnabled = !sfxEnabled; sfxBtn.textContent = sfxEnabled ? 'SFX: ON' : 'SFX: OFF'; sfxBtn.classList.toggle('on', sfxEnabled); });
-
-  holoBtn.addEventListener('click', () => openHoloCard(activeHeroKey));
-  holoClose.addEventListener('click', () => { holoModal.classList.add('hidden'); });
-  holoAnimBtn.addEventListener('click', () => { holoBurstTimer = 1.35; playTone(980, 0.16, 'triangle', 0.06); });
-  holoRivalBtn.addEventListener('click', () => { setHoloCardArtwork(activeSector.rivalKey || 'perihelion'); holoBurstTimer = 0.95; playTone(460, 0.14, 'sawtooth', 0.05); });
-  holoCastBtn.addEventListener('click', () => { const castKey = HERO_ACCENTS[inspectedCardKey] ? inspectedCardKey : activeHeroKey; holoModal.classList.add('hidden'); triggerAbility(castKey); });
-
-  radioBtn.addEventListener('click', triggerRadioWaveEscape);
-  seekerBtn.addEventListener('click', deploySeekers);
-  fireBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); holdingFire = true; fireLaser(); });
+  getEl('lock-btn')?.addEventListener('click', function () { softLock = !softLock; this.textContent = softLock ? 'LOCK: ON' : 'LOCK: OFF'; this.classList.toggle('on', softLock); });
+  getEl('auto-btn')?.addEventListener('click', function () { autoFire = !autoFire; this.textContent = autoFire ? 'AUTO: ON' : 'AUTO: OFF'; this.classList.toggle('on', autoFire); });
+  getEl('gyro-btn')?.addEventListener('click', async function () {
+    if (!gyroEnabled && typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+      try { await DeviceOrientationEvent.requestPermission(); } catch (_) {}
+    }
+    gyroEnabled = !gyroEnabled; this.textContent = gyroEnabled ? 'GYRO: ON' : 'GYRO: OFF'; this.classList.toggle('on', gyroEnabled);
+  });
+  getEl('sfx-btn')?.addEventListener('click', function () { sfxEnabled = !sfxEnabled; this.textContent = sfxEnabled ? 'SFX: ON' : 'SFX: OFF'; this.classList.toggle('on', sfxEnabled); });
+  getEl('btn-holo')?.addEventListener('click', () => openHoloCard(activeHeroKey));
+  getEl('holo-close')?.addEventListener('click', () => holoModal?.classList.add('hidden'));
+  getEl('holo-anim-btn')?.addEventListener('click', () => { holoBurstTimer = 1.3; playTone(980, 0.16, 'triangle', 0.06); });
+  getEl('holo-cast-btn')?.addEventListener('click', () => { holoModal?.classList.add('hidden'); triggerAbility(activeHeroKey); });
+  getEl('btn-radio')?.addEventListener('click', fireRadioWave);
+  getEl('btn-seeker')?.addEventListener('click', deploySeekers);
+  getEl('btn-fire')?.addEventListener('pointerdown', () => { holdingFire = true; fireLaser(); });
   window.addEventListener('pointerup', () => { holdingFire = false; });
-  startBtn.addEventListener('click', startGame);
-  nextSectorBtn.addEventListener('click', () => { window.location.href = `${window.location.pathname}?sector=${encodeURIComponent(nextSectorKey)}`; });
-  Object.keys(heroButtons).forEach(k => heroButtons[k].addEventListener('click', () => { setActiveHero(k); openHoloCard(k); }));
-  window.addEventListener('keydown', e => { if (e.key.toLowerCase() === 'h') openHoloCard(activeHeroKey); });
-  window.addEventListener('resize', () => { if (!camera || !renderer) return; camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); });
+  getEl('start-btn')?.addEventListener('click', startGame);
+  Object.keys(heroButtons).forEach(k => heroButtons[k]?.addEventListener('click', () => { setActiveHero(k); openHoloCard(k); }));
+  window.addEventListener('resize', () => { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); });
 
   const clock = new THREE.Clock(), forwardVec = new THREE.Vector3(), upVec = new THREE.Vector3();
   function animate() {
     requestAnimationFrame(animate);
-    if (contextLost) return;
     const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
+    earth.rotation.y += dt * 0.03; skyDome.rotation.y += dt * 0.012;
+    supernovaCore.rotation.y += dt * 0.4; coreHalo.rotation.z -= dt * 0.5;
 
-    if (!holoModal.classList.contains('hidden') && holoRenderer) {
-      holoCardMesh.rotation.y = holoTiltY + Math.sin(t * 1.1) * 0.24; holoCardMesh.rotation.x = holoTiltX + Math.cos(t * 0.85) * 0.08;
-      holoOuterRing.rotation.z += dt * 0.65; holoAura.rotation.z -= dt * 0.45;
-      if (holoBurstTimer > 0) { holoBurstTimer = Math.max(0, holoBurstTimer - dt); const p = 1 - holoBurstTimer / 1.35; holoCardMesh.position.z = Math.sin(p * Math.PI) * 0.65; holoPulseWave.scale.setScalar(0.85 + p * 1.55); holoPulseWave.material.opacity = (1 - p) * 0.85; }
-      else { holoCardMesh.position.z = 0; holoPulseWave.material.opacity = 0; }
-      holoRenderer.render(holoScene, holoCamera);
-    }
+    let sx = 0, sy = 0;
+    if (shakeTime > 0) { shakeTime = Math.max(0, shakeTime - dt); sx = (Math.random()-0.5)*0.45; sy = (Math.random()-0.5)*0.45; }
+    camera.position.set(sx, 2.2 + sy, 13.5);
+    camera.quaternion.setFromEuler(new THREE.Euler(pitch, yaw, 0, 'YXZ'));
 
-    if (finished || !renderer || !scene || !camera) return;
-
-    earth.rotation.y += dt * 0.03; skyDome.rotation.y += dt * 0.012; supernovaCore.rotation.y += dt * 0.4; coreHalo.rotation.z -= dt * 0.5;
-    bhInnerRing.rotation.z += dt * 1.4; bhOuterRing.rotation.z -= dt * 0.85;
-    radioWaveWindow = Math.sin(t * 3.4) > 0.65;
-    const zoomPull = isEscapeMode ? Math.max(0, 1 - escapeProgress / 100) * 4.5 : 0;
-
-    let sx = 0, sy = 0; if (shakeTime > 0) { shakeTime = Math.max(0, shakeTime - dt); sx = (Math.random()-0.5)*0.45; sy = (Math.random()-0.5)*0.45; }
-    camera.position.set(sx, 2.2 + sy, 13.5 + zoomPull); camera.quaternion.setFromEuler(new THREE.Euler(pitch, yaw, 0, 'YXZ'));
-    riftAnchors.forEach((r, idx) => { r.userData.core.rotation.y += dt * 1.2; r.userData.ring.rotation.z += dt * (idx % 2 ? -0.9 : 0.9); });
-
-    forwardVec.set(0, 0, -1).applyQuaternion(camera.quaternion); upVec.set(0, 1, 0).applyQuaternion(camera.quaternion);
+    forwardVec.set(0, 0, -1).applyQuaternion(camera.quaternion);
+    upVec.set(0, 1, 0).applyQuaternion(camera.quaternion);
     flagship.position.copy(camera.position).addScaledVector(forwardVec, 8.2 - flagship.userData.recoil).addScaledVector(upVec, -2.85 + Math.sin(t * 2.1) * 0.12);
     flagship.quaternion.copy(camera.quaternion); flagship.rotateZ(-yaw * 0.35);
     flagship.userData.recoil = Math.max(0, flagship.userData.recoil - dt * 2.4);
     flagship.userData.outerRing.rotation.z += dt * 0.7; flagship.userData.innerRing.rotation.x += dt * 1.1;
     coreLight.position.copy(flagship.position); aegisDome.position.copy(flagship.position);
 
-    for (let i = bursts.length - 1; i >= 0; i--) { const p = bursts[i]; p.position.addScaledVector(p.userData.vel, dt); p.userData.life -= dt; if (p.userData.life <= 0) { scene.remove(p); bursts.splice(i, 1); } }
+    for (let i = bursts.length - 1; i >= 0; i--) {
+      const p = bursts[i];
+      if (p.geometry.type === 'RingGeometry') p.scale.addScalar(dt * 28);
+      else p.position.addScaledVector(p.userData.vel, dt);
+      p.userData.life -= dt;
+      if (p.userData.life <= 0) { scene.remove(p); bursts.splice(i, 1); }
+    }
 
     if (running) {
-      timeLeft -= dt; if (timeLeft <= 0) return endGame('SUPERNOVA COLLAPSE', false);
-      if (isEscapeMode) { pullStrength = Math.min(1.0, pullStrength + dt * 0.08); if (pullStrength > 0.88 && shieldActive <= 0) applyIncomingDamage(dt * 12); }
-      if (graceTimer > 0) graceTimer = Math.max(0, graceTimer - dt); if (orbPhaseTimer > 0) orbPhaseTimer = Math.max(0, orbPhaseTimer - dt);
-      if (overchargeTimer > 0) overchargeTimer = Math.max(0, overchargeTimer - dt); if (seekerCd > 0) seekerCd = Math.max(0, seekerCd - dt);
+      timeLeft -= dt; if (timeLeft <= 0) return endGame('SUPERNOVA COLLAPSE');
+      if (graceTimer > 0) graceTimer = Math.max(0, graceTimer - dt);
+      if (orbPhaseTimer > 0) orbPhaseTimer = Math.max(0, orbPhaseTimer - dt);
+      if (overchargeTimer > 0) overchargeTimer = Math.max(0, overchargeTimer - dt);
+      if (seekerCd > 0) seekerCd = Math.max(0, seekerCd - dt);
+      if (radioCd > 0) radioCd = Math.max(0, radioCd - dt);
       Object.keys(cooldowns).forEach(k => { if (cooldowns[k] > 0) cooldowns[k] = Math.max(0, cooldowns[k] - dt); });
-      if (shieldActive > 0) { shieldActive -= dt; aegisDome.material.opacity = 0.28 + Math.sin(t * 10) * 0.08; } else { aegisDome.material.opacity = 0; if (shieldRegenDelay > 0) shieldRegenDelay = Math.max(0, shieldRegenDelay - dt); else shield = Math.min(maxShield, shield + dt * 6.0); }
+
+      if (shieldActive > 0) { shieldActive -= dt; aegisDome.material.opacity = 0.28 + Math.sin(t * 10) * 0.08; }
+      else {
+        aegisDome.material.opacity = 0;
+        if (shieldRegenDelay > 0) shieldRegenDelay = Math.max(0, shieldRegenDelay - dt);
+        else shield = Math.min(maxShield, shield + dt * 6.0);
+      }
+
+      // Sweep reticle onto Rift Anchors to charge & seal them
+      for (let i = rifts.length - 1; i >= 0; i--) {
+        const r = rifts[i];
+        r.rotation.z += dt * 0.9;
+        const aimDot = forwardVec.dot(r.position.clone().sub(camera.position).normalize());
+        if (aimDot > 0.94) {
+          const rate = (activeHeroKey === 'astraea' ? 52 : 34) * (shieldActive > 0 ? 2 : 1);
+          r.userData.charge += rate * dt;
+          r.userData.ring.material.color.setHex(0xffcf70);
+          if (r.userData.charge >= 100) {
+            spawnBurst(r.position, 0xffcf70, 12);
+            scene.remove(r); rifts.splice(i, 1);
+            riftsSealed += 1; score += Math.round(400 * buffBoost); timeLeft = Math.min(60, timeLeft + 5);
+            showToast(`RIFT SEALED (${riftsSealed}/${riftGoal})`);
+            playTone(1040, 0.22, 'triangle', 0.06);
+            if (riftsSealed >= riftGoal) return endGame('SECTOR RIFT SEALED');
+          }
+        } else {
+          r.userData.ring.material.color.setHex(0x6be7ff);
+        }
+      }
 
       fireTimer -= dt;
-      if ((autoFire || holdingFire) && fireTimer <= 0) { fireLaser(); fireTimer = overchargeTimer > 0 ? 0.10 : (autoFire ? 0.25 : 0.16); }
-      else if (!holdingFire && !autoFire) reticleEl.classList.toggle('locked', softLock && getSoftLockDirection().locked);
+      if ((autoFire || holdingFire) && fireTimer <= 0) {
+        fireLaser();
+        fireTimer = overchargeTimer > 0 ? 0.10 : (autoFire ? 0.25 : 0.16);
+      }
 
-      spawnTimer -= dt; if (spawnTimer <= 0) { spawnEnemy(); spawnTimer = 2.05; }
+      spawnTimer -= dt; if (spawnTimer <= 0) { spawnEnemy(); spawnTimer = 2.1; }
       beaconTimer -= dt; if (beaconTimer <= 0) { spawnLanternBeacon(); beaconTimer = 4.8; }
 
       for (let i = enemies.length - 1; i >= 0; i--) {
-        const e = enemies[i], ud = e.userData; e.position.z += ud.speed * dt;
-        if (!ud.warned && e.position.z > -46) { ud.warned = true; playTone(520, 0.06, 'sine', 0.025); }
+        const e = enemies[i], ud = e.userData;
+        e.position.z += ud.speed * dt;
         if (activeSector.pattern === 'weaver') e.position.x = ud.baseX + Math.sin(t * 1.6 + ud.phase) * 4.2;
-        ud.fireCd -= dt; if (ud.fireCd <= 0 && e.position.z > -62 && e.position.z < -16) { ud.fireCd = 3.2; spawnEnemyShot(e.position); }
-        if (e.position.z > camera.position.z - 2) { spawnBurst(e.position, activeSector.rivalHex, 6); scene.remove(e); enemies.splice(i, 1); applyIncomingDamage(ud.isHeavy ? 18 : 10); }
+        ud.fireCd -= dt;
+        if (ud.fireCd <= 0 && e.position.z > -62 && e.position.z < -16) { ud.fireCd = 3.2; spawnEnemyShot(e.position); }
+        if (e.position.z > camera.position.z - 2) {
+          spawnBurst(e.position, activeSector.rivalHex, 6); scene.remove(e); enemies.splice(i, 1);
+          applyIncomingDamage(ud.isHeavy ? 18 : 10);
+        }
       }
-      for (let i = enemyShots.length - 1; i >= 0; i--) { const s = enemyShots[i]; s.position.addScaledVector(s.userData.vel, dt); s.userData.life -= dt; if (orbPhaseTimer <= 0 && s.position.distanceTo(camera.position) < 2.2) { scene.remove(s); enemyShots.splice(i, 1); applyIncomingDamage(7); continue; } if (s.userData.life <= 0) { scene.remove(s); enemyShots.splice(i, 1); } }
-      for (let i = beacons.length - 1; i >= 0; i--) { const b = beacons[i]; b.position.z += b.userData.speed * dt; b.rotation.y += dt * 1.8; if (b.position.z > camera.position.z - 2) { scene.remove(b); beacons.splice(i, 1); } }
+
+      for (let i = enemyShots.length - 1; i >= 0; i--) {
+        const s = enemyShots[i]; s.position.addScaledVector(s.userData.vel, dt); s.userData.life -= dt;
+        if (orbPhaseTimer <= 0 && s.position.distanceTo(camera.position) < 2.2) { scene.remove(s); enemyShots.splice(i, 1); applyIncomingDamage(7); continue; }
+        if (s.userData.life <= 0) { scene.remove(s); enemyShots.splice(i, 1); }
+      }
+
+      for (let i = beacons.length - 1; i >= 0; i--) {
+        const b = beacons[i]; b.position.z += b.userData.speed * dt; b.rotation.y += dt * 1.8;
+        if (b.position.z > camera.position.z - 2) { scene.remove(b); beacons.splice(i, 1); }
+      }
+
       for (let i = missiles.length - 1; i >= 0; i--) {
         const m = missiles[i]; m.userData.life -= dt;
-        const openRifts = riftAnchors.filter(r => r.visible && !r.userData.sealed);
-        const tgt = m.userData.target && m.userData.target.parent ? m.userData.target : (enemies[0] || openRifts[0] || enemyShots[0] || null);
+        const tgt = m.userData.target && m.userData.target.parent ? m.userData.target : (rifts[0] || enemies[0] || null);
         if (tgt) {
-          const dir = tgt.position.clone().sub(m.position).normalize(); m.position.addScaledVector(dir, m.userData.speed * dt); m.lookAt(tgt.position);
+          const dir = tgt.position.clone().sub(m.position).normalize();
+          m.position.addScaledVector(dir, m.userData.speed * dt);
           if (m.position.distanceTo(tgt.position) < 2.8) {
-            spawnBurst(tgt.position, 0xffcf70, 9);
-            if (riftAnchors.includes(tgt)) {
-              tgt.userData.charge = Math.min(100, tgt.userData.charge + 22);
-              if (tgt.userData.charge >= 100 && !tgt.userData.sealed) { tgt.userData.sealed = true; tgt.userData.core.material.color.setHex(0x34d399); tgt.userData.ring.material.color.setHex(0x34d399); score += Math.round(500 * buffBoost); checkRiftWin(); }
-            } else if (enemies.includes(tgt)) {
-              tgt.userData.hp -= 2; updateEnemyDamageVisual(tgt);
-              if (tgt.userData.hp <= 0) { scene.remove(tgt); enemies.splice(enemies.indexOf(tgt), 1); score += Math.round(120 * buffBoost); }
-            } else if (enemyShots.includes(tgt)) { scene.remove(tgt); enemyShots.splice(enemyShots.indexOf(tgt), 1); score += Math.round(40 * buffBoost); }
+            if (rifts.includes(tgt)) tgt.userData.charge = Math.min(100, tgt.userData.charge + 40);
+            else if (enemies.includes(tgt)) { tgt.userData.hp -= 2; if (tgt.userData.hp <= 0) { scene.remove(tgt); enemies.splice(enemies.indexOf(tgt), 1); score += 120; } }
             scene.remove(m); missiles.splice(i, 1); continue;
           }
-        } else m.position.z -= m.userData.speed * dt;
+        }
         if (m.userData.life <= 0) { scene.remove(m); missiles.splice(i, 1); }
       }
+
       for (let i = lasers.length - 1; i >= 0; i--) {
-        const l = lasers[i]; l.position.addScaledVector(l.userData.vel, dt); l.userData.life -= dt; let hit = false;
-        for (let k = beacons.length - 1; k >= 0; k--) { if (l.position.distanceTo(beacons[k].position) < 2.7) { spawnBurst(beacons[k].position, 0xffb347, 8); scene.remove(beacons[k]); beacons.splice(k, 1); lanterns += 1; lanternCharge += 1; overchargeTimer = Math.max(overchargeTimer, 4.0); score += Math.round(250 * buffBoost); timeLeft = Math.min(60, timeLeft + 3.5); shield = Math.min(maxShield, shield + 18); showToast('LANTERN + OVERCHARGE'); hit = true; break; } }
-        if (!hit) { for (let j = enemies.length - 1; j >= 0; j--) { if (l.position.distanceTo(enemies[j].position) < 2.5) { enemies[j].userData.hp -= l.userData.dmg; updateEnemyDamageVisual(enemies[j]); spawnBurst(enemies[j].position, activeSector.accent, 4); hit = true; if (enemies[j].userData.hp <= 0) { spawnBurst(enemies[j].position, activeSector.rivalHex, 10); scene.remove(enemies[j]); enemies.splice(j, 1); score += Math.round(100 * buffBoost); timeLeft = Math.min(60, timeLeft + 1.2); } break; } } }
+        const l = lasers[i]; l.position.addScaledVector(l.userData.vel, dt); l.userData.life -= dt;
+        let hit = false;
+        for (let k = beacons.length - 1; k >= 0; k--) {
+          if (l.position.distanceTo(beacons[k].position) < 2.7) {
+            spawnBurst(beacons[k].position, 0xffb347, 8); scene.remove(beacons[k]); beacons.splice(k, 1);
+            lanterns += 1; lanternCharge += 1; overchargeTimer = 4.0; score += Math.round(250 * buffBoost);
+            showToast('LANTERN + OVERCHARGE'); hit = true; break;
+          }
+        }
+        if (!hit) {
+          for (let j = enemies.length - 1; j >= 0; j--) {
+            if (l.position.distanceTo(enemies[j].position) < 2.5) {
+              enemies[j].userData.hp -= l.userData.dmg; spawnBurst(enemies[j].position, activeSector.accent, 4); hit = true;
+              if (enemies[j].userData.hp <= 0) { spawnBurst(enemies[j].position, activeSector.rivalHex, 10); scene.remove(enemies[j]); enemies.splice(j, 1); score += Math.round(100 * buffBoost); }
+              break;
+            }
+          }
+        }
         if (hit || l.userData.life <= 0) { scene.remove(l); lasers.splice(i, 1); }
       }
-      updateRadarAndWarnings(); updateHUD();
+      updateRadarAndWarnings();
+      updateHUD();
+    }
+
+    if (holoModal && !holoModal.classList.contains('hidden')) {
+      holoGroup.rotation.y += dt * 1.1;
+      if (holoBurstTimer > 0) {
+        holoBurstTimer = Math.max(0, holoBurstTimer - dt);
+        holoWeapon.rotation.z = -0.9 - Math.sin(holoBurstTimer * 9) * 0.5;
+        holoAura.scale.setScalar(1 + Math.sin(holoBurstTimer * 10) * 0.18);
+      } else {
+        holoWeapon.rotation.z = -0.25; holoAura.scale.setScalar(1);
+      }
+      holoRenderer.render(holoScene, holoCamera);
     }
 
     renderer.render(scene, camera);
   }
-  setActiveHero('astraea');
-  updateHUD();
   animate();
 })();
 </script>
