@@ -450,7 +450,7 @@
   const ovSecondaryBtn = document.getElementById('ov-secondary-btn');
 
   let W = 420, H = 740, overlayPrimaryAction = 'launch', nextSquadId = 1, brawlerWarpTimer = null, brawlerTransitionLock = false;
-  let radioTimer = 0, hitstopTimer = 0;
+  let radioTimer = 0, hitstopTimer = 0, countdownArmedAt = 0;
 
   function syncCountdownChrome(active) {
     wrap.classList.toggle('countdown-active', Boolean(active));
@@ -845,9 +845,14 @@
   }
 
   function beginCountdown(targetChapter) {
+    resizeArena();
     prepareMissionState(targetChapter);
     state.running = false; state.countingDown = true; state.countdownVal = 3; state.countdownAcc = 0;
-    countdownNum.textContent = '3'; syncCountdownChrome(true); countdownLayer.style.display = 'flex'; audio.powerup();
+    countdownArmedAt = performance.now() + 350;
+    countdownNum.textContent = '3'; syncCountdownChrome(true); countdownLayer.style.display = 'flex';
+    lastTime = performance.now();
+    render();
+    audio.powerup();
   }
 
   function completeCurrentChapter() {
@@ -1197,15 +1202,19 @@
     const splash = document.getElementById('rflBootSplash');
     if (bootSplashTimer) { clearTimeout(bootSplashTimer); bootSplashTimer = null; }
     if (splash && !splash.classList.contains('splash-hide')) splash.classList.add('splash-hide');
+    if (state.countingDown) countdownArmedAt = Math.max(countdownArmedAt, performance.now() + 350);
   };
   bootSplashTimer = setTimeout(() => window.__dismissBootSplash(), 2400);
 
   function skipSpaceCountdown() {
-    if (!state.countingDown) return;
+    if (!state.countingDown || performance.now() < countdownArmedAt) return;
     countdownLayer.style.display = 'none';
     syncCountdownChrome(false);
     state.countingDown = false;
     state.running = true;
+    lastTime = performance.now();
+    resizeArena();
+    render();
     showBanner(`CH.${state.chapter}: SEC 1 RIG BREACH (${state.rigsTarget} RIGS)`);
   }
   countdownLayer.addEventListener('pointerdown', e => { e.stopPropagation(); skipSpaceCountdown(); });
