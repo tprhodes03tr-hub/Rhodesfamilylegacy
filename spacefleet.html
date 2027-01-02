@@ -356,7 +356,7 @@
   const UNIFORM_VANGUARD_SIZE = 92;
 
   const RIFT_LEADS = [
-    { id: 'astraea', name: 'ASTRAEA', fullName: 'Astraea Prime', role: 'Striker • Solar Lance', cell: [0, 0], aura: 'rgba(255, 209, 102, 0.58)', core: '#ffd166', beam: '#ffd166', shotKind: 'lance', fireCd: 0.24, dmg: 32, size: UNIFORM_VANGUARD_SIZE },
+    { id: 'astraea', name: 'ASTRAEA', fullName: 'Astraea Prime', role: 'Striker • Solar Lance', cell: [0, 0], spriteKey: 'astraeaNew', aura: 'rgba(255, 209, 102, 0.58)', core: '#ffd166', beam: '#ffd166', shotKind: 'lance', fireCd: 0.24, dmg: 32, size: UNIFORM_VANGUARD_SIZE },
     { id: 'pulsar', name: 'PULSAR', fullName: 'Pulsar Queen', role: 'Artillery • Plasma Wave', cell: [1, 0], aura: 'rgba(56, 189, 248, 0.58)', core: '#38bdf8', beam: '#00f5d4', shotKind: 'wave', fireCd: 0.2, dmg: 26, size: UNIFORM_VANGUARD_SIZE },
     { id: 'sobek', name: 'SOBEK', fullName: 'Sobek', role: 'Bastion • Breaker Bolt', cell: [2, 0], aura: 'rgba(74, 222, 128, 0.58)', core: '#4ade80', beam: '#4ade80', shotKind: 'breaker', fireCd: 0.3, dmg: 44, size: UNIFORM_VANGUARD_SIZE },
     { id: 'nyx', name: 'NYX', fullName: 'Nyx', role: 'Flanker • Rift Slice', cell: [0, 1], aura: 'rgba(192, 132, 252, 0.58)', core: '#c084fc', beam: '#d8b4fe', shotKind: 'rift', fireCd: 0.18, dmg: 24, size: UNIFORM_VANGUARD_SIZE }
@@ -675,10 +675,60 @@
     stationCrew: loadSprite('1798423892337.png'),
     sandboxDroids: loadSprite('1798408646142.png'),
     cosmicHeroes: loadSprite('1798855946289.png'),
-    cosmicVillains: loadSprite('1798856049201.png')
+    cosmicVillains: loadSprite('1798856049201.png'),
+    // New standalone high-res sprites
+    magnetarCore: loadSprite('1798912735732.png'),
+    drifterPlanet: loadSprite('1798912753191.png'),
+    astraeaNew: loadSprite('1798913043779.png')
   };
 
-  /* Body-hugging alpha silhouette glow instead of circular rings */
+  /* Body-hugging alpha silhouette glow for standalone single-image sprites */
+  function drawStandaloneSprite(spr, x, y, size, flipX = false, tilt = 0, auraColor = null, scaleX = 1, scaleY = 1, glowBlur = 14) {
+    if (!spr || !spr.ready) return false;
+    const nw = spr.img.naturalWidth || 0, nh = spr.img.naturalHeight || 0;
+    if (nw <= 0 || nh <= 0) return false;
+    const aspect = nw / nh;
+    const dw = aspect >= 1 ? size : size * aspect;
+    const dh = aspect >= 1 ? size / aspect : size;
+
+    if (auraColor) {
+      const pad = 28;
+      const gw = Math.ceil(Math.max(dw, dh) + pad * 2);
+      if (glowCanvas.width !== gw || glowCanvas.height !== gw) {
+        glowCanvas.width = gw;
+        glowCanvas.height = gw;
+      }
+      glowCtx.clearRect(0, 0, gw, gw);
+      glowCtx.save();
+      glowCtx.globalCompositeOperation = 'source-over';
+      glowCtx.drawImage(spr.img, (gw - dw) * 0.5, (gw - dh) * 0.5, dw, dh);
+      glowCtx.globalCompositeOperation = 'source-in';
+      glowCtx.fillStyle = auraColor;
+      glowCtx.fillRect(0, 0, gw, gw);
+      glowCtx.restore();
+
+      ctx.save();
+      ctx.translate(x, y);
+      if (tilt) ctx.rotate(tilt);
+      ctx.scale((flipX ? -1 : 1) * scaleX, scaleY);
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.shadowColor = auraColor;
+      ctx.shadowBlur = glowBlur;
+      ctx.drawImage(glowCanvas, -gw * 0.5, -gw * 0.5);
+      ctx.drawImage(glowCanvas, -gw * 0.5, -gw * 0.5);
+      ctx.restore();
+    }
+
+    ctx.save();
+    ctx.translate(x, y);
+    if (tilt) ctx.rotate(tilt);
+    ctx.scale((flipX ? -1 : 1) * scaleX, scaleY);
+    ctx.drawImage(spr.img, -dw * 0.5, -dh * 0.5, dw, dh);
+    ctx.restore();
+    return true;
+  }
+
+  /* Body-hugging alpha silhouette glow instead of circular rings (3x3 sprite sheets) */
   function drawCosmicCell(sheet, col, row, x, y, size, flipX = false, tilt = 0, auraColor = null, scaleX = 1, scaleY = 1, glowBlur = 14) {
     if (!sheet || !sheet.ready) return false;
     const nw = sheet.img.naturalWidth || 0, nh = sheet.img.naturalHeight || 0;
@@ -774,6 +824,21 @@
   }
 
   function drawDroidSprite(en) {
+    if (en.spriteKey && sprites[en.spriteKey]?.ready) {
+      const t = performance.now() * 0.004 + (en.waveOffset || 0);
+      const tilt = en.isLivingPlanet ? Math.sin(t * 0.35) * 0.06 : Math.sin(t) * 0.08;
+      if (en.telegraphing) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(251, 146, 60, 0.88)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(en.x, en.y, en.w * 0.52 + Math.sin(performance.now() * 0.03) * 5, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+      drawStandaloneSprite(sprites[en.spriteKey], en.x, en.y, en.w, false, tilt, en.aura || 'rgba(168,85,247,0.5)', 1, 1, 10);
+      return;
+    }
     if (en.cosmicCell) {
       const t = performance.now() * 0.004 + (en.waveOffset || 0);
       const tilt = en.isLivingPlanet ? Math.sin(t * 0.35) * 0.06 : Math.sin(t) * 0.08;
@@ -840,13 +905,13 @@
   function buildCosmicBossSpec(kind, diff) {
     const bx = W - Math.min(92, W * 0.23);
     if (kind === 'magnetar_rift') return {
-      id: 'magnetar_rift', name: 'Act I: Magnetar Choirs', cosmicCell: [0, 2], role: 'jammer',
+      id: 'magnetar_rift', name: 'Act I: Magnetar Choirs', spriteKey: 'magnetarCore', cosmicCell: [0, 2], role: 'jammer',
       x: W + 90, targetX: bx, y: H * 0.45, w: 122, h: 122, vy: 84,
       hp: Math.round(3200 * diff), maxHp: Math.round(3200 * diff), barrier: 0, maxBarrier: 0,
       barrierRegenDelay: 0, barrierBrokenStun: 0, fireCd: 0.95, specialCd: 4.8, aura: 'rgba(192,132,252,0.62)'
     };
     if (kind === 'drifter_rift') return {
-      id: 'drifter_rift', name: 'Act II: Rogue-Planet Drifter', cosmicCell: [0, 1], isLivingPlanet: true, role: 'siege',
+      id: 'drifter_rift', name: 'Act II: Rogue-Planet Drifter', spriteKey: 'drifterPlanet', cosmicCell: [0, 1], isLivingPlanet: true, role: 'siege',
       x: W + 95, targetX: bx, y: H * 0.52, anchorY: H * 0.52, aiTimer: 0, telegraphing: false, w: 136, h: 136, vy: 0,
       hp: Math.round(4800 * diff), maxHp: Math.round(4800 * diff), barrier: 0, maxBarrier: 0,
       barrierRegenDelay: 0, barrierBrokenStun: 0, fireCd: 1.5, specialCd: 3.4, aura: 'rgba(251,146,60,0.58)'
@@ -907,6 +972,7 @@
     state.enemies.push({
       type: 'droid_side',
       tier: DROID_TIERS[1],
+      spriteKey: 'magnetarCore',
       cosmicCell: [0, 2],
       aura: 'rgba(192,132,252,0.52)',
       x: W + 56, y, baseY: y, w: 68, h: 68,
@@ -1539,6 +1605,16 @@
     for (const en of state.enemies) drawDroidSprite(en);
 
     for (const b of state.bosses) {
+      if (b.spriteKey && sprites[b.spriteKey]?.ready) {
+        const bobX = Math.sin(now * 0.0022) * 5, bobY = Math.cos(now * 0.0034) * 7;
+        const bx = b.x + bobX, by = b.y + bobY;
+        if (b.telegraphing) {
+          ctx.save(); ctx.strokeStyle = 'rgba(251, 146, 60, 0.9)'; ctx.lineWidth = 3.5;
+          ctx.beginPath(); ctx.arc(bx, by, b.w * 0.56 + Math.sin(now * 0.03) * 5, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+        }
+        drawStandaloneSprite(sprites[b.spriteKey], bx, by, b.w, false, Math.sin(now * 0.0025) * 0.05, b.aura || 'rgba(0,245,212,0.58)', 1, 1, 14);
+        continue;
+      }
       if (b.cosmicCell) {
         const bobX = Math.sin(now * 0.0022) * 5, bobY = Math.cos(now * 0.0034) * 7;
         const bx = b.x + bobX, by = b.y + bobY;
@@ -1584,7 +1660,11 @@
       const scX = 1 + Math.sin(now * 0.008) * 0.04 + pulseBoost;
       const scY = 1 - Math.sin(now * 0.008) * 0.03 - pulseBoost * 0.5;
       if (player.mirrorShield > 0) { ctx.save(); ctx.strokeStyle = 'rgba(144, 224, 239, 0.78)'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(player.x, player.y, 54, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); }
-      drawCosmicCell(sprites.cosmicHeroes, activeLead.cell[0], activeLead.cell[1], player.x - state.recoilOffset + fx, player.y + fy, UNIFORM_VANGUARD_SIZE, false, player.tilt, activeLead.aura, scX, scY, 14);
+      if (activeLead.spriteKey && sprites[activeLead.spriteKey]?.ready) {
+        drawStandaloneSprite(sprites[activeLead.spriteKey], player.x - state.recoilOffset + fx, player.y + fy, UNIFORM_VANGUARD_SIZE, false, player.tilt, activeLead.aura, scX, scY, 14);
+      } else {
+        drawCosmicCell(sprites.cosmicHeroes, activeLead.cell[0], activeLead.cell[1], player.x - state.recoilOffset + fx, player.y + fy, UNIFORM_VANGUARD_SIZE, false, player.tilt, activeLead.aura, scX, scY, 14);
+      }
     } else {
       const shipSpr = player.weaponTier >= 4 ? sprites.playerTier4 : (player.weaponTier === 3 ? sprites.playerTier3 : (player.weaponTier === 2 ? sprites.playerTier2 : sprites.playerTop));
       ctx.save(); ctx.translate(player.x - (state.perspective === 'sidescroll' ? state.recoilOffset : 0), player.y + (state.perspective === 'topdown' ? state.recoilOffset + state.gForcePush : 0));
